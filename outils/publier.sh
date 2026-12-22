@@ -18,4 +18,5 @@ git add -A; git commit -qm "$V : $N
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>" || true
 git push -q; gh release create "v$V" "dist/nexus-$V.mrpack" -t "$V" -n "$N"
 python3 outils/patch-note.py "$V" || echo "⚠ patch note pas posté : relance outils/patch-note.py $V"
+python3 outils/patch-note.py --apercu || true  # la suivante, sous le patch note
 echo "✓ $V partout : dist/nexus-$V.mrpack"
