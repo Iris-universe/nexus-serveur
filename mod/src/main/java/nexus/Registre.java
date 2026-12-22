@@ -26,7 +26,9 @@ public final class Registre {
     static final DeferredRegister<CreativeModeTab> ONGLETS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, "nexus");
     static final DeferredRegister.DataComponents COMPOSANTS = DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, "nexus");
 
-    public static final Supplier<DataComponentType<Integer>> COTE = COMPOSANTS.registerComponentType("cote", b -> b.persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT));
+    public static final Supplier<DataComponentType<Integer>> ROT = COMPOSANTS.registerComponentType("rot", b -> b.persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT));
+    /** Ce qu'un bion repris garde : ses réglages, et ce qu'il y a dans un cubion (voir Paquet). */
+    public static final Supplier<DataComponentType<net.minecraft.world.item.component.CustomData>> DONNEES = COMPOSANTS.registerComponentType("donnees", b -> b.persistent(net.minecraft.world.item.component.CustomData.CODEC).networkSynchronized(net.minecraft.world.item.component.CustomData.STREAM_CODEC));
 
     private static BlockBehaviour.Properties metal() { return BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLACK).strength(0.6f, 6).sound(SoundType.COPPER); }
     public static final DeferredBlock<CadreBlock> CADRE = BLOCS.register("cadre", () -> new CadreBlock(metal().noOcclusion().pushReaction(PushReaction.BLOCK).isRedstoneConductor((s, l, p) -> false)));
@@ -34,14 +36,13 @@ public final class Registre {
     public static final DeferredBlock<EtalBlock> ETAL = BLOCS.register("etal", () -> new EtalBlock(metal().strength(1.5f, 3600000).noOcclusion().pushReaction(PushReaction.BLOCK)));
     public static final DeferredBlock<MagasinBlock> MAGASIN = BLOCS.register("magasin", () -> new MagasinBlock(metal().strength(1.5f, 6).lightLevel(s -> 7)));
     public static final DeferredBlock<TuyauBlock> TUYAU = BLOCS.register("tuyau", () -> new TuyauBlock(metal().noOcclusion()));
-    public static final DeferredBlock<Block> NID = BLOCS.register("nid", () -> new Block(metal().strength(1, 6).lightLevel(s -> 6)));
 
     public static final Supplier<BlockEntityType<CadreBE>> CADRE_BE = BES.register("cadre", () -> BlockEntityType.Builder.of(CadreBE::new, CADRE.get()).build(null));
     public static final Supplier<BlockEntityType<ColisBE>> COLIS_BE = BES.register("colis", () -> BlockEntityType.Builder.of(ColisBE::new, COLIS.get()).build(null));
     public static final Supplier<BlockEntityType<EtalBE>> ETAL_BE = BES.register("etal", () -> BlockEntityType.Builder.of(EtalBE::new, ETAL.get()).build(null));
 
     public static final Supplier<EntityType<Vaisseau>> VAISSEAU = ENTITES.register("vaisseau", () -> EntityType.Builder.<Vaisseau>of(Vaisseau::new, MobCategory.MISC).sized(3, 1.5f).noSave().noSummon().fireImmune().clientTrackingRange(10).updateInterval(20).build("vaisseau"));
-    public static final Supplier<EntityType<CubionTuyau>> CUBION_TUYAU = ENTITES.register("cubion_tuyau", () -> EntityType.Builder.<CubionTuyau>of(CubionTuyau::new, MobCategory.MISC).sized(0.98f, 0.98f).fireImmune().clientTrackingRange(6).updateInterval(2).build("cubion_tuyau"));
+    public static final Supplier<EntityType<CubionTuyau>> CUBION_TUYAU = ENTITES.register("cubion_tuyau", () -> EntityType.Builder.<CubionTuyau>of(CubionTuyau::new, MobCategory.MISC).sized(0.125f, 0.125f).fireImmune().clientTrackingRange(6).updateInterval(2).build("cubion_tuyau"));
 
     /** Les objets du catalogue, dans l'ordre du fichier. */
     public static final Map<String, DeferredItem<? extends Item>> PIECES = new LinkedHashMap<>(), BIONS = new LinkedHashMap<>();
@@ -49,12 +50,7 @@ public final class Registre {
         for (var p : Catalogue.PIECES.values()) PIECES.put(p.id(), OBJETS.register(p.id(), () -> new Item(new Item.Properties()) {
             @Override public Component getName(ItemStack s) { return Component.literal(p.nom()); }
         }));
-        for (var b : Catalogue.BIONS.values()) BIONS.put(b.id(), b.id().equals("nid")
-            ? OBJETS.register("nid", () -> new BlockItem(NID.get(), new Item.Properties()) {
-                @Override public Component getName(ItemStack s) { return Component.literal(b.nom()); }
-                @Override public void appendHoverText(ItemStack s, TooltipContext c, List<Component> l, TooltipFlag f) { BionItem.infos(b, l); }
-            })
-            : OBJETS.register(b.id(), () -> new BionItem(b.id(), new Item.Properties())));
+        for (var b : Catalogue.BIONS.values()) BIONS.put(b.id(), OBJETS.register(b.id(), () -> new BionItem(b.id(), new Item.Properties())));
     }
     static final DeferredItem<BlockItem> O_ETAL = OBJETS.registerSimpleBlockItem(ETAL), O_MAGASIN = OBJETS.registerSimpleBlockItem(MAGASIN), O_TUYAU = OBJETS.registerSimpleBlockItem(TUYAU);
     static final Supplier<CreativeModeTab> ONGLET = ONGLETS.register("nexus", () -> CreativeModeTab.builder().title(Component.literal("Nexus"))

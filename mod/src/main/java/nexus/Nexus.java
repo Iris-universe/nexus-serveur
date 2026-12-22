@@ -14,12 +14,14 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 @Mod("nexus")
 public class Nexus {
+    public static String version() { return net.neoforged.fml.ModList.get().getModContainerById("nexus").map(m -> m.getModInfo().getVersion().toString()).orElse("?"); }
     public Nexus(IEventBus bus) {
         Registre.brancher(bus);
         bus.addListener(Reseau::enregistrer);
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> Magasin.tour(e.getServer()));
         NeoForge.EVENT_BUS.addListener((ServerStoppedEvent e) -> { Magasin.vider(); Radio.vider(); });
         NeoForge.EVENT_BUS.addListener(Nexus::commandes);
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent e) -> { if (e.getEntity() instanceof ServerPlayer j) j.setTabListFooter(Component.literal("Nexus " + version()).withColor(0xFF9A3D)); });
     }
     /** /credits : son solde · /credits payer <joueur> <n> · /credits donner (opérateur) */
     private static void commandes(RegisterCommandsEvent e) {

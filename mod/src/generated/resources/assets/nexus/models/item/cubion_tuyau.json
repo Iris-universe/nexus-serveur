@@ -1,17 +1,34 @@
 {
- "parent": "nexus:block/cubion_tuyau",
+ "loader": "neoforge:obj",
+ "model": "nexus:models/obj/cubion_tuyau_main.obj",
+ "flip_v": true,
+ "automatic_culling": false,
+ "shade_quads": true,
+ "emissive_ambient": true,
+ "render_type": "minecraft:cutout_mipped",
+ "textures": {
+  "c5c637c": "nexus:block/uni_5c637c",
+  "c696969": "nexus:block/uni_696969",
+  "cb22222": "nexus:block/uni_b22222",
+  "cc0c0c0": "nexus:block/uni_c0c0c0",
+  "cfa8072": "nexus:block/uni_fa8072",
+  "cff6347": "nexus:block/uni_ff6347",
+  "cffa500": "nexus:block/uni_ffa500",
+  "cffd700": "nexus:block/uni_ffd700",
+  "particle": "nexus:block/uni_5c637c"
+ },
  "gui_light": "side",
  "display": {
   "gui": {
    "rotation": [
-    25,
+    20,
     215,
     0
    ],
    "scale": [
-    0.62,
-    0.62,
-    0.62
+    1.05,
+    1.05,
+    1.05
    ]
   },
   "ground": {
@@ -21,9 +38,9 @@
     0
    ],
    "scale": [
-    0.3,
-    0.3,
-    0.3
+    0.5,
+    0.5,
+    0.5
    ]
   },
   "fixed": {
@@ -45,33 +62,43 @@
     0
    ],
    "scale": [
-    0.375,
-    0.375,
-    0.375
+    0.5,
+    0.5,
+    0.5
    ]
   },
   "firstperson_righthand": {
    "rotation": [
     0,
-    225,
+    200,
+    0
+   ],
+   "translation": [
+    0,
+    2,
     0
    ],
    "scale": [
-    0.4,
-    0.4,
-    0.4
+    0.6,
+    0.6,
+    0.6
    ]
   },
   "firstperson_lefthand": {
    "rotation": [
     0,
-    225,
+    160,
+    0
+   ],
+   "translation": [
+    0,
+    2,
     0
    ],
    "scale": [
-    0.4,
-    0.4,
-    0.4
+    0.6,
+    0.6,
+    0.6
    ]
   }
  }

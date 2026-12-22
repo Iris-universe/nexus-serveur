@@ -1,111 +1,162 @@
 package nexus;
 
 import java.util.*;
+import java.util.function.Predicate;
 import net.minecraft.core.*;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.*;
-import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.*;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.*;
 import net.minecraft.world.phys.shapes.*;
 import net.neoforged.neoforge.client.model.data.*;
 
 /**
- * Tous les bions d'un bloc, dans UN seul bloc spécial. Il ne tourne jamais tout seul (aucun « ticker ») :
- * il se réveille sur un événement (bruit, badge, radio) et s'éteint par un seul rendez-vous programmé.
+ * Tous les bions d'un bloc (1024 mm), dans UN seul bloc spécial. Il ne tourne jamais tout seul (aucun « ticker ») :
+ * il se réveille sur un événement (bruit, badge, radio) et s'éteint par un rendez-vous programmé.
  */
 public class CadreBE extends BlockEntity implements GameEventListener.Provider<CadreBE.Oreille> {
-    public static final ModelProperty<List<Pose>> POSES = new ModelProperty<>();
-    public static final ModelProperty<Boolean> COQUE = new ModelProperty<>();
-    /** Cubions reliés : au plus ça d'un coup, pour qu'un mur géant ne coûte jamais cher. */
-    static final int GROUPE_MAX = 64;
-    private final List<Pose> poses = new ArrayList<>();
-    private boolean coque, bascule;
-    private long jusqua;
-    private VoxelShape forme;
+    public static final ModelProperty<List<Vu>> VUS = new ModelProperty<>();
+    /** Ce que le décor dessine. */
+    public record Vu(Pose pose, boolean on, CompoundTag reglage) {}
+    /** Bornes : par bloc, et ce qu'un signal traverse d'un coup. Un mur géant ne coûte jamais cher. */
+    static final int POSES_MAX = 768, GROUPES_MAX = 256;
+    private final List<Posee> poses = new ArrayList<>();
+    private List<List<Posee>> groupes;
+    private VoxelShape vue, pleine;
     private final Oreille oreille = new Oreille(this);
 
     public CadreBE(BlockPos p, BlockState s) { super(Registre.CADRE_BE.get(), p, s); }
 
-    public List<Pose> poses() { return Collections.unmodifiableList(poses); }
-    public boolean coque() { return coque; }
-    public boolean vide() { return poses.isEmpty() && !coque; }
-    public boolean a(String id) { for (Pose p : poses) if (p.id().equals(id)) return true; return false; }
+    public List<Posee> poses() { return Collections.unmodifiableList(poses); }
+    public boolean vide() { return poses.isEmpty(); }
+    public boolean a(String id) { for (Posee p : poses) if (p.pose.id().equals(id)) return true; return false; }
     public boolean libre(Pose p) {
-        if (!p.dansLaGrille()) return false;
-        for (Pose o : poses) if (o.touche(p)) return false;
+        if (!p.valide() || poses.size() >= POSES_MAX) return false;
+        for (Posee o : poses) if (o.pose.gene(p)) return false;
         return true;
     }
-    public boolean ajouter(Pose p) {
-        if (!libre(p)) return false;
-        poses.add(p); change();
-        if (level instanceof ServerLevel s && p.id().equals("bion_radio")) Radio.entrer(s, worldPosition);
+    /** Pose un objet et ce qu'il contient, ou rien du tout. */
+    public boolean ajouter(Pose p, CustomData d) {
+        List<Posee> l = Paquet.ouvrir(p, d);
+        for (Posee q : l) if (!libre(q.pose)) return false;
+        if (poses.size() + l.size() > POSES_MAX) return false;
+        poses.addAll(l); change();
+        if (level instanceof ServerLevel s && a("bion_radio")) Radio.entrer(s, worldPosition);
         return true;
     }
-    public boolean mettreCoque() { if (coque) return false; coque = true; change(); return true; }
-    /** Le bion touché à cet endroit (coordonnées dans le bloc), ou null. */
-    public Pose vise(Vec3 dedans) {
-        Pose mieux = null; double dm = 0.02;
-        for (Pose p : poses) { double d = p.boite().distanceToSqr(dedans); if (d < dm) { dm = d; mieux = p; } }
+    public boolean ajouter(Pose p) { return ajouter(p, CustomData.EMPTY); }
+    /** Le bion touché à cet endroit (coordonnées dans le bloc), le plus petit si plusieurs se touchent, ou null. */
+    public Posee vise(Vec3 v, boolean cagesPleines) {
+        Posee mieux = null; double dm = 1e-4;
+        for (Posee p : poses) {
+            double d = 1;
+            if (p.pose.cage() && !cagesPleines) for (int[] b : Forme.vues(p.pose)) d = Math.min(d, new AABB(b[0] / 128.0, b[1] / 128.0, b[2] / 128.0, b[3] / 128.0, b[4] / 128.0, b[5] / 128.0).distanceToSqr(v));
+            else d = p.pose.boite().distanceToSqr(v);
+            if (d < dm - 1e-9 || mieux != null && Math.abs(d - dm) <= 1e-9 && p.pose.volume() < mieux.pose.volume()) { dm = d; mieux = p; }
+        }
         return mieux;
     }
-    public ItemStack retirer(Pose p) {
-        if (p == null || !poses.remove(p)) return ItemStack.EMPTY;
-        if (level instanceof ServerLevel s && !a("bion_radio")) Radio.sortir(s, worldPosition);
+    public Posee trouver(Pose p) { for (Posee o : poses) if (o.pose.equals(p)) return o; return null; }
+    /** Reprend une pose. Une cage part avec tout ce qu'elle contient. */
+    public ItemStack retirer(Posee p) {
+        if (p == null || !poses.contains(p)) return ItemStack.EMPTY;
+        List<Posee> dedans = dedans(p);
+        ItemStack s = Paquet.fermer(p, dedans);
+        poses.remove(p); poses.removeAll(dedans);
+        if (level instanceof ServerLevel l && !a("bion_radio")) Radio.sortir(l, worldPosition);
         change();
-        return objet(p.id());
+        return s;
     }
+    private List<Posee> dedans(Posee c) { return c.pose.cage() ? poses.stream().filter(o -> c.pose.contient(o.pose)).toList() : List.of(); }
     public static ItemStack objet(String id) { return new ItemStack(BuiltInRegistries.ITEM.get(Registre.id(id))); }
     public List<ItemStack> tout() {
-        List<ItemStack> l = new ArrayList<>();
-        if (coque) l.add(objet("cubion"));
-        for (Pose p : poses) l.add(objet(p.id()));
+        List<ItemStack> l = new ArrayList<>(); Set<Posee> faits = new HashSet<>();
+        for (Posee p : poses) if (p.pose.cage()) { var d = dedans(p); faits.add(p); faits.addAll(d); l.add(Paquet.fermer(p, d)); }
+        for (Posee p : poses) if (!faits.contains(p)) l.add(Paquet.fermer(p, List.of()));
         return l;
     }
-    private void change() {
-        forme = null; setChanged();
-        if (level != null && !level.isClientSide) {
-            if (vide()) { level.removeBlock(worldPosition, false); return; }
-            rafraichir();
-        }
+    void change() {
+        vue = pleine = null; groupes = null; setChanged();
+        if (level != null && !level.isClientSide) { if (vide()) level.removeBlock(worldPosition, false); else rafraichir(); }
     }
 
-    // --- le signal --------------------------------------------------------------------------------------------
-    public boolean actif() { return bascule || level != null && level.getGameTime() < jusqua; }
-    /** Allume ce cubion et ceux qui le touchent pendant `ticks`. */
-    public void impulsion(int ticks) { if (level instanceof ServerLevel s) { for (CadreBE c : groupe()) c.allumer(ticks); Radio.emettre(s, this, ticks); } }
-    public void basculer() { boolean v = !bascule; for (CadreBE c : groupe()) { c.bascule = v; c.jusqua = 0; c.setChanged(); c.rafraichir(); } }
-    void allumer(int ticks) {
-        long fin = level.getGameTime() + ticks + (a("face_batterie") ? 600 : 0);
-        if (fin <= jusqua) return;
-        jusqua = fin; setChanged(); rafraichir();
-        level.scheduleTick(worldPosition, getBlockState().getBlock(), (int) (fin - level.getGameTime()));
+    // --- le signal : il suit les contacts, d'un bion à l'autre et d'un bloc à l'autre --------------------------
+    public record Noeud(CadreBE be, Posee p) {}
+    private List<List<Posee>> groupes() {
+        if (groupes != null) return groupes;
+        List<List<Posee>> g = new ArrayList<>(); List<Posee> reste = new LinkedList<>(poses);
+        while (!reste.isEmpty()) {
+            List<Posee> l = new ArrayList<>(List.of(reste.remove(0)));
+            for (int i = 0; i < l.size(); i++) { Posee a = l.get(i); a.groupe = g.size(); for (var it = reste.iterator(); it.hasNext(); ) { Posee b = it.next(); if (a.pose.colle(b.pose)) { l.add(b); it.remove(); } } }
+            g.add(l);
+        }
+        return groupes = g;
     }
-    void rendezVous() {
-        long reste = jusqua - level.getGameTime();
-        if (reste > 0) level.scheduleTick(worldPosition, getBlockState().getBlock(), (int) reste); else rafraichir();
-    }
-    List<CadreBE> groupe() {
-        List<CadreBE> l = new ArrayList<>(List.of(this)); Set<BlockPos> vus = new HashSet<>(Set.of(worldPosition));
-        for (int i = 0; i < l.size() && l.size() < GROUPE_MAX; i++)
-            for (Direction d : Direction.values()) {
-                BlockPos p = l.get(i).worldPosition.relative(d);
-                if (vus.add(p) && level.isLoaded(p) && level.getBlockEntity(p) instanceof CadreBE c && l.size() < GROUPE_MAX) l.add(c);
+    /** Tout ce qui est relié à cette pose, dans ce bloc et dans les voisins. */
+    public List<Noeud> relies(Posee de) {
+        record G(CadreBE be, int n) {}
+        groupes(); Set<G> vus = new LinkedHashSet<>(); Deque<G> file = new ArrayDeque<>(); List<Noeud> l = new ArrayList<>();
+        G g0 = new G(this, de.groupe); vus.add(g0); file.add(g0);
+        while (!file.isEmpty()) {
+            G g = file.poll();
+            for (Posee a : g.be.groupes().get(g.n)) {
+                l.add(new Noeud(g.be, a));
+                for (Direction d : Direction.values()) {
+                    if (d.getAxisDirection() == Direction.AxisDirection.POSITIVE ? a.pose.max(d.getAxis()) != Pose.N : a.pose.min(d.getAxis()) != 0) continue;
+                    BlockPos p = g.be.worldPosition.relative(d);
+                    if (vus.size() >= GROUPES_MAX || !level.isLoaded(p) || !(level.getBlockEntity(p) instanceof CadreBE v)) continue;
+                    v.groupes();
+                    for (Posee b : v.poses) if (a.pose.touche(b.pose, d, Pose.N)) { G h = new G(v, b.groupe); if (vus.add(h)) file.add(h); }
+                }
             }
+        }
         return l;
     }
-    private void rafraichir() {
-        boolean on = actif();
-        BlockState s = getBlockState(), v = s.setValue(CadreBlock.ACTIF, on).setValue(CadreBlock.LUMIERE, on && a("face_rgb") ? 15 : 0);
+    static boolean contient(List<Noeud> l, String id) { for (Noeud n : l) if (n.p.pose.id().equals(id)) return true; return false; }
+    public boolean actif() { for (Posee p : poses) if (p.on) return true; return false; }
+    /** Allume cette pose et tout ce qui la touche pendant `ticks`. */
+    public void impulsion(Posee p, int ticks) { if (level instanceof ServerLevel s) { var l = relies(p); allumer(l, ticks); Radio.emettre(s, l, ticks); } }
+    public void impulsion(Predicate<Posee> qui, int ticks) {
+        Set<Posee> faits = new HashSet<>();
+        for (Posee p : List.copyOf(poses)) if (!faits.contains(p) && qui.test(p)) { for (Noeud n : relies(p)) faits.add(n.p); impulsion(p, ticks); }
+    }
+    public void basculer(Posee de) {
+        boolean v = !de.bascule; var l = relies(de);
+        for (Noeud n : l) { n.p.bascule = v; n.p.jusqua = 0; }
+        rafraichir(l);
+    }
+    static void allumer(List<Noeud> l, int ticks) {
+        if (l.isEmpty()) return;
+        long fin = l.get(0).be.level.getGameTime() + ticks + (contient(l, "face_batterie") ? 600 : 0);
+        for (Noeud n : l) n.p.jusqua = Math.max(n.p.jusqua, fin);
+        rafraichir(l);
+    }
+    private static void rafraichir(List<Noeud> l) { Set<CadreBE> s = new LinkedHashSet<>(); for (Noeud n : l) s.add(n.be); for (CadreBE b : s) b.rafraichir(); }
+    void rafraichir() {
+        long t = level.getGameTime(), reste = Long.MAX_VALUE; boolean on = false, lum = false;
+        for (Posee p : poses) {
+            if (p.jusqua > t) reste = Math.min(reste, p.jusqua - t); else p.jusqua = 0;
+            p.on = p.bascule || p.jusqua > t; on |= p.on; lum |= p.on && p.pose.id().equals("face_rgb");
+        }
+        setChanged();
+        BlockState s = getBlockState(), v = s.setValue(CadreBlock.ACTIF, on).setValue(CadreBlock.LUMIERE, lum ? 13 : 0);
         if (v != s) level.setBlock(worldPosition, v, Block.UPDATE_ALL);
         level.sendBlockUpdated(worldPosition, s, v, Block.UPDATE_CLIENTS);
+        // un seul rendez-vous à la fois par bloc : court, pour ne jamais rater la plus proche extinction
+        if (reste != Long.MAX_VALUE) level.scheduleTick(worldPosition, v.getBlock(), (int) Math.min(reste, 10));
+    }
+    void rendezVous() {
+        long t = level.getGameTime(), reste = Long.MAX_VALUE;
+        for (Posee p : poses) if (p.jusqua > 0) { if (p.jusqua <= t) { rafraichir(); return; } reste = Math.min(reste, p.jusqua - t); }
+        if (reste != Long.MAX_VALUE) level.scheduleTick(worldPosition, getBlockState().getBlock(), (int) Math.min(reste, 10));
     }
 
     // --- le micro et le gyroscope : réveillés par les vibrations du jeu, jamais par une boucle ----------------
@@ -116,40 +167,41 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
         @Override public boolean handleGameEvent(ServerLevel l, Holder<GameEvent> e, GameEvent.Context c, Vec3 ou) {
             if (e.is(GameEvent.BLOCK_CHANGE) || be.isRemoved()) return false;
             boolean secousse = e.is(GameEvent.HIT_GROUND) || e.is(GameEvent.EXPLODE);
-            boolean entend = be.a("bion_micro") && (secousse || e.is(net.minecraft.tags.GameEventTags.VIBRATIONS));
-            if (e.is(GameEvent.STEP) && c.sourceEntity() != null && c.sourceEntity().isSteppingCarefully()) entend = false;
-            boolean bouge = be.a("bion_gyro") && secousse && ou.distanceToSqr(Vec3.atCenterOf(be.worldPosition)) <= 9;
-            if (!entend && !bouge || be.jusqua - l.getGameTime() > 20) return false;
-            be.impulsion(40);
+            boolean entend = (secousse || e.is(net.minecraft.tags.GameEventTags.VIBRATIONS)) && !(e.is(GameEvent.STEP) && c.sourceEntity() != null && c.sourceEntity().isSteppingCarefully());
+            boolean bouge = secousse && ou.distanceToSqr(Vec3.atCenterOf(be.worldPosition)) <= 9;
+            long t = l.getGameTime();
+            be.impulsion(p -> p.jusqua - t <= 20 && (entend && p.pose.id().equals("bion_micro") || bouge && p.pose.id().equals("bion_gyro")), 40);
             return true;
         }
     }
 
     // --- forme, sauvegarde, affichage -------------------------------------------------------------------------
-    public VoxelShape forme() {
-        if (forme == null) {
-            VoxelShape v = coque ? CadreBlock.CAGE : Shapes.empty();
-            for (Pose p : poses) v = Shapes.joinUnoptimized(v, Shapes.create(p.boite()), BooleanOp.OR);
-            forme = v.isEmpty() ? Shapes.block() : v.optimize();
+    /** Ce qu'on vise : les barres des cages et ce qu'il y a dedans ; ou des cages pleines (un bion en main, et les collisions). */
+    public VoxelShape forme(boolean cagesPleines) {
+        VoxelShape f = cagesPleines ? pleine : vue;
+        if (f == null) {
+            List<int[]> l = new ArrayList<>();
+            for (Posee p : poses) if (cagesPleines) l.add(Forme.boite(p.pose)); else l.addAll(Forme.vues(p.pose));
+            f = Forme.de(l);
+            if (cagesPleines) pleine = f; else vue = f;
         }
-        return forme;
+        return f;
     }
-    @Override public void setLevel(Level l) { super.setLevel(l); }
     @Override public void onLoad() { super.onLoad(); if (level instanceof ServerLevel s && a("bion_radio")) Radio.entrer(s, worldPosition); }
     @Override public void setRemoved() { if (level instanceof ServerLevel s) Radio.sortir(s, worldPosition); super.setRemoved(); }
     @Override protected void saveAdditional(CompoundTag t, HolderLookup.Provider r) {
         super.saveAdditional(t, r);
-        ListTag l = new ListTag(); for (Pose p : poses) l.add(p.ecrire());
-        t.put("poses", l); t.putBoolean("coque", coque); t.putBoolean("bascule", bascule); t.putLong("jusqua", jusqua);
+        ListTag l = new ListTag(); for (Posee p : poses) l.add(p.ecrire());
+        t.put("poses", l);
     }
     @Override protected void loadAdditional(CompoundTag t, HolderLookup.Provider r) {
         super.loadAdditional(t, r);
-        poses.clear(); forme = null;
-        for (Tag x : t.getList("poses", Tag.TAG_COMPOUND)) { Pose p = Pose.lire((CompoundTag) x); if (p != null && libre(p)) poses.add(p); }
-        coque = t.getBoolean("coque"); bascule = t.getBoolean("bascule"); jusqua = t.getLong("jusqua");
+        poses.clear(); vue = pleine = null; groupes = null;
+        if (t.getBoolean("coque")) poses.add(new Posee(new Pose("cubion", 28, 0, 28, Rot.de(Direction.NORTH))));
+        for (Tag x : t.getList("poses", Tag.TAG_COMPOUND)) { Posee p = Posee.lire((CompoundTag) x); if (p != null && libre(p.pose)) poses.add(p); }
         if (level != null && level.isClientSide) { requestModelDataUpdate(); level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_ALL_IMMEDIATE); }
     }
     @Override public CompoundTag getUpdateTag(HolderLookup.Provider r) { return saveCustomOnly(r); }
     @Override public ClientboundBlockEntityDataPacket getUpdatePacket() { return ClientboundBlockEntityDataPacket.create(this); }
-    @Override public ModelData getModelData() { return ModelData.builder().with(POSES, List.copyOf(poses)).with(COQUE, coque).build(); }
+    @Override public ModelData getModelData() { return ModelData.builder().with(VUS, poses.stream().map(p -> new Vu(p.pose, p.on, p.reglage)).toList()).build(); }
 }

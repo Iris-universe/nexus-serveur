@@ -1,0 +1,33 @@
+package nexus;
+
+import java.util.*;
+import net.minecraft.nbt.*;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
+
+/** Un bion repris en main garde ses réglages ; un cubion garde aussi tout ce qu'il contient, à sa place. */
+public final class Paquet {
+    /** Posée + contenu → objet. Le contenu est noté comme si le cubion n'était pas tourné. */
+    static ItemStack fermer(Posee p, List<Posee> dedans) {
+        ItemStack s = CadreBE.objet(p.pose.id()); CompoundTag t = new CompoundTag();
+        if (!p.reglage.isEmpty()) t.put("r", p.reglage.copy());
+        ListTag l = new ListTag(); int inv = Rot.inverse(p.pose.rot());
+        for (Posee o : dedans) l.add(new Posee(Rot.tourner(o.pose.bouger(-p.pose.x(), -p.pose.y(), -p.pose.z()), inv, Pose.CUBION), o.reglage).ecrire());
+        if (!l.isEmpty()) t.put("dedans", l);
+        if (!t.isEmpty()) s.set(Registre.DONNEES.get(), CustomData.of(t));
+        return s;
+    }
+    public static List<Posee> ouvrir(Pose p, CustomData d) {
+        CompoundTag t = d.copyTag(); List<Posee> l = new ArrayList<>(List.of(new Posee(p, t.getCompound("r"))));
+        for (Posee o : contenu(d)) l.add(new Posee(Rot.tourner(o.pose, p.rot(), Pose.CUBION).bouger(p.x(), p.y(), p.z()), o.reglage));
+        return l;
+    }
+    /** Ce qu'il y a dans un cubion en main (cases 0 à 8). */
+    public static List<Posee> contenu(CustomData d) {
+        List<Posee> l = new ArrayList<>();
+        for (Tag x : d.copyTag().getList("dedans", Tag.TAG_COMPOUND)) { Posee o = Posee.lire((CompoundTag) x); if (o != null) l.add(o); }
+        return l;
+    }
+    public static CustomData de(ItemStack s) { return s.getOrDefault(Registre.DONNEES.get(), CustomData.EMPTY); }
+    private Paquet() {}
+}

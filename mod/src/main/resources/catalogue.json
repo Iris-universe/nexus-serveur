@@ -1,5 +1,5 @@
 {
- "_": "Copie du catalogue commun Minecraft/Satisfactory. mm = calculé par en-bion. etat = dans la vraie vie : marche | essai | idee.",
+ "_": "Catalogue des bions. mm = vraie taille (1 bloc = 1024 mm). ep = épaisseur d'une face. etat = dans la vraie vie : marche | essai | idee.",
  "composants": {
   "xiao_s3": {
    "nom": "XIAO ESP32-S3",
@@ -129,7 +129,8 @@
     "pogo": 1
    },
    "mm": 128,
-   "effet": "S'éclaire quand le cubion est allumé."
+   "effet": "S'éclaire quand le cubion est allumé.",
+   "ep": 3
   },
   "face_batterie": {
    "nom": "Face batterie",
@@ -141,7 +142,8 @@
     "pogo": 1
    },
    "mm": 128,
-   "effet": "Garde le signal 30 s de plus."
+   "effet": "Garde le signal 30 s de plus.",
+   "ep": 12
   },
   "cubion": {
    "nom": "Cubion 128",
@@ -152,7 +154,7 @@
     "pogo": 1
    },
    "mm": 128,
-   "effet": "La cage : 128 mm, un bloc. On y pose des bions et des faces."
+   "effet": "La cage de 128 mm. On y met des bions, on y clipse des faces."
   },
   "cubion_tuyau": {
    "nom": "Cubion sur tuyau",

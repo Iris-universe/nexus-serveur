@@ -1,83 +1,18 @@
 {
- "render_type": "minecraft:cutout",
+ "loader": "neoforge:obj",
+ "model": "nexus:models/obj/bion_micro_on.obj",
+ "flip_v": true,
+ "automatic_culling": false,
+ "shade_quads": true,
+ "emissive_ambient": true,
+ "render_type": "minecraft:cutout_mipped",
  "textures": {
-  "avant": "nexus:block/bion_micro_on",
-  "cote": "nexus:block/coque",
-  "particle": "nexus:block/coque"
- },
- "elements": [
-  {
-   "from": [
-    0,
-    0,
-    0
-   ],
-   "to": [
-    6,
-    6,
-    6
-   ],
-   "faces": {
-    "south": {
-     "texture": "#cote",
-     "uv": [
-      0,
-      0,
-      16,
-      16
-     ]
-    },
-    "east": {
-     "texture": "#cote",
-     "uv": [
-      0,
-      0,
-      16,
-      16
-     ]
-    },
-    "west": {
-     "texture": "#cote",
-     "uv": [
-      0,
-      0,
-      16,
-      16
-     ]
-    },
-    "up": {
-     "texture": "#cote",
-     "uv": [
-      0,
-      0,
-      16,
-      16
-     ]
-    },
-    "down": {
-     "texture": "#cote",
-     "uv": [
-      0,
-      0,
-      16,
-      16
-     ]
-    },
-    "north": {
-     "texture": "#avant",
-     "uv": [
-      0,
-      0,
-      16,
-      16
-     ]
-    }
-   },
-   "shade": false,
-   "neoforge_data": {
-    "block_light": 15,
-    "sky_light": 15
-   }
-  }
- ]
+  "d": "nexus:block/bion_micro_d_on",
+  "e": "nexus:block/bion_micro_e_on",
+  "n": "nexus:block/bion_micro_n_on",
+  "s": "nexus:block/bion_micro_s_on",
+  "u": "nexus:block/bion_micro_u_on",
+  "w": "nexus:block/bion_micro_w_on",
+  "particle": "nexus:block/bion_micro_d_on"
+ }
 }

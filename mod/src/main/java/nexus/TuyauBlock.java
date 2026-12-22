@@ -12,16 +12,19 @@ import net.minecraft.world.phys.shapes.*;
 /** Un tuyau : il se relie tout seul à ses voisins, et le cubion roule dessus. */
 public class TuyauBlock extends Block {
     static final Map<Direction, BooleanProperty> COTES = PipeBlock.PROPERTY_BY_DIRECTION;
-    private static final VoxelShape[] FORMES = new VoxelShape[64];
-    static {
+    /** Le vrai tuyau fait 35 mm (0,55 pixel) ; on le vise dans un manchon de 96 mm, sinon c'est impossible. */
+    private static final VoxelShape[] FORMES = forme(0.75), CHOC = forme(0.28);
+    private static VoxelShape[] forme(double r) {
+        VoxelShape[] f = new VoxelShape[64]; double a = 8 - r, b = 8 + r;
         for (int m = 0; m < 64; m++) {
-            VoxelShape v = Block.box(5, 5, 5, 11, 11, 11);
+            VoxelShape v = Block.box(a, a, a, b, b, b);
             for (Direction d : Direction.values()) if ((m >> d.get3DDataValue() & 1) != 0) {
                 int x = d.getStepX(), y = d.getStepY(), z = d.getStepZ();
-                v = Shapes.or(v, Block.box(x < 0 ? 0 : 5, y < 0 ? 0 : 5, z < 0 ? 0 : 5, x > 0 ? 16 : 11, y > 0 ? 16 : 11, z > 0 ? 16 : 11));
+                v = Shapes.or(v, Block.box(x < 0 ? 0 : a, y < 0 ? 0 : a, z < 0 ? 0 : a, x > 0 ? 16 : b, y > 0 ? 16 : b, z > 0 ? 16 : b));
             }
-            FORMES[m] = v;
+            f[m] = v;
         }
+        return f;
     }
     public TuyauBlock(Properties p) { super(p); BlockState s = stateDefinition.any(); for (var c : COTES.values()) s = s.setValue(c, false); registerDefaultState(s); }
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> b) { COTES.values().forEach(b::add); }
@@ -32,8 +35,10 @@ public class TuyauBlock extends Block {
     }
     @Override protected BlockState updateShape(BlockState s, Direction d, BlockState v, LevelAccessor l, BlockPos p, BlockPos q) { return s.setValue(COTES.get(d), v.is(this)); }
     @Override protected VoxelShape getShape(BlockState s, BlockGetter l, BlockPos p, CollisionContext c) {
-        int m = 0; for (Direction d : Direction.values()) if (s.getValue(COTES.get(d))) m |= 1 << d.get3DDataValue();
-        return FORMES[m];
+        return FORMES[masque(s)];
     }
+    @Override protected VoxelShape getCollisionShape(BlockState s, BlockGetter l, BlockPos p, CollisionContext c) { return CHOC[masque(s)]; }
+    /** Un bit par côté relié. */
+    public static int masque(BlockState s) { int m = 0; for (Direction d : Direction.values()) if (s.getValue(COTES.get(d))) m |= 1 << d.get3DDataValue(); return m; }
     @Override protected boolean propagatesSkylightDown(BlockState s, BlockGetter l, BlockPos p) { return true; }
 }

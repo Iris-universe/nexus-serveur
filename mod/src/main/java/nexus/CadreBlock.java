@@ -7,7 +7,9 @@ import net.minecraft.core.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.InteractionResult;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.*;
+import net.minecraft.world.*;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.*;
@@ -20,24 +22,20 @@ import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.*;
 import net.minecraft.world.phys.shapes.*;
 
-/** Le bloc qui porte la grille 8x8x8 : une cage de cubion, ou des bions posés seuls. */
+/** Le bloc qui porte la grille 64x64x64 : des cubions, des faces, des bions, à leur vraie taille. */
 public class CadreBlock extends BaseEntityBlock {
     public static final MapCodec<CadreBlock> CODEC = simpleCodec(CadreBlock::new);
     public static final BooleanProperty ACTIF = BooleanProperty.create("actif");
     public static final IntegerProperty LUMIERE = IntegerProperty.create("lumiere", 0, 15);
-    static final VoxelShape CAGE;
-    static {
-        VoxelShape v = Shapes.empty();
-        for (int a = 0; a < 16; a += 15) for (int b = 0; b < 16; b += 15)
-            v = Shapes.or(v, Block.box(0, a, b, 16, a + 1, b + 1), Block.box(a, 0, b, a + 1, 16, b + 1), Block.box(a, b, 0, a + 1, b + 1, 16));
-        CAGE = v;
-    }
     public CadreBlock(Properties p) { super(p); registerDefaultState(stateDefinition.any().setValue(ACTIF, false).setValue(LUMIERE, 0)); }
     @Override protected MapCodec<CadreBlock> codec() { return CODEC; }
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> b) { b.add(ACTIF, LUMIERE); }
     @Override public BlockEntity newBlockEntity(BlockPos p, BlockState s) { return new CadreBE(p, s); }
     @Override protected RenderShape getRenderShape(BlockState s) { return RenderShape.MODEL; }
-    @Override protected VoxelShape getShape(BlockState s, BlockGetter l, BlockPos p, CollisionContext c) { return l.getBlockEntity(p) instanceof CadreBE b ? b.forme() : Shapes.block(); }
+    /** Un bion en main : les cages sont pleines, on vise leur côté. Sinon on vise à travers les barres. */
+    @Override protected VoxelShape getShape(BlockState s, BlockGetter l, BlockPos p, CollisionContext c) { return l.getBlockEntity(p) instanceof CadreBE b ? b.forme(c instanceof EntityCollisionContext e && e.getEntity() instanceof Player j && enMain(j)) : Shapes.block(); }
+    @Override protected VoxelShape getCollisionShape(BlockState s, BlockGetter l, BlockPos p, CollisionContext c) { return l.getBlockEntity(p) instanceof CadreBE b ? b.forme(true) : Shapes.empty(); }
+    public static boolean enMain(Player j) { return j.getMainHandItem().getItem() instanceof BionItem b && b.bion().surGrille(); }
     @Override protected VoxelShape getOcclusionShape(BlockState s, BlockGetter l, BlockPos p) { return Shapes.empty(); }
     @Override protected boolean propagatesSkylightDown(BlockState s, BlockGetter l, BlockPos p) { return true; }
     @Override public int getLightEmission(BlockState s, BlockGetter l, BlockPos p) { return s.getValue(LUMIERE); }
@@ -47,28 +45,41 @@ public class CadreBlock extends BaseEntityBlock {
     /** De la redstone (pas un autre cubion : eux se parlent par leurs contacts) allume le cubion. */
     @Override protected void neighborChanged(BlockState s, Level l, BlockPos p, Block de, BlockPos ou, boolean m) {
         if (!l.isClientSide && !(de instanceof CadreBlock) && !(l.getBlockState(ou).getBlock() instanceof CadreBlock)
-            && l.getSignal(ou, Direction.getNearest(Vec3.atLowerCornerOf(ou.subtract(p)))) > 0 && l.getBlockEntity(p) instanceof CadreBE b && !b.actif()) b.impulsion(40);
+            && l.getSignal(ou, Direction.getNearest(Vec3.atLowerCornerOf(ou.subtract(p)))) > 0 && l.getBlockEntity(p) instanceof CadreBE b && !b.actif()) b.impulsion(x -> true, 40);
     }
+    /** Un bion en main se pose, il n'appuie pas sur ce qu'il touche. */
+    @Override protected ItemInteractionResult useItemOn(ItemStack m, BlockState s, Level l, BlockPos p, Player j, InteractionHand h, BlockHitResult r) {
+        return m.getItem() instanceof BionItem ? ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION : super.useItemOn(m, s, l, p, j, h, r);
+    }
+    /** Main vide : un bouton s'actionne, le reste se prend dans les mains. Accroupi : tout se prend. */
     @Override protected InteractionResult useWithoutItem(BlockState s, Level l, BlockPos p, Player j, BlockHitResult h) {
         if (!(l.getBlockEntity(p) instanceof CadreBE b)) return InteractionResult.PASS;
-        Pose v = b.vise(h.getLocation().subtract(Vec3.atLowerCornerOf(p)));
+        Posee v = b.vise(h.getLocation().subtract(Vec3.atLowerCornerOf(p)), false);
         if (v == null) return InteractionResult.PASS;
-        if (l.isClientSide) return InteractionResult.SUCCESS;
-        if (j.isShiftKeyDown()) { if (!j.mayBuild()) return InteractionResult.FAIL; Registre.donner(j, b.retirer(v)); return InteractionResult.CONSUME; }
-        switch (v.id()) {
-            case "bion_interface" -> b.basculer();
-            case "bion_nfc" -> b.impulsion(40);
-            default -> j.displayClientMessage(Component.literal(v.bion().nom()).withColor(v.bion().couleur())
-                    .append(Component.literal(" · " + v.bion().etatEnClair()).withStyle(ChatFormatting.GRAY)), true);
-        }
+        boolean bouton = !j.isShiftKeyDown() && (v.pose.id().equals("bion_interface") || v.pose.id().equals("bion_nfc")), prend = !bouton && j.getMainHandItem().isEmpty();
+        if (l.isClientSide) { if (prend) nexus.client.NexusClient.prendre(); return InteractionResult.SUCCESS; }
+        if (bouton) { if (v.pose.id().equals("bion_interface")) b.basculer(v); else b.impulsion(v, 40); l.playSound(null, p, SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.BLOCKS, 0.4f, 1.6f); }
+        else if (prend) { if (!j.mayBuild() || !l.mayInteract(j, p)) return InteractionResult.FAIL; int r = v.pose.rot(); ItemStack o = b.retirer(v); o.set(Registre.ROT.get(), v.pose.bion().plaque() ? 0 : r); j.setItemInHand(InteractionHand.MAIN_HAND, o); bruit(l, p); }
+        else j.displayClientMessage(Component.literal(v.pose.bion().nom()).withColor(v.pose.bion().couleur()).append(Component.literal(" · " + v.pose.bion().etatEnClair()).withStyle(ChatFormatting.GRAY)), true);
         return InteractionResult.CONSUME;
+    }
+    private static void bruit(Level l, BlockPos p) { l.playSound(null, p, SoundEvents.COPPER_BREAK, SoundSource.BLOCKS, 0.6f, 1.5f); }
+    /** Clic gauche : seulement ce qu'on vise, jamais tout le bloc. */
+    static void decrocher(ServerPlayer j, BlockPos p, Pose quoi) {
+        Level l = j.level();
+        if (!j.mayBuild() || !j.canInteractWithBlock(p, 1) || !l.isLoaded(p) || !l.mayInteract(j, p) || !(l.getBlockEntity(p) instanceof CadreBE b)) return;
+        ItemStack o = b.retirer(b.trouver(quoi));
+        if (o.isEmpty()) return;
+        bruit(l, p);
+        // en créatif, un cubion garni n'est quand même pas perdu
+        if (!j.hasInfiniteMaterials() || !Paquet.contenu(Paquet.de(o)).isEmpty()) Registre.donner(j, o);
     }
     @Override protected List<ItemStack> getDrops(BlockState s, LootParams.Builder c) {
         return c.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof CadreBE b ? b.tout() : List.of();
     }
     @Override public ItemStack getCloneItemStack(BlockState s, HitResult t, LevelReader l, BlockPos p, Player j) {
         if (!(l.getBlockEntity(p) instanceof CadreBE b)) return ItemStack.EMPTY;
-        Pose v = b.vise(t.getLocation().subtract(Vec3.atLowerCornerOf(p)));
-        return v != null ? CadreBE.objet(v.id()) : CadreBE.objet("cubion");
+        Posee v = b.vise(t.getLocation().subtract(Vec3.atLowerCornerOf(p)), enMain(j));
+        return CadreBE.objet(v != null ? v.pose.id() : "cubion");
     }
 }

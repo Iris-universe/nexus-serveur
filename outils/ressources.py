@@ -29,33 +29,6 @@ def allume(im, c):
             if max(r, g, b) > 85: px[x, y] = tuple(min(255, int(v * .45 + k * .75 + 30)) for v, k in zip((r, g, b), c)) + (a,)
     return o
 
-def motif(id):
-    im = coque(); d = ImageDraw.Draw(im); v = ETAT[C["bions"][id]["etat"]]
-    if id == "bion_interface": d.rectangle((3, 3, 12, 11), fill=(20, 60, 90)); d.rectangle((4, 4, 11, 10), fill=(60, 170, 215)); d.line((5, 6, 9, 6), fill=(210, 245, 255)); d.line((5, 8, 7, 8), fill=(210, 245, 255))
-    elif id == "bion_micro":
-        d.ellipse((3, 2, 12, 11), fill=GRIS); d.ellipse((4, 3, 11, 10), fill=(60, 64, 80))
-        for x, y in ((6, 5), (9, 5), (6, 8), (9, 8), (7, 6), (8, 7)): d.point((x, y), fill=(190, 196, 215))
-    elif id == "bion_gyro": d.line((3, 11, 12, 11), fill=(225, 85, 85)); d.line((3, 2, 3, 11), fill=(90, 205, 120)); d.line((3, 11, 9, 5), fill=(95, 150, 250)); d.rectangle((8, 3, 10, 5), fill=(150, 190, 255))
-    elif id == "bion_nfc":
-        for k in range(3): d.arc((3 + k, 2 + k, 12 - k, 11 - k), 0, 360, fill=CUIVRE if k != 1 else NOIR)
-        d.rectangle((7, 6, 8, 7), fill=(240, 220, 180))
-    elif id == "bion_radio":
-        d.line((8, 4, 8, 12), fill=GRIS); d.point((8, 3), fill=(250, 120, 90))
-        for k in (2, 4): d.arc((8 - k - 1, 3 - k + 1, 8 + k, 3 + k + 1), 120, 240, fill=(240, 140, 100)); d.arc((8 - k, 3 - k + 1, 8 + k + 1, 3 + k + 1), -60, 60, fill=(240, 140, 100))
-    elif id == "face_rgb":
-        im = coque(32, (22, 24, 34)); d = ImageDraw.Draw(im)
-        import colorsys
-        for x in range(8):
-            for y in range(8):
-                c = tuple(int(k * 255) for k in colorsys.hsv_to_rgb((x + y) / 15, .55, .62)); d.rectangle((3 + x * 3 + x // 4, 3 + y * 3 + y // 4, 4 + x * 3 + x // 4, 4 + y * 3 + y // 4), fill=c)
-        return im
-    elif id == "face_batterie":
-        im = coque(32); d = ImageDraw.Draw(im); d.rectangle((6, 9, 24, 22), outline=GRIS); d.rectangle((25, 13, 26, 18), fill=GRIS)
-        for k in range(4): d.rectangle((8 + k * 4, 11, 10 + k * 4, 20), fill=(80, 190, 120))
-        return im
-    d.rectangle((12, 13, 13, 13), fill=v)
-    return im
-
 def boite(tex, z, avant="#avant", autre="#cote", o=(0, 0, 0), brillant=False):
     F = {f: {"texture": autre, "uv": [0, 0, 16, 16]} for f in ("south", "east", "west", "up", "down")}; F["north"] = {"texture": avant, "uv": [0, 0, 16, 16]}
     e = {"from": list(o), "to": [a + b for a, b in zip(o, z)], "faces": F}
@@ -66,32 +39,36 @@ IT = {"gui": {"rotation": [25, 215, 0], "scale": [.62, .62, .62]}, "ground": {"t
 sauver(coque(), "coque"); sauver(coque(16, (40, 44, 58)), "coque_claire")
 g = coque(16, (58, 63, 82)); sauver(g, "arete")
 fr, en = {}, {}
+M = R.parents[2] / "mailles"
+def maille(nom, src, k, dec, on=False, modele=None, display=None):
+    """mailles/SRC.obj (mm) → modèle du jeu : x k + dec, une image par matière."""
+    l = (M / f"{src}.obj").read_text().split("\n"); mats = sorted({x[7:] for x in l if x.startswith("usemtl ")}); base = src.removesuffix("_main")
+    o = [("v %.5f %.5f %.5f" % tuple(float(v) * k + d for v, d in zip(x.split()[1:], dec))) if x.startswith("v ") else x for x in l if not x.startswith("#")]
+    d = A / "models/obj"; d.mkdir(parents=True, exist_ok=True); (d / f"{nom}.obj").write_text("\n".join(o).replace(f"mtllib {src}.mtl", f"mtllib {nom}.mtl"))
+    (d / f"{nom}.mtl").write_text("".join(f"newmtl {m}\nKd 1 1 1\nKa {'1 1 1' if on else '0 0 0'}\nmap_Kd #{m}\n" for m in mats))
+    tex = {}
+    for m in mats:
+        if len(m) == 1: f = f"{base}_{m}{'_on' if on else ''}"; sauver(Image.open(M / f"{f}.png"), f)
+        else: f = "uni_" + m[1:]; c = tuple(int(m[i:i + 2], 16) for i in (1, 3, 5)); im = Image.new("RGB", (32, 32), c); q = ImageDraw.Draw(im); [q.line((0, y, 32, y), fill=tuple(min(255, v + 7) for v in c)) for y in range(0, 32, 2)]; sauver(im, f)
+        tex[m] = "nexus:block/" + f
+    j = {"loader": "neoforge:obj", "model": f"nexus:models/obj/{nom}.obj", "flip_v": True, "automatic_culling": False, "shade_quads": True, "emissive_ambient": True, "render_type": "minecraft:cutout_mipped", "textures": {**tex, "particle": next(iter(tex.values()))}}
+    if display: j["gui_light"] = "side"; j["display"] = display
+    js(A / f"models/{modele or 'block/' + nom}.json", j)
+def en_main(face): 
+    a = json.loads(json.dumps(IT)); a["gui"] = {"rotation": [20, 205 if face else 215, 0], "scale": [1.05] * 3}; a["ground"]["scale"] = a["thirdperson_righthand"]["scale"] = [.5] * 3
+    for k in ("firstperson_righthand", "firstperson_lefthand"): a[k] = {"rotation": [0, 200 if k[12] == "r" else 160, 0], "translation": [0, 2, 0], "scale": [.6] * 3}
+    return a
 for id, b in C["bions"].items():
-    if not (b.get("face") or b["mm"] < 128): continue
-    n = 16 if b.get("face") else -(-b["mm"] // 16) * 2; z = (16, 16, 2) if b.get("face") else (n, n, n)
-    im = motif(id); sauver(im, id); sauver(Image.eval(im.convert('RGB'), lambda v: min(255, int(v * 1.75)) if v > 60 else v) if id == 'face_rgb' else allume(im, ETAT[b['etat']]), id + '_on')
-    for s in ("", "_on"): js(A / f"models/block/{id}{s}.json", {"render_type": "minecraft:cutout", "textures": {"avant": f"nexus:block/{id}{s}", "cote": "nexus:block/coque", "particle": "nexus:block/coque"}, "elements": [boite(0, z, brillant=bool(s))]})
-    # en main : centré
-    o = [(16 - k) / 2 for k in z]; k = 16 / max(z) * .62
-    aff = json.loads(json.dumps(IT)); aff["gui"]["scale"] = [k * .95] * 3
-    js(A / f"models/item/{id}.json", {"gui_light": "side", "textures": {"avant": f"nexus:block/{id}", "cote": "nexus:block/coque", "particle": "nexus:block/coque"}, "elements": [boite(0, z, o=o)], "display": aff})
-def barres(a=0, b=16, e=1):
-    l = []
-    for x in (a, b - e):
-        for y in (a, b - e): l += [((a, x, y), (b - a, e, e)), ((x, a, y), (e, b - a, e)), ((x, y, a), (e, e, b - a))]
-    return [boite(0, z, "#arete", "#arete", o) for o, z in l]
+    f = bool(b.get("face")); proj = (M / f"{id}_n.png").exists()
+    # origine = milieu de la pièce ; une face est mesurée depuis le milieu de sa case de 16 mm
+    maille(id, id, 1 / 128, (0, 0, 56 / 128 if f else 0))
+    if proj: maille(id + "_on", id, 1 / 128, (0, 0, 56 / 128 if f else 0), on=True)
+    k = .62 / b["mm"] * (.72 if id == "cubion_tuyau" else 1); maille(id + "_main", id + "_main", k, (.5, .5, .5 + (60 * k if f else 25 * k if id == "cubion_tuyau" else 0)), modele=f"item/{id}", display=en_main(f))
 def uv(l):
     for e in l:
         for f in e["faces"].values(): f.pop("uv", None)
     return l
-CAGE = uv(barres())
-js(A / "models/block/cubion.json", {"render_type": "minecraft:cutout", "ambientocclusion": False, "textures": {"arete": "nexus:block/arete", "particle": "nexus:block/arete"}, "elements": CAGE})
-js(A / "models/item/cubion.json", {"parent": "nexus:block/cubion", "gui_light": "side", "display": IT})
-mot = coque(16, (44, 48, 62)); d = ImageDraw.Draw(mot); d.ellipse((3, 3, 12, 12), fill=GRIS); d.ellipse((6, 6, 9, 9), fill=(40, 43, 55)); sauver(mot, "moteur")
 gal = Image.new("RGBA", (16, 16), (235, 120, 60, 255)); d = ImageDraw.Draw(gal); [d.line((x, 0, x, 16), fill=(200, 92, 42)) for x in range(0, 16, 4)]; sauver(gal, "galet")
-roul = uv(barres()) + [boite(0, (5, 5, 4), "#moteur", "#coque", (1, 11, 6)), boite(0, (5, 5, 4), "#moteur", "#coque", (10, 0, 6))] + uv([boite(0, (6, 2, 2), "#galet", "#galet", (5, 3, 7)), boite(0, (6, 2, 2), "#galet", "#galet", (5, 11, 7)), boite(0, (2, 6, 2), "#galet", "#galet", (3, 5, 11))])
-js(A / "models/block/cubion_tuyau.json", {"render_type": "minecraft:cutout", "textures": {"arete": "nexus:block/arete", "moteur": "nexus:block/moteur", "coque": "nexus:block/coque", "galet": "nexus:block/galet", "particle": "nexus:block/arete"}, "elements": roul})
-js(A / "models/item/cubion_tuyau.json", {"parent": "nexus:block/cubion_tuyau", "gui_light": "side", "display": IT})
 # vaisseau
 hub = Image.new("RGBA", (16, 16), (225, 230, 242, 255)); d = ImageDraw.Draw(hub); d.line((0, 8, 16, 8), fill=(190, 197, 215)); d.line((8, 0, 8, 16), fill=(190, 197, 215)); sauver(hub, "blindage")
 Image_v = Image.new("RGBA", (16, 16), (40, 120, 170, 255)); d = ImageDraw.Draw(Image_v); d.line((2, 12, 12, 2), fill=(140, 215, 245), width=2); sauver(Image_v, "verriere")
@@ -116,16 +93,14 @@ d.polygon(((8, 4), (10, 8), (6, 8)), fill=(255, 154, 61)); d.rectangle((3, 12, 1
 js(A / "blockstates/magasin.json", {"variants": {f"facing={f}": {"model": "nexus:block/magasin", "y": y} for f, y in (("north", 0), ("east", 90), ("south", 180), ("west", 270))}})
 js(A / "models/block/magasin.json", {"parent": "minecraft:block/orientable", "textures": {"front": "nexus:block/magasin", "side": "nexus:block/coque_claire", "top": "nexus:block/coque_claire"}})
 js(A / "models/item/magasin.json", {"parent": "nexus:block/magasin"})
-nid = coque(16, (24, 28, 44)); d = ImageDraw.Draw(nid); d.ellipse((2, 2, 13, 13), outline=(255, 154, 61)); d.ellipse((4, 4, 11, 11), fill=(10, 12, 22)); sauver(nid, "nid")
-js(A / "blockstates/nid.json", {"variants": {"": {"model": "nexus:block/nid"}}})
-js(A / "models/block/nid.json", {"parent": "minecraft:block/cube_all", "textures": {"all": "nexus:block/nid"}}); js(A / "models/item/nid.json", {"parent": "nexus:block/nid"})
-tu = Image.new("RGBA", (16, 16), (150, 158, 178, 255)); d = ImageDraw.Draw(tu); d.line((0, 5, 16, 5), fill=(205, 212, 228)); d.line((0, 11, 16, 11), fill=(112, 119, 140)); sauver(tu, "tuyau")
-tm = {"tuyau": "nexus:block/tuyau", "particle": "nexus:block/tuyau"}
-js(A / "models/block/tuyau_coeur.json", {"textures": tm, "elements": uv([boite(0, (6, 6, 6), "#tuyau", "#tuyau", (5, 5, 5))])})
-js(A / "models/block/tuyau_bras.json", {"textures": tm, "elements": uv([boite(0, (6, 6, 5), "#tuyau", "#tuyau", (5, 5, 0))])})
-js(A / "models/item/tuyau.json", {"parent": "block/block", "textures": tm, "elements": uv([boite(0, (6, 6, 16), "#tuyau", "#tuyau", (5, 5, 0))])})
-rot = {"north": {}, "east": {"y": 90}, "south": {"y": 180}, "west": {"y": 270}, "up": {"x": 270}, "down": {"x": 90}}
-js(A / "blockstates/tuyau.json", {"multipart": [{"apply": {"model": "nexus:block/tuyau_coeur"}}] + [{"when": {f: "true"}, "apply": {"model": "nexus:block/tuyau_bras", **r}} for f, r in rot.items()]})
+# tuyau : la forme ronde est calculée par le mod (TuyauModele) ; ici une palette, du sombre au clair, une bande par matière
+tu = Image.new("RGB", (32, 32)); d = ImageDraw.Draw(tu)
+for i, c in enumerate(((190, 198, 214), (236, 160, 92), (120, 128, 148), (255, 255, 255))):
+    for x in range(32): k = .34 + .66 * x / 31; d.rectangle((x, i * 8, x, i * 8 + 7), fill=tuple(min(255, int(v * k)) for v in c))
+sauver(tu, "tuyau")
+js(A / "blockstates/tuyau.json", {"variants": {"": {"model": "nexus:block/tuyau"}}}); js(A / "models/block/tuyau.json", {"render_type": "minecraft:solid", "textures": {"particle": "nexus:block/uni_b0b6c4"}})
+maille("tuyau_main", "tuyau_droit", 1 / 160, (.5, .5, .5), modele="item/tuyau", display=en_main(False))
+t = (A / "models/obj/tuyau_main.obj"); t.write_text("\n".join(("v %s %s %.5f" % (*x.split()[1:3], (float(x.split()[3]) - .5) * .12 + .5)) if x.startswith("v ") else x for x in t.read_text().split("\n")))
 # pièces : un petit dessin chacune
 def piece(id):
     im = Image.new("RGBA", (16, 16), (0, 0, 0, 0)); d = ImageDraw.Draw(im); V, O, AR = (28, 92, 70), (226, 180, 80), (190, 196, 210)
@@ -154,9 +129,10 @@ def rec(nom, ing, res, n=1): js(D / f"recipe/{nom}.json", {"type": "minecraft:cr
 for id, b in C["bions"].items():
     ing = [f"nexus:{c}" for c, n in b["recette"].items() for _ in range(n)]; assert len(ing) <= 9, id; rec(id, ing, f"nexus:{id}")
 rec("tuyau", ["minecraft:copper_ingot"] * 3, "nexus:tuyau", 6); rec("etal", ["minecraft:oak_planks", "minecraft:oak_planks", "minecraft:copper_ingot"], "nexus:etal"); rec("magasin", ["minecraft:iron_ingot", "minecraft:iron_ingot", "minecraft:glass_pane", "minecraft:redstone"], "nexus:magasin")
-for b in ("tuyau", "magasin", "nid"): js(D / f"loot_table/blocks/{b}.json", {"type": "minecraft:block", "pools": [{"rolls": 1, "entries": [{"type": "minecraft:item", "name": f"nexus:{b}"}], "conditions": [{"condition": "minecraft:survives_explosion"}]}]})
-N = {"cadre": ("Cubion", "Cubion"), "colis": ("Colis", "Parcel"), "etal": ("Étal", "Market stall"), "magasin": ("Magasin stellaire", "Stellar store"), "tuyau": ("Tuyau", "Pipe"), "nid": ("Nid de Tic", "Tic's nest")}
+for b in ("tuyau", "magasin"): js(D / f"loot_table/blocks/{b}.json", {"type": "minecraft:block", "pools": [{"rolls": 1, "entries": [{"type": "minecraft:item", "name": f"nexus:{b}"}], "conditions": [{"condition": "minecraft:survives_explosion"}]}]})
+N = {"cadre": ("Cubion", "Cubion"), "colis": ("Colis", "Parcel"), "etal": ("Étal", "Market stall"), "magasin": ("Magasin stellaire", "Stellar store"), "tuyau": ("Tuyau", "Pipe")}
 for k, (f, e) in N.items(): fr[f"block.nexus.{k}"] = f; en[f"block.nexus.{k}"] = e
 for k, f, e in (("vaisseau", "Vaisseau", "Ship"), ("cubion_tuyau", "Cubion sur tuyau", "Pipe cubion")): fr[f"entity.nexus.{k}"] = f; en[f"entity.nexus.{k}"] = e
+for k, f, e in (("key.categories.nexus", "Nexus", "Nexus"), ("key.nexus.zoom", "Voir de près", "Zoom"), ("key.nexus.regarder", "Regarder ce que j'ai en main", "Inspect held bion")): fr[k] = f; en[k] = e
 js(A / "lang/fr_fr.json", fr); js(A / "lang/en_us.json", en)
 print(len(list(S.rglob("*.*"))), "fichiers")

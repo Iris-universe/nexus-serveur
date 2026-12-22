@@ -13,9 +13,12 @@ Java 1.21.1, NeoForge. Tout le code d'ici est libre (MIT).
 ## Dans le jeu
 | | |
 |---|---|
-| **1 bloc = 1 cubion de 128 mm** | donc 1 pixel = 8 mm ; un bion de 32 fait un quart de bloc, il en tient 64 |
-| **Poser** | un fantôme montre l'endroit exact : vert ça passe, rouge non. Accroupi + molette : tourner |
-| **Reprendre** | accroupi + clic droit, main vide |
+| **Taille réelle** | 1 bloc = 1 mètre (1024 mm). Un cubion fait 128 mm, soit 1/8 de bloc ; la grille est de 16 mm |
+| **Vraies formes** | les pièces viennent des vrais plans, allégées (`mailles/`) ; le tuyau est rond (Ø35) |
+| **Voir de près** | touche **C** (à garder enfoncée) |
+| **Poser** | un fantôme montre l'endroit exact, l'aimant l'aligne avec ses voisins. Dans un cubion : vise à travers la cage. **Accroupi** : zoom, pas de 16 mm, molette = tourner |
+| **Prendre dans les mains** | main vide, clic droit : gros plan, on tourne à la souris, on repose. Un cubion garde tout ce qu'il contient. **V** : revoir ce qu'on a en main |
+| **Décrocher** | clic gauche : seulement ce qu'on vise |
 | **Signal** | micro, gyroscope, badge NFC, interface ou redstone allument le cubion et ses voisins ; la radio porte à 128 blocs ; la face RGB éclaire ; il sort de la redstone |
 | **Magasin stellaire** | une borne : panier, coordonnées, 1 minute, et un vaisseau pose le colis |
 | **Crédits** | 500 au départ ; le magasin rachète des minerais (1000 par jour au plus) ; `/credits`, `/credits payer` |
@@ -28,17 +31,20 @@ orange du TVA), CC: Tweaked (ordinateurs).
 
 ## Ajouter un bion
 Une entrée dans `mod/src/main/resources/catalogue.json` (nom, taille en mm, recette, état), puis `python3 outils/ressources.py`
-fabrique recette, modèle et texture. Un motif à lui se dessine dans `motif()`, un comportement se code dans `CadreBE`.
+fabrique recette, modèle et texture. Sa forme vient d'un vrai plan : une ligne dans `outils/mailles.py`. Un comportement se code dans `CadreBE`.
 
 ## Pourquoi ça ne lague pas
 Tous les bions d'un bloc tiennent dans un seul bloc spécial, qui n'a **aucune boucle** : il se réveille sur un événement, s'éteint
-par un rendez-vous. Son dessin est cuit dans le décor. Mesuré : 12 800 bions posés ne changent pas le temps par tick (≈ 5 ms).
+par un rendez-vous. Son dessin est cuit dans le décor. Un bion fait 6 faces dans le décor (sa vraie pièce en fait 4 000 : on la voit seulement en main).
+Un signal qui traverse 1 600 cubions collés : 0,1 ms.
 
 ## Travailler dessus
 ```
 cd mod && ./gradlew build        # Java 21
 outils/essais.sh                 # vérifications sur un serveur sans écran
 outils/vue.sh demarrer           # vrai jeu sans écran + vitrine ; outils/photos.sh pour les captures
+outils/mailles.py                # refaire les formes depuis les plans
+outils/publier.sh "ce qui change"  # essais, serveur, modpack, version GitHub d'un coup
 python3 outils/pack.py           # figer les mods, fabriquer le modpack
 serveur/installer.sh             # installer ou mettre à jour le serveur (Linux, systemd), puis : nexus-mc
 ```

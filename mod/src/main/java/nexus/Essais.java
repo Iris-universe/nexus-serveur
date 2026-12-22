@@ -17,54 +17,93 @@ import net.neoforged.neoforge.gametest.*;
 @PrefixGameTestTemplate(false)
 public class Essais {
     private static final BlockPos P = new BlockPos(2, 1, 2);
-    private static CadreBE cadre(GameTestHelper h, BlockPos p, boolean coque, String... ids) {
+    private static final int NORD = Rot.de(Direction.NORTH);
+    /** Un cubion au coin (28, 0, 28) du bloc, avec ces bions dedans. */
+    private static CadreBE cadre(GameTestHelper h, BlockPos p, String... ids) { return cadre(h, p, 28, 0, ids); }
+    private static CadreBE cadre(GameTestHelper h, BlockPos p, int x, int y, String... ids) {
         h.setBlock(p, Registre.CADRE.get());
         CadreBE b = h.getBlockEntity(p);
-        if (coque) b.mettreCoque();
+        h.assertTrue(b.ajouter(new Pose("cubion", x, y, 28, NORD)), "cubion");
         for (String id : ids) {
             var c = Catalogue.BIONS.get(id); boolean ok = false;
-            for (int i = 0; i < 512 && !ok; i++) ok = b.ajouter(new Pose(id, i & 7, i >> 6 & 7, i >> 3 & 7, c.face() ? Direction.UP : Direction.NORTH));
+            for (int i = 0; i < 512 && !ok; i++) { Pose q = new Pose(id, x + (i & 7), y + (i >> 6 & 7), 28 + (i >> 3 & 7), c.plaque() ? Rot.de(Direction.UP) : NORD); ok = b.poses().get(0).pose.contient(q) && b.ajouter(q); }
             h.assertTrue(ok, id + " n'entre pas");
         }
         return b;
     }
+    private static Posee un(CadreBE b, String id) { for (Posee p : b.poses()) if (p.pose.id().equals(id)) return p; throw new GameTestAssertException("pas de " + id); }
     private static ServerPlayer joueur(GameTestHelper h) { ServerPlayer j = h.makeMockServerPlayerInLevel(); j.setGameMode(GameType.SURVIVAL); j.getInventory().clearContent(); Vec3 v = h.absoluteVec(Vec3.atBottomCenterOf(P.north())); j.setPos(v.x, v.y, v.z); return j; }
     private static void partir(ServerPlayer j) { j.server.getPlayerList().remove(j); }
 
     @GameTest(template = "vide") public static void soixante_quatre_bions_de_32(GameTestHelper h) {
-        CadreBE b = cadre(h, P, true);
-        for (int i = 0; i < 64; i++) h.assertTrue(b.ajouter(new Pose("bion_interface", (i & 3) * 2, (i >> 2 & 3) * 2, (i >> 4) * 2, Direction.NORTH)), "bion " + i);
-        h.assertFalse(b.ajouter(new Pose("bion_interface", 1, 1, 1, Direction.NORTH)), "un 65e est entré");
-        h.assertTrue(b.tout().size() == 65, "butin");
+        CadreBE b = cadre(h, P);
+        for (int i = 0; i < 64; i++) h.assertTrue(b.ajouter(new Pose("bion_interface", 28 + (i & 3) * 2, (i >> 2 & 3) * 2, 28 + (i >> 4) * 2, NORD)), "bion " + i);
+        h.assertFalse(b.ajouter(new Pose("bion_interface", 29, 1, 29, NORD)), "un 65e est entré");
+        h.assertTrue(b.tout().size() == 1 && Paquet.contenu(Paquet.de(b.tout().get(0))).size() == 64, "le cubion part avec tout");
         var r = h.getLevel().registryAccess(); CadreBE c = new CadreBE(h.absolutePos(P), b.getBlockState()); c.loadWithComponents(b.saveWithoutMetadata(r), r);
-        h.assertTrue(c.poses().equals(b.poses()) && c.coque(), "sauvegarde"); h.succeed();
+        h.assertTrue(c.poses().stream().map(x -> x.pose).toList().equals(b.poses().stream().map(x -> x.pose).toList()), "sauvegarde"); h.succeed();
+    }
+    @GameTest(template = "vide") public static void cinq_cent_douze_cubions_dans_un_bloc(GameTestHelper h) {
+        h.setBlock(P, Registre.CADRE.get()); CadreBE b = h.getBlockEntity(P); long t = System.nanoTime();
+        for (int i = 0; i < 512; i++) h.assertTrue(b.ajouter(new Pose("cubion", (i & 7) * 8, (i >> 3 & 7) * 8, (i >> 6) * 8, NORD)), "cubion " + i);
+        long u = System.nanoTime(); b.forme(false); b.forme(true); long v = System.nanoTime(); int n = b.relies(b.poses().get(0)).size(); long w = System.nanoTime();
+        System.out.printf("[nexus] 512 cubions : posés en %.1f ms, formes %.1f ms, réseau %.1f ms%n", (u - t) / 1e6, (v - u) / 1e6, (w - v) / 1e6); h.assertTrue(n == 512, "reliés " + n); h.succeed();
+    }
+    @GameTest(template = "vide") public static void les_vingt_quatre_orientations(GameTestHelper h) {
+        Pose p = new Pose("bion_micro", 1, 2, 4, 7);
+        for (int r = 0; r < 24; r++) {
+            Pose t = Rot.tourner(p, r, 8); h.assertTrue(Rot.tourner(t, Rot.inverse(r), 8).equals(p), "aller-retour " + r); h.assertTrue(Rot.proche(Rot.q(r)) == r, "proche " + r);
+            var a = Rot.q(r).transform(new org.joml.Vector3f(1 + 1.5f - 4, 2 + 1.5f - 4, 4 + 1.5f - 4)); var c = t.boite().getCenter().scale(64);
+            h.assertTrue(Math.abs(a.x + 4 - c.x) + Math.abs(a.y + 4 - c.y) + Math.abs(a.z + 4 - c.z) < 1e-3, "le dessin et la grille ne tournent pas pareil : " + r);
+        }
+        h.succeed();
     }
     @GameTest(template = "vide") public static void ne_depasse_pas(GameTestHelper h) {
-        CadreBE b = cadre(h, P, false, "bion_micro");
-        h.assertFalse(b.libre(new Pose("bion_micro", 6, 0, 0, Direction.UP)), "dépasse"); h.assertFalse(b.libre(new Pose("bion_micro", 2, 2, 2, Direction.UP)), "chevauche"); h.succeed();
+        CadreBE b = cadre(h, P, "bion_micro");
+        h.assertFalse(b.libre(new Pose("bion_micro", 62, 0, 0, NORD)), "dépasse du bloc"); h.assertFalse(b.libre(new Pose("bion_micro", 30, 2, 30, NORD)), "chevauche"); h.assertFalse(b.libre(new Pose("bion_micro", 27, 5, 28, NORD)), "traverse la cage"); h.assertTrue(b.libre(new Pose("bion_micro", 25, 0, 28, NORD)), "contre la cage"); h.succeed();
     }
-    @GameTest(template = "vide") public static void poser_a_la_main_et_reprendre(GameTestHelper h) {
-        h.setBlock(P, Blocks.STONE); ServerPlayer j = joueur(h); ItemStack s = CadreBE.objet("bion_interface"); s.setCount(3); j.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, s);
-        BlockPos a = h.absolutePos(P); Vec3 v = Vec3.atLowerCornerOf(a).add(.3, 1, .3);
-        var c = new net.minecraft.world.item.context.UseOnContext(j, net.minecraft.world.InteractionHand.MAIN_HAND, new BlockHitResult(v, Direction.UP, a, false));
-        var vise = Grille.viser(h.getLevel(), new BlockHitResult(v, Direction.UP, a, false), "bion_interface", j.getDirection().getOpposite());
-        s.useOn(c); CadreBE b = h.getBlockEntity(P.above());
-        h.assertTrue(b.poses().size() == 1 && b.poses().get(0).equals(vise.pose()), "le bion n'est pas là où le fantôme le montrait"); h.assertTrue(s.getCount() == 2, "objet pas consommé");
-        s.useOn(c); h.assertTrue(b.poses().size() == 1 && s.getCount() == 2, "posé sur un autre");
-        ItemStack r = b.retirer(b.poses().get(0)); h.assertTrue(r.is(s.getItem()), "pas rendu"); h.assertBlockPresent(Blocks.AIR, P.above()); partir(j); h.succeed();
+    @GameTest(template = "vide") public static void un_ancien_monde_se_relit(GameTestHelper h) {
+        var r = h.getLevel().registryAccess(); var t = new net.minecraft.nbt.CompoundTag(); var l = new net.minecraft.nbt.ListTag(); var o = new net.minecraft.nbt.CompoundTag();
+        o.putString("id", "bion_interface"); o.putByteArray("p", new byte[]{2, 0, 4, 3}); l.add(o); t.put("poses", l); t.putBoolean("coque", true);
+        CadreBE c = new CadreBE(h.absolutePos(P), Registre.CADRE.get().defaultBlockState()); c.loadWithComponents(t, r);
+        h.assertTrue(c.poses().size() == 2 && c.poses().get(0).pose.contient(c.poses().get(1).pose) && c.poses().get(1).pose.dir() == Direction.SOUTH, "" + c.poses().size()); h.succeed();
+    }
+    private static Grille.Cible viser(GameTestHelper h, ServerPlayer j, Vec3 v, Direction n, BlockPos b, Vec3 regard) { return Grille.viser(h.getLevel(), new BlockHitResult(v, n, b, false), regard, j, j.getMainHandItem(), false); }
+    @GameTest(template = "vide") public static void poser_prendre_reposer(GameTestHelper h) {
+        h.setBlock(P, Blocks.STONE); ServerPlayer j = joueur(h); var main = net.minecraft.world.InteractionHand.MAIN_HAND; BlockPos a = h.absolutePos(P), pos = a.above(); Vec3 v = Vec3.atLowerCornerOf(a).add(.3, 1, .7);
+        // un cubion sur la pierre, un autre visé de travers contre lui : l'aimant l'aligne
+        ItemStack s = CadreBE.objet("cubion"); s.setCount(2); j.setItemInHand(main, s);
+        var t = viser(h, j, v, Direction.UP, a, new Vec3(0, -1, 0)); h.assertTrue(t.ok() && BionItem.poser(j, t.pos(), t.pose()), "cubion refusé"); h.assertTrue(s.getCount() == 1, "objet pas consommé"); h.assertFalse(BionItem.poser(j, t.pos(), t.pose()), "posé deux fois au même endroit");
+        Pose un = t.pose(); Vec3 cote = Vec3.atLowerCornerOf(pos).add(un.max(Direction.Axis.X) / 64.0, .05, (un.min(Direction.Axis.Z) + 6) / 64.0);
+        var t2 = viser(h, j, cote, Direction.EAST, pos, new Vec3(-1, 0, 0)); h.assertTrue(t2.ok() && t2.pose().x() == un.x() + 8 && t2.pose().z() == un.z() && t2.pose().y() == 0, "pas aligné : " + t2.pose());
+        // un bion visé à travers la cage se range au fond, dedans
+        s = CadreBE.objet("bion_gyro"); j.setItemInHand(main, s); Vec3 dessus = Vec3.atLowerCornerOf(pos).add((un.x() + 3) / 64.0, 8 / 64.0, (un.z() + 3) / 64.0);
+        t = viser(h, j, dessus, Direction.UP, pos, new Vec3(0, -1, 0)); h.assertTrue(t.ok() && un.contient(t.pose()) && t.pose().y() == 0 && BionItem.poser(j, t.pos(), t.pose()), "pas au fond : " + t.pose());
+        // une face se clipse sur le côté visé, une deuxième au même endroit va devant
+        j.setItemInHand(main, CadreBE.objet("face_rgb")); t = viser(h, j, dessus, Direction.UP, pos, new Vec3(0, -1, 0)); h.assertTrue(t.ok() && un.contient(t.pose()) && t.pose().dir() == Direction.UP && t.pose().y() == 7 && BionItem.poser(j, t.pos(), t.pose()), "face : " + t.pose());
+        // on prend le cubion dans les mains : il garde tout, on le tourne, on le repose
+        CadreBE b = h.getBlockEntity(P.above()); j.setItemInHand(main, ItemStack.EMPTY); h.getBlockState(P.above()).useWithoutItem(h.getLevel(), j, new BlockHitResult(Vec3.atLowerCornerOf(pos).add((un.x() + 4) / 64.0, .002, un.z() / 64.0), Direction.NORTH, pos, false));
+        ItemStack k = j.getMainHandItem(); h.assertTrue(k.is(CadreBE.objet("cubion").getItem()) && Paquet.contenu(Paquet.de(k)).size() == 2, "pas pris avec son contenu : " + k); h.assertBlockPresent(Blocks.AIR, P.above());
+        int r = Rot.de(Direction.DOWN) + 1; k.set(Registre.ROT.get(), r); t = viser(h, j, v, Direction.UP, a, new Vec3(0, -1, 0)); h.assertTrue(t.pose().rot() == r && t.ok() && BionItem.poser(j, t.pos(), t.pose()), "pas reposé");
+        b = h.getBlockEntity(P.above()); h.assertTrue(b.poses().size() == 3 && un(b, "face_rgb").pose.dir() != Direction.UP, "le contenu n'a pas tourné"); for (Posee q : b.poses()) h.assertTrue(q == b.poses().get(0) || b.poses().get(0).pose.contient(q.pose), "sorti de la cage : " + q.pose);
+        CadreBlock.decrocher(j, pos, un(b, "bion_gyro").pose); h.assertTrue(b.poses().size() == 2 && j.getInventory().countItem(CadreBE.objet("bion_gyro").getItem()) == 1, "décroché " + b.poses().size() + " " + j.getInventory().items); partir(j); h.succeed();
+    }
+    @GameTest(template = "vide") public static void personne_dedans(GameTestHelper h) {
+        ServerPlayer j = joueur(h); h.setBlock(P.north().below(), Blocks.STONE); j.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, CadreBE.objet("cubion"));
+        h.assertFalse(BionItem.poser(j, j.blockPosition(), new Pose("cubion", 28, 0, 28, NORD)), "posé dans quelqu'un"); h.assertFalse(BionItem.poser(j, j.blockPosition().above(40), new Pose("cubion", 28, 0, 28, NORD)), "posé à 40 blocs"); h.assertFalse(BionItem.poser(j, j.blockPosition().east(), new Pose("cubion", 60, 0, 28, NORD)), "hors du bloc"); h.assertFalse(BionItem.poser(j, j.blockPosition().east(), new Pose("nid", 0, 0, 0, NORD)), "autre objet que celui en main"); partir(j); h.succeed();
     }
     @GameTest(template = "vide", timeoutTicks = 100) public static void le_micro_allume_puis_s_eteint(GameTestHelper h) {
-        CadreBE b = cadre(h, P, true, "bion_micro", "face_rgb"); CadreBE v = cadre(h, P.east(), true, "face_rgb");
+        CadreBE b = cadre(h, P, 56, 0, "bion_micro", "face_rgb"); CadreBE v = cadre(h, P.east(), 0, 0, "face_rgb"), loin = cadre(h, P.east(2), 28, 0, "face_rgb");
         h.runAfterDelay(5, () -> { h.getLevel().gameEvent(null, GameEvent.BLOCK_PLACE, h.absolutePos(P.south(2))); });
-        h.runAfterDelay(8, () -> { h.assertTrue(b.actif() && v.actif(), "sourd, ou le voisin n'a rien reçu"); h.assertBlockProperty(P, CadreBlock.LUMIERE, 15); });
+        h.runAfterDelay(8, () -> { h.assertTrue(b.actif() && v.actif(), "sourd, ou le voisin n'a rien reçu"); h.assertBlockProperty(P, CadreBlock.LUMIERE, 13); h.assertFalse(loin.actif(), "allumé sans contact"); });
         h.runAfterDelay(70, () -> { h.assertBlockProperty(P, CadreBlock.ACTIF, false); h.assertBlockProperty(P.east(), CadreBlock.LUMIERE, 0); h.succeed(); });
     }
     @GameTest(template = "vide", timeoutTicks = 100) public static void la_radio_porte(GameTestHelper h) {
-        CadreBE a = cadre(h, new BlockPos(0, 1, 0), true, "bion_nfc", "bion_radio"), b = cadre(h, new BlockPos(4, 1, 4), true, "bion_radio");
-        a.impulsion(40); h.assertTrue(b.actif(), "pas reçu"); h.runAfterDelay(60, () -> { h.assertFalse(a.actif() || b.actif(), "boucle radio"); h.succeed(); });
+        CadreBE a = cadre(h, new BlockPos(0, 1, 0), "bion_radio"), b = cadre(h, new BlockPos(4, 1, 4), "bion_radio");
+        a.impulsion(a.poses().get(0), 40); h.assertTrue(b.actif(), "pas reçu"); h.runAfterDelay(60, () -> { h.assertFalse(a.actif() || b.actif(), "boucle radio"); h.succeed(); });
     }
     @GameTest(template = "vide") public static void l_interface_bascule_le_groupe(GameTestHelper h) {
-        CadreBE a = cadre(h, P, true, "bion_interface"), b = cadre(h, P.above(), true); a.basculer(); h.assertTrue(b.actif(), "voisin"); a.basculer(); h.assertFalse(a.actif() || b.actif(), "resté allumé"); h.succeed();
+        CadreBE a = cadre(h, P, 0, 56, "bion_interface"), b = cadre(h, P.above(), 0, 0); a.basculer(a.poses().get(0)); h.assertTrue(b.actif(), "voisin"); a.basculer(a.poses().get(0)); h.assertFalse(a.actif() || b.actif(), "resté allumé"); h.succeed();
     }
     @GameTest(template = "vide", timeoutTicks = 400, skyAccess = true) public static void le_vaisseau_livre(GameTestHelper h) {
         ServerPlayer j = joueur(h); Banque q = Banque.de(j.server); long avant = q.solde(j.getUUID()); BlockPos ou = h.absolutePos(P);
@@ -91,11 +130,12 @@ public class Essais {
         for (int x = 0; x < 5; x++) h.setBlock(new BlockPos(x, 2, 2), Registre.TUYAU.get());
         CubionTuyau c = new CubionTuyau(Registre.CUBION_TUYAU.get(), h.getLevel()); c.poserSur(h.absolutePos(new BlockPos(0, 2, 2))); h.getLevel().addFreshEntity(c);
         double x0 = c.getX(), z0 = c.getZ(); double[] vu = new double[1]; h.onEachTick(() -> vu[0] = Math.max(vu[0], Math.abs(c.getX() - x0) + Math.abs(c.getZ() - z0)));
-        h.runAfterDelay(150, () -> { h.assertTrue(c.isAlive() && vu[0] > 3.5 && vu[0] < 4.1, "parcouru " + vu[0]); c.discard(); h.succeed(); });
+        h.runAfterDelay(190, () -> { h.assertTrue(c.isAlive() && vu[0] > 3.5 && vu[0] < 4.1, "parcouru " + vu[0]); c.discard(); h.succeed(); });
     }
     @GameTest(template = "vide") public static void mille_bions_dorment(GameTestHelper h) {
-        for (int i = 0; i < 25; i++) cadre(h, new BlockPos(i % 5, 1, i / 5), true, "bion_interface", "bion_interface", "bion_interface", "bion_gyro");
-        long t = System.nanoTime(); CadreBE b = h.getBlockEntity(P); for (int i = 0; i < 100; i++) { b.basculer(); }
-        double ms = (System.nanoTime() - t) / 1e8; System.out.println("[nexus] basculer un groupe de 25 cubions : " + ms + " ms"); h.assertTrue(ms < 10, ms + " ms"); h.succeed();
+        for (int i = 0; i < 25; i++) { h.setBlock(new BlockPos(i % 5, 1, i / 5), Registre.CADRE.get()); CadreBE c = h.getBlockEntity(new BlockPos(i % 5, 1, i / 5)); for (int k = 0; k < 64; k++) c.ajouter(new Pose("cubion", (k & 7) * 8, 0, (k >> 3) * 8, NORD)); }
+        CadreBE b = h.getBlockEntity(P); int n = b.relies(b.poses().get(0)).size(); long t = System.nanoTime(); for (int i = 0; i < 100; i++) b.basculer(b.poses().get(0));
+        h.assertTrue(n == 1600, "reliés " + n);
+        double ms = (System.nanoTime() - t) / 1e8; System.out.println("[nexus] basculer un tapis de 1600 cubions : " + ms + " ms"); h.assertTrue(ms < 10, ms + " ms"); h.succeed();
     }
 }

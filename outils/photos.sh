@@ -1,8 +1,13 @@
 #!/bin/bash
-# photos.sh : attend que le jeu soit là, prend les vues de la vitrine → /tmp/nexus-vue/planche.png
-cd "$(dirname "$0")" || exit 1; V=/tmp/nexus-vue; L=""
-for i in $(seq 40); do grep -q "Essai joined" $V/serveur.log /tmp/nexus-inst/boot.log 2>/dev/null && break; sleep 1; done
-vue() { ./vue.sh cmd "tp Essai $2" >/dev/null; sleep 1.5; ./vue.sh photo "$1"; L="$L -i $V/$1.png"; }
-./vue.sh cmd "item replace entity Essai weapon.mainhand with nexus:bion_gyro"; sleep 1
-vue a "1.5 -59.6 -2.8 0 12"; vue b "6.5 -59.6 -2.4 0 15"; vue c "2.5 -57.5 -1 0 15"; vue d "-1.6 -58.6 -1.2 -55 30"
-ffmpeg -loglevel error -y $L -filter_complex "xstack=inputs=4:layout=0_0|w0_0|0_h0|w0_h0" $V/planche.png
+# photos.sh NOM "x y z yaw pitch" [touche maintenue] … : place le joueur, prend la vue → /tmp/nexus-vue/planche.png
+cd "$(dirname "$0")" || exit 1; V=/tmp/nexus-vue; L=(); export DISPLAY=:93
+while [ $# -ge 2 ]; do
+  n=$1; ./vue.sh cmd "tp Essai $2" >/dev/null; shift 2; t=; case "${1:-}" in +*) t=${1#+}; shift ;; esac
+  sleep .6; [ -n "$t" ] && xdotool keydown "$t"; sleep 1.2; ./vue.sh photo "$n"; [ -n "$t" ] && xdotool keyup "$t"; L+=("$V/$n.png")
+done
+python3 - "$V/planche.png" "${L[@]}" <<'P'
+import sys; from PIL import Image
+f = [Image.open(x) for x in sys.argv[2:]]; c = 2 if len(f) > 1 else 1; w, h = f[0].size; o = Image.new("RGB", (w * c, h * -(-len(f) // c)))
+for i, x in enumerate(f): o.paste(x, (i % c * w, i // c * h))
+o.save(sys.argv[1])
+P

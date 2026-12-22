@@ -1,6 +1,18 @@
 {
- "parent": "minecraft:block/cube_all",
+ "loader": "neoforge:obj",
+ "model": "nexus:models/obj/nid.obj",
+ "flip_v": true,
+ "automatic_culling": false,
+ "shade_quads": true,
+ "emissive_ambient": true,
+ "render_type": "minecraft:cutout_mipped",
  "textures": {
-  "all": "nexus:block/nid"
+  "d": "nexus:block/nid_d",
+  "e": "nexus:block/nid_e",
+  "n": "nexus:block/nid_n",
+  "s": "nexus:block/nid_s",
+  "u": "nexus:block/nid_u",
+  "w": "nexus:block/nid_w",
+  "particle": "nexus:block/nid_d"
  }
 }

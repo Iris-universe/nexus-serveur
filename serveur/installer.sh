@@ -18,6 +18,7 @@ sudo mkdir -p $D/mods; sudo rsync -a --delete $T/mods/ $D/mods/
 echo '-Xms2G -Xmx5G -XX:+UseG1GC -XX:MaxGCPauseMillis=80 -XX:+ParallelRefProcEnabled -XX:+UseStringDeduplication' | sudo tee $D/user_jvm_args.txt >/dev/null
 echo eula=true | sudo tee $D/eula.txt >/dev/null
 sudo test -f $D/server.properties || { sed "s/@PORT@/$PORT/;s/@RCON@/$((PORT+1))/;s/@MDP@/$(openssl rand -hex 16)/" serveur/server.properties | sudo tee $D/server.properties >/dev/null; sudo chmod 600 $D/server.properties; }
+V=$(basename "$JAR" .jar); V=${V##*-}; sudo sed -i "s/^motd=.*/motd=\\\\u00A76Nexus $V\\\\u00A77 \\\\u00B7 modpack $V/" $D/server.properties
 sudo chown -R nexus-mc: $D
 sudo install -d /usr/local/lib/nexus-mc; sudo install -m644 outils/rcon.py /usr/local/lib/nexus-mc/; sudo install -m755 serveur/nexus-mc /usr/local/bin/
 sudo install -m644 serveur/nexus-mc.service serveur/nexus-mc-sauve.service serveur/nexus-mc-sauve.timer /etc/systemd/system/

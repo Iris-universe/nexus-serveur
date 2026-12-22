@@ -6,3 +6,4 @@ runs/
 mod/src/main/generated/.cache/
 /serveur/donnees/
 __pycache__/
+dist/

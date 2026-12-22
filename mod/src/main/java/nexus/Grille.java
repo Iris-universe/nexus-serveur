@@ -1,51 +1,107 @@
 package nexus;
 
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
+import java.util.*;
+import net.minecraft.core.*;
 import net.minecraft.util.Mth;
-import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.*;
 
-/** Où un bion se poserait : le MÊME calcul pour le fantôme (client) et pour la pose (serveur). */
+/** Où un bion se poserait. Le fantôme calcule, le joueur envoie exactement ce qu'il a vu, le serveur vérifie avec `possible`. */
 public final class Grille {
-    public record Cible(BlockPos pos, Pose pose, boolean ok) {}
+    public record Cible(BlockPos pos, Pose pose, Direction sur, boolean ok) {}
 
-    public static Cible viser(BlockGetter monde, BlockHitResult hit, String id, Direction regard) {
-        var b = Catalogue.BIONS.get(id);
-        Direction n = hit.getDirection();
-        Vec3 h = hit.getLocation();
-        BlockPos pos = hit.getBlockPos();
+    /** @param fin accroupi : pas de 16 mm au lieu de 32 (128 pour un cubion), sans aimant */
+    public static Cible viser(Level monde, BlockHitResult hit, Vec3 regard, Player j, ItemStack s, boolean fin) {
+        var b = ((BionItem) s.getItem()).bion();
+        Direction n = hit.getDirection(); Vec3 h = hit.getLocation(); BlockPos pos = hit.getBlockPos();
+        int[] zone = {0, 0, 0, Pose.N, Pose.N, Pose.N};
         CadreBE la = monde.getBlockEntity(pos) instanceof CadreBE c ? c : null;
-        // face d'un cubion touché : elle se colle sur ce côté-là de la cage
-        if (b.face() && la != null && la.coque()) {
-            Pose p = plaque(id, n);
-            if (la.libre(p)) return new Cible(pos, p, true);
-        }
-        // un quart de case devant la surface touchée : dans le même bloc si on vise un bion posé au milieu
-        Vec3 d = h.add(Vec3.atLowerCornerOf(n.getNormal()).scale(1 / 32.0));
-        BlockPos ou = BlockPos.containing(d);
-        if (!ou.equals(pos)) { pos = ou; la = monde.getBlockEntity(pos) instanceof CadreBE c ? c : null; }
-        Pose p;
-        if (b.face()) p = plaque(id, n.getOpposite());
-        else {
-            int t = b.cases();
-            int[] c = new int[3];
-            for (Direction.Axis a : Direction.Axis.values()) {
-                double v = (d.get(a) - pos.get(a)) * 8;
-                int i = a.ordinal();
-                if (a == n.getAxis()) c[i] = n.getAxisDirection() == Direction.AxisDirection.POSITIVE ? Mth.floor(v) : Mth.floor(v) - t + 1;
-                else c[i] = Mth.floor(v - t / 2.0 + 0.5);
-                c[i] = Mth.clamp(c[i], 0, 8 - t);
+        Posee touche = la == null ? null : la.vise(h.subtract(Vec3.atLowerCornerOf(pos)), true);
+        boolean dansUneCage = false;
+        if (touche != null && touche.pose.cage()) {
+            Pose cage = touche.pose;
+            if (b.plaque()) {
+                // une face de cubion se clipse sur le côté visé de la cage
+                Pose p = plaque(b, cage, n, tour(s));
+                if (la.libre(p)) return new Cible(pos, p, n, possible(monde, pos, p, j, s));
+            } else if (b.max() < Pose.CUBION) {
+                // un petit bion va dans la cage, contre ce qu'on voit au fond
+                Vec3 o = Vec3.atLowerCornerOf(pos), a = h.subtract(o).add(regard.scale(1e-4)), z = a.add(regard.scale(0.5));
+                Vec3 fond = null; Direction cote = n; double dm = 9;
+                for (Posee q : la.poses()) if (cage.contient(q.pose)) {
+                    var r = AABB.clip(List.of(q.pose.boite()), a, z, BlockPos.ZERO);
+                    if (r != null && r.getLocation().distanceToSqr(a) < dm) { dm = r.getLocation().distanceToSqr(a); fond = r.getLocation(); cote = r.getDirection(); }
+                }
+                if (fond == null) {
+                    double t = 9; AABB k = cage.boite();
+                    for (Direction.Axis x : Direction.Axis.values()) {
+                        double v = regard.get(x); if (Math.abs(v) < 1e-6) continue;
+                        double u = ((v > 0 ? k.max(x) : k.min(x)) - a.get(x)) / v;
+                        if (u < t) { t = u; cote = Direction.fromAxisAndDirection(x, v > 0 ? Direction.AxisDirection.NEGATIVE : Direction.AxisDirection.POSITIVE); }
+                    }
+                    fond = a.add(regard.scale(t));
+                }
+                h = fond.add(o); n = cote; dansUneCage = true;
+                zone = new int[]{cage.x(), cage.y(), cage.z(), cage.x() + 8, cage.y() + 8, cage.z() + 8};
             }
-            p = new Pose(id, c[0], c[1], c[2], regard);
         }
-        boolean ok = la != null ? la.libre(p) : monde.getBlockState(pos).canBeReplaced() && monde.getFluidState(pos).isEmpty();
-        return new Cible(pos, p, ok);
+        if (!dansUneCage) {
+            BlockPos ou = BlockPos.containing(h.add(Vec3.atLowerCornerOf(n.getNormal()).scale(1e-3)));
+            if (!ou.equals(pos)) { pos = ou; la = monde.getBlockEntity(pos) instanceof CadreBE c ? c : null; }
+        }
+        int rot = b.plaque() ? Rot.composer(aPlat(n, j.getDirection()), Rot.de(Direction.NORTH) + tour(s)) : orientation(s, j);
+        Pose p = new Pose(b.id(), 0, 0, 0, rot);
+        int[] c = new int[3], g = new int[3]; double[] brut = new double[3];
+        for (Direction.Axis a : Direction.Axis.values()) {
+            int i = a.ordinal(), d = p.dim(a); double v = (h.get(a) - pos.get(a)) * Pose.N;
+            if (a == n.getAxis()) { brut[i] = c[i] = g[i] = n.getAxisDirection() == Direction.AxisDirection.POSITIVE ? Mth.ceil(v - 0.02) : Mth.floor(v + 0.02) - d; }
+            else { brut[i] = v - d / 2.0; int pas = fin ? 1 : d >= Pose.CUBION ? Pose.CUBION : 2; c[i] = g[i] = (int) Math.round((brut[i] - zone[i]) / pas) * pas + zone[i]; }
+            brut[i] = Mth.clamp(brut[i], zone[i], zone[i + 3] - d); c[i] = g[i] = Mth.clamp(c[i], zone[i], zone[i + 3] - d);
+        }
+        if (!fin && la != null) for (Direction.Axis a : Direction.Axis.values()) if (a != n.getAxis()) c[a.ordinal()] = aimant(la, p, brut, c, a, n, zone);
+        p = new Pose(b.id(), c[0], c[1], c[2], rot);
+        // l'aimant a visé trop juste : la grille simple passe peut-être
+        if (la != null && !la.libre(p)) { Pose q = new Pose(b.id(), g[0], g[1], g[2], rot); if (la.libre(q)) p = q; }
+        return new Cible(pos, p, n, possible(monde, pos, p, j, s));
     }
-    private static Pose plaque(String id, Direction cote) {
-        int p = cote.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 7 : 0;
-        return new Pose(id, cote.getAxis() == Direction.Axis.X ? p : 0, cote.getAxis() == Direction.Axis.Y ? p : 0, cote.getAxis() == Direction.Axis.Z ? p : 0, cote);
+    /** Attiré par les voisins : bord contre bord, ou aligné. */
+    private static int aimant(CadreBE la, Pose p, double[] brut, int[] c, Direction.Axis a, Direction n, int[] zone) {
+        int i = a.ordinal(), d = p.dim(a), mieux = c[i]; double dm = Math.max(2, d / 2.0) + 0.01;
+        for (Posee o : la.poses()) {
+            boolean pres = true;
+            for (Direction.Axis k : Direction.Axis.values()) if (k != a) { double u = brut[k.ordinal()]; pres &= u < o.pose.max(k) + 2 && o.pose.min(k) < u + p.dim(k) + 2; }
+            if (!pres) continue;
+            int u = o.pose.min(a), v = o.pose.max(a);
+            for (int k : new int[]{u - d, v, u, v - d}) { double e = Math.abs(k - brut[i]); if (e < dm && k >= zone[i] && k + d <= zone[i + 3]) { dm = e; mieux = k; } }
+        }
+        return mieux;
     }
+    /** Le serveur ne croit personne : place libre, bloc remplaçable, personne dedans. */
+    static boolean possible(Level l, BlockPos pos, Pose p, Player j, ItemStack s) {
+        if (!p.valide() || !l.isInWorldBounds(pos) || !l.isLoaded(pos) || !l.mayInteract(j, pos)) return false;
+        List<Posee> tout = Paquet.ouvrir(p, Paquet.de(s));
+        if (l.getBlockEntity(pos) instanceof CadreBE b) { if (b.poses().size() + tout.size() > CadreBE.POSES_MAX) return false; for (Posee q : tout) if (!b.libre(q.pose)) return false; }
+        else if (!l.getBlockState(pos).canBeReplaced() || !l.getFluidState(pos).isEmpty()) return false;
+        return l.getEntitiesOfClass(LivingEntity.class, p.boite().move(pos).deflate(1e-3), e -> e.isAlive() && !e.isSpectator()).isEmpty();
+    }
+    private static Pose plaque(Catalogue.Bion b, Pose cage, Direction n, int tour) {
+        int rot = Rot.composer(Rot.de(n), Rot.de(Direction.NORTH) + tour); Pose p = new Pose(b.id(), 0, 0, 0, rot);
+        int[] c = new int[3];
+        for (Direction.Axis a : Direction.Axis.values()) c[a.ordinal()] = a == n.getAxis() && n.getAxisDirection() == Direction.AxisDirection.POSITIVE ? cage.max(a) - p.dim(a) : cage.min(a) + (a == n.getAxis() ? 0 : (Pose.CUBION - p.dim(a)) / 2);
+        return p.bouger(c[0], c[1], c[2]);
+    }
+    /** Une face posée à plat : son dessin vers l'extérieur, son haut loin du joueur. */
+    private static int aPlat(Direction n, Direction joueur) {
+        int r = Rot.de(n);
+        if (n.getAxis() != Direction.Axis.Y) return r;
+        for (int t = 0; t < 4; t++) { var v = Rot.q(r + t).transform(new org.joml.Vector3f(0, 1, 0)); if (Direction.getNearest(v.x, v.y, v.z) == joueur) return r + t; }
+        return r;
+    }
+    static int tour(ItemStack s) { Integer r = s.get(Registre.ROT.get()); return r == null ? 0 : r & 3; }
+    /** Vers le joueur, ou comme il l'a tourné. */
+    public static int orientation(ItemStack s, Player j) { Integer r = s.get(Registre.ROT.get()); return r != null && Rot.bon(r) ? r : Rot.de(j.getDirection().getOpposite()); }
     private Grille() {}
 }

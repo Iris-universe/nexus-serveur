@@ -1,20 +1,22 @@
 package nexus.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.vertex.*;
 import com.mojang.math.Axis;
-import java.util.List;
+import java.util.*;
 import net.minecraft.client.*;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.*;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.blockentity.*;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.*;
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.resources.model.ModelResourceLocation;
+import net.minecraft.client.renderer.texture.*;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.*;
@@ -23,82 +25,150 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.*;
 import net.neoforged.fml.common.*;
 import net.neoforged.neoforge.client.event.*;
-import net.neoforged.neoforge.client.model.data.ModelData;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import nexus.*;
 
 @Mod(value = "nexus", dist = Dist.CLIENT)
 public class NexusClient {
-    static final List<String> DECORS = List.of("vaisseau", "cubion", "cubion_tuyau");
+    static final List<String> DECORS = List.of("vaisseau", "cubion_tuyau");
+    static final KeyMapping ZOOM = new KeyMapping("key.nexus.zoom", InputConstants.KEY_C, "key.categories.nexus"), REGARDER = new KeyMapping("key.nexus.regarder", InputConstants.KEY_V, "key.categories.nexus");
+    /** 1 = vue normale. */
+    private static float zoom = 1; private static double finesse = 1;
+    private static long image0; private static int attendre, repos;
+
     public NexusClient(IEventBus bus) {
         bus.addListener((ModelEvent.RegisterAdditional e) -> {
-            for (var b : Catalogue.BIONS.values()) if (b.surGrille()) { e.register(CadreModele.lieu(b.id())); e.register(CadreModele.lieu(b.id() + "_on")); }
+            for (var b : Catalogue.BIONS.values()) if (b.surGrille()) { e.register(CadreModele.lieu(b.id())); if (!b.id().equals("cubion")) e.register(CadreModele.lieu(b.id() + "_on")); }
             for (String d : DECORS) e.register(CadreModele.lieu(d));
         });
-        bus.addListener((ModelEvent.ModifyBakingResult e) -> e.getModels().replaceAll((k, m) -> k.id().equals(Registre.id("cadre")) && !k.variant().equals("inventory") ? new CadreModele(m) : m));
+        bus.addListener((ModelEvent.ModifyBakingResult e) -> e.getModels().replaceAll((k, m) -> k.id().equals(Registre.id("cadre")) ? new CadreModele(m)
+            : k.id().equals(Registre.id("tuyau")) && !k.variant().equals("inventory") ? new TuyauModele(m) : k.id().equals(Registre.id("cubion")) && k.variant().equals("inventory") ? new CadreModele.Contenu(m) : m));
         bus.addListener((ModelEvent.BakingCompleted e) -> CadreModele.recharger(e.getModels()));
+        bus.addListener((RegisterKeyMappingsEvent e) -> { e.register(ZOOM); e.register(REGARDER); });
+        bus.addListener((RegisterGuiLayersEvent e) -> e.registerAbove(VanillaGuiLayers.CROSSHAIR, Registre.id("visee"), (g, t) -> etiquette(g)));
         bus.addListener((EntityRenderersEvent.RegisterRenderers e) -> {
             e.registerEntityRenderer(Registre.VAISSEAU.get(), VaisseauVu::new);
             e.registerEntityRenderer(Registre.CUBION_TUYAU.get(), CubionVu::new);
             e.registerBlockEntityRenderer(Registre.ETAL_BE.get(), c -> new EtalVu(c.getItemRenderer()));
         });
-        NeoForge.EVENT_BUS.addListener(NexusClient::fantome);
-        NeoForge.EVENT_BUS.addListener(NexusClient::molette);
+        var jeu = NeoForge.EVENT_BUS;
+        jeu.addListener(NexusClient::fantome); jeu.addListener(NexusClient::molette); jeu.addListener(NexusClient::contour); jeu.addListener(NexusClient::decrocher); jeu.addListener(NexusClient::tour);
+        jeu.addListener((ViewportEvent.ComputeFov e) -> { if (e.usedConfiguredFov()) e.setFOV(e.getFOV() * approche()); });
+        jeu.addListener((CalculatePlayerTurnEvent e) -> { if (zoom < .98f) e.setMouseSensitivity(e.getMouseSensitivity() * finesse); });
+        jeu.addListener((ScreenEvent.Render.Post e) -> { if (e.getScreen() instanceof net.minecraft.client.gui.screens.TitleScreen t) e.getGuiGraphics().drawString(Minecraft.getInstance().font, "Nexus " + Nexus.version(), 2, 2, 0xFFFF9A3D); });
     }
+    static TextureAtlasSprite image(String n) { return Minecraft.getInstance().getModelManager().getAtlas(InventoryMenu.BLOCK_ATLAS).getSprite(Registre.id("block/" + n)); }
 
-    /** Molette + accroupi, un bion en main : on choisit le côté qu'il regarde. */
+    // --- voir de près : la touche, ou accroupi avec un bion en main ----------------------------------------------
+    private static float approche() {
+        LocalPlayer j = Minecraft.getInstance().player; long t = net.minecraft.Util.getMillis(); float dt = Math.min(.1f, (t - image0) / 1000f); image0 = t;
+        float but = j == null || Minecraft.getInstance().screen != null ? 1 : ZOOM.isDown() ? .18f : precis(j) ? .35f : 1;
+        zoom += (but - zoom) * (1 - (float) Math.exp(-14 * dt)); finesse = Math.sqrt(zoom) * .9;
+        return zoom;
+    }
+    private static boolean precis(LocalPlayer j) { return j.isShiftKeyDown() && CadreBlock.enMain(j); }
+
+    // --- dans les mains ----------------------------------------------------------------------------------------------
+    /** Le serveur va mettre un bion dans la main : dès qu'il y est, gros plan. */
+    public static void prendre() { attendre = 20; }
+    private static void tour(ClientTickEvent.Post e) {
+        Minecraft mc = Minecraft.getInstance(); if (repos > 0) repos--;
+        if (mc.player == null) return;
+        ItemStack s = mc.player.getMainHandItem(); boolean bion = s.getItem() instanceof BionItem;
+        if (attendre > 0) { attendre--; if (bion && mc.screen == null) { attendre = 0; mc.setScreen(new GrosPlan(s)); } }
+        while (REGARDER.consumeClick()) if (bion && mc.screen == null) mc.setScreen(new GrosPlan(s));
+    }
+    /** Molette + accroupi, un bion en main : un quart de tour (une face tourne sur elle-même). */
     private static void molette(InputEvent.MouseScrollingEvent e) {
         LocalPlayer j = Minecraft.getInstance().player;
-        if (j == null || !j.isShiftKeyDown() || !(j.getMainHandItem().getItem() instanceof BionItem b) || !b.bion().surGrille() || b.bion().face()) return;
-        int c = Math.floorMod(BionItem.regard(j.getMainHandItem(), j).get3DDataValue() + (e.getScrollDeltaY() > 0 ? 1 : -1), 6);
-        j.getMainHandItem().set(Registre.COTE.get(), c);
-        PacketDistributor.sendToServer(new Reseau.Tourner(c));
-        e.setCanceled(true);
+        if (j == null || !precis(j) || Minecraft.getInstance().screen != null) return;
+        ItemStack s = j.getMainHandItem(); boolean plus = e.getScrollDeltaY() > 0; int r;
+        if (((BionItem) s.getItem()).bion().plaque()) r = Math.floorMod(s.getOrDefault(Registre.ROT.get(), 0) + (plus ? 1 : 3), 4);
+        else r = Rot.proche(new org.joml.Quaternionf().rotationY((plus ? 1 : -1) * (float) Math.PI / 2).mul(Rot.q(Grille.orientation(s, j))));
+        s.set(Registre.ROT.get(), r); PacketDistributor.sendToServer(new Reseau.Tourner(r)); e.setCanceled(true);
     }
 
-    /** Le fantôme : le bion transparent là où il se poserait, cadre vert si ça passe, rouge sinon. */
+    // --- viser, poser, décrocher -----------------------------------------------------------------------------------------
+    private static Grille.Cible cible() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null || !CadreBlock.enMain(mc.player) || !(mc.hitResult instanceof BlockHitResult h) || h.getType() != HitResult.Type.BLOCK) return null;
+        return Grille.viser(mc.level, h, mc.player.getViewVector(1), mc.player, mc.player.getMainHandItem(), mc.player.isShiftKeyDown());
+    }
+    public static InteractionResult poser() {
+        Grille.Cible t = cible();
+        if (t == null || !t.ok()) return InteractionResult.FAIL;
+        PacketDistributor.sendToServer(new Reseau.Poser(t.pos(), t.pose())); return InteractionResult.SUCCESS;
+    }
+    private static Posee vise(BlockHitResult h) {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.level.getBlockEntity(h.getBlockPos()) instanceof CadreBE b ? b.vise(h.getLocation().subtract(Vec3.atLowerCornerOf(h.getBlockPos())), CadreBlock.enMain(mc.player)) : null;
+    }
+    private static void decrocher(PlayerInteractEvent.LeftClickBlock e) {
+        if (!e.getLevel().isClientSide || !(e.getLevel().getBlockState(e.getPos()).getBlock() instanceof CadreBlock)) return;
+        e.setCanceled(true);
+        if (repos > 0 || !(Minecraft.getInstance().hitResult instanceof BlockHitResult h) || !h.getBlockPos().equals(e.getPos())) return;
+        Posee p = vise(h); if (p == null) return;
+        repos = 5; PacketDistributor.sendToServer(new Reseau.Retirer(e.getPos(), p.pose));
+    }
+    /** Le contour de ce qu'on vise, pas de tout le bloc. */
+    private static void contour(RenderHighlightEvent.Block e) {
+        Minecraft mc = Minecraft.getInstance(); BlockHitResult h = e.getTarget();
+        if (CadreBlock.enMain(mc.player)) { e.setCanceled(true); return; }
+        if (!(mc.level.getBlockState(h.getBlockPos()).getBlock() instanceof CadreBlock)) return;
+        e.setCanceled(true); Posee p = vise(h); if (p == null) return;
+        Vec3 o = Vec3.atLowerCornerOf(h.getBlockPos()).subtract(e.getCamera().getPosition()); int c = p.pose.bion().couleur();
+        LevelRenderer.renderLineBox(e.getPoseStack(), e.getMultiBufferSource().getBuffer(RenderType.lines()), p.pose.boite().inflate(.0008).move(o), (c >> 16 & 255) / 255f, (c >> 8 & 255) / 255f, (c & 255) / 255f, .9f);
+    }
+    /** De près, le nom de ce qu'on vise. */
+    private static void etiquette(GuiGraphics g) {
+        Minecraft mc = Minecraft.getInstance();
+        if (zoom > .6f || mc.player == null || mc.level == null || mc.options.hideGui || CadreBlock.enMain(mc.player) || !(mc.hitResult instanceof BlockHitResult h)) return;
+        Posee p = vise(h); if (p == null) return; var b = p.pose.bion();
+        g.drawCenteredString(mc.font, b.nom() + " · " + b.mm() + " mm", g.guiWidth() / 2, g.guiHeight() / 2 + 12, 0xFF000000 | b.couleur());
+    }
+
+    /** Le fantôme : la vraie forme transparente là où elle se poserait, contour vert si ça passe, rouge sinon. */
     private static void fantome(RenderLevelStageEvent e) {
         if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.level == null || !(mc.hitResult instanceof BlockHitResult h) || h.getType() != HitResult.Type.BLOCK) return;
-        ItemStack s = mc.player.getMainHandItem();
-        if (!(s.getItem() instanceof BionItem b) || !b.bion().surGrille()) return;
-        Grille.Cible t = Grille.viser(mc.level, h, b.id, BionItem.regard(s, mc.player));
-        PoseStack ps = e.getPoseStack();
-        Vec3 o = Vec3.atLowerCornerOf(t.pos()).subtract(e.getCamera().getPosition());
+        Minecraft mc = Minecraft.getInstance(); Grille.Cible t = cible();
+        if (t == null) return;
+        PoseStack ps = e.getPoseStack(); Vec3 o = Vec3.atLowerCornerOf(t.pos()).subtract(e.getCamera().getPosition());
         ps.pushPose(); ps.translate(o.x, o.y, o.z);
         var buf = mc.renderBuffers().bufferSource();
-        float r = t.ok() ? 0.35f : 1, g = t.ok() ? 1 : 0.3f, bl = t.ok() ? 0.6f : 0.3f;
+        float r = t.ok() ? .35f : 1, g = t.ok() ? 1 : .3f, bl = t.ok() ? .6f : .3f; Pose p = t.pose();
+        boolean seule = p.bion().plaque() && !(mc.level.getBlockEntity(t.pos()) instanceof CadreBE c && c.poses().stream().anyMatch(x -> x.pose.contient(p)));
         VertexConsumer v = buf.getBuffer(RenderType.entityTranslucentCull(InventoryMenu.BLOCK_ATLAS));
-        for (BakedQuad q : CadreModele.quads(t.pose(), false)) v.putBulkData(ps.last(), q, (1 + r) / 2, (1 + g) / 2, (1 + bl) / 2, 0.6f, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+        List<BakedQuad> forme = new ArrayList<>(CadreModele.quads(p, false, seule, Pose.N));
+        for (Posee x : Paquet.ouvrir(p, Paquet.de(mc.player.getMainHandItem()))) if (x.pose != p) forme.addAll(CadreModele.quads(x.pose, false, false, Pose.N));
+        for (BakedQuad q : forme) v.putBulkData(ps.last(), q, (1 + r) / 2, (1 + g) / 2, (1 + bl) / 2, .7f, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
         buf.endBatch(RenderType.entityTranslucentCull(InventoryMenu.BLOCK_ATLAS));
-        VertexConsumer tr = buf.getBuffer(RenderType.lines());
-        LevelRenderer.renderLineBox(ps, tr, t.pose().boite().inflate(0.002), r, g, bl, 1);
-        // la grille de 16 mm, sur le côté visé seulement
-        grille(ps, tr, t.pose(), h.getDirection());
-        buf.endBatch(RenderType.lines());
-        ps.popPose();
+        VertexConsumer l = buf.getBuffer(RenderType.lines());
+        LevelRenderer.renderLineBox(ps, l, p.boite().inflate(.0008), r, g, bl, 1);
+        grille(ps, l, p, t.sur());
+        buf.endBatch(RenderType.lines()); ps.popPose();
     }
+    /** La grille de 16 mm, seulement autour de la pièce. */
     private static void grille(PoseStack ps, VertexConsumer v, Pose p, Direction n) {
-        AABB b = p.boite();
-        boolean plus = n.getAxisDirection() == Direction.AxisDirection.POSITIVE;
-        double plan = plus ? b.min(n.getAxis()) + 0.003 : b.max(n.getAxis()) - 0.003;
-        for (int i = 0; i <= 8; i++) for (int sens = 0; sens < 2; sens++) {
-            double k = i / 8.0;
-            double[] a = sens == 0 ? new double[]{k, 0} : new double[]{0, k}, z = sens == 0 ? new double[]{k, 1} : new double[]{1, k};
-            Vec3 x = surPlan(n.getAxis(), plan, a), y = surPlan(n.getAxis(), plan, z), d = y.subtract(x).normalize();
-            var m = ps.last();
-            v.addVertex(m, (float) x.x, (float) x.y, (float) x.z).setColor(1, 1, 1, i % 8 == 0 ? 0.35f : 0.12f).setNormal(m, (float) d.x, (float) d.y, (float) d.z);
-            v.addVertex(m, (float) y.x, (float) y.y, (float) y.z).setColor(1, 1, 1, i % 8 == 0 ? 0.35f : 0.12f).setNormal(m, (float) d.x, (float) d.y, (float) d.z);
+        Direction.Axis[] a = Arrays.stream(Direction.Axis.values()).filter(x -> x != n.getAxis()).toArray(Direction.Axis[]::new);
+        double plan = (n.getAxisDirection() == Direction.AxisDirection.POSITIVE ? p.min(n.getAxis()) + .03 : p.max(n.getAxis()) - .03) / Pose.N; int bord = 4; var m = ps.last();
+        for (int s = 0; s < 2; s++) {
+            Direction.Axis u = a[s], w = a[1 - s]; int u0 = Math.max(0, p.min(u) - bord), u1 = Math.min(Pose.N, p.max(u) + bord), w0 = Math.max(0, p.min(w) - bord), w1 = Math.min(Pose.N, p.max(w) + bord);
+            for (int i = u0; i <= u1; i++) {
+                Vec3 x = Vec3.ZERO.with(n.getAxis(), plan).with(u, i / 64.0).with(w, w0 / 64.0), y = x.with(w, w1 / 64.0); float f = i % 8 == 0 ? .5f : .16f; Vec3 d = y.subtract(x).normalize();
+                v.addVertex(m, x.toVector3f()).setColor(1, 1, 1, f).setNormal(m, (float) d.x, (float) d.y, (float) d.z); v.addVertex(m, y.toVector3f()).setColor(1, 1, 1, f).setNormal(m, (float) d.x, (float) d.y, (float) d.z);
+            }
         }
     }
-    private static Vec3 surPlan(Direction.Axis a, double p, double[] uv) { return switch (a) { case X -> new Vec3(p, uv[0], uv[1]); case Y -> new Vec3(uv[0], p, uv[1]); case Z -> new Vec3(uv[0], uv[1], p); }; }
 
     static void dessiner(String modele, PoseStack ps, MultiBufferSource buf, int lumiere) {
-        VertexConsumer v = buf.getBuffer(RenderType.cutout());
+        VertexConsumer v = buf.getBuffer(RenderType.cutout()); org.joml.Vector3f d = new org.joml.Vector3f();
         for (BakedQuad q : CadreModele.bruts(modele)) {
-            float o = q.isShade() ? switch (q.getDirection()) { case DOWN -> 0.5f; case UP -> 1f; case NORTH, SOUTH -> 0.8f; default -> 0.65f; } : 1;
+            // l'ombre suit le côté vraiment tourné vers le haut
+            ps.last().normal().transform(d.set(q.getDirection().getStepX(), q.getDirection().getStepY(), q.getDirection().getStepZ()));
+            float o = q.isShade() ? .72f + (d.y > 0 ? .28f : .2f) * d.y : 1;
             v.putBulkData(ps.last(), q, o, o, o, 1, q.isShade() ? lumiere : LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
         }
     }
@@ -116,10 +186,10 @@ public class NexusClient {
         }
     }
     static class CubionVu extends EntityRenderer<CubionTuyau> {
-        CubionVu(EntityRendererProvider.Context c) { super(c); shadowRadius = 0.5f; }
+        CubionVu(EntityRendererProvider.Context c) { super(c); shadowRadius = 0; }
         @Override public ResourceLocation getTextureLocation(CubionTuyau v) { return InventoryMenu.BLOCK_ATLAS; }
         @Override public void render(CubionTuyau v, float yaw, float p, PoseStack ps, MultiBufferSource b, int l) {
-            ps.pushPose(); ps.translate(-.5, -.01, -.5); dessiner("cubion_tuyau", ps, b, l); ps.popPose();
+            ps.pushPose(); ps.translate(0, .0625, 0); ps.scale(.125f, .125f, .125f); ps.mulPose(v.vue.slerp(Rot.q(Rot.de(v.vers())), .15f)); dessiner("cubion_tuyau", ps, b, l); ps.popPose();
         }
     }
     /** L'article de l'étal tourne en vitrine, vu à moins de 24 blocs. */

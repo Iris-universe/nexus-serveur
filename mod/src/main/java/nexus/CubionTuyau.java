@@ -14,8 +14,11 @@ import net.minecraft.world.phys.*;
 
 /** Le cubion qui roule sur les tuyaux : tout droit, un choix au hasard aux croisements, demi-tour au bout. */
 public class CubionTuyau extends Entity {
-    static final double PAS = 0.1;
+    static final double PAS = 0.05;
     private static final EntityDataAccessor<Boolean> MARCHE = SynchedEntityData.defineId(CubionTuyau.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Direction> VERS = SynchedEntityData.defineId(CubionTuyau.class, EntityDataSerializers.DIRECTION);
+    /** Dessin seulement : l'orientation glisse au lieu de sauter dans les virages. */
+    public final org.joml.Quaternionf vue = new org.joml.Quaternionf();
     private BlockPos ici = BlockPos.ZERO;
     private Direction vers = Direction.NORTH;
     private double avance;
@@ -23,7 +26,8 @@ public class CubionTuyau extends Entity {
 
     public CubionTuyau(EntityType<? extends CubionTuyau> t, Level l) { super(t, l); noPhysics = true; setNoGravity(true); blocksBuilding = true; }
     void poserSur(BlockPos p) { ici = p.immutable(); avance = 0; placer(); }
-    @Override protected void defineSynchedData(SynchedEntityData.Builder b) { b.define(MARCHE, true); }
+    @Override protected void defineSynchedData(SynchedEntityData.Builder b) { b.define(MARCHE, true); b.define(VERS, Direction.NORTH); }
+    public Direction vers() { return entityData.get(VERS); }
     private boolean tuyau(BlockPos p) { return level().getBlockState(p).is(Registre.TUYAU.get()); }
     private void placer() {
         Vec3 c = Vec3.atCenterOf(ici).add(Vec3.atLowerCornerOf(vers.getNormal()).scale(avance));
@@ -41,7 +45,8 @@ public class CubionTuyau extends Entity {
         if (avance >= 0 && tuyau(ici.relative(vers))) { avance += PAS; if (avance >= 1) { ici = ici.relative(vers); avance = 0; } placer(); }
         else if (avance > 0) { avance = 0; placer(); }
     }
-    private void choisir() {
+    private void choisir() { tirer(); entityData.set(VERS, vers); }
+    private void tirer() {
         List<Direction> l = new ArrayList<>();
         for (Direction d : Direction.values()) if (d != vers.getOpposite() && tuyau(ici.relative(d))) l.add(d);
         if (l.contains(vers) && random.nextInt(3) != 0) return;
@@ -61,8 +66,9 @@ public class CubionTuyau extends Entity {
         return true;
     }
     @Override protected Vec3 getPassengerAttachmentPoint(Entity e, EntityDimensions d, float s) { return new Vec3(0, d.height(), 0); }
+    @Override public float getPickRadius() { return 0.06f; }
     @Override public boolean isPickable() { return !isRemoved(); }
     @Override public ItemStack getPickResult() { return CadreBE.objet("cubion_tuyau"); }
     @Override protected void addAdditionalSaveData(CompoundTag t) { t.putLong("ici", ici.asLong()); t.putInt("vers", vers.get3DDataValue()); t.putDouble("avance", avance); t.putBoolean("marche", entityData.get(MARCHE)); }
-    @Override protected void readAdditionalSaveData(CompoundTag t) { ici = BlockPos.of(t.getLong("ici")); vers = Direction.from3DDataValue(t.getInt("vers")); avance = t.getDouble("avance"); entityData.set(MARCHE, t.getBoolean("marche")); }
+    @Override protected void readAdditionalSaveData(CompoundTag t) { ici = BlockPos.of(t.getLong("ici")); vers = Direction.from3DDataValue(t.getInt("vers")); avance = t.getDouble("avance"); entityData.set(VERS, vers); entityData.set(MARCHE, t.getBoolean("marche")); }
 }

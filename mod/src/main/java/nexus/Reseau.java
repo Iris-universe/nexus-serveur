@@ -48,14 +48,26 @@ public final class Reseau {
         static final StreamCodec<ByteBuf, Etal> C = StreamCodec.composite(BlockPos.STREAM_CODEC, Etal::pos, ByteBufCodecs.VAR_INT, Etal::achat, ByteBufCodecs.VAR_LONG, Etal::prix, Etal::new);
         @Override public Type<Etal> type() { return T; }
     }
-    public record Tourner(int cote) implements CustomPacketPayload {
+    /** Poser ce qu'on a en main exactement là où le fantôme était. */
+    public record Poser(BlockPos pos, Pose pose) implements CustomPacketPayload {
+        static final Type<Poser> T = Reseau.type("poser");
+        static final StreamCodec<ByteBuf, Poser> C = StreamCodec.composite(BlockPos.STREAM_CODEC, Poser::pos, Pose.C, Poser::pose, Poser::new);
+        @Override public Type<Poser> type() { return T; }
+    }
+    /** Décrocher un bion d'un coup (clic gauche). */
+    public record Retirer(BlockPos pos, Pose pose) implements CustomPacketPayload {
+        static final Type<Retirer> T = Reseau.type("retirer");
+        static final StreamCodec<ByteBuf, Retirer> C = StreamCodec.composite(BlockPos.STREAM_CODEC, Retirer::pos, Pose.C, Retirer::pose, Retirer::new);
+        @Override public Type<Retirer> type() { return T; }
+    }
+    public record Tourner(int rot) implements CustomPacketPayload {
         static final Type<Tourner> T = Reseau.type("tourner");
-        static final StreamCodec<ByteBuf, Tourner> C = StreamCodec.composite(ByteBufCodecs.VAR_INT, Tourner::cote, Tourner::new);
+        static final StreamCodec<ByteBuf, Tourner> C = StreamCodec.composite(ByteBufCodecs.VAR_INT, Tourner::rot, Tourner::new);
         @Override public Type<Tourner> type() { return T; }
     }
 
     static void enregistrer(RegisterPayloadHandlersEvent e) {
-        var r = e.registrar("1");
+        var r = e.registrar(Nexus.version());
         r.playToClient(MagasinVu.T, MagasinVu.C, (p, c) -> nexus.client.Ecrans.magasin(p));
         r.playToClient(EtalVu.T, EtalVu.C, (p, c) -> nexus.client.Ecrans.etal(p));
         r.playToServer(Commander.T, Commander.C, (p, c) -> { ServerPlayer j = (ServerPlayer) c.player(); if (pres(j)) ouvrirMagasin(j, dire(Magasin.commander(j, p.panier, p.x, p.z), "Commande partie")); });
@@ -69,7 +81,9 @@ public final class Reseau {
             else mot = "Refusé";
             ouvrirEtal(j, b, mot);
         });
-        r.playToServer(Tourner.T, Tourner.C, (p, c) -> { ItemStack s = c.player().getMainHandItem(); if (s.getItem() instanceof BionItem) s.set(Registre.COTE.get(), Math.floorMod(p.cote, 6)); });
+        r.playToServer(Tourner.T, Tourner.C, (p, c) -> { ItemStack s = c.player().getMainHandItem(); if (s.getItem() instanceof BionItem) s.set(Registre.ROT.get(), Math.floorMod(p.rot, 24)); });
+        r.playToServer(Poser.T, Poser.C, (p, c) -> BionItem.poser((ServerPlayer) c.player(), p.pos, p.pose));
+        r.playToServer(Retirer.T, Retirer.C, (p, c) -> CadreBlock.decrocher((ServerPlayer) c.player(), p.pos, p.pose));
     }
     private static String dire(String refus, String bien) { return refus == null ? bien : refus; }
     /** Le magasin ne répond qu'à côté d'une borne : pas de commande à distance avec un client bricolé. */

@@ -1,17 +1,27 @@
 {
- "parent": "nexus:block/cubion",
+ "loader": "neoforge:obj",
+ "model": "nexus:models/obj/cubion_main.obj",
+ "flip_v": true,
+ "automatic_culling": false,
+ "shade_quads": true,
+ "emissive_ambient": true,
+ "render_type": "minecraft:cutout_mipped",
+ "textures": {
+  "c5c637c": "nexus:block/uni_5c637c",
+  "particle": "nexus:block/uni_5c637c"
+ },
  "gui_light": "side",
  "display": {
   "gui": {
    "rotation": [
-    25,
+    20,
     215,
     0
    ],
    "scale": [
-    0.62,
-    0.62,
-    0.62
+    1.05,
+    1.05,
+    1.05
    ]
   },
   "ground": {
@@ -21,9 +31,9 @@
     0
    ],
    "scale": [
-    0.3,
-    0.3,
-    0.3
+    0.5,
+    0.5,
+    0.5
    ]
   },
   "fixed": {
@@ -45,33 +55,43 @@
     0
    ],
    "scale": [
-    0.375,
-    0.375,
-    0.375
+    0.5,
+    0.5,
+    0.5
    ]
   },
   "firstperson_righthand": {
    "rotation": [
     0,
-    225,
+    200,
+    0
+   ],
+   "translation": [
+    0,
+    2,
     0
    ],
    "scale": [
-    0.4,
-    0.4,
-    0.4
+    0.6,
+    0.6,
+    0.6
    ]
   },
   "firstperson_lefthand": {
    "rotation": [
     0,
-    225,
+    160,
+    0
+   ],
+   "translation": [
+    0,
+    2,
     0
    ],
    "scale": [
-    0.4,
-    0.4,
-    0.4
+    0.6,
+    0.6,
+    0.6
    ]
   }
  }

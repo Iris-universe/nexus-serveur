@@ -3,73 +3,101 @@ package nexus.client;
 import com.mojang.math.Transformation;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.model.*;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.*;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.client.model.*;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import nexus.*;
 import org.joml.*;
 
-/** Le modèle d'un cadre : ses bions sont cuits dans le tronçon du monde, comme de la pierre. Aucun coût par image. */
+/** Le modèle d'un cadre : ses bions (vraies formes, mailles/) sont cuits dans le tronçon du monde, comme de la pierre. Aucun coût par image. */
 public class CadreModele extends BakedModelWrapper<BakedModel> implements IDynamicBakedModel {
-    private record Cle(Pose pose, boolean actif) {}
+    private record Cle(Pose pose, boolean on, boolean seule, int cases) {}
     private static final Map<Cle, List<BakedQuad>> CUITS = new ConcurrentHashMap<>();
+    private static final Map<String, List<BakedQuad>> BRUTS = new ConcurrentHashMap<>();
     static Map<ModelResourceLocation, BakedModel> modeles = Map.of();
-    static void recharger(Map<ModelResourceLocation, BakedModel> m) { modeles = m; CUITS.clear(); }
+    static void recharger(Map<ModelResourceLocation, BakedModel> m) { modeles = m; CUITS.clear(); BRUTS.clear(); Contenu.VUS.clear(); TuyauModele.vider(); }
     static ModelResourceLocation lieu(String id) { return ModelResourceLocation.standalone(Registre.id("block/" + id)); }
 
     public CadreModele(BakedModel base) { super(base); }
     @Override public List<BakedQuad> getQuads(BlockState s, Direction cote, RandomSource r, ModelData d, RenderType t) {
         if (cote != null) return List.of();
-        List<Pose> poses = d.get(CadreBE.POSES);
+        List<CadreBE.Vu> vus = d.get(CadreBE.VUS);
+        if (vus == null) return List.of();
         List<BakedQuad> l = new ArrayList<>();
-        if (Boolean.TRUE.equals(d.get(CadreBE.COQUE))) l.addAll(bruts("cubion"));
-        boolean on = s != null && s.hasProperty(CadreBlock.ACTIF) && s.getValue(CadreBlock.ACTIF);
-        if (poses != null) for (Pose p : poses) l.addAll(quads(p, on));
+        for (var v : vus) l.addAll(quads(v.pose(), v.on(), seule(v.pose(), vus), Pose.N));
         return l;
     }
+    /** Une face hors d'un cubion se colle à son mur au lieu de flotter dans sa case. */
+    static boolean seule(Pose p, List<CadreBE.Vu> vus) { if (!p.bion().plaque()) return false; for (var v : vus) if (v.pose().contient(p)) return false; return true; }
     static List<BakedQuad> bruts(String id) {
-        BakedModel m = modeles.get(lieu(id));
-        if (m == null) return List.of();
-        List<BakedQuad> l = new ArrayList<>(); RandomSource r = RandomSource.create(1);
-        for (Direction d : Direction.values()) l.addAll(m.getQuads(null, d, r, ModelData.EMPTY, null));
-        l.addAll(m.getQuads(null, null, r, ModelData.EMPTY, null));
-        return l;
+        return BRUTS.computeIfAbsent(id, k -> {
+            BakedModel m = modeles.get(lieu(k));
+            if (m == null) return List.of();
+            List<BakedQuad> l = new ArrayList<>(); RandomSource r = RandomSource.create(1);
+            for (Direction d : Direction.values()) l.addAll(m.getQuads(null, d, r, ModelData.EMPTY, null));
+            l.addAll(m.getQuads(null, null, r, ModelData.EMPTY, null));
+            return l;
+        });
     }
-    /** Le modèle d'un bion (regardant le nord, contre l'origine) tourné et posé à sa case. */
-    static List<BakedQuad> quads(Pose p, boolean actif) {
-        return CUITS.computeIfAbsent(new Cle(p, actif), k -> {
-            List<BakedQuad> brut = bruts(p.id() + (actif ? "_on" : ""));
+    /** La forme d'un bion (au repos : regarde le nord, son milieu à l'origine, 128 mm = 1) tournée et posée. `cases` = cases par unité : 64 dans un bloc. */
+    static List<BakedQuad> quads(Pose p, boolean on, boolean seule, int cases) {
+        return CUITS.computeIfAbsent(new Cle(p, on, seule, cases), k -> {
+            List<BakedQuad> brut = bruts(p.id() + (on ? "_on" : ""));
             if (brut.isEmpty()) brut = bruts(p.id());
-            var b = p.bion();
-            // milieu du modèle au repos, puis rotation nord -> dir, puis milieu de la pose
-            float t = b.cases() / 16f;
-            Vector3f avant = new Vector3f(t, t, b.face() ? 1 / 16f : t);
-            Quaternionf q = switch (p.dir()) {
-                case NORTH -> new Quaternionf();
-                case SOUTH -> new Quaternionf().rotationY((float) java.lang.Math.PI);
-                case WEST -> new Quaternionf().rotationY((float) java.lang.Math.PI / 2);
-                case EAST -> new Quaternionf().rotationY(-(float) java.lang.Math.PI / 2);
-                case UP -> new Quaternionf().rotationX((float) java.lang.Math.PI / 2);
-                case DOWN -> new Quaternionf().rotationX(-(float) java.lang.Math.PI / 2);
-            };
-            var c = p.boite().getCenter();
-            Matrix4f m = new Matrix4f().translate((float) c.x, (float) c.y, (float) c.z).rotate(q).translate(-avant.x, -avant.y, -avant.z);
+            float e = Pose.CUBION / (float) cases, u = Pose.N / (float) cases;
+            Quaternionf q = Rot.q(p.rot()); var c = p.boite().getCenter();
+            Matrix4f m = new Matrix4f().translate((float) c.x * u, (float) c.y * u, (float) c.z * u).rotate(q).scale(e);
+            if (seule) m.translate(0, 0, (16 - p.bion().ep()) / 128f);
             IQuadTransformer tr = QuadTransformers.applying(new Transformation(m));
             List<BakedQuad> l = new ArrayList<>(brut.size());
             for (BakedQuad o : brut) {
                 BakedQuad n = tr.process(o);
                 Vector3f v = q.transform(new Vector3f(o.getDirection().getStepX(), o.getDirection().getStepY(), o.getDirection().getStepZ()));
-                l.add(new BakedQuad(n.getVertices(), n.getTintIndex(), Direction.getNearest(v.x, v.y, v.z), n.getSprite(), n.isShade(), n.hasAmbientOcclusion()));
+                l.add(new BakedQuad(n.getVertices(), n.getTintIndex(), Direction.getNearest(v.x, v.y, v.z), n.getSprite(), n.isShade(), false));
             }
             return List.copyOf(l);
         });
     }
     @Override public boolean useAmbientOcclusion() { return false; }
     @Override public TextureAtlasSprite getParticleIcon(ModelData d) { BakedModel m = modeles.get(lieu("cubion")); return m == null ? super.getParticleIcon(d) : m.getParticleIcon(ModelData.EMPTY); }
+
+    /** Le cubion en main montre ce qu'il contient. */
+    static class Contenu extends BakedModelWrapper<BakedModel> {
+        static final Map<CustomData, BakedModel> VUS = new ConcurrentHashMap<>();
+        Contenu(BakedModel b) { super(b); }
+        @Override public ItemOverrides getOverrides() {
+            return new ItemOverrides() {
+                @Override public BakedModel resolve(BakedModel m, ItemStack s, ClientLevel l, LivingEntity e, int g) {
+                    CustomData d = Paquet.de(s);
+                    if (d.isEmpty()) return m;
+                    if (VUS.size() > 256) VUS.clear();
+                    return VUS.computeIfAbsent(d, k -> new Garni(originalModel, k));
+                }
+            };
+        }
+    }
+    static class Garni extends BakedModelWrapper<BakedModel> {
+        private final List<BakedQuad> plus = new ArrayList<>();
+        Garni(BakedModel b, CustomData d) {
+            super(b);
+            // le modèle en main fait 0,62 bloc et son milieu est à 0,5
+            IQuadTransformer tr = QuadTransformers.applying(new Transformation(new Matrix4f().translate(.5f, .5f, .5f).scale(.62f).translate(-.5f, -.5f, -.5f)));
+            for (Posee p : Paquet.contenu(d)) for (BakedQuad q : quads(p.pose, false, false, Pose.CUBION)) plus.add(tr.process(q));
+        }
+        @Override public List<BakedQuad> getQuads(BlockState s, Direction c, RandomSource r) { if (c != null) return super.getQuads(s, c, r); List<BakedQuad> l = new ArrayList<>(super.getQuads(s, null, r)); l.addAll(plus); return l; }
+        @Override public List<BakedQuad> getQuads(BlockState s, Direction c, RandomSource r, ModelData d, RenderType t) { return getQuads(s, c, r); }
+        @Override public BakedModel applyTransform(net.minecraft.world.item.ItemDisplayContext t, com.mojang.blaze3d.vertex.PoseStack ps, boolean g) { super.applyTransform(t, ps, g); return this; }
+        @Override public List<BakedModel> getRenderPasses(ItemStack s, boolean f) { return List.of(this); }
+        @Override public List<RenderType> getRenderTypes(ItemStack s, boolean f) { return originalModel.getRenderTypes(s, f); }
+    }
 }

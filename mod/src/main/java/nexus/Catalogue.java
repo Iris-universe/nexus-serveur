@@ -8,11 +8,14 @@ import java.util.*;
 /** La liste des pièces et des bions (catalogue.json) : ajouter un bion = ajouter une ligne là-bas. */
 public final class Catalogue {
     public record Piece(String id, String nom, int prix) {}
-    public record Bion(String id, String nom, String etat, int mm, boolean face, String effet, Map<String, Integer> recette) {
-        /** Taille en cases de 16 mm (un bloc = 8 cases = 128 mm). */
-        public int cases() { return Math.max(1, Math.min(8, (mm + 15) / 16)); }
-        /** Se pose sur la grille d'un cubion (sinon c'est un bloc ou une machine). */
-        public boolean surGrille() { return face || mm < 128; }
+    public record Bion(String id, String nom, String etat, int mm, int ep, String effet, Map<String, Integer> recette) {
+        /** Une plaque : elle se clipse sur le côté d'un cubion. ep = son épaisseur. */
+        public boolean plaque() { return ep > 0; }
+        /** Largeur, hauteur, profondeur au repos (regardant le nord), en cases de 16 mm. */
+        public int[] cases() { int n = max(); return new int[]{n, n, plaque() ? 1 : n}; }
+        public int max() { return Math.max(1, (mm + 15) / 16); }
+        /** Se pose sur la grille (sinon c'est une machine qui bouge). */
+        public boolean surGrille() { return !id.equals("cubion_tuyau"); }
         public int cout() { int s = 0; for (var e : recette.entrySet()) s += PIECES.get(e.getKey()).prix * e.getValue(); return s; }
         public int couleur() { return switch (etat) { case "marche" -> 0x46BE78; case "essai" -> 0xEBA03C; default -> 0x9A8CFF; }; }
         public String etatEnClair() { return switch (etat) { case "marche" -> "marche en vrai"; case "essai" -> "à l'essai en vrai"; default -> "seulement une idée"; }; }
@@ -31,7 +34,7 @@ public final class Catalogue {
                 Map<String, Integer> rec = new LinkedHashMap<>();
                 for (var i : b.getAsJsonObject("recette").entrySet()) rec.put(i.getKey(), i.getValue().getAsInt());
                 BIONS.put(e.getKey(), new Bion(e.getKey(), b.get("nom").getAsString(), b.get("etat").getAsString(), b.get("mm").getAsInt(),
-                        b.has("face") && b.get("face").getAsBoolean(), b.get("effet").getAsString(), rec));
+                        b.has("ep") ? b.get("ep").getAsInt() : 0, b.get("effet").getAsString(), rec));
             }
         } catch (Exception e) { throw new IllegalStateException("catalogue.json illisible", e); }
     }

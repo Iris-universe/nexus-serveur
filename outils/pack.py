@@ -2,8 +2,10 @@
 """Fige et télécharge les mods de serveur/mods.txt (NeoForge 1.21.1), dépendances obligatoires comprises.
   pack.py figer            choisit les dernières versions → serveur/mods.lock.json
   pack.py serveur DOSSIER  télécharge les mods du serveur, sha512 vérifié
+  pack.py site DOSSIER     le même modpack au format packwiz : posé sur un site, il se met à jour tout seul avant chaque partie
+  pack.py prism FICHIER URL ADRESSE   instance Prism à importer UNE fois : elle va chercher URL/pack.toml, et le serveur est déjà dans la liste
   pack.py mrpack FICHIER   fabrique le modpack pour les joueurs (Prism, Modrinth App) : des liens, aucun mod recopié"""
-import hashlib, json, sys, urllib.parse, urllib.request, zipfile
+import hashlib, json, shutil, struct, sys, urllib.parse, urllib.request, zipfile
 from pathlib import Path
 ICI = Path(__file__).resolve().parent.parent; LOCK = ICI / "serveur/mods.lock.json"
 API = "https://api.modrinth.com/v2/"
@@ -53,7 +55,30 @@ def mrpack(out):
         for f in (ICI / "serveur/client").rglob("*"):
             if f.is_file(): z.write(f, "overrides/" + str(f.relative_to(ICI / "serveur/client")))
     print(out, len(fs), "mods")
+def jar_nexus(): return max((ICI / "mod/build/libs").glob("nexus-*.jar"), key=lambda p: p.stat().st_mtime)
+def site(d):
+    """Tout est écrit à côté puis échangé d'un coup : un joueur qui lance au même moment ne voit jamais une moitié de version."""
+    d = Path(d); n = d.with_name(d.name + ".neuf"); shutil.rmtree(n, ignore_errors=True); (n / "mods").mkdir(parents=True); jar = jar_nexus(); q = json.dumps
+    for m in json.loads(LOCK.read_text()).values():
+        if m["cote"] != "serveur": (n / "mods" / (m["slug"] + ".pw.toml")).write_text(f'name = {q(m["slug"])}\nfilename = {q(m["fichier"])}\nside = "both"\n\n[download]\nurl = {q(m["url"])}\nhash-format = "sha512"\nhash = {q(m["sha512"])}\n')
+    shutil.copy(jar, n / "mods"); shutil.copytree(ICI / "serveur/client", n, dirs_exist_ok=True)
+    fs = sorted(f for f in n.rglob("*") if f.is_file())
+    (n / "index.toml").write_text('hash-format = "sha256"\n' + "".join(f'\n[[files]]\nfile = {q(str(f.relative_to(n)))}\nhash = "{hashlib.sha256(f.read_bytes()).hexdigest()}"\n' + ("metafile = true\n" if f.name.endswith(".pw.toml") else "") for f in fs))
+    (n / "pack.toml").write_text(f'name = "Nexus"\nversion = "{jar.stem.rsplit("-", 1)[1]}"\npack-format = "packwiz:1.1.0"\n\n[index]\nfile = "index.toml"\nhash-format = "sha256"\nhash = "{hashlib.sha256((n / "index.toml").read_bytes()).hexdigest()}"\n\n[versions]\nminecraft = "1.21.1"\nneoforge = "21.1.268"\n')
+    v = d.with_name(d.name + ".vieux"); shutil.rmtree(v, ignore_errors=True)
+    if d.exists(): d.rename(v)
+    n.rename(d); shutil.rmtree(v, ignore_errors=True); print(d, len(fs), "fichiers")
+def prism(out, url, adresse):
+    boot = get("https://github.com/packwiz/packwiz-installer-bootstrap/releases/download/v0.0.3/packwiz-installer-bootstrap.jar")
+    def ch(b): b = b.encode(); return struct.pack(">H", len(b)) + b
+    dat = b"\x0a" + ch("") + b"\x09" + ch("servers") + b"\x0a" + struct.pack(">i", 1) + b"\x08" + ch("name") + ch("Nexus") + b"\x08" + ch("ip") + ch(adresse) + b"\x00\x00"
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("instance.cfg", f'[General]\nConfigVersion=1.2\nInstanceType=OneSix\nname=Nexus\niconKey=default\nOverrideCommands=true\nPreLaunchCommand="\\"$INST_JAVA\\" -jar packwiz-installer-bootstrap.jar {url}/pack.toml"\nOverrideMemory=true\nMinMemAlloc=1024\nMaxMemAlloc=5120\n')
+        z.writestr("mmc-pack.json", json.dumps({"formatVersion": 1, "components": [{"uid": "net.minecraft", "version": "1.21.1", "important": True}, {"uid": "net.neoforged", "version": "21.1.268"}]}))
+        z.writestr(".minecraft/packwiz-installer-bootstrap.jar", boot); z.writestr(".minecraft/servers.dat", dat)
+    print(out)
 a = sys.argv[1:]
 if a[:1] == ["figer"]: figer()
-elif len(a) == 2 and a[0] in ("serveur", "mrpack"): globals()[a[0]](a[1])
+elif len(a) == 2 and a[0] in ("serveur", "mrpack", "site"): globals()[a[0]](a[1])
+elif len(a) == 4 and a[0] == "prism": prism(*a[1:])
 else: print(__doc__)
