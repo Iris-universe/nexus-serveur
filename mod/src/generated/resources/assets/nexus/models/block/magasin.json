@@ -1,0 +1,8 @@
+{
+ "parent": "minecraft:block/orientable",
+ "textures": {
+  "front": "nexus:block/magasin",
+  "side": "nexus:block/coque_claire",
+  "top": "nexus:block/coque_claire"
+ }
+}

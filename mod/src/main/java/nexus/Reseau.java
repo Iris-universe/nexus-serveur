@@ -1,0 +1,91 @@
+package nexus;
+
+import io.netty.buffer.ByteBuf;
+import java.util.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.*;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+
+/** Les messages entre le jeu et le serveur. Le serveur revérifie tout : distance, prix, stock, crédits. */
+public final class Reseau {
+    private static final StreamCodec<ByteBuf, String> COURT = ByteBufCodecs.stringUtf8(128);
+    private static final StreamCodec<ByteBuf, Map<String, Integer>> PANIER = ByteBufCodecs.map(LinkedHashMap::new, COURT, ByteBufCodecs.VAR_INT, 64);
+    private static <T extends CustomPacketPayload> CustomPacketPayload.Type<T> type(String n) { return new CustomPacketPayload.Type<>(Registre.id(n)); }
+
+    public record Route(int x, int z, int secondes, int pieces) {
+        static final StreamCodec<ByteBuf, Route> C = StreamCodec.composite(ByteBufCodecs.INT, Route::x, ByteBufCodecs.INT, Route::z, ByteBufCodecs.VAR_INT, Route::secondes, ByteBufCodecs.VAR_INT, Route::pieces, Route::new);
+    }
+    public record MagasinVu(long solde, long aVendre, List<Route> routes, String mot) implements CustomPacketPayload {
+        static final Type<MagasinVu> T = Reseau.type("magasin");
+        static final StreamCodec<ByteBuf, MagasinVu> C = StreamCodec.composite(ByteBufCodecs.VAR_LONG, MagasinVu::solde, ByteBufCodecs.VAR_LONG, MagasinVu::aVendre, Route.C.apply(ByteBufCodecs.list(16)), MagasinVu::routes, COURT, MagasinVu::mot, MagasinVu::new);
+        @Override public Type<MagasinVu> type() { return T; }
+    }
+    public record EtalVu(BlockPos pos, ItemStack article, int stock, long prix, String nom, boolean aMoi, long solde, String mot) implements CustomPacketPayload {
+        static final Type<EtalVu> T = Reseau.type("etal");
+        static final StreamCodec<RegistryFriendlyByteBuf, EtalVu> C = StreamCodec.of((b, v) -> {
+            b.writeBlockPos(v.pos); ItemStack.OPTIONAL_STREAM_CODEC.encode(b, v.article); b.writeVarInt(v.stock); b.writeVarLong(v.prix); b.writeUtf(v.nom, 64); b.writeBoolean(v.aMoi); b.writeVarLong(v.solde); b.writeUtf(v.mot, 128);
+        }, b -> new EtalVu(b.readBlockPos(), ItemStack.OPTIONAL_STREAM_CODEC.decode(b), b.readVarInt(), b.readVarLong(), b.readUtf(64), b.readBoolean(), b.readVarLong(), b.readUtf(128)));
+        @Override public Type<EtalVu> type() { return T; }
+    }
+    public record Commander(Map<String, Integer> panier, int x, int z) implements CustomPacketPayload {
+        static final Type<Commander> T = Reseau.type("commander");
+        static final StreamCodec<ByteBuf, Commander> C = StreamCodec.composite(PANIER, Commander::panier, ByteBufCodecs.INT, Commander::x, ByteBufCodecs.INT, Commander::z, Commander::new);
+        @Override public Type<Commander> type() { return T; }
+    }
+    public record Vendre(String id) implements CustomPacketPayload {
+        static final Type<Vendre> T = Reseau.type("vendre");
+        static final StreamCodec<ByteBuf, Vendre> C = StreamCodec.composite(COURT, Vendre::id, Vendre::new);
+        @Override public Type<Vendre> type() { return T; }
+    }
+    /** achat = nombre voulu au prix vu ; 0 = le propriétaire change le prix. */
+    public record Etal(BlockPos pos, int achat, long prix) implements CustomPacketPayload {
+        static final Type<Etal> T = Reseau.type("etal_geste");
+        static final StreamCodec<ByteBuf, Etal> C = StreamCodec.composite(BlockPos.STREAM_CODEC, Etal::pos, ByteBufCodecs.VAR_INT, Etal::achat, ByteBufCodecs.VAR_LONG, Etal::prix, Etal::new);
+        @Override public Type<Etal> type() { return T; }
+    }
+    public record Tourner(int cote) implements CustomPacketPayload {
+        static final Type<Tourner> T = Reseau.type("tourner");
+        static final StreamCodec<ByteBuf, Tourner> C = StreamCodec.composite(ByteBufCodecs.VAR_INT, Tourner::cote, Tourner::new);
+        @Override public Type<Tourner> type() { return T; }
+    }
+
+    static void enregistrer(RegisterPayloadHandlersEvent e) {
+        var r = e.registrar("1");
+        r.playToClient(MagasinVu.T, MagasinVu.C, (p, c) -> nexus.client.Ecrans.magasin(p));
+        r.playToClient(EtalVu.T, EtalVu.C, (p, c) -> nexus.client.Ecrans.etal(p));
+        r.playToServer(Commander.T, Commander.C, (p, c) -> { ServerPlayer j = (ServerPlayer) c.player(); if (pres(j)) ouvrirMagasin(j, dire(Magasin.commander(j, p.panier, p.x, p.z), "Commande partie")); });
+        r.playToServer(Vendre.T, Vendre.C, (p, c) -> { ServerPlayer j = (ServerPlayer) c.player(); if (pres(j)) ouvrirMagasin(j, dire(Magasin.vendre(j, p.id), "Vendu")); });
+        r.playToServer(Etal.T, Etal.C, (p, c) -> {
+            ServerPlayer j = (ServerPlayer) c.player();
+            if (!j.canInteractWithBlock(p.pos, 2) || !j.level().isLoaded(p.pos) || !(j.level().getBlockEntity(p.pos) instanceof EtalBE b)) return;
+            String mot;
+            if (p.achat > 0) mot = dire(EtalBlock.acheter(j, b, p.achat, p.prix), "Acheté");
+            else if (EtalBlock.aLui(b, j) && p.prix >= 1 && p.prix <= 1_000_000) { b.prix = p.prix; b.change(); mot = "Prix changé"; }
+            else mot = "Refusé";
+            ouvrirEtal(j, b, mot);
+        });
+        r.playToServer(Tourner.T, Tourner.C, (p, c) -> { ItemStack s = c.player().getMainHandItem(); if (s.getItem() instanceof BionItem) s.set(Registre.COTE.get(), Math.floorMod(p.cote, 6)); });
+    }
+    private static String dire(String refus, String bien) { return refus == null ? bien : refus; }
+    /** Le magasin ne répond qu'à côté d'une borne : pas de commande à distance avec un client bricolé. */
+    private static boolean pres(ServerPlayer j) {
+        for (BlockPos p : BlockPos.withinManhattan(j.blockPosition(), 6, 6, 6)) if (j.level().getBlockState(p).is(Registre.MAGASIN.get())) return true;
+        return false;
+    }
+    static void ouvrirMagasin(ServerPlayer j, String mot) {
+        Banque b = Banque.de(j.server); long t = j.server.overworld().getGameTime();
+        List<Route> r = new ArrayList<>();
+        for (var c : b.commandes) if (c.a().equals(j.getUUID())) r.add(new Route(c.ou().getX(), c.ou().getZ(), (int) Math.max(0, (c.prete() - t) / 20), c.panier().values().stream().mapToInt(i -> i).sum()));
+        PacketDistributor.sendToPlayer(j, new MagasinVu(b.solde(j.getUUID()), b.resteAVendre(j.getUUID(), j.server.overworld().getDayTime() / 24000), r, mot));
+    }
+    static void ouvrirEtal(ServerPlayer j, EtalBE b) { ouvrirEtal(j, b, ""); }
+    static void ouvrirEtal(ServerPlayer j, EtalBE b, String mot) {
+        PacketDistributor.sendToPlayer(j, new EtalVu(b.getBlockPos(), b.article, b.stock, b.prix, b.nomA, EtalBlock.aLui(b, j), Banque.de(j.server).solde(j.getUUID()), mot));
+    }
+    private Reseau() {}
+}

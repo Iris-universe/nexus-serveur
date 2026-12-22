@@ -1,0 +1,8 @@
+build/
+.gradle/
+run/
+runs/
+*.log
+mod/src/main/generated/.cache/
+/serveur/donnees/
+__pycache__/

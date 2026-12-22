@@ -1,0 +1,25 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "item": "nexus:xiao_s3"
+  },
+  {
+   "item": "nexus:anneau_led"
+  },
+  {
+   "item": "nexus:micro"
+  },
+  {
+   "item": "nexus:coque"
+  },
+  {
+   "item": "nexus:coque"
+  }
+ ],
+ "result": {
+  "id": "nexus:nid",
+  "count": 1
+ }
+}

@@ -1,0 +1,10 @@
+{
+ "block.nexus.cadre": "Cubion",
+ "block.nexus.colis": "Parcel",
+ "block.nexus.etal": "Market stall",
+ "block.nexus.magasin": "Stellar store",
+ "block.nexus.tuyau": "Pipe",
+ "block.nexus.nid": "Tic's nest",
+ "entity.nexus.vaisseau": "Ship",
+ "entity.nexus.cubion_tuyau": "Pipe cubion"
+}

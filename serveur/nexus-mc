@@ -1,0 +1,23 @@
+#!/bin/bash
+# nexus-mc — le serveur Minecraft du nexus
+#   etat | journal [N] | cmd "commande" … | inviter PSEUDO | retirer PSEUDO | sauver | demarrer | arreter | relancer
+[ "${1:-}" = stop-interne ] || [ "$(id -u)" = 0 ] || exec sudo "$0" "$@"
+D=/srv/nexus-mc; B=/var/backups/nexus-mc
+prop() { sed -n "s/^$1=//p" $D/server.properties; }
+rcon() { NEXUS_RCON=$(prop rcon.password) python3 -I /usr/local/lib/nexus-mc/rcon.py "$(prop rcon.port)" "$@"; }
+case "${1:-}" in
+  etat) systemctl is-active nexus-mc; rcon "list" "tick query" 2>/dev/null | grep -v '^$'; ps -o rss= -p "$(systemctl show nexus-mc -p MainPID --value)" >/dev/null; systemctl show nexus-mc -p MemoryCurrent --value | awk '{printf "%.1f Go\n",$1/1e9}'; ls -t $B 2>/dev/null | head -1 ;;
+  journal) journalctl -u nexus-mc -n "${2:-40}" --no-pager -o cat ;;
+  cmd) shift; rcon "$@" ;;
+  inviter) rcon "whitelist add ${2:?pseudo}" ;;
+  retirer) rcon "whitelist remove ${2:?pseudo}" ;;
+  stop-interne) rcon stop; for i in $(seq 100); do kill -0 "$MAINPID" 2>/dev/null || exit 0; sleep 1; done ;;
+  sauver)
+    mkdir -p $B; chmod 700 $B; f=$B/monde-$(date +%Y%m%d-%H%M).tar.zst
+    on=0; systemctl is-active -q nexus-mc && on=1; [ $on = 1 ] && rcon "save-off" "save-all flush" >/dev/null
+    tar -C $D --zstd -cf $f.part world config whitelist.json ops.json server.properties; c=$?
+    [ $on = 1 ] && rcon "save-on" >/dev/null
+    [ $c -le 1 ] && mv $f.part $f && ls -t $B/monde-*.tar.zst | tail -n +6 | xargs -r rm; ls -la $f ;;
+  demarrer|arreter|relancer) systemctl "$(case $1 in demarrer) echo start;; arreter) echo stop;; *) echo restart;; esac)" nexus-mc ;;
+  *) sed -n 2,3p "$0" | sed 's/^# //' ;;
+esac

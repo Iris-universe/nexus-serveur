@@ -1,0 +1,19 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "item": "nexus:batterie"
+  },
+  {
+   "item": "nexus:coque"
+  },
+  {
+   "item": "nexus:pogo"
+  }
+ ],
+ "result": {
+  "id": "nexus:face_batterie",
+  "count": 1
+ }
+}

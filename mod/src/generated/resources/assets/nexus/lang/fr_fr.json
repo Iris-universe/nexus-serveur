@@ -1,0 +1,10 @@
+{
+ "block.nexus.cadre": "Cubion",
+ "block.nexus.colis": "Colis",
+ "block.nexus.etal": "Étal",
+ "block.nexus.magasin": "Magasin stellaire",
+ "block.nexus.tuyau": "Tuyau",
+ "block.nexus.nid": "Nid de Tic",
+ "entity.nexus.vaisseau": "Vaisseau",
+ "entity.nexus.cubion_tuyau": "Cubion sur tuyau"
+}

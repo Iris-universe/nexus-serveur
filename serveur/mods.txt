@@ -1,0 +1,18 @@
+# slug Modrinth · côté (serveur | client | deux) — les versions exactes sont figées dans mods.lock.json par outils/pack.py
+create deux
+create-aeronautics deux
+sable deux
+immersive-portals-neoforge deux
+immersive_portal_sable_bridge deux
+tempad deux
+cc-tweaked deux
+littletiles deux
+jei deux
+lithium deux
+ferrite-core deux
+modernfix deux
+spark deux
+chunky serveur
+sodium client
+iris client
+entityculling client

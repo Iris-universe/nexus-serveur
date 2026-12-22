@@ -1,0 +1,22 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "item": "nexus:xiao_s3"
+  },
+  {
+   "item": "nexus:micro"
+  },
+  {
+   "item": "nexus:coque"
+  },
+  {
+   "item": "nexus:aimant"
+  }
+ ],
+ "result": {
+  "id": "nexus:bion_micro",
+  "count": 1
+ }
+}

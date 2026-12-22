@@ -1,0 +1,182 @@
+{
+ "_": "Copie du catalogue commun Minecraft/Satisfactory. mm = calculé par en-bion. etat = dans la vraie vie : marche | essai | idee.",
+ "composants": {
+  "xiao_s3": {
+   "nom": "XIAO ESP32-S3",
+   "prix": 60
+  },
+  "xiao_c3": {
+   "nom": "XIAO ESP32-C3",
+   "prix": 40
+  },
+  "micro": {
+   "nom": "Micro KY-037",
+   "prix": 15
+  },
+  "gyro": {
+   "nom": "Gyroscope GY-521",
+   "prix": 20
+  },
+  "nfc": {
+   "nom": "Lecteur NFC PN532",
+   "prix": 45
+  },
+  "radio_rx": {
+   "nom": "Radio 433 (réception)",
+   "prix": 20
+  },
+  "radio_tx": {
+   "nom": "Radio 433 (émission)",
+   "prix": 20
+  },
+  "coque": {
+   "nom": "Coque imprimée",
+   "prix": 5
+  },
+  "aimant": {
+   "nom": "Aimants",
+   "prix": 5
+  },
+  "anneau_led": {
+   "nom": "Anneau LED",
+   "prix": 25
+  },
+  "batterie": {
+   "nom": "Batterie",
+   "prix": 50
+  },
+  "nema17": {
+   "nom": "Moteur NEMA 17",
+   "prix": 80
+  },
+  "galet": {
+   "nom": "Galet + O-ring",
+   "prix": 5
+  },
+  "pogo": {
+   "nom": "Contacts de bion",
+   "prix": 10
+  }
+ },
+ "bions": {
+  "bion_interface": {
+   "nom": "Bion interface",
+   "etat": "marche",
+   "recette": {
+    "xiao_s3": 1,
+    "coque": 1,
+    "aimant": 1
+   },
+   "mm": 32,
+   "effet": "Clic droit : allume ou éteint tout le cubion."
+  },
+  "bion_micro": {
+   "nom": "Bion micro",
+   "etat": "idee",
+   "recette": {
+    "xiao_s3": 1,
+    "micro": 1,
+    "coque": 1,
+    "aimant": 1
+   },
+   "mm": 48,
+   "effet": "Entend à 8 blocs : un bruit allume le cubion 2 s."
+  },
+  "bion_gyro": {
+   "nom": "Bion gyroscope",
+   "etat": "idee",
+   "recette": {
+    "xiao_s3": 1,
+    "gyro": 1,
+    "coque": 1,
+    "aimant": 1
+   },
+   "mm": 32,
+   "effet": "Sent les secousses : quelqu'un qui atterrit, une explosion."
+  },
+  "bion_nfc": {
+   "nom": "Bion NFC",
+   "etat": "idee",
+   "recette": {
+    "xiao_s3": 1,
+    "nfc": 1,
+    "coque": 1,
+    "aimant": 1
+   },
+   "mm": 64,
+   "effet": "Un badge (clic droit) allume le cubion 2 s."
+  },
+  "bion_radio": {
+   "nom": "Bion radio 433",
+   "etat": "essai",
+   "recette": {
+    "xiao_c3": 1,
+    "radio_rx": 1,
+    "radio_tx": 1,
+    "coque": 1,
+    "aimant": 1
+   },
+   "mm": 64,
+   "effet": "Répète le signal aux autres bions radio, à 128 blocs."
+  },
+  "face_rgb": {
+   "nom": "Face RGB",
+   "etat": "essai",
+   "face": true,
+   "recette": {
+    "anneau_led": 1,
+    "coque": 1,
+    "pogo": 1
+   },
+   "mm": 128,
+   "effet": "S'éclaire quand le cubion est allumé."
+  },
+  "face_batterie": {
+   "nom": "Face batterie",
+   "etat": "idee",
+   "face": true,
+   "recette": {
+    "batterie": 1,
+    "coque": 1,
+    "pogo": 1
+   },
+   "mm": 128,
+   "effet": "Garde le signal 30 s de plus."
+  },
+  "cubion": {
+   "nom": "Cubion 128",
+   "etat": "marche",
+   "recette": {
+    "coque": 6,
+    "aimant": 2,
+    "pogo": 1
+   },
+   "mm": 128,
+   "effet": "La cage : 128 mm, un bloc. On y pose des bions et des faces."
+  },
+  "cubion_tuyau": {
+   "nom": "Cubion sur tuyau",
+   "etat": "essai",
+   "recette": {
+    "coque": 3,
+    "nema17": 2,
+    "galet": 3,
+    "xiao_s3": 1
+   },
+   "mm": 128,
+   "effet": "Roule tout seul sur les tuyaux. On peut monter dessus."
+  },
+  "nid": {
+   "nom": "Nid de Tic",
+   "etat": "marche",
+   "recette": {
+    "xiao_s3": 1,
+    "anneau_led": 1,
+    "micro": 1,
+    "coque": 2
+   },
+   "mm": 128,
+   "effet": "Un nid : Tic y vient s'il en a envie."
+  }
+ }
+}

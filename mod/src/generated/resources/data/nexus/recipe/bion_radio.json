@@ -1,0 +1,25 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "item": "nexus:xiao_c3"
+  },
+  {
+   "item": "nexus:radio_rx"
+  },
+  {
+   "item": "nexus:radio_tx"
+  },
+  {
+   "item": "nexus:coque"
+  },
+  {
+   "item": "nexus:aimant"
+  }
+ ],
+ "result": {
+  "id": "nexus:bion_radio",
+  "count": 1
+ }
+}

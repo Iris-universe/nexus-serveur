@@ -1,0 +1,20 @@
+{
+ "variants": {
+  "facing=north": {
+   "model": "nexus:block/magasin",
+   "y": 0
+  },
+  "facing=east": {
+   "model": "nexus:block/magasin",
+   "y": 90
+  },
+  "facing=south": {
+   "model": "nexus:block/magasin",
+   "y": 180
+  },
+  "facing=west": {
+   "model": "nexus:block/magasin",
+   "y": 270
+  }
+ }
+}

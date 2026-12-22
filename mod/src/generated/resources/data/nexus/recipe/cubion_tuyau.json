@@ -1,0 +1,37 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "item": "nexus:coque"
+  },
+  {
+   "item": "nexus:coque"
+  },
+  {
+   "item": "nexus:coque"
+  },
+  {
+   "item": "nexus:nema17"
+  },
+  {
+   "item": "nexus:nema17"
+  },
+  {
+   "item": "nexus:galet"
+  },
+  {
+   "item": "nexus:galet"
+  },
+  {
+   "item": "nexus:galet"
+  },
+  {
+   "item": "nexus:xiao_s3"
+  }
+ ],
+ "result": {
+  "id": "nexus:cubion_tuyau",
+  "count": 1
+ }
+}

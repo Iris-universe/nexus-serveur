@@ -1,0 +1,8 @@
+[Unit]
+Description=Nexus : sauvegarde du monde
+ConditionPathExists=/srv/nexus-mc/world
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/nexus-mc sauver
+Nice=15
+IOSchedulingClass=idle

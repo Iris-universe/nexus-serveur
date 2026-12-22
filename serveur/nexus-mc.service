@@ -1,0 +1,25 @@
+# Le serveur Minecraft du nexus (NeoForge 1.21.1). Installé par serveur/installer.sh
+[Unit]
+Description=Nexus : serveur Minecraft moddé (NeoForge 1.21.1)
+After=network-online.target
+Wants=network-online.target
+[Service]
+User=nexus-mc
+WorkingDirectory=/srv/nexus-mc
+Environment=PATH=/usr/lib/jvm/java-21-openjdk-amd64/bin:/usr/bin:/bin
+ExecStart=/bin/bash run.sh nogui
+ExecStop=/usr/local/bin/nexus-mc stop-interne
+TimeoutStopSec=120
+SuccessExitStatus=0 143
+Restart=on-failure
+RestartSec=15
+MemoryMax=8G
+CPUWeight=60
+Nice=2
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/srv/nexus-mc
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,21 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "MIT"
+[[mods]]
+modId = "nexus"
+version = "${v}"
+displayName = "Nexus"
+authors = "Iris"
+description = '''Les bions du nexus en blocs : on les fabrique avec de vraies pièces, on les pose sur une grille au pixel près, on les commande au magasin stellaire, on les vend.'''
+[[dependencies.nexus]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.1.200,)"
+ordering = "NONE"
+side = "BOTH"
+[[dependencies.nexus]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1]"
+ordering = "NONE"
+side = "BOTH"
