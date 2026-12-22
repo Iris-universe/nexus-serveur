@@ -1,9 +1,8 @@
-0.13.0 · Le cubion sur tuyau, à construire
-- 🛞 Une frame autour d'un tuyau, puis **deux faces miroir**, A et B, une de chaque côté
-- 🔄 Avec les deux : il avance, recule et tourne autour du tuyau. Une seule, ou deux pareilles : il ne bouge pas
-- 🎛️ Une vraie télécommande, la redstone ou la radio pour le faire partir. Il garde ses bions en roulant
+0.14.0 · Ton univers, chez toi
+- 🏠 Ton monde s'ouvre au multivers **depuis ta machine** : un bouton dans le menu, rien à ouvrir sur ta box
+- 🌍 Les univers se trouvent tout seuls, sans serveur au milieu ni code
+- 🔒 Un inconnu peut visiter, mais rien n'entre ni ne sort de ses poches. Tu peux bloquer un univers
 **Ensuite, dans l'ordre**
-- 🏠 Ton univers, chez toi : ton monde s'ouvre au multivers depuis ta machine, sans serveur au milieu ni code
 - 🪪 Chaque objet qui voyage porte la **signature** de son univers d'origine, et une copie ne vaut rien
 - 📱 Le téléphone, avec l'app ploxi0n
 - 🖨️ L'imprimante 3D, puis le poste à braser, puis les PCB

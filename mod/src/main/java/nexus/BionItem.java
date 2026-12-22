@@ -27,10 +27,11 @@ public class BionItem extends Item {
         if (j == null || !j.mayBuild()) return InteractionResult.FAIL;
         // sur la grille : le joueur envoie ce qu'il a vu (Reseau.Poser), le serveur n'a rien à deviner ici
         var b = bion(c.getItemInHand()); if (b == null) return InteractionResult.FAIL;
+        if (b.id().equals("cubion") && l.getBlockState(c.getClickedPos()).is(Registre.TUYAU.get())) return CubionTuyau.poser(l, c.getClickedPos(), j, c.getItemInHand());
         if (b.surGrille()) return l.isClientSide && c.getHand() == InteractionHand.MAIN_HAND ? nexus.client.NexusClient.poser() : InteractionResult.PASS;
         BlockPos p = c.getClickedPos();
         if (!l.getBlockState(p).is(Registre.TUYAU.get())) return InteractionResult.FAIL;
-        if (!l.isClientSide) { CubionTuyau e = new CubionTuyau(Registre.CUBION_TUYAU.get(), l); e.poserSur(p); l.addFreshEntity(e); }
+        if (!l.isClientSide) { CubionTuyau e = new CubionTuyau(Registre.CUBION_TUYAU.get(), l); e.poserSur(p); e.garnir(1, 2); l.addFreshEntity(e); }
         l.playSound(j, p, SoundEvents.COPPER_PLACE, SoundSource.BLOCKS, 0.8f, 1.3f);
         c.getItemInHand().consume(1, j);
         return InteractionResult.sidedSuccess(l.isClientSide);

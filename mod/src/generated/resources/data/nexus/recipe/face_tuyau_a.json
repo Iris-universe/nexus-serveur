@@ -1,0 +1,25 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "item": "nexus:coque"
+  },
+  {
+   "item": "nexus:coque"
+  },
+  {
+   "item": "nexus:nema17"
+  },
+  {
+   "item": "nexus:galet"
+  },
+  {
+   "item": "nexus:galet"
+  }
+ ],
+ "result": {
+  "id": "nexus:face_tuyau_a",
+  "count": 1
+ }
+}

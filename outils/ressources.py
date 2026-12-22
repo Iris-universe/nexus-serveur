@@ -62,8 +62,9 @@ for id, b in C["bions"].items():
     f = bool(b.get("face")); proj = (M / f"{id}_n.png").exists()
     # origine = milieu de la pièce ; une face est mesurée depuis le milieu de sa case de 16 mm
     maille(id, id, 1 / 128, (0, 0, 56 / 128 if f else 0))
+    if id.startswith("face_tuyau"): maille(id + "_on", id, 1 / 128, (0, 0, 56 / 128))
     if proj: maille(id + "_on", id, 1 / 128, (0, 0, 56 / 128 if f else 0), on=True)
-    k = .62 / b["mm"] * (.72 if id == "cubion_tuyau" else 1); maille(id + "_main", id + "_main", k, (.5, .5, .5 + (60 * k if f else 25 * k if id == "cubion_tuyau" else 0)), modele=f"item/{id}", display=en_main(f))
+    k = .62 / b["mm"] * (.72 if "tuyau" in id else 1); maille(id + "_main", id + "_main", k, (.5, .5, .5 + (60 * k if f else 25 * k if id == "cubion_tuyau" else 0)), modele=f"item/{id}", display=en_main(f))
 def uv(l):
     for e in l:
         for f in e["faces"].values(): f.pop("uv", None)
@@ -197,6 +198,7 @@ for k, f, e in (("porte", "Portail à déballer", "Packed portal"), ("tablette",
 for k, f, e in (("porte", "Portail", "Portal"), ("corps", "Voyageur", "Traveller")): fr[f"entity.nexus.{k}"] = f; en[f"entity.nexus.{k}"] = e
 for id in C["composants"]: sauver(piece(id), id, "item"); js(A / f"models/item/{id}.json", {"parent": "minecraft:item/generated", "textures": {"layer0": f"nexus:item/{id}"}})
 for id, b in C["bions"].items():
+    if b.get("ancien"): continue
     ing = [f"nexus:{c}" for c, n in b["recette"].items() for _ in range(n)]; assert len(ing) <= 9, id; rec(id, ing, f"nexus:{id}")
 rec("tuyau", ["minecraft:copper_ingot"] * 3, "nexus:tuyau", 6); rec("cle_tuyau", ["minecraft:iron_ingot", "minecraft:iron_ingot", "minecraft:copper_ingot"], "nexus:cle_tuyau"); rec("tablette", ["nexus:xiao_s3", "nexus:batterie", "nexus:coque", "minecraft:ender_eye", "minecraft:echo_shard", "minecraft:glass_pane"], "nexus:tablette"); rec("etal", ["minecraft:oak_planks", "minecraft:oak_planks", "minecraft:copper_ingot"], "nexus:etal"); rec("magasin", ["minecraft:iron_ingot", "minecraft:iron_ingot", "minecraft:glass_pane", "minecraft:redstone"], "nexus:magasin")
 for b in ("tuyau", "magasin", "anneau", *machines(False)): js(D / f"loot_table/blocks/{b}.json", {"type": "minecraft:block", "pools": [{"rolls": 1, "entries": [{"type": "minecraft:item", "name": f"nexus:{b}"}], "conditions": [{"condition": "minecraft:survives_explosion"}]}]})

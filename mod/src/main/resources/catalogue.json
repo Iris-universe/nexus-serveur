@@ -156,6 +156,32 @@
    "mm": 128,
    "effet": "La cage de 128 mm. On y met des bions, on y clipse des faces."
   },
+  "face_tuyau_a": {
+   "nom": "Face tuyau A",
+   "etat": "essai",
+   "face": true,
+   "recette": {
+    "coque": 2,
+    "nema17": 1,
+    "galet": 2
+   },
+   "mm": 128,
+   "effet": "Une frame autour d'un tuyau, la A d'un côté, la B de l'autre : il roule.",
+   "ep": 3
+  },
+  "face_tuyau_b": {
+   "nom": "Face tuyau B (miroir)",
+   "etat": "essai",
+   "face": true,
+   "recette": {
+    "coque": 2,
+    "nema17": 1,
+    "galet": 2
+   },
+   "mm": 128,
+   "effet": "Le miroir de la A. Il faut les deux, face à face, pour avancer et tourner.",
+   "ep": 3
+  },
   "cubion_tuyau": {
    "nom": "Cubion sur tuyau",
    "etat": "essai",
@@ -166,7 +192,8 @@
     "xiao_s3": 1
    },
    "mm": 128,
-   "effet": "Roule tout seul sur les tuyaux. On peut monter dessus."
+   "effet": "L'ancien, tout monté. Pose-le sur un tuyau : c'est une frame et ses deux faces.",
+   "ancien": true
   },
   "nid": {
    "nom": "Nid de Tic",

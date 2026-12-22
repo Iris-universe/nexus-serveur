@@ -118,6 +118,13 @@ public final class Reseau {
         @Override public Type<Mains> type() { return T; }
     }
 
+    /** La télécommande d'un cubion sur tuyau : a avance, r recule, s stop, g et d tournent, m monter dessus. Les lettres du vrai programme. */
+    public record Telecommande(int entite, char quoi) implements CustomPacketPayload {
+        static final Type<Telecommande> T = Reseau.type("telecommande");
+        static final StreamCodec<ByteBuf, Telecommande> C = StreamCodec.of((b, t) -> { b.writeInt(t.entite); b.writeChar(t.quoi); }, b -> new Telecommande(b.readInt(), b.readChar()));
+        @Override public Type<Telecommande> type() { return T; }
+    }
+
     /** L'état d'un réseau électrique, vu depuis une de ses machines. etat : 0 = courant, 1 = disjoncté, 2 = rien ne produit. */
     public record CourantVu(BlockPos pos, int genre, int produit, int demande, int capacite, int etat, int machines, int piles, int pilesMax, int charge, boolean coupe, int energie, int flux, long t, List<Courant.Point> histoire) implements CustomPacketPayload {
         static final Type<CourantVu> T = Reseau.type("courant");
@@ -155,7 +162,7 @@ public final class Reseau {
     }
 
     /** Le langage entre le jeu et le serveur. Il ne change que si un message change en cassant : une petite version du mod reste compatible. */
-    static final String LANGAGE = "6";
+    static final String LANGAGE = "7";
     static void enregistrer(RegisterPayloadHandlersEvent e) {
         var r = e.registrar(LANGAGE);
         r.playToClient(Pieces.T, Pieces.C, (p, c) -> { if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) return; Catalogue.recevoir(p.liste); nexus.client.NexusClient.pieces(p); });
@@ -169,6 +176,7 @@ public final class Reseau {
         r.playToServer(CourantGeste.T, CourantGeste.C, (p, c) -> courant((ServerPlayer) c.player(), p));
         r.playToClient(PortailVu.T, PortailVu.C, (p, c) -> nexus.client.Voyages.pupitre(p));
         r.playToServer(PortailGeste.T, PortailGeste.C, (p, c) -> Portail.geste((ServerPlayer) c.player(), p));
+        r.playToServer(Telecommande.T, Telecommande.C, (p, c) -> { if (c.player().level().getEntity(p.entite) instanceof CubionTuyau x && c.player().mayBuild() && c.player().distanceToSqr(x) < 400) x.ordre((ServerPlayer) c.player(), p.quoi); });
         r.playToClient(MagasinVu.T, MagasinVu.C, (p, c) -> nexus.client.Ecrans.magasin(p));
         r.playToClient(EtalVu.T, EtalVu.C, (p, c) -> nexus.client.Ecrans.etal(p));
         r.playToServer(Commander.T, Commander.C, (p, c) -> { ServerPlayer j = (ServerPlayer) c.player(); if (pres(j)) ouvrirMagasin(j, dire(Magasin.commander(j, p.panier, p.x, p.z), "Commande partie")); });

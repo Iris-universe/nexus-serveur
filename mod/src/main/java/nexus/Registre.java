@@ -78,7 +78,7 @@ public final class Registre {
     public static final DeferredItem<TabletteItem> O_PORTE = OBJETS.register("porte", () -> new TabletteItem(Acces.SIMPLE, new Item.Properties())), TABLETTE = OBJETS.register("tablette", () -> new TabletteItem(Acces.TABLETTE, new Item.Properties().stacksTo(1).fireResistant()));
     static final Supplier<CreativeModeTab> ONGLET = ONGLETS.register("nexus", () -> CreativeModeTab.builder().title(Component.literal("Nexus"))
         .icon(() -> new ItemStack(BIONS.get("bion_interface").get()))
-        .displayItems((p, o) -> { o.accept(O_MAGASIN); o.accept(O_ETAL); BIONS.values().forEach(o::accept); for (String id : Catalogue.venues().keySet()) o.accept(CadreBE.objet(id)); o.accept(O_TUYAU); o.accept(CLE); O_ELEC.forEach(o::accept); o.accept(O_ANNEAU); o.accept(CABLE); o.accept(TABLETTE); PIECES.values().forEach(o::accept); }).build());
+        .displayItems((p, o) -> { o.accept(O_MAGASIN); o.accept(O_ETAL); BIONS.forEach((k, v) -> { if (!k.equals("cubion_tuyau")) o.accept(v); }); for (String id : Catalogue.venues().keySet()) o.accept(CadreBE.objet(id)); o.accept(O_TUYAU); o.accept(CLE); O_ELEC.forEach(o::accept); o.accept(O_ANNEAU); o.accept(CABLE); o.accept(TABLETTE); PIECES.values().forEach(o::accept); }).build());
 
     static void brancher(IEventBus bus) { for (var r : List.of(BLOCS, OBJETS, BES, ENTITES, ONGLETS, COMPOSANTS)) r.register(bus); bus.addListener((net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent e) -> e.put(CORPS.get(), Corps.attributs().build())); }
     public static ResourceLocation id(String s) { return ResourceLocation.fromNamespaceAndPath("nexus", s); }

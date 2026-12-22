@@ -9,12 +9,6 @@
    "item": "nexus:coque"
   },
   {
-   "item": "nexus:coque"
-  },
-  {
-   "item": "nexus:nema17"
-  },
-  {
    "item": "nexus:nema17"
   },
   {
@@ -22,16 +16,10 @@
   },
   {
    "item": "nexus:galet"
-  },
-  {
-   "item": "nexus:galet"
-  },
-  {
-   "item": "nexus:xiao_s3"
   }
  ],
  "result": {
-  "id": "nexus:cubion_tuyau",
+  "id": "nexus:face_tuyau_b",
   "count": 1
  }
 }

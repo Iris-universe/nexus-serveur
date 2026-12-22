@@ -216,13 +216,39 @@ public class Essais {
         h.setBlock(a, Blocks.AIR); tuyau(h, j, a); h.assertTrue(liens(h, a).equals(".+...x"), "coupure oubliée : " + liens(h, a));
         cle.run(); h.assertTrue(liens(h, a).equals(".+...+") && liens(h, b).equals(".+.++."), "pas remis : " + liens(h, a) + " " + liens(h, b)); h.setBlock(d, Blocks.AIR); h.assertTrue(liens(h, b).equals("...++."), "bras fantôme : " + liens(h, b)); partir(j); h.succeed();
     }
-    /** Il suit les connexions : le coude oui, la coupure non, et il revient. */
+    /** Il suit les connexions : le coude oui, la coupure non, il s'arrête au bout, et il revient quand on le lui dit. */
     @GameTest(template = "vide", timeoutTicks = 300) public static void le_cubion_suit_les_connexions(GameTestHelper h) {
         ServerPlayer j = joueur(h); j.setPos(j.getX(), j.getY() + 4, j.getZ()); for (int x = 0; x < 4; x++) tuyau(h, j, new BlockPos(x, 2, 1)); tuyau(h, j, new BlockPos(3, 2, 2)); tuyau(h, j, new BlockPos(3, 2, 3)); tuyau(h, j, new BlockPos(3, 2, 4)); partir(j);
         h.assertTrue(TuyauBlock.basculer(h.getLevel(), h.absolutePos(new BlockPos(3, 2, 3)), Direction.SOUTH), "coupure");
-        CubionTuyau c = new CubionTuyau(Registre.CUBION_TUYAU.get(), h.getLevel()); c.poserSur(h.absolutePos(new BlockPos(0, 2, 1))); h.getLevel().addFreshEntity(c); Vec3 o = c.position(); double[] vu = new double[3]; Vec3[] avant = {o};
+        CubionTuyau c = new CubionTuyau(Registre.CUBION_TUYAU.get(), h.getLevel()); c.poserSur(h.absolutePos(new BlockPos(0, 2, 1))); c.garnir(1, 2); c.aller(1, 0); h.getLevel().addFreshEntity(c); Vec3 o = c.position(); double[] vu = new double[3]; Vec3[] avant = {o};
         h.onEachTick(() -> { Vec3 p = c.position(); vu[0] = Math.max(vu[0], p.x - o.x); vu[1] = Math.max(vu[1], p.z - o.z); vu[2] = Math.max(vu[2], p.distanceTo(avant[0])); avant[0] = p; });
-        h.runAfterDelay(203, () -> { h.assertTrue(c.isAlive() && Math.abs(vu[0] - 3) < .1 && Math.abs(vu[1] - 2) < .1, "allé à " + vu[0] + " " + vu[1]); h.assertTrue(vu[2] < .051, "saut de " + vu[2]); h.assertTrue(c.position().distanceTo(o) < 1, "pas revenu : " + c.position().subtract(o)); c.discard(); h.succeed(); });
+        h.runAfterDelay(110, () -> { h.assertTrue(c.marche() == 0, "il ne s'arrête pas au bout"); c.aller(-1, 0); });
+        h.runAfterDelay(225, () -> { h.assertTrue(c.isAlive() && c.marche() == 0 && Math.abs(vu[0] - 3) < .1 && Math.abs(vu[1] - 2) < .1, "allé à " + vu[0] + " " + vu[1]); h.assertTrue(vu[2] < .051, "saut de " + vu[2]); h.assertTrue(c.position().distanceTo(o) < 1, "pas revenu : " + c.position().subtract(o)); c.discard(); h.succeed(); });
+    }
+    private static ItemStack garni(Pose... l) { List<Posee> d = new java.util.ArrayList<>(); for (Pose p : l) d.add(new Posee(p)); return Paquet.fermer(new Posee(new Pose("cubion", 0, 0, 0, NORD)), d); }
+    /** Construire : la frame autour du tuyau, une face, l'autre. Il faut la A et la B. */
+    @GameTest(template = "vide", timeoutTicks = 200) public static void le_cubion_sur_tuyau_se_construit(GameTestHelper h) {
+        var l = h.getLevel(); ServerPlayer j = joueur(h); var M = net.minecraft.world.InteractionHand.MAIN_HAND; j.setPos(j.getX(), j.getY() + 4, j.getZ()); for (int x = 0; x < 5; x++) tuyau(h, j, new BlockPos(x, 2, 1)); BlockPos p = h.absolutePos(new BlockPos(2, 2, 1));
+        // un bion en plein milieu : le tuyau ne passe pas ; dans un coin, il reste
+        ItemStack plein = garni(new Pose("bion_nfc", 2, 2, 2, NORD)); h.assertTrue(CubionTuyau.poser(l, p, j, plein) == net.minecraft.world.InteractionResult.FAIL && plein.getCount() == 1, "tuyau à travers un bion");
+        ItemStack f = garni(new Pose("bion_radio", 0, 0, 0, NORD)); if (f.isEmpty()) h.fail("?"); f = garni(new Pose("bion_interface", 0, 0, 0, NORD)); CubionTuyau.poser(l, p, j, f); h.assertTrue(f.isEmpty(), "frame pas posée");
+        CubionTuyau c = l.getEntitiesOfClass(CubionTuyau.class, new net.minecraft.world.phys.AABB(p)).get(0); Vec3 o = c.position(); h.assertTrue(c.contenu().size() == 1 && c.contenu().get(0).pose.id().equals("bion_interface"), "contenu perdu"); c.ordre(j, 'a'); h.assertTrue(c.marche() == 0, "roule sans face");
+        Vec3 d = Vec3.atLowerCornerOf(c.devant().getNormal()).scale(.1).add(0, .06, 0); j.setItemInHand(M, CadreBE.objet("face_tuyau_a").copyWithCount(2)); c.interactAt(j, d, M); c.ordre(j, 'a'); h.assertTrue(c.face(0) == 1 && c.face(1) == 0 && c.marche() == 0, "roule avec une face"); c.interactAt(j, d, M); c.ordre(j, 'a'); c.ordre(j, 'd'); h.assertTrue(c.face(1) == 1 && c.marche() == 0 && c.tourne() == 0 && j.getMainHandItem().isEmpty(), "roule avec deux faces pareilles");
+        c.garnir(1, 0); j.setItemInHand(M, CadreBE.objet("face_tuyau_b")); c.interactAt(j, d, M); c.ordre(j, 'a'); c.ordre(j, 'd'); h.assertTrue(c.roule() && c.marche() == 1 && c.tourne() == 1, "A + B ne roule pas");
+        h.runAfterDelay(20, () -> { h.assertTrue(Math.abs(c.position().distanceTo(o) - 1) < .11 && Math.abs(c.angle(1)) > 100, "avancé de " + c.position().distanceTo(o) + ", tourné de " + c.angle(1));
+            var t = new net.minecraft.nbt.CompoundTag(); c.save(t); CubionTuyau e = (CubionTuyau) net.minecraft.world.entity.EntityType.create(t, l).orElseThrow(); h.assertTrue(e.roule() && e.marche() == 1 && e.tourne() == 1 && e.contenu().size() == 1 && Math.abs(net.minecraft.util.Mth.wrapDegrees(e.angle(1) - c.angle(1))) < .01, "pas sauvegardé");
+            // démonté en marche : il s'arrête là, les pièces reviennent une par une
+            j.setPos(c.position().add(0, -1.5, 1)); j.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, c.position().add(0, .06, 0)); j.getInventory().clearContent(); j.setGameMode(net.minecraft.world.level.GameType.SURVIVAL); var coup = l.damageSources().playerAttack(j);
+            c.hurt(coup, 1); h.assertTrue(!c.isRemoved() && c.marche() == 0 && c.tourne() == 0, "roule encore démonté"); c.hurt(coup, 1); h.assertTrue(!c.isRemoved(), "tout retiré d'un coup"); c.hurt(coup, 1); h.assertTrue(c.isRemoved(), "frame restée");
+            int n = 0; for (ItemStack s : j.getInventory().items) if (!s.isEmpty()) { n++; if (s.is(CadreBE.objet("cubion").getItem())) h.assertTrue(Paquet.contenu(Paquet.de(s)).size() == 1, "bion perdu"); } h.assertTrue(n == 3, "revenu : " + n); partir(j); h.succeed(); });
+    }
+    /** La redstone sur son tuyau, puis un ancien cubion d'avant la 0.13. */
+    @GameTest(template = "vide", timeoutTicks = 100) public static void le_cubion_sur_tuyau_ecoute_la_redstone(GameTestHelper h) {
+        var l = h.getLevel(); ServerPlayer j = joueur(h); j.setPos(j.getX(), j.getY() + 4, j.getZ()); for (int x = 0; x < 5; x++) tuyau(h, j, new BlockPos(x, 2, 1)); partir(j); BlockPos r = new BlockPos(0, 3, 1);
+        CubionTuyau c = new CubionTuyau(Registre.CUBION_TUYAU.get(), l); c.poserSur(h.absolutePos(new BlockPos(0, 2, 1))); c.garnir(2, 1); l.addFreshEntity(c); Vec3 o = c.position();
+        h.runAfterDelay(10, () -> { h.assertTrue(c.position().equals(o), "parti tout seul"); h.setBlock(r, Blocks.REDSTONE_BLOCK); });
+        h.runAfterDelay(30, () -> { h.assertTrue(c.marche() != 0 && c.position().distanceTo(o) > .5, "la redstone ne le fait pas partir"); c.basculer(); Vec3 v = c.position(); h.assertTrue(c.marche() == 0, "un signal ne l'arrête pas");
+            var t = new net.minecraft.nbt.CompoundTag(); c.save(t); for (String k : List.of("faces", "contenu", "m", "sens")) t.remove(k); t.putBoolean("marche", true); CubionTuyau e = (CubionTuyau) net.minecraft.world.entity.EntityType.create(t, l).orElseThrow(); h.assertTrue(e.roule() && e.marche() != 0 && e.face(0) == 1 && e.face(1) == 2, "ancien cubion perdu"); c.discard(); h.succeed(); });
     }
     @GameTest(template = "vide") public static void mille_bions_dorment(GameTestHelper h) {
         for (int i = 0; i < 25; i++) { h.setBlock(new BlockPos(i % 5, 1, i / 5), Registre.CADRE.get()); CadreBE c = h.getBlockEntity(new BlockPos(i % 5, 1, i / 5)); for (int k = 0; k < 64; k++) c.ajouter(new Pose("cubion", (k & 7) * 8, 0, (k >> 3) * 8, NORD)); }

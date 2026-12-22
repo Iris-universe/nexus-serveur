@@ -1,0 +1,28 @@
+newmtl c696969
+Kd 1 1 1
+Ka 0 0 0
+map_Kd #c696969
+newmtl cb22222
+Kd 1 1 1
+Ka 0 0 0
+map_Kd #cb22222
+newmtl cc0c0c0
+Kd 1 1 1
+Ka 0 0 0
+map_Kd #cc0c0c0
+newmtl cfa8072
+Kd 1 1 1
+Ka 0 0 0
+map_Kd #cfa8072
+newmtl cff6347
+Kd 1 1 1
+Ka 0 0 0
+map_Kd #cff6347
+newmtl cffa500
+Kd 1 1 1
+Ka 0 0 0
+map_Kd #cffa500
+newmtl cffd700
+Kd 1 1 1
+Ka 0 0 0
+map_Kd #cffd700

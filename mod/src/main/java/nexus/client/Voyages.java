@@ -50,6 +50,22 @@ public final class Voyages {
         void agir(GuiGraphics g, int mx, int my, Adresse a) { bouton(g, mx, my, gx + 200, gy + 130, 88, 20, "Ouvrir", a != null, true, () -> { PacketDistributor.sendToServer(new Reseau.Ouvrir(a)); if (v.mot().isEmpty()) onClose(); else v = new Reseau.Lieux(v.sorte(), v.liste(), ""); }); }
     }
 
+    public static void telecommande(CubionTuyau c) { Minecraft.getInstance().setScreen(new Telecommande(c)); }
+    /** Les ordres du vrai programme (a r g d s), pour un cubion sur tuyau. */
+    static final class Telecommande extends Ecrans.Base {
+        private final CubionTuyau c;
+        Telecommande(CubionTuyau c) { super("Télécommande", 176, 124); this.c = c; }
+        /** En bas, sans assombrir : on le regarde rouler. */
+        @Override protected void init() { super.init(); gy = height - haut - 26; }
+        @Override public void renderBackground(GuiGraphics g, int mx, int my, float p) { g.fill(gx, gy, gx + larg, gy + haut, Ecrans.NUIT); g.renderOutline(gx, gy, larg, haut, Ecrans.TRAIT); g.fill(gx, gy, gx + larg, gy + 1, Ecrans.VIF); }
+        @Override public void tick() { if (c.isRemoved() || minecraft.player.distanceToSqr(c) > 400) onClose(); }
+        private void touche(GuiGraphics g, int mx, int my, int x, int y, String t, char q, boolean on) { bouton(g, mx, my, gx + x, gy + y, 50, 24, t, c.roule() || q == 'm', on, () -> { PacketDistributor.sendToServer(new Reseau.Telecommande(c.getId(), q)); if (q == 'm') onClose(); }); }
+        @Override void dessin(GuiGraphics g, int mx, int my) {
+            t(g, "Cubion sur tuyau", gx + 10, gy + 9, Ecrans.CLAIR); int m = c.marche(), r = c.tourne();
+            touche(g, mx, my, 63, 26, "Avance", 'a', m > 0); touche(g, mx, my, 9, 53, "◀ Tourne", 'g', r < 0); touche(g, mx, my, 63, 53, "Stop", 's', false); touche(g, mx, my, 117, 53, "Tourne ▶", 'd', r > 0); touche(g, mx, my, 63, 80, "Recule", 'r', m < 0); touche(g, mx, my, 117, 80, "Monter", 'm', false);
+            if (!c.roule()) t(g, c.face(0) == 0 && c.face(1) == 0 ? "Il lui faut deux faces tuyau, A et B" : c.face(0) == c.face(1) ? "Deux faces pareilles : il faut A et B" : "Il manque la face " + (c.face(0) + c.face(1) == 1 ? "B" : "A"), gx + 10, gy + 110, Ecrans.VIF);
+        }
+    }
     public static void pupitre(Reseau.PortailVu v) { Minecraft mc = Minecraft.getInstance(); if (mc.screen instanceof Pupitre p && p.p.pos().equals(v.pos())) p.recevoir(v); else if (mc.screen == null) mc.setScreen(new Pupitre(v)); }
     /** Le même choix que la tablette, avec la réserve du portail et ce qu'il coûte. */
     static final class Pupitre extends Ecran {

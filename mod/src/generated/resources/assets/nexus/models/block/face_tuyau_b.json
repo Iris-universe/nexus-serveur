@@ -1,0 +1,20 @@
+{
+ "loader": "neoforge:obj",
+ "model": "nexus:models/obj/face_tuyau_b.obj",
+ "flip_v": true,
+ "automatic_culling": false,
+ "shade_quads": true,
+ "emissive_ambient": true,
+ "render_type": "minecraft:cutout_mipped",
+ "textures": {
+  "c282a34": "nexus:block/uni_282a34",
+  "c282c96": "nexus:block/uni_282c96",
+  "c2c3eaa": "nexus:block/uni_2c3eaa",
+  "c3a3e4a": "nexus:block/uni_3a3e4a",
+  "c3e5ce2": "nexus:block/uni_3e5ce2",
+  "c6078e8": "nexus:block/uni_6078e8",
+  "c708af0": "nexus:block/uni_708af0",
+  "ce4b854": "nexus:block/uni_e4b854",
+  "particle": "nexus:block/uni_282a34"
+ }
+}

@@ -1,0 +1,104 @@
+{
+ "loader": "neoforge:obj",
+ "model": "nexus:models/obj/face_tuyau_b_main.obj",
+ "flip_v": true,
+ "automatic_culling": false,
+ "shade_quads": true,
+ "emissive_ambient": true,
+ "render_type": "minecraft:cutout_mipped",
+ "textures": {
+  "c2222b2": "nexus:block/uni_2222b2",
+  "c4763ff": "nexus:block/uni_4763ff",
+  "c696969": "nexus:block/uni_696969",
+  "c7280fa": "nexus:block/uni_7280fa",
+  "cc0c0c0": "nexus:block/uni_c0c0c0",
+  "cffa500": "nexus:block/uni_ffa500",
+  "cffd700": "nexus:block/uni_ffd700",
+  "particle": "nexus:block/uni_2222b2"
+ },
+ "gui_light": "side",
+ "display": {
+  "gui": {
+   "rotation": [
+    20,
+    205,
+    0
+   ],
+   "scale": [
+    1.05,
+    1.05,
+    1.05
+   ]
+  },
+  "ground": {
+   "translation": [
+    0,
+    3,
+    0
+   ],
+   "scale": [
+    0.5,
+    0.5,
+    0.5
+   ]
+  },
+  "fixed": {
+   "scale": [
+    0.6,
+    0.6,
+    0.6
+   ]
+  },
+  "thirdperson_righthand": {
+   "rotation": [
+    75,
+    45,
+    0
+   ],
+   "translation": [
+    0,
+    2.5,
+    0
+   ],
+   "scale": [
+    0.5,
+    0.5,
+    0.5
+   ]
+  },
+  "firstperson_righthand": {
+   "rotation": [
+    0,
+    200,
+    0
+   ],
+   "translation": [
+    0,
+    2,
+    0
+   ],
+   "scale": [
+    0.6,
+    0.6,
+    0.6
+   ]
+  },
+  "firstperson_lefthand": {
+   "rotation": [
+    0,
+    160,
+    0
+   ],
+   "translation": [
+    0,
+    2,
+    0
+   ],
+   "scale": [
+    0.6,
+    0.6,
+    0.6
+   ]
+  }
+ }
+}

@@ -50,10 +50,16 @@ def face(stl, couleur, retourne=False):
     if retourne: m.apply_transform(tour([1, 0, 0], 180)); m.apply_translation([0, 0, -m.bounds[1][2]])
     m = peint(m, couleur); m.apply_translation([0, 0, 64]); return devant(m)
 def plaque(e=3): return boite([-58.7, -58.7, -64], [58.7, 58.7, -64 + e])
-def tuyau_vrai():
+def tuyau_vrai(cadre=True):
     d = tempfile.mkdtemp() + "/m.off"; subprocess.run(["openscad", "-o", d, "-D", "TAILLE=128", "-D", 'MOTEUR="nema"', "-D", 'piece="montage"', P / "cubion-tuyau/vision/face-bague.scad"], check=True, capture_output=True)
-    m = off(d); m.apply_translation([0, 0, 61]); return trimesh.util.concatenate([devant(m), peint(frame(), ARETE)])
-def tuyau_simple():
+    m = off(d); m.apply_translation([0, 0, 61]); return trimesh.util.concatenate([devant(m), *([peint(frame(), ARETE)] if cadre else [])])
+def face_tuyau(m, miroir):
+    """La face A du vrai plan ; la B est son image dans un miroir (gauche ↔ droite), en bleu."""
+    if miroir:
+        c = m.visual.face_colors.copy(); r = c[:, 0].astype(int) > c[:, 2].astype(int) + 40; or_ = r & (c[:, 1] > 150) & (c[:, 2] < 100); c[r & ~or_] = c[r & ~or_][:, [2, 1, 0, 3]]
+        V = m.vertices * [-1, 1, 1]; m = trimesh.Trimesh(V, m.faces[:, ::-1], process=False); m.visual = trimesh.visual.ColorVisuals(m, face_colors=c)
+    return m
+def tuyau_simple(cadre=True):
     """Les mêmes volumes que la face NEMA 17 de 128 (vision/face-bague.scad), en primitives."""
     l = []
     def mets(m, c): m.apply_translation([0, 0, 61]); l.append(peint(devant(m), c))
@@ -62,7 +68,7 @@ def tuyau_simple():
     mets(trimesh.boolean.difference([trimesh.util.concatenate([tube(40, 0, 45, 16)]), creux]), (232, 120, 96)); mets(trimesh.boolean.difference([tube(53, 45, 56, 24), creux.copy()]), (240, 138, 112))
     for x, y in ((-55.5, -16.5), (-16.5, -55.5), (-52, -52)): mets(tube(6, 3, 57, 6, x, y), (170, 62, 44))
     mets(boite([-63.5, -63.5, 57], [-18.5, -18.5, 61]), (150, 44, 40)); mets(boite([-63.4, -63.4, 61], [-21.1, -21.1, 109]), NOIR); mets(boite([-63.4, -63.4, 66], [-21.1, -21.1, 104]), (58, 62, 74)); mets(tube(8.4, 43, 57, 8, -42, -42), OR)
-    c = peint(cage(), ARETE); return trimesh.util.concatenate([c, *l])
+    return trimesh.util.concatenate([*([peint(cage(), ARETE)] if cadre else []), *l])
 
 # --- photo d'une pièce sur ses six côtés --------------------------------------------------------------------------
 VUES = {"n": ((-1, 0, 0), (0, 1, 0), (0, 0, -1)), "s": ((1, 0, 0), (0, 1, 0), (0, 0, 1)), "e": ((0, 0, -1), (0, 1, 0), (1, 0, 0)), "w": ((0, 0, 1), (0, 1, 0), (-1, 0, 0)), "u": ((1, 0, 0), (0, 0, -1), (0, 1, 0)), "d": ((1, 0, 0), (0, 0, 1), (0, -1, 0))}
@@ -176,6 +182,8 @@ A = {
  "face_rgb": lambda n: piece(n, face(L.parent / "une-face-rgb/face-rgb-cube-face.stl", BLANC), plaque(), 128, "essai", 128),
  "face_batterie": lambda n: piece(n, deux_batteries(), trimesh.util.concatenate([plaque(), *[boite([x, -26, -61], [x + 32, 26, -52]) for x in (-34, 2)]]), 128, "idee", 128),
  "cubion": lambda n: piece(n, peint(frame(), ARETE), peint(cage(), ARETE), 128, "marche", detail=2600, projete=False),
+ "face_tuyau_a": lambda n: piece(n, face_tuyau(tuyau_vrai(False), False), face_tuyau(tuyau_simple(False), False), 128, "essai", detail=4000, projete=False),
+ "face_tuyau_b": lambda n: piece(n, face_tuyau(tuyau_vrai(False), True), face_tuyau(tuyau_simple(False), True), 128, "essai", detail=4000, projete=False),
  "cubion_tuyau": lambda n: piece(n, tuyau_vrai(), tuyau_simple(), 128, "essai", detail=5000, projete=False),
 }
 if __name__ == "__main__":

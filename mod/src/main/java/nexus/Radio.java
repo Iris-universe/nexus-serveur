@@ -20,6 +20,8 @@ final class Radio {
         BlockPos ant = null; Set<Posee> faits = new HashSet<>();
         for (var n : de) { faits.add(n.p()); if (n.p().pose.id().equals("bion_radio")) ant = n.be().getBlockPos(); }
         if (ant == null) return;
+        // un cubion sur tuyau qui a une radio dedans : le signal le fait partir ou s'arrêter
+        for (CubionTuyau c : l.getEntitiesOfClass(CubionTuyau.class, new net.minecraft.world.phys.AABB(ant).inflate(PORTEE), CubionTuyau::radio)) c.basculer();
         for (BlockPos p : List.copyOf(tous)) {
             if (!p.closerThan(ant, PORTEE) || !l.isLoaded(p) || !(l.getBlockEntity(p) instanceof CadreBE r)) continue;
             for (Posee q : List.copyOf(r.poses())) if (q.pose.id().equals("bion_radio") && !faits.contains(q)) { var g = r.relies(q); for (var n : g) faits.add(n.p()); CadreBE.allumer(g, ticks); }

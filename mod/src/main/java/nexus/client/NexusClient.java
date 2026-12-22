@@ -108,6 +108,7 @@ public class NexusClient {
     private static Grille.Cible cible() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null || !CadreBlock.enMain(mc.player) || !(mc.hitResult instanceof BlockHitResult h) || h.getType() != HitResult.Type.BLOCK) return null;
+        if (mc.level.getBlockState(h.getBlockPos()).is(Registre.TUYAU.get()) && ((BionItem) mc.player.getMainHandItem().getItem()).id(mc.player.getMainHandItem()).equals("cubion")) return null;   // autour du tuyau, pas à côté
         return Grille.viser(mc.level, h, mc.player.getViewVector(1), mc.player, mc.player.getMainHandItem(), mc.player.isShiftKeyDown());
     }
     public static InteractionResult poser() {
@@ -223,7 +224,15 @@ public class NexusClient {
         CubionVu(EntityRendererProvider.Context c) { super(c); shadowRadius = 0; }
         @Override public ResourceLocation getTextureLocation(CubionTuyau v) { return InventoryMenu.BLOCK_ATLAS; }
         @Override public void render(CubionTuyau v, float yaw, float p, PoseStack ps, MultiBufferSource b, int l) {
-            ps.pushPose(); ps.translate(0, .0625, 0); ps.scale(.125f, .125f, .125f); ps.mulPose(v.vue.slerp(Rot.q(Rot.de(v.devant())), .15f)); dessiner("cubion_tuyau", ps, b, l); ps.popPose();
+            ps.pushPose(); ps.translate(0, .0625, 0); ps.scale(.125f, .125f, .125f); ps.mulPose(v.vue.slerp(Rot.q(Rot.de(v.devant())), .15f)); ps.mulPose(Axis.ZP.rotationDegrees(v.angle(p)));
+            dessiner("cubion", ps, b, l);
+            for (int f = 0; f < 2; f++) if (v.face(f) != 0) { ps.pushPose(); if (f == 1) ps.mulPose(Axis.YP.rotationDegrees(180)); ps.translate(0, 0, -56 / 128f); dessiner(v.face(f) == 1 ? "face_tuyau_a" : "face_tuyau_b", ps, b, l); ps.popPose(); }
+            for (Posee x : v.contenu()) {
+                var bb = x.pose; ps.pushPose(); ps.translate((bb.mm(Direction.Axis.X) + bb.mmMax(Direction.Axis.X)) / 256f - .5f, (bb.mm(Direction.Axis.Y) + bb.mmMax(Direction.Axis.Y)) / 256f - .5f, (bb.mm(Direction.Axis.Z) + bb.mmMax(Direction.Axis.Z)) / 256f - .5f); ps.mulPose(Rot.q(bb.rot()));
+                if (bb.bion().plaque()) ps.translate(0, 0, bb.bion().ep() / 256f - 1 / 16f);   // une face est mesurée depuis sa case, pas depuis son épaisseur
+                String on = !bb.id().equals("cubion") && x.on ? "_on" : ""; var q = Boites.quads(bb.id(), x.on); if (q == null) dessiner(bb.id() + on, ps, b, l); else { VertexConsumer vc = b.getBuffer(RenderType.cutout()); for (BakedQuad y : q) vc.putBulkData(ps.last(), y, 1, 1, 1, 1, l, OverlayTexture.NO_OVERLAY); } ps.popPose();
+            }
+            ps.popPose();
         }
     }
     /** L'article de l'étal tourne en vitrine, vu à moins de 24 blocs. */
