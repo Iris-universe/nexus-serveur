@@ -52,6 +52,7 @@ public class NexusClient {
         bus.addListener((EntityRenderersEvent.RegisterRenderers e) -> {
             e.registerEntityRenderer(Registre.VAISSEAU.get(), VaisseauVu::new);
             e.registerEntityRenderer(Registre.CUBION_TUYAU.get(), CubionVu::new);
+            e.registerEntityRenderer(Registre.PORTE.get(), Voyages.PorteVue::new); e.registerEntityRenderer(Registre.CORPS.get(), Voyages.CorpsVu::new);
             e.registerBlockEntityRenderer(Registre.ETAL_BE.get(), c -> new EtalVu(c.getItemRenderer()));
         });
         var jeu = NeoForge.EVENT_BUS;

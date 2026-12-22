@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""La preuve du voyage : deux serveurs (univers atelier et neant), un objet et des mobs qui passent, des pannes en plein passage.
+  essai-voyage.py [--garder]     il faut /tmp/nexus-inst/serveur (NeoForge installé) et les deux univers à côté de ce dépôt ; environ 2 min"""
+import json, os, re, secrets, shutil, signal, socket, struct, subprocess, sys, time
+from pathlib import Path
+R = Path(__file__).resolve().parent.parent; NF = Path(os.environ.get("NF", "/tmp/nexus-inst/serveur")); D = Path("/tmp/nexus-voyage"); JAVA = "/usr/lib/jvm/java-21-openjdk-amd64/bin/java"
+S = {"a": ("atelier", 26411, 26401, 26421), "b": ("neant", 26412, 26402, 26422)}; P = {}; FAUTES = []
+def rcon(q, *cmds):
+    s = socket.create_connection(("127.0.0.1", S[q][2]), 20); s.settimeout(30); f = s.makefile("rb")
+    def env(t, x): b = struct.pack("<ii", 1, t) + x.encode() + b"\0\0"; s.sendall(struct.pack("<i", len(b)) + b); n = struct.unpack("<i", f.read(4))[0]; return f.read(n)[8:-2].decode()
+    env(3, "essai"); r = [env(2, c) for c in cmds]; s.close(); return r if len(r) > 1 else r[0]
+def preparer():
+    subprocess.run(["pkill", "-9", "-f", "Dnexus.essai.voyage"])
+    while subprocess.run(["pgrep", "-f", "Dnexus.essai.voyage"], capture_output=True).stdout: time.sleep(.3)
+    shutil.rmtree(D, ignore_errors=True); cle = secrets.token_hex(32); jar = max((R / "mod/build/libs").glob("nexus-*.jar"), key=os.path.getmtime)
+    for q, (u, port, rc, web) in S.items():
+        d = D / q; (d / "mods").mkdir(parents=True); (d / "libraries").symlink_to(NF / "libraries"); shutil.copy(jar, d / "mods"); (d / "eula.txt").write_text("eula=true\n"); autre = "b" if q == "a" else "a"
+        (d / "server.properties").write_text(f"online-mode=false\nserver-ip=127.0.0.1\nserver-port={port}\nenable-rcon=true\nrcon.port={rc}\nrcon.password=essai\nlevel-type=minecraft\\:flat\nspawn-protection=0\nview-distance=4\nsimulation-distance=4\nspawn-monsters=false\ngenerate-structures=false\npause-when-empty-seconds=0\n")
+        (d / "voisins.json").write_text(json.dumps({"port": web, "voisins": {S[autre][0]: {"url": f"http://127.0.0.1:{S[autre][3]}", "cle": cle}}}))
+        subprocess.run([sys.executable, R / "outils/univers.py", "poser", R.parent / f"univers-{u}", d], check=True, stdout=subprocess.DEVNULL)
+def lancer(q):
+    d = D / q; a = next((NF / "libraries/net/neoforged/neoforge").glob("*/unix_args.txt"))
+    P[q] = subprocess.Popen([JAVA, "-Dnexus.essai.voyage=1", "-Xmx1200M", "-XX:+UseSerialGC", f"@{a}", "nogui"], cwd=d, stdout=open(d / "sortie.log", "a"), stderr=subprocess.STDOUT, preexec_fn=lambda: os.nice(5))
+def pret(q, t=100):
+    f = time.time() + t
+    while time.time() < f:
+        try: rcon(q, "list"); return
+        except OSError: time.sleep(1)
+        if P[q].poll() is not None: break
+    print((D / q / "sortie.log").read_text()[-3000:]); sys.exit(f"✗ {q} pas parti")
+def attendre(f, t=30):
+    x = time.time() + t
+    while time.time() < x:
+        r = f()
+        if r: return r
+        time.sleep(.5)
+    return f()
+def ok(nom, v, plus=""): print("✓" if v else "✗", nom, plus if not v else ""); v or FAUTES.append(nom)
+def combien(q, sel):
+    r = rcon(q, f"execute if entity {sel}"); m = re.search(r"count: (\d+)", r); return int(m.group(1)) if m else 0
+def tuer(q, *s): os.kill(P[q].pid, signal.SIGKILL); P[q].wait()
+MONDE, NEANT = "minecraft:overworld", "neant:neant"
+def dans(dim, c): return f"execute in {dim} positioned 8 80 8 run {c}"
+def porte(q, dim, sorte, univers, vers, x=8, y=80, z=8): return rcon(q, f"execute in {dim} positioned {x} {y} {z} run nexus porte {sorte} {univers} {vers} 8 -9999 8")
+def propre():
+    for q in S: rcon(q, "kill @e[type=!player]"); rcon(q, "kill @e[type=!player]")
+def objet(q, dim, x): rcon(q, f"execute in {dim} run summon item 8 81 8 {{Item:{x},NoGravity:1b,PickupDelay:40}}")
+def ferme(q): rcon(q, "kill @e[type=nexus:porte]")
+def item(q, x): return f"@e[type=item,nbt={{Item:{{id:\"{x}\"}}}}]"
+if __name__ == "__main__":
+    t0 = time.time(); preparer(); lancer("a"); lancer("b"); pret("a"); pret("b")
+    for q in S: rcon(q, "gamerule doMobSpawning false", "gamerule doDaylightCycle false", "time set 18000", "forceload add 0 0 15 15", "execute in neant:neant run forceload add 0 0 15 15")
+    print(f"prêts en {time.time() - t0:.0f} s")
+    # --- l'accès
+    attendre(lambda: "ouverte" in porte("a", MONDE, "tablette", "neant", NEANT), 25); ferme("a")
+    r = porte("a", MONDE, "simple", "neant", NEANT); ok("une porte simple n'entre pas dans le Néant (autre machine)", "tablette" in r, r)
+    r = porte("b", NEANT, "simple", "atelier", MONDE); ok("une porte simple ne s'allume pas dans le Néant (autre machine)", "tablette" in r, r)
+    r = porte("a", MONDE, "simple", "ici", NEANT); ok("pareil sur la même machine : entrer", "tablette" in r, r)
+    r = porte("a", NEANT, "simple", "ici", MONDE); ok("pareil sur la même machine : sortir", "tablette" in r, r)
+    ici = lambda dim, tag: "passed" in rcon("a", f"execute in {dim} if entity @e[tag={tag},distance=0..]").lower()
+    for nom, de, vers, tag in (("aucun autre chemin pour entrer (téléportation)", MONDE, NEANT, "triche"), ("ni pour sortir", NEANT, MONDE, "coince")):
+        rcon("a", f"execute in {de} run summon pig 8 80 8 {{NoGravity:1b,Tags:[\"{tag}\"]}}"); attendre(lambda: ici(de, tag)); time.sleep(1); rcon("a", f"execute as @e[tag={tag}] in {vers} run tp @s 8 100 8"); time.sleep(.5); ok(nom, ici(de, tag) and not ici(vers, tag))
+    propre()
+    # --- l'aller
+    BAL = '{id:"nexus:piece",count:3,components:{"nexus:piece":"atelier:balise","minecraft:custom_name":\'"Ma balise"\'}}'
+    porte("a", MONDE, "tablette", "neant", NEANT); objet("a", MONDE, BAL); B = item("b", "nexus:piece")
+    ok("un objet arrive", attendre(lambda: combien("b", B) == 1)); ok("et n'est plus au départ", combien("a", item("a", "nexus:piece")) == 0)
+    rcon("a", dans(MONDE, "summon sheep 8 80 8 {Color:6b,CustomName:'\"Rosa\"',NoGravity:1b,Health:5f}"), dans(MONDE, "summon zombie 8 80 8 {NoGravity:1b,Tags:[\"zed\"],PersistenceRequired:1b,HandItems:[{id:\"diamond_sword\",count:1,components:{\"minecraft:damage\":7}},{}]}"))
+    ok("un mouton arrive tel quel (rien de prévu pour lui)", attendre(lambda: combien("b", "@e[type=sheep,nbt={Color:6b}]") == 1)); ok("un zombie prend un corps du Néant", attendre(lambda: combien("b", "@e[type=nexus:corps]") == 1)); ok("ils ne sont plus au départ", combien("a", "@e[type=sheep]") + combien("a", "@e[type=zombie]") == 0)
+    r = rcon("b", "data get entity @e[type=nexus:corps,limit=1] piece"); ok("il garde son identité", "minecraft:zombie" in r, r)
+    # --- le retour
+    ferme("a"); time.sleep(2.5); porte("b", NEANT, "tablette", "atelier", MONDE); rcon("b", *[f"execute in {NEANT} run tp @e[type={t}] 8 80.5 8" for t in ("item", "sheep", "nexus:corps")])
+    ok("la balise revient intacte (nom, nombre)", attendre(lambda: combien("a", '@e[type=item,nbt={Item:{id:"nexus:piece",count:3,components:{"nexus:piece":"atelier:balise"}}}]') == 1) and "Ma balise" in rcon("a", 'data get entity @e[type=item,nbt={Item:{count:3}},limit=1] Item'))
+    ok("le zombie redevient un zombie, avec son épée usée", attendre(lambda: combien("a", '@e[type=zombie,tag=zed]') == 1) and "damage\": 7" in rcon("a", "data get entity @e[type=zombie,limit=1] HandItems"), rcon("a", "data get entity @e[type=zombie,limit=1]"))
+    ok("le mouton rose revient avec sa vie", attendre(lambda: combien("a", "@e[type=sheep,nbt={Color:6b,Health:5f}]") == 1)); ok("rien n'est resté dans le Néant", combien("b", "@e[type=!nexus:porte,type=!player]") == 0); propre()
+    # --- un objet d'un mod inconnu
+    time.sleep(1); porte("b", NEANT, "tablette", "atelier", MONDE)
+    # --- sur la même machine
+    porte("a", MONDE, "tablette", "ici", NEANT); rcon("a", dans(MONDE, "summon chicken 8 80 8 {NoGravity:1b,Tags:[\"poule\"]}")); ok("même machine : la poule prend un corps", attendre(lambda: combien("a", "@e[type=nexus:corps]") == 1)); ferme("a"); time.sleep(2.5)
+    porte("a", NEANT, "tablette", "ici", MONDE); rcon("a", f"execute in {NEANT} run tp @e[type=nexus:corps] 8 80.5 8"); ok("et redevient une poule", attendre(lambda: combien("a", "@e[type=chicken,tag=poule]") == 1 and combien("a", "@e[type=nexus:corps]") == 0)); propre()
+    # --- les pannes
+    DIA = '{id:"minecraft:diamond",count:%d}'
+    porte("a", MONDE, "tablette", "neant", NEANT); rcon("b", "nexus essai perdre"); objet("a", MONDE, DIA % 11); ok("réponse perdue : arrivé", attendre(lambda: combien("b", item("b", "minecraft:diamond")) == 1)); time.sleep(6); rcon("b", "nexus essai normal"); time.sleep(9)
+    ok("réponse perdue : une seule fois, et le départ le sait", combien("b", item("b", "minecraft:diamond")) == 1 and not list((D / "a/world/nexus_voyages/partis").glob("*.nbt")))
+    tuer("b"); objet("a", MONDE, '{id:"minecraft:emerald",count:12}'); time.sleep(1.5); parti = combien("a", item("a", "minecraft:emerald")) == 0; tuer("a"); lancer("a"); lancer("b"); pret("a"); pret("b")
+    # b a été tué juste après une arrivée jamais sauvegardée ; a juste après un départ
+    ok("les deux serveurs tués : l'objet déjà arrivé est toujours là, une fois", attendre(lambda: combien("b", '@e[type=item,nbt={Item:{count:11}}]') == 1, 25)); n = lambda: combien("b", '@e[type=item,nbt={Item:{count:12}}]') + combien("a", '@e[type=item,nbt={Item:{count:12}}]')
+    ok("celui qui partait existe une seule fois", attendre(lambda: n() == 1, 25), n()); time.sleep(6); ok("toujours une seule fois après", n() == 1 and combien("b", '@e[type=item,nbt={Item:{count:11}}]') == 1, f"{n()} parti={parti}")
+    propre(); rcon("b", "stop"); P["b"].wait(60); attendre(lambda: "répond pas" in porte("a", MONDE, "tablette", "neant", NEANT), 15); r = porte("a", MONDE, "tablette", "neant", NEANT); ok("destination éteinte : la porte ne s'ouvre pas", "répond pas" in r, r)
+    # --- la signature
+    import urllib.request, urllib.error
+    try: urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{S['a'][3]}/etat", data=b"", method="POST"), timeout=5); c = 200
+    except urllib.error.HTTPError as e: c = e.code
+    ok("un inconnu sans clé est refusé", c == 403, c)
+    if "--garder" not in sys.argv: rcon("a", "stop"); P["a"].wait(60)
+    print(f"{len(FAUTES)} échec(s), {time.time() - t0:.0f} s"); sys.exit(bool(FAUTES))

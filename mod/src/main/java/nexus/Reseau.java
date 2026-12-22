@@ -90,12 +90,29 @@ public final class Reseau {
         @Override public Type<Apparence> type() { return T; }
     }
 
+    /** Un endroit de la liste de la tablette. `univers` vide = ce serveur ; `univers2` = son nom à lire. */
+    public record Lieu(String univers, String dimension, String nom, String univers2, boolean ok) {
+        static final StreamCodec<ByteBuf, Lieu> C = StreamCodec.composite(COURT, Lieu::univers, COURT, Lieu::dimension, COURT, Lieu::nom, COURT, Lieu::univers2, ByteBufCodecs.BOOL, Lieu::ok, Lieu::new);
+    }
+    public record Lieux(String sorte, List<Lieu> liste, String mot) implements CustomPacketPayload {
+        static final Type<Lieux> T = Reseau.type("lieux");
+        static final StreamCodec<ByteBuf, Lieux> C = StreamCodec.composite(COURT, Lieux::sorte, Lieu.C.apply(ByteBufCodecs.list(512)), Lieux::liste, COURT, Lieux::mot, Lieux::new);
+        @Override public Type<Lieux> type() { return T; }
+    }
+    public record Ouvrir(Adresse vers) implements CustomPacketPayload {
+        static final Type<Ouvrir> T = Reseau.type("ouvrir");
+        static final StreamCodec<RegistryFriendlyByteBuf, Ouvrir> C = StreamCodec.of((b, o) -> o.vers.ecrire(b), b -> new Ouvrir(Adresse.lire(b)));
+        @Override public Type<Ouvrir> type() { return T; }
+    }
+
     /** Le langage entre le jeu et le serveur. Il ne change que si un message change en cassant : une petite version du mod reste compatible. */
-    static final String LANGAGE = "2";
+    static final String LANGAGE = "3";
     static void enregistrer(RegisterPayloadHandlersEvent e) {
         var r = e.registrar(LANGAGE);
         r.playToClient(Pieces.T, Pieces.C, (p, c) -> { if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) return; Catalogue.recevoir(p.liste); nexus.client.NexusClient.pieces(p); });
         r.playToClient(Apparence.T, Apparence.C, (p, c) -> nexus.client.NexusClient.apparence(p));
+        r.playToClient(Lieux.T, Lieux.C, (p, c) -> nexus.client.Voyages.lieux(p));
+        r.playToServer(Ouvrir.T, Ouvrir.C, (p, c) -> TabletteItem.ouvrir((ServerPlayer) c.player(), p));
         r.playToServer(Demander.T, Demander.C, (p, c) -> { byte[] b = Univers.apparence(p.empreinte); if (b != null) PacketDistributor.sendToPlayer((ServerPlayer) c.player(), new Apparence(p.empreinte, b)); });
         r.playToClient(MagasinVu.T, MagasinVu.C, (p, c) -> nexus.client.Ecrans.magasin(p));
         r.playToClient(EtalVu.T, EtalVu.C, (p, c) -> nexus.client.Ecrans.etal(p));

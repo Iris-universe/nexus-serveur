@@ -1,0 +1,28 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "item": "nexus:xiao_s3"
+  },
+  {
+   "item": "nexus:batterie"
+  },
+  {
+   "item": "nexus:coque"
+  },
+  {
+   "item": "minecraft:ender_eye"
+  },
+  {
+   "item": "minecraft:echo_shard"
+  },
+  {
+   "item": "minecraft:glass_pane"
+  }
+ ],
+ "result": {
+  "id": "nexus:tablette",
+  "count": 1
+ }
+}

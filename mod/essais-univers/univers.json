@@ -1,3 +1,59 @@
-{"id": "essai", "nom": "Essai", "contrat": 1, "licence": "MIT", "requis": ["piece@1", "effets@1"],
- "arrivees": {"minecraft:stick": {"effets": [{"quand": "utiliser", "fait": [{"action": "effet", "id": "minecraft:levitation", "secondes": 3}]}]},
-              "#bavard": {"effets": [{"quand": "utiliser", "fait": [{"action": "effet", "id": "minecraft:glowing", "secondes": 5}]}]}}}
+{
+ "id": "essai",
+ "nom": "Essai",
+ "contrat": 1,
+ "licence": "MIT",
+ "requis": [
+  "piece@1",
+  "effets@1"
+ ],
+ "arrivees": {
+  "minecraft:stick": {
+   "effets": [
+    {
+     "quand": "utiliser",
+     "fait": [
+      {
+       "action": "effet",
+       "id": "minecraft:levitation",
+       "secondes": 3
+      }
+     ]
+    }
+   ]
+  },
+  "#bavard": {
+   "effets": [
+    {
+     "quand": "utiliser",
+     "fait": [
+      {
+       "action": "effet",
+       "id": "minecraft:glowing",
+       "secondes": 5
+      }
+     ]
+    }
+   ]
+  },
+  "minecraft:pig": {
+   "mob": {
+    "comportement": "attaque",
+    "vie": 7
+   }
+  }
+ },
+ "acces": {
+  "essai:clos": {
+   "entrer": [
+    "tablette"
+   ],
+   "sortir": [
+    "tablette"
+   ]
+  },
+  "essai:nasse": {
+   "sortir": []
+  }
+ }
+}

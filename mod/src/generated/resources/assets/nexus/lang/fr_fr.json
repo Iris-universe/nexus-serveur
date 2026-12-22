@@ -1,5 +1,9 @@
 {
  "item.nexus.cle_tuyau": "Clé à tuyau",
+ "item.nexus.porte": "Porte simple",
+ "item.nexus.tablette": "Tablette des ailleurs",
+ "entity.nexus.porte": "Porte",
+ "entity.nexus.corps": "Voyageur",
  "block.nexus.cadre": "Cubion",
  "block.nexus.colis": "Colis",
  "block.nexus.etal": "Étal",

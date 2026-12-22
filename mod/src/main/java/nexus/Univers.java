@@ -14,6 +14,7 @@ import net.minecraft.server.level.*;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.*;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -24,7 +25,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 public final class Univers {
     /** Les mécaniques que ce mod sait faire. Une qui change en cassant prend le numéro suivant. */
-    public static final Set<String> CAPACITES = Set.of("piece@1", "effets@1", "signal@1", "tuyau@1", "magasin@1");
+    public static final Set<String> CAPACITES = Set.of("piece@1", "effets@1", "signal@1", "tuyau@1", "magasin@1", "corps@1", "porte@1", "acces@1", "voyageur@1");
     static final Pattern NOM = Pattern.compile("[a-z0-9][a-z0-9_-]{0,31}"), COMPLET = Pattern.compile("[a-z0-9][a-z0-9_-]{0,31}:[a-z0-9][a-z0-9_-]{0,63}");
     static final int BOITES_MAX = 256, APPARENCE_MAX = 16384, PIECES_MAX = 1000;
 
@@ -35,7 +36,10 @@ public final class Univers {
     /** Celles qui marchent ici : les siennes et les incluses. */
     private static final Set<String> ICI = new HashSet<>();
     /** id ou #étiquette → ce que cet univers en fait, à la place de leur effet d'origine. */
-    private static final Map<String, JsonObject> ARRIVEES = new HashMap<>();
+    private static final Map<String, Map<String, JsonObject>> ARRIVEES = new HashMap<>();
+    /** Les règles de cette dimension : celles de son univers s'il est inclus ici (neant:neant suit le Néant), sinon les nôtres. */
+    private static Map<String, JsonObject> arrivees(Level l) { return ARRIVEES.getOrDefault(l == null ? id : l.dimension().location().getNamespace(), ARRIVEES.getOrDefault(id, Map.of())); }
+    private static Map<String, String> dimensions = Map.of();
     private static String nom = "", id = "";
     private static Path registre;
 
@@ -45,8 +49,13 @@ public final class Univers {
 
     /** data/ de l'univers (recettes, dimensions, structures…) : un datapack ordinaire, toujours actif. */
     static void donnees(net.neoforged.neoforge.event.AddPackFindersEvent e) {
-        Path d = dossier(); if (e.getPackType() != net.minecraft.server.packs.PackType.SERVER_DATA || !Files.isDirectory(d.resolve("data"))) return;
-        var lieu = new net.minecraft.server.packs.PackLocationInfo("nexus_univers", net.minecraft.network.chat.Component.literal("Univers"), net.minecraft.server.packs.repository.PackSource.BUILT_IN, Optional.empty());
+        if (e.getPackType() != net.minecraft.server.packs.PackType.SERVER_DATA) return; Path i = dossier().resolve("inclus");
+        if (Files.isDirectory(i)) try (var s = Files.list(i)) { for (Path p : s.filter(Files::isDirectory).sorted().toList()) paquet(e, p, "nexus_inclus_" + p.getFileName()); } catch (IOException x) { throw new UncheckedIOException(x); }
+        paquet(e, dossier(), "nexus_univers");
+    }
+    private static void paquet(net.neoforged.neoforge.event.AddPackFindersEvent e, Path d, String nom) {
+        if (!Files.isDirectory(d.resolve("data"))) return;
+        var lieu = new net.minecraft.server.packs.PackLocationInfo(nom, net.minecraft.network.chat.Component.literal("Univers"), net.minecraft.server.packs.repository.PackSource.BUILT_IN, Optional.empty());
         var meta = new net.minecraft.server.packs.repository.Pack.Metadata(net.minecraft.network.chat.Component.literal("Univers"), net.minecraft.server.packs.repository.PackCompatibility.COMPATIBLE, net.minecraft.world.flag.FeatureFlagSet.of(), List.of(), false);
         e.addRepositorySource(c -> c.accept(new net.minecraft.server.packs.repository.Pack(lieu, new net.minecraft.server.packs.PathPackResources.PathResourcesSupplier(d), meta, new net.minecraft.server.packs.PackSelectionConfig(true, net.minecraft.server.packs.repository.Pack.Position.TOP, false))));
     }
@@ -60,25 +69,32 @@ public final class Univers {
     }
     /** Relit le dossier. Tout est vérifié avant de remplacer quoi que ce soit. */
     static int charger() {
-        Path d = dossier(); Map<String, Def> l = new LinkedHashMap<>(); Map<String, JsonObject> regles = new HashMap<>(); String i = "", n = "";
+        Path d = dossier(); Map<String, Def> l = new LinkedHashMap<>(); Map<String, Map<String, JsonObject>> regles = new HashMap<>(); Map<String, Acces.Regle> acces = new HashMap<>(); Map<String, String> dims = new HashMap<>(); String i = "", n = "";
         if (Files.exists(d.resolve("univers.json"))) {
             JsonObject u = lire(d.resolve("univers.json")); i = texte(u, "id", ""); n = texte(u, "nom", i);
             exiger(NOM.matcher(i).matches() && !i.equals("nexus") && !i.equals("minecraft"), "univers.json : id refusé « " + i + " »");
             exiger(u.has("contrat") && u.get("contrat").getAsInt() == 1, "univers.json : ce mod parle le contrat 1");
             for (JsonElement c : liste(u, "requis")) exiger(CAPACITES.contains(c.getAsString()), "l'univers « " + i + " » a besoin de « " + c.getAsString() + " », que ce mod (" + Nexus.version() + ") n'a pas : mets-le à jour");
-            pieces(d.resolve("pieces"), i, l);
+            pieces(d.resolve("pieces"), i, l); pieces(d.resolve("mobs"), i, l); monde(u, i, regles, acces, dims);
             // inclus/ID_UNIVERS/pieces : copiés par outils/univers.py, au commit noté dans inclus/verrou.json
-            if (Files.isDirectory(d.resolve("inclus"))) try (var s = Files.list(d.resolve("inclus"))) { for (Path p : s.filter(Files::isDirectory).sorted().toList()) pieces(p.resolve("pieces"), p.getFileName().toString(), l); } catch (IOException e) { throw new UncheckedIOException(e); }
-            if (u.has("arrivees")) for (var e : u.getAsJsonObject("arrivees").entrySet()) { effets(e.getKey(), e.getValue().getAsJsonObject()); regles.put(e.getKey(), e.getValue().getAsJsonObject()); }
+            if (Files.isDirectory(d.resolve("inclus"))) try (var s = Files.list(d.resolve("inclus"))) { for (Path p : s.filter(Files::isDirectory).sorted().toList()) { pieces(p.resolve("pieces"), p.getFileName().toString(), l); pieces(p.resolve("mobs"), p.getFileName().toString(), l); if (Files.exists(p.resolve("univers.json"))) monde(lire(p.resolve("univers.json")), p.getFileName().toString(), regles, acces, dims); } } catch (IOException e) { throw new UncheckedIOException(e); }
         }
         exiger(l.size() <= PIECES_MAX, "trop de pièces : " + l.size());
-        id = i; nom = n; CONNUES.putAll(l); ICI.clear(); ICI.addAll(l.keySet()); ARRIVEES.clear(); ARRIVEES.putAll(regles); publier(); retenir();
+        Acces.poser(acces); dimensions = Map.copyOf(dims); id = i; nom = n; CONNUES.putAll(l); ICI.clear(); ICI.addAll(l.keySet()); ARRIVEES.clear(); ARRIVEES.putAll(regles); publier(); retenir();
         return l.size();
+    }
+    /** Ce qu'un univers dit de ses dimensions : qui passe, leur nom, et ce que deviennent les voyageurs. */
+    private static void monde(JsonObject u, String i, Map<String, Map<String, JsonObject>> regles, Map<String, Acces.Regle> acces, Map<String, String> dims) {
+        Map<String, JsonObject> m = new LinkedHashMap<>(); if (u.has("arrivees")) for (var e : u.getAsJsonObject("arrivees").entrySet()) { JsonObject o = e.getValue().getAsJsonObject(); effets(e.getKey(), o); comportements(e.getKey(), o); m.put(e.getKey(), o); }
+        regles.put(i, m); boolean ici = i.equals(texte(lire(dossier().resolve("univers.json")), "id", ""));
+        // un univers inclus ne règle que SES dimensions
+        for (var e : Acces.lire(u).entrySet()) if (ici || e.getKey().startsWith(i + ":")) acces.put(e.getKey(), e.getValue());
+        if (u.has("dimensions")) for (var e : u.getAsJsonObject("dimensions").entrySet()) if (ici || e.getKey().startsWith(i + ":")) dims.put(e.getKey(), couper(e.getValue().getAsString(), 48));
     }
     private static void pieces(Path d, String univers, Map<String, Def> l) {
         if (!Files.isDirectory(d)) return;
         try (var s = Files.list(d)) {
-            for (Path p : s.filter(x -> x.toString().endsWith(".json")).sorted().toList()) { String k = univers + ":" + p.getFileName().toString().replaceFirst("\\.json$", ""); l.put(k, def(k, lire(p))); }
+            for (Path p : s.filter(x -> x.toString().endsWith(".json")).sorted().toList()) { String k = univers + ":" + p.getFileName().toString().replaceFirst("\\.json$", ""); exiger(!l.containsKey(k), "deux fichiers pour « " + k + " »"); l.put(k, def(k, lire(p))); }
         } catch (IOException e) { throw new UncheckedIOException(e); }
     }
     static Def def(String k, JsonObject o) {
@@ -95,12 +111,14 @@ public final class Univers {
                 String couleur = a.get(6).getAsString(); exiger(couleur.matches("#[0-9a-fA-F]{6}"), "couleur refusée : " + couleur); c.add(couleur); c.add(a.size() == 8 && a.get(7).getAsInt() != 0 ? 1 : 0); net.add(c);
             }
             byte[] brut = net.toString().getBytes(StandardCharsets.UTF_8); exiger(brut.length <= APPARENCE_MAX, "apparence trop lourde : " + brut.length + " octets");
-            effets(k, o); String etat = texte(o, "etat", "idee"); exiger(Set.of("marche", "essai", "idee").contains(etat), "etat : marche, essai ou idee");
+            effets(k, o); comportements(k, o); String etat = texte(o, "etat", "idee"); exiger(Set.of("marche", "essai", "idee").contains(etat), "etat : marche, essai ou idee");
             List<String> tags = new ArrayList<>(); for (JsonElement e : liste(o, "etiquettes")) tags.add(e.getAsString());
             var bion = new Catalogue.Bion(k, couper(texte(o, "nom", k), 48), etat, Collections.max(t), 0, couper(texte(o, "effet", ""), 160), Map.of(), List.copyOf(t), false);
             return new Def(bion, List.copyOf(tags), brut, empreinte(brut), o);
         } catch (IllegalStateException | NullPointerException | NumberFormatException | UnsupportedOperationException | ClassCastException e) { throw new IllegalStateException("pièce « " + k + " » : " + e.getMessage(), e); }
     }
+    private static final Set<String> COMPORTEMENTS = new TreeSet<>(Set.of("paisible", "suit", "fuit", "defend", "attaque"));
+    private static void comportements(String k, JsonObject o) { if (o.has("mob")) exiger(COMPORTEMENTS.contains(texte(o.getAsJsonObject("mob"), "comportement", "paisible")), k + " : comportement parmi " + String.join(", ", COMPORTEMENTS)); }
     private static void effets(String k, JsonObject o) {
         for (JsonElement e : liste(o, "effets")) {
             JsonObject x = e.getAsJsonObject(); String q = texte(x, "quand", ""); exiger(q.equals("utiliser") || q.equals("signal"), k + " : quand = utiliser ou signal, pas « " + q + " »");
@@ -112,7 +130,7 @@ public final class Univers {
     private static void exiger(boolean b, String m) { if (!b) throw new IllegalStateException(m); }
     static String texte(JsonObject o, String k, String d) { return o.has(k) ? o.get(k).getAsString() : d; }
     static JsonArray liste(JsonObject o, String k) { return o.has(k) ? o.getAsJsonArray(k) : new JsonArray(); }
-    private static double nombre(JsonObject o, String k, double d, double max) { return o.has(k) ? Math.clamp(o.get(k).getAsDouble(), -max, max) : d; }
+    static double nombre(JsonObject o, String k, double d, double max) { return o.has(k) ? Math.clamp(o.get(k).getAsDouble(), -max, max) : d; }
     private static String couper(String s, int n) { return s.length() <= n ? s : s.substring(0, n); }
     public static String empreinte(byte[] b) { try { return HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(b)); } catch (java.security.NoSuchAlgorithmException e) { throw new IllegalStateException(e); } }
 
@@ -127,7 +145,7 @@ public final class Univers {
     }
     private static void publier() {
         Map<String, Catalogue.Bion> m = new LinkedHashMap<>();
-        CONNUES.forEach((k, d) -> { var b = d.bion; m.put(k, new Catalogue.Bion(k, b.nom(), b.etat(), b.mm(), 0, b.effet(), Map.of(), b.taille(), regle("utiliser", k) != null)); });
+        CONNUES.forEach((k, d) -> { var b = d.bion; m.put(k, new Catalogue.Bion(k, b.nom(), b.etat(), b.mm(), 0, b.effet(), Map.of(), b.taille(), bouton(k))); });
         Catalogue.venues = Collections.unmodifiableMap(m);
     }
 
@@ -136,20 +154,52 @@ public final class Univers {
     static byte[] apparence(String e) { for (Def d : CONNUES.values()) if (d.empreinte.equals(e)) return d.boites; return null; }
     static void envoyer() { PacketDistributor.sendToAllPlayers(pourLeJeu()); }
 
+    // --- les voyageurs --------------------------------------------------------------------------------------------------
+    static Set<String> mobs() { Set<String> s = new TreeSet<>(); for (String k : ICI) if (CONNUES.get(k).brut.has("mob")) s.add(k); return s; }
+    static Def connue(String k) { return CONNUES.get(k); }
+    static String nomDe(String dim) { return dimensions.getOrDefault(dim, switch (dim) { case "minecraft:overworld" -> "Monde"; case "minecraft:the_nether" -> "Nether"; case "minecraft:the_end" -> "End"; default -> dim; }); }
+    /** « atelier:balise--1a2b3c4d » : une balise d'une autre version, gardée à part. Son vrai nom est « atelier:balise ». */
+    static String base(String k) { return k.replaceFirst("--[0-9a-f]{8}$", ""); }
+    static String idDe(net.minecraft.world.item.ItemStack s) {
+        var o = s.get(Registre.ORIGINE.get()); if (o != null) return o.copyTag().getString("id");
+        String p = s.get(Registre.ID_PIECE.get()); return p != null ? p : BuiltInRegistries.ITEM.getKey(s.getItem()).toString();
+    }
+    /** Retient une pièce venue d'ailleurs. Rend le nom sous lequel ce monde la connaît. */
+    static String adopter(String k, JsonObject o) {
+        exiger(CONNUES.size() < 4000, "ce monde connaît déjà trop de pièces"); Def d = def(k, o), la = CONNUES.get(k); if (la != null && la.empreinte.equals(d.empreinte)) return k;
+        if (la == null && !k.startsWith(id + ":")) { CONNUES.put(k, d); return k; }
+        String autre = k + "--" + d.empreinte.substring(0, 8); CONNUES.putIfAbsent(autre, def(autre, o)); return autre;
+    }
+    static void annoncer() { publier(); retenir(); envoyer(); }
+    /** Un objet qu'aucun mod d'ici ne connaît : un petit paquet à son nom. */
+    static String souvenir(String i, String n) {
+        String k = i.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_:-]", "-"); if (!COMPLET.matcher(k).matches()) k = "inconnu:objet"; if (CONNUES.containsKey(k)) return k;
+        JsonObject o = JsonParser.parseString("{\"etat\":\"idee\",\"mm\":128,\"effet\":\"Un souvenir : il redeviendra lui-même en rentrant.\",\"boites\":[[0,0,0,128,112,128,\"#6b5a8c\"],[56,0,0,72,113,128,\"#e8dcff\"],[0,0,56,128,113,72,\"#e8dcff\"],[48,113,48,80,128,80,\"#e8dcff\"]]}").getAsJsonObject(); o.addProperty("nom", n);
+        CONNUES.put(k, def(k, o)); annoncer(); return k;
+    }
+    /** Le comportement que cet univers donne à ce mob, ou null s'il n'a rien prévu. */
+    static JsonObject comportement(String k, Level l) {
+        Map<String, JsonObject> a = arrivees(l); JsonObject o = a.get(base(k)); Def d = CONNUES.get(k); if (o != null && o.has("mob")) return o.getAsJsonObject("mob");
+        if (d != null) for (String t : d.etiquettes) if ((o = a.get("#" + t)) != null && o.has("mob")) return o.getAsJsonObject("mob");
+        ResourceLocation r = ResourceLocation.tryParse(k); if (r != null && BuiltInRegistries.ENTITY_TYPE.containsKey(r)) for (var e : a.entrySet()) if (e.getKey().startsWith("#") && e.getKey().contains(":") && e.getValue().has("mob") && BuiltInRegistries.ENTITY_TYPE.get(r).is(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ENTITY_TYPE, ResourceLocation.parse(e.getKey().substring(1))))) return e.getValue().getAsJsonObject("mob");
+        return ICI.contains(k) && d.brut.has("mob") ? d.brut.getAsJsonObject("mob") : null;
+    }
+
     // --- ce que ça fait ici -------------------------------------------------------------------------------------------
     private static final Set<String> ACTIONS = new TreeSet<>(Set.of("signal", "son", "particules", "effet", "pousser"));
     static boolean eclaire(String k) { Def d = CONNUES.get(k); return d != null && d.brut.has("lumiere") && d.brut.get("lumiere").getAsBoolean() && ICI.contains(k); }
+    private static boolean bouton(String k) { for (String u : ARRIVEES.keySet()) if (regle("utiliser", k, ARRIVEES.get(u)) != null) return true; return regle("utiliser", k, Map.of()) != null; }
     /** L'univers décide : sa règle pour cette pièce, sa règle pour une étiquette, sinon l'effet d'origine si la pièce fait partie d'ici. */
-    static JsonObject regle(String quand, String k) {
-        JsonObject o = ARRIVEES.get(k); Def d = CONNUES.get(k);
-        if (o == null && d != null) for (String t : d.etiquettes) if ((o = ARRIVEES.get("#" + t)) != null) break;
+    static JsonObject regle(String quand, String k, Map<String, JsonObject> r) {
+        JsonObject o = r.get(base(k)); Def d = CONNUES.get(k);
+        if (o == null && d != null) for (String t : d.etiquettes) if ((o = r.get("#" + t)) != null) break;
         if (o == null && ICI.contains(k)) o = d.brut;
         if (o != null) for (JsonElement e : liste(o, "effets")) if (texte(e.getAsJsonObject(), "quand", "").equals(quand)) return e.getAsJsonObject();
         return null;
     }
     /** @param qui le joueur (ou le mob) concerné, ou null @param be, p la pièce posée, ou null si elle est en main */
     static boolean faire(String quand, String k, ServerLevel l, Vec3 ou, LivingEntity qui, CadreBE be, Posee p) {
-        JsonObject r = regle(quand, k); if (r == null) return false;
+        JsonObject r = regle(quand, k, arrivees(l)); if (r == null) return false;
         for (JsonElement e : liste(r, "fait")) {
             JsonObject a = e.getAsJsonObject();
             switch (texte(a, "action", "")) {

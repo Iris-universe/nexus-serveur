@@ -1,5 +1,9 @@
 {
  "item.nexus.cle_tuyau": "Pipe wrench",
+ "item.nexus.porte": "Basic gate",
+ "item.nexus.tablette": "Elsewhere tablet",
+ "entity.nexus.porte": "Gate",
+ "entity.nexus.corps": "Traveller",
  "block.nexus.cadre": "Cubion",
  "block.nexus.colis": "Parcel",
  "block.nexus.etal": "Market stall",

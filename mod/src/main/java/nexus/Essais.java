@@ -187,4 +187,20 @@ public class Essais {
         }
         h.succeed();
     }
+    @GameTest(template = "vide") public static void entrer_et_sortir_se_reglent_a_part(GameTestHelper h) {
+        String m = "minecraft:overworld", c = "essai:clos", n = "essai:nasse";
+        h.assertTrue(!Acces.entre(m, c, Acces.SIMPLE) && !Acces.entre(c, m, Acces.SIMPLE) && Acces.entre(m, c, Acces.TABLETTE) && Acces.entre(c, m, Acces.TABLETTE), "tablette seulement, dans les deux sens");
+        h.assertTrue(Acces.entre(m, n, Acces.SIMPLE) && !Acces.entre(n, m, Acces.TABLETTE) && Acces.entre(c, c, Acces.SIMPLE) && Acces.entre(m, "minecraft:the_nether", Acces.SIMPLE), "une nasse, et le reste ouvert"); h.succeed();
+    }
+    @GameTest(template = "vide") public static void un_mob_change_puis_redevient_lui_meme(GameTestHelper h) {
+        var l = h.getLevel(); var p = new net.minecraft.world.entity.animal.Pig(net.minecraft.world.entity.EntityType.PIG, l); p.setPos(h.absoluteVec(Vec3.atBottomCenterOf(P))); p.equipSaddle(new ItemStack(Items.SADDLE), null); p.setHealth(3); l.addFreshEntity(p);
+        var e = Voyage.changer(l, p); h.assertTrue(e instanceof Corps && p.isRemoved(), "pas de corps"); Corps c = (Corps) e; h.assertTrue(c.id().equals("minecraft:pig") && c.getMaxHealth() == 7 && c.allure().getBoolean("Saddle") && Math.abs(c.getBbWidth() - p.getBbWidth()) < .02, "allure perdue : " + c.allure());
+        var t = new net.minecraft.nbt.CompoundTag(); c.save(t); Corps d = (Corps) net.minecraft.world.entity.EntityType.create(t, l).orElseThrow(); h.assertTrue(d.origine() != null && d.origine().getBoolean("Saddle") && d.origine().getFloat("Health") == 3, "origine perdue à la sauvegarde");
+        c.discard(); h.succeed();
+    }
+    @GameTest(template = "vide") public static void deux_versions_de_la_meme_piece(GameTestHelper h) {
+        var o = com.google.gson.JsonParser.parseString("{\"nom\":\"Autre\",\"mm\":32,\"boites\":[[0,0,0,32,32,32,\"#010203\"]]}").getAsJsonObject();
+        String k = Univers.adopter("essai:balise", o); h.assertTrue(k.startsWith("essai:balise--") && Univers.base(k).equals("essai:balise") && k.equals(Univers.adopter("essai:balise", o)), "confondues : " + k);
+        h.assertTrue(Univers.adopter("ailleurs:truc", o).equals("ailleurs:truc") && Univers.connue("ailleurs:truc") != null, "pas retenue"); h.succeed();
+    }
 }

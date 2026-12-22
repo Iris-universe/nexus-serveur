@@ -33,6 +33,8 @@ public final class Registre {
     /** Le nom complet d'une pièce d'univers : « neant:eclat ». */
     public static final Supplier<DataComponentType<String>> ID_PIECE = COMPOSANTS.registerComponentType("piece", b -> b.persistent(Codec.string(1, 128)).networkSynchronized(ByteBufCodecs.stringUtf8(128)));
 
+    /** Ce qu'un objet était dans son univers, quand aucun mod d'ici ne le connaît : intact, jamais lu. */
+    public static final Supplier<DataComponentType<net.minecraft.world.item.component.CustomData>> ORIGINE = COMPOSANTS.registerComponentType("origine", b -> b.persistent(net.minecraft.world.item.component.CustomData.CODEC).networkSynchronized(net.minecraft.world.item.component.CustomData.STREAM_CODEC));
     private static BlockBehaviour.Properties metal() { return BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLACK).strength(0.6f, 6).sound(SoundType.COPPER); }
     public static final DeferredBlock<CadreBlock> CADRE = BLOCS.register("cadre", () -> new CadreBlock(metal().noOcclusion().pushReaction(PushReaction.BLOCK).isRedstoneConductor((s, l, p) -> false)));
     public static final DeferredBlock<ColisBlock> COLIS = BLOCS.register("colis", () -> new ColisBlock(metal().strength(-1, 3600000).noLootTable().noOcclusion().pushReaction(PushReaction.BLOCK)));
@@ -47,6 +49,9 @@ public final class Registre {
     public static final Supplier<EntityType<Vaisseau>> VAISSEAU = ENTITES.register("vaisseau", () -> EntityType.Builder.<Vaisseau>of(Vaisseau::new, MobCategory.MISC).sized(3, 1.5f).noSave().noSummon().fireImmune().clientTrackingRange(10).updateInterval(20).build("vaisseau"));
     public static final Supplier<EntityType<CubionTuyau>> CUBION_TUYAU = ENTITES.register("cubion_tuyau", () -> EntityType.Builder.<CubionTuyau>of(CubionTuyau::new, MobCategory.MISC).sized(0.125f, 0.125f).fireImmune().clientTrackingRange(6).updateInterval(2).build("cubion_tuyau"));
 
+    public static final Supplier<EntityType<Porte>> PORTE = ENTITES.register("porte", () -> EntityType.Builder.<Porte>of(Porte::new, MobCategory.MISC).sized(1.3f, 2.6f).fireImmune().clientTrackingRange(8).updateInterval(20).build("porte"));
+    public static final Supplier<EntityType<Corps>> CORPS = ENTITES.register("corps", () -> EntityType.Builder.<Corps>of(Corps::new, MobCategory.CREATURE).sized(.6f, .9f).clientTrackingRange(8).build("corps"));
+
     /** Les objets du catalogue, dans l'ordre du fichier. */
     public static final Map<String, DeferredItem<? extends Item>> PIECES = new LinkedHashMap<>(), BIONS = new LinkedHashMap<>();
     static {
@@ -59,11 +64,12 @@ public final class Registre {
     public static final DeferredItem<BionItem> PIECE = OBJETS.register("piece", () -> new BionItem(null, new Item.Properties()));
     static final DeferredItem<BlockItem> O_ETAL = OBJETS.registerSimpleBlockItem(ETAL), O_MAGASIN = OBJETS.registerSimpleBlockItem(MAGASIN), O_TUYAU = OBJETS.registerSimpleBlockItem(TUYAU);
     public static final DeferredItem<CleItem> CLE = OBJETS.register("cle_tuyau", () -> new CleItem(new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<TabletteItem> O_PORTE = OBJETS.register("porte", () -> new TabletteItem(Acces.SIMPLE, new Item.Properties())), TABLETTE = OBJETS.register("tablette", () -> new TabletteItem(Acces.TABLETTE, new Item.Properties().stacksTo(1).fireResistant()));
     static final Supplier<CreativeModeTab> ONGLET = ONGLETS.register("nexus", () -> CreativeModeTab.builder().title(Component.literal("Nexus"))
         .icon(() -> new ItemStack(BIONS.get("bion_interface").get()))
-        .displayItems((p, o) -> { o.accept(O_MAGASIN); o.accept(O_ETAL); BIONS.values().forEach(o::accept); for (String id : Catalogue.venues().keySet()) o.accept(CadreBE.objet(id)); o.accept(O_TUYAU); o.accept(CLE); PIECES.values().forEach(o::accept); }).build());
+        .displayItems((p, o) -> { o.accept(O_MAGASIN); o.accept(O_ETAL); BIONS.values().forEach(o::accept); for (String id : Catalogue.venues().keySet()) o.accept(CadreBE.objet(id)); o.accept(O_TUYAU); o.accept(CLE); o.accept(O_PORTE); o.accept(TABLETTE); PIECES.values().forEach(o::accept); }).build());
 
-    static void brancher(IEventBus bus) { for (var r : List.of(BLOCS, OBJETS, BES, ENTITES, ONGLETS, COMPOSANTS)) r.register(bus); }
+    static void brancher(IEventBus bus) { for (var r : List.of(BLOCS, OBJETS, BES, ENTITES, ONGLETS, COMPOSANTS)) r.register(bus); bus.addListener((net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent e) -> e.put(CORPS.get(), Corps.attributs().build())); }
     public static ResourceLocation id(String s) { return ResourceLocation.fromNamespaceAndPath("nexus", s); }
     static void donner(Player j, ItemStack s) { if (!s.isEmpty() && !j.getInventory().add(s)) j.drop(s, false); }
     private Registre() {}

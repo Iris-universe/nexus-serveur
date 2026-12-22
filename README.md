@@ -25,6 +25,7 @@ Java 1.21.1, NeoForge. Tout le code d'ici est libre (MIT).
 | **Étal** | ta boutique : elle vend même quand tu n'es pas là |
 | **Tuyaux** | deux tuyaux voisins se relient seuls. **Clé à tuyau** : clic droit sur une branche pour la couper, encore un clic pour la remettre |
 | **Cubion sur tuyau** | pose des tuyaux, pose-le dessus, il roule, tourne dans les coudes et s'arrête aux coupures. On peut monter dessus |
+| **Portes** | tablette (60 s, partout) ou porte simple (elle reste, partout sauf le Néant) ; clic droit pour choisir où aller |
 | **Couleur** | vert : marche en vrai · orange : à l'essai · violet : seulement une idée |
 
 Autour : Create et Aeronautics (machines qui bougent et volent), Immersive Portals (on voit à travers les portails), Tempad (des portes
@@ -59,9 +60,10 @@ python3 outils/pack.py           # figer les mods, fabriquer le modpack
 serveur/installer.sh             # installer ou mettre à jour le serveur (Linux, systemd), puis : nexus-mc
 ```
 
-## Plusieurs machines
-But : plus il y a d'appareils, plus il y a de place. Le modèle retenu : **une dimension par machine**, reliées par des portes (le jeu
-sait envoyer un joueur d'un serveur à l'autre), des machines qui se font confiance. Pas encore fait.
+## Les portes et le multivers
+La **tablette** ouvre une porte de 60 s vers n'importe quelle dimension ; la **porte simple** reste, mais ne mène pas au Néant. Une dimension peut être sur une autre
+machine : `voisins.json` à côté du monde (format en tête de `Voisins.java`, jamais dans git), une clé par paire. Aujourd'hui les objets et les mobs passent entre machines ; les joueurs, bientôt.
+`outils/essai-voyage.py` rejoue tout avec deux serveurs et des pannes.
 
 ## Licences
 Le code et les images de ce dépôt : MIT. Les autres mods gardent leur licence ; aucun n'est recopié ici, `mods.lock.json` ne contient que

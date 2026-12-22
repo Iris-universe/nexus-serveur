@@ -6,7 +6,8 @@
   univers.py copier DOSSIER DEPOT ID NOM  copie une pièce d'un autre univers (branche principale) sous NOTRE nom, avec son origine et sa licence
   univers.py poser DOSSIER SERVEUR        met l'univers dans un serveur (puis en jeu : /nexus recharger)
 
-univers.json : "inclus": [{"univers": "atelier", "depot": "https://… ou un dossier", "commit": "40 caractères", "pieces": ["balise"]}]"""
+univers.json : "inclus": [{"univers": "atelier", "depot": "https://… ou un dossier", "commit": "40 caractères", "pieces": ["balise"], "mobs": [], "data": false}]
+"data": true prend aussi ses dimensions, structures et recettes, avec ses règles d'accès et d'arrivée (elles ne valent que chez lui)."""
 import hashlib, json, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 NOM = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}"); LIBRES = ("pieces", "mobs")
@@ -49,7 +50,12 @@ def verrouiller(d):
                         if not NOM.fullmatch(n): stop(f"nom refusé : {n}")
                         f = s / g / f"{n}.json"
                         if f.is_symlink() or not f.is_file(): stop(f"{i} n'a pas {g}/{n} à ce commit")
-                        b = f.read_bytes(); lire(f); z = neuf / i / g / f.name; z.parent.mkdir(parents=True, exist_ok=True); z.write_bytes(b); e[f"{g}/{n}"] = sha(b)
+                        b = f.read_bytes(); lire(f); z = neuf / i / g / f.name; z.parent.mkdir(parents=True, exist_ok=True); z.write_bytes(b); e[f"{g}/{n}.json"] = sha(b)
+                if x.get("data"):
+                    for f in sorted(s.glob("data/**/*")):
+                        if f.is_symlink(): stop(f"{i} : lien refusé dans data/")
+                        if f.is_file(): r = f.relative_to(s); z = neuf / i / r; z.parent.mkdir(parents=True, exist_ok=True); z.write_bytes(f.read_bytes()); e[str(r)] = sha(f.read_bytes())
+                    ecrire(neuf / i / "univers.json", {k: v[k] for k in ("id", "nom", "licence", "acces", "dimensions", "arrivees") if k in v}); e["univers.json"] = sha((neuf / i / "univers.json").read_bytes())
                 verrou[i] = {"depot": x["depot"], "commit": c, "licence": v.get("licence", "?"), "fichiers": e}
         ecrire(neuf / "verrou.json", verrou); shutil.rmtree(d / "inclus", ignore_errors=True); neuf.rename(d / "inclus")
     finally: shutil.rmtree(neuf, ignore_errors=True)
@@ -62,7 +68,7 @@ def verifier(d):
     for x in u.get("inclus", []):
         v = verrou.get(x["univers"])
         if not v or v["commit"] != x["commit"]: stop(f"{x['univers']} : lance « univers.py verrouiller »")
-    la = {str(f.relative_to(d / "inclus"))[:-5]: sha(f.read_bytes()) for f in (d / "inclus").glob("*/*/*.json")}; voulu = {f"{i}/{k}": h for i, v in verrou.items() for k, h in v["fichiers"].items()}
+    la = {str(f.relative_to(d / "inclus")): sha(f.read_bytes()) for f in (d / "inclus").glob("*/**/*") if f.is_file()}; voulu = {f"{i}/{k}": h for i, v in verrou.items() for k, h in v["fichiers"].items()}
     if la != voulu: stop("inclus/ ne correspond pas au verrou : " + ", ".join(sorted(k for k in la.keys() | voulu.keys() if la.get(k) != voulu.get(k))))
     print(f"✓ {u['nom']} : {n} fichiers à lui, {len(la)} inclus")
 def copier(d, depot, i, nom):

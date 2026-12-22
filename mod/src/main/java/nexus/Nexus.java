@@ -19,14 +19,16 @@ public class Nexus {
         Registre.brancher(bus);
         bus.addListener(Reseau::enregistrer);
         bus.addListener(Univers::donnees);
-        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> Magasin.tour(e.getServer()));
+        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> { Magasin.tour(e.getServer()); Voyage.tour(); });
+        Acces.brancher(NeoForge.EVENT_BUS); Voyage.brancher(NeoForge.EVENT_BUS);
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStartedEvent e) -> { Voisins.demarrer(e.getServer()); Voyage.demarrer(e.getServer()); });
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerAboutToStartEvent e) -> Univers.demarrer(e.getServer()));
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickItem e) -> {
             // l'univers peut aussi donner un effet à un objet ordinaire du jeu (« arrivees »)
             String id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(e.getItemStack().getItem()).toString();
             if (e.getEntity() instanceof ServerPlayer j && !j.getCooldowns().isOnCooldown(e.getItemStack().getItem()) && Univers.faire("utiliser", id, j.serverLevel(), j.getEyePosition().add(j.getLookAngle()), j, null, null)) { j.getCooldowns().addCooldown(e.getItemStack().getItem(), 10); e.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS); e.setCanceled(true); }
         });
-        NeoForge.EVENT_BUS.addListener((ServerStoppedEvent e) -> { Magasin.vider(); Radio.vider(); });
+        NeoForge.EVENT_BUS.addListener((ServerStoppedEvent e) -> { Magasin.vider(); Radio.vider(); Voisins.arreter(); Voyage.arreter(); });
         NeoForge.EVENT_BUS.addListener(Nexus::commandes);
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent e) -> { if (!(e.getEntity() instanceof ServerPlayer j)) return; if (j.connection.hasChannel(Reseau.Pieces.T)) net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(j, Univers.pourLeJeu()); j.setTabListFooter(Component.literal("Nexus " + version() + (Univers.nom().isEmpty() ? "" : " · " + Univers.nom())).withColor(0xFF9A3D)); });
     }
@@ -38,6 +40,23 @@ public class Nexus {
                 try { int n = Univers.charger(); Univers.envoyer(); c.getSource().sendSuccess(() -> Component.literal("Univers « " + Univers.nom() + " » : " + n + " pièces"), true); return n; }
                 catch (RuntimeException x) { c.getSource().sendFailure(Component.literal("Rien changé. " + x.getMessage())); return 0; }
             }))
+            // seulement dans l'essai à deux serveurs : perdre les réponses
+            .then(Commands.literal("essai").requires(s -> Boolean.getBoolean("nexus.essai.voyage") || System.getProperty("nexus.essai.voyage") != null).then(Commands.literal("perdre").executes(c -> { Voisins.perdreReponse = true; return 1; })).then(Commands.literal("normal").executes(c -> { Voisins.perdreReponse = false; return 1; })))
+            // faire sortir quelqu'un de n'importe où, même du Néant sans tablette
+            .then(Commands.literal("sortir").then(Commands.argument("joueur", EntityArgument.player()).executes(c -> {
+                ServerPlayer j = EntityArgument.getPlayer(c, "joueur"); var l = j.server.overworld(); j.stopRiding();
+                Acces.passer(j, new net.minecraft.world.level.portal.DimensionTransition(l, l.getSharedSpawnPos().getBottomCenter(), net.minecraft.world.phys.Vec3.ZERO, 0, 0, net.minecraft.world.level.portal.DimensionTransition.DO_NOTHING)); return 1;
+            })))
+            .then(Commands.literal("mob").then(Commands.argument("id", net.minecraft.commands.arguments.ResourceLocationArgument.id()).suggests((c, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(Univers.mobs(), b)).executes(c -> {
+                String id = net.minecraft.commands.arguments.ResourceLocationArgument.getId(c, "id").toString(); if (!Univers.mobs().contains(id)) { c.getSource().sendFailure(Component.literal("Pas de mob « " + id + " » ici")); return 0; }
+                Corps m = new Corps(Registre.CORPS.get(), c.getSource().getLevel()); m.devenir(id, Catalogue.bion(id).nom(), null); m.setPos(c.getSource().getPosition()); c.getSource().getLevel().addFreshEntity(m); return 1;
+            })))
+            // /nexus porte <simple|tablette> <univers> <dimension> <x> <y> <z> : ouvre là où la commande est lancée
+            .then(Commands.literal("porte").then(Commands.argument("sorte", com.mojang.brigadier.arguments.StringArgumentType.word()).then(Commands.argument("univers", com.mojang.brigadier.arguments.StringArgumentType.word()).then(Commands.argument("dimension", net.minecraft.commands.arguments.ResourceLocationArgument.id()).then(Commands.argument("ou", net.minecraft.commands.arguments.coordinates.Vec3Argument.vec3()).executes(c -> {
+                var v = net.minecraft.commands.arguments.coordinates.Vec3Argument.getVec3(c, "ou"); String s = com.mojang.brigadier.arguments.StringArgumentType.getString(c, "sorte"), u = com.mojang.brigadier.arguments.StringArgumentType.getString(c, "univers");
+                Adresse a = new Adresse(u.equals("ici") ? "" : u, net.minecraft.commands.arguments.ResourceLocationArgument.getId(c, "dimension").toString(), v.x, v.y, v.z, ""); if (!s.equals(Acces.SIMPLE) && !s.equals(Acces.TABLETTE)) s = Acces.SIMPLE;
+                String non = Porte.refus(c.getSource().getLevel(), s, a); if (non != null) { c.getSource().sendFailure(Component.literal(non)); return 0; } Porte.ouvrir(c.getSource().getLevel(), c.getSource().getPosition(), 0, s, a); c.getSource().sendSuccess(() -> Component.literal("Porte ouverte"), false); return 1;
+            }))))))
             .then(Commands.literal("piece").then(Commands.argument("id", net.minecraft.commands.arguments.ResourceLocationArgument.id()).suggests((c, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(Catalogue.venues().keySet(), b)).executes(c -> {
                 String id = net.minecraft.commands.arguments.ResourceLocationArgument.getId(c, "id").toString();
                 if (Catalogue.bion(id) == null) { c.getSource().sendFailure(Component.literal("Pas de pièce « " + id + " » ici")); return 0; }

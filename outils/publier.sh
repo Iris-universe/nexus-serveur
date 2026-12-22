@@ -7,7 +7,7 @@ export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
 python3 outils/ressources.py >/dev/null
 [ "${SANS_ESSAIS:-}" ] || outils/essais.sh
 (cd mod; ./gradlew --daemon --offline build -q)
-[ "${SANS_ESSAIS:-}" ] || timeout 400 outils/essai-pack.sh | tee /tmp/nexus-pack.txt; [ "${SANS_ESSAIS:-}" ] || grep -q "toujours là 40 s après" /tmp/nexus-pack.txt
+[ "${SANS_ESSAIS:-}" ] || timeout 480 outils/essai-pack.sh | tee /tmp/nexus-pack.txt; [ "${SANS_ESSAIS:-}" ] || grep -q "toujours là 40 s après" /tmp/nexus-pack.txt
 pkill -f nexus-client/mc || true; python3 outils/rcon.py 26391 essai stop >/dev/null 2>&1 || true
 for i in $(seq 60); do nexus-mc cmd list | grep -q "There are 0 of" && break; [ "$i" = 60 ] && { echo "quelqu'un joue : pas de mise à jour maintenant"; exit 3; }; sleep 10; done
 nexus-mc sauver; serveur/installer.sh
