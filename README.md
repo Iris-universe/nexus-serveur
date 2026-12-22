@@ -45,6 +45,7 @@ cd mod && ./gradlew build        # Java 21
 outils/essais.sh                 # vérifications sur un serveur sans écran
 outils/vue.sh demarrer           # vrai jeu sans écran + vitrine ; outils/photos.sh pour les captures
 outils/mailles.py                # refaire les formes depuis les plans
+# écrire notes/VERSION.md (patch note, posté sur Discord), puis :
 outils/publier.sh "ce qui change"  # essais, serveur, modpack, version GitHub d'un coup
 python3 outils/pack.py           # figer les mods, fabriquer le modpack
 serveur/installer.sh             # installer ou mettre à jour le serveur (Linux, systemd), puis : nexus-mc

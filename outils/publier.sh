@@ -2,6 +2,7 @@
 # publier.sh "ce qui change" : la version construite (mod/build.gradle) part partout, ou nulle part.
 #   essais du mod → vrai client avec tout le modpack → monde sauvegardé → serveur mis à jour (si personne ne joue) → modpack → commit + push + version GitHub
 set -euo pipefail; cd "$(dirname "$0")/.."; V=$(sed -n "s/^version = '\(.*\)'/\1/p" mod/build.gradle); N=${1:?ce qui change}
+[ -s "notes/$V.md" ] || { echo "écris d'abord notes/$V.md (patch note pour le joueur : titre, puis une ligne « - » par nouveauté ; image facultative notes/$V.png)"; exit 2; }
 export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
 python3 outils/ressources.py >/dev/null
 [ "${SANS_ESSAIS:-}" ] || outils/essais.sh
@@ -15,4 +16,5 @@ git add -A; git commit -qm "$V : $N
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>" || true
 git push -q; gh release create "v$V" "dist/nexus-$V.mrpack" -t "$V" -n "$N"
+python3 outils/patch-note.py "$V" || echo "⚠ patch note pas posté : relance outils/patch-note.py $V"
 echo "✓ $V partout : dist/nexus-$V.mrpack"
