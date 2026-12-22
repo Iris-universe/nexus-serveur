@@ -24,23 +24,25 @@ public class TuyauModele extends BakedModelWrapper<BakedModel> implements IDynam
     static void vider() { CUITS.clear(); }
     public TuyauModele(BakedModel b) { super(b); }
     @Override public List<BakedQuad> getQuads(BlockState s, Direction c, RandomSource r, ModelData d, RenderType t) {
-        return c != null || s == null ? List.of() : CUITS.computeIfAbsent(TuyauBlock.masque(s), TuyauModele::faire);
+        return c != null || s == null ? List.of() : CUITS.computeIfAbsent(TuyauBlock.masque(s, false) | TuyauBlock.masque(s, true) << 6, TuyauModele::faire);
     }
     @Override public boolean useAmbientOcclusion() { return false; }
 
+    /** Bits 0-5 : les bras ; 6-11 : ceux qui sont coupés (bouchés juste avant le voisin). */
     static List<BakedQuad> faire(int masque) {
         List<BakedQuad> l = new ArrayList<>(); List<Direction> ds = new ArrayList<>();
         for (Direction d : Direction.values()) if ((masque >> d.get3DDataValue() & 1) != 0) ds.add(d);
-        if (ds.isEmpty()) { bout(l, Direction.NORTH); bout(l, Direction.SOUTH); }
-        else if (ds.size() == 1) { Direction d = ds.get(0); cylindre(l, d, 0, .5f, R, ACIER); bout(l, d.getOpposite()); }
-        else if (ds.size() == 2 && ds.get(0).getOpposite() == ds.get(1)) cylindre(l, ds.get(0), -.5f, .5f, R, ACIER);
-        else if (ds.size() == 2) {
-            for (Direction d : ds) { cylindre(l, d, COURBE, .5f, R, ACIER); manchon(l, d, COURBE - 4 * MM, COURBE + 22 * MM); }
-            coude(l, ds.get(0), ds.get(1));
-        } else {
-            for (Direction d : ds) { cylindre(l, d, 0, .5f, R, ACIER); manchon(l, d, 0, 48 * MM); }
-            for (Direction d : Direction.values()) if (!ds.contains(d)) { cylindre(l, d, 0, MANCHON * .9f, MANCHON * .8f, CUIVRE); disque(l, d, MANCHON * .9f, 0, MANCHON * .8f, CUIVRE); }
+        boolean coude = ds.size() == 2 && ds.get(0).getAxis() != ds.get(1).getAxis();
+        for (Direction d : ds) {
+            boolean coupe = (masque >> 6 + d.get3DDataValue() & 1) != 0; float a = coude ? COURBE : 0, b = coupe ? .5f - 45 * MM : .5f;
+            cylindre(l, d, a, b, R, ACIER);
+            if (coupe) { manchon(l, d, b - 16 * MM, b + 6 * MM); disque(l, d, b + 6 * MM, 0, MANCHON, SOMBRE); }
+            if (coude) manchon(l, d, COURBE - 4 * MM, COURBE + 22 * MM); else if (ds.size() > 2) manchon(l, d, 0, 48 * MM);
         }
+        if (ds.isEmpty()) { bout(l, Direction.NORTH); bout(l, Direction.SOUTH); }
+        else if (ds.size() == 1) bout(l, ds.get(0).getOpposite());
+        else if (coude) coude(l, ds.get(0), ds.get(1));
+        else if (ds.size() > 2) for (Direction d : Direction.values()) if (!ds.contains(d)) { cylindre(l, d, 0, MANCHON * .9f, MANCHON * .8f, CUIVRE); disque(l, d, MANCHON * .9f, 0, MANCHON * .8f, CUIVRE); }
         return List.copyOf(l);
     }
     /** Un bouchon au bout du tuyau. */

@@ -23,11 +23,12 @@ Java 1.21.1, NeoForge. Tout le code d'ici est libre (MIT).
 | **Magasin stellaire** | une borne : panier, coordonnées, 1 minute, et un vaisseau pose le colis |
 | **Crédits** | 500 au départ ; le magasin rachète des minerais (1000 par jour au plus) ; `/credits`, `/credits payer` |
 | **Étal** | ta boutique : elle vend même quand tu n'es pas là |
-| **Cubion sur tuyau** | pose des tuyaux, pose-le dessus, il roule. On peut monter dessus |
+| **Tuyaux** | deux tuyaux voisins se relient seuls. **Clé à tuyau** : clic droit sur une branche pour la couper, encore un clic pour la remettre |
+| **Cubion sur tuyau** | pose des tuyaux, pose-le dessus, il roule, tourne dans les coudes et s'arrête aux coupures. On peut monter dessus |
 | **Couleur** | vert : marche en vrai · orange : à l'essai · violet : seulement une idée |
 
-Autour : Create et Aeronautics (machines qui bougent et volent), Immersive Portals (on voit à travers les portails), Tempad (la porte
-orange du TVA), CC: Tweaked (ordinateurs).
+Autour : Create et Aeronautics (machines qui bougent et volent), Immersive Portals (on voit à travers les portails), Tempad (des portes
+vers des lieux enregistrés), CC: Tweaked (ordinateurs).
 
 ## Ajouter un bion
 Une entrée dans `mod/src/main/resources/catalogue.json` (nom, taille en mm, recette, état), puis `python3 outils/ressources.py`
@@ -36,7 +37,7 @@ fabrique recette, modèle et texture. Sa forme vient d'un vrai plan : une ligne 
 ## Pourquoi ça ne lague pas
 Tous les bions d'un bloc tiennent dans un seul bloc spécial, qui n'a **aucune boucle** : il se réveille sur un événement, s'éteint
 par un rendez-vous. Son dessin est cuit dans le décor. Un bion fait 6 faces dans le décor (sa vraie pièce en fait 4 000 : on la voit seulement en main).
-Un signal qui traverse 1 600 cubions collés : 0,1 ms.
+Un signal qui traverse 1 600 cubions collés d'un coup : environ 2 ms (un tour de jeu en dure 50).
 
 ## Travailler dessus
 ```

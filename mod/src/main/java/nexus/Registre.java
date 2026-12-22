@@ -53,9 +53,10 @@ public final class Registre {
         for (var b : Catalogue.BIONS.values()) BIONS.put(b.id(), OBJETS.register(b.id(), () -> new BionItem(b.id(), new Item.Properties())));
     }
     static final DeferredItem<BlockItem> O_ETAL = OBJETS.registerSimpleBlockItem(ETAL), O_MAGASIN = OBJETS.registerSimpleBlockItem(MAGASIN), O_TUYAU = OBJETS.registerSimpleBlockItem(TUYAU);
+    public static final DeferredItem<CleItem> CLE = OBJETS.register("cle_tuyau", () -> new CleItem(new Item.Properties().stacksTo(1)));
     static final Supplier<CreativeModeTab> ONGLET = ONGLETS.register("nexus", () -> CreativeModeTab.builder().title(Component.literal("Nexus"))
         .icon(() -> new ItemStack(BIONS.get("bion_interface").get()))
-        .displayItems((p, o) -> { o.accept(O_MAGASIN); o.accept(O_ETAL); BIONS.values().forEach(o::accept); o.accept(O_TUYAU); PIECES.values().forEach(o::accept); }).build());
+        .displayItems((p, o) -> { o.accept(O_MAGASIN); o.accept(O_ETAL); BIONS.values().forEach(o::accept); o.accept(O_TUYAU); o.accept(CLE); PIECES.values().forEach(o::accept); }).build());
 
     static void brancher(IEventBus bus) { for (var r : List.of(BLOCS, OBJETS, BES, ENTITES, ONGLETS, COMPOSANTS)) r.register(bus); }
     public static ResourceLocation id(String s) { return ResourceLocation.fromNamespaceAndPath("nexus", s); }

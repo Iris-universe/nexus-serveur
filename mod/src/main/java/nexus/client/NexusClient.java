@@ -13,7 +13,7 @@ import net.minecraft.client.renderer.blockentity.*;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.*;
 import net.minecraft.client.renderer.texture.*;
-import net.minecraft.core.Direction;
+import net.minecraft.core.*;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionResult;
@@ -117,6 +117,13 @@ public class NexusClient {
     private static void contour(RenderHighlightEvent.Block e) {
         Minecraft mc = Minecraft.getInstance(); BlockHitResult h = e.getTarget();
         if (CadreBlock.enMain(mc.player)) { e.setCanceled(true); return; }
+        if (mc.player.getMainHandItem().getItem() instanceof CleItem && mc.level.getBlockState(h.getBlockPos()).getBlock() instanceof TuyauBlock) {
+            // la clé montre la connexion qu'elle va toucher : orange = elle coupe, vert = elle remet
+            e.setCanceled(true); BlockPos p = h.getBlockPos(); Direction d = TuyauBlock.cote(p, h.getLocation(), h.getDirection()); var k = TuyauBlock.lien(mc.level.getBlockState(p), d);
+            if (k == TuyauBlock.Lien.NON) return;
+            boolean coupe = k == TuyauBlock.Lien.RELIE; Vec3 v = e.getCamera().getPosition(); AABB b = TuyauBlock.bras(d).bounds().move(p); if (mc.level.getBlockState(p.relative(d)).getBlock() instanceof TuyauBlock) b = b.minmax(TuyauBlock.bras(d.getOpposite()).bounds().move(p.relative(d)));
+            LevelRenderer.renderLineBox(e.getPoseStack(), e.getMultiBufferSource().getBuffer(RenderType.lines()), b.move(v.reverse()), coupe ? 1 : .3f, coupe ? .6f : 1, coupe ? .2f : .5f, 1); return;
+        }
         if (!(mc.level.getBlockState(h.getBlockPos()).getBlock() instanceof CadreBlock)) return;
         e.setCanceled(true); Posee p = vise(h); if (p == null) return;
         Vec3 o = Vec3.atLowerCornerOf(h.getBlockPos()).subtract(e.getCamera().getPosition()); int c = p.pose.bion().couleur();
@@ -189,7 +196,7 @@ public class NexusClient {
         CubionVu(EntityRendererProvider.Context c) { super(c); shadowRadius = 0; }
         @Override public ResourceLocation getTextureLocation(CubionTuyau v) { return InventoryMenu.BLOCK_ATLAS; }
         @Override public void render(CubionTuyau v, float yaw, float p, PoseStack ps, MultiBufferSource b, int l) {
-            ps.pushPose(); ps.translate(0, .0625, 0); ps.scale(.125f, .125f, .125f); ps.mulPose(v.vue.slerp(Rot.q(Rot.de(v.vers())), .15f)); dessiner("cubion_tuyau", ps, b, l); ps.popPose();
+            ps.pushPose(); ps.translate(0, .0625, 0); ps.scale(.125f, .125f, .125f); ps.mulPose(v.vue.slerp(Rot.q(Rot.de(v.devant())), .15f)); dessiner("cubion_tuyau", ps, b, l); ps.popPose();
         }
     }
     /** L'article de l'étal tourne en vitrine, vu à moins de 24 blocs. */

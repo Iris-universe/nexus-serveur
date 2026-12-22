@@ -124,11 +124,13 @@ def piece(id):
     elif id == "pogo": d.rectangle((1, 9, 14, 13), fill=(30, 33, 44)); [d.rectangle((x, 4, x + 1, 9), fill=O) for x in (2, 5, 8, 11)]
     else: d.rectangle((3, 3, 12, 12), fill=AR)
     return im
+cle = Image.new("RGBA", (16, 16), (0, 0, 0, 0)); d = ImageDraw.Draw(cle); d.line((3, 13, 10, 6), fill=(226, 92, 62), width=3); d.line((3, 14, 9, 8), fill=(150, 52, 36)); d.arc((8, 1, 15, 8), 20, 290, fill=(190, 198, 214), width=2)
+sauver(cle, "cle_tuyau", "item"); js(A / "models/item/cle_tuyau.json", {"parent": "minecraft:item/handheld", "textures": {"layer0": "nexus:item/cle_tuyau"}}); fr["item.nexus.cle_tuyau"] = "Clé à tuyau"; en["item.nexus.cle_tuyau"] = "Pipe wrench"
 for id in C["composants"]: sauver(piece(id), id, "item"); js(A / f"models/item/{id}.json", {"parent": "minecraft:item/generated", "textures": {"layer0": f"nexus:item/{id}"}})
 def rec(nom, ing, res, n=1): js(D / f"recipe/{nom}.json", {"type": "minecraft:crafting_shapeless", "category": "misc", "ingredients": [{"item": i} for i in ing], "result": {"id": res, "count": n}})
 for id, b in C["bions"].items():
     ing = [f"nexus:{c}" for c, n in b["recette"].items() for _ in range(n)]; assert len(ing) <= 9, id; rec(id, ing, f"nexus:{id}")
-rec("tuyau", ["minecraft:copper_ingot"] * 3, "nexus:tuyau", 6); rec("etal", ["minecraft:oak_planks", "minecraft:oak_planks", "minecraft:copper_ingot"], "nexus:etal"); rec("magasin", ["minecraft:iron_ingot", "minecraft:iron_ingot", "minecraft:glass_pane", "minecraft:redstone"], "nexus:magasin")
+rec("tuyau", ["minecraft:copper_ingot"] * 3, "nexus:tuyau", 6); rec("cle_tuyau", ["minecraft:iron_ingot", "minecraft:iron_ingot", "minecraft:copper_ingot"], "nexus:cle_tuyau"); rec("etal", ["minecraft:oak_planks", "minecraft:oak_planks", "minecraft:copper_ingot"], "nexus:etal"); rec("magasin", ["minecraft:iron_ingot", "minecraft:iron_ingot", "minecraft:glass_pane", "minecraft:redstone"], "nexus:magasin")
 for b in ("tuyau", "magasin"): js(D / f"loot_table/blocks/{b}.json", {"type": "minecraft:block", "pools": [{"rolls": 1, "entries": [{"type": "minecraft:item", "name": f"nexus:{b}"}], "conditions": [{"condition": "minecraft:survives_explosion"}]}]})
 N = {"cadre": ("Cubion", "Cubion"), "colis": ("Colis", "Parcel"), "etal": ("Étal", "Market stall"), "magasin": ("Magasin stellaire", "Stellar store"), "tuyau": ("Tuyau", "Pipe")}
 for k, (f, e) in N.items(): fr[f"block.nexus.{k}"] = f; en[f"block.nexus.{k}"] = e
