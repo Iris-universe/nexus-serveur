@@ -98,7 +98,7 @@ public final class Voisins {
             VUS.values().removeIf(z -> ici - z > 300_000);
             if (!bon || VUS.putIfAbsent(n, ici) != null) { x.sendResponseHeaders(403, -1); return; }
             Reponse r;
-            try { r = switch (chemin) { case "/etat" -> new Reponse(200, etat()); case "/voyageur" -> Voyage.recevoir(serveur, de, b); case "/porte" -> porte(b); case "/sac" -> Passager.rendre(de, b); case "/apparences" -> apparences(b); default -> new Reponse(404, "?"); }; }
+            try { r = switch (chemin) { case "/etat" -> new Reponse(200, etat()); case "/voyageur" -> Voyage.recevoir(serveur, de, b); case "/porte" -> porte(b); case "/vue" -> vue(b); case "/sac" -> Passager.rendre(de, b); case "/apparences" -> apparences(b); default -> new Reponse(404, "?"); }; }
             catch (Exception e) { JOURNAL.warn("Voisin {} : {} en échec", de, chemin, e); r = new Reponse(500, "erreur"); }
             if (perdreReponse && (chemin.equals("/voyageur") || chemin.equals("/sac"))) return;
             byte[] o = r.texte.getBytes(StandardCharsets.UTF_8); x.getResponseHeaders().set("X-Nexus-Signe", signer(v.cle, "reponse", Integer.toString(r.code), n, Univers.id(), de, o)); x.sendResponseHeaders(r.code, o.length == 0 ? -1 : o.length); if (o.length > 0) x.getResponseBody().write(o);
@@ -106,7 +106,7 @@ public final class Voisins {
     }
     private static String etat() {
         JsonObject o = new JsonObject(); o.addProperty("id", Univers.id()); o.addProperty("nom", Univers.nom()); JsonArray c = new JsonArray(); Univers.CAPACITES.forEach(c::add); o.add("capacites", c); o.addProperty("joueurs", !adresse().isEmpty()); JsonArray l = new JsonArray();
-        for (ServerLevel w : serveur.getAllLevels()) { JsonObject d = new JsonObject(); String i = Acces.nom(w); d.addProperty("id", i); d.addProperty("nom", Univers.nomDe(i)); JsonArray s = new JsonArray(); for (String k : List.of(Acces.SIMPLE, Acces.TABLETTE)) if (Acces.entrer(i, k)) s.add(k); d.add("entrer", s); l.add(d); }
+        for (ServerLevel w : serveur.getAllLevels()) { if (Miroir.cache(Acces.nom(w))) continue; JsonObject d = new JsonObject(); String i = Acces.nom(w); d.addProperty("id", i); d.addProperty("nom", Univers.nomDe(i)); JsonArray s = new JsonArray(); for (String k : List.of(Acces.SIMPLE, Acces.TABLETTE)) if (Acces.entrer(i, k)) s.add(k); d.add("entrer", s); l.add(d); }
         o.add("dimensions", l); return o.toString();
     }
     // --- préparer l'autre côté : les apparences de ses pièces arrivent pendant que la porte est ouverte ------------------------
@@ -122,6 +122,16 @@ public final class Voisins {
             }
             serveur.execute(() -> pour.accept(tout));
         } catch (Exception e) { JOURNAL.info("Pas de préchargement depuis {} : {}", v.id, e.toString()); } }, 0);
+    }
+    // --- la vue d'une porte vers une autre machine (Miroir) ------------------------------------------------------------------
+    static void voir(Adresse a, java.util.function.Consumer<CompoundTag> pour) {
+        Voisin v = voisins.get(a.univers()); if (v == null || v.dims == null || fil == null) return;
+        plusTard(() -> { try { Reponse r = demander(v, "/vue", octets((CompoundTag) Adresse.CODEC.encodeStart(NbtOps.INSTANCE, a).getOrThrow())); if (r.code != 200) return; CompoundTag t = lire(Base64.getDecoder().decode(r.texte)); serveur.execute(() -> pour.accept(t)); } catch (Exception e) { JOURNAL.info("Pas de vue depuis {} : {}", v.id, e.toString()); } }, 0);
+    }
+    private static Reponse vue(byte[] b) throws Exception {
+        Adresse a = Adresse.CODEC.parse(NbtOps.INSTANCE, lire(b)).getOrThrow();
+        byte[] v = serveur.submit(() -> { ServerLevel l = a.bonne() ? serveur.getLevel(a.cle()) : null; try { return l == null || Miroir.cache(a.dimension()) || !Acces.entrer(a.dimension(), Acces.TABLETTE) ? new byte[0] : Miroir.prendre(l, a); } catch (IOException e) { throw new CompletionException(e); } }).get(10, TimeUnit.SECONDS);
+        return v.length == 0 || v.length * 4L / 3 > CORPS_MAX - 8 ? new Reponse(409, "pas de vue") : new Reponse(200, Base64.getEncoder().encodeToString(v));
     }
     private static Reponse apparences(byte[] b) throws Exception {
         Set<String> a = new HashSet<>(); JsonParser.parseString(new String(b, StandardCharsets.UTF_8)).getAsJsonArray().forEach(x -> a.add(x.getAsString()));

@@ -28,7 +28,7 @@ public class Nexus {
             String id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(e.getItemStack().getItem()).toString();
             if (e.getEntity() instanceof ServerPlayer j && !j.getCooldowns().isOnCooldown(e.getItemStack().getItem()) && Univers.faire("utiliser", id, j.serverLevel(), j.getEyePosition().add(j.getLookAngle()), j, null, null)) { j.getCooldowns().addCooldown(e.getItemStack().getItem(), 10); e.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS); e.setCanceled(true); }
         });
-        NeoForge.EVENT_BUS.addListener((ServerStoppedEvent e) -> { Magasin.vider(); Radio.vider(); Voisins.arreter(); Voyage.arreter(); });
+        NeoForge.EVENT_BUS.addListener((ServerStoppedEvent e) -> { Voisins.arreter(); Voyage.arreter(); Miroir.vider(); Magasin.vider(); Radio.vider(); });
         NeoForge.EVENT_BUS.addListener(Nexus::commandes);
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent e) -> { if (!(e.getEntity() instanceof ServerPlayer j)) return; if (j.connection.hasChannel(Reseau.Pieces.T)) net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(j, Univers.pourLeJeu()); j.setTabListFooter(Component.literal("Nexus " + version() + (Univers.nom().isEmpty() ? "" : " · " + Univers.nom())).withColor(0xFF9A3D)); });
     }

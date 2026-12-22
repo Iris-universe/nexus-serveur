@@ -27,7 +27,7 @@ data/…            un datapack ordinaire du jeu, toujours actif : recettes, dim
   Raison : NeoForge refuse un joueur à qui manque un objet enregistré ; un objet par pièce forcerait tout le monde à changer de mod à chaque idée.
 - **Voir à travers une porte** : `Fenetre` pose deux portails ovales d'Immersive Portals (Apache-2.0, facultatif) dans l'anneau, seulement près d'un joueur.
   Ils montrent sans laisser passer : le passage reste à `Porte` et à ses règles d'accès. Un joueur passe par `PortalAPI.teleportEntity`, sans écran de chargement.
-  Sans ce mod, ou vers une autre machine : le tourbillon et le chemin normal.
+  Vers une autre machine : un décor recopié (`Miroir`). Sans ce mod : le tourbillon et le chemin normal.
 - **Se monter** (`montage@1`) : une pièce déclare ses `prises` (par où elle s'accroche) et ses `accroches` (ce qui s'accroche à elle), en mm.
   Une prise va sur une accroche du même `type`, face contre face, au mm près. Le mod ne connaît aucune pièce : c'est la liste qui décide.
   `"prises": [{"type": "vis-128", "ou": [56, 23, 56], "vers": "haut"}]` (`vers` : nord, sud, est, ouest, haut, bas). 32 de chaque au plus.
@@ -88,7 +88,7 @@ Limite connue : si un joueur ramasse un objet tout juste arrivé, quitte, et que
 - HTTP signé (HMAC-SHA256, heure et numéro unique) avec une clé par paire de serveurs, gardée hors de git. Messages bornés à 256 Ko.
 - Les dimensions se font confiance : c'est un choix. Un voisin ajouté à la liste peut faire entrer ce qu'il veut ; on n'ajoute que des gens de confiance.
 - Joueurs et inventaire : un seul serveur en est propriétaire à la fois, même principe de numéro unique 💭 (prochaine étape).
-- Voir à travers une porte vers une autre machine 💭 : à essayer et à mesurer avant de le promettre.
+- **Voir à travers une porte vers une autre machine** (`Miroir`) : l'autre serveur envoie les blocs autour de l'arrivée (57 × 57 × 37), recopiés dans une dimension cachée où personne n'entre ; la fenêtre donne dessus. Rafraîchi toutes les 10 s, seuls les blocs changés bougent. Le terrain demandé est chargé en tâche de fond des deux côtés : la vue attend, jamais les joueurs. Ni joueurs, ni mobs, ni pièces d'univers : c'est un décor.
 
 ## 8. Proposer une PR
 La question à se poser : *un deuxième univers peut-il s'en servir sans écrire de Java ?* Si oui, c'est une mécanique, elle va dans le mod. Sinon, c'est une

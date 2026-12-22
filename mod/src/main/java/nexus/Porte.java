@@ -22,6 +22,7 @@ import net.minecraft.world.phys.*;
 public class Porte extends Entity {
     private static final EntityDataAccessor<String> SORTE = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.STRING), NOM = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Boolean> OUVERTE = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.BOOLEAN), VOIT = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.BOOLEAN);
+    private Miroir miroir;
     private final Set<UUID> prets = new HashSet<>();
     private List<Entity> fenetres = List.of();
     /** Durée d'une porte de tablette : 60 s. */
@@ -73,6 +74,7 @@ public class Porte extends Entity {
         if (tickCount % 40 == 1) { boolean o = refus(l, sorte(), vers) == null; if (o != ouverte()) entityData.set(OUVERTE, o); }
         // vers une autre machine : ses pièces se préparent chez ceux qui sont près
         if (!vers.ici() && tickCount % 100 == 1 && ouverte()) for (ServerPlayer j : l.players()) if (j.distanceToSqr(this) < 1024 && prets.add(j.getUUID())) Voisins.preparer(vers, m -> { if (!j.hasDisconnected() && j.connection.hasChannel(Reseau.Preparer.T)) m.forEach((k, b) -> net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(j, new Reseau.Preparer(k, b))); });
+        if (miroir != null) miroir.tour(l.getServer());
         if (Fenetre.POSSIBLE && tickCount % 10 == 5) regarder(l);
         if (!ouverte()) return;
         for (Entity e : l.getEntities(this, getBoundingBox(), x -> !(x instanceof Porte) && !x.isPassenger() && x.isAlive())) {
@@ -81,11 +83,12 @@ public class Porte extends Entity {
         }
     }
     private void regarder(ServerLevel l) {
-        boolean la = !fenetres.isEmpty() && fenetres.stream().noneMatch(Entity::isRemoved), pres = ouverte() && vers.ici() && l.hasNearbyAlivePlayer(getX(), getY(), getZ(), la ? Fenetre.LOIN : Fenetre.PRES);
-        if (pres && !la) { Fenetre.fermer(fenetres); ServerLevel w = l.getServer().getLevel(vers.cle()); fenetres = w == null ? List.of() : Fenetre.ouvrir(l, this, w, arrivee(w, vers)); entityData.set(VOIT, !fenetres.isEmpty()); }
+        boolean la = !fenetres.isEmpty() && fenetres.stream().noneMatch(Entity::isRemoved), pres = ouverte() && l.hasNearbyAlivePlayer(getX(), getY(), getZ(), la ? Fenetre.LOIN : Fenetre.PRES);
+        if (pres && !vers.ici() && miroir == null) miroir = Miroir.ouvrir(vers); if (!pres && miroir != null) { miroir.fermer(); miroir = null; }
+        if (pres && !la) { Fenetre.fermer(fenetres); ServerLevel w = vers.ici() ? l.getServer().getLevel(vers.cle()) : miroir != null ? miroir.monde() : null; fenetres = w == null ? List.of() : Fenetre.ouvrir(l, this, w, vers.ici() ? arrivee(w, vers) : miroir.arrivee()); entityData.set(VOIT, !fenetres.isEmpty()); }
         else if (!pres && !fenetres.isEmpty()) { Fenetre.fermer(fenetres); fenetres = List.of(); entityData.set(VOIT, false); }
     }
-    @Override public void remove(RemovalReason r) { super.remove(r); Fenetre.fermer(fenetres); fenetres = List.of(); }
+    @Override public void remove(RemovalReason r) { super.remove(r); if (miroir != null) { miroir.fermer(); miroir = null; } Fenetre.fermer(fenetres); fenetres = List.of(); }
     private void passer(ServerLevel l, Entity e) {
         e.setPortalCooldown(40); bruit(l, position());
         if (!vers.ici()) { Voyage.partir(l, e, this); return; }

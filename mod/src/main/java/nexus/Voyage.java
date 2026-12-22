@@ -59,7 +59,7 @@ public final class Voyage {
         jeu.addListener((LevelEvent.Save e) -> { if (e.getLevel() instanceof ServerLevel l) sauve(l); });
     }
     private static void sauve(ServerLevel l) {
-        String d = Acces.nom(l); boolean fin = !serveur.isRunning();
+        String d = Acces.nom(l); boolean fin = serveur == null || !serveur.isRunning();
         FRAIS.forEach((n, v) -> { String[] k = n.split("\\|", 2); if (!k[1].equals(d) || ++v[0] < (fin ? 1 : 2)) return; FRAIS.remove(n); try { Files.writeString(dossier.resolve("arrives/" + k[0] + ".ok"), ""); Files.deleteIfExists(dossier.resolve("arrives/" + k[0] + ".nbt")); } catch (IOException x) { JOURNAL.warn("journal", x); } });
     }
     /** Sur le disque pour de vrai, ou pas du tout. */

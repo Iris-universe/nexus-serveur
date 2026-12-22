@@ -21,7 +21,7 @@ public class TabletteItem extends Item {
     }
     static void montrer(ServerPlayer j, String sorte, String mot) {
         ServerLevel l = j.serverLevel(); List<Reseau.Lieu> r = new ArrayList<>();
-        for (ServerLevel w : j.server.getAllLevels()) { String d = Acces.nom(w); r.add(new Reseau.Lieu("", d, Univers.nomDe(d), Univers.nom().isEmpty() ? "Ici" : Univers.nom(), Acces.entre(Acces.nom(l), d, sorte))); }
+        for (ServerLevel w : j.server.getAllLevels()) { if (Miroir.cache(Acces.nom(w))) continue; String d = Acces.nom(w); r.add(new Reseau.Lieu("", d, Univers.nomDe(d), Univers.nom().isEmpty() ? "Ici" : Univers.nom(), Acces.entre(Acces.nom(l), d, sorte))); }
         for (var v : Voisins.tous()) if (v.dims == null) r.add(new Reseau.Lieu(v.id, "", "éteint", v.nom, false)); else for (var d : v.dims) r.add(new Reseau.Lieu(v.id, d.id(), d.nom(), v.nom, Acces.sortir(Acces.nom(l), sorte) && d.entrer().contains(sorte)));
         PacketDistributor.sendToPlayer(j, new Reseau.Lieux(sorte, r, Acces.sortir(Acces.nom(l), sorte) ? mot : "Rien ne s'allume ici : il faut la tablette"));
     }

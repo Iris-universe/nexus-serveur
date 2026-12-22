@@ -36,7 +36,7 @@ public final class Acces {
         return Set.copyOf(s);
     }
     static void poser(Map<String, Regle> m) { regles = Map.copyOf(m); }
-    public static boolean entrer(String dim, String sorte) { Regle r = regles.get(dim); return r == null || r.entrer.contains(sorte); }
+    public static boolean entrer(String dim, String sorte) { if (Miroir.cache(dim)) return false; Regle r = regles.get(dim); return r == null || r.entrer.contains(sorte); }
     public static boolean sortir(String dim, String sorte) { Regle r = regles.get(dim); return r == null || r.sortir.contains(sorte); }
     public static boolean entre(String de, String vers, String sorte) { return de.equals(vers) || sortir(de, sorte) && entrer(vers, sorte); }
     static String nom(Level l) { return l.dimension().location().toString(); }
@@ -51,7 +51,7 @@ public final class Acces {
             e.setCanceled(true); if (x instanceof ServerPlayer j) j.displayClientMessage(Component.literal("Ce passage ne s'ouvre pas : il faut la tablette").withColor(0xB7A6FF), true);
         });
         // la commande tp et certains mods recréent l'entité dans l'autre dimension sans prévenir : on la remet d'où elle vient
-        jeu.addListener((EntityLeaveLevelEvent e) -> { if (e.getLevel() instanceof ServerLevel l && !regles.isEmpty() && e.getEntity().getRemovalReason() == Entity.RemovalReason.CHANGED_DIMENSION && !PASSE.contains(e.getEntity()) && !(e.getEntity() instanceof ServerPlayer)) { if (EN_ROUTE.size() > 256) EN_ROUTE.clear(); EN_ROUTE.put(e.getEntity().getUUID(), new Depart(l, e.getEntity().position(), l.getServer().getTickCount())); } });
+        jeu.addListener((EntityLeaveLevelEvent e) -> { if (e.getLevel() instanceof ServerLevel l && e.getEntity().getRemovalReason() == Entity.RemovalReason.CHANGED_DIMENSION && !PASSE.contains(e.getEntity()) && !(e.getEntity() instanceof ServerPlayer)) { if (EN_ROUTE.size() > 256) EN_ROUTE.clear(); EN_ROUTE.put(e.getEntity().getUUID(), new Depart(l, e.getEntity().position(), l.getServer().getTickCount())); } });
         jeu.addListener((EntityJoinLevelEvent e) -> {
             if (!(e.getLevel() instanceof ServerLevel l) || EN_ROUTE.isEmpty()) return; Entity x = e.getEntity(); Depart d = EN_ROUTE.remove(x.getUUID());
             if (d == null || d.l == l || l.getServer().getTickCount() - d.tour > 1 || entre(nom(d.l), nom(l), SIMPLE)) return;
