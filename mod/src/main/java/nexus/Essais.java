@@ -25,7 +25,7 @@ public class Essais {
         CadreBE b = h.getBlockEntity(p);
         h.assertTrue(b.ajouter(new Pose("cubion", x, y, 28, NORD)), "cubion");
         for (String id : ids) {
-            var c = Catalogue.BIONS.get(id); boolean ok = false;
+            var c = Catalogue.bion(id); boolean ok = false;
             for (int i = 0; i < 512 && !ok; i++) { Pose q = new Pose(id, x + (i & 7), y + (i >> 6 & 7), 28 + (i >> 3 & 7), c.plaque() ? Rot.de(Direction.UP) : NORD); ok = b.poses().get(0).pose.contient(q) && b.ajouter(q); }
             h.assertTrue(ok, id + " n'entre pas");
         }
@@ -158,5 +158,33 @@ public class Essais {
         CadreBE b = h.getBlockEntity(P); int n = b.relies(b.poses().get(0)).size(); double ms = 1e9; for (int i = 0; i < 40; i++) { long t = System.nanoTime(); b.basculer(b.poses().get(0)); ms = Math.min(ms, (System.nanoTime() - t) / 1e6); }
         h.assertTrue(n == 1600, "reliés " + n);
         System.out.println("[nexus] basculer un tapis de 1600 cubions : " + ms + " ms"); h.assertTrue(ms < 10, ms + " ms"); h.succeed();
+    }
+
+    // --- les univers : tout ce qui suit vient de mod/essais-univers, aucune ligne de Java par pièce ------------------------------
+    @GameTest(template = "vide", timeoutTicks = 80) public static void une_piece_venue_d_un_fichier(GameTestHelper h) {
+        var d = Catalogue.bion("essai:balise"); h.assertTrue(d != null && d.nom().equals("Balise d'essai") && Arrays.equals(d.cases(), new int[]{4, 6, 2}), "pas lue");
+        ServerPlayer j = joueur(h); var main = net.minecraft.world.InteractionHand.MAIN_HAND; h.setBlock(P.below(), Blocks.STONE); BlockPos p = h.absolutePos(P);
+        ItemStack s = CadreBE.objet("essai:balise"); j.setItemInHand(main, s);
+        h.assertTrue(BionItem.poser(j, p, new Pose("essai:balise", 10, 0, 10, NORD)), "pas posée"); CadreBE b = h.getBlockEntity(P);
+        Posee x = un(b, "essai:balise"); h.assertTrue(x.pose.max(Direction.Axis.Y) == 6 && x.pose.max(Direction.Axis.Z) == 12, "pas à sa taille");
+        Univers.faire("utiliser", "essai:balise", h.getLevel(), Vec3.atCenterOf(p), j, b, x);
+        h.assertTrue(x.on && b.getBlockState().getValue(CadreBlock.LUMIERE) == 13 && j.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED), "sans effet");
+        var r = h.getLevel().registryAccess(); CadreBE c = new CadreBE(p, b.getBlockState()); c.loadWithComponents(b.saveWithoutMetadata(r), r); h.assertTrue(c.a("essai:balise"), "perdue à la sauvegarde");
+        ItemStack k = b.retirer(x); h.assertTrue(ItemStack.isSameItemSameComponents(k, CadreBE.objet("essai:balise")), "revenue différente : " + k); partir(j); h.succeed();
+    }
+    @GameTest(template = "vide") public static void l_univers_decide(GameTestHelper h) {
+        ServerPlayer j = joueur(h); var l = h.getLevel(); Vec3 v = j.position();
+        h.assertTrue(Univers.faire("utiliser", "autre:cloche", l, v, j, null, null) && j.hasEffect(net.minecraft.world.effect.MobEffects.GLOWING) && !j.hasEffect(net.minecraft.world.effect.MobEffects.POISON), "la règle par étiquette doit remplacer l'effet d'origine");
+        h.assertTrue(Univers.faire("utiliser", "minecraft:stick", l, v, j, null, null) && j.hasEffect(net.minecraft.world.effect.MobEffects.LEVITATION), "un objet du jeu"); h.assertFalse(Univers.faire("utiliser", "minecraft:dirt", l, v, j, null, null), "rien prévu pour la terre");
+        var r = h.getLevel().getRecipeManager().byKey(net.minecraft.resources.ResourceLocation.parse("essai:balise")); h.assertTrue(r.isPresent() && CadreBE.objet("essai:balise").getComponents().equals(r.get().value().getResultItem(l.registryAccess()).getComponents()), "la recette de l'univers manque");
+        partir(j); h.succeed();
+    }
+    @GameTest(template = "vide") public static void un_fichier_faux_est_refuse(GameTestHelper h) {
+        for (String s : new String[]{"{\"mm\":32}", "{\"mm\":2000,\"boites\":[[0,0,0,1,1,1,\"#ffffff\"]]}", "{\"mm\":32,\"boites\":[[0,0,0,40,1,1,\"#ffffff\"]]}", "{\"mm\":32,\"boites\":[[0,0,0,1,1,1,\"rouge\"]]}",
+            "{\"mm\":32,\"boites\":[[0,0,0,1,1,1,\"#ffffff\"]],\"effets\":[{\"quand\":\"utiliser\",\"fait\":[{\"action\":\"exploser_le_serveur\"}]}]}"}) {
+            try { Univers.def("essai:faux", com.google.gson.JsonParser.parseString(s).getAsJsonObject()); } catch (IllegalStateException e) { h.assertTrue(e.getMessage().contains("essai:faux"), "message flou : " + e.getMessage()); continue; }
+            h.fail("accepté : " + s);
+        }
+        h.succeed();
     }
 }

@@ -69,6 +69,7 @@ def uv(l):
         for f in e["faces"].values(): f.pop("uv", None)
     return l
 gal = Image.new("RGBA", (16, 16), (235, 120, 60, 255)); d = ImageDraw.Draw(gal); [d.line((x, 0, x, 16), fill=(200, 92, 42)) for x in range(0, 16, 4)]; sauver(gal, "galet")
+sauver(Image.new("RGB", (16, 16), (255, 255, 255)), "blanc"); a = en_main(False); js(A / "models/item/piece.json", {"render_type": "minecraft:cutout", "gui_light": "side", "display": a, "textures": {"particle": "nexus:block/blanc", "t": "nexus:block/arete"}, "elements": uv([boite(0, (10, 10, 10), "#t", "#t", (3, 3, 3))])})
 # vaisseau
 hub = Image.new("RGBA", (16, 16), (225, 230, 242, 255)); d = ImageDraw.Draw(hub); d.line((0, 8, 16, 8), fill=(190, 197, 215)); d.line((8, 0, 8, 16), fill=(190, 197, 215)); sauver(hub, "blindage")
 Image_v = Image.new("RGBA", (16, 16), (40, 120, 170, 255)); d = ImageDraw.Draw(Image_v); d.line((2, 12, 12, 2), fill=(140, 215, 245), width=2); sauver(Image_v, "verriere")

@@ -25,7 +25,7 @@ public class GrosPlan extends Screen {
         super(Component.empty()); objet = s; bion = (BionItem) s.getItem();
         var j = net.minecraft.client.Minecraft.getInstance().player;
         camera = Rot.q(Rot.de(j.getDirection())).invert();
-        q = Rot.q(bion.bion().plaque() ? Rot.de(j.getDirection().getOpposite()) : Grille.orientation(s, j)); cible = new Quaternionf(q);
+        q = Rot.q(bion.bion(objet).plaque() ? Rot.de(j.getDirection().getOpposite()) : Grille.orientation(s, j)); cible = new Quaternionf(q);
     }
     @Override public boolean isPauseScreen() { return false; }
     @Override public void renderBackground(GuiGraphics g, int mx, int my, float p) { g.fillGradient(0, 0, width, height, 0x60080A14, 0xA0080A14); }
@@ -39,7 +39,7 @@ public class GrosPlan extends Screen {
         var r = minecraft.getItemRenderer();
         r.render(objet, ItemDisplayContext.NONE, false, ps, g.bufferSource(), LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, r.getModel(objet, minecraft.level, minecraft.player, 0));
         g.flush(); ps.popPose();
-        var b = bion.bion(); int y = height - 88;
+        var b = bion.bion(objet); int y = height - 88;
         g.drawCenteredString(font, Component.literal(b.nom()).withColor(b.couleur()).append(Component.literal("  " + b.mm() + " mm · " + b.etatEnClair()).withColor(Ecrans.GRIS)), width / 2, y, -1);
         Map<String, Integer> n = new LinkedHashMap<>(); for (Posee o : Paquet.contenu(Paquet.de(objet))) n.merge(o.pose.bion().nom(), 1, Integer::sum);
         StringJoiner l = new StringJoiner(" · "); n.forEach((k, v) -> l.add(v > 1 ? v + " " + k : k));
@@ -57,7 +57,7 @@ public class GrosPlan extends Screen {
     @Override public boolean mouseClicked(double x, double y, int b) { if (b == 1) { onClose(); return true; } return super.mouseClicked(x, y, b) || b == 0; }
     @Override public boolean keyPressed(int k, int s, int m) { if (minecraft.options.keyInventory.matches(k, s) || NexusClient.REGARDER.matches(k, s)) { onClose(); return true; } return super.keyPressed(k, s, m); }
     @Override public void removed() {
-        if (bion.bion().plaque() || minecraft.player == null || minecraft.player.getMainHandItem().getItem() != bion) return;
+        if (bion.bion(objet).plaque() || minecraft.player == null || minecraft.player.getMainHandItem().getItem() != bion) return;
         int r = Rot.proche(cible); minecraft.player.getMainHandItem().set(Registre.ROT.get(), r); PacketDistributor.sendToServer(new Reseau.Tourner(r));
     }
 }

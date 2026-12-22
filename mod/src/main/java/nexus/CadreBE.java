@@ -76,7 +76,9 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
         return s;
     }
     private List<Posee> dedans(Posee c) { return c.pose.cage() ? poses.stream().filter(o -> c.pose.contient(o.pose)).toList() : List.of(); }
-    public static ItemStack objet(String id) { return new ItemStack(BuiltInRegistries.ITEM.get(Registre.id(id))); }
+    public static ItemStack objet(String id) {
+        if (id.indexOf(':') >= 0) { ItemStack s = new ItemStack(Registre.PIECE.get()); s.set(Registre.ID_PIECE.get(), id); return s; }
+        return new ItemStack(BuiltInRegistries.ITEM.get(Registre.id(id))); }
     public List<ItemStack> tout() {
         List<ItemStack> l = new ArrayList<>(); Set<Posee> faits = new HashSet<>();
         for (Posee p : poses) if (p.pose.cage()) { var d = dedans(p); faits.add(p); faits.addAll(d); l.add(Paquet.fermer(p, d)); }
@@ -141,15 +143,16 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
     }
     private static void rafraichir(List<Noeud> l) { Set<CadreBE> s = new LinkedHashSet<>(); for (Noeud n : l) s.add(n.be); for (CadreBE b : s) b.rafraichir(); }
     void rafraichir() {
-        long t = level.getGameTime(), reste = Long.MAX_VALUE; boolean on = false, lum = false;
+        long t = level.getGameTime(), reste = Long.MAX_VALUE; boolean on = false, lum = false; List<Posee> allumees = new ArrayList<>();
         for (Posee p : poses) {
             if (p.jusqua > t) reste = Math.min(reste, p.jusqua - t); else p.jusqua = 0;
-            p.on = p.bascule || p.jusqua > t; on |= p.on; lum |= p.on && p.pose.id().equals("face_rgb");
+            boolean avant = p.on; p.on = p.bascule || p.jusqua > t; if (p.on && !avant && p.pose.bion().venue()) allumees.add(p); on |= p.on; lum |= p.on && (p.pose.id().equals("face_rgb") || Univers.eclaire(p.pose.id()));
         }
         setChanged();
         BlockState s = getBlockState(), v = s.setValue(CadreBlock.ACTIF, on).setValue(CadreBlock.LUMIERE, lum ? 13 : 0);
         if (v != s) level.setBlock(worldPosition, v, Block.UPDATE_ALL);
         level.sendBlockUpdated(worldPosition, s, v, Block.UPDATE_CLIENTS);
+        for (Posee p : allumees) Univers.faire("signal", p.pose.id(), (ServerLevel) level, p.pose.boite().getCenter().add(Vec3.atLowerCornerOf(worldPosition)), null, null, null);
         // un seul rendez-vous à la fois par bloc : court, pour ne jamais rater la plus proche extinction
         if (reste != Long.MAX_VALUE) level.scheduleTick(worldPosition, v.getBlock(), (int) Math.min(reste, 10));
     }

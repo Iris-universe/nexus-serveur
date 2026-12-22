@@ -15,7 +15,7 @@ public final class Grille {
 
     /** @param fin accroupi : pas de 16 mm au lieu de 32 (128 pour un cubion), sans aimant */
     public static Cible viser(Level monde, BlockHitResult hit, Vec3 regard, Player j, ItemStack s, boolean fin) {
-        var b = ((BionItem) s.getItem()).bion();
+        var b = ((BionItem) s.getItem()).bion(s);
         Direction n = hit.getDirection(); Vec3 h = hit.getLocation(); BlockPos pos = hit.getBlockPos();
         int[] zone = {0, 0, 0, Pose.N, Pose.N, Pose.N};
         CadreBE la = monde.getBlockEntity(pos) instanceof CadreBE c ? c : null;

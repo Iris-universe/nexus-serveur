@@ -9,7 +9,7 @@ import net.minecraft.world.phys.AABB;
 /** Un bion posé dans un bloc : sa première case sur la grille 64x64x64 (une case = 16 mm, un bloc = 1024 mm) et son orientation (Rot). */
 public final class Pose {
     public static final int N = 64, CUBION = 8;
-    static final StreamCodec<ByteBuf, Pose> C = StreamCodec.composite(ByteBufCodecs.stringUtf8(64), Pose::id, ByteBufCodecs.VAR_INT, Pose::x, ByteBufCodecs.VAR_INT, Pose::y, ByteBufCodecs.VAR_INT, Pose::z, ByteBufCodecs.VAR_INT, Pose::rot, Pose::new);
+    static final StreamCodec<ByteBuf, Pose> C = StreamCodec.composite(ByteBufCodecs.stringUtf8(128), Pose::id, ByteBufCodecs.VAR_INT, Pose::x, ByteBufCodecs.VAR_INT, Pose::y, ByteBufCodecs.VAR_INT, Pose::z, ByteBufCodecs.VAR_INT, Pose::rot, Pose::new);
     private static final Direction[] COTES = Direction.values(); private static final Direction.Axis[] AXES = Direction.Axis.values();
     private final String id; private final int x, y, z, rot;
     /** Bornes calculées une fois : on les compare des milliers de fois quand un signal traverse un mur de cubions. */
@@ -18,7 +18,7 @@ public final class Pose {
 
     public Pose(String id, int x, int y, int z, int rot) {
         this.id = id; this.x = x; this.y = y; this.z = z; this.rot = rot; cage = id.equals("cubion");
-        var b = Catalogue.BIONS.get(id);
+        var b = Catalogue.bion(id);
         if (b != null && Rot.bon(rot)) { int[] d = b.cases(); for (Direction.Axis a : AXES) max[a.ordinal()] = min(a) + Rot.dim(rot, d, a); }
     }
     public String id() { return id; }
@@ -30,7 +30,7 @@ public final class Pose {
     @Override public int hashCode() { return ((x * 64 + y) * 64 + z) * 24 + rot + id.hashCode() * 31; }
     @Override public String toString() { return id + " " + x + " " + y + " " + z + " r" + rot; }
 
-    public Catalogue.Bion bion() { return Catalogue.BIONS.get(id); }
+    public Catalogue.Bion bion() { return Catalogue.bion(id); }
     public Direction dir() { return Rot.dir(rot); }
     /** Une cage de cubion : on peut mettre des choses dedans. */
     public boolean cage() { return cage; }

@@ -45,7 +45,7 @@ public class NexusClient {
             for (String d : DECORS) e.register(CadreModele.lieu(d));
         });
         bus.addListener((ModelEvent.ModifyBakingResult e) -> e.getModels().replaceAll((k, m) -> k.id().equals(Registre.id("cadre")) ? new CadreModele(m)
-            : k.id().equals(Registre.id("tuyau")) && !k.variant().equals("inventory") ? new TuyauModele(m) : k.id().equals(Registre.id("cubion")) && k.variant().equals("inventory") ? new CadreModele.Contenu(m) : m));
+            : k.id().equals(Registre.id("tuyau")) && !k.variant().equals("inventory") ? new TuyauModele(m) : k.id().equals(Registre.id("cubion")) && k.variant().equals("inventory") ? new CadreModele.Contenu(m) : k.id().equals(Registre.id("piece")) && k.variant().equals("inventory") ? new Boites.EnMain(m) : m));
         bus.addListener((ModelEvent.BakingCompleted e) -> CadreModele.recharger(e.getModels()));
         bus.addListener((RegisterKeyMappingsEvent e) -> { e.register(ZOOM); e.register(REGARDER); });
         bus.addListener((RegisterGuiLayersEvent e) -> e.registerAbove(VanillaGuiLayers.CROSSHAIR, Registre.id("visee"), (g, t) -> etiquette(g)));
@@ -55,11 +55,14 @@ public class NexusClient {
             e.registerBlockEntityRenderer(Registre.ETAL_BE.get(), c -> new EtalVu(c.getItemRenderer()));
         });
         var jeu = NeoForge.EVENT_BUS;
+        jeu.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> Boites.quitter());
         jeu.addListener(NexusClient::fantome); jeu.addListener(NexusClient::molette); jeu.addListener(NexusClient::contour); jeu.addListener(NexusClient::decrocher); jeu.addListener(NexusClient::tour);
         jeu.addListener((ViewportEvent.ComputeFov e) -> { if (e.usedConfiguredFov()) e.setFOV(e.getFOV() * approche()); });
         jeu.addListener((CalculatePlayerTurnEvent e) -> { if (zoom < .98f) e.setMouseSensitivity(e.getMouseSensitivity() * finesse); });
         jeu.addListener((ScreenEvent.Render.Post e) -> { if (e.getScreen() instanceof net.minecraft.client.gui.screens.TitleScreen t) e.getGuiGraphics().drawString(Minecraft.getInstance().font, "Nexus " + Nexus.version(), 2, 2, 0xFFFF9A3D); });
     }
+    public static void pieces(Reseau.Pieces p) { Boites.pieces(p); }
+    public static void apparence(Reseau.Apparence a) { Boites.recue(a); }
     static TextureAtlasSprite image(String n) { return Minecraft.getInstance().getModelManager().getAtlas(InventoryMenu.BLOCK_ATLAS).getSprite(Registre.id("block/" + n)); }
 
     // --- voir de près : la touche, ou accroupi avec un bion en main ----------------------------------------------
@@ -77,7 +80,7 @@ public class NexusClient {
     private static void tour(ClientTickEvent.Post e) {
         Minecraft mc = Minecraft.getInstance(); if (repos > 0) repos--;
         if (mc.player == null) return;
-        ItemStack s = mc.player.getMainHandItem(); boolean bion = s.getItem() instanceof BionItem;
+        ItemStack s = mc.player.getMainHandItem(); boolean bion = s.getItem() instanceof BionItem b && b.bion(s) != null;
         if (attendre > 0) { attendre--; if (bion && mc.screen == null) { attendre = 0; mc.setScreen(new GrosPlan(s)); } }
         while (REGARDER.consumeClick()) if (bion && mc.screen == null) mc.setScreen(new GrosPlan(s));
     }
@@ -86,7 +89,7 @@ public class NexusClient {
         LocalPlayer j = Minecraft.getInstance().player;
         if (j == null || !precis(j) || Minecraft.getInstance().screen != null) return;
         ItemStack s = j.getMainHandItem(); boolean plus = e.getScrollDeltaY() > 0; int r;
-        if (((BionItem) s.getItem()).bion().plaque()) r = Math.floorMod(s.getOrDefault(Registre.ROT.get(), 0) + (plus ? 1 : 3), 4);
+        if (((BionItem) s.getItem()).bion(s).plaque()) r = Math.floorMod(s.getOrDefault(Registre.ROT.get(), 0) + (plus ? 1 : 3), 4);
         else r = Rot.proche(new org.joml.Quaternionf().rotationY((plus ? 1 : -1) * (float) Math.PI / 2).mul(Rot.q(Grille.orientation(s, j))));
         s.set(Registre.ROT.get(), r); PacketDistributor.sendToServer(new Reseau.Tourner(r)); e.setCanceled(true);
     }

@@ -1,0 +1,93 @@
+package nexus.client;
+
+import com.google.gson.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.block.model.*;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.core.Direction;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.client.model.*;
+import net.neoforged.neoforge.client.model.data.ModelData;
+import net.neoforged.neoforge.client.model.pipeline.QuadBakingVertexConsumer;
+import net.neoforged.neoforge.network.PacketDistributor;
+import nexus.*;
+
+/** L'apparence d'une pièce d'univers : des boîtes colorées en mm, demandées au serveur par leur empreinte, vérifiées, puis cuites comme le reste. */
+final class Boites {
+    private static final Map<String, float[][]> RECUES = new ConcurrentHashMap<>();
+    private static final Map<String, String> EMPREINTES = new ConcurrentHashMap<>();
+    private static final Set<String> DEMANDEES = new HashSet<>();
+
+    /** Le serveur a dit quelles pièces existent : on ne demande que les apparences qu'on n'a pas. */
+    static void pieces(Reseau.Pieces p) {
+        EMPREINTES.clear(); for (var x : p.liste()) EMPREINTES.put(x.id(), x.empreinte());
+        vider(); for (String e : new LinkedHashSet<>(EMPREINTES.values())) if (!RECUES.containsKey(e) && DEMANDEES.add(e)) PacketDistributor.sendToServer(new Reseau.Demander(e));
+        if (DEMANDEES.isEmpty()) redessiner();
+    }
+    static void recue(Reseau.Apparence a) {
+        if (!DEMANDEES.remove(a.empreinte())) return;
+        if (Univers.empreinte(a.boites()).equals(a.empreinte())) try {
+            JsonArray l = JsonParser.parseString(new String(a.boites(), StandardCharsets.UTF_8)).getAsJsonArray(); float[][] b = new float[Math.min(l.size(), 256)][];
+            for (int i = 0; i < b.length; i++) { JsonArray x = l.get(i).getAsJsonArray(); b[i] = new float[8]; for (int k = 0; k < 6; k++) b[i][k] = x.get(k).getAsFloat(); b[i][6] = Integer.parseInt(x.get(6).getAsString().substring(1), 16); b[i][7] = x.get(7).getAsFloat(); }
+            RECUES.put(a.empreinte(), b);
+        } catch (RuntimeException e) { com.mojang.logging.LogUtils.getLogger().warn("Apparence illisible {}", a.empreinte()); }
+        if (DEMANDEES.isEmpty()) { vider(); redessiner(); }
+    }
+    static void quitter() { DEMANDEES.clear(); EMPREINTES.clear(); }
+    private static void vider() { CadreModele.vider(); EnMain.VUS.clear(); }
+    private static void redessiner() { var r = Minecraft.getInstance().levelRenderer; if (Minecraft.getInstance().level != null) r.allChanged(); }
+
+    /** Milieu à l'origine, 128 mm = 1, comme les vraies formes. null : pas encore arrivée. */
+    static List<BakedQuad> quads(String id, boolean on) {
+        var bion = Catalogue.bion(id); String e = EMPREINTES.get(id); float[][] l = e == null ? null : RECUES.get(e);
+        if (bion == null || l == null) return null;
+        List<BakedQuad> q = new ArrayList<>(l.length * 6); var t = bion.taille();
+        for (float[] b : l) { float[] p = new float[6]; for (int i = 0; i < 6; i++) p[i] = (b[i] - t.get(i % 3) / 2f) / 128; for (Direction d : Direction.values()) q.add(cote(p, d, (int) b[6], on && b[7] != 0)); }
+        return List.copyOf(q);
+    }
+    private static BakedQuad cote(float[] b, Direction d, int couleur, boolean brille) {
+        var s = NexusClient.image("blanc"); var v = new QuadBakingVertexConsumer(); v.setSprite(s); v.setDirection(d); v.setShade(!brille);
+        int a = d.getAxis().ordinal(), u = (a + 1) % 3, w = (a + 2) % 3; boolean plus = d.getAxisDirection() == Direction.AxisDirection.POSITIVE; float c = s.getU(.5f), f = s.getV(.5f);
+        for (int i = 0; i < 4; i++) {
+            int k = plus ? i : 3 - i; float[] p = new float[3]; p[a] = plus ? b[a + 3] : b[a]; p[u] = k == 1 || k == 2 ? b[u + 3] : b[u]; p[w] = k >= 2 ? b[w + 3] : b[w];
+            v.addVertex(p[0], p[1], p[2]).setColor(couleur >> 16 & 255, couleur >> 8 & 255, couleur & 255, 255).setUv(c, f).setUv1(0, 10).setLight(brille ? net.minecraft.client.renderer.LightTexture.FULL_BRIGHT : 0).setNormal(d.getStepX(), d.getStepY(), d.getStepZ());
+        }
+        return v.bakeQuad();
+    }
+
+    /** L'objet générique prend en main la forme de la pièce qu'il porte. */
+    static final class EnMain extends BakedModelWrapper<BakedModel> {
+        static final Map<String, BakedModel> VUS = new ConcurrentHashMap<>();
+        EnMain(BakedModel b) { super(b); }
+        @Override public ItemOverrides getOverrides() {
+            return new ItemOverrides() {
+                @Override public BakedModel resolve(BakedModel m, ItemStack s, ClientLevel l, LivingEntity e, int g) {
+                    String id = s.getOrDefault(Registre.ID_PIECE.get(), ""); BakedModel v = VUS.get(id); if (v != null) return v;
+                    var q = quads(id, false); if (q == null) return m;
+                    var tr = QuadTransformers.applying(new com.mojang.math.Transformation(new org.joml.Matrix4f().translate(.5f, .5f, .5f).scale(.62f * 128 / Catalogue.bion(id).mm())));
+                    v = new Forme(originalModel, q.stream().map(tr::process).toList()); VUS.put(id, v); return v;
+                }
+            };
+        }
+    }
+    private static final class Forme extends BakedModelWrapper<BakedModel> {
+        private final List<BakedQuad> quads;
+        Forme(BakedModel b, List<BakedQuad> q) { super(b); quads = q; }
+        @Override public List<BakedQuad> getQuads(BlockState s, Direction c, RandomSource r) { return c == null ? quads : List.of(); }
+        @Override public List<BakedQuad> getQuads(BlockState s, Direction c, RandomSource r, ModelData d, RenderType t) { return getQuads(s, c, r); }
+        @Override public BakedModel applyTransform(net.minecraft.world.item.ItemDisplayContext t, com.mojang.blaze3d.vertex.PoseStack ps, boolean g) { super.applyTransform(t, ps, g); return this; }
+        @Override public List<BakedModel> getRenderPasses(ItemStack s, boolean f) { return List.of(this); }
+        @Override public List<RenderType> getRenderTypes(ItemStack s, boolean f) { return originalModel.getRenderTypes(s, f); }
+        @Override public TextureAtlasSprite getParticleIcon() { return NexusClient.image("blanc"); }
+    }
+    private Boites() {}
+}

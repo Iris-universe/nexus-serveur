@@ -26,6 +26,7 @@ public class CadreModele extends BakedModelWrapper<BakedModel> implements IDynam
     private static final Map<String, List<BakedQuad>> BRUTS = new ConcurrentHashMap<>();
     static Map<ModelResourceLocation, BakedModel> modeles = Map.of();
     static void recharger(Map<ModelResourceLocation, BakedModel> m) { modeles = m; CUITS.clear(); BRUTS.clear(); Contenu.VUS.clear(); TuyauModele.vider(); }
+    static void vider() { CUITS.clear(); Contenu.VUS.clear(); }
     static ModelResourceLocation lieu(String id) { return ModelResourceLocation.standalone(Registre.id("block/" + id)); }
 
     public CadreModele(BakedModel base) { super(base); }
@@ -38,8 +39,9 @@ public class CadreModele extends BakedModelWrapper<BakedModel> implements IDynam
         return l;
     }
     /** Une face hors d'un cubion se colle à son mur au lieu de flotter dans sa case. */
-    static boolean seule(Pose p, List<CadreBE.Vu> vus) { if (!p.bion().plaque()) return false; for (var v : vus) if (v.pose().contient(p)) return false; return true; }
+    static boolean seule(Pose p, List<CadreBE.Vu> vus) { if (p.bion() == null || !p.bion().plaque()) return false; for (var v : vus) if (v.pose().contient(p)) return false; return true; }
     static List<BakedQuad> bruts(String id) {
+        if (id.indexOf(':') >= 0) { boolean on = id.endsWith("_on"); var l = Boites.quads(on ? id.substring(0, id.length() - 3) : id, on); return l == null ? List.of() : l; }
         return BRUTS.computeIfAbsent(id, k -> {
             BakedModel m = modeles.get(lieu(k));
             if (m == null) return List.of();

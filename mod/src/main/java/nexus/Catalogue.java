@@ -5,15 +5,19 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 
-/** La liste des pièces et des bions (catalogue.json) : ajouter un bion = ajouter une ligne là-bas. */
+/** Les bions du mod (catalogue.json), et les pièces des univers (Univers), que le serveur envoie à l'entrée. */
 public final class Catalogue {
     public record Piece(String id, String nom, int prix) {}
-    public record Bion(String id, String nom, String etat, int mm, int ep, String effet, Map<String, Integer> recette) {
+    public record Bion(String id, String nom, String etat, int mm, int ep, String effet, Map<String, Integer> recette, List<Integer> taille, boolean bouton) {
+        Bion(String id, String nom, String etat, int mm, int ep, String effet, Map<String, Integer> recette) { this(id, nom, etat, mm, ep, effet, recette, List.of(), id.equals("bion_interface") || id.equals("bion_nfc")); }
+        /** Elle vient d'un univers, pas du mod. */
+        public boolean venue() { return id.indexOf(':') >= 0; }
         /** Une plaque : elle se clipse sur le côté d'un cubion. ep = son épaisseur. */
         public boolean plaque() { return ep > 0; }
         /** Largeur, hauteur, profondeur au repos (regardant le nord), en cases de 16 mm. */
-        public int[] cases() { int n = max(); return new int[]{n, n, plaque() ? 1 : n}; }
-        public int max() { return Math.max(1, (mm + 15) / 16); }
+        public int[] cases() { if (taille.size() == 3) return new int[]{enCases(taille.get(0)), enCases(taille.get(1)), enCases(taille.get(2))}; int n = max(); return new int[]{n, n, plaque() ? 1 : n}; }
+        public int max() { return enCases(mm); }
+        private static int enCases(int mm) { return Math.max(1, (mm + 15) / 16); }
         /** Se pose sur la grille (sinon c'est une machine qui bouge). */
         public boolean surGrille() { return !id.equals("cubion_tuyau"); }
         public int cout() { int s = 0; for (var e : recette.entrySet()) s += PIECES.get(e.getKey()).prix * e.getValue(); return s; }
@@ -22,6 +26,12 @@ public final class Catalogue {
     }
     public static final Map<String, Piece> PIECES = new LinkedHashMap<>();
     public static final Map<String, Bion> BIONS = new LinkedHashMap<>();
+    /** Les pièces des univers, par nom complet (« univers:piece »). Remplacée d'un coup : le dessin la lit depuis d'autres fils. */
+    static volatile Map<String, Bion> venues = Map.of();
+    public static Map<String, Bion> venues() { return venues; }
+    /** Reçu du serveur. En solo, le jeu et le serveur partagent déjà la même liste. */
+    static void recevoir(List<Reseau.PieceVue> l) { Map<String, Bion> m = new LinkedHashMap<>(); for (var p : l) m.put(p.id(), new Bion(p.id(), p.nom(), p.etat(), Collections.max(p.taille()), 0, p.effet(), Map.of(), p.taille(), p.bouton())); venues = Collections.unmodifiableMap(m); }
+    public static Bion bion(String id) { Bion b = BIONS.get(id); return b != null ? b : venues.get(id); }
     static {
         try (var r = new InputStreamReader(Objects.requireNonNull(Catalogue.class.getResourceAsStream("/catalogue.json")), StandardCharsets.UTF_8)) {
             JsonObject o = JsonParser.parseReader(r).getAsJsonObject();

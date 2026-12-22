@@ -30,6 +30,9 @@ public final class Registre {
     /** Ce qu'un bion repris garde : ses réglages, et ce qu'il y a dans un cubion (voir Paquet). */
     public static final Supplier<DataComponentType<net.minecraft.world.item.component.CustomData>> DONNEES = COMPOSANTS.registerComponentType("donnees", b -> b.persistent(net.minecraft.world.item.component.CustomData.CODEC).networkSynchronized(net.minecraft.world.item.component.CustomData.STREAM_CODEC));
 
+    /** Le nom complet d'une pièce d'univers : « neant:eclat ». */
+    public static final Supplier<DataComponentType<String>> ID_PIECE = COMPOSANTS.registerComponentType("piece", b -> b.persistent(Codec.string(1, 128)).networkSynchronized(ByteBufCodecs.stringUtf8(128)));
+
     private static BlockBehaviour.Properties metal() { return BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLACK).strength(0.6f, 6).sound(SoundType.COPPER); }
     public static final DeferredBlock<CadreBlock> CADRE = BLOCS.register("cadre", () -> new CadreBlock(metal().noOcclusion().pushReaction(PushReaction.BLOCK).isRedstoneConductor((s, l, p) -> false)));
     public static final DeferredBlock<ColisBlock> COLIS = BLOCS.register("colis", () -> new ColisBlock(metal().strength(-1, 3600000).noLootTable().noOcclusion().pushReaction(PushReaction.BLOCK)));
@@ -52,11 +55,13 @@ public final class Registre {
         }));
         for (var b : Catalogue.BIONS.values()) BIONS.put(b.id(), OBJETS.register(b.id(), () -> new BionItem(b.id(), new Item.Properties())));
     }
+    /** Toutes les pièces de tous les univers : un seul objet, l'identité est une donnée. Ajouter une pièce ne change donc jamais le mod. */
+    public static final DeferredItem<BionItem> PIECE = OBJETS.register("piece", () -> new BionItem(null, new Item.Properties()));
     static final DeferredItem<BlockItem> O_ETAL = OBJETS.registerSimpleBlockItem(ETAL), O_MAGASIN = OBJETS.registerSimpleBlockItem(MAGASIN), O_TUYAU = OBJETS.registerSimpleBlockItem(TUYAU);
     public static final DeferredItem<CleItem> CLE = OBJETS.register("cle_tuyau", () -> new CleItem(new Item.Properties().stacksTo(1)));
     static final Supplier<CreativeModeTab> ONGLET = ONGLETS.register("nexus", () -> CreativeModeTab.builder().title(Component.literal("Nexus"))
         .icon(() -> new ItemStack(BIONS.get("bion_interface").get()))
-        .displayItems((p, o) -> { o.accept(O_MAGASIN); o.accept(O_ETAL); BIONS.values().forEach(o::accept); o.accept(O_TUYAU); o.accept(CLE); PIECES.values().forEach(o::accept); }).build());
+        .displayItems((p, o) -> { o.accept(O_MAGASIN); o.accept(O_ETAL); BIONS.values().forEach(o::accept); for (String id : Catalogue.venues().keySet()) o.accept(CadreBE.objet(id)); o.accept(O_TUYAU); o.accept(CLE); PIECES.values().forEach(o::accept); }).build());
 
     static void brancher(IEventBus bus) { for (var r : List.of(BLOCS, OBJETS, BES, ENTITES, ONGLETS, COMPOSANTS)) r.register(bus); }
     public static ResourceLocation id(String s) { return ResourceLocation.fromNamespaceAndPath("nexus", s); }

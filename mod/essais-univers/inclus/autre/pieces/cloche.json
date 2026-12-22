@@ -1,0 +1,2 @@
+{"nom": "Cloche d'ailleurs", "etat": "idee", "mm": 48, "etiquettes": ["bavard"], "boites": [[0, 0, 0, 48, 48, 48, "#d0a040"]],
+ "effets": [{"quand": "utiliser", "fait": [{"action": "effet", "id": "minecraft:poison", "secondes": 5}]}]}

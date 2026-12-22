@@ -30,7 +30,15 @@ Java 1.21.1, NeoForge. Tout le code d'ici est libre (MIT).
 Autour : Create et Aeronautics (machines qui bougent et volent), Immersive Portals (on voit à travers les portails), Tempad (des portes
 vers des lieux enregistrés), CC: Tweaked (ordinateurs).
 
-## Ajouter un bion
+## Ajouter une pièce, sans toucher au mod
+Une pièce est un fichier JSON dans un **univers**, un dossier git à part (`docs/ARCHITECTURE.md`). Elle arrive chez tous les joueurs sans rien télécharger.
+```
+python3 outils/univers.py nouveau ~/mon-univers mon-univers "Mon univers"
+outils/piece.py plan.stl ~/mon-univers support "Mon support"     # un vrai plan devient une pièce à sa vraie taille
+python3 outils/univers.py poser ~/mon-univers DOSSIER_DU_SERVEUR  # puis en jeu : /nexus recharger, /nexus piece mon-univers:support
+```
+
+## Ajouter un bion dans le mod
 Une entrée dans `mod/src/main/resources/catalogue.json` (nom, taille en mm, recette, état), puis `python3 outils/ressources.py`
 fabrique recette, modèle et texture. Sa forme vient d'un vrai plan : une ligne dans `outils/mailles.py`. Un comportement se code dans `CadreBE`.
 

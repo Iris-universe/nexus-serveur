@@ -13,13 +13,13 @@ Trois idées, dans cet ordre :
 univers.json      id, nom, contrat: 1, licence, auteurs, version, requis / facultatif (capacités), inclus, acces, arrivees
 pieces/ID.json    une pièce : nom, etat, mm, etiquettes, apparence, effets
 mobs/ID.json      un mob : apparence, taille, vie, comportement, étiquettes
-data/…            un datapack ordinaire du jeu : dimensions, structures, recettes, butin
+data/…            un datapack ordinaire du jeu, toujours actif : recettes, dimensions, structures, butin
 ```
 - Le nom complet est `univers:piece` (`neant:eclat`). Jamais de nom court entre deux univers. `nexus` désigne le mod : un univers ne peut pas prendre cet id, ni `minecraft`.
 - Le monde sauvegardé, les clés et les adresses des serveurs ne sont **jamais** dans l'univers.
 - **Cloner** : `git clone`, on change l'id, on lance. **Inclure** : `inclus` donne le dépôt, le commit exact et les pièces voulues ;
   `outils/univers.py verrouiller` les copie dans `inclus/` avec leur empreinte. Une mise à jour est un changement de commit, relu comme un autre.
-  La pièce garde son nom d'origine : `nexus-iris:balise` reste elle-même partout. **Copier** : la pièce prend le nom de l'univers et note `origine` (univers, commit, licence).
+  La pièce garde son nom d'origine : `atelier:balise` reste elle-même partout. **Copier** : la pièce prend le nom de l'univers et note `origine` (univers, commit, licence).
 - JSON et pas TOML : c'est déjà le format des datapacks, et une seule façon d'écrire suffit.
 
 ## 2. Une pièce sans toucher au mod 🔨

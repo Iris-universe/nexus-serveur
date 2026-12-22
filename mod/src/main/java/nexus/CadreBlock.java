@@ -35,7 +35,7 @@ public class CadreBlock extends BaseEntityBlock {
     /** Un bion en main : les cages sont pleines, on vise leur côté. Sinon on vise à travers les barres. */
     @Override protected VoxelShape getShape(BlockState s, BlockGetter l, BlockPos p, CollisionContext c) { return l.getBlockEntity(p) instanceof CadreBE b ? b.forme(c instanceof EntityCollisionContext e && e.getEntity() instanceof Player j && enMain(j)) : Shapes.block(); }
     @Override protected VoxelShape getCollisionShape(BlockState s, BlockGetter l, BlockPos p, CollisionContext c) { return l.getBlockEntity(p) instanceof CadreBE b ? b.forme(true) : Shapes.empty(); }
-    public static boolean enMain(Player j) { return j.getMainHandItem().getItem() instanceof BionItem b && b.bion().surGrille(); }
+    public static boolean enMain(Player j) { return j.getMainHandItem().getItem() instanceof BionItem b && b.bion(j.getMainHandItem()) != null && b.bion(j.getMainHandItem()).surGrille(); }
     @Override protected VoxelShape getOcclusionShape(BlockState s, BlockGetter l, BlockPos p) { return Shapes.empty(); }
     @Override protected boolean propagatesSkylightDown(BlockState s, BlockGetter l, BlockPos p) { return true; }
     @Override public int getLightEmission(BlockState s, BlockGetter l, BlockPos p) { return s.getValue(LUMIERE); }
@@ -56,9 +56,9 @@ public class CadreBlock extends BaseEntityBlock {
         if (!(l.getBlockEntity(p) instanceof CadreBE b)) return InteractionResult.PASS;
         Posee v = b.vise(h.getLocation().subtract(Vec3.atLowerCornerOf(p)), false);
         if (v == null) return InteractionResult.PASS;
-        boolean bouton = !j.isShiftKeyDown() && (v.pose.id().equals("bion_interface") || v.pose.id().equals("bion_nfc")), prend = !bouton && j.getMainHandItem().isEmpty();
+        boolean bouton = !j.isShiftKeyDown() && v.pose.bion().bouton(), prend = !bouton && j.getMainHandItem().isEmpty();
         if (l.isClientSide) { if (prend) nexus.client.NexusClient.prendre(); return InteractionResult.SUCCESS; }
-        if (bouton) { if (v.pose.id().equals("bion_interface")) b.basculer(v); else b.impulsion(v, 40); l.playSound(null, p, SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.BLOCKS, 0.4f, 1.6f); }
+        if (bouton) { if (v.pose.bion().venue()) { Univers.faire("utiliser", v.pose.id(), (ServerLevel) l, h.getLocation(), j, b, v); return InteractionResult.CONSUME; } if (v.pose.id().equals("bion_interface")) b.basculer(v); else b.impulsion(v, 40); l.playSound(null, p, SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.BLOCKS, 0.4f, 1.6f); }
         else if (prend) { if (!j.mayBuild() || !l.mayInteract(j, p)) return InteractionResult.FAIL; int r = v.pose.rot(); ItemStack o = b.retirer(v); o.set(Registre.ROT.get(), v.pose.bion().plaque() ? 0 : r); j.setItemInHand(InteractionHand.MAIN_HAND, o); bruit(l, p); }
         else j.displayClientMessage(Component.literal(v.pose.bion().nom()).withColor(v.pose.bion().couleur()).append(Component.literal(" · " + v.pose.bion().etatEnClair()).withStyle(ChatFormatting.GRAY)), true);
         return InteractionResult.CONSUME;

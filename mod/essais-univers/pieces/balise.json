@@ -1,0 +1,3 @@
+{"nom": "Balise d'essai", "etat": "idee", "mm": [64, 96, 32], "lumiere": true, "etiquettes": ["lampe"],
+ "boites": [[0, 0, 0, 64, 32, 32, "#1e212c"], [16, 32, 8, 48, 96, 24, "#ffb050", 1]],
+ "effets": [{"quand": "utiliser", "fait": [{"action": "signal", "secondes": 1}, {"action": "effet", "id": "minecraft:speed", "secondes": 5}]}]}

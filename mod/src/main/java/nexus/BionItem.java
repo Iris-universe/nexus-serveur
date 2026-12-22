@@ -15,15 +15,19 @@ import net.minecraft.world.level.gameevent.GameEvent;
 
 /** Un bion en main : il se pose sur la grille, dans une cage, sur un tuyau ou en bloc selon ce qu'il est. */
 public class BionItem extends Item {
-    public final String id;
+    private final String id;
+    /** id null : l'objet générique des univers, son nom est dans la donnée. */
     public BionItem(String id, Properties p) { super(p); this.id = id; }
-    public Catalogue.Bion bion() { return Catalogue.BIONS.get(id); }
+    public String id(ItemStack s) { return id != null ? id : s.getOrDefault(Registre.ID_PIECE.get(), ""); }
+    /** null : une pièce qu'aucun univers connu ne décrit. */
+    public Catalogue.Bion bion(ItemStack s) { return Catalogue.bion(id(s)); }
 
     @Override public InteractionResult useOn(UseOnContext c) {
         Player j = c.getPlayer(); Level l = c.getLevel();
         if (j == null || !j.mayBuild()) return InteractionResult.FAIL;
         // sur la grille : le joueur envoie ce qu'il a vu (Reseau.Poser), le serveur n'a rien à deviner ici
-        if (bion().surGrille()) return l.isClientSide && c.getHand() == InteractionHand.MAIN_HAND ? nexus.client.NexusClient.poser() : InteractionResult.PASS;
+        var b = bion(c.getItemInHand()); if (b == null) return InteractionResult.FAIL;
+        if (b.surGrille()) return l.isClientSide && c.getHand() == InteractionHand.MAIN_HAND ? nexus.client.NexusClient.poser() : InteractionResult.PASS;
         BlockPos p = c.getClickedPos();
         if (!l.getBlockState(p).is(Registre.TUYAU.get())) return InteractionResult.FAIL;
         if (!l.isClientSide) { CubionTuyau e = new CubionTuyau(Registre.CUBION_TUYAU.get(), l); e.poserSur(p); l.addFreshEntity(e); }
@@ -34,7 +38,7 @@ public class BionItem extends Item {
     /** Côté serveur : tout est revérifié, puis posé d'un coup. */
     static boolean poser(ServerPlayer j, BlockPos pos, Pose p) {
         Level l = j.level(); ItemStack m = j.getMainHandItem();
-        if (!(m.getItem() instanceof BionItem b) || !b.id.equals(p.id()) || !j.mayBuild() || !j.canInteractWithBlock(pos, 1) || !Grille.possible(l, pos, p, j, m)) return false;
+        if (!(m.getItem() instanceof BionItem b) || !b.id(m).equals(p.id()) || !j.mayBuild() || !j.canInteractWithBlock(pos, 1) || !Grille.possible(l, pos, p, j, m)) return false;
         if (!(l.getBlockEntity(pos) instanceof CadreBE) && !l.setBlock(pos, Registre.CADRE.get().defaultBlockState(), 11)) return false;
         if (!(l.getBlockEntity(pos) instanceof CadreBE c) || !c.ajouter(p, Paquet.de(m))) return false;
         l.playSound(null, pos, SoundEvents.COPPER_PLACE, SoundSource.BLOCKS, 0.8f, 1.3f);
@@ -42,10 +46,17 @@ public class BionItem extends Item {
         m.consume(1, j);
         return true;
     }
-    @Override public Component getName(ItemStack s) { return Component.literal(bion().nom()); }
-    @Override public void appendHoverText(ItemStack s, TooltipContext c, List<Component> l, TooltipFlag f) { infos(bion(), l); int n = Paquet.contenu(Paquet.de(s)).size(); if (n > 0) l.add(Component.literal(n + (n > 1 ? " pièces dedans" : " pièce dedans")).withStyle(ChatFormatting.GRAY)); }
+    @Override public Component getName(ItemStack s) { var b = bion(s); return Component.literal(b != null ? b.nom() : id(s).isEmpty() ? "Pièce" : id(s)); }
+    /** En l'air avec une pièce d'univers : elle fait ce que l'univers d'ici a décidé. */
+    @Override public InteractionResultHolder<ItemStack> use(Level l, Player j, InteractionHand h) {
+        ItemStack s = j.getItemInHand(h); var b = bion(s);
+        if (b == null || !b.venue() || !b.bouton()) return InteractionResultHolder.pass(s);
+        if (l instanceof net.minecraft.server.level.ServerLevel m) { Univers.faire("utiliser", b.id(), m, j.getEyePosition().add(j.getLookAngle()), j, null, null); j.getCooldowns().addCooldown(this, 10); }
+        return InteractionResultHolder.sidedSuccess(s, l.isClientSide);
+    }
+    @Override public void appendHoverText(ItemStack s, TooltipContext c, List<Component> l, TooltipFlag f) { if (bion(s) == null) { l.add(Component.literal("Souvenir d'un univers inconnu ici").withStyle(ChatFormatting.GRAY)); return; } infos(bion(s), l); if (bion(s).venue()) l.add(Component.literal(id(s)).withStyle(ChatFormatting.DARK_GRAY)); int n = Paquet.contenu(Paquet.de(s)).size(); if (n > 0) l.add(Component.literal(n + (n > 1 ? " pièces dedans" : " pièce dedans")).withStyle(ChatFormatting.GRAY)); }
     static void infos(Catalogue.Bion b, List<Component> l) {
         l.add(Component.literal("● " + b.etatEnClair()).withColor(b.couleur()).append(Component.literal(" · " + b.mm() + " mm").withStyle(ChatFormatting.DARK_GRAY)));
-        l.add(Component.literal(b.effet()).withStyle(ChatFormatting.GRAY));
+        if (!b.effet().isEmpty()) l.add(Component.literal(b.effet()).withStyle(ChatFormatting.GRAY));
     }
 }

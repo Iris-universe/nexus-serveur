@@ -66,8 +66,37 @@ public final class Reseau {
         @Override public Type<Tourner> type() { return T; }
     }
 
+    /** Les pièces des univers, sans leur apparence : le jeu demande celles qu'il n'a pas. */
+    public record PieceVue(String id, String nom, String etat, String effet, List<Integer> taille, boolean bouton, String empreinte) {
+        static final StreamCodec<ByteBuf, PieceVue> C = StreamCodec.of((b, p) -> {
+            for (String s : new String[]{p.id, p.nom, p.etat, p.effet, p.empreinte}) ByteBufCodecs.stringUtf8(256).encode(b, s);
+            for (int i = 0; i < 3; i++) b.writeShort(p.taille.get(i)); b.writeBoolean(p.bouton);
+        }, b -> { var c = ByteBufCodecs.stringUtf8(256); String i = c.decode(b), n = c.decode(b), e = c.decode(b), f = c.decode(b), h = c.decode(b); return new PieceVue(i, n, e, f, List.of(mm(b), mm(b), mm(b)), b.readBoolean(), h); });
+        private static int mm(ByteBuf b) { return Math.clamp(b.readShort(), 1, 1024); }
+    }
+    public record Pieces(List<PieceVue> liste) implements CustomPacketPayload {
+        static final Type<Pieces> T = Reseau.type("pieces");
+        static final StreamCodec<ByteBuf, Pieces> C = PieceVue.C.apply(ByteBufCodecs.list(4096)).map(Pieces::new, Pieces::liste);
+        @Override public Type<Pieces> type() { return T; }
+    }
+    public record Demander(String empreinte) implements CustomPacketPayload {
+        static final Type<Demander> T = Reseau.type("demander");
+        static final StreamCodec<ByteBuf, Demander> C = StreamCodec.composite(COURT, Demander::empreinte, Demander::new);
+        @Override public Type<Demander> type() { return T; }
+    }
+    public record Apparence(String empreinte, byte[] boites) implements CustomPacketPayload {
+        static final Type<Apparence> T = Reseau.type("apparence");
+        static final StreamCodec<ByteBuf, Apparence> C = StreamCodec.composite(COURT, Apparence::empreinte, ByteBufCodecs.byteArray(Univers.APPARENCE_MAX), Apparence::boites, Apparence::new);
+        @Override public Type<Apparence> type() { return T; }
+    }
+
+    /** Le langage entre le jeu et le serveur. Il ne change que si un message change en cassant : une petite version du mod reste compatible. */
+    static final String LANGAGE = "2";
     static void enregistrer(RegisterPayloadHandlersEvent e) {
-        var r = e.registrar(Nexus.version());
+        var r = e.registrar(LANGAGE);
+        r.playToClient(Pieces.T, Pieces.C, (p, c) -> { if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) return; Catalogue.recevoir(p.liste); nexus.client.NexusClient.pieces(p); });
+        r.playToClient(Apparence.T, Apparence.C, (p, c) -> nexus.client.NexusClient.apparence(p));
+        r.playToServer(Demander.T, Demander.C, (p, c) -> { byte[] b = Univers.apparence(p.empreinte); if (b != null) PacketDistributor.sendToPlayer((ServerPlayer) c.player(), new Apparence(p.empreinte, b)); });
         r.playToClient(MagasinVu.T, MagasinVu.C, (p, c) -> nexus.client.Ecrans.magasin(p));
         r.playToClient(EtalVu.T, EtalVu.C, (p, c) -> nexus.client.Ecrans.etal(p));
         r.playToServer(Commander.T, Commander.C, (p, c) -> { ServerPlayer j = (ServerPlayer) c.player(); if (pres(j)) ouvrirMagasin(j, dire(Magasin.commander(j, p.panier, p.x, p.z), "Commande partie")); });
