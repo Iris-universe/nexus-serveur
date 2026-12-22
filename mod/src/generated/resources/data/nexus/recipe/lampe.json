@@ -1,0 +1,19 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "item": "minecraft:glass"
+  },
+  {
+   "item": "minecraft:glowstone_dust"
+  },
+  {
+   "item": "minecraft:copper_ingot"
+  }
+ ],
+ "result": {
+  "id": "nexus:lampe",
+  "count": 2
+ }
+}

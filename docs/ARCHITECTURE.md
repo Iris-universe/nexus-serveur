@@ -110,3 +110,11 @@ Il manque une action ou une capacité ? C'est une PR sur le mod commun, d'abord 
 - **Fusionner deux mondes comme git** : on partage la recette d'un monde, pas ses blocs. Deux sauvegardes modifiées ne se fusionnent pas proprement.
 - **Suivre la dernière version d'un univers inclus** : un inconnu changerait ton monde pendant la nuit. Toujours un commit exact.
 
+## L'électricité (`Courant`)
+
+- Un monde a **un graphe** : des machines (`Genre` : poteau, générateur, panneau, batterie, interrupteur, lampe, prise) et des câbles. Il vit dans la sauvegarde du monde, pas dans les blocs : un réseau marche aussi là où personne n'est.
+- **Aucun bloc ne tourne.** Un réseau se recalcule quand on le change, ou à l'instant, connu d'avance, où une réserve se vide ou se remplit. Entre deux, l'énergie est une droite : on la lit, on ne la compte pas.
+- Unités vraies : watts et joules. Un tick de combustible du jeu = 25 J, donc un charbon tient 80 s à 500 W, et bien plus si le réseau demande peu.
+- Ordre : le soleil, puis le combustible, enfin les batteries ; le surplus les recharge. Plus de demande que de possible : le disjoncteur saute et attend une main. Plus rien du tout : tout s'éteint, et repart seul quand la production revient.
+- Les blocs changent d'état au tick suivant, jamais pendant le calcul : une prise peut commander son propre interrupteur sans boucle.
+- Une machine de plus = une ligne dans `Genre`, une forme dans `outils/ressources.py`.

@@ -118,8 +118,31 @@ public final class Reseau {
         @Override public Type<Mains> type() { return T; }
     }
 
+    /** L'état d'un réseau électrique, vu depuis une de ses machines. etat : 0 = courant, 1 = disjoncté, 2 = rien ne produit. */
+    public record CourantVu(BlockPos pos, int genre, int produit, int demande, int capacite, int etat, int machines, int piles, int pilesMax, int charge, boolean coupe, int energie, int flux, long t, List<Courant.Point> histoire) implements CustomPacketPayload {
+        static final Type<CourantVu> T = Reseau.type("courant");
+        static final StreamCodec<RegistryFriendlyByteBuf, CourantVu> C = StreamCodec.of((b, v) -> {
+            b.writeBlockPos(v.pos); for (int i : new int[]{v.genre, v.produit, v.demande, v.capacite, v.etat, v.machines, v.piles, v.pilesMax, v.charge}) b.writeInt(i);
+            b.writeBoolean(v.coupe); b.writeInt(v.energie); b.writeInt(v.flux); b.writeLong(v.t); b.writeCollection(v.histoire, (x, p) -> { x.writeLong(p.t()); x.writeInt(p.produit()); x.writeInt(p.demande()); x.writeInt(p.capacite()); });
+        }, b -> new CourantVu(b.readBlockPos(), b.readInt(), b.readInt(), b.readInt(), b.readInt(), b.readInt(), b.readInt(), b.readInt(), b.readInt(), b.readInt(), b.readBoolean(), b.readInt(), b.readInt(), b.readLong(), b.readList(x -> new Courant.Point(x.readLong(), x.readInt(), x.readInt(), x.readInt()))));
+        @Override public Type<CourantVu> type() { return T; }
+    }
+    /** quoi : 0 = relire, 1 = réarmer le disjoncteur, 2 = allumer ou éteindre cette machine. */
+    public record CourantGeste(BlockPos pos, int quoi) implements CustomPacketPayload {
+        static final Type<CourantGeste> T = Reseau.type("courant_geste");
+        static final StreamCodec<ByteBuf, CourantGeste> C = StreamCodec.composite(BlockPos.STREAM_CODEC, CourantGeste::pos, ByteBufCodecs.VAR_INT, CourantGeste::quoi, CourantGeste::new);
+        @Override public Type<CourantGeste> type() { return T; }
+    }
+    static void ouvrirCourant(ServerPlayer j, BlockPos p) { Courant.de(j.serverLevel()).ciel(p); var v = Courant.de(j.serverLevel()).vue(j.serverLevel(), p); if (v != null) PacketDistributor.sendToPlayer(j, v); }
+    private static void courant(ServerPlayer j, CourantGeste g) {
+        if (!j.level().isLoaded(g.pos) || !j.canInteractWithBlock(g.pos, 2) || !(j.level().getBlockState(g.pos).getBlock() instanceof ElecBlock b)) return;
+        Courant c = Courant.de(j.serverLevel()); if (g.quoi == 1) c.rearmer(g.pos);
+        if (g.quoi == 2 && (b.genre == Courant.Genre.GENERATEUR || b.genre == Courant.Genre.INTERRUPTEUR) && c.noeud(g.pos) != null) c.basculer(g.pos, !c.noeud(g.pos).coupe);
+        ouvrirCourant(j, g.pos);
+    }
+
     /** Le langage entre le jeu et le serveur. Il ne change que si un message change en cassant : une petite version du mod reste compatible. */
-    static final String LANGAGE = "4";
+    static final String LANGAGE = "5";
     static void enregistrer(RegisterPayloadHandlersEvent e) {
         var r = e.registrar(LANGAGE);
         r.playToClient(Pieces.T, Pieces.C, (p, c) -> { if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) return; Catalogue.recevoir(p.liste); nexus.client.NexusClient.pieces(p); });
@@ -129,6 +152,8 @@ public final class Reseau {
         r.playToServer(Mains.T, Mains.C, (p, c) -> Atelier.geste((ServerPlayer) c.player(), p));
         r.playToServer(Ouvrir.T, Ouvrir.C, (p, c) -> TabletteItem.ouvrir((ServerPlayer) c.player(), p));
         r.playToServer(Demander.T, Demander.C, (p, c) -> { byte[] b = Univers.apparence(p.empreinte); if (b != null) PacketDistributor.sendToPlayer((ServerPlayer) c.player(), new Apparence(p.empreinte, b)); });
+        r.playToClient(CourantVu.T, CourantVu.C, (p, c) -> nexus.client.Electricite.vu(p));
+        r.playToServer(CourantGeste.T, CourantGeste.C, (p, c) -> courant((ServerPlayer) c.player(), p));
         r.playToClient(MagasinVu.T, MagasinVu.C, (p, c) -> nexus.client.Ecrans.magasin(p));
         r.playToClient(EtalVu.T, EtalVu.C, (p, c) -> nexus.client.Ecrans.etal(p));
         r.playToServer(Commander.T, Commander.C, (p, c) -> { ServerPlayer j = (ServerPlayer) c.player(); if (pres(j)) ouvrirMagasin(j, dire(Magasin.commander(j, p.panier, p.x, p.z), "Commande partie")); });

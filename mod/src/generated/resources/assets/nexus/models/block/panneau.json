@@ -1,0 +1,197 @@
+{
+ "parent": "block/block",
+ "render_type": "minecraft:cutout",
+ "textures": {
+  "coque": "nexus:block/coque_claire",
+  "noir": "nexus:block/coque",
+  "arete": "nexus:block/arete",
+  "orange": "nexus:block/galet",
+  "clair": "nexus:block/blindage",
+  "solaire": "nexus:block/solaire",
+  "pile": "nexus:block/pile",
+  "grille": "nexus:block/grille",
+  "temoin": "nexus:block/temoin",
+  "ampoule": "nexus:block/ampoule",
+  "particle": "nexus:block/coque_claire"
+ },
+ "elements": [
+  {
+   "from": [
+    5,
+    0,
+    5
+   ],
+   "to": [
+    11,
+    1,
+    11
+   ],
+   "faces": {
+    "south": {
+     "texture": "#noir"
+    },
+    "east": {
+     "texture": "#noir"
+    },
+    "west": {
+     "texture": "#noir"
+    },
+    "up": {
+     "texture": "#noir"
+    },
+    "down": {
+     "texture": "#noir"
+    },
+    "north": {
+     "texture": "#noir"
+    }
+   }
+  },
+  {
+   "from": [
+    7,
+    1,
+    7
+   ],
+   "to": [
+    9,
+    5,
+    9
+   ],
+   "faces": {
+    "south": {
+     "texture": "#arete"
+    },
+    "east": {
+     "texture": "#arete"
+    },
+    "west": {
+     "texture": "#arete"
+    },
+    "up": {
+     "texture": "#arete"
+    },
+    "down": {
+     "texture": "#arete"
+    },
+    "north": {
+     "texture": "#arete"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    4.6,
+    1
+   ],
+   "to": [
+    16,
+    5.3999999999999995,
+    15
+   ],
+   "faces": {
+    "south": {
+     "texture": "#coque"
+    },
+    "east": {
+     "texture": "#coque"
+    },
+    "west": {
+     "texture": "#coque"
+    },
+    "up": {
+     "texture": "#coque"
+    },
+    "down": {
+     "texture": "#coque"
+    },
+    "north": {
+     "texture": "#coque"
+    }
+   },
+   "rotation": {
+    "origin": [
+     8,
+     5,
+     8
+    ],
+    "axis": "x",
+    "angle": -22.5
+   }
+  },
+  {
+   "from": [
+    0.5,
+    5.4,
+    1.5
+   ],
+   "to": [
+    15.5,
+    5.6000000000000005,
+    14.5
+   ],
+   "faces": {
+    "south": {
+     "texture": "#solaire"
+    },
+    "east": {
+     "texture": "#solaire"
+    },
+    "west": {
+     "texture": "#solaire"
+    },
+    "up": {
+     "texture": "#solaire"
+    },
+    "down": {
+     "texture": "#solaire"
+    },
+    "north": {
+     "texture": "#solaire"
+    }
+   },
+   "rotation": {
+    "origin": [
+     8,
+     5,
+     8
+    ],
+    "axis": "x",
+    "angle": -22.5
+   }
+  },
+  {
+   "from": [
+    7,
+    6,
+    7
+   ],
+   "to": [
+    9,
+    7.2,
+    9
+   ],
+   "faces": {
+    "south": {
+     "texture": "#clair"
+    },
+    "east": {
+     "texture": "#clair"
+    },
+    "west": {
+     "texture": "#clair"
+    },
+    "up": {
+     "texture": "#clair"
+    },
+    "down": {
+     "texture": "#clair"
+    },
+    "north": {
+     "texture": "#clair"
+    }
+   }
+  }
+ ]
+}

@@ -254,4 +254,58 @@ public class Essais {
         String k = Univers.adopter("essai:balise", o); h.assertTrue(k.startsWith("essai:balise--") && Univers.base(k).equals("essai:balise") && k.equals(Univers.adopter("essai:balise", o)), "confondues : " + k);
         h.assertTrue(Univers.adopter("ailleurs:truc", o).equals("ailleurs:truc") && Univers.connue("ailleurs:truc") != null, "pas retenue"); h.succeed();
     }
+
+    // --- électricité -------------------------------------------------------------------------------------------------
+    private static BlockPos elec(GameTestHelper h, Courant.Genre g, int x, int z) { BlockPos p = new BlockPos(x, 1, z); h.setBlock(p, Registre.ELEC.get(g).get()); Courant.de(h.getLevel()).poser(h.absolutePos(p), g); return h.absolutePos(p); }
+    private static void relier(GameTestHelper h, BlockPos... l) { for (int i = 1; i < l.length; i++) { String non = Courant.de(h.getLevel()).relier(l[i - 1], l[i]); h.assertTrue(non == null, "câble refusé : " + non); } }
+    private static boolean lit(GameTestHelper h, BlockPos p) { return h.getLevel().getBlockState(p).getValue(ElecBlock.ALLUME); }
+    @GameTest(template = "vide") public static void une_lampe_s_allume_et_rien_ne_recalcule(GameTestHelper h) {
+        var l = h.getLevel(); Courant c = Courant.de(l); BlockPos g = elec(h, Courant.Genre.GENERATEUR, 0, 0), p = elec(h, Courant.Genre.POTEAU, 2, 2), a = elec(h, Courant.Genre.LAMPE, 4, 0), s = elec(h, Courant.Genre.PRISE, 4, 4);
+        relier(h, g, p, a); relier(h, p, s); int[] n = {0};
+        h.runAfterDelay(3, () -> { h.assertFalse(lit(h, a), "allumée sans combustible"); h.assertTrue(c.remplir(l, g, 40_000) == 40_000, "combustible"); });
+        h.runAfterDelay(6, () -> { h.assertTrue(lit(h, a) && lit(h, s) && lit(h, g), "pas de courant"); h.assertTrue(l.getSignal(s, Direction.UP) == 15, "la prise ne commande rien"); n[0] = c.noeud(g).circuit.calculs; });
+        h.runAfterDelay(46, () -> {
+            h.assertTrue(c.noeud(g).circuit.calculs == n[0], "recalculé sans raison"); var v = c.vue(l, a); h.assertTrue(v.produit() == 60 && v.demande() == 60 && v.capacite() == 500 && v.machines() == 2, "chiffres : " + v);
+            double e = Courant.maintenant(c.noeud(g), l.getGameTime()); h.assertTrue(e < 40_000 - 60 * 1.9 && e > 40_000 - 60 * 2.6, "brûlé : " + (40_000 - e)); h.destroyBlock(new BlockPos(2, 1, 2));
+        });
+        h.runAfterDelay(49, () -> { h.assertFalse(lit(h, a), "sans poteau"); h.assertTrue(c.noeud(a).cables.isEmpty(), "câble fantôme"); h.assertItemEntityCountIs(Registre.CABLE.get(), new BlockPos(2, 1, 2), 4, 3); h.succeed(); });
+    }
+    @GameTest(template = "vide") public static void trop_de_demande_le_disjoncteur_saute(GameTestHelper h) {
+        var l = h.getLevel(); Courant c = Courant.de(l); BlockPos g = elec(h, Courant.Genre.GENERATEUR, 0, 0), i = elec(h, Courant.Genre.INTERRUPTEUR, 1, 0), p = elec(h, Courant.Genre.POTEAU, 2, 0), q = elec(h, Courant.Genre.POTEAU, 2, 2); c.remplir(l, g, 400_000);
+        relier(h, g, p, i, q); BlockPos lampe = elec(h, Courant.Genre.LAMPE, 0, 2); relier(h, p, lampe); BlockPos[] s = new BlockPos[10];
+        BlockPos r = elec(h, Courant.Genre.POTEAU, 2, 4); relier(h, q, r); for (int k = 0; k < 8; k++) { s[k] = elec(h, Courant.Genre.PRISE, k < 4 ? 3 : 4, k % 4); relier(h, k < 4 ? q : r, s[k]); }
+        h.runAfterDelay(3, () -> { h.assertTrue(lit(h, s[0]) && lit(h, lampe), "410 W sur 500 doivent passer"); BlockPos x = elec(h, Courant.Genre.PRISE, 0, 4), y = elec(h, Courant.Genre.PRISE, 1, 4); relier(h, r, x, y); });
+        h.runAfterDelay(6, () -> { var v = c.vue(l, g); h.assertTrue(v.etat() == 1 && v.demande() == 510 && !lit(h, lampe) && !lit(h, s[0]), "pas sauté : " + v); c.rearmer(g); });
+        h.runAfterDelay(9, () -> { h.assertTrue(c.vue(l, g).etat() == 1, "réarmé malgré la surcharge"); c.basculer(i, true); });
+        h.runAfterDelay(12, () -> { h.assertFalse(lit(h, lampe), "se réarme tout seul"); c.rearmer(lampe); });
+        h.runAfterDelay(15, () -> { h.assertTrue(lit(h, lampe) && !lit(h, s[0]) && c.vue(l, g).demande() == 10, "l'interrupteur ne sépare pas"); h.succeed(); });
+    }
+    @GameTest(template = "vide") public static void la_batterie_prend_le_relais_puis_s_epuise(GameTestHelper h) {
+        var l = h.getLevel(); Courant c = Courant.de(l); BlockPos g = elec(h, Courant.Genre.GENERATEUR, 0, 0), b = elec(h, Courant.Genre.BATTERIE, 2, 0), a = elec(h, Courant.Genre.LAMPE, 4, 0); relier(h, g, b, a);
+        c.remplir(l, g, 210); // une seconde à 210 W : 200 dans la batterie, 10 dans la lampe
+        h.runAfterDelay(10, () -> h.assertTrue(c.vue(l, b).charge() == 200, "ne charge pas : " + c.vue(l, b)));
+        h.runAfterDelay(30, () -> { var v = c.vue(l, b); h.assertTrue(lit(h, a) && v.charge() == -10 && v.piles() > 150 && v.piles() <= 200, "relais : " + v); var n = c.noeud(b); c.aJour(l); c.basculer(g, true);
+            n.energie = 6; n.circuit.t0 = l.getGameTime(); });
+        h.runAfterDelay(55, () -> { h.assertFalse(lit(h, a), "la batterie vide éclaire encore"); h.assertTrue(c.vue(l, a).etat() == 2, "pas de saut quand il n'y a plus rien"); h.succeed(); });
+    }
+    @GameTest(template = "vide") public static void le_courant_se_sauvegarde(GameTestHelper h) {
+        var l = h.getLevel(); Courant c = Courant.de(l); BlockPos g = elec(h, Courant.Genre.GENERATEUR, 0, 0), b = elec(h, Courant.Genre.BATTERIE, 2, 0), i = elec(h, Courant.Genre.INTERRUPTEUR, 4, 0); relier(h, g, b, i); c.remplir(l, g, 90_000); c.basculer(i, true); c.aJour(l);
+        h.runAfterDelay(20, () -> {
+            Courant d = Courant.lire(c.save(new net.minecraft.nbt.CompoundTag(), l.registryAccess()), l.registryAccess()); d.aJour(l); long t = l.getGameTime();
+            for (BlockPos p : List.of(g, b)) h.assertTrue(d.noeud(p) != null && d.noeud(p).cables.equals(c.noeud(p).cables) && Math.abs(Courant.maintenant(d.noeud(p), t) - Courant.maintenant(c.noeud(p), t)) < .5, "perdu : " + p);
+            h.assertTrue(d.noeud(i).coupe && d.noeud(g).circuit == d.noeud(b).circuit && d.noeud(i).circuit != d.noeud(b).circuit && d.noeud(b).energie > 100, "réseau différent"); h.succeed();
+        });
+    }
+    @GameTest(template = "vide") public static void les_cables_ont_des_regles(GameTestHelper h) {
+        var l = h.getLevel(); Courant c = Courant.de(l); BlockPos a = elec(h, Courant.Genre.LAMPE, 0, 0), b = elec(h, Courant.Genre.LAMPE, 1, 0), d = elec(h, Courant.Genre.LAMPE, 2, 0), e = elec(h, Courant.Genre.LAMPE, 3, 0); relier(h, a, b, d);
+        h.assertTrue(c.relier(a, b) != null && c.relier(b, e) != null && c.relier(a, a) != null && c.relier(a, a.above(9)) != null, "câble accepté à tort"); BlockPos loin = a.offset(0, 40, 0); c.poser(loin, Courant.Genre.POTEAU); h.assertTrue(c.relier(a, loin) != null, "trop long accepté"); c.enlever(loin);
+        ServerPlayer j = joueur(h); j.setGameMode(GameType.SURVIVAL); ItemStack s = new ItemStack(Registre.CABLE.get(), 2); j.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, s);
+        CableItem.tirer(l, j, s, d); CableItem.tirer(l, j, s, e); h.assertTrue(c.noeud(e).cables.contains(d) && s.getCount() == 1 && !s.has(Registre.DEBUT.get()), "pas tiré");
+        CableItem.tirer(l, j, s, e); CableItem.tirer(l, j, s, d); h.assertTrue(c.noeud(e).cables.isEmpty() && j.getInventory().countItem(Registre.CABLE.get()) == 2, "pas repris"); partir(j); h.succeed();
+    }
+    @GameTest(template = "vide") public static void l_interrupteur_suit_la_redstone(GameTestHelper h) {
+        var l = h.getLevel(); Courant c = Courant.de(l); BlockPos i = elec(h, Courant.Genre.INTERRUPTEUR, 2, 2); BlockPos r = new BlockPos(2, 1, 3);
+        h.runAfterDelay(2, () -> h.setBlock(r, Blocks.REDSTONE_BLOCK)); h.runAfterDelay(4, () -> { h.assertFalse(c.noeud(i).coupe, "signal = fermé"); h.setBlock(r, Blocks.AIR); });
+        h.runAfterDelay(6, () -> h.assertTrue(c.noeud(i).coupe && !lit(h, i), "sans signal = ouvert")); h.runAfterDelay(7, () -> { ElecBlock.basculer(l, i, false); }); h.runAfterDelay(10, () -> { h.assertTrue(lit(h, i), "la main décide aussi"); h.succeed(); });
+    }
 }

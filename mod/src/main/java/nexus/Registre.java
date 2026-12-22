@@ -3,6 +3,7 @@ package nexus;
 import com.mojang.serialization.Codec;
 import java.util.*;
 import java.util.function.Supplier;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.*;
 import net.minecraft.network.chat.Component;
@@ -42,6 +43,13 @@ public final class Registre {
     public static final DeferredBlock<MagasinBlock> MAGASIN = BLOCS.register("magasin", () -> new MagasinBlock(metal().strength(1.5f, 6).lightLevel(s -> 7)));
     public static final DeferredBlock<TuyauBlock> TUYAU = BLOCS.register("tuyau", () -> new TuyauBlock(metal().noOcclusion()));
 
+    /** Les machines électriques, une par genre. */
+    public static final Map<Courant.Genre, DeferredBlock<ElecBlock>> ELEC = new EnumMap<>(Courant.Genre.class); static final List<DeferredItem<BlockItem>> O_ELEC = new ArrayList<>();
+    static { for (var g : Courant.Genre.values()) { var b = BLOCS.register(g == Courant.Genre.BATTERIE ? "bloc_batterie" : g.name().toLowerCase(Locale.ROOT), () -> new ElecBlock(g, metal().noOcclusion().pushReaction(PushReaction.BLOCK).isRedstoneConductor((s, l, p) -> false).lightLevel(s -> !s.getValue(ElecBlock.ALLUME) ? 0 : g == Courant.Genre.LAMPE ? 15 : g == Courant.Genre.GENERATEUR ? 6 : 0))); ELEC.put(g, b); O_ELEC.add(OBJETS.registerSimpleBlockItem(b)); } }
+    public static final DeferredItem<CableItem> CABLE = OBJETS.register("cable", () -> new CableItem(new Item.Properties()));
+    public static final Supplier<DataComponentType<GlobalPos>> DEBUT = COMPOSANTS.registerComponentType("debut", b -> b.persistent(GlobalPos.CODEC).networkSynchronized(GlobalPos.STREAM_CODEC));
+    public static final Supplier<BlockEntityType<ElecBE>> ELEC_BE = BES.register("elec", () -> BlockEntityType.Builder.of(ElecBE::new, ELEC.values().stream().map(DeferredBlock::get).toArray(Block[]::new)).build(null));
+
     public static final Supplier<BlockEntityType<CadreBE>> CADRE_BE = BES.register("cadre", () -> BlockEntityType.Builder.of(CadreBE::new, CADRE.get()).build(null));
     public static final Supplier<BlockEntityType<ColisBE>> COLIS_BE = BES.register("colis", () -> BlockEntityType.Builder.of(ColisBE::new, COLIS.get()).build(null));
     public static final Supplier<BlockEntityType<EtalBE>> ETAL_BE = BES.register("etal", () -> BlockEntityType.Builder.of(EtalBE::new, ETAL.get()).build(null));
@@ -67,7 +75,7 @@ public final class Registre {
     public static final DeferredItem<TabletteItem> O_PORTE = OBJETS.register("porte", () -> new TabletteItem(Acces.SIMPLE, new Item.Properties())), TABLETTE = OBJETS.register("tablette", () -> new TabletteItem(Acces.TABLETTE, new Item.Properties().stacksTo(1).fireResistant()));
     static final Supplier<CreativeModeTab> ONGLET = ONGLETS.register("nexus", () -> CreativeModeTab.builder().title(Component.literal("Nexus"))
         .icon(() -> new ItemStack(BIONS.get("bion_interface").get()))
-        .displayItems((p, o) -> { o.accept(O_MAGASIN); o.accept(O_ETAL); BIONS.values().forEach(o::accept); for (String id : Catalogue.venues().keySet()) o.accept(CadreBE.objet(id)); o.accept(O_TUYAU); o.accept(CLE); o.accept(O_PORTE); o.accept(TABLETTE); PIECES.values().forEach(o::accept); }).build());
+        .displayItems((p, o) -> { o.accept(O_MAGASIN); o.accept(O_ETAL); BIONS.values().forEach(o::accept); for (String id : Catalogue.venues().keySet()) o.accept(CadreBE.objet(id)); o.accept(O_TUYAU); o.accept(CLE); O_ELEC.forEach(o::accept); o.accept(CABLE); o.accept(O_PORTE); o.accept(TABLETTE); PIECES.values().forEach(o::accept); }).build());
 
     static void brancher(IEventBus bus) { for (var r : List.of(BLOCS, OBJETS, BES, ENTITES, ONGLETS, COMPOSANTS)) r.register(bus); bus.addListener((net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent e) -> e.put(CORPS.get(), Corps.attributs().build())); }
     public static ResourceLocation id(String s) { return ResourceLocation.fromNamespaceAndPath("nexus", s); }

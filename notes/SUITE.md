@@ -1,11 +1,8 @@
-0.10.0 · L'électricité : produire, câbler, alimenter
-- ⚡ Un **générateur** (charbon, bois, lave…), des **panneaux solaires** et des **batteries**
-- Des **poteaux** et des **câbles** à tirer à la main, jusqu'à 32 blocs
-- Chaque réseau montre ce qu'il produit, ce qu'on lui demande et ce qu'il peut donner, avec sa courbe
-- Trop de demande ? Le **disjoncteur** saute, et on le réarme
-- Un **interrupteur**, une **lampe**, et une **prise** qui commande la redstone
+0.11.0 · Ton univers, chez toi
+- 🏠 Ouvre ton monde au multivers depuis ton jeu : il tourne **sur ta machine**, les autres y entrent par une porte
+- 🔗 De machine à machine : pas de serveur au milieu, pas de code, rien à ouvrir sur ta box
+- 🗝️ Chaque univers a sa propre **clé** : personne ne peut se faire passer pour lui, et tu choisis qui tu accueilles
 **Ensuite, dans l'ordre**
-- 🏠 Ton propre univers, qui tourne **chez toi** : relié aux autres de machine à machine, sans serveur au milieu, sans code, rien à ouvrir sur ta box
 - 🪪 Chaque objet qui voyage porte la **signature** de son univers d'origine
 - 📱 Le téléphone, avec l'app ploxi0n
 - 🖨️ L'imprimante 3D, puis le poste à braser, puis les PCB

@@ -1,0 +1,248 @@
+{
+ "parent": "block/block",
+ "render_type": "minecraft:cutout",
+ "textures": {
+  "coque": "nexus:block/coque_claire",
+  "noir": "nexus:block/coque",
+  "arete": "nexus:block/arete",
+  "orange": "nexus:block/galet",
+  "clair": "nexus:block/blindage",
+  "solaire": "nexus:block/solaire",
+  "pile": "nexus:block/pile",
+  "grille": "nexus:block/grille_on",
+  "temoin": "nexus:block/temoin_on",
+  "ampoule": "nexus:block/ampoule_on",
+  "particle": "nexus:block/coque_claire"
+ },
+ "elements": [
+  {
+   "from": [
+    4,
+    0,
+    4
+   ],
+   "to": [
+    12,
+    1,
+    12
+   ],
+   "faces": {
+    "south": {
+     "texture": "#noir"
+    },
+    "east": {
+     "texture": "#noir"
+    },
+    "west": {
+     "texture": "#noir"
+    },
+    "up": {
+     "texture": "#noir"
+    },
+    "down": {
+     "texture": "#noir"
+    },
+    "north": {
+     "texture": "#noir"
+    }
+   }
+  },
+  {
+   "from": [
+    4.5,
+    1,
+    5
+   ],
+   "to": [
+    11.5,
+    13,
+    11
+   ],
+   "faces": {
+    "south": {
+     "texture": "#coque"
+    },
+    "east": {
+     "texture": "#coque"
+    },
+    "west": {
+     "texture": "#coque"
+    },
+    "up": {
+     "texture": "#coque"
+    },
+    "down": {
+     "texture": "#coque"
+    },
+    "north": {
+     "texture": "#coque"
+    }
+   }
+  },
+  {
+   "from": [
+    6.5,
+    4,
+    4.7
+   ],
+   "to": [
+    9.5,
+    10,
+    5.1000000000000005
+   ],
+   "faces": {
+    "south": {
+     "texture": "#noir"
+    },
+    "east": {
+     "texture": "#noir"
+    },
+    "west": {
+     "texture": "#noir"
+    },
+    "up": {
+     "texture": "#noir"
+    },
+    "down": {
+     "texture": "#noir"
+    },
+    "north": {
+     "texture": "#noir"
+    }
+   }
+  },
+  {
+   "from": [
+    7,
+    7.2,
+    3.6
+   ],
+   "to": [
+    9,
+    9.6,
+    5.0
+   ],
+   "faces": {
+    "south": {
+     "texture": "#orange"
+    },
+    "east": {
+     "texture": "#orange"
+    },
+    "west": {
+     "texture": "#orange"
+    },
+    "up": {
+     "texture": "#orange"
+    },
+    "down": {
+     "texture": "#orange"
+    },
+    "north": {
+     "texture": "#orange"
+    }
+   }
+  },
+  {
+   "from": [
+    7.5,
+    11,
+    4.8
+   ],
+   "to": [
+    8.5,
+    12,
+    5.1
+   ],
+   "faces": {
+    "south": {
+     "texture": "#temoin"
+    },
+    "east": {
+     "texture": "#temoin"
+    },
+    "west": {
+     "texture": "#temoin"
+    },
+    "up": {
+     "texture": "#temoin"
+    },
+    "down": {
+     "texture": "#temoin"
+    },
+    "north": {
+     "texture": "#temoin"
+    }
+   },
+   "shade": false,
+   "neoforge_data": {
+    "block_light": 15,
+    "sky_light": 15
+   }
+  },
+  {
+   "from": [
+    7,
+    13,
+    7
+   ],
+   "to": [
+    9,
+    14,
+    9
+   ],
+   "faces": {
+    "south": {
+     "texture": "#clair"
+    },
+    "east": {
+     "texture": "#clair"
+    },
+    "west": {
+     "texture": "#clair"
+    },
+    "up": {
+     "texture": "#clair"
+    },
+    "down": {
+     "texture": "#clair"
+    },
+    "north": {
+     "texture": "#clair"
+    }
+   }
+  },
+  {
+   "from": [
+    7.5,
+    14,
+    7.5
+   ],
+   "to": [
+    8.5,
+    14.6,
+    8.5
+   ],
+   "faces": {
+    "south": {
+     "texture": "#orange"
+    },
+    "east": {
+     "texture": "#orange"
+    },
+    "west": {
+     "texture": "#orange"
+    },
+    "up": {
+     "texture": "#orange"
+    },
+    "down": {
+     "texture": "#orange"
+    },
+    "north": {
+     "texture": "#orange"
+    }
+   }
+  }
+ ]
+}
