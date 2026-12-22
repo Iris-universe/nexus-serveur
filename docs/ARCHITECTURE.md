@@ -25,6 +25,9 @@ data/…            un datapack ordinaire du jeu, toujours actif : recettes, dim
 ## 2. Une pièce sans toucher au mod ✅
 - Le mod n'enregistre qu'**un** objet générique, `nexus:piece`, et **un** corps générique, `nexus:corps`. L'identité est une donnée.
   Raison : NeoForge refuse un joueur à qui manque un objet enregistré ; un objet par pièce forcerait tout le monde à changer de mod à chaque idée.
+- **Voir à travers une porte** : `Fenetre` pose deux portails ovales d'Immersive Portals (Apache-2.0, facultatif) dans l'anneau, seulement près d'un joueur.
+  Ils montrent sans laisser passer : le passage reste à `Porte` et à ses règles d'accès. Un joueur passe par `PortalAPI.teleportEntity`, sans écran de chargement.
+  Sans ce mod, ou vers une autre machine : le tourbillon et le chemin normal.
 - **Se monter** (`montage@1`) : une pièce déclare ses `prises` (par où elle s'accroche) et ses `accroches` (ce qui s'accroche à elle), en mm.
   Une prise va sur une accroche du même `type`, face contre face, au mm près. Le mod ne connaît aucune pièce : c'est la liste qui décide.
   `"prises": [{"type": "vis-128", "ou": [56, 23, 56], "vers": "haut"}]` (`vers` : nord, sud, est, ouest, haut, bas). 32 de chaque au plus.

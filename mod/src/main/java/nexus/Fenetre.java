@@ -1,0 +1,56 @@
+package nexus;
+
+import java.util.*;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.*;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.fml.ModList;
+
+/**
+ * Voir le monde à travers une porte, quand Immersive Portals est là (facultatif) : deux de ses portails ovales, un par face, dans l'anneau.
+ * Ils montrent, c'est tout : passer reste l'affaire de Porte, avec ses règles d'accès. Fabriqués par leurs données, sans dépendre de son code.
+ */
+final class Fenetre {
+    static final boolean POSSIBLE = ModList.get().isLoaded("immersive_portals_core");
+    /** Dessiner un deuxième monde coûte : seulement quand quelqu'un est près. */
+    static final int PRES = 24, LOIN = 32;
+    static final float MOITIE_L = .775f, MOITIE_H = 1.172f, MILIEU = 1.3f;
+    private static final Set<UUID> NOTRES = new HashSet<>();
+
+    static List<Entity> ouvrir(ServerLevel l, Porte p, ServerLevel vers, Vec3 arrivee) {
+        var type = BuiltInRegistries.ENTITY_TYPE.getOptional(net.minecraft.resources.ResourceLocation.parse("immersive_portals:portal")).orElse(null); if (type == null) return List.of();
+        List<Entity> r = new ArrayList<>(); double a = Math.toRadians(p.getYRot());
+        for (int s = -1; s <= 1; s += 2) {
+            Entity e = type.create(l); if (e == null) break; CompoundTag t = new CompoundTag(); ListTag pos = new ListTag(); for (double v : new double[]{p.getX(), p.getY() + MILIEU, p.getZ()}) pos.add(DoubleTag.valueOf(v)); t.put("Pos", pos);
+            t.putDouble("width", 2 * MOITIE_L); t.putDouble("height", 2 * MOITIE_H); vecteur(t, "axisW", new Vec3(s * Math.cos(a), 0, s * Math.sin(a))); vecteur(t, "axisH", new Vec3(0, 1, 0)); vecteur(t, "destination", arrivee.add(0, MILIEU, 0)); t.putString("dimensionTo", Acces.nom(vers));
+            for (String k : List.of("teleportable", "interactable", "hasCrossPortalCollision", "fuseView")) t.putBoolean(k, false); for (String k : List.of("doRenderPlayer", "isVisible")) t.putBoolean(k, true);
+            t.putDouble("scale", 1); t.putDouble("rotationA", 1); t.putString("portalTag", "nexus"); t.put("portalShape", ovale());
+            e.load(t); NOTRES.add(e.getUUID()); if (l.addFreshEntity(e)) r.add(e); else NOTRES.remove(e.getUUID());
+        }
+        return r;
+    }
+    private static final java.lang.invoke.MethodHandle PASSER = passage();
+    private static java.lang.invoke.MethodHandle passage() {
+        if (POSSIBLE) try { return java.lang.invoke.MethodHandles.publicLookup().findStatic(Class.forName("qouteall.imm_ptl.core.api.PortalAPI"), "teleportEntity", java.lang.invoke.MethodType.methodType(Entity.class, Entity.class, ServerLevel.class, Vec3.class)); }
+        catch (ReflectiveOperationException e) { com.mojang.logging.LogUtils.getLogger().warn("Immersive Portals a changé : passage avec écran de chargement", e); }
+        return null;
+    }
+    /** Le joueur voit déjà l'autre côté : il y passe sans écran de chargement. null : le chemin normal. */
+    static Entity passer(Entity e, ServerLevel vers, Vec3 v) {
+        if (PASSER == null || !(e instanceof net.minecraft.server.level.ServerPlayer) || e.isPassenger() || e.isVehicle()) return null;
+        try { return Acces.controle(e, () -> { try { return (Entity) PASSER.invokeExact(e, vers, v); } catch (Throwable t) { throw new IllegalStateException(t); } }); }
+        catch (IllegalStateException t) { com.mojang.logging.LogUtils.getLogger().warn("Passage direct raté", t); return null; }
+    }
+    static void fermer(List<Entity> l) { for (Entity e : l) { NOTRES.remove(e.getUUID()); e.discard(); } }
+    static boolean notre(Entity e) { return NOTRES.contains(e.getUUID()); }
+    /** Un éventail de 28 triangles, de -1 à 1. */
+    private static CompoundTag ovale() {
+        ListTag p = new ListTag(), t = new ListTag(); int n = 28; p.add(DoubleTag.valueOf(0)); p.add(DoubleTag.valueOf(0));
+        for (int i = 0; i < n; i++) { p.add(DoubleTag.valueOf(Math.cos(i * 2 * Math.PI / n))); p.add(DoubleTag.valueOf(Math.sin(i * 2 * Math.PI / n))); for (int k : new int[]{0, 1 + i, 1 + (i + 1) % n}) t.add(IntTag.valueOf(k)); }
+        CompoundTag m = new CompoundTag(), o = new CompoundTag(); m.put("pointCoords", p); m.put("triangles", t); o.putString("type", "specialFlat"); o.put("shape", m); return o;
+    }
+    private static void vecteur(CompoundTag t, String k, Vec3 v) { t.putDouble(k + "X", v.x); t.putDouble(k + "Y", v.y); t.putDouble(k + "Z", v.z); }
+    private Fenetre() {}
+}

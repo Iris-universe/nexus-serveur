@@ -41,7 +41,8 @@ public final class Acces {
     public static boolean entre(String de, String vers, String sorte) { return de.equals(vers) || sortir(de, sorte) && entrer(vers, sorte); }
     static String nom(Level l) { return l.dimension().location().toString(); }
     /** Fait passer quelque chose, contrôle déjà fait. */
-    static Entity passer(Entity e, DimensionTransition t) { var l = new ArrayList<Entity>(); e.getSelfAndPassengers().forEach(l::add); PASSE.addAll(l); try { return e.changeDimension(t); } finally { l.forEach(PASSE::remove); } }
+    static Entity passer(Entity e, DimensionTransition t) { return controle(e, () -> e.changeDimension(t)); }
+    static Entity controle(Entity e, java.util.function.Supplier<Entity> f) { var l = new ArrayList<Entity>(); e.getSelfAndPassengers().forEach(l::add); PASSE.addAll(l); try { return f.get(); } finally { l.forEach(PASSE::remove); } }
 
     static void brancher(IEventBus jeu) {
         jeu.addListener((EntityTravelToDimensionEvent e) -> {
@@ -65,8 +66,10 @@ public final class Acces {
         });
         // Immersive Portals déplace sans prévenir : ses portails ne peuvent ni naître dans une dimension fermée, ni y mener
         jeu.addListener((EntityJoinLevelEvent e) -> {
-            if (e.getLevel().isClientSide || regles.isEmpty() || !net.minecraft.world.entity.EntityType.getKey(e.getEntity().getType()).getNamespace().startsWith("imm")) return;
+            if (e.getLevel().isClientSide || Fenetre.notre(e.getEntity()) || !net.minecraft.world.entity.EntityType.getKey(e.getEntity().getType()).getNamespace().startsWith("imm")) return;
             var t = new net.minecraft.nbt.CompoundTag(); e.getEntity().saveWithoutId(t); String vers = t.getString("dimensionTo");
+            // une fenêtre de porte restée dans une sauvegarde : la porte refera la sienne
+            if (t.getString("portalTag").equals("nexus")) { e.setCanceled(true); return; }
             if (!vers.isEmpty() && !(entre(nom(e.getLevel()), vers, SIMPLE))) e.setCanceled(true);
         });
     }

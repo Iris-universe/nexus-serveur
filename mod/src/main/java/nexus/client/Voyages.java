@@ -58,7 +58,7 @@ public final class Voyages {
             int[] c = tab ? new int[]{0x2B1A5E, 0x8F6BFF, 0xE9DFFF} : new int[]{0x062B3A, 0x28B5C8, 0xD8FBFF};
             ps.pushPose(); ps.translate(0, 1.3, 0); ps.mulPose(Axis.YP.rotationDegrees(-e.getYRot())); ps.scale(.82f * k, 1.24f * k, 1);
             var m = ps.last(); VertexConsumer v = b.getBuffer(RenderType.debugQuads()); int S = 40, A = 9;
-            for (int a = 0; a < A; a++) for (int s = 0; s < S; s++) {
+            if (!e.voit()) for (int a = 0; a < A; a++) for (int s = 0; s < S; s++) {
                 float r0 = a / (float) A, r1 = (a + 1f) / A;
                 point(v, m, r0, s, S, t, c); point(v, m, r1, s, S, t, c); point(v, m, r1, s + 1, S, t, c); point(v, m, r0, s + 1, S, t, c);
             }

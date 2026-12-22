@@ -21,7 +21,8 @@ import net.minecraft.world.phys.*;
 /** Une porte vers une adresse. « simple » : elle reste. « tablette » : elle se referme, et ouvre son double à l'arrivée. */
 public class Porte extends Entity {
     private static final EntityDataAccessor<String> SORTE = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.STRING), NOM = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.STRING);
-    private static final EntityDataAccessor<Boolean> OUVERTE = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> OUVERTE = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.BOOLEAN), VOIT = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.BOOLEAN);
+    private List<Entity> fenetres = List.of();
     /** Durée d'une porte de tablette : 60 s. */
     static final int DUREE = 1200;
     private Adresse vers; private int reste = -1;
@@ -29,10 +30,12 @@ public class Porte extends Entity {
     public float taille, tailleAvant;
 
     public Porte(EntityType<? extends Porte> t, Level l) { super(t, l); noPhysics = true; setNoGravity(true); }
-    @Override protected void defineSynchedData(SynchedEntityData.Builder b) { b.define(SORTE, Acces.SIMPLE); b.define(NOM, ""); b.define(OUVERTE, true); }
+    @Override protected void defineSynchedData(SynchedEntityData.Builder b) { b.define(SORTE, Acces.SIMPLE); b.define(NOM, ""); b.define(OUVERTE, true); b.define(VOIT, false); }
     public String sorte() { return entityData.get(SORTE); }
     public String destination() { return entityData.get(NOM); }
     public boolean ouverte() { return entityData.get(OUVERTE); }
+    /** On voit l'autre monde dans l'anneau (Fenetre). */
+    public boolean voit() { return entityData.get(VOIT); }
     public Adresse vers() { return vers; }
 
     /** null si l'accès est refusé : une porte simple dans le Néant ne s'allume pas. */
@@ -67,18 +70,25 @@ public class Porte extends Entity {
         ServerLevel l = (ServerLevel) level();
         if (vers == null || reste >= 0 && --reste < 0) { fermer(); return; }
         if (tickCount % 40 == 1) { boolean o = refus(l, sorte(), vers) == null; if (o != ouverte()) entityData.set(OUVERTE, o); }
+        if (Fenetre.POSSIBLE && tickCount % 10 == 5) regarder(l);
         if (!ouverte()) return;
         for (Entity e : l.getEntities(this, getBoundingBox(), x -> !(x instanceof Porte) && !x.isPassenger() && x.isAlive())) {
             if (e.isOnPortalCooldown()) { e.setPortalCooldown(); continue; }     // il vient d'arriver : il doit d'abord s'écarter
             if (e instanceof ItemEntity || e instanceof Mob || e instanceof Player || e.getControllingPassenger() instanceof Player) passer(l, e);
         }
     }
+    private void regarder(ServerLevel l) {
+        boolean la = !fenetres.isEmpty() && fenetres.stream().noneMatch(Entity::isRemoved), pres = ouverte() && vers.ici() && l.hasNearbyAlivePlayer(getX(), getY(), getZ(), la ? Fenetre.LOIN : Fenetre.PRES);
+        if (pres && !la) { Fenetre.fermer(fenetres); ServerLevel w = l.getServer().getLevel(vers.cle()); fenetres = w == null ? List.of() : Fenetre.ouvrir(l, this, w, arrivee(w, vers)); entityData.set(VOIT, !fenetres.isEmpty()); }
+        else if (!pres && !fenetres.isEmpty()) { Fenetre.fermer(fenetres); fenetres = List.of(); entityData.set(VOIT, false); }
+    }
+    @Override public void remove(RemovalReason r) { super.remove(r); Fenetre.fermer(fenetres); fenetres = List.of(); }
     private void passer(ServerLevel l, Entity e) {
         e.setPortalCooldown(40); bruit(l, position());
         if (!vers.ici()) { Voyage.partir(l, e, this); return; }
         ServerLevel la = l.getServer().getLevel(vers.cle()); if (la == null || refus(l, sorte(), vers) != null) return;
         Vec3 v = arrivee(la, vers), n = e.getDeltaMovement(); Entity a;
-        if (la == l) { e.teleportTo(v.x, v.y, v.z); a = e; } else a = Acces.passer(e, new DimensionTransition(la, v, n, e.getYRot(), e.getXRot(), DimensionTransition.DO_NOTHING));
+        if (la == l) { e.teleportTo(v.x, v.y, v.z); a = e; } else if (voit() && (a = Fenetre.passer(e, la, v)) != null) { } else a = Acces.passer(e, new DimensionTransition(la, v, n, e.getYRot(), e.getXRot(), DimensionTransition.DO_NOTHING));
         if (a != null) { if (la != l) a = Voyage.changer(la, a); a.setPortalCooldown(40); bruit(la, v); }
     }
     private static void bruit(ServerLevel l, Vec3 v) { l.playSound(null, v.x, v.y, v.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.BLOCKS, .5f, 1.5f); }
