@@ -63,6 +63,7 @@ public class NexusClient {
         jeu.addListener((ScreenEvent.Render.Post e) -> { if (e.getScreen() instanceof net.minecraft.client.gui.screens.TitleScreen t) e.getGuiGraphics().drawString(Minecraft.getInstance().font, "Nexus " + Nexus.version(), 2, 2, 0xFFFF9A3D); });
     }
     public static void pieces(Reseau.Pieces p) { Boites.pieces(p); }
+    public static void preparer(Reseau.Preparer a) { Boites.preparer(a); }
     public static void apparence(Reseau.Apparence a) { Boites.recue(a); }
     static TextureAtlasSprite image(String n) { return Minecraft.getInstance().getModelManager().getAtlas(InventoryMenu.BLOCK_ATLAS).getSprite(Registre.id("block/" + n)); }
 

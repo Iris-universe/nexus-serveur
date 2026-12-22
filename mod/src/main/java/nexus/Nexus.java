@@ -20,7 +20,7 @@ public class Nexus {
         bus.addListener(Reseau::enregistrer);
         bus.addListener(Univers::donnees);
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> { Magasin.tour(e.getServer()); Voyage.tour(); });
-        Acces.brancher(NeoForge.EVENT_BUS); Voyage.brancher(NeoForge.EVENT_BUS);
+        Acces.brancher(NeoForge.EVENT_BUS); Voyage.brancher(NeoForge.EVENT_BUS); Passager.brancher(NeoForge.EVENT_BUS);
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStartedEvent e) -> { Voisins.demarrer(e.getServer()); Voyage.demarrer(e.getServer()); });
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerAboutToStartEvent e) -> Univers.demarrer(e.getServer()));
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickItem e) -> {

@@ -35,13 +35,18 @@ final class Boites {
     }
     static void recue(Reseau.Apparence a) {
         if (!DEMANDEES.remove(a.empreinte())) return;
-        if (Univers.empreinte(a.boites()).equals(a.empreinte())) try {
-            JsonArray l = JsonParser.parseString(new String(a.boites(), StandardCharsets.UTF_8)).getAsJsonArray();
-            // avec un détail : [boîtes du décor, boîtes en main]
-            if (l.get(0).getAsJsonArray().get(0).isJsonArray()) { FINES.put(a.empreinte(), boites(l.get(1).getAsJsonArray())); l = l.get(0).getAsJsonArray(); }
-            RECUES.put(a.empreinte(), boites(l));
-        } catch (RuntimeException e) { com.mojang.logging.LogUtils.getLogger().warn("Apparence illisible {}", a.empreinte()); }
+        cuire(a.empreinte(), a.boites());
         if (DEMANDEES.isEmpty()) { vider(); redessiner(); }
+    }
+    /** L'autre côté d'une porte : on le garde sous son empreinte. En arrivant là-bas, rien à attendre. */
+    static void preparer(Reseau.Preparer a) { if (RECUES.size() < 4096 && !RECUES.containsKey(a.empreinte())) cuire(a.empreinte(), a.boites()); }
+    private static void cuire(String empreinte, byte[] brut) {
+        if (Univers.empreinte(brut).equals(empreinte)) try {
+            JsonArray l = JsonParser.parseString(new String(brut, StandardCharsets.UTF_8)).getAsJsonArray();
+            // avec un détail : [boîtes du décor, boîtes en main]
+            if (l.get(0).getAsJsonArray().get(0).isJsonArray()) { FINES.put(empreinte, boites(l.get(1).getAsJsonArray())); l = l.get(0).getAsJsonArray(); }
+            RECUES.put(empreinte, boites(l));
+        } catch (RuntimeException e) { com.mojang.logging.LogUtils.getLogger().warn("Apparence illisible {}", empreinte); }
     }
     private static float[][] boites(JsonArray l) {
         float[][] b = new float[Math.min(l.size(), 256)][];

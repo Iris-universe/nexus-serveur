@@ -62,8 +62,9 @@ serveur/installer.sh             # installer ou mettre à jour le serveur (Linux
 
 ## Les portes et le multivers
 La **tablette** ouvre une porte de 60 s vers n'importe quelle dimension ; la **porte simple** reste, mais ne mène pas au Néant. Une dimension peut être sur une autre
-machine : `voisins.json` à côté du monde (format en tête de `Voisins.java`, jamais dans git), une clé par paire. Aujourd'hui les objets et les mobs passent entre machines ; les joueurs, bientôt.
-`outils/essai-voyage.py` rejoue tout avec deux serveurs et des pannes.
+machine : `voisins.json` à côté du monde (format en tête de `Voisins.java`, jamais dans git), une clé par paire. Les objets, les mobs et les joueurs
+passent, sac compris. Pour accueillir des joueurs : `accepts-transfers=true` dans `server.properties` et `"public": "adresse:port"` dans `voisins.json`.
+`outils/essai-voyage.py` et `outils/essai-joueur.py` rejouent tout avec deux serveurs, un vrai jeu et des pannes.
 
 ## Licences
 Le code et les images de ce dépôt : MIT. Les autres mods gardent leur licence ; aucun n'est recopié ici, `mods.lock.json` ne contient que

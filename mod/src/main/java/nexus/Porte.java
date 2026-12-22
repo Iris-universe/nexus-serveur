@@ -22,6 +22,7 @@ import net.minecraft.world.phys.*;
 public class Porte extends Entity {
     private static final EntityDataAccessor<String> SORTE = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.STRING), NOM = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Boolean> OUVERTE = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.BOOLEAN), VOIT = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.BOOLEAN);
+    private final Set<UUID> prets = new HashSet<>();
     private List<Entity> fenetres = List.of();
     /** Durée d'une porte de tablette : 60 s. */
     static final int DUREE = 1200;
@@ -70,6 +71,8 @@ public class Porte extends Entity {
         ServerLevel l = (ServerLevel) level();
         if (vers == null || reste >= 0 && --reste < 0) { fermer(); return; }
         if (tickCount % 40 == 1) { boolean o = refus(l, sorte(), vers) == null; if (o != ouverte()) entityData.set(OUVERTE, o); }
+        // vers une autre machine : ses pièces se préparent chez ceux qui sont près
+        if (!vers.ici() && tickCount % 100 == 1 && ouverte()) for (ServerPlayer j : l.players()) if (j.distanceToSqr(this) < 1024 && prets.add(j.getUUID())) Voisins.preparer(vers, m -> { if (!j.hasDisconnected() && j.connection.hasChannel(Reseau.Preparer.T)) m.forEach((k, b) -> net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(j, new Reseau.Preparer(k, b))); });
         if (Fenetre.POSSIBLE && tickCount % 10 == 5) regarder(l);
         if (!ouverte()) return;
         for (Entity e : l.getEntities(this, getBoundingBox(), x -> !(x instanceof Porte) && !x.isPassenger() && x.isAlive())) {

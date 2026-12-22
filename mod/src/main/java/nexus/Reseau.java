@@ -105,6 +105,12 @@ public final class Reseau {
         @Override public Type<Ouvrir> type() { return T; }
     }
 
+    /** Ce qu'il y a de l'autre côté d'une porte ouverte : gardé, au cas où on la passe. */
+    public record Preparer(String empreinte, byte[] boites) implements CustomPacketPayload {
+        static final Type<Preparer> T = Reseau.type("preparer");
+        static final StreamCodec<ByteBuf, Preparer> C = StreamCodec.composite(COURT, Preparer::empreinte, ByteBufCodecs.byteArray(Univers.APPARENCE_MAX), Preparer::boites, Preparer::new);
+        @Override public Type<Preparer> type() { return T; }
+    }
     /** Dans les mains : monter la pièce de cette case du sac, du côté montré ; ou démonter la n-ième pièce. */
     public record Mains(int quoi, int cote, boolean monter) implements CustomPacketPayload {
         static final Type<Mains> T = Reseau.type("mains");
@@ -117,6 +123,7 @@ public final class Reseau {
     static void enregistrer(RegisterPayloadHandlersEvent e) {
         var r = e.registrar(LANGAGE);
         r.playToClient(Pieces.T, Pieces.C, (p, c) -> { if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) return; Catalogue.recevoir(p.liste); nexus.client.NexusClient.pieces(p); });
+        r.playToClient(Preparer.T, Preparer.C, (p, c) -> nexus.client.NexusClient.preparer(p));
         r.playToClient(Apparence.T, Apparence.C, (p, c) -> nexus.client.NexusClient.apparence(p));
         r.playToClient(Lieux.T, Lieux.C, (p, c) -> nexus.client.Voyages.lieux(p));
         r.playToServer(Mains.T, Mains.C, (p, c) -> Atelier.geste((ServerPlayer) c.player(), p));

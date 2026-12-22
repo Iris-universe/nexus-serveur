@@ -27,8 +27,9 @@ public final class Voisins {
     private static final Logger JOURNAL = com.mojang.logging.LogUtils.getLogger();
     static final int CORPS_MAX = 262144;
     record Dim(String id, String nom, Set<String> entrer) {}
-    static final class Voisin { final String id, url; final byte[] cle; volatile String nom; volatile List<Dim> dims; Voisin(String i, String u, byte[] c) { id = i; url = u; cle = c; nom = i; } }
+    static final class Voisin { final String id, url; final byte[] cle; volatile String nom; volatile List<Dim> dims; volatile boolean joueurs; Voisin(String i, String u, byte[] c) { id = i; url = u; cle = c; nom = i; } }
     private static Map<String, Voisin> voisins = Map.of();
+    private static String publique = "";
     private static MinecraftServer serveur; private static HttpServer ecoute; private static HttpClient client; private static ScheduledExecutorService fil;
     private static final Map<String, Long> VUS = new ConcurrentHashMap<>();
     /** Pour les essais : couper ou perdre des réponses. */
@@ -39,6 +40,7 @@ public final class Voisins {
         try (Reader r = Files.newBufferedReader(f)) {
             JsonObject o = JsonParser.parseReader(r).getAsJsonObject(); Map<String, Voisin> m = new LinkedHashMap<>();
             for (var e : o.getAsJsonObject("voisins").entrySet()) { JsonObject v = e.getValue().getAsJsonObject(); String c = v.get("cle").getAsString(); if (c.length() < 32 || e.getKey().equals(Univers.id())) throw new IllegalStateException("voisin " + e.getKey() + " : clé trop courte, ou c'est nous"); m.put(e.getKey(), new Voisin(e.getKey(), v.get("url").getAsString().replaceAll("/+$", ""), c.getBytes(StandardCharsets.UTF_8))); }
+            publique = o.has("public") ? o.get("public").getAsString() : ""; if (!publique.isEmpty() && !publique.matches("[^:/\\s]+:\\d{1,5}")) throw new IllegalStateException("public : « adresse:port »");
             voisins = m; client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(4)).followRedirects(HttpClient.Redirect.NEVER).build();
             fil = Executors.newScheduledThreadPool(2, x -> { Thread t = new Thread(x, "nexus-voisins"); t.setDaemon(true); return t; });
             ecoute = HttpServer.create(new InetSocketAddress(o.has("ecoute") ? o.get("ecoute").getAsString() : "127.0.0.1", o.get("port").getAsInt()), 16);
@@ -49,6 +51,9 @@ public final class Voisins {
         } catch (IOException | RuntimeException e) { throw new IllegalStateException("voisins.json : " + e.getMessage(), e); }
     }
     static void arreter() { if (ecoute != null) ecoute.stop(0); if (fil != null) fil.shutdownNow(); ecoute = null; fil = null; voisins = Map.of(); }
+    static Voisin voisin(String id) { return voisins.get(id); }
+    /** Où un joueur peut se connecter ici (« public » dans voisins.json, et accepts-transfers=true), ou vide. */
+    static String adresse() { return serveur != null && serveur.acceptsTransfers() ? publique : ""; }
     static Collection<Voisin> tous() { return voisins.values(); }
     static void plusTard(Runnable r, long s) { if (fil != null) try { fil.schedule(r, s, TimeUnit.SECONDS); } catch (RejectedExecutionException e) { /* le serveur s'arrête : le journal reprendra */ } }
 
@@ -66,7 +71,7 @@ public final class Voisins {
             JsonObject o = JsonParser.parseString(r.texte).getAsJsonObject(); List<Dim> l = new ArrayList<>(); Set<String> c = new HashSet<>(); o.getAsJsonArray("capacites").forEach(x -> c.add(x.getAsString()));
             if (!c.contains("voyageur@1")) { v.dims = null; return; }
             for (JsonElement e : o.getAsJsonArray("dimensions")) { JsonObject d = e.getAsJsonObject(); Set<String> s = new HashSet<>(); d.getAsJsonArray("entrer").forEach(x -> s.add(x.getAsString())); l.add(new Dim(d.get("id").getAsString(), d.get("nom").getAsString(), s)); }
-            v.nom = o.get("nom").getAsString(); v.dims = List.copyOf(l);
+            v.nom = o.get("nom").getAsString(); v.joueurs = o.has("joueurs") && o.get("joueurs").getAsBoolean(); v.dims = List.copyOf(l);
         } catch (Exception e) { v.dims = null; }
     }
 
@@ -93,16 +98,34 @@ public final class Voisins {
             VUS.values().removeIf(z -> ici - z > 300_000);
             if (!bon || VUS.putIfAbsent(n, ici) != null) { x.sendResponseHeaders(403, -1); return; }
             Reponse r;
-            try { r = switch (chemin) { case "/etat" -> new Reponse(200, etat()); case "/voyageur" -> Voyage.recevoir(serveur, de, b); case "/porte" -> porte(b); default -> new Reponse(404, "?"); }; }
+            try { r = switch (chemin) { case "/etat" -> new Reponse(200, etat()); case "/voyageur" -> Voyage.recevoir(serveur, de, b); case "/porte" -> porte(b); case "/sac" -> Passager.rendre(de, b); case "/apparences" -> apparences(b); default -> new Reponse(404, "?"); }; }
             catch (Exception e) { JOURNAL.warn("Voisin {} : {} en échec", de, chemin, e); r = new Reponse(500, "erreur"); }
-            if (perdreReponse && chemin.equals("/voyageur")) return;
+            if (perdreReponse && (chemin.equals("/voyageur") || chemin.equals("/sac"))) return;
             byte[] o = r.texte.getBytes(StandardCharsets.UTF_8); x.getResponseHeaders().set("X-Nexus-Signe", signer(v.cle, "reponse", Integer.toString(r.code), n, Univers.id(), de, o)); x.sendResponseHeaders(r.code, o.length == 0 ? -1 : o.length); if (o.length > 0) x.getResponseBody().write(o);
         } catch (IOException e) { JOURNAL.debug("Voisin parti", e); }
     }
     private static String etat() {
-        JsonObject o = new JsonObject(); o.addProperty("id", Univers.id()); o.addProperty("nom", Univers.nom()); JsonArray c = new JsonArray(); Univers.CAPACITES.forEach(c::add); o.add("capacites", c); JsonArray l = new JsonArray();
+        JsonObject o = new JsonObject(); o.addProperty("id", Univers.id()); o.addProperty("nom", Univers.nom()); JsonArray c = new JsonArray(); Univers.CAPACITES.forEach(c::add); o.add("capacites", c); o.addProperty("joueurs", !adresse().isEmpty()); JsonArray l = new JsonArray();
         for (ServerLevel w : serveur.getAllLevels()) { JsonObject d = new JsonObject(); String i = Acces.nom(w); d.addProperty("id", i); d.addProperty("nom", Univers.nomDe(i)); JsonArray s = new JsonArray(); for (String k : List.of(Acces.SIMPLE, Acces.TABLETTE)) if (Acces.entrer(i, k)) s.add(k); d.add("entrer", s); l.add(d); }
         o.add("dimensions", l); return o.toString();
+    }
+    // --- préparer l'autre côté : les apparences de ses pièces arrivent pendant que la porte est ouverte ------------------------
+    /** Va chercher les apparences que ce voisin a, puis les donne aux joueurs près de la porte. */
+    static void preparer(Adresse a, java.util.function.Consumer<Map<String, byte[]>> pour) {
+        Voisin v = voisins.get(a.univers()); if (v == null || fil == null) return;
+        plusTard(() -> { try {
+            Map<String, byte[]> tout = new LinkedHashMap<>();
+            for (int tour = 0; tour < 16; tour++) {
+                JsonArray ai = new JsonArray(); tout.keySet().forEach(ai::add); Reponse r = demander(v, "/apparences", ai.toString().getBytes(StandardCharsets.UTF_8)); if (r.code != 200) break; JsonObject o = JsonParser.parseString(r.texte).getAsJsonObject();
+                for (var e : o.getAsJsonObject("ici").entrySet()) { byte[] b = Base64.getDecoder().decode(e.getValue().getAsString()); if (b.length > Univers.APPARENCE_MAX || !Univers.empreinte(b).equals(e.getKey())) throw new IOException("apparence fausse"); tout.put(e.getKey(), b); }
+                if (!o.get("suite").getAsBoolean()) break;
+            }
+            serveur.execute(() -> pour.accept(tout));
+        } catch (Exception e) { JOURNAL.info("Pas de préchargement depuis {} : {}", v.id, e.toString()); } }, 0);
+    }
+    private static Reponse apparences(byte[] b) throws Exception {
+        Set<String> a = new HashSet<>(); JsonParser.parseString(new String(b, StandardCharsets.UTF_8)).getAsJsonArray().forEach(x -> a.add(x.getAsString()));
+        return serveur.submit(() -> { JsonObject o = new JsonObject(), l = new JsonObject(); int n = 0; boolean suite = false; for (var e : Univers.apparences().entrySet()) { if (a.contains(e.getKey())) continue; if (n + e.getValue().length > 140_000) { suite = true; break; } n += e.getValue().length; l.addProperty(e.getKey(), Base64.getEncoder().encodeToString(e.getValue())); } o.add("ici", l); o.addProperty("suite", suite); return new Reponse(200, o.toString()); }).get(10, TimeUnit.SECONDS);
     }
     static byte[] octets(CompoundTag t) throws IOException { var o = new ByteArrayOutputStream(); NbtIo.writeCompressed(t, o); return o.toByteArray(); }
     static CompoundTag lire(byte[] b) throws IOException { return NbtIo.readCompressed(new ByteArrayInputStream(b), NbtAccounter.create(2_097_152)); }

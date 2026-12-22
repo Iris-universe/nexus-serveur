@@ -25,7 +25,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 public final class Univers {
     /** Les mécaniques que ce mod sait faire. Une qui change en cassant prend le numéro suivant. */
-    public static final Set<String> CAPACITES = Set.of("piece@1", "effets@1", "signal@1", "tuyau@1", "magasin@1", "corps@1", "porte@1", "acces@1", "voyageur@1", "montage@1");
+    public static final Set<String> CAPACITES = Set.of("piece@1", "effets@1", "signal@1", "tuyau@1", "magasin@1", "corps@1", "porte@1", "acces@1", "voyageur@1", "passager@1", "montage@1");
     static final Pattern NOM = Pattern.compile("[a-z0-9][a-z0-9_-]{0,31}"), COMPLET = Pattern.compile("[a-z0-9][a-z0-9_-]{0,31}:[a-z0-9][a-z0-9_-]{0,63}");
     static final int BOITES_MAX = 256, APPARENCE_MAX = 24576, PIECES_MAX = 1000;
 
@@ -153,6 +153,8 @@ public final class Univers {
 
     // --- vers le jeu --------------------------------------------------------------------------------------------------
     static Reseau.Pieces pourLeJeu() { return new Reseau.Pieces(Catalogue.venues.values().stream().map(b -> new Reseau.PieceVue(b.id(), b.nom(), b.etat(), b.effet(), b.taille(), b.bouton(), b.montage(), CONNUES.get(b.id()).empreinte)).toList()); }
+    /** Ce que ce monde sait dessiner lui-même. */
+    static Map<String, byte[]> apparences() { Map<String, byte[]> m = new LinkedHashMap<>(); for (Def d : CONNUES.values()) if (d.boites.length > 0) m.put(d.empreinte, d.boites); return m; }
     static byte[] apparence(String e) { for (Def d : CONNUES.values()) if (d.empreinte.equals(e)) return d.boites; return null; }
     static void envoyer() { PacketDistributor.sendToAllPlayers(pourLeJeu()); }
 

@@ -69,6 +69,10 @@ Une règle change le comportement, jamais le passeport.
 
 Après un plantage, un monde peut revenir à sa dernière sauvegarde : le journal des départs fait disparaître l'original qui reviendrait, le journal des arrivées
 refait apparaître celui qui manque. Vérifié par `outils/essai-voyage.py` : deux serveurs, réponse perdue, les deux tués en plein passage, destination éteinte.
+**Un joueur passe avec son sac** (`Passager`) : inventaire, coffre de l'Ender, expérience, vie, faim, effets. Le sac prend le même journal qu'un objet, puis le jeu se
+reconnecte là-bas (paquet « transfer » du jeu). Un seul serveur garde le sac ; `ailleurs/JOUEUR` dit lequel. Revenu sans porte, le joueur entre tout de suite et son sac le rejoint
+(demande `/sac`, toujours le même numéro pour la même absence). Une ancienne sauvegarde du sac est jetée quand le vrai revient. Un objet d'un mod absent devient un souvenir, intact au retour.
+
 Limite connue : si un joueur ramasse un objet tout juste arrivé, quitte, et que le serveur plante avant sa sauvegarde suivante, l'objet peut exister deux fois.
 
 ## 6. Les portes et l’accès ✅
@@ -76,9 +80,7 @@ Limite connue : si un joueur ramasse un objet tout juste arrivé, quitte, et que
 - Deux sortes de porte : `simple` et `tablette`. Chaque dimension dit lesquelles marchent, **séparément pour entrer et pour sortir** :
   `"acces": {"neant:neant": {"entrer": ["tablette"], "sortir": ["tablette"]}}`. Sans règle, les deux marchent.
 - Le Néant : la tablette seulement, dans les deux sens. Une porte simple posée là-bas ne s'allume pas.
-- **Précharger pendant l'ouverture** 💭 (avec le passage des joueurs) : la porte compare d'abord les capacités, puis envoie au jeu les pièces de l'univers d'en face
-  que son cache n'a pas (par empreinte). Elle ne se laisse franchir qu'une fois tout reçu ; l'animation d'ouverture montre où ça en est. Les règles, elles, restent chez le serveur d'arrivée.
-  Les pièces de plusieurs univers coexistent déjà chez le joueur : leur nom commence par celui de leur univers.
+- **Précharger pendant l'ouverture** : près d'une porte vers une autre machine, le jeu reçoit déjà les apparences de ses pièces, vérifiées par leur empreinte. Des données seulement, jamais du code.
 - Le contrôle est fait par le serveur de départ **et** par celui d'arrivée, pour les joueurs, objets, mobs, montures, et pour les autres chemins
   (portails du Nether et de l'End, mods de téléportation, lit et mort : on réapparaît dans la dimension). Un opérateur peut toujours sortir quelqu'un.
 
