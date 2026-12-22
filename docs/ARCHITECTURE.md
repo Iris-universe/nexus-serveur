@@ -1,0 +1,85 @@
+# Le contrat, version 1
+
+Trois idées, dans cet ordre :
+1. **Le serveur commande, le jeu exécute.** Le mod est le même pour tout le monde ; il ne connaît que des *mécaniques*. Tout ce qui
+   est propre à un monde (ses pièces, ses règles, ses dimensions) est dans un **univers**, envoyé par le serveur à l'entrée.
+2. **Un univers est un dossier git.** On le clone, on en inclut un morceau, on en copie un bout.
+3. **Ce qui voyage garde son apparence ; l'univers d'arrivée décide de ce que ça fait.** Rien ne se perd, rien ne se copie.
+
+État : ✅ fait · 🔨 en cours · 💭 prévu, pas construit. Ce fichier change dans la même PR que le code.
+
+## 1. Un univers 🔨
+```
+univers.json      id, nom, contrat: 1, licence, auteurs, version, requis / facultatif (capacités), inclus, acces, arrivees
+pieces/ID.json    une pièce : nom, etat, mm, etiquettes, apparence, effets
+mobs/ID.json      un mob : apparence, taille, vie, comportement, étiquettes
+data/…            un datapack ordinaire du jeu : dimensions, structures, recettes, butin
+```
+- Le nom complet est `univers:piece` (`neant:eclat`). Jamais de nom court entre deux univers. `nexus` désigne le mod : un univers ne peut pas prendre cet id, ni `minecraft`.
+- Le monde sauvegardé, les clés et les adresses des serveurs ne sont **jamais** dans l'univers.
+- **Cloner** : `git clone`, on change l'id, on lance. **Inclure** : `inclus` donne le dépôt, le commit exact et les pièces voulues ;
+  `outils/univers.py verrouiller` les copie dans `inclus/` avec leur empreinte. Une mise à jour est un changement de commit, relu comme un autre.
+  La pièce garde son nom d'origine : `nexus-iris:balise` reste elle-même partout. **Copier** : la pièce prend le nom de l'univers et note `origine` (univers, commit, licence).
+- JSON et pas TOML : c'est déjà le format des datapacks, et une seule façon d'écrire suffit.
+
+## 2. Une pièce sans toucher au mod 🔨
+- Le mod n'enregistre qu'**un** objet générique, `nexus:piece`, et **un** corps générique, `nexus:corps`. L'identité est une donnée.
+  Raison : NeoForge refuse un joueur à qui manque un objet enregistré ; un objet par pièce forcerait tout le monde à changer de mod à chaque idée.
+- Une **apparence** est une liste de boîtes colorées en millimètres (256 au plus, 16 Ko au plus). Elle est nommée par son empreinte sha-256 :
+  le jeu la demande une fois et la vérifie. Aucune image ni aucun code ne vient d'un univers. Vrais maillages : 💭 `apparence@2`.
+- Un **effet** est `quand` (`utiliser`, `toucher`, `signal`) + une liste d'actions connues du mod (son, particules, effet de potion, signal, poussée).
+- Les bions de la 0.1 à la 0.3 restent des objets du mod pour ne pas casser les mondes. Les nouveaux passent par ici ; les anciens suivront.
+
+## 3. Les règles
+| | Pour | Contre | |
+|---|---|---|---|
+| Données (`effets`) | lisibles, aucune faille, pas de coût | limitées aux actions du mod | **v1** |
+| KubeJS (LGPL, 2,3 Mo) | puissant, connu | pensé pour le propriétaire du serveur : pas de limite de temps par script | écarté |
+| WASM avec Chicory (Apache-2.0, Java pur) | vrai bac à sable, mémoire bornée, marche avec les ploxions en Rust | pas lisible dans une PR sans sa source ; coupure du temps à construire | 💭 `script@1` |
+| Un .jar par univers | tout | a tous les droits sur la machine, et chaque joueur doit l'installer | seulement une capacité, par PR sur le mod |
+
+On commence par les données : quand une action manque, on l'ajoute au mod, et **tous** les univers l'ont.
+
+## 4. Les capacités 🔨
+- Une mécanique a un nom et un numéro : `piece@1`, `corps@1`, `porte@1`, `tuyau@1`… Un univers liste celles qu'il exige (`requis`) et celles dont il peut se passer (`facultatif`).
+- `requis` absent : le serveur ne démarre pas l'univers et dit lequel manque. Joueur trop ancien : refus à l'entrée avec la version à prendre.
+- Changement qui casse = nouveau numéro (`piece@2`) ; l'ancien reste au moins une version.
+- Pour passer d'un serveur à l'autre, les capacités sont comparées **avant** le départ : on ne se retrouve jamais entre deux.
+
+## 5. Un voyageur 🔨
+Passeport : `id` d'origine, univers et commit d'origine, nom, étiquettes, apparence, et **les données d'origine telles quelles**, que personne ne modifie.
+À l'arrivée, dans l'ordre : l'univers est son univers d'origine → il redevient exactement lui-même · une règle `arrivees` par id · une règle par étiquette ·
+l'univers connaît cette pièce (jeu de base ou incluse) → elle marche · sinon **souvenir** (objet : on le garde, on le pose, il ne fait rien) ou **corps paisible** (mob).
+Une règle change le comportement, jamais le passeport.
+
+**Ni perte ni copie**, entre deux serveurs :
+1. départ : contrôle de l'accès, puis le voyageur est écrit sur le disque avec un numéro unique, **ensuite** retiré du monde ;
+2. l'arrivée écrit le numéro sur son disque avant de le faire apparaître ; le même numéro reçu deux fois ne donne qu'un voyageur ;
+3. le départ n'efface qu'après la réponse. Pas de réponse : il réessaie. Refus : le voyageur réapparaît où il était.
+
+Après un plantage, un monde peut revenir à sa dernière sauvegarde : le journal des départs fait disparaître l'original qui reviendrait, le journal des arrivées
+refait apparaître celui qui manque.
+
+## 6. Les portes et l'accès 🔨
+- Adresse : `univers / dimension / x y z / moment`. `moment` est réservé : une version passée d'un univers (commit + sauvegarde) ouverte en lecture seule 💭.
+- Deux sortes de porte : `simple` et `tablette`. Chaque dimension dit lesquelles marchent, **séparément pour entrer et pour sortir** :
+  `"acces": {"neant:neant": {"entrer": ["tablette"], "sortir": ["tablette"]}}`. Sans règle, les deux marchent.
+- Le Néant : la tablette seulement, dans les deux sens. Une porte simple posée là-bas ne s'allume pas.
+- Le contrôle est fait par le serveur de départ **et** par celui d'arrivée, pour les joueurs, objets, mobs, montures, et pour les autres chemins
+  (portails du Nether et de l'End, mods de téléportation, lit et mort : on réapparaît dans la dimension). Un opérateur peut toujours sortir quelqu'un.
+
+## 7. Entre deux serveurs 🔨
+- HTTP signé (HMAC-SHA256, heure et numéro unique) avec une clé par paire de serveurs, gardée hors de git. Messages bornés à 256 Ko.
+- Les dimensions se font confiance : c'est un choix. Un voisin ajouté à la liste peut faire entrer ce qu'il veut ; on n'ajoute que des gens de confiance.
+- Joueurs et inventaire : un seul serveur en est propriétaire à la fois, même principe de numéro unique 💭 (prochaine étape).
+- Voir à travers une porte vers une autre machine 💭 : à essayer et à mesurer avant de le promettre.
+
+## 8. Proposer une PR
+La question à se poser : *un deuxième univers peut-il s'en servir sans écrire de Java ?* Si oui, c'est une mécanique, elle va dans le mod. Sinon, c'est une
+fonctionnalité, elle va dans un univers. Une mécanique arrive avec ses réglages en données, un essai automatique, et sa ligne ici.
+
+## Écarté
+- **Un objet du jeu par pièce** : chaque idée obligerait chaque joueur à changer de mod.
+- **Traduire tous les mods des autres** : un objet de mod inconnu voyage en souvenir et revient intact. Le traduire demanderait un accord par mod.
+- **Fusionner deux mondes comme git** : on partage la recette d'un monde, pas ses blocs. Deux sauvegardes modifiées ne se fusionnent pas proprement.
+- **Suivre la dernière version d'un univers inclus** : un inconnu changerait ton monde pendant la nuit. Toujours un commit exact.
