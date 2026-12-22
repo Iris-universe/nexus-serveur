@@ -27,7 +27,17 @@ public class Porte extends Entity {
     private List<Entity> fenetres = List.of();
     /** Durée d'une porte de tablette : 60 s. */
     static final int DUREE = 1200;
-    private Adresse vers; private int reste = -1;
+    private Adresse vers;
+    /** Une porte de tablette se ferme à cette heure (ms), même si personne n'est là pour la voir. 0 = elle reste. */
+    private long fin;
+    /** Le même numéro que son double : fermer l'une ferme l'autre. */
+    private UUID paire;
+    /** Paires fermées à la main : numéro → qui l'a dit (« » = ici) et jusqu'à quand s'en souvenir. Le double, chargé ou non, se retire à son premier tour. */
+    private record Fermee(String de, long fin) {}
+    private static final Map<UUID, Fermee> FERMEES = new java.util.concurrent.ConcurrentHashMap<>();
+    static void oublier() { FERMEES.clear(); }
+    /** `de` : l'univers qui le demande ; il ne ferme que les portes qui mènent chez lui. */
+    static void fermerPaire(UUID p, String de) { long t = System.currentTimeMillis(); FERMEES.values().removeIf(x -> x.fin < t); if (FERMEES.size() < 4096) FERMEES.putIfAbsent(p, new Fermee(de, t + DUREE * 50L + 10_000)); }
     /** Dessin : grandit à l'ouverture. */
     public float taille, tailleAvant;
 
@@ -41,12 +51,18 @@ public class Porte extends Entity {
     public Adresse vers() { return vers; }
 
     /** null si l'accès est refusé : une porte simple dans le Néant ne s'allume pas. */
-    static Porte ouvrir(ServerLevel l, Vec3 ou, float yaw, String sorte, Adresse vers) {
+    static Porte ouvrir(ServerLevel l, Vec3 ou, float yaw, String sorte, Adresse vers) { return ouvrir(l, ou, yaw, sorte, vers, null, DUREE * 50L); }
+    static Porte ouvrir(ServerLevel l, Vec3 ou, float yaw, String sorte, Adresse vers, UUID paire, long ms) {
         if (refus(l, sorte, vers) != null) return null;
         Porte p = new Porte(Registre.PORTE.get(), l); p.vers = vers; p.moveTo(ou.x, ou.y, ou.z, yaw, 0);
-        p.entityData.set(SORTE, sorte); p.entityData.set(NOM, Voisins.nom(vers)); if (sorte.equals(Acces.TABLETTE)) p.reste = DUREE;
+        p.entityData.set(SORTE, sorte); p.entityData.set(NOM, Voisins.nom(vers)); if (sorte.equals(Acces.TABLETTE)) { p.paire = paire; p.fin = System.currentTimeMillis() + Math.clamp(ms, 0, DUREE * 50L); }
         if (!l.addFreshEntity(p)) return null;
         l.playSound(null, ou.x, ou.y, ou.z, SoundEvents.RESPAWN_ANCHOR_SET_SPAWN, SoundSource.BLOCKS, .8f, 1.4f); return p;
+    }
+    /** La porte et son double à l'arrivée, pour pouvoir revenir. */
+    static Porte ouvrirPaire(ServerLevel l, Vec3 ou, float yaw, Adresse vers, Adresse retour) {
+        UUID n = UUID.randomUUID(); Porte p = ouvrir(l, ou, yaw, Acces.TABLETTE, vers, n, DUREE * 50L); if (p == null) return null;
+        if (!vers.ici()) Voisins.doubler(vers, retour, n, p.fin); else { ServerLevel w = l.getServer().getLevel(vers.cle()); ouvrir(w, derriere(arrivee(w, vers)), 0, Acces.TABLETTE, retour, n, DUREE * 50L); } return p;
     }
     /** La phrase à montrer, ou null si ça s'ouvre. L'arrivée contrôle encore de son côté. */
     static String refus(ServerLevel l, String sorte, Adresse vers) {
@@ -70,7 +86,7 @@ public class Porte extends Entity {
         super.tick();
         if (level().isClientSide) { tailleAvant = taille; taille += ((ouverte() ? 1 : .25f) - taille) * .18f; return; }
         ServerLevel l = (ServerLevel) level();
-        if (vers == null || reste >= 0 && --reste < 0) { fermer(); return; }
+        Fermee dit = paire == null ? null : FERMEES.get(paire); if (vers == null || fin > 0 && System.currentTimeMillis() >= fin || dit != null && (dit.de.isEmpty() || dit.de.equals(vers.univers()))) { eteindre(); return; }
         if (tickCount % 40 == 1) { boolean o = refus(l, sorte(), vers) == null; if (o != ouverte()) entityData.set(OUVERTE, o); }
         // vers une autre machine : ses pièces se préparent chez ceux qui sont près
         if (!vers.ici() && tickCount % 100 == 1 && ouverte()) for (ServerPlayer j : l.players()) if (j.distanceToSqr(this) < 1024 && prets.add(j.getUUID())) Voisins.preparer(vers, m -> { if (!j.hasDisconnected() && j.connection.hasChannel(Reseau.Preparer.T)) m.forEach((k, b) -> net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(j, new Reseau.Preparer(k, b))); });
@@ -98,7 +114,9 @@ public class Porte extends Entity {
         if (a != null) { if (la != l) a = Voyage.changer(la, a); a.setPortalCooldown(40); bruit(la, v); }
     }
     private static void bruit(ServerLevel l, Vec3 v) { l.playSound(null, v.x, v.y, v.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.BLOCKS, .5f, 1.5f); }
-    void fermer() { level().playSound(null, getX(), getY(), getZ(), SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(), SoundSource.BLOCKS, .6f, 1.5f); discard(); }
+    /** Fermée à la main : son double aussi, ici ou sur l'autre machine. */
+    void fermer() { if (paire != null && vers != null) { fermerPaire(paire, ""); if (!vers.ici()) Voisins.fermerPaire(vers.univers(), paire, fin); } eteindre(); }
+    private void eteindre() { level().playSound(null, getX(), getY(), getZ(), SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(), SoundSource.BLOCKS, .6f, 1.5f); discard(); }
     /** Clic gauche : une porte simple se reprend, celle d'une tablette se referme. */
     @Override public boolean hurt(DamageSource s, float f) {
         if (level().isClientSide || isRemoved()) return true;
@@ -108,6 +126,6 @@ public class Porte extends Entity {
     }
     @Override public boolean isPickable() { return !isRemoved(); }
     @Override public Component getName() { return Component.literal(destination().isEmpty() ? "Porte" : destination()); }
-    @Override protected void addAdditionalSaveData(CompoundTag t) { t.putString("sorte", sorte()); t.putString("nom", destination()); t.putInt("reste", reste); if (vers != null) Adresse.CODEC.encodeStart(NbtOps.INSTANCE, vers).ifSuccess(x -> t.put("vers", x)); }
-    @Override protected void readAdditionalSaveData(CompoundTag t) { entityData.set(SORTE, t.getString("sorte").equals(Acces.TABLETTE) ? Acces.TABLETTE : Acces.SIMPLE); entityData.set(NOM, t.getString("nom")); reste = t.contains("reste") ? t.getInt("reste") : -1; vers = Adresse.CODEC.parse(NbtOps.INSTANCE, t.get("vers")).result().orElse(null); }
+    @Override protected void addAdditionalSaveData(CompoundTag t) { t.putString("sorte", sorte()); t.putString("nom", destination()); t.putLong("fin", fin); if (paire != null) t.putUUID("paire", paire); if (vers != null) Adresse.CODEC.encodeStart(NbtOps.INSTANCE, vers).ifSuccess(x -> t.put("vers", x)); }
+    @Override protected void readAdditionalSaveData(CompoundTag t) { entityData.set(SORTE, t.getString("sorte").equals(Acces.TABLETTE) ? Acces.TABLETTE : Acces.SIMPLE); entityData.set(NOM, t.getString("nom")); fin = t.contains("fin") ? t.getLong("fin") : t.getInt("reste") > 0 ? System.currentTimeMillis() + t.getInt("reste") * 50L : 0; paire = t.hasUUID("paire") ? t.getUUID("paire") : null; vers = Adresse.CODEC.parse(NbtOps.INSTANCE, t.get("vers")).result().orElse(null); }
 }

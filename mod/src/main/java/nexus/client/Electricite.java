@@ -50,7 +50,7 @@ public final class Electricite {
         ItemStack s = mc.player.getMainHandItem().getItem() instanceof CableItem ? mc.player.getMainHandItem() : mc.player.getOffhandItem(); GlobalPos d = s.get(Registre.DEBUT.get());
         if (d == null || d.dimension() != mc.level.dimension() || !(mc.level.getBlockState(d.pos()).getBlock() instanceof ElecBlock k)) return;
         float t = e.getPartialTick().getGameTimeDeltaPartialTick(false); Vec3 a = k.genre.attache(d.pos()), cam = e.getCamera().getPosition(), b;
-        if (mc.hitResult instanceof BlockHitResult h && h.getType() == HitResult.Type.BLOCK && !h.getBlockPos().equals(d.pos()) && mc.level.getBlockState(h.getBlockPos()).getBlock() instanceof ElecBlock x) b = x.genre.attache(h.getBlockPos());
+        if (mc.hitResult instanceof BlockHitResult h && h.getType() == HitResult.Type.BLOCK && mc.level.getBlockState(PoteauHaut.pied(mc.level, h.getBlockPos())).getBlock() instanceof ElecBlock x && !PoteauHaut.pied(mc.level, h.getBlockPos()).equals(d.pos())) b = x.genre.attache(PoteauHaut.pied(mc.level, h.getBlockPos()));
         else b = mc.player.getEyePosition(t).add(mc.player.getViewVector(t).scale(.9)).add(0, -.35, 0);
         if (a.distanceTo(b) < .05) return; var buf = mc.renderBuffers().bufferSource();
         cable(e.getPoseStack(), buf.getBuffer(matiere()), mc.level, cam, a, b, 1, a.distanceTo(b) > Courant.LONG ? 0xFF4040 : 0xFF9A3D); buf.endBatch(matiere());

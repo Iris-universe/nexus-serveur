@@ -27,7 +27,6 @@ import net.neoforged.fml.common.*;
 import net.neoforged.neoforge.client.event.*;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import nexus.*;
 
@@ -37,7 +36,9 @@ public class NexusClient {
     static final KeyMapping ZOOM = new KeyMapping("key.nexus.zoom", InputConstants.KEY_C, "key.categories.nexus"), REGARDER = new KeyMapping("key.nexus.regarder", InputConstants.KEY_V, "key.categories.nexus");
     /** 1 = vue normale. */
     private static float zoom = 1; private static double finesse = 1;
-    private static long image0; private static int attendre, repos;
+    private static long image0; private static int attendre;
+    /** Un clic, une pièce : il faut relâcher avant la suivante. */
+    private static boolean tenu;
 
     public NexusClient(IEventBus bus) {
         bus.addListener((ModelEvent.RegisterAdditional e) -> {
@@ -86,7 +87,7 @@ public class NexusClient {
     /** Le serveur va mettre un bion dans la main : dès qu'il y est, gros plan. */
     public static void prendre() { attendre = 20; }
     private static void tour(ClientTickEvent.Post e) {
-        Minecraft mc = Minecraft.getInstance(); if (repos > 0) repos--;
+        Minecraft mc = Minecraft.getInstance(); if (!mc.options.keyAttack.isDown()) tenu = false;
         if (mc.player == null) return;
         ItemStack s = mc.player.getMainHandItem(); boolean bion = s.getItem() instanceof BionItem b && b.bion(s) != null;
         if (attendre > 0) { attendre--; if (bion && mc.screen == null) { attendre = 0; mc.setScreen(new GrosPlan(s)); } }
@@ -118,17 +119,29 @@ public class NexusClient {
         Minecraft mc = Minecraft.getInstance();
         return mc.level.getBlockEntity(h.getBlockPos()) instanceof CadreBE b ? b.vise(h.getLocation().subtract(Vec3.atLowerCornerOf(h.getBlockPos())), CadreBlock.enMain(mc.player)) : null;
     }
-    private static void decrocher(PlayerInteractEvent.LeftClickBlock e) {
-        if (!e.getLevel().isClientSide || !(e.getLevel().getBlockState(e.getPos()).getBlock() instanceof CadreBlock)) return;
-        e.setCanceled(true);
-        if (repos > 0 || !(Minecraft.getInstance().hitResult instanceof BlockHitResult h) || !h.getBlockPos().equals(e.getPos())) return;
-        Posee p = vise(h); if (p == null) return;
-        repos = 5; PacketDistributor.sendToServer(new Reseau.Retirer(e.getPos(), p.pose));
+    /** Pour casser, on vise toujours à travers les barres, quoi qu'on ait en main. */
+    private record Vue(BlockPos pos, Posee p) {}
+    private static Vue aCasser() {
+        Minecraft mc = Minecraft.getInstance(); Vec3 a = mc.player.getEyePosition(1), b = a.add(mc.player.getViewVector(1).scale(mc.player.blockInteractionRange()));
+        var h = mc.level.clip(new net.minecraft.world.level.ClipContext(a, b, net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, net.minecraft.world.phys.shapes.CollisionContext.empty()));
+        if (h.getType() != HitResult.Type.BLOCK || !(mc.level.getBlockEntity(h.getBlockPos()) instanceof CadreBE c)) return null;
+        Posee p = c.vise(h.getLocation().subtract(Vec3.atLowerCornerOf(h.getBlockPos())), false); return p == null ? null : new Vue(h.getBlockPos(), p);
+    }
+    /** Avant que le jeu n'envoie quoi que ce soit : en créatif, il dirait au serveur de casser tout le bloc. */
+    private static void decrocher(InputEvent.InteractionKeyMappingTriggered e) {
+        Minecraft mc = Minecraft.getInstance(); if (!e.isAttack() || mc.player == null || mc.level == null) return;
+        if (tenu) { e.setCanceled(true); e.setSwingHand(false); return; }
+        if (!(mc.hitResult instanceof BlockHitResult h) || h.getType() != HitResult.Type.BLOCK || !(mc.level.getBlockState(h.getBlockPos()).getBlock() instanceof CadreBlock)) return;
+        e.setCanceled(true); tenu = true; Vue v = aCasser(); if (v != null) PacketDistributor.sendToServer(new Reseau.Retirer(v.pos, v.p.pose));
     }
     /** Le contour de ce qu'on vise, pas de tout le bloc. */
     private static void contour(RenderHighlightEvent.Block e) {
         Minecraft mc = Minecraft.getInstance(); BlockHitResult h = e.getTarget();
-        if (CadreBlock.enMain(mc.player)) { e.setCanceled(true); return; }
+        if (CadreBlock.enMain(mc.player)) {
+            // une pièce en main : le fantôme montre où elle se pose, ce trait clair montre ce qu'un clic gauche enlèverait
+            e.setCanceled(true); Vue v = aCasser(); if (v == null) return; Vec3 o = Vec3.atLowerCornerOf(v.pos).subtract(e.getCamera().getPosition());
+            LevelRenderer.renderLineBox(e.getPoseStack(), e.getMultiBufferSource().getBuffer(RenderType.lines()), v.p.pose.boite().inflate(.0008).move(o), 1, 1, 1, .55f); return;
+        }
         if (mc.player.getMainHandItem().getItem() instanceof CleItem && mc.level.getBlockState(h.getBlockPos()).getBlock() instanceof TuyauBlock) {
             // la clé montre la connexion qu'elle va toucher : orange = elle coupe, vert = elle remet
             e.setCanceled(true); BlockPos p = h.getBlockPos(); Direction d = TuyauBlock.cote(p, h.getLocation(), h.getDirection()); var k = TuyauBlock.lien(mc.level.getBlockState(p), d);

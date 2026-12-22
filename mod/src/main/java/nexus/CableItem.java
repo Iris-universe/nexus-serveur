@@ -23,7 +23,7 @@ public class CableItem extends Item {
         s.consume(1, j); son(l, p, 1); if (!s.isEmpty() && c.noeud(p).genre == Courant.Genre.POTEAU) s.set(Registre.DEBUT.get(), ici);
     }
     private static void son(Level l, BlockPos p, float h) { l.playSound(null, p, SoundEvents.COPPER_PLACE, SoundSource.BLOCKS, .7f, h); }
-    /** Clic dans le vide, ou câble rangé : on lâche le bout. */
-    @Override public InteractionResultHolder<ItemStack> use(Level l, Player j, InteractionHand h) { ItemStack s = j.getItemInHand(h); return s.remove(Registre.DEBUT.get()) != null ? InteractionResultHolder.sidedSuccess(s, l.isClientSide) : InteractionResultHolder.pass(s); }
+    /** On lâche le bout accroupi, ou en rangeant le câble. Un clic à côté ne le lâche pas. */
+    @Override public InteractionResultHolder<ItemStack> use(Level l, Player j, InteractionHand h) { ItemStack s = j.getItemInHand(h); if (!j.isShiftKeyDown() || s.remove(Registre.DEBUT.get()) == null) return InteractionResultHolder.pass(s); if (!l.isClientSide) son(l, j.blockPosition(), .6f); return InteractionResultHolder.sidedSuccess(s, l.isClientSide); }
     @Override public void inventoryTick(ItemStack s, Level l, Entity e, int i, boolean tenu) { if (!l.isClientSide && !tenu && s.has(Registre.DEBUT.get()) && !(e instanceof Player j && j.getOffhandItem() == s)) s.remove(Registre.DEBUT.get()); }
 }

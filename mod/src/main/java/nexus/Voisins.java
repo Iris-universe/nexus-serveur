@@ -98,7 +98,7 @@ public final class Voisins {
             VUS.values().removeIf(z -> ici - z > 300_000);
             if (!bon || VUS.putIfAbsent(n, ici) != null) { x.sendResponseHeaders(403, -1); return; }
             Reponse r;
-            try { r = switch (chemin) { case "/etat" -> new Reponse(200, etat()); case "/voyageur" -> Voyage.recevoir(serveur, de, b); case "/porte" -> porte(b); case "/vue" -> vue(b); case "/sac" -> Passager.rendre(de, b); case "/apparences" -> apparences(b); default -> new Reponse(404, "?"); }; }
+            try { r = switch (chemin) { case "/etat" -> new Reponse(200, etat()); case "/voyageur" -> Voyage.recevoir(serveur, de, b); case "/porte" -> porte(b); case "/fermer" -> { Porte.fermerPaire(UUID.fromString(new String(b, StandardCharsets.UTF_8)), de); yield new Reponse(200, "ok"); } case "/vue" -> vue(b); case "/sac" -> Passager.rendre(de, b); case "/apparences" -> apparences(b); default -> new Reponse(404, "?"); }; }
             catch (Exception e) { JOURNAL.warn("Voisin {} : {} en échec", de, chemin, e); r = new Reponse(500, "erreur"); }
             if (perdreReponse && (chemin.equals("/voyageur") || chemin.equals("/sac"))) return;
             byte[] o = r.texte.getBytes(StandardCharsets.UTF_8); x.getResponseHeaders().set("X-Nexus-Signe", signer(v.cle, "reponse", Integer.toString(r.code), n, Univers.id(), de, o)); x.sendResponseHeaders(r.code, o.length == 0 ? -1 : o.length); if (o.length > 0) x.getResponseBody().write(o);
@@ -141,16 +141,21 @@ public final class Voisins {
     static CompoundTag lire(byte[] b) throws IOException { return NbtIo.readCompressed(new ByteArrayInputStream(b), NbtAccounter.create(2_097_152)); }
 
     /** La tablette ouvre aussi le double de sa porte chez le voisin, pour pouvoir revenir. */
-    static void doubler(Adresse vers, Adresse retour) {
+    static void doubler(Adresse vers, Adresse retour, UUID paire, long fin) {
         Voisin v = voisins.get(vers.univers()); if (v == null || fil == null) return;
-        CompoundTag t = new CompoundTag(); t.put("vers", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, vers).getOrThrow()); t.put("retour", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, retour).getOrThrow());
+        CompoundTag t = new CompoundTag(); t.put("vers", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, vers).getOrThrow()); t.put("retour", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, retour).getOrThrow()); t.putUUID("paire", paire); t.putLong("reste", fin - System.currentTimeMillis());
         fil.execute(() -> { try { demander(v, "/porte", octets(t)); } catch (Exception e) { JOURNAL.info("Porte de retour chez {} pas ouverte : {}", v.id, e.toString()); } });
+    }
+    /** Le double fermé à la main se ferme chez le voisin. On redit jusqu'à ce qu'il réponde, ou que l'heure de fin s'en charge. */
+    static void fermerPaire(String univers, UUID paire, long fin) {
+        Voisin v = voisins.get(univers); if (v == null || System.currentTimeMillis() >= fin) return;
+        plusTard(() -> { try { demander(v, "/fermer", paire.toString().getBytes(StandardCharsets.UTF_8)); } catch (Exception e) { plusTard(() -> fermerPaire(univers, paire, fin), 3); } }, 0);
     }
     private static Reponse porte(byte[] b) throws Exception {
         CompoundTag t = lire(b); Adresse vers = Adresse.CODEC.parse(NbtOps.INSTANCE, t.get("vers")).getOrThrow(), retour = Adresse.CODEC.parse(NbtOps.INSTANCE, t.get("retour")).getOrThrow();
         return serveur.submit(() -> {
             ServerLevel l = vers.bonne() ? serveur.getLevel(vers.cle()) : null; if (l == null || !Acces.entrer(vers.dimension(), Acces.TABLETTE)) return new Reponse(409, "refusé");
-            return Porte.ouvrir(l, Porte.derriere(Porte.arrivee(l, vers)), 0, Acces.TABLETTE, retour) != null ? new Reponse(200, "ok") : new Reponse(409, "refusé");
+            return Porte.ouvrir(l, Porte.derriere(Porte.arrivee(l, vers)), 0, Acces.TABLETTE, retour, t.hasUUID("paire") ? t.getUUID("paire") : null, t.contains("reste") ? t.getLong("reste") : Porte.DUREE * 50L) != null ? new Reponse(200, "ok") : new Reponse(409, "refusé");
         }).get(10, TimeUnit.SECONDS);
     }
     private Voisins() {}

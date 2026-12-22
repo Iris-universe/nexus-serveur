@@ -1,8 +1,9 @@
-0.11.0 · Ton univers, chez toi
-- 🏠 Ouvre ton monde au multivers depuis ton jeu : il tourne **sur ta machine**, les autres y entrent par une porte
-- 🔗 De machine à machine : pas de serveur au milieu, pas de code, rien à ouvrir sur ta box
-- 🗝️ Chaque univers a sa propre **clé** : personne ne peut se faire passer pour lui, et tu choisis qui tu accueilles
+0.11.1 · Des portes bien en face
+- 🌀 À travers une porte, on ne voit plus son double flotter : les deux portes ne font qu'une
+- ↔️ On ressort dans le bon sens, sans saut d'image
 **Ensuite, dans l'ordre**
+- ⚡ Le portail normal devient une machine **électrique** : un anneau à bâtir, qui se charge puis s'ouvre, et se ferme sans courant
+- 🏠 Ton univers, chez toi : ton monde s'ouvre au multivers depuis ta machine, sans serveur au milieu ni code
 - 🪪 Chaque objet qui voyage porte la **signature** de son univers d'origine
 - 📱 Le téléphone, avec l'app ploxi0n
 - 🖨️ L'imprimante 3D, puis le poste à braser, puis les PCB

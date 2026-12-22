@@ -139,6 +139,26 @@ public class Essais {
         b = h.getBlockEntity(P.above()); h.assertTrue(b.poses().size() == 3 && un(b, "face_rgb").pose.dir() != Direction.UP, "le contenu n'a pas tourné"); for (Posee q : b.poses()) h.assertTrue(q == b.poses().get(0) || b.poses().get(0).pose.contient(q.pose), "sorti de la cage : " + q.pose);
         CadreBlock.decrocher(j, pos, un(b, "bion_gyro").pose); h.assertTrue(b.poses().size() == 2 && j.getInventory().countItem(CadreBE.objet("bion_gyro").getItem()) == 1, "décroché " + b.poses().size() + " " + j.getInventory().items); partir(j); h.succeed();
     }
+    @GameTest(template = "vide") public static void un_clic_retire_une_seule_piece(GameTestHelper h) {
+        String[] d = {"bion_micro", "bion_gyro", "bion_radio", "bion_interface"}; CadreBE b = cadre(h, P, d); BlockPos pos = h.absolutePos(P); ServerPlayer j = joueur(h);
+        for (int i = 0; b.poses().size() > 1; i++) {
+            // la frame d'abord, puis chaque bion
+            var avant = b.poses().stream().map(x -> x.pose).toList(); Pose q = avant.get(0); CadreBlock.decrocher(j, pos, q); var apres = b.poses().stream().map(x -> x.pose).toList();
+            h.assertTrue(apres.equals(avant.subList(1, avant.size())), "tour " + i + " : parti avec " + q.id() + " : " + (avant.size() - apres.size() - 1));
+            h.assertTrue(j.getInventory().items.stream().anyMatch(x -> x.getItem() == CadreBE.objet(q.id()).getItem() && Paquet.contenu(Paquet.de(x)).isEmpty()), q.id() + " pas rendu, ou garni");
+            if (i == 0) { h.assertTrue(b.ajouter(q), "la frame ne se remet pas autour des bions"); b.retirerSeule(b.trouver(q)); }
+        }
+        // en créatif, le jeu demande au serveur de casser tout le bloc
+        j.setGameMode(GameType.CREATIVE); j.gameMode.handleBlockBreakAction(pos, net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, Direction.UP, 320, 0); h.assertTrue(b.poses().size() == 1 && !h.getLevel().getBlockState(pos).isAir(), "en créatif, tout part"); j.setGameMode(GameType.SURVIVAL);
+        CadreBlock.decrocher(j, pos, b.poses().get(0).pose); h.assertTrue(h.getLevel().getBlockState(pos).isAir(), "le bloc vide reste"); partir(j); h.succeed();
+    }
+    @GameTest(template = "vide") public static void un_poteau_se_prend_par_le_haut(GameTestHelper h) {
+        BlockPos a = elec(h, Courant.Genre.POTEAU, 1, 1), g = elec(h, Courant.Genre.GENERATEUR, 3, 1); var l = h.getLevel(); ServerPlayer j = joueur(h); j.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Registre.CABLE.get(), 4));
+        h.assertTrue(l.getBlockState(a.above()).getBlock() instanceof PoteauHaut, "pas de haut"); for (BlockPos p : new BlockPos[]{g, a.above()}) l.getBlockState(p).useItemOn(j.getMainHandItem(), l, j, net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(p), Direction.UP, p, false));
+        h.assertTrue(j.getMainHandItem().getCount() == 3 && Courant.de(l).noeud(a).cables.contains(g), "pas accroché par le haut");
+        Registre.CABLE.get().use(l, j, net.minecraft.world.InteractionHand.MAIN_HAND); h.assertTrue(j.getMainHandItem().has(Registre.DEBUT.get()), "un clic à côté lâche le câble");
+        j.gameMode.destroyBlock(a.above()); h.assertTrue(l.getBlockState(a).isAir() && l.getBlockState(a.above()).isAir(), "cassé par le haut, il en reste"); l.setBlockAndUpdate(g, Blocks.AIR.defaultBlockState()); partir(j); h.succeed();
+    }
     @GameTest(template = "vide") public static void personne_dedans(GameTestHelper h) {
         ServerPlayer j = joueur(h); h.setBlock(P.north().below(), Blocks.STONE); j.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, CadreBE.objet("cubion"));
         h.assertFalse(BionItem.poser(j, j.blockPosition(), new Pose("cubion", 28, 0, 28, NORD)), "posé dans quelqu'un"); h.assertFalse(BionItem.poser(j, j.blockPosition().above(40), new Pose("cubion", 28, 0, 28, NORD)), "posé à 40 blocs"); h.assertFalse(BionItem.poser(j, j.blockPosition().east(), new Pose("cubion", 60, 0, 28, NORD)), "hors du bloc"); h.assertFalse(BionItem.poser(j, j.blockPosition().east(), new Pose("nid", 0, 0, 0, NORD)), "autre objet que celui en main"); partir(j); h.succeed();
@@ -242,6 +262,16 @@ public class Essais {
         String m = "minecraft:overworld", c = "essai:clos", n = "essai:nasse";
         h.assertTrue(!Acces.entre(m, c, Acces.SIMPLE) && !Acces.entre(c, m, Acces.SIMPLE) && Acces.entre(m, c, Acces.TABLETTE) && Acces.entre(c, m, Acces.TABLETTE), "tablette seulement, dans les deux sens");
         h.assertTrue(Acces.entre(m, n, Acces.SIMPLE) && !Acces.entre(n, m, Acces.TABLETTE) && Acces.entre(c, c, Acces.SIMPLE) && Acces.entre(m, "minecraft:the_nether", Acces.SIMPLE), "une nasse, et le reste ouvert"); h.succeed();
+    }
+    @GameTest(template = "vide") public static void fermer_une_porte_de_tablette_ferme_son_double(GameTestHelper h) {
+        var l = h.getLevel(); Vec3 a = h.absoluteVec(new Vec3(1.5, 1, 1.5)), b = h.absoluteVec(new Vec3(1.5, 1, 4.5)); Porte[] d = new Porte[4]; var j = h.makeMockPlayer(net.minecraft.world.level.GameType.CREATIVE);
+        for (int i = 0; i < 2; i++) { d[2 * i] = Porte.ouvrirPaire(l, a, 0, Adresse.ici(l, b), Adresse.ici(l, a)); Porte p = d[2 * i]; d[2 * i + 1] = l.getEntitiesOfClass(Porte.class, new net.minecraft.world.phys.AABB(b, b).inflate(4), x -> x != p && !java.util.Arrays.asList(d).contains(x)).stream().findFirst().orElse(null); h.assertTrue(d[2 * i + 1] != null, "pas de double"); }
+        Porte seule = Porte.ouvrir(l, a, 0, Acces.SIMPLE, Adresse.ici(l, b)); var dort = new net.minecraft.nbt.CompoundTag(); d[1].save(dort);
+        d[0].hurt(l.damageSources().playerAttack(j), 1);
+        h.startSequence().thenExecuteAfter(3, () -> { h.assertTrue(d[0].isRemoved() && d[1].isRemoved(), "le double est resté"); h.assertTrue(!d[2].isRemoved() && !d[3].isRemoved() && !seule.isRemoved(), "les autres portes aussi se sont fermées"); d[3].hurt(l.damageSources().playerAttack(j), 1);
+            // le double était dans un endroit pas chargé : il revient tel qu'il a été sauvé
+            Porte r = (Porte) net.minecraft.world.entity.EntityType.create(dort, l).orElseThrow(); r.setUUID(java.util.UUID.randomUUID()); l.addFreshEntity(r); d[1] = r;
+        }).thenExecuteAfter(3, () -> { h.assertTrue(d[2].isRemoved() && d[3].isRemoved(), "dans l'autre sens, non"); h.assertTrue(d[1].isRemoved(), "le double pas chargé est revenu"); h.assertTrue(!seule.isRemoved(), "la porte simple s'est fermée"); seule.discard(); }).thenSucceed();
     }
     @GameTest(template = "vide") public static void un_mob_change_puis_redevient_lui_meme(GameTestHelper h) {
         var l = h.getLevel(); var p = new net.minecraft.world.entity.animal.Pig(net.minecraft.world.entity.EntityType.PIG, l); p.setPos(h.absoluteVec(Vec3.atBottomCenterOf(P))); p.equipSaddle(new ItemStack(Items.SADDLE), null); p.setHealth(3); l.addFreshEntity(p);

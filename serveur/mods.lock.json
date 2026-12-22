@@ -1,16 +1,4 @@
 {
- "gu7yAYhd": {
-  "slug": "cc-tweaked",
-  "cote": "deux",
-  "version": "1.122.0",
-  "fichier": "cc-tweaked-1.21.1-forge-1.122.0.jar",
-  "url": "https://cdn.modrinth.com/data/gu7yAYhd/versions/2jhB1Ii4/cc-tweaked-1.21.1-forge-1.122.0.jar",
-  "sha512": "a111e0afd652843051017149517e8d3b24c17264a8484b50958a9ce108a83991c281e5080c7ae4ad56451b87eb16df52874bfef784ec8b4270d2c57e2d0b84e1",
-  "sha1": "19fcf36b45d5927c8e5785bbf08c8a58fac4ee6a",
-  "taille": 3220921,
-  "licence": "LicenseRef-CCPL",
-  "voulu_par": null
- },
  "fALzjamp": {
   "slug": "chunky",
   "cote": "serveur",
@@ -34,30 +22,6 @@
   "taille": 1164704,
   "licence": "LGPL-3.0-only",
   "voulu_par": "immersive-portals-neoforge"
- },
- "LNytGWDc": {
-  "slug": "create",
-  "cote": "deux",
-  "version": "6.0.10+mc1.21.1",
-  "fichier": "create-1.21.1-6.0.10.jar",
-  "url": "https://cdn.modrinth.com/data/LNytGWDc/versions/UjX6dr61/create-1.21.1-6.0.10.jar",
-  "sha512": "11cc8fc049d2f67f6548c7abfada6b82a3adb5c7ca410a742de04bbca76e03862c518721b88d806f6e6d768a4d68531fdb903a85859b25d1484d550cc7bafd4b",
-  "sha1": "0e97e49837bed766e6f28a4c95b04885d6acc353",
-  "taille": 19123767,
-  "licence": "LicenseRef-Create-Mod-License",
-  "voulu_par": null
- },
- "oWaK0Q19": {
-  "slug": "create-aeronautics",
-  "cote": "deux",
-  "version": "1.2.1+mc1.21.1",
-  "fichier": "create-aeronautics-bundled-1.21.1-1.2.1.jar",
-  "url": "https://cdn.modrinth.com/data/oWaK0Q19/versions/YhZLrAFC/create-aeronautics-bundled-1.21.1-1.2.1.jar",
-  "sha512": "c7899f8a693cf1b4c17a31faf64e631383f6df331b82b517ed6abe01b0464a9f10b226f0336fa8611c5af514375716c4d009d55c7f92640445c68239b63ebc03",
-  "sha1": "fdf1ae69e8b6437e0196b3a35dd2325aa904aba9",
-  "taille": 33030286,
-  "licence": "LicenseRef-Simulated-Project-License",
-  "voulu_par": null
  },
  "NNAgCjsB": {
   "slug": "entityculling",
@@ -95,18 +59,6 @@
   "licence": "Apache-2.0",
   "voulu_par": null
  },
- "m3fKXkyW": {
-  "slug": "immersive_portal_sable_bridge",
-  "cote": "deux",
-  "version": "0.1",
-  "fichier": "immersive_portal_sable_bridge-0.1.jar",
-  "url": "https://cdn.modrinth.com/data/m3fKXkyW/versions/2G04ov0J/immersive_portal_sable_bridge-0.1.jar",
-  "sha512": "6b462ece0e98393df82f288c57058349423862bcebd3e030f88ea0b4369228ef7f5cfe962128972c16c7273307dc3c204837c5ef19f5f753a18fcae3b26abc82",
-  "sha1": "68ce5787d0233ea0ad48194496249ca1b99c6682",
-  "taille": 180797,
-  "licence": "LicenseRef-All-Rights-Reserved",
-  "voulu_par": null
- },
  "YL57xq9U": {
   "slug": "iris",
   "cote": "client",
@@ -122,26 +74,14 @@
  "u6dRKJwZ": {
   "slug": "jei",
   "cote": "deux",
-  "version": "19.27.0.340",
-  "fichier": "jei-1.21.1-neoforge-19.27.0.340.jar",
-  "url": "https://cdn.modrinth.com/data/u6dRKJwZ/versions/YAcQ6elZ/jei-1.21.1-neoforge-19.27.0.340.jar",
-  "sha512": "8bad8eb3c8e974f867e23e4d74598f603c5fbf03eb5356a386dd37cb9fa23e08ad1f58be6b7be50d2fbf9d3fbfaeac8584c70ced736df4b8f82c7c75be242998",
-  "sha1": "27d0d85e7e32e926fc3664ab6815df5cdabb7941",
-  "taille": 1529391,
+  "version": "19.76.1.484",
+  "fichier": "jei-1.21.1-neoforge-19.76.1.484.jar",
+  "url": "https://cdn.modrinth.com/data/u6dRKJwZ/versions/Eynzc0hl/jei-1.21.1-neoforge-19.76.1.484.jar",
+  "sha512": "ba1534370217b888f4cec4381139029745ff99339fe8b0a787c10d9aa1544d178fa621766a26b01a4ea6503a249e1a3ae20275de5787aa107dff4ac007d9a9e8",
+  "sha1": "fddcd847175d82282d6f406c9efa3ff1a95b71de",
+  "taille": 7104181,
   "licence": "MIT",
   "voulu_par": null
- },
- "ordsPcFz": {
-  "slug": "kotlin-for-forge",
-  "cote": "deux",
-  "version": "5.13.0",
-  "fichier": "kotlinforforge-5.13.0-all.jar",
-  "url": "https://cdn.modrinth.com/data/ordsPcFz/versions/9ZlVvei8/kotlinforforge-5.13.0-all.jar",
-  "sha512": "64a26f73e3299ad09b350d3421e3f97a5ccd158d1936fb50fc57f3c88bf6fd33814568bf43a0886f79ada4be65d65d232d9e20a901833150ec5b89a01c46d459",
-  "sha1": "b1d5563f4e3db9ec4a4a2b371560aa171d6de237",
-  "taille": 7364729,
-  "licence": "LGPL-2.1-only",
-  "voulu_par": "tempad"
  },
  "gvQqBUqZ": {
   "slug": "lithium",
@@ -155,6 +95,18 @@
   "licence": "LGPL-3.0-only",
   "voulu_par": null
  },
+ "7tEfOcA7": {
+  "slug": "mezzconfig",
+  "cote": "deux",
+  "version": "0.7.6",
+  "fichier": "mezz_config-1.21.1-neoforge-0.7.6-standalone.jar",
+  "url": "https://cdn.modrinth.com/data/7tEfOcA7/versions/SRjy4ICI/mezz_config-1.21.1-neoforge-0.7.6-standalone.jar",
+  "sha512": "66c19ab4325f1e1291ec9e1c8b3c8b66c6f8deac45084eba4d2b8a4b9d1e22e4365da68963e489cf66a6fc9a8c8858b2eb09ef0ab8c18bd9ccd5d507dbd10396",
+  "sha1": "1253984011719f6b2f34836b68c0fd0bfbba96dd",
+  "taille": 347841,
+  "licence": "MIT",
+  "voulu_par": "jei"
+ },
  "nmDcB62a": {
   "slug": "modernfix",
   "cote": "deux",
@@ -165,42 +117,6 @@
   "sha1": "f73bb3a14c24d90977e63e47c69e50d068b116a6",
   "taille": 633020,
   "licence": "LGPL-3.0-only",
-  "voulu_par": null
- },
- "M1953qlQ": {
-  "slug": "resourceful-config",
-  "cote": "deux",
-  "version": "3.0.11",
-  "fichier": "resourcefulconfig-neoforge-1.21-3.0.11.jar",
-  "url": "https://cdn.modrinth.com/data/M1953qlQ/versions/lSbyRD6v/resourcefulconfig-neoforge-1.21-3.0.11.jar",
-  "sha512": "8e4ccc37732b3f5190e7e98df34dbc1339fe614494fcabf1aeaeab9ad8e5993522964b51be31882000c08c48a6d0096b5458364415bb81f2b2b775a7daf2eb87",
-  "sha1": "6bf2b6ea9c071c00a2abcdc552667fb6f7d21031",
-  "taille": 341009,
-  "licence": "MIT",
-  "voulu_par": "tempad"
- },
- "G1hIVOrD": {
-  "slug": "resourceful-lib",
-  "cote": "deux",
-  "version": "3.0.12",
-  "fichier": "resourcefullib-neoforge-1.21-3.0.12.jar",
-  "url": "https://cdn.modrinth.com/data/G1hIVOrD/versions/x99nCLTm/resourcefullib-neoforge-1.21-3.0.12.jar",
-  "sha512": "a9d20e345faa9bcb297bd95ac9524205834804d1bb13518397dd4f7f62b352b08c3339ee7f7870d3669078ceeb33d5c31ea527aecce4b31d62ec1ff7d8b562c8",
-  "sha1": "24389c8e48ff0e8594e4686b750c494c66a5f8df",
-  "taille": 484332,
-  "licence": "MIT",
-  "voulu_par": "tempad"
- },
- "T9PomCSv": {
-  "slug": "sable",
-  "cote": "deux",
-  "version": "1.2.2+mc1.21.1",
-  "fichier": "sable-neoforge-1.21.1-1.2.2.jar",
-  "url": "https://cdn.modrinth.com/data/T9PomCSv/versions/3FMsUjO4/sable-neoforge-1.21.1-1.2.2.jar",
-  "sha512": "eb7c46649f5aa359f688fecacfa348b205dff0cfc2d27694632c2e1e1f8f4dbab2c31bdc95b2577201529b2597afe49328c7ad8c348d25eaca109f1a02667534",
-  "sha1": "c5ecd3fcf60a31d84112c708abe29e341b2d1b73",
-  "taille": 12719293,
-  "licence": "LicenseRef-PolyForm-Shield-License-1.0.0",
   "voulu_par": null
  },
  "AANobbMI": {
@@ -217,7 +133,7 @@
  },
  "l6YH9Als": {
   "slug": "spark",
-  "cote": "deux",
+  "cote": "serveur",
   "version": "1.10.124-neoforge",
   "fichier": "spark-1.10.124-neoforge.jar",
   "url": "https://cdn.modrinth.com/data/l6YH9Als/versions/v5qtqRQi/spark-1.10.124-neoforge.jar",
@@ -225,18 +141,6 @@
   "sha1": "9430cc2ab64ff89d698be593769fb9f9ee4efae6",
   "taille": 3642581,
   "licence": "GPL-3.0-only",
-  "voulu_par": null
- },
- "gKNwt7xu": {
-  "slug": "tempad",
-  "cote": "deux",
-  "version": "3.0.4",
-  "fichier": "tempad-1.21.1-3.0.4-all.jar",
-  "url": "https://cdn.modrinth.com/data/gKNwt7xu/versions/T26aJH7E/tempad-1.21.1-3.0.4-all.jar",
-  "sha512": "8f577c902ed0074f7636cda73f61f95a4bab4f4009c6039a3ccfaf5d70fe528ab8b9a88ba1f19548c70caea7f652d8b9fbdfba855b5543c3e660b64bd5b18bef",
-  "sha1": "7a4d6837c6f7a4c9a8f4e7054952df25c148033e",
-  "taille": 1696464,
-  "licence": "LicenseRef-Terrarium-License",
   "voulu_par": null
  }
 }

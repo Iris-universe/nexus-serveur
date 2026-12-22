@@ -75,6 +75,11 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
         change();
         return s;
     }
+    /** Une seule pièce : ce qui est autour ou dedans ne bouge pas. */
+    ItemStack retirerSeule(Posee p) {
+        if (p == null || !poses.remove(p)) return ItemStack.EMPTY; ItemStack s = Paquet.fermer(p, List.of());
+        if (level instanceof ServerLevel l && !a("bion_radio")) Radio.sortir(l, worldPosition); change(); return s;
+    }
     /** Deux demi-frames qui se touchent deviennent un cubion ; ce qui est monté dessus reste en place. */
     void fondre(Pose p) {
         Posee a = trouver(p); if (a == null) return;

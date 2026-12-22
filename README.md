@@ -28,8 +28,7 @@ Java 1.21.1, NeoForge. Tout le code d'ici est libre (MIT).
 | **Portes** | tablette (60 s, partout) ou porte simple (elle reste, partout sauf le Néant) ; clic droit pour choisir où aller |
 | **Couleur** | vert : marche en vrai · orange : à l'essai · violet : seulement une idée |
 
-Autour : Create et Aeronautics (machines qui bougent et volent), Immersive Portals (on voit à travers les portails), Tempad (des portes
-vers des lieux enregistrés), CC: Tweaked (ordinateurs).
+Peu d'autres mods, exprès : Immersive Portals (on voit à travers les portes), JEI (chercher une recette), et de quoi rester fluide (Sodium, Iris, Lithium…).
 
 ## Ajouter une pièce, sans toucher au mod
 Une pièce est un fichier JSON dans un **univers**, un dossier git à part (`docs/ARCHITECTURE.md`). Elle arrive chez tous les joueurs sans rien télécharger.

@@ -21,7 +21,7 @@ public class ElecBlock extends Block implements EntityBlock {
     public final Courant.Genre genre; private final VoxelShape forme;
     public ElecBlock(Courant.Genre g, Properties p) {
         super(p); genre = g; registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(ALLUME, false));
-        forme = switch (g) { case POTEAU -> Shapes.or(box(5, 0, 5, 11, 2, 11), box(7, 0, 7, 9, 24, 9)); case PANNEAU -> box(0, 0, 0, 16, 8, 16); case BATTERIE -> box(2, 0, 2, 14, 16, 14);
+        forme = switch (g) { case POTEAU -> Shapes.or(box(5, 0, 5, 11, 2, 11), box(6, 0, 6, 10, 16, 10)); case PANNEAU -> box(0, 0, 0, 16, 8, 16); case BATTERIE -> box(2, 0, 2, 14, 16, 14);
             case INTERRUPTEUR -> box(4, 0, 4, 12, 15, 12); case LAMPE -> box(4, 0, 4, 12, 11.5, 12); case PRISE -> box(3, 0, 3, 13, 13, 13); default -> Shapes.block(); };
     }
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> b) { b.add(FACING, ALLUME); }
@@ -61,6 +61,7 @@ public class ElecBlock extends Block implements EntityBlock {
     @Override protected boolean isSignalSource(BlockState s) { return genre == Courant.Genre.PRISE; }
     @Override protected int getSignal(BlockState s, BlockGetter l, BlockPos p, Direction d) { return genre == Courant.Genre.PRISE && s.getValue(ALLUME) ? 15 : 0; }
 
+    @Override protected void onPlace(BlockState s, Level l, BlockPos p, BlockState a, boolean m) { super.onPlace(s, l, p, a, m); if (genre == Courant.Genre.POTEAU && !s.is(a.getBlock()) && l instanceof ServerLevel sl) PoteauHaut.poser(sl, p); }
     @Override protected void onRemove(BlockState s, Level l, BlockPos p, BlockState n, boolean m) {
         if (!s.is(n.getBlock()) && l instanceof ServerLevel sl) { int k = Courant.de(sl).enlever(p); if (k > 0) popResource(l, p, new ItemStack(Registre.CABLE.get(), k)); }
         super.onRemove(s, l, p, n, m);

@@ -78,6 +78,11 @@ if __name__ == "__main__":
     # --- sur la même machine
     porte("a", MONDE, "tablette", "ici", NEANT); rcon("a", dans(MONDE, "summon chicken 8 80 8 {NoGravity:1b,Tags:[\"poule\"]}")); ok("même machine : la poule prend un corps", attendre(lambda: combien("a", "@e[type=nexus:corps]") == 1)); ferme("a"); time.sleep(2.5)
     porte("a", NEANT, "tablette", "ici", MONDE); rcon("a", f"execute in {NEANT} run tp @e[type=nexus:corps] 8 80.5 8"); ok("et redevient une poule", attendre(lambda: combien("a", "@e[type=chicken,tag=poule]") == 1 and combien("a", "@e[type=nexus:corps]") == 0)); propre()
+    # --- fermer une porte ferme son double
+    np = lambda q, d: "passed" in rcon(q, f"execute in {d} if entity @e[type=nexus:porte,distance=0..]").lower(); ferme("a"); ferme("b"); time.sleep(1)
+    for de, da, vers, dv, u in (("a", MONDE, "b", NEANT, "neant"), ("b", NEANT, "a", MONDE, "atelier")):
+        porte(de, da, "paire", u, dv); ok("la porte et son double", attendre(lambda: np(de, da) and np(vers, dv), 10)); rcon(de, f"execute in {da} run nexus essai fermer"); ok("fermée d'un côté : l'autre machine ferme la sienne", attendre(lambda: not np(vers, dv), 8) and not np(de, da))
+    porte("a", MONDE, "paire", "neant", NEANT); attendre(lambda: np("b", NEANT), 10); rcon("b", f"execute in {NEANT} run nexus essai fermer"); ok("fermée depuis l'arrivée aussi", attendre(lambda: not np("a", MONDE), 8))
     # --- les pannes
     DIA = '{id:"minecraft:diamond",count:%d}'
     porte("a", MONDE, "tablette", "neant", NEANT); rcon("b", "nexus essai perdre"); objet("a", MONDE, DIA % 11); ok("réponse perdue : arrivé", attendre(lambda: combien("b", item("b", "minecraft:diamond")) == 1)); time.sleep(6); rcon("b", "nexus essai normal"); time.sleep(9)

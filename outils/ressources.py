@@ -110,12 +110,17 @@ gri = Image.new("RGBA", (16, 16), (34, 37, 48, 255)); d = ImageDraw.Draw(gri); [
 gro = gri.copy(); d = ImageDraw.Draw(gro); [d.line((2, y, 13, y), fill=c) for y, c in zip(range(3, 14, 2), ((150, 60, 24), (200, 84, 28), (240, 120, 40), (255, 160, 60), (255, 190, 90), (255, 214, 130)))]; sauver(gro, "grille_on")
 for k, c in (("temoin", (62, 30, 32)), ("temoin_on", (88, 232, 140)), ("ampoule", (150, 156, 172)), ("ampoule_on", (255, 240, 200))): sauver(Image.new("RGB", (16, 16), c), k)
 TX = {k: "nexus:block/" + v for k, v in dict(coque="coque_claire", noir="coque", arete="arete", orange="galet", clair="blindage", solaire="solaire", pile="pile", grille="grille", temoin="temoin", ampoule="ampoule", particle="coque_claire").items()}
-def E(z, o, t, vif=False): return uv([boite(0, z, "#" + t, "#" + t, o, brillant=vif)])[0]
+def E(z, o, t, vif=False):
+    e = uv([boite(0, z, "#" + t, "#" + t, o, brillant=vif)])[0]
+    # au-dessus de 16, le jeu irait lire la texture d'à côté
+    if o[1] >= 16:
+        for f, k in (("north", 0), ("south", 0), ("east", 2), ("west", 2)): e["faces"][f]["uv"] = [o[k], round(32 - o[1] - z[1], 3), o[k] + z[k], 32 - o[1]]
+    return e
 def isolateur(h, x=8, y=8): return [E((2, 1, 2), (x - 1, h, y - 1), "clair"), E((1, .6, 1), (x - .5, h + 1, y - .5), "orange")]
 def machines(on):
     r45 = lambda e, a: {**e, "rotation": {"origin": [8, 5, 8], "axis": "x", "angle": a}}
     return {
-     "poteau": [E((6, 1, 6), (5, 0, 5), "coque"), E((4, 1, 4), (6, 1, 6), "arete"), E((2, 25, 2), (7, 2, 7), "arete"), E((10, 1, 1.4), (3, 25, 7.3), "coque"), *isolateur(26, 4), *isolateur(26, 12), E((2, 1.6, 2), (7, 27, 7), "clair"), E((1, .8, 1), (7.5, 28.6, 7.5), "orange")],
+     "poteau": [E((6, 1, 6), (5, 0, 5), "coque"), E((4, 1, 4), (6, 1, 6), "arete"), E((2, 14, 2), (7, 2, 7), "arete"), E((2, 11, 2), (7, 16, 7), "arete"), E((10, 1, 1.4), (3, 25, 7.3), "coque"), *isolateur(26, 4), *isolateur(26, 12), E((2, 1.6, 2), (7, 27, 7), "clair"), E((1, .8, 1), (7.5, 28.6, 7.5), "orange")],
      "generateur": [E((16, 2, 16), (0, 0, 0), "noir"), E((14, 9, 13), (1, 2, 2), "coque"), E((10, 7, .6), (2, 3, 1.4), "grille", on), E((2, 2, .6), (13, 8, 1.4), "temoin", on), E((14.4, 1, 13.4), (.8, 11, 1.8), "orange"), E((3, 4, 3), (2, 12, 10), "arete"), E((2, .3, 2), (2.5, 15.8, 10.5), "noir"), E((4, 2, 4), (6, 12, 6), "noir"), *isolateur(14)],
      "panneau": [E((6, 1, 6), (5, 0, 5), "noir"), E((2, 4, 2), (7, 1, 7), "arete"), r45(E((16, .8, 14), (0, 4.6, 1), "coque"), -22.5), r45(E((15, .2, 13), (.5, 5.4, 1.5), "solaire"), -22.5), E((2, 1.2, 2), (7, 6, 7), "clair")],
      "bloc_batterie": [E((12, 1, 12), (2, 0, 2), "noir"), E((11, 12, 11), (2.5, 1, 2.5), "pile"), E((12, 1, 12), (2, 13, 2), "coque"), *[E((1.4, 7, .3), (4 + 2.2 * i, 4, 2.3), "temoin", on) for i in range(4)], *isolateur(14)],
@@ -129,6 +134,7 @@ for on in (False, True):
         g = {"rotation": [25, 215, 0], "scale": [.5] * 3 if id == "poteau" else [.68] * 3, "translation": [0, -3.4 if id == "poteau" else 0, 0]}
         if on: js(A / f"models/item/{id}.json", {"parent": f"nexus:block/{id}", "display": {**IT, "gui": g}})
         js(A / f"blockstates/{id}.json", {"variants": {f"facing={f},lit={str(o).lower()}": {"model": f"nexus:block/{id}{'_on' if o else ''}", "y": y} for f, y in (("north", 0), ("east", 90), ("south", 180), ("west", 270)) for o in (False, True)}})
+js(A / "blockstates/poteau_haut.json", {"variants": {"": {"model": "nexus:block/poteau_haut"}}}); js(A / "models/block/poteau_haut.json", {"textures": {"particle": "nexus:block/coque_claire"}}); fr["block.nexus.poteau_haut"] = "Poteau électrique"; en["block.nexus.poteau_haut"] = "Power pole"
 ca = Image.new("RGBA", (16, 16), (0, 0, 0, 0)); d = ImageDraw.Draw(ca); [d.ellipse((2 + k, 3 + k, 13 - k, 12 - k), outline=c) for k, c in enumerate(((20, 22, 28), (58, 63, 82), (34, 37, 48)))]; d.line((11, 11, 14, 14), fill=(20, 22, 28), width=2); d.point((14, 14), fill=(236, 160, 92)); d.rectangle((6, 2, 8, 6), fill=(235, 120, 60)); sauver(ca, "cable", "item")
 js(A / "models/item/cable.json", {"parent": "minecraft:item/generated", "textures": {"layer0": "nexus:item/cable"}}); fr["item.nexus.cable"] = "Câble électrique"; en["item.nexus.cable"] = "Power cable"
 MC = lambda s: ["minecraft:" + x for x in s.split()]

@@ -64,18 +64,17 @@ public class CadreBlock extends BaseEntityBlock {
         return InteractionResult.CONSUME;
     }
     private static void bruit(Level l, BlockPos p) { l.playSound(null, p, SoundEvents.COPPER_BREAK, SoundSource.BLOCKS, 0.6f, 1.5f); }
-    /** Clic gauche : seulement ce qu'on vise, jamais tout le bloc. */
+    /** Clic gauche : la pièce visée, seule. Même une frame garnie : le reste tient en place. */
     static void decrocher(ServerPlayer j, BlockPos p, Pose quoi) {
         Level l = j.level();
         if (!j.mayBuild() || !j.canInteractWithBlock(p, 1) || !l.isLoaded(p) || !l.mayInteract(j, p) || !(l.getBlockEntity(p) instanceof CadreBE b)) return;
         Posee vu = b.trouver(quoi); ItemStack o;
         // accroupi sur une frame : elle s'ouvre en deux (vide seulement)
         if (vu != null && j.isShiftKeyDown() && Montage.moitie(quoi.id()) != null) { o = b.separer(vu); if (o.isEmpty()) { l.playSound(null, p, SoundEvents.CHAIN_HIT, SoundSource.BLOCKS, 0.5f, 0.7f); return; } }
-        else o = b.retirer(vu);
+        else o = b.retirerSeule(vu);
         if (o.isEmpty()) return;
         bruit(l, p);
-        // en créatif, un cubion garni n'est quand même pas perdu
-        if (!j.hasInfiniteMaterials() || !Paquet.contenu(Paquet.de(o)).isEmpty()) Registre.donner(j, o);
+        if (!j.hasInfiniteMaterials()) Registre.donner(j, o);
     }
     @Override protected List<ItemStack> getDrops(BlockState s, LootParams.Builder c) {
         return c.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof CadreBE b ? b.tout() : List.of();

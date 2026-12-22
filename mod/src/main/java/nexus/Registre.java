@@ -46,6 +46,7 @@ public final class Registre {
     /** Les machines électriques, une par genre. */
     public static final Map<Courant.Genre, DeferredBlock<ElecBlock>> ELEC = new EnumMap<>(Courant.Genre.class); static final List<DeferredItem<BlockItem>> O_ELEC = new ArrayList<>();
     static { for (var g : Courant.Genre.values()) { var b = BLOCS.register(g == Courant.Genre.BATTERIE ? "bloc_batterie" : g.name().toLowerCase(Locale.ROOT), () -> new ElecBlock(g, metal().noOcclusion().pushReaction(PushReaction.BLOCK).isRedstoneConductor((s, l, p) -> false).lightLevel(s -> !s.getValue(ElecBlock.ALLUME) ? 0 : g == Courant.Genre.LAMPE ? 15 : g == Courant.Genre.GENERATEUR ? 6 : 0))); ELEC.put(g, b); O_ELEC.add(OBJETS.registerSimpleBlockItem(b)); } }
+    static final DeferredBlock<PoteauHaut> POTEAU_HAUT = BLOCS.register("poteau_haut", () -> new PoteauHaut(metal().noOcclusion().noLootTable().pushReaction(PushReaction.BLOCK).isRedstoneConductor((s, l, p) -> false)));
     public static final DeferredItem<CableItem> CABLE = OBJETS.register("cable", () -> new CableItem(new Item.Properties()));
     public static final Supplier<DataComponentType<GlobalPos>> DEBUT = COMPOSANTS.registerComponentType("debut", b -> b.persistent(GlobalPos.CODEC).networkSynchronized(GlobalPos.STREAM_CODEC));
     public static final Supplier<BlockEntityType<ElecBE>> ELEC_BE = BES.register("elec", () -> BlockEntityType.Builder.of(ElecBE::new, ELEC.values().stream().map(DeferredBlock::get).toArray(Block[]::new)).build(null));

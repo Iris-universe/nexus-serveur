@@ -1,21 +1,14 @@
 # slug Modrinth · côté (serveur | client | deux) · version imposée (facultatif) — les versions exactes sont figées dans mods.lock.json par outils/pack.py
-create deux
-# Immersive Portals et Sable (la physique d'Aeronautics) ne s'entendent que par immersive_portal_sable_bridge, fait pour Sable 1.x :
-# avec Sable 2, le jeu plante au lancement (essayé le 22/12/2026). À revoir quand IPSable sort.
-sable deux 1.2.2+mc1.21.1
-create-aeronautics deux 1.2.1+mc1.21.1
+# Peu de mods, exprès : voir à travers les portes, chercher une recette, et de la fluidité. Le reste, c'est le mod du nexus.
 immersive-portals-neoforge deux
-immersive_portal_sable_bridge deux
-tempad deux
-cc-tweaked deux
-# Aeronautics 1.2.1 modifie JEI : une version de JEI plus récente qu'elle fait planter le jeu à l'entrée (essayé le 22/12/2026)
-jei deux 19.27.0.340
+jei deux
 lithium deux
 ferrite-core deux
 modernfix deux
-spark deux
-chunky serveur
-# Sodium récent refuse le Veil livré avec Sable 1.x
+# Immersive Portals 6.0.7 ne connaît que Sodium 0.6 : avec 0.8, le jeu plante en entrant (essayé le 22/12/2026) ; Iris suit Sodium
 sodium client Pb3OXVqC
 iris client t3ruzodq
 entityculling client
+# outils de serveur, invisibles en jeu
+spark serveur
+chunky serveur
