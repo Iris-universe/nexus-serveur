@@ -12,6 +12,7 @@ pkill -f nexus-client/mc || true; python3 outils/rcon.py 26391 essai stop >/dev/
 for i in $(seq 60); do nexus-mc cmd list | grep -q "There are 0 of" && break; [ "$i" = 60 ] && { echo "quelqu'un joue : pas de mise à jour maintenant"; exit 3; }; sleep 10; done
 nexus-mc sauver; serveur/installer.sh
 mkdir -p dist; python3 outils/pack.py mrpack "dist/nexus-$V.mrpack"; [ ! -e ~/.config/nexus-site ] || python3 outils/pack.py site "$(cat ~/.config/nexus-site)"
+[ ! -e ~/.config/nexus-site ] || install -Dm644 "dist/nexus-$V.mrpack" "$(cat ~/.config/nexus-site).dl/Nexus.mrpack"  # lien fixe, épinglé sur Discord
 git add -A; git commit -qm "$V : $N
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>" || true
