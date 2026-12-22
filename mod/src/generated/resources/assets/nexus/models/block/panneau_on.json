@@ -12,6 +12,8 @@
   "grille": "nexus:block/grille_on",
   "temoin": "nexus:block/temoin_on",
   "ampoule": "nexus:block/ampoule_on",
+  "ecran": "nexus:block/ecran_on",
+  "lueur": "nexus:block/lueur",
   "particle": "nexus:block/coque_claire"
  },
  "elements": [

@@ -9,14 +9,23 @@
    "item": "minecraft:ender_pearl"
   },
   {
+   "item": "minecraft:glass_pane"
+  },
+  {
+   "item": "minecraft:copper_ingot"
+  },
+  {
    "item": "minecraft:copper_ingot"
   },
   {
    "item": "minecraft:redstone"
+  },
+  {
+   "item": "minecraft:iron_ingot"
   }
  ],
  "result": {
-  "id": "nexus:porte",
+  "id": "nexus:pupitre",
   "count": 1
  }
 }

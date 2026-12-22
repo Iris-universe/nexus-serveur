@@ -69,9 +69,9 @@ public final class Univers {
     }
     /** Relit le dossier. Tout est vérifié avant de remplacer quoi que ce soit. */
     static int charger() {
-        Path d = dossier(); Map<String, Def> l = new LinkedHashMap<>(); Map<String, Map<String, JsonObject>> regles = new HashMap<>(); Map<String, Acces.Regle> acces = new HashMap<>(); Map<String, String> dims = new HashMap<>(); String i = "", n = "";
+        Path d = dossier(); Map<String, Def> l = new LinkedHashMap<>(); Map<String, Map<String, JsonObject>> regles = new HashMap<>(); Map<String, Acces.Regle> acces = new HashMap<>(); Map<String, String> dims = new HashMap<>(); String i = "", n = ""; Portail.Regle prix = Portail.Regle.BASE;
         if (Files.exists(d.resolve("univers.json"))) {
-            JsonObject u = lire(d.resolve("univers.json")); i = texte(u, "id", ""); n = texte(u, "nom", i);
+            JsonObject u = lire(d.resolve("univers.json")); i = texte(u, "id", ""); n = texte(u, "nom", i); prix = Portail.Regle.lire(u);
             exiger(NOM.matcher(i).matches() && !i.equals("nexus") && !i.equals("minecraft"), "univers.json : id refusé « " + i + " »");
             exiger(u.has("contrat") && u.get("contrat").getAsInt() == 1, "univers.json : ce mod parle le contrat 1");
             for (JsonElement c : liste(u, "requis")) exiger(CAPACITES.contains(c.getAsString()), "l'univers « " + i + " » a besoin de « " + c.getAsString() + " », que ce mod (" + Nexus.version() + ") n'a pas : mets-le à jour");
@@ -80,7 +80,7 @@ public final class Univers {
             if (Files.isDirectory(d.resolve("inclus"))) try (var s = Files.list(d.resolve("inclus"))) { for (Path p : s.filter(Files::isDirectory).sorted().toList()) { pieces(p.resolve("pieces"), p.getFileName().toString(), l); pieces(p.resolve("mobs"), p.getFileName().toString(), l); if (Files.exists(p.resolve("univers.json"))) monde(lire(p.resolve("univers.json")), p.getFileName().toString(), regles, acces, dims); } } catch (IOException e) { throw new UncheckedIOException(e); }
         }
         exiger(l.size() <= PIECES_MAX, "trop de pièces : " + l.size());
-        Acces.poser(acces); dimensions = Map.copyOf(dims); id = i; nom = n; CONNUES.putAll(l); ICI.clear(); ICI.addAll(l.keySet()); ARRIVEES.clear(); ARRIVEES.putAll(regles); publier(); retenir();
+        Portail.regle = prix; Acces.poser(acces); dimensions = Map.copyOf(dims); id = i; nom = n; CONNUES.putAll(l); ICI.clear(); ICI.addAll(l.keySet()); ARRIVEES.clear(); ARRIVEES.putAll(regles); publier(); retenir();
         return l.size();
     }
     /** Ce qu'un univers dit de ses dimensions : qui passe, leur nom, et ce que deviennent les voyageurs. */

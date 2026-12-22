@@ -23,8 +23,8 @@ public final class Voyages {
     public static void lieux(Reseau.Lieux l) { Minecraft mc = Minecraft.getInstance(); if (mc.screen instanceof Ecran e) e.recevoir(l); else mc.setScreen(new Ecran(l)); }
 
     /** Où aller : la liste des dimensions, puis les coordonnées si on veut un endroit précis. */
-    static final class Ecran extends Ecrans.Base {
-        private Reseau.Lieux v; private int choix = -1, haut0; private EditBox cx, cy, cz; private long recu = System.currentTimeMillis();
+    static class Ecran extends Ecrans.Base {
+        Reseau.Lieux v; private int choix = -1, haut0; private EditBox cx, cy, cz; private long recu = System.currentTimeMillis();
         Ecran(Reseau.Lieux v) { super("Où aller", 300, 196); this.v = v; premier(); }
         private void premier() { if (choix < 0 || choix >= v.liste().size() || !v.liste().get(choix).ok()) { choix = -1; for (int i = 0; i < v.liste().size() && choix < 0; i++) if (v.liste().get(i).ok()) choix = i; } }
         void recevoir(Reseau.Lieux l) { v = l; recu = System.currentTimeMillis(); premier(); }
@@ -34,7 +34,7 @@ public final class Voyages {
         }
         @Override public boolean mouseScrolled(double a, double b, double h, double d) { haut0 = Mth.clamp(haut0 - (int) Math.signum(d), 0, Math.max(0, v.liste().size() - 6)); return true; }
         @Override void dessin(GuiGraphics g, int mx, int my) {
-            boolean tab = v.sorte().equals(Acces.TABLETTE); t(g, tab ? "Tablette · où aller ?" : "Porte simple · vers où ?", gx + 10, gy + 9, Ecrans.CLAIR);
+            t(g, court(titre(), 280), gx + 10, gy + 9, Ecrans.CLAIR);
             for (int i = 0; i < 6 && i + haut0 < v.liste().size(); i++) {
                 int k = i + haut0, y = gy + 28 + i * 26; var l = v.liste().get(k); boolean s = l.ok() && mx >= gx + 8 && mx < gx + 186 && my >= y && my < y + 24;
                 g.fill(gx + 8, y, gx + 186, y + 24, s ? Ecrans.SURVOL : Ecrans.CARTE); g.renderOutline(gx + 8, y, 178, 24, k == choix ? Ecrans.VIF : Ecrans.TRAIT);
@@ -43,8 +43,31 @@ public final class Voyages {
             }
             t(g, "X", gx + 200, gy + 33, Ecrans.GRIS); t(g, "Y (vide : surface)", gx + 200, gy + 63, Ecrans.GRIS); t(g, "Z", gx + 200, gy + 93, Ecrans.GRIS);
             Integer x = nombre(cx), y = cy.getValue().isEmpty() ? Integer.valueOf((int) Adresse.SURFACE) : nombre(cy), z = nombre(cz); boolean ok = choix >= 0 && x != null && y != null && z != null;
-            bouton(g, mx, my, gx + 200, gy + 130, 88, 20, "Ouvrir", ok, true, () -> { var l = v.liste().get(choix); PacketDistributor.sendToServer(new Reseau.Ouvrir(new Adresse(l.univers(), l.dimension(), x + .5, y, z + .5, ""))); if (v.mot().isEmpty()) onClose(); else v = new Reseau.Lieux(v.sorte(), v.liste(), ""); });
+            Adresse a = !ok ? null : new Adresse(v.liste().get(choix).univers(), v.liste().get(choix).dimension(), x + .5, y, z + .5, ""); agir(g, mx, my, a);
             if (!v.mot().isEmpty()) t(g, court(v.mot(), 280), gx + 10, gy + haut - 12, Ecrans.VIF);
+        }
+        String titre() { return "Tablette · où aller ?"; }
+        void agir(GuiGraphics g, int mx, int my, Adresse a) { bouton(g, mx, my, gx + 200, gy + 130, 88, 20, "Ouvrir", a != null, true, () -> { PacketDistributor.sendToServer(new Reseau.Ouvrir(a)); if (v.mot().isEmpty()) onClose(); else v = new Reseau.Lieux(v.sorte(), v.liste(), ""); }); }
+    }
+
+    public static void pupitre(Reseau.PortailVu v) { Minecraft mc = Minecraft.getInstance(); if (mc.screen instanceof Pupitre p && p.p.pos().equals(v.pos())) p.recevoir(v); else if (mc.screen == null) mc.setScreen(new Pupitre(v)); }
+    /** Le même choix que la tablette, avec la réserve du portail et ce qu'il coûte. */
+    static final class Pupitre extends Ecran {
+        private Reseau.PortailVu p; private int age;
+        Pupitre(Reseau.PortailVu p) { super(new Reseau.Lieux(Acces.SIMPLE, p.liste(), p.mot())); this.p = p; haut = 226; }
+        void recevoir(Reseau.PortailVu n) { p = n; recevoir(new Reseau.Lieux(Acces.SIMPLE, n.liste(), n.mot())); }
+        private void geste(int q, Adresse a) { PacketDistributor.sendToServer(new Reseau.PortailGeste(p.pos(), q, a)); }
+        private static final Adresse RIEN = new Adresse("", "x", 0, 0, 0, "");
+        @Override public void tick() { if (++age % 20 == 0) geste(0, RIEN); }
+        @Override String titre() { return p.ouvert() ? "Portail · ouvert vers " + p.vers() : "Portail · vers où ?"; }
+        @Override void agir(GuiGraphics g, int mx, int my, Adresse a) {
+            int y = gy + haut - 34, w = 178; boolean plein = p.energie() >= p.reserve() - 2;
+            if (p.ouvert()) bouton(g, mx, my, gx + 200, gy + 130, 88, 20, "Fermer", true, true, () -> geste(2, RIEN)); else bouton(g, mx, my, gx + 200, gy + 130, 88, 20, "Ouvrir", a != null && plein && p.mot().isEmpty(), true, () -> geste(1, a));
+            int prix = p.ouvert() ? p.prend() : a == null ? 0 : a.ici() || a.univers().isEmpty() ? p.ici() : p.ailleurs();
+            if (prix > 0) { t(g, "Tenir ouvert", gx + 200, gy + 156, Ecrans.GRIS); t(g, Electricite.watts(prix), gx + 200, gy + 167, p.ouvert() || prix <= p.libre() ? Ecrans.CLAIR : Electricite.Panneau.ROUGE); }
+            // la réserve, en douze segments, comme l'anneau
+            int k = p.ouvert() ? 12 : (int) (12L * p.energie() / Math.max(1, p.reserve())); for (int i = 0; i < 12; i++) g.fill(gx + 8 + i * w / 12, y, gx + 6 + (i + 1) * w / 12, y + 7, p.faible() ? Electricite.Panneau.ROUGE : i < k ? 0xFF28B5C8 : Ecrans.CARTE);
+            String s = p.faible() ? "Le courant manque" : p.ouvert() ? "Ouvert" : plein ? "Prêt" : p.prend() > 0 ? 100L * p.energie() / p.reserve() + " % · prêt dans " + Electricite.duree((p.reserve() - p.energie()) / (double) p.prend()) : 100L * p.energie() / p.reserve() + " % · rien en trop sur le réseau"; t(g, court(s, 280), gx + 8, y + 11, Ecrans.GRIS);
         }
     }
 
@@ -64,15 +87,16 @@ public final class Voyages {
         }
         /** À travers une porte, son double est exactement dans le cadre : il ne se dessine pas. */
         @Override public boolean shouldRender(Porte p, net.minecraft.client.renderer.culling.Frustum f, double x, double y, double z) {
-            if (OU != null) try { Vec3 v = (Vec3) OU.invokeExact(); if (v != null && v.distanceToSqr(p.getX(), p.getY() + 1.3, p.getZ()) < .1) return false; } catch (Throwable t) { throw new IllegalStateException(t); }
+            if (OU != null) try { Vec3 v = (Vec3) OU.invokeExact(); if (v != null && v.distanceToSqr(p.getX(), p.getY() + p.milieu(), p.getZ()) < .1) return false; } catch (Throwable t) { throw new IllegalStateException(t); }
             return super.shouldRender(p, f, x, y, z);
         }
-        @Override protected boolean shouldShowName(Porte p) { return entityRenderDispatcher.distanceToSqr(p) < 64; }
+        @Override protected boolean shouldShowName(Porte p) { return !p.grande() && entityRenderDispatcher.distanceToSqr(p) < 64; }
         @Override protected float getShadowRadius(Porte p) { return 0; }
         @Override public void render(Porte e, float yaw, float p, PoseStack ps, MultiBufferSource b, int l) {
             float k = Mth.lerp(p, e.tailleAvant, e.taille), t = (e.tickCount + p) / 20; if (k < .01f) return; boolean tab = e.sorte().equals(Acces.TABLETTE);
             int[] c = tab ? new int[]{0x2B1A5E, 0x8F6BFF, 0xE9DFFF} : new int[]{0x062B3A, 0x28B5C8, 0xD8FBFF};
-            ps.pushPose(); ps.translate(0, 1.3, 0); ps.mulPose(Axis.YP.rotationDegrees(-e.getYRot())); ps.scale(.82f * k, 1.24f * k, 1);
+            if (e.faible()) { float w = Mth.sin(t * 23) * Mth.sin(t * 7.3f); k *= .82f + .16f * w; if (w < -.55f) return; }   // le courant manque
+            ps.pushPose(); ps.translate(0, e.milieu(), 0); ps.mulPose(Axis.YP.rotationDegrees(-e.getYRot())); if (e.grande()) ps.scale(1.52f * k, 1.52f * k, 1); else ps.scale(.82f * k, 1.24f * k, 1);
             var m = ps.last(); VertexConsumer v = b.getBuffer(RenderType.debugQuads()); int S = 40, A = 9;
             if (!e.voit()) for (int a = 0; a < A; a++) for (int s = 0; s < S; s++) {
                 float r0 = a / (float) A, r1 = (a + 1f) / A;

@@ -1,0 +1,186 @@
+{
+ "variants": {
+  "large=true,lit=false,place=0": {
+   "model": "nexus:block/anneau_0"
+  },
+  "large=true,lit=false,place=1": {
+   "model": "nexus:block/anneau_1"
+  },
+  "large=true,lit=false,place=2": {
+   "model": "nexus:block/anneau_2"
+  },
+  "large=true,lit=false,place=3": {
+   "model": "nexus:block/anneau_3"
+  },
+  "large=true,lit=false,place=4": {
+   "model": "nexus:block/anneau_4"
+  },
+  "large=true,lit=false,place=5": {
+   "model": "nexus:block/anneau_5"
+  },
+  "large=true,lit=false,place=6": {
+   "model": "nexus:block/anneau_6"
+  },
+  "large=true,lit=false,place=7": {
+   "model": "nexus:block/anneau_7"
+  },
+  "large=true,lit=false,place=8": {
+   "model": "nexus:block/anneau_8"
+  },
+  "large=true,lit=false,place=9": {
+   "model": "nexus:block/anneau_9"
+  },
+  "large=true,lit=false,place=10": {
+   "model": "nexus:block/anneau_10"
+  },
+  "large=true,lit=false,place=11": {
+   "model": "nexus:block/anneau_11"
+  },
+  "large=true,lit=false,place=12": {
+   "model": "nexus:block/anneau_12"
+  },
+  "large=true,lit=true,place=0": {
+   "model": "nexus:block/anneau_0_on"
+  },
+  "large=true,lit=true,place=1": {
+   "model": "nexus:block/anneau_1_on"
+  },
+  "large=true,lit=true,place=2": {
+   "model": "nexus:block/anneau_2_on"
+  },
+  "large=true,lit=true,place=3": {
+   "model": "nexus:block/anneau_3_on"
+  },
+  "large=true,lit=true,place=4": {
+   "model": "nexus:block/anneau_4_on"
+  },
+  "large=true,lit=true,place=5": {
+   "model": "nexus:block/anneau_5_on"
+  },
+  "large=true,lit=true,place=6": {
+   "model": "nexus:block/anneau_6_on"
+  },
+  "large=true,lit=true,place=7": {
+   "model": "nexus:block/anneau_7_on"
+  },
+  "large=true,lit=true,place=8": {
+   "model": "nexus:block/anneau_8_on"
+  },
+  "large=true,lit=true,place=9": {
+   "model": "nexus:block/anneau_9_on"
+  },
+  "large=true,lit=true,place=10": {
+   "model": "nexus:block/anneau_10_on"
+  },
+  "large=true,lit=true,place=11": {
+   "model": "nexus:block/anneau_11_on"
+  },
+  "large=true,lit=true,place=12": {
+   "model": "nexus:block/anneau_12_on"
+  },
+  "large=false,lit=false,place=0": {
+   "model": "nexus:block/anneau_0",
+   "y": 90
+  },
+  "large=false,lit=false,place=1": {
+   "model": "nexus:block/anneau_1",
+   "y": 90
+  },
+  "large=false,lit=false,place=2": {
+   "model": "nexus:block/anneau_2",
+   "y": 90
+  },
+  "large=false,lit=false,place=3": {
+   "model": "nexus:block/anneau_3",
+   "y": 90
+  },
+  "large=false,lit=false,place=4": {
+   "model": "nexus:block/anneau_4",
+   "y": 90
+  },
+  "large=false,lit=false,place=5": {
+   "model": "nexus:block/anneau_5",
+   "y": 90
+  },
+  "large=false,lit=false,place=6": {
+   "model": "nexus:block/anneau_6",
+   "y": 90
+  },
+  "large=false,lit=false,place=7": {
+   "model": "nexus:block/anneau_7",
+   "y": 90
+  },
+  "large=false,lit=false,place=8": {
+   "model": "nexus:block/anneau_8",
+   "y": 90
+  },
+  "large=false,lit=false,place=9": {
+   "model": "nexus:block/anneau_9",
+   "y": 90
+  },
+  "large=false,lit=false,place=10": {
+   "model": "nexus:block/anneau_10",
+   "y": 90
+  },
+  "large=false,lit=false,place=11": {
+   "model": "nexus:block/anneau_11",
+   "y": 90
+  },
+  "large=false,lit=false,place=12": {
+   "model": "nexus:block/anneau_12",
+   "y": 90
+  },
+  "large=false,lit=true,place=0": {
+   "model": "nexus:block/anneau_0_on",
+   "y": 90
+  },
+  "large=false,lit=true,place=1": {
+   "model": "nexus:block/anneau_1_on",
+   "y": 90
+  },
+  "large=false,lit=true,place=2": {
+   "model": "nexus:block/anneau_2_on",
+   "y": 90
+  },
+  "large=false,lit=true,place=3": {
+   "model": "nexus:block/anneau_3_on",
+   "y": 90
+  },
+  "large=false,lit=true,place=4": {
+   "model": "nexus:block/anneau_4_on",
+   "y": 90
+  },
+  "large=false,lit=true,place=5": {
+   "model": "nexus:block/anneau_5_on",
+   "y": 90
+  },
+  "large=false,lit=true,place=6": {
+   "model": "nexus:block/anneau_6_on",
+   "y": 90
+  },
+  "large=false,lit=true,place=7": {
+   "model": "nexus:block/anneau_7_on",
+   "y": 90
+  },
+  "large=false,lit=true,place=8": {
+   "model": "nexus:block/anneau_8_on",
+   "y": 90
+  },
+  "large=false,lit=true,place=9": {
+   "model": "nexus:block/anneau_9_on",
+   "y": 90
+  },
+  "large=false,lit=true,place=10": {
+   "model": "nexus:block/anneau_10_on",
+   "y": 90
+  },
+  "large=false,lit=true,place=11": {
+   "model": "nexus:block/anneau_11_on",
+   "y": 90
+  },
+  "large=false,lit=true,place=12": {
+   "model": "nexus:block/anneau_12_on",
+   "y": 90
+  }
+ }
+}

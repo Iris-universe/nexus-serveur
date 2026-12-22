@@ -340,6 +340,38 @@ public class Essais {
         CableItem.tirer(l, j, s, d); CableItem.tirer(l, j, s, e); h.assertTrue(c.noeud(e).cables.contains(d) && s.getCount() == 1 && !s.has(Registre.DEBUT.get()), "pas tiré");
         CableItem.tirer(l, j, s, e); CableItem.tirer(l, j, s, d); h.assertTrue(c.noeud(e).cables.isEmpty() && j.getInventory().countItem(Registre.CABLE.get()) == 2, "pas repris"); partir(j); h.succeed();
     }
+    /** Un anneau dans le plan z = 2, son pupitre, un générateur plein, la réserve remplie. */
+    private static BlockPos portail(GameTestHelper h) {
+        for (int i = 0; i < 12; i++) h.setBlock(Portail.place(new BlockPos(2, 2, 2), true, i), Registre.ANNEAU.get());
+        BlockPos g = elec(h, Courant.Genre.GENERATEUR, 0, 0), p = elec(h, Courant.Genre.PORTAIL, 4, 0); relier(h, g, p); Courant c = Courant.de(h.getLevel()); c.remplir(h.getLevel(), g, 400_000); c.aJour(h.getLevel()); return p;
+    }
+    private static List<Porte> grandes(GameTestHelper h) { return h.getLevel().getEntitiesOfClass(Porte.class, new net.minecraft.world.phys.AABB(h.absolutePos(new BlockPos(2, 2, 2))).inflate(4), Porte::grande); }
+    @GameTest(template = "vide", timeoutTicks = 500) public static void un_portail_se_charge_s_ouvre_et_lache(GameTestHelper h) {
+        var l = h.getLevel(); BlockPos p = portail(h); Courant c = Courant.de(l); Adresse a = Adresse.ici(l, h.absoluteVec(new Vec3(2.5, 1, 4.5))); String non = Portail.ouvrir(l, p, a); h.assertTrue(non != null && non.contains("charge"), "ouvert à vide : " + non);
+        c.remplir(l, p, 26_000);
+        h.runAfterDelay(4, () -> {
+            int k = 0; for (int i = 0; i < 12; i++) if (h.getBlockState(Portail.place(new BlockPos(2, 2, 2), true, i)).getValue(AnneauBlock.ALLUME)) k++; h.assertTrue(k == 3, "26 % : 3 segments allumés, pas " + k);
+            c.remplir(l, p, 100_000); String n = Portail.ouvrir(l, p, a); h.assertTrue(n == null, "refusé : " + n); h.assertTrue(grandes(h).size() == 2, "deux portes, pas " + grandes(h).size()); c.aJour(l); h.assertTrue(c.noeud(p).flux == -150 && Courant.maintenant(c.noeud(p), l.getGameTime()) == 0, "ouvrir vide la réserve, tenir coûte 150 W : " + c.noeud(p).flux);
+        });
+        BlockPos g = h.absolutePos(new BlockPos(0, 1, 0));
+        h.runAfterDelay(60, () -> { h.assertTrue(grandes(h).size() == 2, "il ne tient pas"); c.couper(g, p); });
+        h.runAfterDelay(110, () -> { h.assertTrue(grandes(h).size() == 2 && grandes(h).stream().allMatch(Porte::faible), "sans courant il vacille d'abord"); relier(h, g, p); });
+        h.runAfterDelay(260, () -> { h.assertTrue(grandes(h).size() == 2 && grandes(h).stream().noneMatch(Porte::faible), "le courant revient : il tient"); c.couper(g, p); });
+        h.runAfterDelay(380, () -> { h.assertTrue(grandes(h).isEmpty() && !c.noeud(p).portail.ouvert(), "sans courant, les deux côtés se ferment"); h.succeed(); });
+    }
+    @GameTest(template = "vide", timeoutTicks = 100) public static void un_portail_suit_son_anneau_et_la_redstone(GameTestHelper h) {
+        var l = h.getLevel(); BlockPos p = portail(h); Courant c = Courant.de(l); Adresse a = Adresse.ici(l, h.absoluteVec(new Vec3(2.5, 1, 4.5))); BlockPos r = new BlockPos(4, 1, 1);
+        c.remplir(l, p, 200_000); h.assertTrue(Portail.ouvrir(l, p, a) == null, "refusé"); h.setBlock(new BlockPos(0, 3, 2), Blocks.AIR);
+        h.runAfterDelay(4, () -> { h.assertTrue(grandes(h).isEmpty(), "anneau cassé, portail ouvert"); h.assertTrue(h.getBlockState(new BlockPos(4, 3, 2)).getValue(AnneauBlock.PLACE) == 0, "les autres restent en arc"); String n = Portail.ouvrir(l, p, a); h.assertTrue(n != null && n.contains("anneau"), "" + n);
+            h.setBlock(new BlockPos(0, 3, 2), Registre.ANNEAU.get()); c.remplir(l, p, 200_000); h.setBlock(r, Blocks.REDSTONE_BLOCK); });
+        h.runAfterDelay(10, () -> { h.assertTrue(grandes(h).size() == 2, "la redstone l'ouvre vers la dernière destination"); Courant d = Courant.lire(c.save(new net.minecraft.nbt.CompoundTag(), l.registryAccess()), l.registryAccess()); h.assertTrue(d.noeud(p).portail.ouvert() && d.noeud(p).portail.paire.equals(c.noeud(p).portail.paire) && d.noeud(p).portail.vers.equals(a) && d.portails.size() == c.portails.size(), "pas sauvegardé"); h.setBlock(r, Blocks.AIR); });
+        h.runAfterDelay(16, () -> { h.assertTrue(grandes(h).isEmpty(), "le signal tombe : il se ferme"); h.succeed(); });
+    }
+    @GameTest(template = "vide", timeoutTicks = 60) public static void une_ancienne_porte_simple_est_rendue(GameTestHelper h) {
+        var l = h.getLevel(); Vec3 a = h.absoluteVec(new Vec3(2.5, 1, 2.5)); Porte p = Porte.ouvrir(l, a, 0, Acces.SIMPLE, Adresse.ici(l, h.absoluteVec(new Vec3(1.5, 1, 4.5)))); var t = new net.minecraft.nbt.CompoundTag(); p.save(t); p.discard(); t.remove("libre");
+        l.addFreshEntity(net.minecraft.world.entity.EntityType.create(t, l).orElseThrow()); h.runAfterDelay(4, () -> { h.assertItemEntityCountIs(Registre.O_PORTE.get(), new BlockPos(2, 1, 2), 3, 1); ServerPlayer j = joueur(h); j.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Registre.O_PORTE.get())); j.getMainHandItem().use(l, j, net.minecraft.world.InteractionHand.MAIN_HAND);
+            h.assertTrue(j.getInventory().countItem(Registre.ANNEAU.get().asItem()) == 12 && j.getInventory().countItem(Registre.O_PORTE.get()) == 0, "pas déballée"); h.succeed(); });
+    }
     @GameTest(template = "vide") public static void l_interrupteur_suit_la_redstone(GameTestHelper h) {
         var l = h.getLevel(); Courant c = Courant.de(l); BlockPos i = elec(h, Courant.Genre.INTERRUPTEUR, 2, 2); BlockPos r = new BlockPos(2, 1, 3);
         h.runAfterDelay(2, () -> h.setBlock(r, Blocks.REDSTONE_BLOCK)); h.runAfterDelay(4, () -> { h.assertFalse(c.noeud(i).coupe, "signal = fermé"); h.setBlock(r, Blocks.AIR); });

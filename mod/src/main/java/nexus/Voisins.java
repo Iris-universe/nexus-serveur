@@ -141,9 +141,11 @@ public final class Voisins {
     static CompoundTag lire(byte[] b) throws IOException { return NbtIo.readCompressed(new ByteArrayInputStream(b), NbtAccounter.create(2_097_152)); }
 
     /** La tablette ouvre aussi le double de sa porte chez le voisin, pour pouvoir revenir. */
-    static void doubler(Adresse vers, Adresse retour, UUID paire, long fin, float yaw) {
+    static void doubler(Adresse vers, Adresse retour, UUID paire, long fin, float yaw) { doubler(vers, retour, paire, fin, yaw, null); }
+    /** `pupitre` : c'est un portail électrique ; redit toutes les 10 s tant qu'il tient. */
+    static void doubler(Adresse vers, Adresse retour, UUID paire, long fin, float yaw, net.minecraft.core.BlockPos pupitre) {
         Voisin v = voisins.get(vers.univers()); if (v == null || fil == null) return;
-        CompoundTag t = new CompoundTag(); t.put("vers", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, vers).getOrThrow()); t.put("retour", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, retour).getOrThrow()); t.putUUID("paire", paire); t.putFloat("yaw", yaw); t.putLong("reste", fin - System.currentTimeMillis());
+        CompoundTag t = new CompoundTag(); t.put("vers", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, vers).getOrThrow()); t.put("retour", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, retour).getOrThrow()); t.putUUID("paire", paire); t.putFloat("yaw", yaw); t.putLong("reste", fin - System.currentTimeMillis()); if (pupitre != null) t.putLong("pupitre", pupitre.asLong());
         fil.execute(() -> { try { demander(v, "/porte", octets(t)); } catch (Exception e) { JOURNAL.info("Porte de retour chez {} pas ouverte : {}", v.id, e.toString()); } });
     }
     /** Le double fermé à la main se ferme chez le voisin. On redit jusqu'à ce qu'il réponde, ou que l'heure de fin s'en charge. */
@@ -154,7 +156,8 @@ public final class Voisins {
     private static Reponse porte(byte[] b) throws Exception {
         CompoundTag t = lire(b); Adresse vers = Adresse.CODEC.parse(NbtOps.INSTANCE, t.get("vers")).getOrThrow(), retour = Adresse.CODEC.parse(NbtOps.INSTANCE, t.get("retour")).getOrThrow();
         return serveur.submit(() -> {
-            ServerLevel l = vers.bonne() ? serveur.getLevel(vers.cle()) : null; if (l == null || !Acces.entrer(vers.dimension(), Acces.TABLETTE)) return new Reponse(409, "refusé");
+            ServerLevel l = vers.bonne() ? serveur.getLevel(vers.cle()) : null; boolean grand = t.contains("pupitre"); if (l == null || !Acces.entrer(vers.dimension(), grand ? Acces.SIMPLE : Acces.TABLETTE)) return new Reponse(409, "refusé");
+            if (grand) { Porte.portail(l, Porte.arrivee(l, vers), Float.isFinite(t.getFloat("yaw")) ? t.getFloat("yaw") : 0, retour, t.getUUID("paire"), net.minecraft.core.BlockPos.of(t.getLong("pupitre")), false, Math.max(1, t.getLong("reste"))); return new Reponse(200, "ok"); }
             return Porte.ouvrir(l, Porte.arrivee(l, vers), Float.isFinite(t.getFloat("yaw")) ? t.getFloat("yaw") : 0, Acces.TABLETTE, retour, t.hasUUID("paire") ? t.getUUID("paire") : null, t.contains("reste") ? t.getLong("reste") : Porte.DUREE * 50L) != null ? new Reponse(200, "ok") : new Reponse(409, "refusé");
         }).get(10, TimeUnit.SECONDS);
     }

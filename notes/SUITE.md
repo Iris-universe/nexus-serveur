@@ -1,11 +1,11 @@
-0.12.0 · Le portail électrique
-- ⚡ Le portail normal devient une vraie **machine** : un anneau à bâtir, relié à ton réseau électrique
-- 🔋 Il se charge, s'illumine peu à peu, puis s'ouvre. Rester ouvert consomme ; aller sur une autre machine coûte plus cher
-- 🚨 Plus de courant ? Il vacille, puis se ferme, avec son double à l'arrivée
+0.13.0 · Le cubion sur tuyau, à construire
+- 🛞 Une frame autour d'un tuyau, puis **deux faces miroir**, A et B, une de chaque côté
+- 🔄 Avec les deux : il avance, recule et tourne autour du tuyau. Une seule, ou deux pareilles : il ne bouge pas
+- 🎛️ Une vraie télécommande, la redstone ou la radio pour le faire partir. Il garde ses bions en roulant
 **Ensuite, dans l'ordre**
-- 🛞 Le cubion sur tuyau à construire : deux faces miroir pour avancer et tourner, comme le vrai
 - 🏠 Ton univers, chez toi : ton monde s'ouvre au multivers depuis ta machine, sans serveur au milieu ni code
-- 🪪 Chaque objet qui voyage porte la **signature** de son univers d'origine
+- 🪪 Chaque objet qui voyage porte la **signature** de son univers d'origine, et une copie ne vaut rien
 - 📱 Le téléphone, avec l'app ploxi0n
 - 🖨️ L'imprimante 3D, puis le poste à braser, puis les PCB
+- 📽️ La face projecteur
 - ✨ Un rendu propre à chaque univers (shaders)

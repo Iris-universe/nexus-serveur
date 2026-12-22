@@ -133,6 +133,19 @@ public final class Reseau {
         static final StreamCodec<ByteBuf, CourantGeste> C = StreamCodec.composite(BlockPos.STREAM_CODEC, CourantGeste::pos, ByteBufCodecs.VAR_INT, CourantGeste::quoi, CourantGeste::new);
         @Override public Type<CourantGeste> type() { return T; }
     }
+    /** Le pupitre d'un portail. libre = watts encore disponibles sur le réseau. */
+    public record PortailVu(BlockPos pos, int energie, int reserve, int prend, int libre, int ici, int ailleurs, boolean ouvert, boolean faible, String vers, String mot, List<Lieu> liste) implements CustomPacketPayload {
+        static final Type<PortailVu> T = Reseau.type("portail");
+        static final StreamCodec<RegistryFriendlyByteBuf, PortailVu> C = StreamCodec.of((b, v) -> { b.writeBlockPos(v.pos); for (int i : new int[]{v.energie, v.reserve, v.prend, v.libre, v.ici, v.ailleurs}) b.writeInt(i); b.writeBoolean(v.ouvert); b.writeBoolean(v.faible); b.writeUtf(v.vers, 128); b.writeUtf(v.mot, 128); b.writeCollection(v.liste, (x, y) -> Lieu.C.encode(x, y)); },
+            b -> new PortailVu(b.readBlockPos(), b.readInt(), b.readInt(), b.readInt(), b.readInt(), b.readInt(), b.readInt(), b.readBoolean(), b.readBoolean(), b.readUtf(128), b.readUtf(128), b.readList(x -> Lieu.C.decode(x))));
+        @Override public Type<PortailVu> type() { return T; }
+    }
+    /** quoi : 0 = relire, 1 = ouvrir, 2 = fermer. */
+    public record PortailGeste(BlockPos pos, int quoi, Adresse vers) implements CustomPacketPayload {
+        static final Type<PortailGeste> T = Reseau.type("portail_geste");
+        static final StreamCodec<RegistryFriendlyByteBuf, PortailGeste> C = StreamCodec.of((b, g) -> { b.writeBlockPos(g.pos); b.writeVarInt(g.quoi); g.vers.ecrire(b); }, b -> new PortailGeste(b.readBlockPos(), b.readVarInt(), Adresse.lire(b)));
+        @Override public Type<PortailGeste> type() { return T; }
+    }
     static void ouvrirCourant(ServerPlayer j, BlockPos p) { Courant.de(j.serverLevel()).ciel(p); var v = Courant.de(j.serverLevel()).vue(j.serverLevel(), p); if (v != null) PacketDistributor.sendToPlayer(j, v); }
     private static void courant(ServerPlayer j, CourantGeste g) {
         if (!j.level().isLoaded(g.pos) || !j.canInteractWithBlock(g.pos, 2) || !(j.level().getBlockState(g.pos).getBlock() instanceof ElecBlock b)) return;
@@ -142,7 +155,7 @@ public final class Reseau {
     }
 
     /** Le langage entre le jeu et le serveur. Il ne change que si un message change en cassant : une petite version du mod reste compatible. */
-    static final String LANGAGE = "5";
+    static final String LANGAGE = "6";
     static void enregistrer(RegisterPayloadHandlersEvent e) {
         var r = e.registrar(LANGAGE);
         r.playToClient(Pieces.T, Pieces.C, (p, c) -> { if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) return; Catalogue.recevoir(p.liste); nexus.client.NexusClient.pieces(p); });
@@ -154,6 +167,8 @@ public final class Reseau {
         r.playToServer(Demander.T, Demander.C, (p, c) -> { byte[] b = Univers.apparence(p.empreinte); if (b != null) PacketDistributor.sendToPlayer((ServerPlayer) c.player(), new Apparence(p.empreinte, b)); });
         r.playToClient(CourantVu.T, CourantVu.C, (p, c) -> nexus.client.Electricite.vu(p));
         r.playToServer(CourantGeste.T, CourantGeste.C, (p, c) -> courant((ServerPlayer) c.player(), p));
+        r.playToClient(PortailVu.T, PortailVu.C, (p, c) -> nexus.client.Voyages.pupitre(p));
+        r.playToServer(PortailGeste.T, PortailGeste.C, (p, c) -> Portail.geste((ServerPlayer) c.player(), p));
         r.playToClient(MagasinVu.T, MagasinVu.C, (p, c) -> nexus.client.Ecrans.magasin(p));
         r.playToClient(EtalVu.T, EtalVu.C, (p, c) -> nexus.client.Ecrans.etal(p));
         r.playToServer(Commander.T, Commander.C, (p, c) -> { ServerPlayer j = (ServerPlayer) c.player(); if (pres(j)) ouvrirMagasin(j, dire(Magasin.commander(j, p.panier, p.x, p.z), "Commande partie")); });

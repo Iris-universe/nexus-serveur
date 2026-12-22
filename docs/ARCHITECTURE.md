@@ -77,6 +77,7 @@ Limite connue : si un joueur ramasse un objet tout juste arrivé, quitte, et que
 
 ## 6. Les portes et l’accès ✅
 - Adresse : `univers / dimension / x y z / moment`. `moment` est réservé : une version passée d'un univers (commit + sauvegarde) ouverte en lecture seule 💭.
+- **Portail électrique** (`Portail`, sorte `simple`) : le pupitre est un nœud de `Courant`, donc il décide même là où rien n'est chargé ; la porte et son double ne font que le suivre. Vers une autre machine, il redit toutes les 10 s qu'il tient (bail de 60 s) ; sans nouvelles, le double se ferme.
 - Deux sortes de porte : `simple` et `tablette`. Chaque dimension dit lesquelles marchent, **séparément pour entrer et pour sortir** :
   `"acces": {"neant:neant": {"entrer": ["tablette"], "sortir": ["tablette"]}}`. Sans règle, les deux marchent.
 - Le Néant : la tablette seulement, dans les deux sens. Une porte simple posée là-bas ne s'allume pas.

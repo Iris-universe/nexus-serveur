@@ -58,7 +58,7 @@ public final class Electricite {
 
     public static void vu(Reseau.CourantVu v) { Minecraft mc = Minecraft.getInstance(); if (mc.screen instanceof Panneau p && p.v.pos().equals(v.pos())) p.v = v; else if (mc.screen == null) mc.setScreen(new Panneau(v)); }
     static String watts(int w) { return w >= 10_000 ? String.format(java.util.Locale.FRENCH, "%.1f kW", w / 1000.) : w + " W"; }
-    private static String duree(double s) { return s < 60 ? (int) s + " s" : s < 3600 ? (int) (s / 60) + " min" : s < 360_000 ? (int) (s / 3600) + " h " + (int) (s % 3600 / 60) : "plus de 100 h"; }
+    static String duree(double s) { return s < 60 ? (int) s + " s" : s < 3600 ? (int) (s / 60) + " min" : s < 360_000 ? (int) (s / 3600) + " h " + (int) (s % 3600 / 60) : "plus de 100 h"; }
     static class Panneau extends Ecrans.Base {
         static final int BLEU = 0xFF5CB8E6, ROUGE = 0xFFE65C5C; Reseau.CourantVu v; int age;
         Panneau(Reseau.CourantVu v) { super("Réseau électrique", 236, 176); this.v = v; }

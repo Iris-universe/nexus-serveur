@@ -25,7 +25,7 @@ Java 1.21.1, NeoForge. Tout le code d'ici est libre (MIT).
 | **Étal** | ta boutique : elle vend même quand tu n'es pas là |
 | **Tuyaux** | deux tuyaux voisins se relient seuls. **Clé à tuyau** : clic droit sur une branche pour la couper, encore un clic pour la remettre |
 | **Cubion sur tuyau** | pose des tuyaux, pose-le dessus, il roule, tourne dans les coudes et s'arrête aux coupures. On peut monter dessus |
-| **Portes** | tablette (60 s, partout) ou porte simple (elle reste, partout sauf le Néant) ; clic droit pour choisir où aller |
+| **Portes** | tablette (60 s, partout) ou portail électrique (12 segments d'anneau, un pupitre, du courant ; partout sauf le Néant) |
 | **Couleur** | vert : marche en vrai · orange : à l'essai · violet : seulement une idée |
 
 Peu d'autres mods, exprès : Immersive Portals (on voit à travers les portes), JEI (chercher une recette), et de quoi rester fluide (Sodium, Iris, Lithium…).
@@ -60,7 +60,7 @@ serveur/installer.sh             # installer ou mettre à jour le serveur (Linux
 ```
 
 ## Les portes et le multivers
-La **tablette** ouvre une porte de 60 s vers n'importe quelle dimension ; la **porte simple** reste, mais ne mène pas au Néant. Une dimension peut être sur une autre
+La **tablette** ouvre une porte de 60 s vers n'importe quelle dimension ; le **portail électrique** reste ouvert tant que le réseau le nourrit, mais ne mène pas au Néant. Ce qu'il coûte se règle dans `univers.json` : `"portail": {"reserve": 100000, "charge": 1000, "ici": 150, "ailleurs": 400}` (joules, puis watts). Une dimension peut être sur une autre
 machine : `voisins.json` à côté du monde (format en tête de `Voisins.java`, jamais dans git), une clé par paire. Les objets, les mobs et les joueurs
 passent, sac compris. Pour accueillir des joueurs : `accepts-transfers=true` dans `server.properties` et `"public": "adresse:port"` dans `voisins.json`.
 `outils/essai-voyage.py` et `outils/essai-joueur.py` rejouent tout avec deux serveurs, un vrai jeu et des pannes.

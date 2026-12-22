@@ -83,6 +83,16 @@ if __name__ == "__main__":
     for de, da, vers, dv, u in (("a", MONDE, "b", NEANT, "neant"), ("b", NEANT, "a", MONDE, "atelier")):
         porte(de, da, "paire", u, dv); ok("la porte et son double", attendre(lambda: np(de, da) and np(vers, dv), 10)); rcon(de, f"execute in {da} run nexus essai fermer"); ok("fermée d'un côté : l'autre machine ferme la sienne", attendre(lambda: not np(vers, dv), 8) and not np(de, da))
     porte("a", MONDE, "paire", "neant", NEANT); attendre(lambda: np("b", NEANT), 10); rcon("b", f"execute in {NEANT} run nexus essai fermer"); ok("fermée depuis l'arrivée aussi", attendre(lambda: not np("a", MONDE), 8))
+    # --- le portail électrique : anneau, pupitre en 12 80 5, générateur en 12 80 3
+    ferme("a"); ferme("b"); T = [(0, -2), (1, -2), (2, -1), (2, 0), (2, 1), (1, 2), (0, 2), (-1, 2), (-2, 1), (-2, 0), (-2, -1), (-1, -2)]
+    rcon("a", *[f"setblock {8 + u} {81 + v} 8 nexus:anneau" for u, v in T], "setblock 12 80 5 nexus:pupitre", "setblock 12 80 3 nexus:generateur", "data merge block 12 80 5 {}"); time.sleep(.5)
+    PU = "nexus portail 12 80 5 "; r = rcon("a", PU + "ouvrir neant neant:neant 8 -9999 8"); ok("un portail ne mène pas au Néant", "tablette" in r, r)
+    r = rcon("a", PU + "ouvrir neant minecraft:overworld 8 80 8"); ok("sans courant, il ne s'ouvre pas", "courant" in r, r)
+    rcon("a", "nexus portail 12 80 3 remplir", "nexus essai cable 12 80 3 12 80 5"); time.sleep(.3); r = rcon("a", PU + "remplir", PU + "ouvrir neant minecraft:overworld 8 80 8"); ok("il s'ouvre vers l'autre machine", "ouvert" in r[1], r)
+    ok("avec son double là-bas", attendre(lambda: np("b", MONDE), 10)); t1 = time.time()
+    objet("a", MONDE, '{id:"minecraft:gold_ingot",count:3}'); rcon("b", "setblock 8 79 8 stone"); ok("un objet y passe", attendre(lambda: combien("b", item("b", "minecraft:gold_ingot")) == 1, 15))
+    rcon("b", "save-all flush"); tuer("b"); lancer("b"); pret("b"); ok("l'autre machine redémarre : le double tient, et un seul", attendre(lambda: combien("b", "@e[type=nexus:porte]") == 1, 25)); time.sleep(max(0, 22 - (time.time() - t1))); ok("toujours un seul après", combien("b", "@e[type=nexus:porte]") == 1, combien("b", "@e[type=nexus:porte]"))
+    rcon("a", "setblock 12 80 3 air"); time.sleep(2); ok("courant coupé : il vacille d'abord", np("a", MONDE) and np("b", MONDE)); ok("puis se ferme des deux côtés", attendre(lambda: not np("a", MONDE) and not np("b", MONDE), 12)); propre()
     # --- les pannes
     DIA = '{id:"minecraft:diamond",count:%d}'
     porte("a", MONDE, "tablette", "neant", NEANT); rcon("b", "nexus essai perdre"); objet("a", MONDE, DIA % 11); ok("réponse perdue : arrivé", attendre(lambda: combien("b", item("b", "minecraft:diamond")) == 1)); time.sleep(6); rcon("b", "nexus essai normal"); time.sleep(9)

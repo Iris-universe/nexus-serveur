@@ -23,8 +23,8 @@ final class Fenetre {
         var type = BuiltInRegistries.ENTITY_TYPE.getOptional(net.minecraft.resources.ResourceLocation.parse("immersive_portals:portal")).orElse(null); if (type == null) return List.of();
         List<Entity> r = new ArrayList<>(); double a = Math.toRadians(p.getYRot());
         for (int s = -1; s <= 1; s += 2) {
-            Entity e = type.create(l); if (e == null) break; CompoundTag t = new CompoundTag(); ListTag pos = new ListTag(); for (double v : new double[]{p.getX(), p.getY() + MILIEU, p.getZ()}) pos.add(DoubleTag.valueOf(v)); t.put("Pos", pos);
-            t.putDouble("width", 2 * MOITIE_L); t.putDouble("height", 2 * MOITIE_H); vecteur(t, "axisW", new Vec3(s * Math.cos(a), 0, s * Math.sin(a))); vecteur(t, "axisH", new Vec3(0, 1, 0)); vecteur(t, "destination", arrivee.add(0, MILIEU, 0)); t.putString("dimensionTo", Acces.nom(vers));
+            Entity e = type.create(l); if (e == null) break; CompoundTag t = new CompoundTag(); ListTag pos = new ListTag(); for (double v : new double[]{p.getX(), p.getY() + p.milieu(), p.getZ()}) pos.add(DoubleTag.valueOf(v)); t.put("Pos", pos);
+            t.putDouble("width", 2 * (p.grande() ? Portail.RAYON : MOITIE_L)); t.putDouble("height", 2 * (p.grande() ? Portail.RAYON : MOITIE_H)); vecteur(t, "axisW", new Vec3(s * Math.cos(a), 0, s * Math.sin(a))); vecteur(t, "axisH", new Vec3(0, 1, 0)); vecteur(t, "destination", arrivee.add(0, p.milieu(), 0)); t.putString("dimensionTo", Acces.nom(vers));
             for (String k : List.of("teleportable", "interactable", "hasCrossPortalCollision", "fuseView")) t.putBoolean(k, false); for (String k : List.of("doRenderPlayer", "isVisible")) t.putBoolean(k, true);
             t.putDouble("scale", 1); t.putDouble("rotationA", 1); t.putString("portalTag", "nexus"); t.put("portalShape", ovale());
             e.load(t); NOTRES.add(e.getUUID()); if (l.addFreshEntity(e)) r.add(e); else NOTRES.remove(e.getUUID());
