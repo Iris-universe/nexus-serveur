@@ -8,7 +8,8 @@ immersive-portals-neoforge deux
 immersive_portal_sable_bridge deux
 tempad deux
 cc-tweaked deux
-jei deux
+# Aeronautics 1.2.1 modifie JEI : une version de JEI plus récente qu'elle fait planter le jeu à l'entrée (essayé le 22/12/2026)
+jei deux 19.27.0.340
 lithium deux
 ferrite-core deux
 modernfix deux

@@ -6,8 +6,8 @@ pkill -f 'nexus-client/mc'; python3 outils/rcon.py 26391 essai stop 2>/dev/null;
 python3 outils/pack.py serveur $S/mods >/dev/null || exit 1; rm -f $S/mods/*.retire $S/mods/nexus-*; cp "$(ls -t mod/build/libs/nexus-*.jar | head -1)" $S/mods/
 (cd $S; setsid nohup nice ./run.sh nogui > /tmp/nexus-inst/boot.log 2>&1 < /dev/null &)
 : > $V/client.log; setsid nohup outils/vrai-client.sh > $V/lance.log 2>&1 < /dev/null &
-for i in $(seq 100); do
-  sleep 1; grep -q 'Essai joined' /tmp/nexus-inst/boot.log && { echo "entré en $i s"; exit 0; }
-  grep -qE 'pre-loading phase|MixinApplyError|Crash report saved|Failed to' $V/client.log && { sleep 1; break; }
+for i in $(seq 170); do
+  sleep 1; grep -q 'Essai joined' /tmp/nexus-inst/boot.log && { echo "entré en $i s"; for j in $(seq 40); do sleep 1; grep -q 'Game crashed\|Crash report saved' $V/client.log && break 2; grep -q 'Essai left' /tmp/nexus-inst/boot.log && break 2; done; echo "toujours là 40 s après"; exit 0; }
+  grep -qE 'pre-loading phase|MixinApplyError|Crash report saved|Failed to load' $V/client.log && { sleep 1; break; }
 done
 grep -hE 'pre-loading phase|Mixin apply for mod|Caused by|Crash report|disconnect' $V/client.log /tmp/nexus-inst/boot.log | cut -c1-320 | sort -u | head -12; exit 1
