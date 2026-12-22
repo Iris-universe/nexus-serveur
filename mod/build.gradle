@@ -1,10 +1,11 @@
 plugins { id 'java-library'; id 'net.neoforged.moddev' version '2.0.151' }
-version = '0.13.0'
+version = '0.14.0'
 group = 'nexus'
 base { archivesName = 'nexus-neoforge-1.21.1' }
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 neoForge {
     version = '21.1.268'
+    accessTransformers.from file('src/main/resources/META-INF/accesstransformer.cfg')
     runs {
         client { client(); gameDirectory = file('runs/client'); programArguments.addAll '--username', 'Essai', '--width', '1280', '--height', '720', '--quickPlayMultiplayer', '127.0.0.1:26390' }
         server { server(); gameDirectory = file('runs/serveur'); programArgument '--nogui' }
@@ -13,5 +14,6 @@ neoForge {
     mods { nexus { sourceSet sourceSets.main } }
 }
 sourceSets.main.resources.srcDir 'src/generated/resources'
+sourceSets.main.resources.srcDir '../lien/dist' // nexus-lien compilé : lien/construire.sh (sans lui le mod marche, mais ne s'ouvre pas au multivers)
 processResources { inputs.property 'v', version; filesMatching('META-INF/neoforge.mods.toml') { expand v: version } }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }

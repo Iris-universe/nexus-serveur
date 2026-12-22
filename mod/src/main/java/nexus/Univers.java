@@ -25,7 +25,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 public final class Univers {
     /** Les mécaniques que ce mod sait faire. Une qui change en cassant prend le numéro suivant. */
-    public static final Set<String> CAPACITES = Set.of("piece@1", "effets@1", "signal@1", "tuyau@1", "magasin@1", "corps@1", "porte@1", "acces@1", "voyageur@1", "passager@1", "montage@1");
+    public static final Set<String> CAPACITES = Set.of("piece@1", "effets@1", "signal@1", "tuyau@1", "magasin@1", "corps@1", "porte@1", "acces@1", "voyageur@1", "passager@1", "montage@1", "multivers@1");
     static final Pattern NOM = Pattern.compile("[a-z0-9][a-z0-9_-]{0,31}"), COMPLET = Pattern.compile("[a-z0-9][a-z0-9_-]{0,31}:[a-z0-9][a-z0-9_-]{0,63}");
     static final int BOITES_MAX = 256, APPARENCE_MAX = 24576, PIECES_MAX = 1000;
 
@@ -62,7 +62,10 @@ public final class Univers {
 
     // --- lecture ------------------------------------------------------------------------------------------------------
     /** Une erreur arrête le démarrage avec une phrase claire : un monde ouvert sans ses pièces les perdrait. */
+    private static MinecraftServer serveur;
+    static boolean idBon(String i) { return NOM.matcher(i).matches() && !i.equals("nexus") && !i.equals("minecraft"); }
     static void demarrer(MinecraftServer s) {
+        serveur = s;
         CONNUES.clear(); registre = s.getWorldPath(LevelResource.ROOT).resolve("data/nexus_connues.json");
         if (Files.exists(registre)) for (var e : lire(registre).entrySet()) { Def d = def(e.getKey(), e.getValue().getAsJsonObject()); CONNUES.put(e.getKey(), d); }
         charger();
@@ -70,6 +73,7 @@ public final class Univers {
     /** Relit le dossier. Tout est vérifié avant de remplacer quoi que ce soit. */
     static int charger() {
         Path d = dossier(); Map<String, Def> l = new LinkedHashMap<>(); Map<String, Map<String, JsonObject>> regles = new HashMap<>(); Map<String, Acces.Regle> acces = new HashMap<>(); Map<String, String> dims = new HashMap<>(); String i = "", n = ""; Portail.Regle prix = Portail.Regle.BASE;
+        String[] soi = Multivers.identite(serveur); if (soi != null) { i = soi[0]; n = soi[1]; }
         if (Files.exists(d.resolve("univers.json"))) {
             JsonObject u = lire(d.resolve("univers.json")); i = texte(u, "id", ""); n = texte(u, "nom", i); prix = Portail.Regle.lire(u);
             exiger(NOM.matcher(i).matches() && !i.equals("nexus") && !i.equals("minecraft"), "univers.json : id refusé « " + i + " »");

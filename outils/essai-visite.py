@@ -1,0 +1,21 @@
+"""Un vrai jeu passe d'un univers à un inconnu, de machine à machine, et revient. 
+  essai-visite.py     environ 2 min ; images dans /tmp/nexus-vue"""
+import importlib.util, os, re, subprocess, sys, time
+from pathlib import Path
+import shutil
+R = Path(__file__).resolve().parent; s = importlib.util.spec_from_file_location("m", R / "essai-multivers.py"); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); v = m.v; rcon, attendre, ok = v.rcon, v.attendre, v.ok
+la=lambda q:"Essai" in rcon(q,"list"); liste=lambda q:rcon(q,"nexus multivers liste"); photo=lambda n:subprocess.run([R/"vue.sh","photo",n])
+t0 = time.time(); v.preparer()
+for q in v.S:
+    (v.D / q / "voisins.json").unlink(); shutil.rmtree(v.D / q / "univers"); f = v.D / q / "server.properties"; f.write_text(f.read_text() + "accepts-transfers=true\nallow-flight=true\n")
+m.lancer("a"); m.lancer("b"); v.pret("a"); v.pret("b"); rcon("a", "nexus multivers ouvrir Chez Alice"); rcon("b", "nexus multivers ouvrir Chez Bob")
+subprocess.run(["pkill","-f","gameDir .*nexus-client/seul"]); time.sleep(1); subprocess.Popen([R/"vrai-client.sh"],env={**os.environ,"SEUL":"1","PORT":str(v.S["a"][1])},start_new_session=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+ok("ouverts tous les deux",attendre(lambda:"allumé" in liste("a") and "allumé" in liste("b"),120),liste("a")); ia=re.search(r"(\w+) · « Chez Alice",liste("b"))[1]; ib=re.search(r"(\w+) · « Chez Bob",liste("a"))[1]
+ok("le jeu entre chez Alice",attendre(lambda:la("a"),90)); rcon("a","gamemode survival Essai","clear Essai","give Essai diamond 7","effect give Essai night_vision infinite 0 true"); time.sleep(3)
+def passer(q,u,x):
+    rcon(q,"kill @e[type=nexus:porte]"); r=attendre(lambda:"ouverte" in rcon(q,f"execute positioned {x} -60 8 rotated 0 0 run nexus porte paire {u} minecraft:overworld {x} -60 8"),25); ok("la porte s'ouvre vers "+u,r); rcon(q,f"tp Essai {x} -60 5.5 0 8"); time.sleep(6); photo("p"+q); rcon(q,f"tp Essai {x} -60 8")
+passer("a",ib,8); ok("il arrive chez Bob, de machine à machine",attendre(lambda:la("b"),60)); ok("et n'est plus chez Alice",not la("a")); time.sleep(3); photo("chezbob")
+i=rcon("b","data get entity Essai Inventory"); ok("avec son sac","diamond" in i,i); p=rcon("b","data get entity Essai Pos"); ok("devant la porte","8." in p or "7." in p,p); print("  ",p); rcon("b","give Essai apple 3")
+passer("b",ia,12); ok("il revient chez Alice",attendre(lambda:la("a"),60)); time.sleep(2); i=rcon("a","data get entity Essai Inventory"); ok("avec son sac et la pomme de là-bas","diamond" in i and "apple" in i,i); c=rcon("a","nexus sac Essai"); ok("une copie de secours l'attend","1 ·" in c,c); c=rcon("a","nexus sac Essai rendre 1"); ok("mais pas tant que son sac est là","déjà ici" in c,c)
+subprocess.run(["pkill", "-f", "gameDir .*nexus-client/seul"]); [rcon(q, "stop") for q in v.S]; [v.P[q].wait(60) for q in v.S]
+print(f"{len(v.FAUTES)} échec(s), {time.time() - t0:.0f} s"); sys.exit(bool(v.FAUTES))

@@ -111,6 +111,10 @@ public class Porte extends Entity {
     }
     static boolean libre(ServerLevel l, Vec3 v) { return l.noBlockCollision(null, new AABB(v.x - .3, v.y + .05, v.z - .3, v.x + .3, v.y + 1.8, v.z + .3)); }
 
+    /** Un univers avec qui on ne partage rien n'a pas plus de quatre portes ici. Redire qu'une porte tient n'en ouvre pas une autre. */
+    static boolean peuEncore(net.minecraft.server.MinecraftServer s, String univers, UUID paire) { if (paire != null && BAUX.containsKey(paire)) return true; int n = 0; for (ServerLevel l : s.getAllLevels()) for (Entity e : l.getAllEntities()) if (e instanceof Porte p && p.vers != null && p.vers.univers().equals(univers)) n++; return n < 4; }
+    /** Une porte ouverte vers cet univers, tout près de là. */
+    static boolean pres(ServerLevel l, Adresse a, String univers) { return !l.getEntitiesOfClass(Porte.class, AABB.ofSize(new Vec3(a.x(), a.y(), a.z()), 16, 16, 16), p -> p.vers != null && p.vers.univers().equals(univers)).isEmpty(); }
     static Vec3 devant(Vec3 v) { return v.add(0, 0, 1.2); }
     /** Vers où regarde la porte. */
     private Vec3 normale() { return Vec3.directionFromRotation(0, getYRot()); }

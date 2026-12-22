@@ -1,10 +1,10 @@
-0.14.0 · Ton univers, chez toi
-- 🏠 Ton monde s'ouvre au multivers **depuis ta machine** : un bouton dans le menu, rien à ouvrir sur ta box
-- 🌍 Les univers se trouvent tout seuls, sans serveur au milieu ni code
-- 🔒 Un inconnu peut visiter, mais rien n'entre ni ne sort de ses poches. Tu peux bloquer un univers
+0.15.0 · D'où vient cet objet ?
+- 🪪 Chaque objet qui voyage porte la **signature** de son univers d'origine
+- 🔒 Une copie ne vaut rien : l'univers d'origine sait qui a le vrai
+- 🔍 Il suffit de regarder l'objet pour voir d'où il vient, et si c'est vérifié
 **Ensuite, dans l'ordre**
-- 🪪 Chaque objet qui voyage porte la **signature** de son univers d'origine, et une copie ne vaut rien
 - 📱 Le téléphone, avec l'app ploxi0n
-- 🖨️ L'imprimante 3D, puis le poste à braser, puis les PCB
+- 📡 Les antennes, et une antenne chère vers le vrai internet
+- 🧩 Créer ses propres bions, puis l'imprimante 3D, le poste à braser et les PCB
 - 📽️ La face projecteur
 - ✨ Un rendu propre à chaque univers (shaders)

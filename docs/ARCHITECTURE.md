@@ -119,3 +119,25 @@ Il manque une action ou une capacité ? C'est une PR sur le mod commun, d'abord 
 - Ordre : le soleil, puis le combustible, enfin les batteries ; le surplus les recharge. Plus de demande que de possible : le disjoncteur saute et attend une main. Plus rien du tout : tout s'éteint, et repart seul quand la production revient.
 - Les blocs changent d'état au tick suivant, jamais pendant le calcul : une prise peut commander son propre interrupteur sans boucle.
 - Une machine de plus = une ligne dans `Genre`, une forme dans `outils/ressources.py`.
+
+## Le multivers sans serveur (`Lien`, `Multivers`, dossier `lien/`)
+
+- **Un univers est sa clé publique.** La clé privée reste dans `nexus/cles/` sur la machine, jamais dans le monde ni dans git : donner son monde ne donne pas son identité. L'`id` finit par 8 caractères de la clé. Le premier vu avec un nom le garde.
+- **`nexus-lien`** (Rust, [iroh](https://github.com/n0-computer/iroh)) tourne à côté du jeu et lui donne des ports locaux qui mènent chez les autres. Connexion directe et chiffrée, à travers les box ; si elle ne passe pas, un relais d'iroh fait suivre sans pouvoir lire.
+- **Se trouver** : un tableau de 8 cases dans le réseau distribué de BitTorrent (BEP 44), que tout le monde lit et réécrit, puis de proche en proche (`/connus`). Une ligne du tableau ne prouve rien : c'est la clé qui répond, ou personne. Quelqu'un de malveillant peut vider ou remplir le tableau ; ceux qui se sont déjà rencontrés (`nexus/connus.json`) se retrouvent sans lui.
+- **Le courrier** est le même qu'avec `voisins.json`, signé avec un secret que les deux clés calculent chacune de leur côté.
+- **Ouvert, c'est ouvert** : on vient et on repart avec son sac, ses objets et ses bêtes, par le même journal qu'entre deux serveurs de `voisins.json`. `personne` = rien n'entre, sauf un joueur parti d'ici qui rentre chez lui. Bloquer un univers renvoie d'abord ses joueurs, avec leur sac.
+- Ce qui reste limité pour un univers venu par la liaison : arriver, regarder et ouvrir une porte à 512 blocs du point de départ (ou près d'une porte déjà ouverte vers lui), 4 portes, 120 arrivées par minute, et seulement des objets et des mobs (pas de wagon à commandes). Il ne peut redemander (`/sac`) qu'un sac arrivé par sa porte. Le compte Minecraft est toujours vérifié.
+- **Un monde solo s'éteint** : quand un invité le quitte, ou quand le monde se ferme, son sac rentre tout de suite chez lui (`/rends`). Si son univers est éteint à ce moment, il le redemandera quand les deux seront allumés.
+- **La copie de secours** : à chaque départ, l'univers quitté garde une copie datée du sac (les 5 dernières). `/nexus sac JOUEUR` les montre, `/nexus sac JOUEUR rendre N` en rend une, seulement si le vrai sac est encore dehors ; il ne sera alors plus accepté ici. Jamais rendue toute seule.
+- **Ce que ça n'empêche pas** : le maître d'un univers peut fabriquer ce qu'il veut chez lui et l'envoyer, abîmer le sac d'un joueur venu chez lui, ou en envoyer un faux à son nom. C'est la confiance choisie en ouvrant ; `connus`, `bloquer` et la copie de secours sont là pour ça, l'origine signée des objets viendra ensuite.
+- Commandes : `/nexus multivers ouvrir NOM`, `accueil tous|connus|personne`, `fermer`, `liste`, `bloquer|accepter UNIVERS`. Essai : `outils/essai-multivers.py`.
+- L'essai utilise le vrai réseau : il lui faut internet.
+
+## Au final, tout est un bion
+
+Le but : des composants (imprimés, gravés, brasés) font un bion, des bions font un cubion, et une machine **est** un cubion. Le jeu sert à concevoir de vraies machines, puis à en sortir les plans.
+- Une machine nouvelle se monte comme un cubion : pas de bloc à part quand on peut l'éviter. Ce qu'elle sait faire vient des bions montés dedans, jamais d'un type caché.
+- La démonter rend toutes ses pièces, intactes, pour en faire une autre. Le moins possible de bions qui ne servent qu'à une machine.
+- Cotes, masses et consommations réelles ; là où le jeu simplifie, le plan le dit.
+- Les machines déjà là (générateur, batterie, lampe, pupitre du portail) sont encore des blocs : elles suivront.

@@ -24,7 +24,8 @@ Java 1.21.1, NeoForge. Tout le code d'ici est libre (MIT).
 | **Crédits** | 500 au départ ; le magasin rachète des minerais (1000 par jour au plus) ; `/credits`, `/credits payer` |
 | **Étal** | ta boutique : elle vend même quand tu n'es pas là |
 | **Tuyaux** | deux tuyaux voisins se relient seuls. **Clé à tuyau** : clic droit sur une branche pour la couper, encore un clic pour la remettre |
-| **Cubion sur tuyau** | pose des tuyaux, pose-le dessus, il roule, tourne dans les coudes et s'arrête aux coupures. On peut monter dessus |
+| **Cubion sur tuyau** | pose une frame autour d'un tuyau, puis ses deux faces miroir (A et B) : il roule, tourne sur lui-même et s'arrête au bout. Une seule face, il ne bouge pas |
+| **Multivers** | en solo : Échap, « Ouvrir au multivers ». Ton monde tourne chez toi, les autres y entrent par une porte, avec leur sac |
 | **Portes** | tablette (60 s, partout) ou portail électrique (12 segments d'anneau, un pupitre, du courant ; partout sauf le Néant) |
 | **Couleur** | vert : marche en vrai · orange : à l'essai · violet : seulement une idée |
 
@@ -51,6 +52,7 @@ Un signal qui traverse 1 600 cubions collés d'un coup : environ 2 ms (un tour d
 ```
 cd mod && ./gradlew build        # Java 21
 outils/essais.sh                 # vérifications sur un serveur sans écran
+outils/essai-voyage.py · essai-multivers.py · essai-visite.py · essai-solo.py   # entre machines : deux serveurs, deux inconnus, un vrai jeu, un monde solo
 outils/vue.sh demarrer           # vrai jeu sans écran + vitrine ; outils/photos.sh pour les captures
 outils/mailles.py                # refaire les formes depuis les plans
 # écrire notes/VERSION.md (patch note, posté sur Discord), puis :

@@ -161,8 +161,15 @@ public final class Reseau {
         ouvrirCourant(j, g.pos);
     }
 
+    /** Le jeu quitte ce monde et entre là : « adresse:port », ou « lien:CLÉ » de machine à machine. */
+    public record Partir(String adresse) implements CustomPacketPayload {
+        static final Type<Partir> T = Reseau.type("partir");
+        static final StreamCodec<ByteBuf, Partir> C = StreamCodec.composite(COURT, Partir::adresse, Partir::new);
+        @Override public Type<Partir> type() { return T; }
+    }
+
     /** Le langage entre le jeu et le serveur. Il ne change que si un message change en cassant : une petite version du mod reste compatible. */
-    static final String LANGAGE = "7";
+    static final String LANGAGE = "8";
     static void enregistrer(RegisterPayloadHandlersEvent e) {
         var r = e.registrar(LANGAGE);
         r.playToClient(Pieces.T, Pieces.C, (p, c) -> { if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) return; Catalogue.recevoir(p.liste); nexus.client.NexusClient.pieces(p); });
@@ -172,6 +179,7 @@ public final class Reseau {
         r.playToServer(Mains.T, Mains.C, (p, c) -> Atelier.geste((ServerPlayer) c.player(), p));
         r.playToServer(Ouvrir.T, Ouvrir.C, (p, c) -> TabletteItem.ouvrir((ServerPlayer) c.player(), p));
         r.playToServer(Demander.T, Demander.C, (p, c) -> { byte[] b = Univers.apparence(p.empreinte); if (b != null) PacketDistributor.sendToPlayer((ServerPlayer) c.player(), new Apparence(p.empreinte, b)); });
+        r.playToClient(Partir.T, Partir.C, (p, c) -> nexus.client.Maison.partir(p.adresse));
         r.playToClient(CourantVu.T, CourantVu.C, (p, c) -> nexus.client.Electricite.vu(p));
         r.playToServer(CourantGeste.T, CourantGeste.C, (p, c) -> courant((ServerPlayer) c.player(), p));
         r.playToClient(PortailVu.T, PortailVu.C, (p, c) -> nexus.client.Voyages.pupitre(p));

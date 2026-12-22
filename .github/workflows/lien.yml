@@ -1,0 +1,15 @@
+# La liaison pour Mac (les autres systèmes : lien/construire.sh). À la main : gh workflow run lien
+name: lien
+on: workflow_dispatch
+permissions: { contents: read }
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add x86_64-apple-darwin aarch64-apple-darwin
+      - run: cargo build --release --locked --target x86_64-apple-darwin --target aarch64-apple-darwin
+        working-directory: lien
+      - run: mkdir -p d && cp lien/target/aarch64-apple-darwin/release/nexus-lien d/mac-arm64 && cp lien/target/x86_64-apple-darwin/release/nexus-lien d/mac-x64
+      - uses: actions/upload-artifact@v4
+        with: { name: dist-mac, path: d }

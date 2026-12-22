@@ -9,14 +9,14 @@ def la(q):
     except OSError: return False
 def sac(q): return [re.sub(r"^.*?data: ", "", rcon(q, f"data get entity Essai {k}")).strip() for k in ("Inventory", "EnderItems", "XpLevel")]
 def client(q):
-    subprocess.run(["pkill", "-f", "nexus-client/mc"]); time.sleep(1); subprocess.Popen([Path(__file__).with_name("vrai-client.sh")], env={**os.environ, "SEUL": "1", "PORT": str(S[q][1])}, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    subprocess.run(["pkill", "-f", "gameDir .*nexus-client/seul"]); time.sleep(1); subprocess.Popen([Path(__file__).with_name("vrai-client.sh")], env={**os.environ, "SEUL": "1", "PORT": str(S[q][1])}, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     if not attendre(lambda: la(q), 90): print(Path("/tmp/nexus-vue/client.log").read_text()[-1500:]); sys.exit("✗ le jeu n'entre pas")
 def aller(q): rcon({"a": "b", "b": "a"}[q], f"transfer 127.0.0.1 {S[q][1]} Essai"); return attendre(lambda: la(q), 40)
 def passer(q, sorte, u, dim):
     rcon(q, "kill @e[type=nexus:porte]"); ici = re.search(r'"(.*?)"', rcon(q, "data get entity Essai Dimension")).group(1); attendre(lambda: "ouverte" in rcon(q, f"execute in {ici} positioned 8 100 8 run nexus porte {sorte} {u} {dim} 8 -9999 8"), 25); time.sleep(2.5); rcon(q, f"execute in {ici} run tp Essai 8 100 8")
 def journal(q, d): return [x.name for x in (E.D / q / "world/nexus_voyages" / d).glob("*.nbt")]
 def fin():
-    subprocess.run(["pkill", "-f", "nexus-client/mc"]); [p.kill() for p in E.P.values() if p.poll() is None]; print(f"{len(E.FAUTES)} échec(s), {time.time() - t0:.0f} s"); sys.exit(bool(E.FAUTES))
+    subprocess.run(["pkill", "-f", "gameDir .*nexus-client/seul"]); [p.kill() for p in E.P.values() if p.poll() is None]; print(f"{len(E.FAUTES)} échec(s), {time.time() - t0:.0f} s"); sys.exit(bool(E.FAUTES))
 t0 = time.time(); E.preparer()
 for q in S:
     f = E.D / q / "server.properties"; f.write_text(f.read_text() + "accepts-transfers=true\nallow-flight=true\nmax-tick-time=-1\n"); f = E.D / q / "voisins.json"; v = json.loads(f.read_text()); v["public"] = f"127.0.0.1:{S[q][1]}"; f.write_text(json.dumps(v))

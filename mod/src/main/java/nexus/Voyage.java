@@ -147,7 +147,7 @@ public final class Voyage {
     }
 
     // --- arrivée ------------------------------------------------------------------------------------------------------
-    static Voisins.Reponse recevoir(MinecraftServer s, String de, byte[] b) throws Exception { CompoundTag t = Voisins.lire(b); return s.submit(() -> { try { return arriver(t, de); } catch (IOException e) { throw new CompletionException(e); } }).get(10, TimeUnit.SECONDS); }
+    static Voisins.Reponse recevoir(MinecraftServer s, String de, byte[] b) throws Exception { CompoundTag t = Voisins.lire(b); for (String k : List.of("rendu", "rappel", "perime")) t.remove(k); return s.submit(() -> { try { return arriver(t, de); } catch (IOException e) { throw new CompletionException(e); } }).get(10, TimeUnit.SECONDS); }
     static Voisins.Reponse arriver(CompoundTag t, String de) throws IOException {
         String n = UUID.fromString(t.getString("numero")).toString(); Path p = dossier.resolve("arrives/" + n + ".nbt"); boolean joueur = Passager.joueur(t), chezNous = t.getBoolean("rendu") || t.getBoolean("rappel");
         if (Files.exists(p) || Files.exists(dossier.resolve("arrives/" + n + ".ok"))) { if (joueur && t.getBoolean("rappel")) Passager.oublier(t); return new Voisins.Reponse(200, joueur && !chezNous ? Voisins.adresse() : "déjà là"); }
@@ -155,15 +155,19 @@ public final class Voyage {
         Adresse a = Adresse.CODEC.parse(NbtOps.INSTANCE, t.get("vers")).result().orElse(null); ServerLevel l = a != null && a.bonne() && a.ici() ? serveur.getLevel(a.cle()) : null;
         if (t.getInt("v") != 1) return new Voisins.Reponse(409, "version inconnue"); if (l == null) return new Voisins.Reponse(409, "cette dimension n'existe pas");
         if (!t.getBoolean("rendu") && !Acces.entrer(a.dimension(), t.getString("sorte"))) return new Voisins.Reponse(409, "cette porte n'entre pas ici");
+        Voisins.Voisin loin = Voisins.voisin(de); boolean inconnu = loin != null && loin.cle != null; String trop = Voisins.trop(loin, a, joueur && Passager.dehors(t)); if (trop != null) return new Voisins.Reponse(409, trop);
+        if (inconnu && joueur && serveur.getPlayerList().getPlayer(t.getUUID("joueur")) != null) return new Voisins.Reponse(409, "il est déjà là");
         t.putString("par", de); t.putUUID("entite", UUID.randomUUID()); String non = adopter(t); if (non != null) return new Voisins.Reponse(409, non);
         if (joueur) { if (!chezNous && Voisins.adresse().isEmpty()) return new Voisins.Reponse(409, "pas de joueurs ici"); Passager.perimer(t); ecrire(p, Voisins.octets(t)); Passager.garder(t); return new Voisins.Reponse(200, chezNous ? "ok" : Voisins.adresse()); }
         Entity e = creer(l, a, t); if (e == null) return new Voisins.Reponse(409, "impossible ici");
+        // d'un univers qu'on n'a pas choisi : des objets et des bêtes, pas un wagon à commandes ni une charge allumée
+        if (inconnu && !(e instanceof ItemEntity) && !e.getSelfAndPassengers().allMatch(x -> x instanceof Mob)) return new Voisins.Reponse(409, "seuls les objets et les mobs entrent ici");
         // ce serveur l'effacerait aussitôt : mieux vaut le renvoyer chez lui
         if (e instanceof net.minecraft.world.entity.animal.Animal && !serveur.isSpawningAnimals() || l.getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL && e.getType().getCategory() == MobCategory.MONSTER && !t.getBoolean("rendu")) return new Voisins.Reponse(409, "il ne survivrait pas ici");
         ecrire(p, Voisins.octets(t)); apparaitre(l, e, n); return new Voisins.Reponse(200, "ok");
     }
     /** Fait connaître ses pièces à ce monde. Le même nom avec un autre dessin reste à part, sous « nom--empreinte ». */
-    private static String adopter(CompoundTag t) {
+    static String adopter(CompoundTag t) {
         Map<String, String> m = new HashMap<>(); CompoundTag d = t.getCompound("defs"); if (d.size() > 256) return "trop de pièces";
         try { for (String k : d.getAllKeys()) m.put(k, Univers.adopter(k, com.google.gson.JsonParser.parseString(d.getString(k)).getAsJsonObject())); } catch (RuntimeException e) { return "pièce illisible : " + e.getMessage(); }
         if (!m.isEmpty()) { Univers.annoncer(); t.put("donnees", renommer(t.get("donnees"), m)); } if (m.containsKey(t.getString("id"))) t.putString("id", m.get(t.getString("id"))); return null;
