@@ -15,6 +15,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraft.world.phys.Vec3;
 import nexus.*;
 
 /** Les portes, les voyageurs et l'écran de la tablette. */
@@ -51,6 +52,21 @@ public final class Voyages {
     static final class PorteVue extends EntityRenderer<Porte> {
         PorteVue(EntityRendererProvider.Context c) { super(c); shadowRadius = 0; }
         @Override public ResourceLocation getTextureLocation(Porte p) { return InventoryMenu.BLOCK_ATLAS; }
+        /** L'endroit que montre la porte qu'on est en train de dessiner (Immersive Portals), ou null. */
+        private static final java.lang.invoke.MethodHandle OU = ou();
+        private static java.lang.invoke.MethodHandle ou() {
+            if (net.neoforged.fml.ModList.get().isLoaded("immersive_portals_core")) try {
+                var l = java.lang.invoke.MethodHandles.publicLookup(); Class<?> r = Class.forName("qouteall.imm_ptl.core.render.context_management.PortalRendering"), p = Class.forName("qouteall.imm_ptl.core.portal.Portal");
+                var rend = l.findStatic(r, "isRendering", java.lang.invoke.MethodType.methodType(boolean.class)); var dest = java.lang.invoke.MethodHandles.filterReturnValue(l.findStatic(r, "getRenderingPortal", java.lang.invoke.MethodType.methodType(p)), l.findVirtual(p, "getDestPos", java.lang.invoke.MethodType.methodType(Vec3.class)));
+                return java.lang.invoke.MethodHandles.guardWithTest(rend, dest, java.lang.invoke.MethodHandles.constant(Vec3.class, null));
+            } catch (ReflectiveOperationException e) { com.mojang.logging.LogUtils.getLogger().warn("Immersive Portals a changé : le double d'une porte se verra", e); }
+            return null;
+        }
+        /** À travers une porte, son double est exactement dans le cadre : il ne se dessine pas. */
+        @Override public boolean shouldRender(Porte p, net.minecraft.client.renderer.culling.Frustum f, double x, double y, double z) {
+            if (OU != null) try { Vec3 v = (Vec3) OU.invokeExact(); if (v != null && v.distanceToSqr(p.getX(), p.getY() + 1.3, p.getZ()) < .1) return false; } catch (Throwable t) { throw new IllegalStateException(t); }
+            return super.shouldRender(p, f, x, y, z);
+        }
         @Override protected boolean shouldShowName(Porte p) { return entityRenderDispatcher.distanceToSqr(p) < 64; }
         @Override protected float getShadowRadius(Porte p) { return 0; }
         @Override public void render(Porte e, float yaw, float p, PoseStack ps, MultiBufferSource b, int l) {

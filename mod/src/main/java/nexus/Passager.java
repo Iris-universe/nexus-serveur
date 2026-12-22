@@ -97,7 +97,9 @@ final class Passager {
         } catch (IOException | RuntimeException e) { JOURNAL.error("Le sac de {} reste dans {}", j.getScoreboardName(), p, e); dire(j, "Ton sac est gardé, mais il ne s'ouvre pas"); }
     }
     private static void placer(ServerPlayer j, Adresse a) {
-        ServerLevel l = serveur.getLevel(a.cle()); if (l == null || j.hasDisconnected()) return; Vec3 v = Porte.arrivee(l, a);
+        ServerLevel l = serveur.getLevel(a.cle()); if (l == null || j.hasDisconnected()) return; Vec3 v = Porte.arrivee(l, a), pas = Vec3.directionFromRotation(0, j.getYRot()).scale(.9);
+        if (Porte.libre(l, v.add(pas))) v = v.add(pas); // devant le double, pas dedans
+       
         if (l == j.level()) j.teleportTo(l, v.x, v.y, v.z, j.getYRot(), j.getXRot()); else Acces.passer(j, new DimensionTransition(l, v, Vec3.ZERO, j.getYRot(), j.getXRot(), DimensionTransition.DO_NOTHING)); j.setPortalCooldown(40);
     }
     /** Le sac prend sa place ; ce que le joueur avait déjà sur lui est rangé autour, ou posé par terre. */

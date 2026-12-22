@@ -1,8 +1,9 @@
-0.11.1 · Des portes bien en face
-- 🌀 À travers une porte, on ne voit plus son double flotter : les deux portes ne font qu'une
-- ↔️ On ressort dans le bon sens, sans saut d'image
+0.12.0 · Le portail électrique
+- ⚡ Le portail normal devient une vraie **machine** : un anneau à bâtir, relié à ton réseau électrique
+- 🔋 Il se charge, s'illumine peu à peu, puis s'ouvre. Rester ouvert consomme ; aller sur une autre machine coûte plus cher
+- 🚨 Plus de courant ? Il vacille, puis se ferme, avec son double à l'arrivée
 **Ensuite, dans l'ordre**
-- ⚡ Le portail normal devient une machine **électrique** : un anneau à bâtir, qui se charge puis s'ouvre, et se ferme sans courant
+- 🛞 Le cubion sur tuyau à construire : deux faces miroir pour avancer et tourner, comme le vrai
 - 🏠 Ton univers, chez toi : ton monde s'ouvre au multivers depuis ta machine, sans serveur au milieu ni code
 - 🪪 Chaque objet qui voyage porte la **signature** de son univers d'origine
 - 📱 Le téléphone, avec l'app ploxi0n

@@ -265,13 +265,20 @@ public class Essais {
     }
     @GameTest(template = "vide") public static void fermer_une_porte_de_tablette_ferme_son_double(GameTestHelper h) {
         var l = h.getLevel(); Vec3 a = h.absoluteVec(new Vec3(1.5, 1, 1.5)), b = h.absoluteVec(new Vec3(1.5, 1, 4.5)); Porte[] d = new Porte[4]; var j = h.makeMockPlayer(net.minecraft.world.level.GameType.CREATIVE);
-        for (int i = 0; i < 2; i++) { d[2 * i] = Porte.ouvrirPaire(l, a, 0, Adresse.ici(l, b), Adresse.ici(l, a)); Porte p = d[2 * i]; d[2 * i + 1] = l.getEntitiesOfClass(Porte.class, new net.minecraft.world.phys.AABB(b, b).inflate(4), x -> x != p && !java.util.Arrays.asList(d).contains(x)).stream().findFirst().orElse(null); h.assertTrue(d[2 * i + 1] != null, "pas de double"); }
+        for (int i = 0; i < 2; i++) { d[2 * i] = Porte.ouvrirPaire(l, a, 0, Adresse.ici(l, b)); Porte p = d[2 * i]; d[2 * i + 1] = l.getEntitiesOfClass(Porte.class, new net.minecraft.world.phys.AABB(b, b).inflate(4), x -> x != p && !java.util.Arrays.asList(d).contains(x)).stream().findFirst().orElse(null); h.assertTrue(d[2 * i + 1] != null, "pas de double"); }
         Porte seule = Porte.ouvrir(l, a, 0, Acces.SIMPLE, Adresse.ici(l, b)); var dort = new net.minecraft.nbt.CompoundTag(); d[1].save(dort);
         d[0].hurt(l.damageSources().playerAttack(j), 1);
         h.startSequence().thenExecuteAfter(3, () -> { h.assertTrue(d[0].isRemoved() && d[1].isRemoved(), "le double est resté"); h.assertTrue(!d[2].isRemoved() && !d[3].isRemoved() && !seule.isRemoved(), "les autres portes aussi se sont fermées"); d[3].hurt(l.damageSources().playerAttack(j), 1);
             // le double était dans un endroit pas chargé : il revient tel qu'il a été sauvé
             Porte r = (Porte) net.minecraft.world.entity.EntityType.create(dort, l).orElseThrow(); r.setUUID(java.util.UUID.randomUUID()); l.addFreshEntity(r); d[1] = r;
         }).thenExecuteAfter(3, () -> { h.assertTrue(d[2].isRemoved() && d[3].isRemoved(), "dans l'autre sens, non"); h.assertTrue(d[1].isRemoved(), "le double pas chargé est revenu"); h.assertTrue(!seule.isRemoved(), "la porte simple s'est fermée"); seule.discard(); }).thenSucceed();
+    }
+    @GameTest(template = "vide") public static void une_porte_et_son_double_sont_le_meme_cadre(GameTestHelper h) {
+        var l = h.getLevel(); Vec3 a = h.absoluteVec(new Vec3(1.5, 1, 1.5)), b = h.absoluteVec(new Vec3(1.5, 1, 4.5)); Porte p = Porte.ouvrirPaire(l, a, 37, Adresse.ici(l, b));
+        Porte d = l.getEntitiesOfClass(Porte.class, new net.minecraft.world.phys.AABB(b, b).inflate(1)).get(0); h.assertTrue(d.position().equals(Porte.arrivee(l, p.vers())) && d.getYRot() == 37 && Porte.arrivee(l, d.vers()).equals(p.position()), "décalées : " + d.position() + " " + p.position());
+        // un objet lancé à travers ressort derrière le double, avec le même élan
+        Vec3 n = Vec3.directionFromRotation(0, 37); var o = new net.minecraft.world.entity.item.ItemEntity(l, a.x + n.x * .3, a.y + .8, a.z + n.z * .3, new ItemStack(Items.DIAMOND), -n.x * .2, .1, -n.z * .2); o.setNoGravity(true); l.addFreshEntity(o);
+        h.startSequence().thenExecuteAfter(2, () -> { Vec3 q = o.position().subtract(d.position()); h.assertTrue(q.length() < 2.5 && q.dot(n) < -.4 && o.getDeltaMovement().dot(n) < 0, "sorti du mauvais côté : " + q); o.discard(); p.fermer(); }).thenExecuteAfter(2, () -> h.assertTrue(d.isRemoved(), "double resté")).thenSucceed();
     }
     @GameTest(template = "vide") public static void un_mob_change_puis_redevient_lui_meme(GameTestHelper h) {
         var l = h.getLevel(); var p = new net.minecraft.world.entity.animal.Pig(net.minecraft.world.entity.EntityType.PIG, l); p.setPos(h.absoluteVec(Vec3.atBottomCenterOf(P))); p.equipSaddle(new ItemStack(Items.SADDLE), null); p.setHealth(3); l.addFreshEntity(p);

@@ -141,9 +141,9 @@ public final class Voisins {
     static CompoundTag lire(byte[] b) throws IOException { return NbtIo.readCompressed(new ByteArrayInputStream(b), NbtAccounter.create(2_097_152)); }
 
     /** La tablette ouvre aussi le double de sa porte chez le voisin, pour pouvoir revenir. */
-    static void doubler(Adresse vers, Adresse retour, UUID paire, long fin) {
+    static void doubler(Adresse vers, Adresse retour, UUID paire, long fin, float yaw) {
         Voisin v = voisins.get(vers.univers()); if (v == null || fil == null) return;
-        CompoundTag t = new CompoundTag(); t.put("vers", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, vers).getOrThrow()); t.put("retour", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, retour).getOrThrow()); t.putUUID("paire", paire); t.putLong("reste", fin - System.currentTimeMillis());
+        CompoundTag t = new CompoundTag(); t.put("vers", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, vers).getOrThrow()); t.put("retour", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, retour).getOrThrow()); t.putUUID("paire", paire); t.putFloat("yaw", yaw); t.putLong("reste", fin - System.currentTimeMillis());
         fil.execute(() -> { try { demander(v, "/porte", octets(t)); } catch (Exception e) { JOURNAL.info("Porte de retour chez {} pas ouverte : {}", v.id, e.toString()); } });
     }
     /** Le double fermé à la main se ferme chez le voisin. On redit jusqu'à ce qu'il réponde, ou que l'heure de fin s'en charge. */
@@ -155,7 +155,7 @@ public final class Voisins {
         CompoundTag t = lire(b); Adresse vers = Adresse.CODEC.parse(NbtOps.INSTANCE, t.get("vers")).getOrThrow(), retour = Adresse.CODEC.parse(NbtOps.INSTANCE, t.get("retour")).getOrThrow();
         return serveur.submit(() -> {
             ServerLevel l = vers.bonne() ? serveur.getLevel(vers.cle()) : null; if (l == null || !Acces.entrer(vers.dimension(), Acces.TABLETTE)) return new Reponse(409, "refusé");
-            return Porte.ouvrir(l, Porte.derriere(Porte.arrivee(l, vers)), 0, Acces.TABLETTE, retour, t.hasUUID("paire") ? t.getUUID("paire") : null, t.contains("reste") ? t.getLong("reste") : Porte.DUREE * 50L) != null ? new Reponse(200, "ok") : new Reponse(409, "refusé");
+            return Porte.ouvrir(l, Porte.arrivee(l, vers), Float.isFinite(t.getFloat("yaw")) ? t.getFloat("yaw") : 0, Acces.TABLETTE, retour, t.hasUUID("paire") ? t.getUUID("paire") : null, t.contains("reste") ? t.getLong("reste") : Porte.DUREE * 50L) != null ? new Reponse(200, "ok") : new Reponse(409, "refusé");
         }).get(10, TimeUnit.SECONDS);
     }
     private Voisins() {}

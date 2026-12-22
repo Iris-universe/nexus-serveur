@@ -30,7 +30,7 @@ public class TabletteItem extends Item {
         ItemStack s = j.getMainHandItem(); if (!(s.getItem() instanceof TabletteItem t) || !j.mayBuild() || j.getCooldowns().isOnCooldown(t)) return;
         ServerLevel l = j.serverLevel(); Adresse a = o.vers(); String non = Porte.refus(l, t.sorte, a); if (non != null) { montrer(j, t.sorte, non); return; }
         Vec3 d = Vec3.directionFromRotation(0, j.getYRot()), ou = j.position().add(d.scale(2.2)); BlockPos p = BlockPos.containing(ou.add(0, 1, 0)); if (!l.getBlockState(p).getCollisionShape(l, p).isEmpty()) ou = j.position().add(d.scale(.9));
-        boolean tab = t.sorte.equals(Acces.TABLETTE); if ((tab ? Porte.ouvrirPaire(l, ou, j.getYRot() + 180, a, Adresse.ici(l, j.position())) : Porte.ouvrir(l, ou, j.getYRot() + 180, t.sorte, a)) == null) return;
+        boolean tab = t.sorte.equals(Acces.TABLETTE); if ((tab ? Porte.ouvrirPaire(l, Porte.debout(l, ou), j.getYRot() + 180, a) : Porte.ouvrir(l, ou, j.getYRot() + 180, t.sorte, a)) == null) return;
         j.getCooldowns().addCooldown(t, 40); if (!tab) s.consume(1, j);
     }
     @Override public void appendHoverText(ItemStack s, TooltipContext c, List<Component> l, TooltipFlag f) { l.add(Component.literal(sorte.equals(Acces.TABLETTE) ? "Une porte de 60 s, vers n'importe où. La seule qui marche dans le Néant." : "Une porte qui reste. Clic gauche pour la reprendre.").withStyle(net.minecraft.ChatFormatting.GRAY)); }

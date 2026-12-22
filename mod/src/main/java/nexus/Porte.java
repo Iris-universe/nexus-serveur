@@ -18,7 +18,11 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.phys.*;
 
-/** Une porte vers une adresse. « simple » : elle reste. « tablette » : elle se referme, et ouvre son double à l'arrivée. */
+/**
+ * Une porte et son double sont le même cadre, posé à deux endroits : même orientation, et chaque point de l'une répond au même point de l'autre.
+ * Rien ne tourne donc au passage, et on ne voit jamais le double à travers la porte : il est exactement dedans.
+ * « simple » : elle reste. « tablette » : elle se referme, et ouvre son double à l'arrivée.
+ */
 public class Porte extends Entity {
     private static final EntityDataAccessor<String> SORTE = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.STRING), NOM = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Boolean> OUVERTE = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.BOOLEAN), VOIT = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.BOOLEAN);
@@ -60,9 +64,9 @@ public class Porte extends Entity {
         l.playSound(null, ou.x, ou.y, ou.z, SoundEvents.RESPAWN_ANCHOR_SET_SPAWN, SoundSource.BLOCKS, .8f, 1.4f); return p;
     }
     /** La porte et son double à l'arrivée, pour pouvoir revenir. */
-    static Porte ouvrirPaire(ServerLevel l, Vec3 ou, float yaw, Adresse vers, Adresse retour) {
-        UUID n = UUID.randomUUID(); Porte p = ouvrir(l, ou, yaw, Acces.TABLETTE, vers, n, DUREE * 50L); if (p == null) return null;
-        if (!vers.ici()) Voisins.doubler(vers, retour, n, p.fin); else { ServerLevel w = l.getServer().getLevel(vers.cle()); ouvrir(w, derriere(arrivee(w, vers)), 0, Acces.TABLETTE, retour, n, DUREE * 50L); } return p;
+    static Porte ouvrirPaire(ServerLevel l, Vec3 ou, float yaw, Adresse vers) {
+        Adresse retour = Adresse.ici(l, ou); UUID n = UUID.randomUUID(); Porte p = ouvrir(l, ou, yaw, Acces.TABLETTE, vers, n, DUREE * 50L); if (p == null) return null;
+        if (!vers.ici()) Voisins.doubler(vers, retour, n, p.fin, yaw); else { ServerLevel w = l.getServer().getLevel(vers.cle()); ouvrir(w, arrivee(w, vers), yaw, Acces.TABLETTE, retour, n, DUREE * 50L); } return p;
     }
     /** La phrase à montrer, ou null si ça s'ouvre. L'arrivée contrôle encore de son côté. */
     static String refus(ServerLevel l, String sorte, Adresse vers) {
@@ -76,11 +80,25 @@ public class Porte extends Entity {
         if (y <= l.getMinBuildHeight()) y = Math.max(l.getMinBuildHeight() + 1, l.getSeaLevel()); return new Vec3(p.getX() + .5, y, p.getZ() + .5);
     }
     private static int sousPlafond(ServerLevel l, BlockPos p) { for (int y = l.getMinBuildHeight() + l.getLogicalHeight() - 6; y > l.getMinBuildHeight() + 2; y--) { BlockPos q = p.atY(y); if (l.getBlockState(q).isAir() && l.getBlockState(q.above()).isAir() && l.getBlockState(q.below()).blocksMotion()) return y; } return 64; }
-    static Vec3 arrivee(ServerLevel l, Adresse a) { return a.y() <= Adresse.SURFACE + 1 ? surface(l, a.x(), a.z()) : new Vec3(a.x(), Mth.clamp(a.y(), l.getMinBuildHeight(), l.getMaxBuildHeight()), a.z()); }
+    /** Toujours le même point pour la même adresse : c'est là qu'est le double, et là que la vue se cale. */
+    static Vec3 arrivee(ServerLevel l, Adresse a) { return a.y() <= Adresse.SURFACE + 1 ? surface(l, a.x(), a.z()) : debout(l, new Vec3(a.x(), Mth.clamp(a.y(), l.getMinBuildHeight(), l.getMaxBuildHeight()), a.z())); }
+    /** Une place où tenir debout : tel quel si c'est libre, sinon un peu plus haut (une pente, un mur). */
+    static Vec3 debout(ServerLevel l, Vec3 v) {
+        for (int k = 0; k <= 8; k++) { Vec3 w = k == 0 ? v : new Vec3(v.x, Math.floor(v.y) + k, v.z); if (libre(l, w)) return w; } return v;
+    }
+    static boolean libre(ServerLevel l, Vec3 v) { return l.noBlockCollision(null, new AABB(v.x - .3, v.y + .05, v.z - .3, v.x + .3, v.y + 1.8, v.z + .3)); }
 
-    /** Le double d'une porte est un pas derrière l'arrivée : on ne repart pas en arrivant. */
-    static Vec3 derriere(Vec3 v) { return v.add(0, 0, -1.6); }
     static Vec3 devant(Vec3 v) { return v.add(0, 0, 1.2); }
+    /** Vers où regarde la porte. */
+    private Vec3 normale() { return Vec3.directionFromRotation(0, getYRot()); }
+    /** De quel côté du cadre était chaque joueur proche au tour d'avant, et où. */
+    private final Map<UUID, Vec3> avant = new HashMap<>();
+    /** Un joueur passe quand il traverse le cadre, pas quand il le frôle. On le devance d'un ou deux tours : c'est le temps que met son jeu à l'apprendre. */
+    private boolean traverse(ServerPlayer j) {
+        Vec3 n = normale(), o = j.position().subtract(position()), a = avant.put(j.getUUID(), o); if (a == null) return getBoundingBox().intersects(j.getBoundingBox()); // apparu dedans
+        Vec3 pas = o.subtract(a), bientot = o.add(pas.scale(1.5)); double d = a.dot(n), e = bientot.dot(n); if (d * e > 0 || d == 0 || pas.lengthSqr() < 1e-8) return false;
+        Vec3 c = a.lerp(bientot, d / (d - e)); return Math.abs(c.x * -n.z + c.z * n.x) < .8 && c.y > -1.2 && c.y < 2.2;
+    }
 
     @Override public void tick() {
         super.tick();
@@ -93,9 +111,14 @@ public class Porte extends Entity {
         if (miroir != null) miroir.tour(l.getServer());
         if (Fenetre.POSSIBLE && tickCount % 10 == 5) regarder(l);
         if (!ouverte()) return;
-        for (Entity e : l.getEntities(this, getBoundingBox(), x -> !(x instanceof Porte) && !x.isPassenger() && x.isAlive())) {
+        AABB pres = getBoundingBox().inflate(1.5); avant.keySet().removeIf(u -> !(l.getPlayerByUUID(u) instanceof Player j) || !pres.intersects(j.getBoundingBox()));
+        for (ServerPlayer j : l.players().toArray(ServerPlayer[]::new)) {
+            if (j.isPassenger() || j.isSpectator() || !j.isAlive() || !pres.intersects(j.getBoundingBox())) continue; boolean oui = traverse(j);
+            if (j.isOnPortalCooldown()) { if (getBoundingBox().intersects(j.getBoundingBox())) j.setPortalCooldown(); continue; } if (oui) passer(l, j);
+        }
+        for (Entity e : l.getEntities(this, getBoundingBox(), x -> !(x instanceof Porte) && !(x instanceof Player) && !x.isPassenger() && x.isAlive())) {
             if (e.isOnPortalCooldown()) { e.setPortalCooldown(); continue; }     // il vient d'arriver : il doit d'abord s'écarter
-            if (e instanceof ItemEntity || e instanceof Mob || e instanceof Player || e.getControllingPassenger() instanceof Player) passer(l, e);
+            if (e instanceof ItemEntity || e instanceof Mob || e.getControllingPassenger() instanceof Player) passer(l, e);
         }
     }
     private void regarder(ServerLevel l) {
@@ -109,9 +132,16 @@ public class Porte extends Entity {
         e.setPortalCooldown(40); bruit(l, position());
         if (!vers.ici()) { Voyage.partir(l, e, this); return; }
         ServerLevel la = l.getServer().getLevel(vers.cle()); if (la == null || refus(l, sorte(), vers) != null) return;
-        Vec3 v = arrivee(la, vers), n = e.getDeltaMovement(); Entity a;
+        Vec3 v = sortie(la, e), n = e.getDeltaMovement(); Entity a;
         if (la == l) { e.teleportTo(v.x, v.y, v.z); a = e; } else if (voit() && (a = Fenetre.passer(e, la, v)) != null) { } else a = Acces.passer(e, new DimensionTransition(la, v, n, e.getYRot(), e.getXRot(), DimensionTransition.DO_NOTHING));
         if (a != null) { if (la != l) a = Voyage.changer(la, a); a.setPortalCooldown(40); bruit(la, v); }
+    }
+    /** Le même endroit par rapport au double ; un objet ou un mob ressort de l'autre côté du cadre. */
+    private Vec3 sortie(ServerLevel la, Entity e) {
+        Vec3 b = arrivee(la, vers), o = e.position().subtract(position()), n = normale();
+        if (!(e instanceof Player)) { double d = o.dot(n), m = e.getDeltaMovement().dot(n); o = o.add(n.scale((Math.abs(m) > .01 ? Math.signum(m) : d > 0 ? -1 : 1) * .6 - d)); }
+        if (o.y < 0) o = o.with(Direction.Axis.Y, 0); // venu d'un peu plus bas : jamais les pieds dans le sol
+        Vec3 v = b.add(o); return la.noBlockCollision(null, e.getBoundingBox().move(v.subtract(e.position())).deflate(.05)) ? v : b;
     }
     private static void bruit(ServerLevel l, Vec3 v) { l.playSound(null, v.x, v.y, v.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.BLOCKS, .5f, 1.5f); }
     /** Fermée à la main : son double aussi, ici ou sur l'autre machine. */
