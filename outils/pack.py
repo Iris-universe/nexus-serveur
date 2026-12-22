@@ -14,7 +14,7 @@ def figer():
     lock, noms, file = {}, {}, []
     for l in (ICI / "serveur/mods.txt").read_text().splitlines():
         l = l.split("#")[0].split()
-        if l: file.append((l[0], l[1], None, None))
+        if l: file.append((l[0], l[1], l[2] if len(l) > 2 else None, None))
     while file:
         slug, cote, vid, par = file.pop(0)
         try: p = json.loads(get(API + "project/" + slug))
@@ -22,7 +22,7 @@ def figer():
         if p["id"] in lock:
             if lock[p["id"]]["cote"] != cote: lock[p["id"]]["cote"] = "deux"
             continue
-        vs = versions(p["id"]); v = next((x for x in vs if x["id"] == vid), None) or next((x for x in vs if x["version_type"] == "release"), None) or (vs[0] if vs else None)
+        vs = versions(p["id"]); v = next((x for x in vs if vid in (x["id"], x["version_number"])), None) or next((x for x in vs if x["version_type"] == "release"), None) or (vs[0] if vs else None)
         if not v: print("✗", p["slug"], "pas de version", "(voulu par " + par + ")" if par else ""); continue
         f = next((x for x in v["files"] if x["primary"]), v["files"][0])
         lock[p["id"]] = {"slug": p["slug"], "cote": cote, "version": v["version_number"], "fichier": f["filename"], "url": f["url"], "sha512": f["hashes"]["sha512"], "sha1": f["hashes"]["sha1"], "taille": f["size"], "licence": p["license"]["id"], "voulu_par": par}

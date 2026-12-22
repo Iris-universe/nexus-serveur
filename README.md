@@ -24,7 +24,7 @@ Java 1.21.1, NeoForge. Tout le code d'ici est libre (MIT).
 | **Couleur** | vert : marche en vrai · orange : à l'essai · violet : seulement une idée |
 
 Autour : Create et Aeronautics (machines qui bougent et volent), Immersive Portals (on voit à travers les portails), Tempad (la porte
-orange du TVA), CC: Tweaked (ordinateurs), LittleTiles (petits blocs).
+orange du TVA), CC: Tweaked (ordinateurs).
 
 ## Ajouter un bion
 Une entrée dans `mod/src/main/resources/catalogue.json` (nom, taille en mm, recette, état), puis `python3 outils/ressources.py`

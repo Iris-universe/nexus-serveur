@@ -1,0 +1,20 @@
+#!/bin/bash
+# Le vrai jeu avec le modpack complet, comme chez un joueur, sans écran (:93), vers 127.0.0.1:26390 (serveur d'essai hors ligne).
+# Il faut portablemc (pip install portablemc). Journal : /tmp/nexus-vue/client.log
+R="$(cd "$(dirname "$0")/.." && pwd)"; PMC=${PMC:-$HOME/outils/xp-test-venv/bin/portablemc}; M=$HOME/.cache/nexus-client; V=/tmp/nexus-vue; mkdir -p $V $M/jeu/mods
+python3 - "$R" "$M/jeu/mods" <<'P'
+import json, os, sys, urllib.request, glob, shutil
+r, d = sys.argv[1:]; ok = set()
+for m in json.load(open(r + "/serveur/mods.lock.json")).values():
+    if m["cote"] == "serveur": continue
+    ok.add(m["fichier"]); f = os.path.join(d, m["fichier"])
+    if not os.path.exists(f): urllib.request.urlretrieve(m["url"], f)
+j = max(glob.glob(r + "/mod/build/libs/nexus-*.jar"), key=os.path.getmtime); shutil.copy(j, d); ok.add(os.path.basename(j))
+for f in os.listdir(d):
+    if f not in ok: os.remove(os.path.join(d, f))
+P
+cp -r "$R/serveur/client/." "$M/jeu/"
+printf 'tutorialStep:none\nonboardAccessibility:false\nskipMultiplayerWarning:true\njoinedFirstServer:true\nmaxFps:20\nrenderDistance:5\ngraphicsMode:0\nguiScale:2\nsoundCategory_master:0.0\nlang:fr_fr\npauseOnLostFocus:false\nrenderClouds:"false"\n' > $M/jeu/options.txt
+pgrep -f 'Xvfb :93' >/dev/null || { Xvfb :93 -screen 0 1280x720x24 >/dev/null 2>&1 & sleep 1; }
+export DISPLAY=:93 LIBGL_ALWAYS_SOFTWARE=1
+exec nice "$PMC" --main-dir "$M/mc" start neoforge::21.1.268 --mc-dir "$M/jeu" --jvm-arg=-Xmx3G --resolution 1280x720 -u Essai --join-server 127.0.0.1 --join-server-port 26390 > $V/client.log 2>&1
