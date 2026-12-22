@@ -25,7 +25,14 @@ data/…            un datapack ordinaire du jeu, toujours actif : recettes, dim
 ## 2. Une pièce sans toucher au mod ✅
 - Le mod n'enregistre qu'**un** objet générique, `nexus:piece`, et **un** corps générique, `nexus:corps`. L'identité est une donnée.
   Raison : NeoForge refuse un joueur à qui manque un objet enregistré ; un objet par pièce forcerait tout le monde à changer de mod à chaque idée.
-- Une **apparence** est une liste de boîtes colorées en millimètres (256 au plus, 16 Ko au plus). Elle est nommée par son empreinte sha-256 :
+- **Se monter** (`montage@1`) : une pièce déclare ses `prises` (par où elle s'accroche) et ses `accroches` (ce qui s'accroche à elle), en mm.
+  Une prise va sur une accroche du même `type`, face contre face, au mm près. Le mod ne connaît aucune pièce : c'est la liste qui décide.
+  `"prises": [{"type": "vis-128", "ou": [56, 23, 56], "vers": "haut"}]` (`vers` : nord, sud, est, ouest, haut, bas). 32 de chaque au plus.
+  `"creux": true` : une frame, ce qu'on monte dessus part avec elle. `"fait": "cubion"` : deux exemplaires montés ensemble deviennent cette pièce.
+  Pour monter dans les deux sens, un joint a deux noms (`vis-128` / `dos-128`). Le serveur refuse une place qu'aucune accroche ne prévoit.
+- `"detail"` (facultatif) : une forme plus fine, seulement pour la pièce en main ; `boites` reste légère pour le décor.
+- Les pièces du cubion et leurs accroches sortent des vrais plans : `outils/pieces-cubion.py`.
+- Une **apparence** est une liste de boîtes colorées en millimètres (256 au plus, 24 Ko au plus). Elle est nommée par son empreinte sha-256 :
   le jeu la demande une fois et la vérifie. Aucune image ni aucun code ne vient d'un univers. Vrais maillages : 💭 `apparence@2`.
 - Un **effet** est `quand` (`utiliser`, `toucher`, `signal`) + une liste d'actions connues du mod (son, particules, effet de potion, signal, poussée).
 - Les bions de la 0.1 à la 0.3 restent des objets du mod pour ne pas casser les mondes. Les nouveaux passent par ici ; les anciens suivront.

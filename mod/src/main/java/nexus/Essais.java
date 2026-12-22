@@ -50,13 +50,64 @@ public class Essais {
         System.out.printf("[nexus] 512 cubions : posés en %.1f ms, formes %.1f ms, réseau %.1f ms%n", (u - t) / 1e6, (v - u) / 1e6, (w - v) / 1e6); h.assertTrue(n == 512, "reliés " + n); h.succeed();
     }
     @GameTest(template = "vide") public static void les_vingt_quatre_orientations(GameTestHelper h) {
-        Pose p = new Pose("bion_micro", 1, 2, 4, 7);
+        Pose p = new Pose("bion_micro", 1, 2, 4, 7), x = Pose.exacte("essai:plaque-64", 3, 30, 41, 7); int[] K = {128, 128, 128};
         for (int r = 0; r < 24; r++) {
-            Pose t = Rot.tourner(p, r, 8); h.assertTrue(Rot.tourner(t, Rot.inverse(r), 8).equals(p), "aller-retour " + r); h.assertTrue(Rot.proche(Rot.q(r)) == r, "proche " + r);
+            Pose t = Rot.tourner(p, r, K, K); h.assertTrue(Rot.tourner(t, Rot.inverse(r), K, K).equals(p), "aller-retour " + r); h.assertTrue(Rot.proche(Rot.q(r)) == r, "proche " + r);
+            h.assertTrue(Rot.tourner(Rot.tourner(x, r, K, K), Rot.inverse(r), K, K).equals(x), "aller-retour au mm " + r);
             var a = Rot.q(r).transform(new org.joml.Vector3f(1 + 1.5f - 4, 2 + 1.5f - 4, 4 + 1.5f - 4)); var c = t.boite().getCenter().scale(64);
             h.assertTrue(Math.abs(a.x + 4 - c.x) + Math.abs(a.y + 4 - c.y) + Math.abs(a.z + 4 - c.z) < 1e-3, "le dessin et la grille ne tournent pas pareil : " + r);
         }
         h.succeed();
+    }
+    // --- monter un cubion pièce par pièce ---------------------------------------------------------------------------------
+    /** Monte cette pièce sur la première accroche libre de ce type tournée vers `d` ; rend la pose, ou null. */
+    private static Pose monter(CadreBE b, String id, String type, Direction d) {
+        for (var l : Montage.places(b.poses(), Catalogue.bion(id))) if (l.accroche().type().equals(type) && l.vers() == d) { Pose p = Montage.monter(Catalogue.bion(id), l, 0); if (b.libre(p) && b.ajouter(p)) return p; }
+        return null;
+    }
+    private static final String DEMI = "essai:demi-frame", PLAQUE = "essai:plaque-128", PYRAMIDE = "essai:pyramide-128", P64 = "essai:plaque-64", B64 = "essai:bion-64";
+    private static CadreBE demi(GameTestHelper h) { h.setBlock(P, Registre.CADRE.get()); CadreBE b = h.getBlockEntity(P); h.assertTrue(b.ajouter(new Pose(DEMI, 24, 0, 24, NORD)), "demi-frame"); return b; }
+    @GameTest(template = "vide") public static void monter_un_cubion_du_fond_au_bion(GameTestHelper h) {
+        CadreBE b = demi(h); h.assertTrue(monter(b, PLAQUE, "feuillure-128", Direction.UP) == null, "une feuillure en haut d'une moitié ?");
+        h.assertTrue(monter(b, PLAQUE, "feuillure-128", Direction.DOWN) != null && monter(b, PYRAMIDE, "vis-128", Direction.UP) != null && monter(b, P64, "vis-64", Direction.UP) != null, "la première branche");
+        Pose c = monter(b, B64, "motif-64", Direction.UP); h.assertTrue(c != null, "le bion"); h.assertTrue(c.mm(Direction.Axis.Y) == 32 && c.mm(Direction.Axis.X) == 24 * 16 + 32 && c.mm(Direction.Axis.Z) == 24 * 16 + 32, "le bion n'est pas au milieu : " + c.boite());
+        // la moitié garnie part avec ce qui dépasse, et revient pareil
+        ItemStack m = b.tout().get(0); h.assertTrue(b.tout().size() == 1 && Paquet.contenu(Paquet.de(m)).size() == 4, "la moitié ne porte pas tout");
+        Pose q = Montage.monter(Catalogue.bion(DEMI), Montage.places(b.poses(), Catalogue.bion(DEMI)).get(0), 0); h.assertTrue(b.ajouter(q), "la deuxième moitié"); b.fondre(q);
+        h.assertTrue(b.poses().get(0).pose.equals(new Pose("cubion", 24, 0, 24, NORD)) && b.poses().size() == 5, "deux moitiés ne font pas un cubion");
+        for (Direction d : Direction.values()) if (d != Direction.DOWN) {
+            h.assertTrue(monter(b, PLAQUE, "feuillure-128", d) != null, "plaque " + d); h.assertTrue(monter(b, PYRAMIDE, "vis-128", d.getOpposite()) != null, "pyramide " + d); h.assertTrue(monter(b, P64, "vis-64", d.getOpposite()) != null, "plaque 64 " + d);
+        }
+        h.assertTrue(monter(b, PLAQUE, "feuillure-128", Direction.NORTH) == null, "deux plaques au même endroit"); h.assertTrue(monter(b, B64, "motif-64", Direction.DOWN) == null, "deux bions au même endroit");
+        h.assertTrue(b.poses().size() == 1 + 1 + 18 && b.relies(b.poses().get(0)).size() == 20, "le signal ne traverse pas : " + b.relies(b.poses().get(0)).size());
+        ItemStack s = b.tout().get(0); h.assertTrue(b.tout().size() == 1 && ((BionItem) s.getItem()).id(s).equals("cubion") && Paquet.contenu(Paquet.de(s)).size() == 19, "le cubion part d'un bloc");
+        // tourné comme on veut, tout reste à sa place ; puis sauvegarde et relecture
+        for (int r = 0; r < 24; r++) { var l = Paquet.ouvrir(new Pose("cubion", 8, 8, 8, r), Paquet.de(s)); CadreBE t = new CadreBE(h.absolutePos(P), b.getBlockState()); h.assertTrue(t.ajouter(new Pose("cubion", 8, 8, 8, r), Paquet.de(s)), "tourné " + r); h.assertTrue(l.stream().filter(x -> x.pose.id().equals(B64)).allMatch(x -> x.pose.mm(Direction.Axis.X) == 160 && x.pose.mm(Direction.Axis.Y) == 160), "le bion a bougé " + r); }
+        var reg = h.getLevel().registryAccess(); CadreBE c2 = new CadreBE(h.absolutePos(P), b.getBlockState()); c2.loadWithComponents(b.saveWithoutMetadata(reg), reg);
+        h.assertTrue(c2.poses().stream().map(x -> x.pose).toList().equals(b.poses().stream().map(x -> x.pose).toList()), "sauvegarde"); h.succeed();
+    }
+    @GameTest(template = "vide") public static void monter_en_partant_du_bion(GameTestHelper h) {
+        h.setBlock(P, Registre.CADRE.get()); CadreBE b = h.getBlockEntity(P); h.assertTrue(b.ajouter(new Pose(B64, 30, 8, 30, NORD)), "bion");
+        for (Direction d : Direction.values()) { h.assertTrue(monter(b, P64, "motif-64", d) != null, "plaque 64 " + d); h.assertTrue(monter(b, PYRAMIDE, "dos-64", d) != null, "pyramide " + d); Pose p = monter(b, PLAQUE, "dos-128", d); h.assertTrue(p != null, "plaque " + d); int k = d.getAxisDirection() == Direction.AxisDirection.POSITIVE ? p.mmMax(d.getAxis()) - 64 : -p.mm(d.getAxis()); int o = d.getAxis() == Direction.Axis.Y ? 128 : 480; h.assertTrue(k == (k > 0 ? o + 32 : 32 - o), "la plaque n'est pas à 64 mm du centre, côté " + d + " : " + k); }
+        h.succeed();
+    }
+    @GameTest(template = "vide") public static void ouvrir_un_cubion_en_deux(GameTestHelper h) {
+        CadreBE b = cadre(h, P, "bion_micro"); Posee c = b.poses().get(0); h.assertTrue(b.separer(c).isEmpty() && b.poses().size() == 2, "un cubion garni s'est ouvert");
+        b.retirer(un(b, "bion_micro")); ItemStack s = b.separer(b.poses().get(0)); h.assertTrue(((BionItem) s.getItem()).id(s).equals(DEMI) && b.poses().size() == 1 && b.poses().get(0).pose.id().equals(DEMI), "un ancien cubion ne s'ouvre pas"); h.succeed();
+    }
+    @GameTest(template = "vide") public static void le_serveur_refuse_une_place_inventee(GameTestHelper h) {
+        CadreBE b = demi(h); ServerPlayer j = joueur(h); j.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, CadreBE.objet(PLAQUE)); BlockPos o = h.absolutePos(P); Pose juste = Montage.monter(Catalogue.bion(PLAQUE), Montage.places(b.poses(), Catalogue.bion(PLAQUE)).get(0), 0);
+        h.assertFalse(BionItem.poser(j, o, Pose.exacte(PLAQUE, 500, 300, 500, 0)), "posée en l'air"); h.assertFalse(BionItem.poser(j, o, juste.bouger(0, 1, 0)), "décalée"); h.assertTrue(BionItem.poser(j, o, juste), "la vraie place"); h.assertTrue(j.getMainHandItem().isEmpty(), "pas consommée");
+        partir(j); h.succeed();
+    }
+    @GameTest(template = "vide") public static void monter_dans_les_mains(GameTestHelper h) {
+        ServerPlayer j = joueur(h); var sac = j.getInventory(); sac.selected = 0; sac.setItem(0, CadreBE.objet(DEMI)); String[] suite = {PLAQUE, PYRAMIDE, P64, B64, DEMI}; for (int i = 0; i < 5; i++) sac.setItem(i + 1, CadreBE.objet(suite[i]));
+        sac.setItem(6, new ItemStack(net.minecraft.world.item.Items.DIRT)); Atelier.geste(j, new Reseau.Mains(6, 0, true)); Atelier.geste(j, new Reseau.Mains(99, 0, true)); Atelier.geste(j, new Reseau.Mains(-3, 0, false)); h.assertTrue(Paquet.contenu(Paquet.de(sac.getItem(0))).isEmpty(), "un geste faux est passé");
+        for (int i = 0; i < 5; i++) { Atelier.geste(j, new Reseau.Mains(i + 1, 0, true)); h.assertTrue(sac.getItem(i + 1).isEmpty(), suite[i] + " n'est pas montée"); }
+        ItemStack s = sac.getItem(0); h.assertTrue(((BionItem) s.getItem()).id(s).equals("cubion") && Paquet.contenu(Paquet.de(s)).size() == 4, "pas un cubion garni : " + s);
+        Atelier.geste(j, new Reseau.Mains(0, 0, false)); h.assertTrue(((BionItem) sac.getItem(0).getItem()).id(sac.getItem(0)).equals("cubion"), "ouvert alors qu'il est garni");
+        for (int i = 4; i > 0; i--) Atelier.geste(j, new Reseau.Mains(i, 0, false)); Atelier.geste(j, new Reseau.Mains(0, 0, false)); int n = 0; for (ItemStack x : sac.items) if (x.is(Registre.PIECE.get())) n += x.getCount();
+        h.assertTrue(n == 6, "il manque des pièces : " + n); partir(j); h.succeed();
     }
     @GameTest(template = "vide") public static void ne_depasse_pas(GameTestHelper h) {
         CadreBE b = cadre(h, P, "bion_micro");

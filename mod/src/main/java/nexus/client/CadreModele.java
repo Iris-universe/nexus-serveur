@@ -35,11 +35,26 @@ public class CadreModele extends BakedModelWrapper<BakedModel> implements IDynam
         List<CadreBE.Vu> vus = d.get(CadreBE.VUS);
         if (vus == null) return List.of();
         List<BakedQuad> l = new ArrayList<>();
-        for (var v : vus) l.addAll(quads(v.pose(), v.on(), seule(v.pose(), vus), Pose.N));
+        var caches = caches(vus);
+        for (var v : vus) if (!caches.contains(v)) l.addAll(quads(v.pose(), v.on(), seule(v.pose(), vus), Pose.N));
         return l;
     }
+    /** Un cubion fermé sur ses six côtés ne montre plus son intérieur : inutile de le dessiner. */
+    private static Set<CadreBE.Vu> caches(List<CadreBE.Vu> vus) {
+        Set<CadreBE.Vu> s = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (var c : vus) if (c.pose().cubion()) {
+            List<CadreBE.Vu> dedans = new ArrayList<>(); int cotes = 0; Set<CadreBE.Vu> portes = Collections.newSetFromMap(new IdentityHashMap<>());
+            for (var o : vus) if (o != c && c.pose().contient(o.pose())) { dedans.add(o); for (Direction d : Direction.values()) if (ferme(c.pose(), o.pose(), d)) { cotes |= 1 << d.ordinal(); portes.add(o); } }
+            if (cotes == 63) for (var o : dedans) if (!portes.contains(o)) s.add(o);
+        }
+        return s;
+    }
+    private static boolean ferme(Pose c, Pose o, Direction d) {
+        var a = d.getAxis(); if (d.getAxisDirection() == Direction.AxisDirection.POSITIVE ? o.mmMax(a) < c.mmMax(a) - 1 : o.mm(a) > c.mm(a) + 1) return false;
+        for (var x : Direction.Axis.values()) if (x != a && o.mmMax(x) - o.mm(x) < 112) return false; return true;
+    }
     /** Une face hors d'un cubion se colle à son mur au lieu de flotter dans sa case. */
-    static boolean seule(Pose p, List<CadreBE.Vu> vus) { if (p.bion() == null || !p.bion().plaque()) return false; for (var v : vus) if (v.pose().contient(p)) return false; return true; }
+    static boolean seule(Pose p, List<CadreBE.Vu> vus) { if (p.montee() || p.bion() == null || !p.bion().plaque()) return false; for (var v : vus) if (v.pose().contient(p)) return false; return true; }
     static List<BakedQuad> bruts(String id) {
         if (id.indexOf(':') >= 0) { boolean on = id.endsWith("_on"); var l = Boites.quads(on ? id.substring(0, id.length() - 3) : id, on); return l == null ? List.of() : l; }
         return BRUTS.computeIfAbsent(id, k -> {

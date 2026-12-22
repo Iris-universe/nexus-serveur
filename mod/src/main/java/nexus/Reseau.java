@@ -67,11 +67,11 @@ public final class Reseau {
     }
 
     /** Les pièces des univers, sans leur apparence : le jeu demande celles qu'il n'a pas. */
-    public record PieceVue(String id, String nom, String etat, String effet, List<Integer> taille, boolean bouton, String empreinte) {
+    public record PieceVue(String id, String nom, String etat, String effet, List<Integer> taille, boolean bouton, Montage montage, String empreinte) {
         static final StreamCodec<ByteBuf, PieceVue> C = StreamCodec.of((b, p) -> {
             for (String s : new String[]{p.id, p.nom, p.etat, p.effet, p.empreinte}) ByteBufCodecs.stringUtf8(256).encode(b, s);
-            for (int i = 0; i < 3; i++) b.writeShort(p.taille.get(i)); b.writeBoolean(p.bouton);
-        }, b -> { var c = ByteBufCodecs.stringUtf8(256); String i = c.decode(b), n = c.decode(b), e = c.decode(b), f = c.decode(b), h = c.decode(b); return new PieceVue(i, n, e, f, List.of(mm(b), mm(b), mm(b)), b.readBoolean(), h); });
+            for (int i = 0; i < 3; i++) b.writeShort(p.taille.get(i)); b.writeBoolean(p.bouton); p.montage.ecrire(b);
+        }, b -> { var c = ByteBufCodecs.stringUtf8(256); String i = c.decode(b), n = c.decode(b), e = c.decode(b), f = c.decode(b), h = c.decode(b); return new PieceVue(i, n, e, f, List.of(mm(b), mm(b), mm(b)), b.readBoolean(), Montage.lire(b), h); });
         private static int mm(ByteBuf b) { return Math.clamp(b.readShort(), 1, 1024); }
     }
     public record Pieces(List<PieceVue> liste) implements CustomPacketPayload {
@@ -105,13 +105,21 @@ public final class Reseau {
         @Override public Type<Ouvrir> type() { return T; }
     }
 
+    /** Dans les mains : monter la pièce de cette case du sac, du côté montré ; ou démonter la n-ième pièce. */
+    public record Mains(int quoi, int cote, boolean monter) implements CustomPacketPayload {
+        static final Type<Mains> T = Reseau.type("mains");
+        static final StreamCodec<ByteBuf, Mains> C = StreamCodec.composite(ByteBufCodecs.VAR_INT, Mains::quoi, ByteBufCodecs.VAR_INT, Mains::cote, ByteBufCodecs.BOOL, Mains::monter, Mains::new);
+        @Override public Type<Mains> type() { return T; }
+    }
+
     /** Le langage entre le jeu et le serveur. Il ne change que si un message change en cassant : une petite version du mod reste compatible. */
-    static final String LANGAGE = "3";
+    static final String LANGAGE = "4";
     static void enregistrer(RegisterPayloadHandlersEvent e) {
         var r = e.registrar(LANGAGE);
         r.playToClient(Pieces.T, Pieces.C, (p, c) -> { if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) return; Catalogue.recevoir(p.liste); nexus.client.NexusClient.pieces(p); });
         r.playToClient(Apparence.T, Apparence.C, (p, c) -> nexus.client.NexusClient.apparence(p));
         r.playToClient(Lieux.T, Lieux.C, (p, c) -> nexus.client.Voyages.lieux(p));
+        r.playToServer(Mains.T, Mains.C, (p, c) -> Atelier.geste((ServerPlayer) c.player(), p));
         r.playToServer(Ouvrir.T, Ouvrir.C, (p, c) -> TabletteItem.ouvrir((ServerPlayer) c.player(), p));
         r.playToServer(Demander.T, Demander.C, (p, c) -> { byte[] b = Univers.apparence(p.empreinte); if (b != null) PacketDistributor.sendToPlayer((ServerPlayer) c.player(), new Apparence(p.empreinte, b)); });
         r.playToClient(MagasinVu.T, MagasinVu.C, (p, c) -> nexus.client.Ecrans.magasin(p));

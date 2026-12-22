@@ -17,7 +17,7 @@ public final class Posee {
     Posee(Pose p, CompoundTag r) { pose = p; reglage = r.copy(); }
     CompoundTag ecrire() {
         CompoundTag t = new CompoundTag();
-        t.putString("id", pose.id()); t.putByteArray("c", new byte[]{(byte) pose.x(), (byte) pose.y(), (byte) pose.z(), (byte) pose.rot()});
+        t.putString("id", pose.id()); if (pose.montee()) t.putIntArray("mm", new int[]{pose.mm(Direction.Axis.X), pose.mm(Direction.Axis.Y), pose.mm(Direction.Axis.Z), pose.rot()}); else t.putByteArray("c", new byte[]{(byte) pose.x(), (byte) pose.y(), (byte) pose.z(), (byte) pose.rot()});
         if (on) t.putBoolean("on", true);
         if (bascule) t.putBoolean("b", true);
         if (jusqua > 0) t.putLong("j", jusqua);
@@ -27,8 +27,9 @@ public final class Posee {
     /** null si le bion n'existe plus dans le catalogue ou si la donnée est abîmée. */
     static Posee lire(CompoundTag t) {
         String id = t.getString("id"); byte[] c = t.getByteArray("c"), v = t.getByteArray("p");
-        Pose p;
-        if (c.length == 4) p = new Pose(id, c[0], c[1], c[2], c[3]);
+        Pose p; int[] m = t.getIntArray("mm");
+        if (m.length == 4) p = Pose.exacte(id, m[0], m[1], m[2], m[3]);
+        else if (c.length == 4) p = new Pose(id, c[0], c[1], c[2], c[3]);
         // version 0.1 : un cubion remplissait le bloc. Il garde sa forme, à sa vraie taille, au milieu du bloc
         else if (v.length == 4) p = new Pose(id, v[0] + 28, v[1], v[2] + 28, Rot.de(Direction.from3DDataValue(v[3])));
         else return null;

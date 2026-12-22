@@ -11,17 +11,18 @@ public final class Paquet {
     static ItemStack fermer(Posee p, List<Posee> dedans) {
         ItemStack s = CadreBE.objet(p.pose.id()); CompoundTag t = new CompoundTag();
         if (!p.reglage.isEmpty()) t.put("r", p.reglage.copy());
-        ListTag l = new ListTag(); int inv = Rot.inverse(p.pose.rot());
-        for (Posee o : dedans) l.add(new Posee(Rot.tourner(o.pose.bouger(-p.pose.x(), -p.pose.y(), -p.pose.z()), inv, Pose.CUBION), o.reglage).ecrire());
+        ListTag l = new ListTag(); int inv = Rot.inverse(p.pose.rot()); int[] mm = p.pose.bion().boiteMm(), pose = tournee(mm, p.pose.rot());
+        for (Posee o : dedans) l.add(new Posee(Rot.tourner(o.pose.bouger(-p.pose.x(), -p.pose.y(), -p.pose.z()), inv, pose, mm), o.reglage).ecrire());
         if (!l.isEmpty()) t.put("dedans", l);
         if (!t.isEmpty()) s.set(Registre.DONNEES.get(), CustomData.of(t));
         return s;
     }
     public static List<Posee> ouvrir(Pose p, CustomData d) {
-        CompoundTag t = d.copyTag(); List<Posee> l = new ArrayList<>(List.of(new Posee(p, t.getCompound("r"))));
-        for (Posee o : contenu(d)) l.add(new Posee(Rot.tourner(o.pose, p.rot(), Pose.CUBION).bouger(p.x(), p.y(), p.z()), o.reglage));
+        CompoundTag t = d.copyTag(); List<Posee> l = new ArrayList<>(List.of(new Posee(p, t.getCompound("r")))); if (p.bion() == null) return l; int[] mm = p.bion().boiteMm(), pose = tournee(mm, p.rot());
+        for (Posee o : contenu(d)) l.add(new Posee(Rot.tourner(o.pose, p.rot(), mm, pose).bouger(p.x(), p.y(), p.z()), o.reglage));
         return l;
     }
+    private static int[] tournee(int[] d, int r) { int[] o = new int[3]; for (var a : net.minecraft.core.Direction.Axis.values()) o[a.ordinal()] = Rot.dim(r, d, a); return o; }
     /** Ce qu'il y a dans un cubion en main (cases 0 à 8). */
     public static List<Posee> contenu(CustomData d) {
         List<Posee> l = new ArrayList<>();

@@ -21,7 +21,12 @@ public final class Grille {
         CadreBE la = monde.getBlockEntity(pos) instanceof CadreBE c ? c : null;
         Posee touche = la == null ? null : la.vise(h.subtract(Vec3.atLowerCornerOf(pos)), true);
         boolean dansUneCage = false;
-        if (touche != null && touche.pose.cage()) {
+        // une prise et une accroche du même type : la pièce se monte exactement à sa place
+        if (!b.montage().prises().isEmpty()) {
+            BlockPos ou = BlockPos.containing(h.add(Vec3.atLowerCornerOf(n.getNormal()).scale(1e-3)));
+            for (BlockPos q : ou.equals(pos) ? List.of(pos) : List.of(pos, ou)) if (monde.getBlockEntity(q) instanceof CadreBE c) { Pose p = Montage.viser(c.poses(), b, h.subtract(Vec3.atLowerCornerOf(q)), regard, tour(s)); if (p != null) return new Cible(q, p, n, possible(monde, q, p, j, s)); }
+        }
+        if (touche != null && touche.pose.cubion()) {
             Pose cage = touche.pose;
             if (b.plaque()) {
                 // une face de cubion se clipse sur le côté visé de la cage
@@ -83,11 +88,12 @@ public final class Grille {
     static boolean possible(Level l, BlockPos pos, Pose p, Player j, ItemStack s) {
         if (!p.valide() || !l.isInWorldBounds(pos) || !l.isLoaded(pos) || !l.mayInteract(j, pos)) return false;
         List<Posee> tout = Paquet.ouvrir(p, Paquet.de(s));
-        if (l.getBlockEntity(pos) instanceof CadreBE b) { if (b.poses().size() + tout.size() > CadreBE.POSES_MAX) return false; for (Posee q : tout) if (!b.libre(q.pose)) return false; }
+        if (l.getBlockEntity(pos) instanceof CadreBE b) { if (b.poses().size() + tout.size() > CadreBE.POSES_MAX) return false; for (Posee q : tout) if (!b.libre(q.pose)) return false; if (p.montee() && !Montage.prevue(b.poses(), p)) return false; }
+        else if (p.montee()) return false;
         else if (!l.getBlockState(pos).canBeReplaced() || !l.getFluidState(pos).isEmpty()) return false;
         return l.getEntitiesOfClass(LivingEntity.class, p.boite().move(pos).deflate(1e-3), e -> e.isAlive() && !e.isSpectator()).isEmpty();
     }
-    private static Pose plaque(Catalogue.Bion b, Pose cage, Direction n, int tour) {
+    static Pose plaque(Catalogue.Bion b, Pose cage, Direction n, int tour) {
         int rot = Rot.composer(Rot.de(n), Rot.de(Direction.NORTH) + tour); Pose p = new Pose(b.id(), 0, 0, 0, rot);
         int[] c = new int[3];
         for (Direction.Axis a : Direction.Axis.values()) c[a.ordinal()] = a == n.getAxis() && n.getAxisDirection() == Direction.AxisDirection.POSITIVE ? cage.max(a) - p.dim(a) : cage.min(a) + (a == n.getAxis() ? 0 : (Pose.CUBION - p.dim(a)) / 2);
@@ -100,7 +106,7 @@ public final class Grille {
         for (int t = 0; t < 4; t++) { var v = Rot.q(r + t).transform(new org.joml.Vector3f(0, 1, 0)); if (Direction.getNearest(v.x, v.y, v.z) == joueur) return r + t; }
         return r;
     }
-    static int tour(ItemStack s) { Integer r = s.get(Registre.ROT.get()); return r == null ? 0 : r & 3; }
+    public static int tour(ItemStack s) { Integer r = s.get(Registre.ROT.get()); return r == null ? 0 : r & 3; }
     /** Vers le joueur, ou comme il l'a tourné. */
     public static int orientation(ItemStack s, Player j) { Integer r = s.get(Registre.ROT.get()); return r != null && Rot.bon(r) ? r : Rot.de(j.getDirection().getOpposite()); }
     private Grille() {}

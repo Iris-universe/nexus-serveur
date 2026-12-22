@@ -75,7 +75,17 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
         change();
         return s;
     }
-    private List<Posee> dedans(Posee c) { return c.pose.cage() ? poses.stream().filter(o -> c.pose.contient(o.pose)).toList() : List.of(); }
+    /** Deux demi-frames qui se touchent deviennent un cubion ; ce qui est monté dessus reste en place. */
+    void fondre(Pose p) {
+        Posee a = trouver(p); if (a == null) return;
+        for (Posee o : poses) if (o != a) { Pose f = Montage.fondre(o.pose, p); if (f != null) { poses.remove(a); poses.remove(o); poses.add(0, new Posee(f)); change(); return; } }
+    }
+    /** L'inverse : une frame vide se sépare. Rend la moitié enlevée, ou rien s'il reste des pièces dedans. */
+    ItemStack separer(Posee p) {
+        var m = Montage.moitie(p.pose.id()); if (m == null || !poses.contains(p) || !dedans(p).isEmpty()) return ItemStack.EMPTY;
+        poses.remove(p); poses.add(new Posee(new Pose(m.id(), p.pose.x(), p.pose.y(), p.pose.z(), Rot.de(Direction.NORTH)))); change(); return objet(m.id());
+    }
+    private List<Posee> dedans(Posee c) { return Montage.portees(poses, c); }
     public static ItemStack objet(String id) {
         if (id.indexOf(':') >= 0) { ItemStack s = new ItemStack(Registre.PIECE.get()); s.set(Registre.ID_PIECE.get(), id); return s; }
         return new ItemStack(BuiltInRegistries.ITEM.get(Registre.id(id))); }
@@ -184,7 +194,7 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
         VoxelShape f = cagesPleines ? pleine : vue;
         if (f == null) {
             List<int[]> l = new ArrayList<>();
-            for (Posee p : poses) if (cagesPleines) l.add(Forme.boite(p.pose)); else l.addAll(Forme.vues(p.pose));
+            for (Posee p : poses) if (cagesPleines && p.pose.cage()) l.add(Forme.boite(p.pose)); else l.addAll(Forme.vues(p.pose));
             f = Forme.de(l);
             if (cagesPleines) pleine = f; else vue = f;
         }

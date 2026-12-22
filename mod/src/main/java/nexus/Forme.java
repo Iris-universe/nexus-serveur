@@ -24,16 +24,14 @@ final class Forme extends VoxelShape {
         }
         return new Forme(d, c);
     }
-    static int[] boite(Pose p) { return new int[]{p.x() * 2, p.y() * 2, p.z() * 2, p.max(Direction.Axis.X) * 2, p.max(Direction.Axis.Y) * 2, p.max(Direction.Axis.Z) * 2}; }
+    static int[] boite(Pose p) { int[] b = new int[6]; for (Direction.Axis a : Direction.Axis.values()) { b[a.ordinal()] = Math.floorDiv(p.montee() ? p.mm(a) : p.min(a) * 16, 8); b[a.ordinal() + 3] = Math.ceilDiv(p.montee() ? p.mmMax(a) : p.max(a) * 16, 8); } return b; }
     /** Ce qu'on voit d'une pose : 12 barres de 8 mm pour une cage, sinon la boîte pleine. */
     static List<int[]> vues(Pose p) {
         int[] b = boite(p);
         if (!p.cage()) return List.of(b);
-        List<int[]> l = new ArrayList<>(12); int n = b[3] - b[0];
-        for (int i = 0; i < n; i += n - 1) for (int j = 0; j < n; j += n - 1) {
-            l.add(new int[]{b[0], b[1] + i, b[2] + j, b[3], b[1] + i + 1, b[2] + j + 1});
-            l.add(new int[]{b[0] + i, b[1], b[2] + j, b[0] + i + 1, b[4], b[2] + j + 1});
-            l.add(new int[]{b[0] + i, b[1] + j, b[2], b[0] + i + 1, b[1] + j + 1, b[5]});
+        List<int[]> l = new ArrayList<>(12);
+        for (int a = 0; a < 3; a++) for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++) {
+            int u = (a + 1) % 3, v = (a + 2) % 3; int[] c = b.clone(); c[u] = i == 0 ? b[u] : b[u + 3] - 1; c[u + 3] = c[u] + 1; c[v] = j == 0 ? b[v] : b[v + 3] - 1; c[v + 3] = c[v] + 1; l.add(c);
         }
         return l;
     }

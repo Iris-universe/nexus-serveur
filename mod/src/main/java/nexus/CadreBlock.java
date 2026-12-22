@@ -68,7 +68,10 @@ public class CadreBlock extends BaseEntityBlock {
     static void decrocher(ServerPlayer j, BlockPos p, Pose quoi) {
         Level l = j.level();
         if (!j.mayBuild() || !j.canInteractWithBlock(p, 1) || !l.isLoaded(p) || !l.mayInteract(j, p) || !(l.getBlockEntity(p) instanceof CadreBE b)) return;
-        ItemStack o = b.retirer(b.trouver(quoi));
+        Posee vu = b.trouver(quoi); ItemStack o;
+        // accroupi sur une frame : elle s'ouvre en deux (vide seulement)
+        if (vu != null && j.isShiftKeyDown() && Montage.moitie(quoi.id()) != null) { o = b.separer(vu); if (o.isEmpty()) { l.playSound(null, p, SoundEvents.CHAIN_HIT, SoundSource.BLOCKS, 0.5f, 0.7f); return; } }
+        else o = b.retirer(vu);
         if (o.isEmpty()) return;
         bruit(l, p);
         // en créatif, un cubion garni n'est quand même pas perdu

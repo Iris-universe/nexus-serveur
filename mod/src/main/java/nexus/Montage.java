@@ -1,0 +1,101 @@
+package nexus;
+
+import com.google.gson.*;
+import io.netty.buffer.ByteBuf;
+import java.util.*;
+import net.minecraft.core.Direction;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.world.phys.*;
+
+/**
+ * Comment une pièce se monte sur une autre, en données : ses `prises` (par où elle s'accroche) et ses `accroches` (ce qui s'accroche à elle).
+ * Une prise va sur une accroche du même type, face contre face. Rien n'est propre au cubion : c'est la liste qui décide.
+ * @param creux une frame : on monte des pièces dedans, elles partent avec elle
+ * @param fait ce que deviennent deux exemplaires montés ensemble (deux demi-frames font un cubion), ou vide
+ */
+public record Montage(List<Point> accroches, List<Point> prises, boolean creux, String fait) {
+    /** Où, en mm depuis le coin de la pièce au repos, et vers où ça regarde. */
+    public record Point(String type, float x, float y, float z, Direction vers) {}
+    static final Montage RIEN = new Montage(List.of(), List.of(), false, "");
+    static final int MAX = 32;
+    /** Le cubion tout fait du mod : six feuillures, une par côté, à 3 mm du bord (plan de la frame 128). */
+    static Montage du(String id) {
+        if (!id.equals("cubion")) return RIEN; List<Point> l = new ArrayList<>();
+        for (Direction d : Direction.values()) l.add(new Point("feuillure-128", 64 + 61 * d.getStepX(), 64 + 61 * d.getStepY(), 64 + 61 * d.getStepZ(), d)); return new Montage(List.copyOf(l), List.of(), true, "");
+    }
+    static Montage lire(JsonObject o, List<Integer> t) {
+        boolean creux = o.has("creux") && o.get("creux").getAsBoolean(); String fait = Univers.texte(o, "fait", ""); if (!fait.isEmpty() && !fait.equals("cubion") && !Univers.COMPLET.matcher(fait).matches()) throw new IllegalStateException("fait : nom refusé");
+        return new Montage(points(o, "accroches", t), points(o, "prises", t), creux, fait);
+    }
+    private static List<Point> points(JsonObject o, String k, List<Integer> t) {
+        List<Point> l = new ArrayList<>(); if (Univers.liste(o, k).size() > MAX) throw new IllegalStateException(k + " : " + MAX + " au plus");
+        for (JsonElement e : Univers.liste(o, k)) {
+            JsonObject p = e.getAsJsonObject(); JsonArray a = p.getAsJsonArray("ou"); String type = Univers.texte(p, "type", ""); Direction d = Direction.byName(switch (Univers.texte(p, "vers", "")) { case "nord" -> "north"; case "sud" -> "south"; case "est" -> "east"; case "ouest" -> "west"; case "haut" -> "up"; case "bas" -> "down"; default -> ""; });
+            if (d == null || a == null || a.size() != 3 || !type.matches("[a-z0-9_:-]{1,48}")) throw new IllegalStateException(k + " : {\"type\", \"ou\": [x, y, z], \"vers\": nord|sud|est|ouest|haut|bas}");
+            float[] v = new float[3]; for (int i = 0; i < 3; i++) { v[i] = a.get(i).getAsFloat(); if (!(v[i] >= -64 && v[i] <= t.get(i) + 64)) throw new IllegalStateException(k + " : point trop loin de la pièce"); }
+            l.add(new Point(type, v[0], v[1], v[2], d));
+        }
+        return List.copyOf(l);
+    }
+    void ecrire(ByteBuf b) {
+        for (var l : List.of(accroches, prises)) { b.writeByte(l.size()); for (Point p : l) { ByteBufCodecs.stringUtf8(48).encode(b, p.type); b.writeFloat(p.x); b.writeFloat(p.y); b.writeFloat(p.z); b.writeByte(p.vers.get3DDataValue()); } }
+        b.writeBoolean(creux); ByteBufCodecs.stringUtf8(128).encode(b, fait);
+    }
+    static Montage lire(ByteBuf b) {
+        List<List<Point>> l = new ArrayList<>(); for (int k = 0; k < 2; k++) { int n = Math.min(b.readUnsignedByte(), MAX); List<Point> m = new ArrayList<>(); for (int i = 0; i < n; i++) m.add(new Point(ByteBufCodecs.stringUtf8(48).decode(b), b.readFloat(), b.readFloat(), b.readFloat(), Direction.from3DDataValue(b.readByte()))); l.add(List.copyOf(m)); }
+        return new Montage(l.get(0), l.get(1), b.readBoolean(), ByteBufCodecs.stringUtf8(128).decode(b));
+    }
+
+    // --- le calcul, le même dans le monde, dans les mains, chez le joueur et sur le serveur ---------------------------------------
+    /** Une accroche d'une pièce posée : le point en mm dans le bloc, et sa direction. */
+    record Place(Posee sur, Point accroche, double x, double y, double z, Direction vers) {}
+    static double[] point(Pose p, Point a) {
+        int[] t = p.bion().enMm(); double[] v = Rot.tourner(p.rot(), a.x - t[0] / 2.0, a.y - t[1] / 2.0, a.z - t[2] / 2.0); var c = p.boite().getCenter();
+        return new double[]{c.x * 1024 + v[0], c.y * 1024 + v[1], c.z * 1024 + v[2]};
+    }
+    static List<Place> places(List<Posee> poses, Catalogue.Bion b) {
+        Set<String> types = new HashSet<>(); for (Point p : b.montage().prises) types.add(p.type); List<Place> l = new ArrayList<>(); if (types.isEmpty()) return l;
+        for (Posee o : poses) { var m = o.pose.bion(); if (m != null) for (Point a : m.montage().accroches) if (types.contains(a.type)) { double[] v = point(o.pose, a); l.add(new Place(o, a, v[0], v[1], v[2], Rot.tourner(o.pose.rot(), a.vers))); } }
+        return l;
+    }
+    /** La pièce montée à cette place, `tour` quarts de tour autour de l'axe. */
+    static Pose monter(Catalogue.Bion b, Place l, int tour) {
+        for (Point p : b.montage().prises) {
+            if (!p.type.equals(l.accroche.type)) continue; int k = 0;
+            for (int r = 0; r < 24; r++) if (Rot.tourner(r, p.vers) == l.vers.getOpposite() && k++ == (tour & 3)) {
+                int[] t = b.enMm(); double[] v = Rot.tourner(r, p.x - t[0] / 2.0, p.y - t[1] / 2.0, p.z - t[2] / 2.0); double[] c = {l.x - v[0], l.y - v[1], l.z - v[2]}; int[] m = new int[3];
+                for (var a : Direction.Axis.values()) m[a.ordinal()] = (int) Math.round(c[a.ordinal()] - Rot.dim(r, t, a) / 2.0);
+                return Pose.exacte(b.id(), m[0], m[1], m[2], r);
+            }
+        }
+        return null;
+    }
+    static boolean libre(List<Posee> poses, Pose p) { if (!p.valide()) return false; for (Posee o : poses) if (o.pose.gene(p)) return false; return true; }
+    /** L'accroche la plus proche du regard, à 9 cm près. Libre d'abord ; sinon la place prise, pour la montrer en rouge. */
+    static Pose viser(List<Posee> poses, Catalogue.Bion b, Vec3 a, Vec3 regard, int tour) {
+        Pose mieux = null; double dm = 1e9;
+        for (Place l : places(poses, b)) {
+            Vec3 d = new Vec3(l.x, l.y, l.z).scale(1 / 1024.0).subtract(a); double t = Math.max(0, d.dot(regard)), e = d.subtract(regard.scale(t)).length(); if (e > .09 || t > .3) continue;
+            Pose p = monter(b, l, tour); if (p == null) continue; double s = e + t * .25 + (libre(poses, p) ? 0 : 1); if (s < dm) { dm = s; mieux = p; }
+        }
+        return mieux;
+    }
+    /** Est-ce vraiment une place prévue ? Le serveur ne croit pas la position envoyée. */
+    static boolean prevue(List<Posee> poses, Pose p) { for (Place l : places(poses, p.bion())) for (int t = 0; t < 4; t++) if (p.equals(monter(p.bion(), l, t))) return true; return false; }
+    /** Ce qui part avec cette cage : ce qu'elle contient, et pour une moitié de frame tout ce qui tient dessus, même si ça dépasse. */
+    static List<Posee> portees(List<Posee> poses, Posee c) {
+        if (!c.pose.cage()) return List.of(); List<Posee> l = new ArrayList<>(); for (Posee o : poses) if (o != c && c.pose.contient(o.pose)) l.add(o);
+        if (c.pose.cubion()) return l;
+        List<Posee> tenus = new ArrayList<>(l); tenus.add(c); Set<Posee> vus = Collections.newSetFromMap(new IdentityHashMap<>()); vus.addAll(tenus);
+        for (int i = 0; i < tenus.size(); i++) for (Posee o : poses) if (o.pose.montee() && !o.pose.cage() && !vus.contains(o) && prevue(List.of(tenus.get(i)), o.pose)) { vus.add(o); tenus.add(o); l.add(o); }
+        return l;
+    }
+    /** Deux moitiés montées ensemble deviennent une seule pièce. Rend la nouvelle pose, ou null. */
+    static Pose fondre(Pose a, Pose b) {
+        var m = a.bion(); if (!a.id().equals(b.id()) || m.montage().fait.isEmpty()) return null; var f = Catalogue.bion(m.montage().fait); if (f == null) return null; int[] c = new int[3], t = f.enMm();
+        for (var x : Direction.Axis.values()) { c[x.ordinal()] = Math.min(a.mm(x), b.mm(x)); if (Math.max(a.mmMax(x), b.mmMax(x)) - c[x.ordinal()] != t[x.ordinal()] || c[x.ordinal()] % 16 != 0) return null; }
+        return new Pose(f.id(), c[0] / 16, c[1] / 16, c[2] / 16, Rot.de(Direction.NORTH));
+    }
+    /** La moitié dont deux exemplaires font cette pièce, ou null. */
+    public static Catalogue.Bion moitie(String id) { for (var b : Catalogue.venues().values()) if (b.montage().fait.equals(id)) return b; return null; }
+}

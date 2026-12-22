@@ -5,6 +5,7 @@
  "licence": "MIT",
  "requis": [
   "piece@1",
+  "montage@1",
   "effets@1"
  ],
  "arrivees": {

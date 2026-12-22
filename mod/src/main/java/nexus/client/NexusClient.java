@@ -90,7 +90,8 @@ public class NexusClient {
         LocalPlayer j = Minecraft.getInstance().player;
         if (j == null || !precis(j) || Minecraft.getInstance().screen != null) return;
         ItemStack s = j.getMainHandItem(); boolean plus = e.getScrollDeltaY() > 0; int r;
-        if (((BionItem) s.getItem()).bion(s).plaque()) r = Math.floorMod(s.getOrDefault(Registre.ROT.get(), 0) + (plus ? 1 : 3), 4);
+        var vu = cible(); if (vu != null && vu.pose().montee()) { int k = s.getOrDefault(Registre.ROT.get(), 0); r = k & ~3 | (k + (plus ? 1 : 3)) & 3; }
+        else if (((BionItem) s.getItem()).bion(s).plaque()) r = Math.floorMod(s.getOrDefault(Registre.ROT.get(), 0) + (plus ? 1 : 3), 4);
         else r = Rot.proche(new org.joml.Quaternionf().rotationY((plus ? 1 : -1) * (float) Math.PI / 2).mul(Rot.q(Grille.orientation(s, j))));
         s.set(Registre.ROT.get(), r); PacketDistributor.sendToServer(new Reseau.Tourner(r)); e.setCanceled(true);
     }
@@ -132,6 +133,8 @@ public class NexusClient {
         e.setCanceled(true); Posee p = vise(h); if (p == null) return;
         Vec3 o = Vec3.atLowerCornerOf(h.getBlockPos()).subtract(e.getCamera().getPosition()); int c = p.pose.bion().couleur();
         LevelRenderer.renderLineBox(e.getPoseStack(), e.getMultiBufferSource().getBuffer(RenderType.lines()), p.pose.boite().inflate(.0008).move(o), (c >> 16 & 255) / 255f, (c >> 8 & 255) / 255f, (c & 255) / 255f, .9f);
+        // accroupi sur une frame encore garnie : en rouge, ce qui empêche de l'ouvrir en deux
+        if (mc.player.isShiftKeyDown() && Montage.moitie(p.pose.id()) != null && mc.level.getBlockEntity(h.getBlockPos()) instanceof CadreBE b) for (Posee x : b.poses()) if (p.pose.contient(x.pose)) LevelRenderer.renderLineBox(e.getPoseStack(), e.getMultiBufferSource().getBuffer(RenderType.lines()), x.pose.boite().inflate(.0004).move(o), 1, .25f, .25f, 1);
     }
     /** De près, le nom de ce qu'on vise. */
     private static void etiquette(GuiGraphics g) {
@@ -150,7 +153,7 @@ public class NexusClient {
         ps.pushPose(); ps.translate(o.x, o.y, o.z);
         var buf = mc.renderBuffers().bufferSource();
         float r = t.ok() ? .35f : 1, g = t.ok() ? 1 : .3f, bl = t.ok() ? .6f : .3f; Pose p = t.pose();
-        boolean seule = p.bion().plaque() && !(mc.level.getBlockEntity(t.pos()) instanceof CadreBE c && c.poses().stream().anyMatch(x -> x.pose.contient(p)));
+        boolean seule = p.bion().plaque() && !p.montee() && !(mc.level.getBlockEntity(t.pos()) instanceof CadreBE c && c.poses().stream().anyMatch(x -> x.pose.contient(p)));
         VertexConsumer v = buf.getBuffer(RenderType.entityTranslucentCull(InventoryMenu.BLOCK_ATLAS));
         List<BakedQuad> forme = new ArrayList<>(CadreModele.quads(p, false, seule, Pose.N));
         for (Posee x : Paquet.ouvrir(p, Paquet.de(mc.player.getMainHandItem()))) if (x.pose != p) forme.addAll(CadreModele.quads(x.pose, false, false, Pose.N));

@@ -25,9 +25,9 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 public final class Univers {
     /** Les mécaniques que ce mod sait faire. Une qui change en cassant prend le numéro suivant. */
-    public static final Set<String> CAPACITES = Set.of("piece@1", "effets@1", "signal@1", "tuyau@1", "magasin@1", "corps@1", "porte@1", "acces@1", "voyageur@1");
+    public static final Set<String> CAPACITES = Set.of("piece@1", "effets@1", "signal@1", "tuyau@1", "magasin@1", "corps@1", "porte@1", "acces@1", "voyageur@1", "montage@1");
     static final Pattern NOM = Pattern.compile("[a-z0-9][a-z0-9_-]{0,31}"), COMPLET = Pattern.compile("[a-z0-9][a-z0-9_-]{0,31}:[a-z0-9][a-z0-9_-]{0,63}");
-    static final int BOITES_MAX = 256, APPARENCE_MAX = 16384, PIECES_MAX = 1000;
+    static final int BOITES_MAX = 256, APPARENCE_MAX = 24576, PIECES_MAX = 1000;
 
     /** Une pièce comme son fichier la décrit. `boites` est son apparence, nommée par son empreinte. */
     record Def(Catalogue.Bion bion, List<String> etiquettes, byte[] boites, String empreinte, JsonObject brut) {}
@@ -104,21 +104,23 @@ public final class Univers {
             if (o.get("mm").isJsonArray()) for (JsonElement e : o.getAsJsonArray("mm")) t.add(e.getAsInt()); else for (int i = 0; i < 3; i++) t.add(o.get("mm").getAsInt());
             exiger(t.size() == 3 && t.stream().allMatch(v -> v >= 1 && v <= 1024), "mm : un nombre, ou [largeur, hauteur, profondeur], de 1 à 1024");
             JsonArray b = o.getAsJsonArray("boites"), net = new JsonArray(); exiger(b != null && !b.isEmpty() && b.size() <= BOITES_MAX, "boites : de 1 à " + BOITES_MAX);
-            for (JsonElement e : b) {
-                JsonArray a = e.getAsJsonArray(), c = new JsonArray(); exiger(a.size() == 7 || a.size() == 8, "une boîte = [x0, y0, z0, x1, y1, z1, \"#rrvvbb\"] et 1 à la fin si elle s'allume");
-                for (int i = 0; i < 6; i++) { float v = a.get(i).getAsFloat(); exiger(v >= 0 && v <= t.get(i % 3), "une boîte dépasse de la pièce : " + a); c.add(v); }
-                for (int i = 0; i < 3; i++) exiger(a.get(i).getAsFloat() < a.get(i + 3).getAsFloat(), "une boîte est plate ou à l'envers : " + a);
-                String couleur = a.get(6).getAsString(); exiger(couleur.matches("#[0-9a-fA-F]{6}"), "couleur refusée : " + couleur); c.add(couleur); c.add(a.size() == 8 && a.get(7).getAsInt() != 0 ? 1 : 0); net.add(c);
-            }
+            for (JsonElement e : b) net.add(boite(e.getAsJsonArray(), t));
+            JsonArray fin = liste(o, "detail"); if (!fin.isEmpty()) { exiger(fin.size() <= BOITES_MAX, "detail : " + BOITES_MAX + " boîtes au plus"); JsonArray d = new JsonArray(); for (JsonElement e : fin) d.add(boite(e.getAsJsonArray(), t)); JsonArray deux = new JsonArray(); deux.add(net); deux.add(d); net = deux; }
             byte[] brut = net.toString().getBytes(StandardCharsets.UTF_8); exiger(brut.length <= APPARENCE_MAX, "apparence trop lourde : " + brut.length + " octets");
             effets(k, o); comportements(k, o); String etat = texte(o, "etat", "idee"); exiger(Set.of("marche", "essai", "idee").contains(etat), "etat : marche, essai ou idee");
             List<String> tags = new ArrayList<>(); for (JsonElement e : liste(o, "etiquettes")) tags.add(e.getAsString());
-            var bion = new Catalogue.Bion(k, couper(texte(o, "nom", k), 48), etat, Collections.max(t), 0, couper(texte(o, "effet", ""), 160), Map.of(), List.copyOf(t), false);
+            var bion = new Catalogue.Bion(k, couper(texte(o, "nom", k), 48), etat, Collections.max(t), 0, couper(texte(o, "effet", ""), 160), Map.of(), List.copyOf(t), false, Montage.lire(o, t));
             return new Def(bion, List.copyOf(tags), brut, empreinte(brut), o);
         } catch (IllegalStateException | NullPointerException | NumberFormatException | UnsupportedOperationException | ClassCastException e) { throw new IllegalStateException("pièce « " + k + " » : " + e.getMessage(), e); }
     }
     private static final Set<String> COMPORTEMENTS = new TreeSet<>(Set.of("paisible", "suit", "fuit", "defend", "attaque"));
     private static void comportements(String k, JsonObject o) { if (o.has("mob")) exiger(COMPORTEMENTS.contains(texte(o.getAsJsonObject("mob"), "comportement", "paisible")), k + " : comportement parmi " + String.join(", ", COMPORTEMENTS)); }
+    private static JsonArray boite(JsonArray a, List<Integer> t) {
+        JsonArray c = new JsonArray(); exiger(a.size() == 7 || a.size() == 8, "une boîte = [x0, y0, z0, x1, y1, z1, \"#rrvvbb\"] et 1 à la fin si elle s'allume");
+        for (int i = 0; i < 6; i++) { float v = a.get(i).getAsFloat(); exiger(v >= 0 && v <= t.get(i % 3), "une boîte dépasse de la pièce : " + a); c.add(v); }
+        for (int i = 0; i < 3; i++) exiger(a.get(i).getAsFloat() < a.get(i + 3).getAsFloat(), "une boîte est plate ou à l'envers : " + a);
+        String couleur = a.get(6).getAsString(); exiger(couleur.matches("#[0-9a-fA-F]{6}"), "couleur refusée : " + couleur); c.add(couleur); c.add(a.size() == 8 && a.get(7).getAsInt() != 0 ? 1 : 0); return c;
+    }
     private static void effets(String k, JsonObject o) {
         for (JsonElement e : liste(o, "effets")) {
             JsonObject x = e.getAsJsonObject(); String q = texte(x, "quand", ""); exiger(q.equals("utiliser") || q.equals("signal"), k + " : quand = utiliser ou signal, pas « " + q + " »");
@@ -145,12 +147,12 @@ public final class Univers {
     }
     private static void publier() {
         Map<String, Catalogue.Bion> m = new LinkedHashMap<>();
-        CONNUES.forEach((k, d) -> { var b = d.bion; m.put(k, new Catalogue.Bion(k, b.nom(), b.etat(), b.mm(), 0, b.effet(), Map.of(), b.taille(), bouton(k))); });
+        CONNUES.forEach((k, d) -> { var b = d.bion; m.put(k, new Catalogue.Bion(k, b.nom(), b.etat(), b.mm(), 0, b.effet(), Map.of(), b.taille(), bouton(k), b.montage())); });
         Catalogue.venues = Collections.unmodifiableMap(m);
     }
 
     // --- vers le jeu --------------------------------------------------------------------------------------------------
-    static Reseau.Pieces pourLeJeu() { return new Reseau.Pieces(Catalogue.venues.values().stream().map(b -> new Reseau.PieceVue(b.id(), b.nom(), b.etat(), b.effet(), b.taille(), b.bouton(), CONNUES.get(b.id()).empreinte)).toList()); }
+    static Reseau.Pieces pourLeJeu() { return new Reseau.Pieces(Catalogue.venues.values().stream().map(b -> new Reseau.PieceVue(b.id(), b.nom(), b.etat(), b.effet(), b.taille(), b.bouton(), b.montage(), CONNUES.get(b.id()).empreinte)).toList()); }
     static byte[] apparence(String e) { for (Def d : CONNUES.values()) if (d.empreinte.equals(e)) return d.boites; return null; }
     static void envoyer() { PacketDistributor.sendToAllPlayers(pourLeJeu()); }
 

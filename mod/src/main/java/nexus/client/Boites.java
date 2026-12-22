@@ -23,7 +23,7 @@ import nexus.*;
 
 /** L'apparence d'une pièce d'univers : des boîtes colorées en mm, demandées au serveur par leur empreinte, vérifiées, puis cuites comme le reste. */
 final class Boites {
-    private static final Map<String, float[][]> RECUES = new ConcurrentHashMap<>();
+    private static final Map<String, float[][]> RECUES = new ConcurrentHashMap<>(), FINES = new ConcurrentHashMap<>();
     private static final Map<String, String> EMPREINTES = new ConcurrentHashMap<>();
     private static final Set<String> DEMANDEES = new HashSet<>();
 
@@ -36,19 +36,26 @@ final class Boites {
     static void recue(Reseau.Apparence a) {
         if (!DEMANDEES.remove(a.empreinte())) return;
         if (Univers.empreinte(a.boites()).equals(a.empreinte())) try {
-            JsonArray l = JsonParser.parseString(new String(a.boites(), StandardCharsets.UTF_8)).getAsJsonArray(); float[][] b = new float[Math.min(l.size(), 256)][];
-            for (int i = 0; i < b.length; i++) { JsonArray x = l.get(i).getAsJsonArray(); b[i] = new float[8]; for (int k = 0; k < 6; k++) b[i][k] = x.get(k).getAsFloat(); b[i][6] = Integer.parseInt(x.get(6).getAsString().substring(1), 16); b[i][7] = x.get(7).getAsFloat(); }
-            RECUES.put(a.empreinte(), b);
+            JsonArray l = JsonParser.parseString(new String(a.boites(), StandardCharsets.UTF_8)).getAsJsonArray();
+            // avec un détail : [boîtes du décor, boîtes en main]
+            if (l.get(0).getAsJsonArray().get(0).isJsonArray()) { FINES.put(a.empreinte(), boites(l.get(1).getAsJsonArray())); l = l.get(0).getAsJsonArray(); }
+            RECUES.put(a.empreinte(), boites(l));
         } catch (RuntimeException e) { com.mojang.logging.LogUtils.getLogger().warn("Apparence illisible {}", a.empreinte()); }
         if (DEMANDEES.isEmpty()) { vider(); redessiner(); }
+    }
+    private static float[][] boites(JsonArray l) {
+        float[][] b = new float[Math.min(l.size(), 256)][];
+        for (int i = 0; i < b.length; i++) { JsonArray x = l.get(i).getAsJsonArray(); b[i] = new float[8]; for (int k = 0; k < 6; k++) b[i][k] = x.get(k).getAsFloat(); b[i][6] = Integer.parseInt(x.get(6).getAsString().substring(1), 16); b[i][7] = x.get(7).getAsFloat(); }
+        return b;
     }
     static void quitter() { DEMANDEES.clear(); EMPREINTES.clear(); }
     private static void vider() { CadreModele.vider(); EnMain.VUS.clear(); }
     private static void redessiner() { var r = Minecraft.getInstance().levelRenderer; if (Minecraft.getInstance().level != null) r.allChanged(); }
 
     /** Milieu à l'origine, 128 mm = 1, comme les vraies formes. null : pas encore arrivée. */
-    static List<BakedQuad> quads(String id, boolean on) {
-        var bion = Catalogue.bion(id); String e = EMPREINTES.get(id); float[][] l = e == null ? null : RECUES.get(e);
+    static List<BakedQuad> quads(String id, boolean on) { return quads(id, on, false); }
+    static List<BakedQuad> quads(String id, boolean on, boolean fin) {
+        var bion = Catalogue.bion(id); String e = EMPREINTES.get(id); float[][] l = e == null ? null : fin && FINES.containsKey(e) ? FINES.get(e) : RECUES.get(e);
         if (bion == null || l == null) return null;
         List<BakedQuad> q = new ArrayList<>(l.length * 6); var t = bion.taille();
         for (float[] b : l) { float[] p = new float[6]; for (int i = 0; i < 6; i++) p[i] = (b[i] - t.get(i % 3) / 2f) / 128; for (Direction d : Direction.values()) q.add(cote(p, d, (int) b[6], on && b[7] != 0)); }
@@ -71,10 +78,11 @@ final class Boites {
         @Override public ItemOverrides getOverrides() {
             return new ItemOverrides() {
                 @Override public BakedModel resolve(BakedModel m, ItemStack s, ClientLevel l, LivingEntity e, int g) {
-                    String id = s.getOrDefault(Registre.ID_PIECE.get(), ""); BakedModel v = VUS.get(id); if (v != null) return v;
-                    var q = quads(id, false); if (q == null) return m;
+                    String id = s.getOrDefault(Registre.ID_PIECE.get(), ""); var dedans = Paquet.contenu(Paquet.de(s)); String cle = dedans.isEmpty() ? id : id + Paquet.de(s).hashCode(); if (VUS.size() > 512) VUS.clear(); BakedModel v = VUS.get(cle); if (v != null) return v;
+                    var q = quads(id, false, true); if (q == null) return m;
                     var tr = QuadTransformers.applying(new com.mojang.math.Transformation(new org.joml.Matrix4f().translate(.5f, .5f, .5f).scale(.62f * 128 / Catalogue.bion(id).mm())));
-                    v = new Forme(originalModel, q.stream().map(tr::process).toList()); VUS.put(id, v); return v;
+                    if (!dedans.isEmpty()) { q = new ArrayList<>(q); var t = Catalogue.bion(id).enMm(); var ici = QuadTransformers.applying(new com.mojang.math.Transformation(new org.joml.Matrix4f().translate(-t[0] / 256f, -t[1] / 256f, -t[2] / 256f))); for (Posee p : dedans) for (BakedQuad x : CadreModele.quads(p.pose, false, false, Pose.CUBION)) q.add(ici.process(x)); }
+                    v = new Forme(originalModel, q.stream().map(tr::process).toList()); VUS.put(cle, v); return v;
                 }
             };
         }

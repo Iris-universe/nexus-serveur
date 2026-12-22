@@ -43,11 +43,17 @@ public final class Rot {
         for (int i = 0; i < 24; i++) { float d = java.lang.Math.abs(Q[i].dot(q)); if (d > s) { s = d; m = i; } }
         return m;
     }
-    /** Une pose dans un cube de `n` cases, une fois ce cube tourné. */
-    static Pose tourner(Pose p, int r, int n) {
-        int[] a = {2 * p.x() - n, 2 * p.y() - n, 2 * p.z() - n}, b = {a[0] + 2 * p.dim(Direction.Axis.X), a[1] + 2 * p.dim(Direction.Axis.Y), a[2] + 2 * p.dim(Direction.Axis.Z)}, m = new int[3];
-        for (int i = 0; i < 3; i++) { int u = 0, v = 0; for (int k = 0; k < 3; k++) { u += M[r][i * 3 + k] * a[k]; v += M[r][i * 3 + k] * b[k]; } m[i] = (java.lang.Math.min(u, v) + n) / 2; }
-        return new Pose(p.id(), m[0], m[1], m[2], composer(r, p.rot()));
+    /** Une pose rangée dans une boîte de `avant` mm (coin en 0), une fois cette boîte tournée (`apres` mm). */
+    static Pose tourner(Pose p, int r, int[] avant, int[] apres) {
+        int[] c = new int[3], m = new int[3]; int q = composer(r, p.rot()); var X = Direction.Axis.values();
+        // le milieu de la pièce tourne autour du milieu de la boîte (en demi-mm, donc sans perte)
+        int[] min = p.montee() ? new int[]{p.mm(X[0]), p.mm(X[1]), p.mm(X[2])} : new int[]{p.x() * 16, p.y() * 16, p.z() * 16}, d = new int[3];
+        for (int i = 0; i < 3; i++) { d[i] = p.montee() ? p.mmMax(X[i]) - p.mm(X[i]) : p.dim(X[i]) * 16; c[i] = 2 * min[i] + d[i] - avant[i]; }
+        for (int i = 0; i < 3; i++) { int u = 0, v = 0; for (int k = 0; k < 3; k++) { u += M[r][i * 3 + k] * c[k]; v += java.lang.Math.abs(M[r][i * 3 + k]) * d[k]; } m[i] = java.lang.Math.floorDiv(u + apres[i] - v, 2); }
+        return p.montee() ? Pose.exacte(p.id(), m[0], m[1], m[2], q) : new Pose(p.id(), java.lang.Math.floorDiv(m[0], 16), java.lang.Math.floorDiv(m[1], 16), java.lang.Math.floorDiv(m[2], 16), q);
     }
+    /** Un point ou une direction (mm) tourné. */
+    static double[] tourner(int r, double x, double y, double z) { double[] o = new double[3]; for (int i = 0; i < 3; i++) o[i] = M[r][i * 3] * x + M[r][i * 3 + 1] * y + M[r][i * 3 + 2] * z; return o; }
+    static Direction tourner(int r, Direction d) { double[] v = tourner(r, d.getStepX(), d.getStepY(), d.getStepZ()); return Direction.getNearest(v[0], v[1], v[2]); }
     private Rot() {}
 }
