@@ -1,0 +1,16 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "item": "nexus:coque"
+  },
+  {
+   "item": "nexus:pogo"
+  }
+ ],
+ "result": {
+  "id": "nexus:connecteur",
+  "count": 2
+ }
+}

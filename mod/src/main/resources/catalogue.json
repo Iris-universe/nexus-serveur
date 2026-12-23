@@ -1207,6 +1207,18 @@
     ]
    ]
   },
+  "connecteur": {
+   "nom": "Connecteur de bion",
+   "prix": 8
+  },
+  "aimant_5": {
+   "nom": "Aimant Ø 5 × 2",
+   "prix": 1
+  },
+  "vis_m2": {
+   "nom": "Vis M2 × 6 en acier",
+   "prix": 1
+  },
   "barrette_f": {
    "nom": "Barrette aimantée femelle",
    "prix": 3,

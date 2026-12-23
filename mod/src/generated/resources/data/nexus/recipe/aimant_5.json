@@ -1,0 +1,13 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "item": "nexus:aimant"
+  }
+ ],
+ "result": {
+  "id": "nexus:aimant_5",
+  "count": 4
+ }
+}

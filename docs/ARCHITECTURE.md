@@ -385,17 +385,22 @@ Capacité `ensemble@1`. **Une machine entière dans un seul objet, et rien de sp
 - **Son plan** : la clé lit ce qui se tient (ou le bloc seul) ; il coûte un papier, se copie, et sert de modèle à une ligne de fabrication.
 - **L'onglet créatif et JEI** sont construits avant l'arrivée de l'univers. On refait l'onglet à la réception, deux fois avec un réglage différent, car ModernFix saute une reconstruction identique.
 
-## Le connecteur (`Connecteur`, `Coque`, `client/Clips`, `outils/connecteur.py`, `outils/pieces-connecteurs.py`)
+## Le connecteur (`Connecteur`, `Volume`, `client/Clips`, `outils/connecteur.py`, `outils/pieces-connecteurs.py`)
 
-Un seul connecteur, hermaphrodite, dans quatre sens. Le mod part du principe qu'il existe ; en vrai il est dessiné, jamais fabriqué ni essayé (« à l'essai » partout).
+Un seul connecteur, hermaphrodite, dans quatre sens. En vrai il est dessiné, jamais fabriqué ni essayé (« à l'essai » partout).
 
-- **Une pièce dit où elle en a** (`connecteur@1`) : `"connecteurs": ["sud", {"vers": "haut", "ou": [65, 9.4, 65], "taille": 64}]`. Un nom seul = au milieu de ce côté, le plus grand qui tient. Deux tailles : 64 (couronne et anneaux) et 16 (anneaux et clés de coin). Les deux se branchent ensemble. Absent = aucun.
+- **La plaque** (28) : 28 × 28 × 3 mm, au ras de la face, vissée. Trois cercles, du centre au bord : +5V, DATA, GND (cotes de connecteur-bion v7). Quatre aimants Ø 5 × 2 à 22,5° + 90k et quatre vis M2 × 6 en acier à 67,5° + 90k, sur le même rayon (11 mm).
+- **Pourquoi quatre aimants suffisent** : face à face, le dessin est en miroir ; chaque aimant tombe devant une tête de vis, dans les quatre sens et quel que soit son pôle : 8 couples (essai `un_aimant_tombe_toujours_devant_une_vis`). Il faut des vis magnétiques (pas d'inox A2) et des têtes affleurantes. La force est à essayer en vrai.
+- **Une pièce dit où elle en a** (`connecteur@1`) : `"connecteurs": ["sud", {"vers": "haut", "ou": [65, 9.4, 65], "taille": 64}]`. Un nom seul = au milieu de ce côté. Tailles : 28 la plaque, 64 la plaque et la couronne de Mysonied autour, 16 le petit à clés de coin, pour les bions trop petits. Un 16 là où la plaque tient devient une plaque à la lecture. Absent = aucun.
+- **La seule règle** (`Connecteur.accouple`) : plaque contre plaque, petit contre petit ; une couronne ne va pas sur une face plate qui dépasse 21 mm du centre (ses dents buteraient).
 - **`"ossature": true`** : une pièce qui n'est ni bion ni cage mais relie ce qui la touche (convoyeur, mât, plateau, établi…).
 - **Ce qui relie** (`Connecteur.lies`), toujours au contact : deux connecteurs face à face et alignés (à 1,1 mm près) ; une cage ou une ossature ; deux faces côte à côte ; une pièce vissée à la sienne (`montage@1`). Rien d'autre.
-- **Les anciennes constructions** : un cadre sauvé sans `liens` date d'avant ; ses pièces sont marquées `a` et restent reliées entre elles au simple contact. Une pièce reprise puis reposée perd la marque.
-- **La forme** vient d'une seule fonction, `Connecteur.relief` : le STL et les essais s'en servent ; `outils/connecteur.py` a les mêmes cotes pour les images. Un connecteur couvert n'est pas dessiné.
-- **Les plans** en reçoivent d'office (`Plan.connecteurs`) sur chaque face dont le milieu est plein. Des contacts à cet endroit sont remplacés par lui.
-- **Le jeu triche ici** : un petit connecteur entouré de coque à plus de 21 mm bute, en vrai, sur les dents d'un grand (un bion de 48 sur un de 64). L'export du plan le dit.
+- **S'aimanter** : viser un connecteur (`viser`) ou se poser à moins de 20 mm (`appeler`). Hors grille, la pose est au mm ; le serveur la revérifie (`prevu`). Accroupi : pas d'aimant.
+- **Le quart de tour** (`Connecteur.quart`, paquet `Quart`, touche R) tourne autour du connecteur qui tient la pièce, et refuse si ça ne tombe pas juste.
+- **Les anciennes constructions** : un cadre sauvé sans `liens` date d'avant les connecteurs (`a` : relié au simple contact) ; `liens` 1, d'avant la plaque (`m` : ses connecteurs s'accouplent tous entre eux). Une pièce reprise puis reposée perd la marque.
+- **La forme** : `Connecteur.loger` creuse le logement, l'appui, les avant-trous et le passage des fils dans une coque ; `Connecteur.corps` est la plaque à imprimer. `outils/connecteur.py` a les mêmes cotes pour les images. Un connecteur couvert n'est pas dessiné.
+- **Les plans** en reçoivent d'office (`Plan.connecteurs`) sur chaque face dont le milieu est plein.
+- **`Volume`** : des formes pleines, creusées et arrondies → une peau toujours fermée, simplifiée, en STL. Quelques secondes de calcul : jamais sur le fil du jeu.
 - `outils/pieces-connecteurs.py` se relance après les autres `pieces-*.py`, qui réécrivent les pièces.
 
 ## Au final, tout est un bion
