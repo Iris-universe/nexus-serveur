@@ -1,2 +1,2 @@
-0.45.0 · La face projecteur
-- 📽️ La face projecteur
+0.46.0 · Une usine qui tourne toute seule
+- 🏭 La face four et l’usine complète au magasin
