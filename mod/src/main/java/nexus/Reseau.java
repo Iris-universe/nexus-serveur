@@ -224,11 +224,16 @@ public final class Reseau {
     }
 
     /** Le jeu quitte ce monde et entre là : « adresse:port », ou « lien:CLÉ » de machine à machine. */
-    /** L'autre a son sac : il y va. x, y, z : là où il était en traversant ; il y sera au même endroit, plus ce qu'il a marché depuis. */
-    public record Partir(String adresse, double x, double y, double z) implements CustomPacketPayload {
+    /** Son sac, signé, à présenter là-bas. x, y, z : là où il était en traversant ; il y sera au même endroit, plus ce qu'il a marché depuis. */
+    public record Partir(String adresse, double x, double y, double z, byte[] sac) implements CustomPacketPayload {
         static final Type<Partir> T = Reseau.type("partir");
-        static final StreamCodec<ByteBuf, Partir> C = StreamCodec.composite(COURT, Partir::adresse, ByteBufCodecs.DOUBLE, Partir::x, ByteBufCodecs.DOUBLE, Partir::y, ByteBufCodecs.DOUBLE, Partir::z, Partir::new);
+        static final StreamCodec<ByteBuf, Partir> C = StreamCodec.composite(COURT, Partir::adresse, ByteBufCodecs.DOUBLE, Partir::x, ByteBufCodecs.DOUBLE, Partir::y, ByteBufCodecs.DOUBLE, Partir::z, ByteBufCodecs.byteArray(Sac.MAX), Partir::sac, Partir::new);
         @Override public Type<Partir> type() { return T; }
+    }
+    /** L'état de son sac, signé : son jeu le garde (nexus/sacs/). */
+    public record Sacoche(byte[] sac) implements CustomPacketPayload {
+        static final Type<Sacoche> T = Reseau.type("sac"); static final StreamCodec<ByteBuf, Sacoche> C = ByteBufCodecs.byteArray(Sac.MAX).map(Sacoche::new, Sacoche::sac);
+        @Override public Type<Sacoche> type() { return T; }
     }
     /** Une porte vers cette adresse est tout près : son jeu s'y connecte d'avance. Redit tant qu'il est près. */
     public record Approche(String adresse) implements CustomPacketPayload {
@@ -246,8 +251,9 @@ public final class Reseau {
         static final Type<Attente> T = Reseau.type("attente"); static final StreamCodec<ByteBuf, Attente> C = StreamCodec.unit(new Attente());
         @Override public Type<Attente> type() { return T; }
     }
-    public record Franchir() implements CustomPacketPayload {
-        static final Type<Franchir> T = Reseau.type("franchir"); static final StreamCodec<ByteBuf, Franchir> C = StreamCodec.unit(new Franchir());
+    /** Il entre, avec le sac que son jeu garde ; vide s'il n'en a pas. */
+    public record Franchir(byte[] sac) implements CustomPacketPayload {
+        static final Type<Franchir> T = Reseau.type("franchir"); static final StreamCodec<ByteBuf, Franchir> C = ByteBufCodecs.byteArray(Sac.MAX).map(Franchir::new, Franchir::sac);
         @Override public Type<Franchir> type() { return T; }
     }
     private record Porche() implements net.neoforged.neoforge.network.configuration.ICustomConfigurationTask {
@@ -367,7 +373,7 @@ public final class Reseau {
     }
 
     /** Le langage entre le jeu et le serveur. Il ne change que si un message change en cassant : une petite version du mod reste compatible. */
-    static final String LANGAGE = "22";
+    static final String LANGAGE = "23";
     static void enregistrer(RegisterPayloadHandlersEvent e) {
         var r = e.registrar(LANGAGE);
         r.playToClient(Pieces.T, Pieces.C, (p, c) -> { if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) return; Catalogue.recevoir(p.liste); nexus.client.NexusClient.pieces(p); });
@@ -389,7 +395,8 @@ public final class Reseau {
         r.playToServer(NetGeste.T, NetGeste.C, (p, c) -> Toile.geste((ServerPlayer) c.player(), p)); r.playToServer(InfoRegle.T, InfoRegle.C, (p, c) -> Toile.regler((ServerPlayer) c.player(), p));
         r.playToClient(TicVu.T, TicVu.C, (p, c) -> nexus.client.Tic.recu(p));
         r.playToClient(Partir.T, Partir.C, (p, c) -> nexus.client.Bascule.partir(p, c.connection())); r.playToClient(Approche.T, Approche.C, (p, c) -> nexus.client.Bascule.approcher(p.adresse, c.connection())); r.playToServer(Rate.T, Rate.C, (p, c) -> Passager.rate((ServerPlayer) c.player()));
-        r.configurationToClient(Attente.T, Attente.C, (p, c) -> nexus.client.Bascule.attente(c)); r.configurationToServer(Franchir.T, Franchir.C, (p, c) -> c.finishCurrentTask(Porche.T));
+        r.configurationToClient(Attente.T, Attente.C, (p, c) -> nexus.client.Bascule.attente(c)); r.configurationToServer(Franchir.T, Franchir.C, (p, c) -> { String non = Passager.presenter(((net.minecraft.server.network.ServerCommonPacketListenerImpl) c.listener()).getOwner().getId(), p.sac); if (non != null) c.disconnect(net.minecraft.network.chat.Component.literal(non)); else c.finishCurrentTask(Porche.T); });
+        r.executesOn(net.neoforged.neoforge.network.registration.HandlerThread.NETWORK).playToClient(Sacoche.T, Sacoche.C, (p, c) -> nexus.client.Bascule.sac(p.sac));
         r.playToClient(CourantVu.T, CourantVu.C, (p, c) -> nexus.client.Electricite.vu(p));
         r.playToServer(CourantGeste.T, CourantGeste.C, (p, c) -> courant((ServerPlayer) c.player(), p));
         r.playToClient(PortailVu.T, PortailVu.C, (p, c) -> nexus.client.Voyages.pupitre(p));

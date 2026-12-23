@@ -25,7 +25,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 public final class Univers {
     /** Les mécaniques que ce mod sait faire. Une qui change en cassant prend le numéro suivant. */
-    public static final Set<String> CAPACITES = Set.of("piece@1", "effets@1", "signal@1", "tuyau@1", "magasin@1", "corps@1", "porte@1", "acces@1", "voyageur@1", "passager@1", "montage@1", "multivers@1", "envoi@1", "remise@1", "machine@1", "reseau@1", "internet@1", "nid@1", "plan@1", "imprimer@1", "braser@1", "pcb@1", "chaine@1", "connecteur@1", "courant@1", "ensemble@1");
+    public static final Set<String> CAPACITES = Set.of("piece@1", "effets@1", "signal@1", "tuyau@1", "magasin@1", "corps@1", "porte@1", "acces@1", "voyageur@1", "passager@1", "sac@1", "montage@1", "multivers@1", "envoi@1", "remise@1", "machine@1", "reseau@1", "internet@1", "nid@1", "plan@1", "imprimer@1", "braser@1", "pcb@1", "chaine@1", "connecteur@1", "courant@1", "ensemble@1");
     static final Pattern NOM = Pattern.compile("[a-z0-9][a-z0-9_-]{0,31}"), COMPLET = Pattern.compile("[a-z0-9][a-z0-9_-]{0,31}:[a-z0-9][a-z0-9_-]{0,63}");
     static final int BOITES_MAX = 256, APPARENCE_MAX = 24576, PIECES_MAX = 1000;
 

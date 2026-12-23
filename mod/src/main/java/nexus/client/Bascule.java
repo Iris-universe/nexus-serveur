@@ -75,13 +75,15 @@ public final class Bascule {
     }
     /** L'autre serveur a fini de se présenter : il attend sur le seuil. Une connexion ordinaire continue tout droit. */
     public static void attente(IPayloadContext x) {
-        Prete q = p; if (q == null || q.c != x.connection()) { x.reply(new Reseau.Franchir()); return; } q.seuil = x; q.pret = maintenant(); JOURNAL.info("Prêt à passer chez {} : {} ms de préparation", q.adresse, q.pret - q.debut); if (q.franchir) entrer(q);
+        Prete q = p; if (q == null || q.c != x.connection()) { x.reply(new Reseau.Franchir(Seuil.poche(moi()))); return; } q.seuil = x; q.pret = maintenant(); JOURNAL.info("Prêt à passer chez {} : {} ms de préparation", q.adresse, q.pret - q.debut); if (q.franchir) entrer(q);
     }
-    /** Le sac est là-bas : on y va. */
+    private static UUID moi() { return Minecraft.getInstance().getUser().getProfileId(); }
+    public static void sac(byte[] b) { Seuil.ranger(moi(), b); }
+    /** Il a traversé : on y va, avec son sac. */
     public static void partir(Reseau.Partir m, Connection de) {
-        if (perime(de)) return; Prete q = p; if (q == null || !q.adresse.equals(m.adresse())) { if (q != null) lacher(q, "ailleurs"); q = ouvrir(m.adresse()); } q.base = new Vec3(m.x(), m.y(), m.z()); q.franchir = true; q.demande = maintenant(); if (q.seuil != null) entrer(q);
+        if (perime(de)) return; sac(m.sac()); Prete q = p; if (q == null || !q.adresse.equals(m.adresse())) { if (q != null) lacher(q, "ailleurs"); q = ouvrir(m.adresse()); } q.base = new Vec3(m.x(), m.y(), m.z()); q.franchir = true; q.demande = maintenant(); if (q.seuil != null) entrer(q);
     }
-    private static void entrer(Prete q) { if (q.parti) return; q.parti = true; q.seuil.reply(new Reseau.Franchir()); }
+    private static void entrer(Prete q) { if (q.parti) return; q.parti = true; q.seuil.reply(new Reseau.Franchir(Seuil.poche(moi()))); }
 
     /** Sur le fil du réseau : ce qui arrive avant la bascule attend, dans l'ordre. */
     public static boolean retenir(Connection c, Packet<?> x) {

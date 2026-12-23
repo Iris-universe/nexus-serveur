@@ -17,6 +17,6 @@ def passer(q,u,x):
 passer("a",ib,8); ok("il arrive chez Bob, de machine à machine",attendre(lambda:la("b"),60)); ok("et n'est plus chez Alice",attendre(lambda:not la("a"),5)); time.sleep(3); photo("chezbob")
 X=lambda *c:subprocess.run(["xdotool",*map(str,c)],env={**os.environ,"DISPLAY":":93"}); X("key","e"); time.sleep(1.5); X("mousemove",500,498); time.sleep(.3); X("mousemove",496,494); time.sleep(1); photo("origine"); X("key","Escape")
 i=rcon("b","data get entity Essai Inventory"); ok("avec son sac","diamond" in i,i); p=rcon("b","data get entity Essai Pos"); ok("devant la porte","8." in p or "7." in p,p); print("  ",p); rcon("b","give Essai apple 3")
-passer("b",ia,12); ok("il revient chez Alice",attendre(lambda:la("a"),60)); time.sleep(2); i=rcon("a","data get entity Essai Inventory"); ok("avec son sac et la pomme de là-bas","diamond" in i and "apple" in i,i); c=rcon("a","nexus sac Essai"); ok("une copie de secours l'attend","1 ·" in c,c); c=rcon("a","nexus sac Essai rendre 1"); ok("mais pas tant que son sac est là","déjà ici" in c,c)
+passer("b",ia,12); ok("il revient chez Alice",attendre(lambda:la("a"),60)); time.sleep(2); i=rcon("a","data get entity Essai Inventory"); ok("avec son sac et la pomme de là-bas","diamond" in i and "apple" in i,i)
 subprocess.run(["pkill", "-f", "gameDir .*nexus-client/seul"]); [rcon(q, "stop") for q in v.S]; [v.P[q].wait(60) for q in v.S]
 print(f"{len(v.FAUTES)} échec(s), {time.time() - t0:.0f} s"); sys.exit(bool(v.FAUTES))

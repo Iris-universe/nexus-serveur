@@ -43,11 +43,10 @@ public final class Voyage {
     static void demarrer(MinecraftServer s) {
         serveur = s; dossier = s.getWorldPath(LevelResource.ROOT).resolve("nexus_voyages"); DISPARUS.clear(); FRAIS.clear();
         try {
-            Passager.demarrer(s, dossier);
-            for (String d : List.of("partis", "arrives", "disparus")) Files.createDirectories(dossier.resolve(d));
+            for (String d : List.of("partis", "arrives", "disparus")) Files.createDirectories(dossier.resolve(d)); Passager.demarrer(s, dossier);
             for (Path p : lister("disparus", "")) if (vieux(p)) Files.delete(p); else DISPARUS.add(UUID.fromString(p.getFileName().toString()));
             for (Path p : lister("arrives", ".ok")) if (vieux(p)) Files.delete(p);
-            for (Path p : lister("partis", ".nbt")) { CompoundTag t = Voisins.lire(Files.readAllBytes(p)); if (Passager.joueur(t)) Passager.parti(t, t.getCompound("vers").getString("univers")); envoyer(p, 0, true); }
+            for (Path p : lister("partis", ".nbt")) envoyer(p, 0, true);
             // le serveur s'est arrêté avant d'avoir sauvegardé ces arrivées : on regarde si elles sont là, sinon on les refait
             for (Path p : lister("arrives", ".nbt")) reprendre(p);
         } catch (IOException e) { throw new java.io.UncheckedIOException(e); }
@@ -95,7 +94,7 @@ public final class Voyage {
         t.putInt("v", 1); t.putString("numero", UUID.randomUUID().toString()); t.putString("genre", e instanceof ItemEntity ? "objet" : "mob"); t.putString("id", Univers.base(id)); t.putString("nom", nom); t.put("defs", defs);
         t.put("donnees", corps); t.putString("sorte", porte.sorte()); t.putString("de", Acces.nom(l)); t.put("vers", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, porte.vers()).getOrThrow());
         t.put("retour", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, Adresse.ici(l, Porte.devant(porte.position()))).getOrThrow());
-        try { Origine.sceller(t, Voisins.voisin(porte.vers().univers())); } catch (IOException x) { JOURNAL.error("Voyage impossible, rien n'est parti", x); return null; } return t;
+        Origine.sceller(t); return t;
     }
     /** Le contenu avec le vrai nom des pièces ; leurs définitions partent avec, dans `defs`. */
     static Tag emballer(CompoundTag brut, CompoundTag defs) {
@@ -119,7 +118,7 @@ public final class Voyage {
                 Voisins.Voisin v = Voisins.tous().stream().filter(x -> x.id.equals(a.univers())).findFirst().orElse(null);
                 if (v != null) {
                     var r = Voisins.demander(v, "/voyageur", b);
-                    if (r.code() == 200) { Files.delete(p); if (Passager.joueur(t)) Passager.accepte(t, r.texte()); return; }
+                    if (r.code() == 200) { Files.delete(p); return; }
                     if (r.code() == 409) { rendre(p, t, r.texte()); return; }
                     d = true;
                 }
@@ -131,7 +130,7 @@ public final class Voyage {
     /** Refusé : il réapparaît d'où il vient, par le même journal que les arrivées. */
     private static void rendre(Path p, CompoundTag t, String pourquoi) {
         JOURNAL.info("{} revient : {}", t.getString("nom"), pourquoi); t.putBoolean("rendu", true);
-        serveur.execute(() -> { try { Origine.defaire(t, "/rendu"); t.put("vers", t.get("retour")); arriver(t, Univers.id()); Files.deleteIfExists(p); } catch (Exception e) { JOURNAL.error("Voyageur gardé dans {}", p, e); } });
+        serveur.execute(() -> { try { Origine.verifier(t); t.put("vers", t.get("retour")); arriver(t, Univers.id()); Files.deleteIfExists(p); } catch (Exception e) { JOURNAL.error("Voyageur gardé dans {}", p, e); } });
     }
 
     /** Sur la même machine : la dimension d'arrivée décide aussi. Un mob d'ailleurs prend un corps, un corps redevient lui-même là où rien n'est prévu. */
@@ -149,20 +148,18 @@ public final class Voyage {
 
     // --- arrivée ------------------------------------------------------------------------------------------------------
     static Voisins.Reponse recevoir(MinecraftServer s, Voisins.Voisin v, byte[] b) throws Exception {
-        String de = v.id; CompoundTag t = Voisins.lire(b); for (String k : List.of("rendu", "rappel", "perime")) t.remove(k); CompoundTag brut = t.copy(); if (v.signe() == null) Voisins.regarder(v); Origine.verifier(t, v);
-        var r = s.submit(() -> { try { return arriver(t, de); } catch (IOException e) { throw new CompletionException(e); } }).get(10, TimeUnit.SECONDS); if (r.code() == 409) Origine.recuser(brut, v); return r;
+        String de = v.id; CompoundTag t = Voisins.lire(b); for (String k : List.of("rendu", "perime")) t.remove(k); Origine.verifier(t);
+        return s.submit(() -> { try { return arriver(t, de); } catch (IOException e) { throw new CompletionException(e); } }).get(10, TimeUnit.SECONDS);
     }
     static Voisins.Reponse arriver(CompoundTag t, String de) throws IOException {
-        String n = UUID.fromString(t.getString("numero")).toString(); Path p = dossier.resolve("arrives/" + n + ".nbt"); boolean joueur = Passager.joueur(t), chezNous = t.getBoolean("rendu") || t.getBoolean("rappel");
-        if (Files.exists(p) || Files.exists(dossier.resolve("arrives/" + n + ".ok"))) { if (joueur && t.getBoolean("rappel")) Passager.oublier(t); return new Voisins.Reponse(200, joueur && !chezNous ? Voisins.adresse() : "déjà là"); }
-        if (joueur && t.getBoolean("rappel")) { String non = adopter(t); if (non != null) return new Voisins.Reponse(409, non); Passager.perimer(t); ecrire(p, Voisins.octets(t)); Passager.garder(t); return new Voisins.Reponse(200, "ok"); }
+        String n = UUID.fromString(t.getString("numero")).toString(); Path p = dossier.resolve("arrives/" + n + ".nbt"); 
+        if (Files.exists(p) || Files.exists(dossier.resolve("arrives/" + n + ".ok"))) return new Voisins.Reponse(200, "déjà là");
+        if (Anciens.est(t)) { ecrire(p, Voisins.octets(t)); Anciens.rattraper(t.getUUID("joueur")); return new Voisins.Reponse(200, "ok"); } // parti d'ici avant la 0.34
         Adresse a = Adresse.CODEC.parse(NbtOps.INSTANCE, t.get("vers")).result().orElse(null); ServerLevel l = a != null && a.bonne() && a.ici() ? serveur.getLevel(a.cle()) : null;
         if (t.getInt("v") != 1) return new Voisins.Reponse(409, "version inconnue"); if (l == null) return new Voisins.Reponse(409, "cette dimension n'existe pas");
         if (!t.getBoolean("rendu") && !Acces.entrer(a.dimension(), t.getString("sorte"))) return new Voisins.Reponse(409, "cette porte n'entre pas ici");
-        Voisins.Voisin loin = Voisins.voisin(de); boolean inconnu = loin != null && loin.cle != null; String trop = Voisins.trop(loin, a, joueur && Passager.dehors(t)); if (trop != null) return new Voisins.Reponse(409, trop);
-        if (inconnu && joueur && serveur.getPlayerList().getPlayer(t.getUUID("joueur")) != null) return new Voisins.Reponse(409, "il est déjà là");
-        t.putString("par", de); t.putUUID("entite", UUID.randomUUID()); String non = adopter(t); if (non != null) return new Voisins.Reponse(409, non);
-        if (joueur) { if (!chezNous && Voisins.adresse().isEmpty()) return new Voisins.Reponse(409, "pas de joueurs ici"); Passager.perimer(t); ecrire(p, Voisins.octets(t)); Passager.garder(t); return new Voisins.Reponse(200, chezNous ? "ok" : Voisins.adresse()); }
+        Voisins.Voisin loin = Voisins.voisin(de); boolean inconnu = loin != null && loin.cle != null; String trop = Voisins.trop(loin, a, false); if (trop != null) return new Voisins.Reponse(409, trop);
+        t.putString("par", de); t.putUUID("entite", UUID.randomUUID()); if (t.getCompound("defs").size() > 1024) return new Voisins.Reponse(409, "trop de pièces"); adopter(t);
         Entity e = creer(l, a, t); if (e == null) return new Voisins.Reponse(409, "impossible ici");
         // d'un univers qu'on n'a pas choisi : des objets et des bêtes, pas un wagon à commandes ni une charge allumée
         if (inconnu && !(e instanceof ItemEntity) && !e.getSelfAndPassengers().allMatch(x -> x instanceof Mob)) return new Voisins.Reponse(409, "seuls les objets et les mobs entrent ici");
@@ -171,10 +168,11 @@ public final class Voyage {
         ecrire(p, Voisins.octets(t)); apparaitre(l, e, n); return new Voisins.Reponse(200, "ok");
     }
     /** Fait connaître ses pièces à ce monde. Le même nom avec un autre dessin reste à part, sous « nom--empreinte ». */
-    static String adopter(CompoundTag t) {
-        Map<String, String> m = new HashMap<>(); CompoundTag d = t.getCompound("defs"); if (d.size() > 256) return "trop de pièces";
-        try { for (String k : d.getAllKeys()) m.put(k, Univers.adopter(k, com.google.gson.JsonParser.parseString(d.getString(k)).getAsJsonObject())); } catch (RuntimeException e) { return "pièce illisible : " + e.getMessage(); }
-        if (!m.isEmpty()) { Univers.annoncer(); t.put("donnees", renommer(t.get("donnees"), m)); } if (m.containsKey(t.getString("id"))) t.putString("id", m.get(t.getString("id"))); return null;
+    static void adopter(CompoundTag t) {
+        Map<String, String> m = new HashMap<>(); CompoundTag d = t.getCompound("defs");
+        // une pièce que ce mod ne sait pas lire devient un souvenir : le reste passe toujours
+        for (String k : d.getAllKeys()) try { m.put(k, Univers.adopter(k, com.google.gson.JsonParser.parseString(d.getString(k)).getAsJsonObject())); } catch (RuntimeException e) { JOURNAL.warn("Pièce illisible {} : {}", k, e.toString()); m.put(k, Univers.souvenir(k, k)); }
+        if (!m.isEmpty()) { Univers.annoncer(); t.put("donnees", renommer(t.get("donnees"), m)); } if (m.containsKey(t.getString("id"))) t.putString("id", m.get(t.getString("id")));
     }
     /** Un objet d'un mod absent ici devient un souvenir, avec ses données intactes. */
     static ItemStack objet(ServerLevel l, CompoundTag b, String id, String nom) {
@@ -200,12 +198,13 @@ public final class Voyage {
         l.getChunk(e.blockPosition()); e.getSelfAndPassengers().forEach(x -> x.setPortalCooldown(40)); l.addFreshEntityWithPassengers(e); FRAIS.put(n + "|" + Acces.nom(l), new int[1]);
     }
     private static void reprendre(Path p) throws IOException {
-        CompoundTag t = Voisins.lire(Files.readAllBytes(p)); if (Passager.joueur(t)) { Passager.attendre(t); return; } Adresse a = Adresse.CODEC.parse(NbtOps.INSTANCE, t.get("vers")).getOrThrow(); ServerLevel l = serveur.getLevel(a.cle()); if (l == null) return;
+        CompoundTag t = Voisins.lire(Files.readAllBytes(p)); if (Anciens.est(t)) return; Adresse a = Adresse.CODEC.parse(NbtOps.INSTANCE, t.get("vers")).getOrThrow(); ServerLevel l = serveur.getLevel(a.cle()); if (l == null) return;
         BlockPos ou = BlockPos.containing(a.x(), 0, a.z()); l.getChunkSource().addRegionTicket(TicketType.PORTAL, new ChunkPos(ou), 3, ou); String n = p.getFileName().toString().replace(".nbt", "");
         serveur.tell(new net.minecraft.server.TickTask(serveur.getTickCount() + 100, () -> { })); ATTENTE.add(new Object[]{serveur.getTickCount() + 100, l, a, t, n});
     }
     private static final List<Object[]> ATTENTE = new ArrayList<>();
     static void tour() {
+        Passager.tour();
         if (ATTENTE.isEmpty()) return;
         for (var it = ATTENTE.iterator(); it.hasNext(); ) {
             Object[] o = it.next(); if (serveur.getTickCount() < (int) o[0]) continue; it.remove(); ServerLevel l = (ServerLevel) o[1]; CompoundTag t = (CompoundTag) o[3]; String n = (String) o[4];

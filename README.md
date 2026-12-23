@@ -67,7 +67,7 @@ Un signal qui traverse 1 600 cubions collés d'un coup : environ 2 ms (un tour d
 ```
 cd mod && ./gradlew build        # Java 21
 outils/essais.sh                 # vérifications sur un serveur sans écran
-outils/essai-voyage.py · essai-origine.py · essai-antennes.py · essai-nid.py · essai-multivers.py · essai-visite.py · essai-solo.py   # entre machines : deux serveurs, deux inconnus, un vrai jeu, un monde solo
+outils/essai-voyage.py · essai-sac.py · essai-origine.py · essai-antennes.py · essai-nid.py · essai-multivers.py · essai-visite.py · essai-solo.py   # entre machines : deux serveurs, deux inconnus, un vrai jeu, un monde solo
 outils/vue.sh demarrer           # vrai jeu sans écran + vitrine ; outils/photos.sh pour les captures
 outils/mailles.py                # refaire les formes depuis les plans
 # écrire notes/VERSION.md (patch note, posté sur Discord), puis :
@@ -80,7 +80,7 @@ serveur/installer.sh             # installer ou mettre à jour le serveur (Linux
 La **tablette** ouvre une porte de 60 s vers n'importe quelle dimension ; le **portail électrique** reste ouvert tant que le réseau le nourrit, mais ne mène pas au Néant. Ce qu'il coûte se règle dans `univers.json` : `"portail": {"reserve": 100000, "charge": 1000, "ici": 150, "ailleurs": 400}` (joules, puis watts). Une dimension peut être sur une autre
 machine : `voisins.json` à côté du monde (format en tête de `Voisins.java`, jamais dans git), une clé par paire. Les objets, les mobs et les joueurs
 passent, sac compris. Pour accueillir des joueurs : `accepts-transfers=true` dans `server.properties` et `"public": "adresse:port"` dans `voisins.json`.
-`outils/essai-voyage.py` et `outils/essai-joueur.py` rejouent tout avec deux serveurs, un vrai jeu et des pannes.
+`outils/essai-voyage.py` et `outils/essai-sac.py` rejouent tout avec deux serveurs, un vrai jeu et des pannes.
 
 ## Licences
 Le code et les images de ce dépôt : MIT. Les autres mods gardent leur licence ; aucun n'est recopié ici, `mods.lock.json` ne contient que

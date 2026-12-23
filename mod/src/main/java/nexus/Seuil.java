@@ -14,6 +14,11 @@ public final class Seuil {
     /** Son monde solo, quand il est ailleurs : il tourne toujours, et se ferme quand il quitte le jeu. */
     public static volatile MinecraftServer derriere;
     public static Optional<CompoundTag> situer(PlayerList l, ServerPlayer j, Optional<CompoundTag> o) { return Passager.situer(l, j, o); }
+    public static void avantSauver(ServerPlayer j) { Passager.avantSauver(j); }
+    public static void adieu(ServerPlayer j) { Passager.adieu(j); }
+    /** Le sac que son jeu a sur lui, et le nouveau que l'univers lui donne. */
+    public static byte[] poche(java.util.UUID u) { return Sac.poche(u); }
+    public static void ranger(java.util.UUID u, byte[] b) { Sac.ranger(u, b); }
     /** Pour les essais : un monde solo n'a pas de console, il lit ses commandes dans un fichier. */
     static void essai(MinecraftServer s) {
         if (System.getProperty("nexus.essai.voyage") == null || s.isDedicatedServer()) return; var f = java.nio.file.Path.of("commandes.txt"); if (!java.nio.file.Files.exists(f)) return;
