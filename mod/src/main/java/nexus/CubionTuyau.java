@@ -129,6 +129,9 @@ public class CubionTuyau extends Entity {
         if (t < Math.PI / 2) return c.add(e.add(s).scale(COURBE)).subtract(s.scale(COURBE * Math.cos(t))).subtract(e.scale(COURBE * Math.sin(t)));
         return c.add(s.scale(0.5 - (longueur() - x)));
     }
+    /** Dessin seulement : les tiges de la foreuse, en mm ; 76 passe juste devant le moteur, 440 touche le bloc d'après. */
+    private float tiges = 76, tigesAvant = 76; public float tiges(float p) { return net.minecraft.util.Mth.lerp(p, tigesAvant, tiges); }
+    private void etendre() { boolean m = false; for (Posee p : dedans) m |= Taupe.est(p.pose) && p.reglage.getInt("fore") == Automate.MINE; tigesAvant = tiges; tiges += ((m ? 440 : 76) - tiges) * .35f; }
     // --- la foreuse devant (Taupe) -------------------------------------------------------------------------------------------------
     private final Taupe taupe = new Taupe(this); boolean avance() { return sens > 0; } Direction devantLui() { return entree.getOpposite(); }
     /** Un tuyau vient d'être posé devant : il continue. */
@@ -137,7 +140,7 @@ public class CubionTuyau extends Entity {
     @Override public void tick() {
         super.tick(); angleAvant = angle; if (tourne() != 0) angle = net.minecraft.util.Mth.wrapDegrees(angle + DEGRES * tourne());
         if (level().isClientSide) {
-            if (lx > 0) { setPos(getX() + (cx - getX()) / lx, getY() + (cy - getY()) / lx, getZ() + (cz - getZ()) / lx); lx--; }
+            etendre(); if (lx > 0) { setPos(getX() + (cx - getX()) / lx, getY() + (cy - getY()) / lx, getZ() + (cz - getZ()) / lx); lx--; }
             return;
         }
         if (!level().isLoaded(ici)) return;

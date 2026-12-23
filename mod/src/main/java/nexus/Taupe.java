@@ -18,7 +18,7 @@ import net.neoforged.neoforge.items.*;
  * Ce qu'elle garde (`soute`, `tubes`) est dans le réglage de la foreuse, donc avec le cubion.
  */
 final class Taupe {
-    static final int TUBES = 64; private final CubionTuyau c; private BlockPos cible; private BlockState bloc; private long debut, fin; private int cran = -1;
+    static final int TUBES = 64; private final CubionTuyau c; private BlockPos cible; private BlockState bloc; private long debut, fin; private int cran = -1, vide;
     Taupe(CubionTuyau c) { this.c = c; }
     static boolean est(Pose p) { return p.bion() != null && p.bion().accueil() == 4; }
     private Posee piece() { for (Posee p : c.contenu()) if (est(p.pose) && p.pose.dir() == Direction.NORTH) return p; return null; }
@@ -41,13 +41,14 @@ final class Taupe {
         if (s.size() >= Automate.SOUTE || tubes < 1) { oublier(); montrer(p, Automate.PLEINE); c.aller(-1, c.tourne()); return true; }
         Direction d = c.devantLui(); BlockPos q = c.sur().relative(d); if (!l.isLoaded(q)) return false; BlockState b = l.getBlockState(q); if (!q.equals(cible) || b != bloc) oublier();
         if (b.canBeReplaced() && b.getFluidState().isEmpty()) {
+            if (vide >= 8) { vide = 0; montrer(p, Automate.VIDE); return false; }   // sortie à l'air libre : elle s'arrête
             if (Foreuse.ferme(l, q, Automate.main(l))) { montrer(p, Automate.INTERDIT); return false; } if (!l.setBlock(q, TuyauBlock.etat(l, q, 0), 3) || !(l.getBlockState(q).getBlock() instanceof TuyauBlock)) return false;
-            l.playSound(null, q, SoundEvents.COPPER_PLACE, SoundSource.BLOCKS, .6f, 1.2f); garder(p, s, tubes - 1); montrer(p, Automate.VIDE); c.suivre(d); return true;
+            l.playSound(null, q, SoundEvents.COPPER_PLACE, SoundSource.BLOCKS, .6f, 1.2f); vide++; garder(p, s, tubes - 1); montrer(p, Automate.VIDE); c.suivre(d); return true;
         }
         var f = Univers.role(p.pose.id()) == null ? null : Univers.role(p.pose.id()).foreuse(); int non = f == null || b.getBlock() instanceof LiquidBlock ? Automate.DUR : Foreuse.refus(l, q, b, f); if (non != 0) { montrer(p, non); return false; }
         long t = l.getGameTime(); if (cible == null) { cible = q; bloc = b; debut = t; fin = t + Foreuse.duree(l, q, b, f); } montrer(p, Automate.MINE);
         if (t < fin) { int n = (int) ((t - debut) * 5 / (fin - debut)); if (n != cran) { cran = n; l.destroyBlockProgress(c.getId(), q, n * 2); var z = b.getSoundType(l, q, null); l.playSound(null, q, z.getHitSound(), SoundSource.BLOCKS, .25f, z.getPitch() * .6f); } return true; }
-        oublier(); int r = Foreuse.casser(l, q, b, f, s); if (r != 0) { montrer(p, r); return false; } garder(p, s, tubes); return true;
+        oublier(); int r = Foreuse.casser(l, q, b, f, s); if (r != 0) { montrer(p, r); return false; } vide = -1; garder(p, s, tubes); return true;
     }
     /** Revenu au départ : un coffre qui touche ce tuyau prend ce qu'elle a miné et donne des tuyaux. Sans coffre, il s'arrête là. */
     private boolean coffre(ServerLevel l, Posee p, List<ItemStack> s, int tubes) {
