@@ -16,9 +16,8 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * Le portail normal : un cadre rectangulaire (Cadre), branché au réseau (Courant) par un câble ou par ce qu'on y clipse. Sa réserve se remplit, ses blocs
- * s'allument de bas en haut. L'ouvrir vide la réserve, sauf un dixième gardé en secours ; le tenir ouvert consomme sans arrêt, plus cher vers une autre machine.
+ * s'allument de bas en haut. L'ouvrir vide la réserve ; le tenir ouvert consomme sans arrêt, plus cher vers une autre machine.
  * On sait d'avance combien de temps il tient : sa lumière baisse deux minutes avant, il vacille une demi-minute, puis se ferme avec son double.
- * Celui qui est resté là-bas revient quand même : voir Retours.
  */
 public final class Portail {
     /** Ce que coûte un portail ici : `portail` dans univers.json, pour un passage de 3 × 3. Joules, puis watts. */
@@ -32,7 +31,7 @@ public final class Portail {
     }
     static volatile Regle regle = Regle.BASE;
     /** Du cadre au pupitre ; vacille, puis pâlit avant de se fermer (ticks) ; bail d'un double chez le voisin (ms). */
-    public static final int PORTEE = 8, VACILLE = 600, PALIT = 2400, BAIL = 60_000; static final double SECOURS = .1;
+    public static final int PORTEE = 8, VACILLE = 600, PALIT = 2400, BAIL = 60_000;
     static final int SEUL_AU_MOINS = 60;
 
     /** Le numéro partagé par la porte et son double ; null = fermé. */ UUID paire;
@@ -96,7 +95,7 @@ public final class Portail {
     String refus(ServerLevel l, Courant.Noeud n, Adresse a) {
         if (!entier || !cadre.charge(l) || !cadre.entier(l)) return "Le cadre n'est pas entier";
         if (a != null) { String non = Porte.refus(l, Acces.SIMPLE, a); if (non != null) return non; }
-        if (Retours.occupe(l, cadre)) return "Quelqu'un rentre par ici : un instant"; if (!cadre.degage(l)) return "Quelque chose bouche le passage";
+        if (!cadre.degage(l)) return "Quelque chose bouche le passage";
         if (n.circuit.saute) return "Le réseau a disjoncté"; if (!n.circuit.courant) return "Pas de courant : un câble sur le cadre, ou une face batterie";
         if (Courant.maintenant(n, l.getGameTime()) < n.reserve() - 2 * Courant.PEU) return "Le cadre se charge encore";
         if (a != null) { double w = watts(a.ici()), reste = n.circuit.capacite - n.circuit.demande; if (w > reste) return "Il faut " + (int) w + " W pour le tenir ouvert, il en reste " + (int) Math.max(0, reste); }
@@ -106,7 +105,7 @@ public final class Portail {
     static String ouvrir(ServerLevel l, BlockPos p, Adresse a) { Courant c = Courant.de(l); var n = c.pupitre(p); return n == null ? "Il n'y a pas de cadre entier" : ouvrir(l, c, n, a); }
     private static String ouvrir(ServerLevel l, Courant c, Courant.Noeud n, Adresse a) {
         c.aJour(l); Portail q = n.portail; if (q.ouvert()) return "Déjà ouvert"; String non = q.refus(l, n, a); if (non != null) return non;
-        UUID u = UUID.randomUUID(); Cadre k = q.cadre; Vec3 ou = k.pied(); q.paire = u; q.vers = a; q.lache = 0; q.revu = 0; n.energie = n.reserve() * SECOURS; n.flux = 0; c.toucher(n); c.aJour(l); q.prevoir(l, c, n);
+        UUID u = UUID.randomUUID(); Cadre k = q.cadre; Vec3 ou = k.pied(); q.paire = u; q.vers = a; q.lache = 0; q.revu = 0; n.energie = 0; n.flux = 0; c.toucher(n); c.aJour(l); q.prevoir(l, c, n);
         ServerLevel w = a.ici() ? l.getServer().getLevel(a.cle()) : null; Vec3 la = w == null ? null : Porte.arrivee(w, a); int[] d = w == null ? new int[]{k.w(), k.h()} : Porte.place(w, la, k.large(), k.w(), k.h());
         Porte s = Porte.portail(l, ou, k.yaw(), a, u, k.coin(), true, 0, k.w(), k.h()); if (s == null) { q.paire = null; c.toucher(n); return "Rien ne s'allume ici"; } s.autre(d[0], d[1]);
         Adresse retour = Adresse.ici(l, ou); if (w == null) q.redire(l, n); else { Porte x = Porte.portail(w, la, k.yaw(), retour, u, k.coin(), false, 0, d[0], d[1]); if (x != null) x.autre(k.w(), k.h()); }
@@ -119,7 +118,7 @@ public final class Portail {
     }
     static void fermer(ServerLevel l, BlockPos p) { var n = Courant.de(l).pupitre(p); if (n != null) n.portail.fermer(l, n, true); }
     /** Vers une autre machine : son double là-bas suit ce bail, et sait quand il finira. */
-    private void redire(ServerLevel l, Courant.Noeud n) { Voisins.doubler(vers, Adresse.ici(l, cadre.pied()), paire, System.currentTimeMillis() + BAIL, cadre.yaw(), new Voisins.Double(cadre.coin(), cadre.w(), cadre.h(), fin == 0 ? 0 : Math.max(1, fin - l.getGameTime()), null)); }
+    private void redire(ServerLevel l, Courant.Noeud n) { Voisins.doubler(vers, Adresse.ici(l, cadre.pied()), paire, System.currentTimeMillis() + BAIL, cadre.yaw(), new Voisins.Double(cadre.coin(), cadre.w(), cadre.h(), fin == 0 ? 0 : Math.max(1, fin - l.getGameTime()))); }
     static boolean tient(ServerLevel l, UUID u) { return l != null && Courant.de(l).tient(u) != null; }
     /** Quand ce portail se fermera, à l'heure du monde ; 0 : on n'en voit pas la fin. */
     static long fin(ServerLevel l, UUID u) { var n = l == null ? null : Courant.de(l).tient(u); return n == null ? 0 : n.portail.fin; }
@@ -139,7 +138,7 @@ public final class Portail {
         }
     }
     /** Le courant est revenu, et de quoi tenir une minute au moins. */
-    private void rouvrir(ServerLevel l, Courant c, Courant.Noeud n) { if (cadre.charge(l) && !Retours.occupe(l, cadre) && refus(l, n, vers) == null && c.duree(l, n, watts(vers.ici())) > SEUL_AU_MOINS) ouvrir(l, c, n, vers); }
+    private void rouvrir(ServerLevel l, Courant c, Courant.Noeud n) { if (cadre.charge(l) && refus(l, n, vers) == null && c.duree(l, n, watts(vers.ici())) > SEUL_AU_MOINS) ouvrir(l, c, n, vers); }
     private static boolean dedans(ServerLevel l, Portail q) {
         if (plein(l, q.cadre.pied(), q.cadre)) return true; ServerLevel w = q.vers.ici() ? l.getServer().getLevel(q.vers.cle()) : null; BlockPos b = BlockPos.containing(q.vers.x(), 0, q.vers.z()); return w != null && w.hasChunkAt(b) && plein(w, Porte.arrivee(w, q.vers), q.cadre);
     }

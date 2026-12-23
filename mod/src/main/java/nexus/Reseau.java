@@ -203,12 +203,6 @@ public final class Reseau {
         static final StreamCodec<ByteBuf, CourantGeste> C = StreamCodec.composite(BlockPos.STREAM_CODEC, CourantGeste::pos, ByteBufCodecs.VAR_INT, CourantGeste::n, ByteBufCodecs.VAR_INT, CourantGeste::quoi, CourantGeste::new);
         @Override public Type<CourantGeste> type() { return T; }
     }
-    /** Où est l'écho qui ramène ce joueur (Retours) ; redit toutes les 2 s, oublié sinon. */
-    public record EchoVu(double x, double y, double z) implements CustomPacketPayload {
-        static final Type<EchoVu> T = Reseau.type("echo");
-        static final StreamCodec<ByteBuf, EchoVu> C = StreamCodec.composite(ByteBufCodecs.DOUBLE, EchoVu::x, ByteBufCodecs.DOUBLE, EchoVu::y, ByteBufCodecs.DOUBLE, EchoVu::z, EchoVu::new);
-        @Override public Type<EchoVu> type() { return T; }
-    }
     /** Un portail. libre = watts encore disponibles sur le réseau ; crans = les blocs du cadre ; tientIci, tientLoin = secondes avant de manquer de courant (-1 : on n'en voit pas la fin) ; ouvert, le premier dit ce qu'il reste. */
     public record PortailVu(BlockPos pos, int energie, int reserve, int prend, int libre, int ici, int ailleurs, int crans, int tientIci, int tientLoin, boolean ouvert, boolean faible, String vers, String mot, List<Lieu> liste) implements CustomPacketPayload {
         static final Type<PortailVu> T = Reseau.type("portail");
@@ -327,13 +321,12 @@ public final class Reseau {
     }
 
     /** Le langage entre le jeu et le serveur. Il ne change que si un message change en cassant : une petite version du mod reste compatible. */
-    static final String LANGAGE = "19";
+    static final String LANGAGE = "20";
     static void enregistrer(RegisterPayloadHandlersEvent e) {
         var r = e.registrar(LANGAGE);
         r.playToClient(Pieces.T, Pieces.C, (p, c) -> { if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) return; Catalogue.recevoir(p.liste); nexus.client.NexusClient.pieces(p); });
         r.playToClient(PieceNeuve.T, PieceNeuve.C, (p, c) -> { Catalogue.ajouter(p.piece); nexus.client.NexusClient.piece(p); }); r.playToClient(EtabliVu.T, EtabliVu.C, (p, c) -> nexus.client.EtabliEcran.vu(p)); r.playToServer(EtabliGeste.T, EtabliGeste.C, (p, c) -> Etabli.geste((ServerPlayer) c.player(), p));
         r.playToClient(ImprimanteVu.T, ImprimanteVu.C, (p, c) -> nexus.client.Impression.vu(p)); r.playToServer(ImprimanteGeste.T, ImprimanteGeste.C, (p, c) -> Imprimante.geste((ServerPlayer) c.player(), p));
-        r.playToClient(EchoVu.T, EchoVu.C, (p, c) -> nexus.client.Passages.echo(p));
         r.playToClient(ChaineVue.T, ChaineVue.C, (p, c) -> nexus.client.Lignes.vue(p)); r.playToServer(ChaineGeste.T, ChaineGeste.C, (p, c) -> Chaine.geste((ServerPlayer) c.player(), p));
         r.playToClient(BrasageVu.T, BrasageVu.C, (p, c) -> nexus.client.Soudage.vu(p)); r.playToServer(BrasageGeste.T, BrasageGeste.C, (p, c) -> Brasage.geste((ServerPlayer) c.player(), p));
         r.playToClient(Preparer.T, Preparer.C, (p, c) -> nexus.client.NexusClient.preparer(p));

@@ -25,7 +25,7 @@ import net.minecraft.world.phys.*;
  */
 public class Porte extends Entity {
     private static final EntityDataAccessor<String> SORTE = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.STRING), NOM = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.STRING);
-    private static final EntityDataAccessor<Boolean> OUVERTE = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.BOOLEAN), SECOURS = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.BOOLEAN), VOIT = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> OUVERTE = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.BOOLEAN), VOIT = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> LARGEUR = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.INT), HAUTEUR = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.INT);
     /** Heure du monde où elle se fermera faute de courant ; 0 : on n'en voit pas la fin. */ private static final EntityDataAccessor<Long> FIN = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.LONG);
     private Miroir miroir;
@@ -41,7 +41,7 @@ public class Porte extends Entity {
     /** Paires fermées à la main : numéro → qui l'a dit (« » = ici) et jusqu'à quand s'en souvenir. Le double, chargé ou non, se retire à son premier tour. */
     private record Fermee(String de, long fin) {}
     private static final Map<UUID, Fermee> FERMEES = new java.util.concurrent.ConcurrentHashMap<>();
-    static void oublier() { FERMEES.clear(); BAUX.clear(); FINS.clear(); Retours.oublier(); }
+    static void oublier() { FERMEES.clear(); BAUX.clear(); FINS.clear(); }
     /** `de` : l'univers qui le demande ; il ne ferme que les portes qui mènent chez lui. */
     static void fermerPaire(UUID p, String de) { long t = System.currentTimeMillis(); FERMEES.values().removeIf(x -> x.fin < t); if (FERMEES.size() < 4096) FERMEES.putIfAbsent(p, new Fermee(de, t + DUREE * 50L + 10_000)); }
     /** Le cadre qui la tient (avant la 0.31 : son pupitre), et s'il est de ce côté-ci. null = porte de tablette, ou posée par une commande. */
@@ -58,10 +58,7 @@ public class Porte extends Entity {
     /** Ce qu'il lui reste, en ticks ; -1 : on n'en voit pas la fin. */
     public long reste() { long f = entityData.get(FIN); return f == 0 ? -1 : Math.max(0, f - level().getGameTime()); }
     /** Le courant va manquer : elle vacille. */
-    public boolean faible() { long r = reste(); return r >= 0 && r < Portail.VACILLE && !secours(); }
-    /** Rouverte un instant pour quelqu'un qui rentre, et pour personne d'autre (Retours). */
-    public boolean secours() { return entityData.get(SECOURS); }
-    Porte secourir() { entityData.set(SECOURS, true); return this; }
+    public boolean faible() { long r = reste(); return r >= 0 && r < Portail.VACILLE; }
     /** La taille de l'autre bout, quand il est sur cette machine. */
     private int autreL, autreH; void autre(int w, int h) { autreL = w; autreH = h; }
     public double milieu() { return grande() ? hauteur() / 2.0 : Fenetre.MILIEU; }
@@ -76,12 +73,11 @@ public class Porte extends Entity {
         p.entityData.set(NOM, Voisins.nom(vers)); p.entityData.set(LARGEUR, Math.clamp(w, 1, Cadre.MAX)); p.entityData.set(HAUTEUR, Math.clamp(h, Cadre.HAUT, Cadre.MAX)); p.moveTo(ou.x, ou.y, ou.z, yaw, 0); return l.addFreshEntity(p) ? p : null;
     }
     private boolean finie(ServerLevel l) {
-        if (secours()) return origine || vers.ici() ? !Retours.tient(l.getServer(), paire) : BAUX.getOrDefault(paire, 0L) < System.currentTimeMillis();
         if (origine) return !Portail.tient(l, paire); if (vers.ici()) return !Portail.tient(l.getServer().getLevel(vers.cle()), paire);
         return BAUX.getOrDefault(paire, 0L) < System.currentTimeMillis() && tickCount > 400;   // après un redémarrage, le voisin a le temps de redire qu'il tient
     }
     private long finir(ServerLevel l) {
-        if (secours() && (origine || vers.ici())) return Retours.fin(l.getServer(), paire); if (origine) return Portail.fin(l, paire); if (vers.ici()) return Portail.fin(l.getServer().getLevel(vers.cle()), paire);
+        if (origine) return Portail.fin(l, paire); if (vers.ici()) return Portail.fin(l.getServer().getLevel(vers.cle()), paire);
         Long f = FINS.get(paire); if (f == null) return 0; long g = l.getGameTime() + Math.max(0, f - System.currentTimeMillis()) / 50, avant = entityData.get(FIN); return Math.abs(g - avant) < 20 ? avant : g;
     }
     /** Large et mince, dans le plan du cadre. */
@@ -92,7 +88,7 @@ public class Porte extends Entity {
     public float taille, tailleAvant;
 
     public Porte(EntityType<? extends Porte> t, Level l) { super(t, l); noPhysics = true; setNoGravity(true); }
-    @Override protected void defineSynchedData(SynchedEntityData.Builder b) { b.define(SORTE, Acces.SIMPLE); b.define(NOM, ""); b.define(OUVERTE, true); b.define(VOIT, false); b.define(SECOURS, false); b.define(LARGEUR, 0); b.define(HAUTEUR, 0); b.define(FIN, 0L); }
+    @Override protected void defineSynchedData(SynchedEntityData.Builder b) { b.define(SORTE, Acces.SIMPLE); b.define(NOM, ""); b.define(OUVERTE, true); b.define(VOIT, false); b.define(LARGEUR, 0); b.define(HAUTEUR, 0); b.define(FIN, 0L); }
     public String sorte() { return entityData.get(SORTE); }
     public String destination() { return entityData.get(NOM); }
     public boolean ouverte() { return entityData.get(OUVERTE); }
@@ -175,20 +171,18 @@ public class Porte extends Entity {
         AABB pres = getBoundingBox().inflate(1.5); avant.keySet().removeIf(u -> !(l.getPlayerByUUID(u) instanceof Player j) || !pres.intersects(j.getBoundingBox()));
         for (ServerPlayer j : l.players().toArray(ServerPlayer[]::new)) {
             if (j.isPassenger() || j.isSpectator() || !j.isAlive() || !pres.intersects(j.getBoundingBox())) continue; boolean oui = traverse(j);
-            if (j.isOnPortalCooldown()) { if (getBoundingBox().intersects(j.getBoundingBox())) j.setPortalCooldown(); continue; } if (oui && permis(j)) passer(l, j);
+            if (j.isOnPortalCooldown()) { if (getBoundingBox().intersects(j.getBoundingBox())) j.setPortalCooldown(); continue; } if (oui) passer(l, j);
         }
         for (Entity e : l.getEntities(this, getBoundingBox(), x -> !(x instanceof Porte) && !(x instanceof CubionTuyau) && !(x instanceof Player) && !x.isPassenger() && x.isAlive())) {
             if (e.isOnPortalCooldown()) { e.setPortalCooldown(); continue; }     // il vient d'arriver : il doit d'abord s'écarter
-            if ((e instanceof ItemEntity || e instanceof Mob || e instanceof net.minecraft.world.entity.vehicle.VehicleEntity || e.getControllingPassenger() instanceof Player) && permis(e)) passer(l, e);
+            if ((e instanceof ItemEntity || e instanceof Mob || e instanceof net.minecraft.world.entity.vehicle.VehicleEntity || e.getControllingPassenger() instanceof Player)) passer(l, e);
         }
     }
-    /** Rouverte pour quelqu'un qui rentre, elle ne laisse passer que lui, avec sa monture, et dans ce sens. */
-    private boolean permis(Entity e) { if (!secours()) return true; if (origine) return false; boolean un = false; for (Entity x : e.getSelfAndPassengers().toList()) if (x instanceof Player) { un = true; if (!Retours.attendu(level().getServer(), paire, x.getUUID())) return false; } return un; }
     /** Pour un cubion sur tuyau : son tuyau s'arrête devant un portail ; où reprend-il, tout droit derrière le double ? null : nulle part, ou sur une autre machine. */
     record Suite(ServerLevel monde, BlockPos pos) {}
     static Suite derriere(Level l, BlockPos ici, Direction d) {
         if (d.getAxis() == Direction.Axis.Y || !(l instanceof ServerLevel)) return null; Vec3 c = Vec3.atCenterOf(ici.relative(d));
-        for (Porte p : l.getEntitiesOfClass(Porte.class, new AABB(ici.relative(d)))) { if (!p.grande() || p.secours() || !p.ouverte() || p.vers == null || !p.vers.ici() || !p.getBoundingBox().contains(c) || Math.abs(p.normale().dot(Vec3.atLowerCornerOf(d.getNormal()))) < .9) continue;
+        for (Porte p : l.getEntitiesOfClass(Porte.class, new AABB(ici.relative(d)))) { if (!p.grande() || !p.ouverte() || p.vers == null || !p.vers.ici() || !p.getBoundingBox().contains(c) || Math.abs(p.normale().dot(Vec3.atLowerCornerOf(d.getNormal()))) < .9) continue;
             ServerLevel w = l.getServer().getLevel(p.vers.cle()); if (w == null || !w.hasChunkAt(BlockPos.containing(p.vers.x(), 0, p.vers.z()))) continue; BlockPos q = BlockPos.containing(arrivee(w, p.vers).add(c.subtract(p.position()))).relative(d); if (w.isLoaded(q) && w.getBlockState(q).getBlock() instanceof TuyauBlock) return new Suite(w, q); }
         return null;
     }
@@ -200,8 +194,8 @@ public class Porte extends Entity {
     }
     @Override public void remove(RemovalReason r) { super.remove(r); if (!level().isClientSide && pupitre == null) Toile.changer(); if (miroir != null) { miroir.fermer(); miroir = null; } Fenetre.fermer(fenetres); fenetres = List.of(); }
     private void passer(ServerLevel l, Entity e) {
-        e.setPortalCooldown(40); bruit(l, position()); List<UUID> qui = e.getSelfAndPassengers().filter(x -> x instanceof ServerPlayer).map(Entity::getUUID).toList();
-        if (pupitre != null && !secours()) { if (origine) { Portail.passe(l, paire); if (!qui.isEmpty()) Retours.parti(l, paire, qui); } else if (vers.ici()) Portail.passe(l.getServer().getLevel(vers.cle()), paire); }
+        e.setPortalCooldown(40); bruit(l, position());
+        if (pupitre != null) { if (origine) Portail.passe(l, paire); else if (vers.ici()) Portail.passe(l.getServer().getLevel(vers.cle()), paire); }
         if (!vers.ici()) { Voyage.partir(l, e, this); return; }
         ServerLevel la = l.getServer().getLevel(vers.cle()); if (la == null || refus(l, sorte(), vers) != null) return;
         Vec3 v = sortie(la, e), n = e.getDeltaMovement(); Entity a;
@@ -228,6 +222,6 @@ public class Porte extends Entity {
     }
     @Override public boolean isPickable() { return !isRemoved() && !grande(); }
     @Override public Component getName() { return Component.literal(destination().isEmpty() ? "Porte" : destination()); }
-    @Override protected void addAdditionalSaveData(CompoundTag t) { t.putString("sorte", sorte()); t.putString("nom", destination()); t.putLong("fin", fin); t.putBoolean("libre", libre); if (pupitre != null) { t.putLong("pupitre", pupitre.asLong()); t.putBoolean("origine", origine); t.putInt("w", largeur()); t.putInt("h", hauteur()); t.putInt("aw", autreL); t.putInt("ah", autreH); t.putBoolean("secours", secours()); } if (paire != null) t.putUUID("paire", paire); if (vers != null) Adresse.CODEC.encodeStart(NbtOps.INSTANCE, vers).ifSuccess(x -> t.put("vers", x)); }
-    @Override protected void readAdditionalSaveData(CompoundTag t) { entityData.set(SORTE, t.getString("sorte").equals(Acces.TABLETTE) ? Acces.TABLETTE : Acces.SIMPLE); entityData.set(NOM, t.getString("nom")); libre = t.getBoolean("libre"); pupitre = t.contains("pupitre") ? BlockPos.of(t.getLong("pupitre")) : null; origine = t.getBoolean("origine"); if (pupitre != null) { entityData.set(LARGEUR, t.contains("w") ? Math.clamp(t.getInt("w"), 1, Cadre.MAX) : 3); entityData.set(HAUTEUR, t.contains("h") ? Math.clamp(t.getInt("h"), Cadre.HAUT, Cadre.MAX) : 3); autreL = t.getInt("aw"); autreH = t.getInt("ah"); entityData.set(SECOURS, t.getBoolean("secours")); } fin = t.contains("fin") ? t.getLong("fin") : t.getInt("reste") > 0 ? System.currentTimeMillis() + t.getInt("reste") * 50L : 0; paire = t.hasUUID("paire") ? t.getUUID("paire") : null; vers = Adresse.CODEC.parse(NbtOps.INSTANCE, t.get("vers")).result().orElse(null); }
+    @Override protected void addAdditionalSaveData(CompoundTag t) { t.putString("sorte", sorte()); t.putString("nom", destination()); t.putLong("fin", fin); t.putBoolean("libre", libre); if (pupitre != null) { t.putLong("pupitre", pupitre.asLong()); t.putBoolean("origine", origine); t.putInt("w", largeur()); t.putInt("h", hauteur()); t.putInt("aw", autreL); t.putInt("ah", autreH); } if (paire != null) t.putUUID("paire", paire); if (vers != null) Adresse.CODEC.encodeStart(NbtOps.INSTANCE, vers).ifSuccess(x -> t.put("vers", x)); }
+    @Override protected void readAdditionalSaveData(CompoundTag t) { entityData.set(SORTE, t.getString("sorte").equals(Acces.TABLETTE) ? Acces.TABLETTE : Acces.SIMPLE); entityData.set(NOM, t.getString("nom")); libre = t.getBoolean("libre"); pupitre = t.contains("pupitre") ? BlockPos.of(t.getLong("pupitre")) : null; origine = t.getBoolean("origine"); if (pupitre != null) { entityData.set(LARGEUR, t.contains("w") ? Math.clamp(t.getInt("w"), 1, Cadre.MAX) : 3); entityData.set(HAUTEUR, t.contains("h") ? Math.clamp(t.getInt("h"), Cadre.HAUT, Cadre.MAX) : 3); autreL = t.getInt("aw"); autreH = t.getInt("ah"); } fin = t.contains("fin") ? t.getLong("fin") : t.getInt("reste") > 0 ? System.currentTimeMillis() + t.getInt("reste") * 50L : 0; paire = t.hasUUID("paire") ? t.getUUID("paire") : null; vers = Adresse.CODEC.parse(NbtOps.INSTANCE, t.get("vers")).result().orElse(null); }
 }

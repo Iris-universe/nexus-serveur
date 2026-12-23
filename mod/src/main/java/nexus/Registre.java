@@ -69,7 +69,6 @@ public final class Registre {
     public static final Supplier<EntityType<CubionTuyau>> CUBION_TUYAU = ENTITES.register("cubion_tuyau", () -> EntityType.Builder.<CubionTuyau>of(CubionTuyau::new, MobCategory.MISC).sized(0.125f, 0.125f).fireImmune().clientTrackingRange(6).updateInterval(2).build("cubion_tuyau"));
 
     public static final Supplier<EntityType<Porte>> PORTE = ENTITES.register("porte", () -> EntityType.Builder.<Porte>of(Porte::new, MobCategory.MISC).sized(1.3f, 2.6f).fireImmune().clientTrackingRange(8).updateInterval(20).build("porte"));
-    public static final Supplier<EntityType<Echo>> ECHO = ENTITES.register("echo", () -> EntityType.Builder.<Echo>of(Echo::new, MobCategory.MISC).sized(1.6f, 2.2f).noSave().noSummon().fireImmune().clientTrackingRange(16).updateInterval(20).build("echo"));
     public static final Supplier<EntityType<Corps>> CORPS = ENTITES.register("corps", () -> EntityType.Builder.<Corps>of(Corps::new, MobCategory.CREATURE).sized(.6f, .9f).clientTrackingRange(8).build("corps"));
 
     /** Les objets du catalogue, dans l'ordre du fichier. */
