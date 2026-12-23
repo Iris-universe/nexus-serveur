@@ -69,7 +69,7 @@ public final class Etabli {
         boolean libre = q.valide() && l.isInWorldBounds(pos) && l.getEntitiesOfClass(LivingEntity.class, q.boite().move(pos).deflate(1e-3), x -> x.isAlive() && !x.isSpectator()).isEmpty() && (l.getBlockEntity(pos) instanceof CadreBE c ? c.libre(q) : l.getBlockState(pos).canBeReplaced() && l.getFluidState(pos).isEmpty());
         if (!libre) { oublier(k); return "Il y a déjà quelque chose sur l'établi"; }
         if (!(l.getBlockEntity(pos) instanceof CadreBE)) l.setBlock(pos, Registre.CADRE.get().defaultBlockState(), 11); if (!(l.getBlockEntity(pos) instanceof CadreBE c) || !c.ajouter(q)) { oublier(k); return "Il y a déjà quelque chose sur l'établi"; }
-        ESSAIS.add(new Essai(l, b.getBlockPos().immutable(), e.pose, pos.immutable(), q, l.getGameTime() + DUREE)); l.playSound(null, pos, SoundEvents.COPPER_PLACE, SoundSource.BLOCKS, .8f, 1.6f); return null;
+        ESSAIS.add(new Essai(l, b.getBlockPos().immutable(), e.pose, pos.immutable(), q, l.getGameTime() + DUREE)); Chaine.connaitre(p); l.playSound(null, pos, SoundEvents.COPPER_PLACE, SoundSource.BLOCKS, .8f, 1.6f); return null;
     }
     private static void oublier(String k) { if (ESSAIS.stream().noneMatch(x -> x.pose.id().equals(k))) Univers.oublier(k); }
     private static void ranger(ServerLevel l, BlockPos p, Pose sur) { for (Essai x : List.copyOf(ESSAIS)) if (x.l == l && x.etabli.equals(p) && x.sur.equals(sur)) finir(x); }
@@ -90,7 +90,7 @@ public final class Etabli {
         String carte = ""; ItemStack coques = ItemStack.EMPTY; for (ItemStack s : j.getInventory().items) if (s.getCount() >= n && coqueDe(s).equals(p.forme()) && Univers.connue(s.getOrDefault(Registre.ID_PIECE.get(), "")) instanceof Univers.Def d && Plans.est(d)) { Plan q = p.dans(Plan.lire(d.brut().getAsJsonObject("plan"))); if (q != null) { p = q; coques = s; break; } }
         String non = Plan.refus(p); if (non == null) non = Plans.plein(j, p); if (non != null) return non;
         if (!j.hasInfiniteMaterials()) { ItemStack elec = brasee(j, p, n); if (Circuit.brasee(elec.getOrDefault(Registre.ID_PIECE.get(), ""))) carte = elec.get(Registre.ID_PIECE.get()); Map<Item, Integer> m = new LinkedHashMap<>(); reste(p, elec).forEach((k, v) -> { if (v > 0) m.put(Registre.PIECES.get(k).get(), v * n); }); if (!coques.isEmpty()) m.remove(Registre.PIECES.get("coque").get()); if (!prendre(j, m)) return "Il manque des composants"; coques.shrink(n); elec.shrink(n); }
-        ItemStack s = CadreBE.objet(Plans.inscrire(p, false)); if (!carte.isEmpty()) CarteRecette.noter(s, carte); s.setCount(n); Registre.donner(j, s); j.level().playSound(null, j.blockPosition(), SoundEvents.SMITHING_TABLE_USE, SoundSource.PLAYERS, .6f, 1.5f); return null;
+        ItemStack s = CadreBE.objet(Plans.inscrire(p, false)); if (!carte.isEmpty()) CarteRecette.noter(s, carte); Chaine.connaitre(p); s.setCount(n); Registre.donner(j, s); j.level().playSound(null, j.blockPosition(), SoundEvents.SMITHING_TABLE_USE, SoundSource.PLAYERS, .6f, 1.5f); return null;
     }
     /** La forme de cette coque imprimée, ou rien. */
     public static String coqueDe(ItemStack s) { return s.is(Registre.PIECE.get()) ? Paquet.de(s).copyTag().getCompound("r").getString("coque") : ""; }

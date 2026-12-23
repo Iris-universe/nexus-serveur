@@ -308,13 +308,27 @@ public final class Reseau {
         @Override public Type<TicVu> type() { return T; }
     }
 
+    /** quoi : 0 ce que chaque jeu dessine (vide : plus de ligne ici), 1 l'écran d'une ligne, 2 l'ouvrir. */
+    public record ChaineVue(int quoi, BlockPos pos, Pose pose, net.minecraft.nbt.CompoundTag v) implements CustomPacketPayload {
+        static final Type<ChaineVue> T = Reseau.type("chaine");
+        static final StreamCodec<ByteBuf, ChaineVue> C = StreamCodec.composite(ByteBufCodecs.VAR_INT, ChaineVue::quoi, BlockPos.STREAM_CODEC, ChaineVue::pos, Pose.C, ChaineVue::pose, ByteBufCodecs.TRUSTED_COMPOUND_TAG, ChaineVue::v, ChaineVue::new);
+        @Override public Type<ChaineVue> type() { return T; }
+    }
+    /** quoi : voir Chaine.geste. */
+    public record ChaineGeste(BlockPos pos, Pose pose, int quoi, int n) implements CustomPacketPayload {
+        static final Type<ChaineGeste> T = Reseau.type("chaine_geste");
+        static final StreamCodec<ByteBuf, ChaineGeste> C = StreamCodec.composite(BlockPos.STREAM_CODEC, ChaineGeste::pos, Pose.C, ChaineGeste::pose, ByteBufCodecs.VAR_INT, ChaineGeste::quoi, ByteBufCodecs.VAR_INT, ChaineGeste::n, ChaineGeste::new);
+        @Override public Type<ChaineGeste> type() { return T; }
+    }
+
     /** Le langage entre le jeu et le serveur. Il ne change que si un message change en cassant : une petite version du mod reste compatible. */
-    static final String LANGAGE = "17";
+    static final String LANGAGE = "18";
     static void enregistrer(RegisterPayloadHandlersEvent e) {
         var r = e.registrar(LANGAGE);
         r.playToClient(Pieces.T, Pieces.C, (p, c) -> { if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) return; Catalogue.recevoir(p.liste); nexus.client.NexusClient.pieces(p); });
         r.playToClient(PieceNeuve.T, PieceNeuve.C, (p, c) -> { Catalogue.ajouter(p.piece); nexus.client.NexusClient.piece(p); }); r.playToClient(EtabliVu.T, EtabliVu.C, (p, c) -> nexus.client.EtabliEcran.vu(p)); r.playToServer(EtabliGeste.T, EtabliGeste.C, (p, c) -> Etabli.geste((ServerPlayer) c.player(), p));
         r.playToClient(ImprimanteVu.T, ImprimanteVu.C, (p, c) -> nexus.client.Impression.vu(p)); r.playToServer(ImprimanteGeste.T, ImprimanteGeste.C, (p, c) -> Imprimante.geste((ServerPlayer) c.player(), p));
+        r.playToClient(ChaineVue.T, ChaineVue.C, (p, c) -> nexus.client.Lignes.vue(p)); r.playToServer(ChaineGeste.T, ChaineGeste.C, (p, c) -> Chaine.geste((ServerPlayer) c.player(), p));
         r.playToClient(BrasageVu.T, BrasageVu.C, (p, c) -> nexus.client.Soudage.vu(p)); r.playToServer(BrasageGeste.T, BrasageGeste.C, (p, c) -> Brasage.geste((ServerPlayer) c.player(), p));
         r.playToClient(Preparer.T, Preparer.C, (p, c) -> nexus.client.NexusClient.preparer(p));
         r.playToClient(Apparence.T, Apparence.C, (p, c) -> nexus.client.NexusClient.apparence(p));

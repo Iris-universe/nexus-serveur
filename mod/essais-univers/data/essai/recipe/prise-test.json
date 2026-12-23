@@ -1,0 +1,28 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "item": "nexus:pico"
+  },
+  {
+   "item": "nexus:pogo"
+  },
+  {
+   "item": "nexus:pogo"
+  },
+  {
+   "item": "nexus:coque"
+  },
+  {
+   "item": "nexus:led_rgb"
+  }
+ ],
+ "result": {
+  "id": "nexus:piece",
+  "count": 1,
+  "components": {
+   "nexus:piece": "essai:prise-test"
+  }
+ }
+}

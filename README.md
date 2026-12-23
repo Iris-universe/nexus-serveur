@@ -38,6 +38,7 @@ Java 1.21.1, NeoForge. Tout le code d'ici est libre (MIT).
 | **Établi à bions** | un tapis de coupe : dessine un bion, mets-y des composants à leur vraie taille, relie ce qu'il fait, essaie-le sur place, fabrique-le. Le plan se garde sur papier et s'exporte (STL, liste) |
 | **Imprimante 3D** | un châssis, un plateau, un portique, une tête, une bobine, du courant ; clic droit sur la tête. Marche aussi dans un cubion sur tuyau, sur batterie. Tes STL : glisse-les sur l'écran, ou dossier `nexus-modeles` |
 | **Poste à braser** | un fer, un tapis, de l'étain, une face batterie ou un bion secteur, posés à moins de 60 cm ; clic droit sur le fer. Braser chaque point donne l'électronique d'un bion, dessouder rend les composants |
+| **Ligne de fabrication** | une régie, des bras, une prise de test, des convoyeurs, une caisse, avec ton imprimante, ta fraise et ton fer, posés pour se toucher ; clic droit sur la régie, montre-lui un bion, un plan ou un cubion garni |
 | **Couleur** | vert : marche en vrai · orange : à l'essai · violet : seulement une idée |
 
 Peu d'autres mods, exprès : Immersive Portals (on voit à travers les portes), JEI (chercher une recette), MCEF (la page du téléphone), et de quoi rester fluide (Sodium, Iris, Lithium…).

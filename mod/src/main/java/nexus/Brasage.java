@@ -111,7 +111,7 @@ public final class Brasage {
     // --- les gestes ------------------------------------------------------------------------------------------------------------------------------
     /** Pose les composants sur le tapis. null : c'est fait. */
     static String commencer(ServerPlayer j, Imprimante.Bloc h, String cle) {
-        Posee f = h.posee(); Fer r = f == null ? null : fer(f.pose); if (r == null) return "Il lui faut un fer"; if (f.reglage.contains("bra")) return "Il y a déjà quelque chose sur le tapis"; Electronique x; Map<String, Integer> rend = Map.of(); ItemStack ouvert = ItemStack.EMPTY, plaque = ItemStack.EMPTY; Electronique sur = null; List<String> ids;
+        Posee f = h.posee(); Fer r = f == null ? null : fer(f.pose); if (r == null) return "Il lui faut un fer"; if (f.reglage.contains("bra")) return "Il y a déjà quelque chose sur le tapis"; if (Chaine.tient(h.monde(), h.pos(), h.tete())) return "Il travaille pour la ligne"; Electronique x; Map<String, Integer> rend = Map.of(); ItemStack ouvert = ItemStack.EMPTY, plaque = ItemStack.EMPTY; Electronique sur = null; List<String> ids;
         if (cle.startsWith("pour:")) { ids = r.recettes.get(cle.substring(5)); if (ids == null) return "Choisis quelque chose"; }
         else {
             int i; try { i = Integer.parseInt(cle.substring(cle.indexOf(':') + 1)); } catch (NumberFormatException e) { return "Choisis quelque chose"; } if (i < 0 || i >= j.getInventory().items.size()) return "Choisis quelque chose"; ItemStack s = j.getInventory().items.get(i); Map<String, Integer> m;

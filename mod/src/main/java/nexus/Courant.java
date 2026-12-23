@@ -180,7 +180,7 @@ public class Courant extends SavedData {
         return switch (n.genre) { case INTERRUPTEUR -> !n.coupe; case GENERATEUR, PANNEAU -> n.flux > 0; case BATTERIE -> !n.circuit.saute && n.energie >= PEU; case PORTAIL -> n.circuit.courant && (n.portail.ouvert() || n.energie >= n.reserve() - PEU); default -> n.circuit.courant; };
     }
     private void montrer(ServerLevel l, BlockPos p) {
-        Noeud n = noeuds.get(p); if (n != null && (n.genre == Genre.CADRE || n.portail != null)) Toile.changer();   // une antenne a du courant ou n'en a plus, un portail s'ouvre ou se ferme
+        Noeud n = noeuds.get(p); if (n != null && (n.genre == Genre.CADRE || n.portail != null)) Toile.changer(); if (n != null && n.genre == Genre.CADRE) Chaine.courant(l, p);   // une antenne a du courant ou n'en a plus, un portail s'ouvre ou se ferme
         if (n == null || !l.isLoaded(p)) return; if (n.genre == Genre.CADRE) { if (!(l.getBlockState(p).getBlock() instanceof CadreBlock)) enlever(p); return; }
         BlockState s = l.getBlockState(p); if (!(s.getBlock() instanceof ElecBlock b) || b.genre != n.genre) { enlever(p); return; }
         if (n.portail != null) n.portail.montrer(l, n);

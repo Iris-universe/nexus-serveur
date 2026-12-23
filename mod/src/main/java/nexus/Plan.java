@@ -86,6 +86,7 @@ public final class Plan {
         for (Bloc x : blocs) { JsonObject e = new JsonObject(); e.addProperty("fait", x.sorte.id()); e.addProperty("p", x.p); JsonArray a = new JsonArray(), v = new JsonArray(); a.add(x.x); a.add(x.y); e.add("ou", a); x.vers.forEach(v::add); e.add("vers", v); b.add(e); } o.add("comportement", b); return o;
     }
     public String empreinteContenu() { return Univers.empreinte(contenu().toString().getBytes(StandardCharsets.UTF_8)); }
+    /** Le même bion, quelle que soit sa couleur, son nom ou son auteur. */ String cle() { Plan p = copie(); p.teindre(0); return p.empreinteContenu().substring(0, 24); }
     String empreinte() { return Univers.empreinte(json().toString().getBytes(StandardCharsets.UTF_8)).substring(0, 16); }
     public byte[] emballer() {
         var s = new ByteArrayOutputStream(); var d = new Deflater(9); try (var z = new DeflaterOutputStream(s, d)) { z.write(json().toString().getBytes(StandardCharsets.UTF_8)); } catch (IOException e) { throw new UncheckedIOException(e); } finally { d.end(); } return s.toByteArray();

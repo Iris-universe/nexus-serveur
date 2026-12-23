@@ -298,6 +298,19 @@ Depuis l'écran de la fraise. Un dessin (`trace`) est une donnée comme un plan 
 
 Ce que le jeu simplifie : le contrôle ne regarde que ce qui se touche, pas l'épaisseur d'une piste pour son courant, ni les résistances d'une LED, ni les pattes réservées d'une puce ; seulement les pattes utiles des modules sont là. Avant de commander une vraie carte, relis-la dans KiCad.
 
+## Les lignes de fabrication (`Chaine`, `Ligne`, `Fabrication`, `Tapis`, `client/Lignes`, `outils/pieces-chaine.py`)
+
+Capacité `chaine@1`. **Aucun bloc usine** : une ligne est tout ce qui se touche autour d'une régie. Ses postes sont les machines de la fabrication à la main ; `machine.chaine` (regie, bras, test, convoyeur, caisse) ajoute ce qui les relie.
+
+- **Les postes** : tête sous un portique et au-dessus d'un plateau = imprimer ; fraise = graver ; fer + bras = braser ; prise de test + bras = essayer ; bras seul = assembler. Chaque outil prend le bras le plus proche, à moins de 60 cm. Il faut au moins un bras qui assemble et un qui essaie. Sans imprimante, fer ou fraise, on fournit la coque, l'électronique ou le circuit tout faits.
+- **Le modèle** : un plan, un bion ou un cubion garni. `Fabrication` en déduit la recette, rien n'est écrit à la main ; `machine.coques` de la régie dit quelle forme imprimée habille chaque bion du mod. Un bion inventé doit avoir été fait ou essayé une fois à l'établi. D'un cubion on ne copie que la disposition et les dessins, jamais un réglage qui vaudrait de la matière.
+- **Un circuit remplace les fils** s'il a les mêmes composants, ou si une recette de montage de l'univers l'accepte pour ce bion.
+- **Aucune boucle** : chaque ligne connaît l'heure de son prochain changement. On la réveille aussi quand on y met, prend, monte ou branche quelque chose. Son heure s'arrête sans courant. Elle vit dans la sauvegarde du monde (`nexus_chaine`) et avance donc blocs déchargés, avec son stock. Mesuré avec 50 lignes en marche : environ 0,1 ms par tick ; un jour de jeu rattrapé pour les 50 : moins de 0,1 s.
+- **Rien ne se perd** : un poste garde ce qu'il a pris (`pris`, grammes, étain) jusqu'à ce que sa pièce parte. Poste retiré, modèle changé, régie démontée : tout revient, entier.
+- **Entonnoirs** : la caisse est un stockage d'objets ; la case 0 reçoit ce qui sert, les autres donnent ce qui est fini.
+- **Le dessin** : le serveur n'envoie que les départs et les arrivées ; chaque jeu calcule les mouvements. Les pièces mobiles portent `bouge` et ne sont plus dans le décor.
+- **Quand le jeu triche** : bras, prise de test, régie, convoyeur et caisse sont à l'échelle mais sans plan réel (« idée ») ; un vrai bras de cette taille n'aurait pas la précision pour souder. Les durées sont raccourcies, comme pour l'imprimante.
+
 ## Au final, tout est un bion
 
 Le but : des composants (imprimés, gravés, brasés) font un bion, des bions font un cubion, et une machine **est** un cubion. Le jeu sert à concevoir de vraies machines, puis à en sortir les plans.

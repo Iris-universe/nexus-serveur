@@ -18,16 +18,17 @@ import net.minecraft.world.phys.*;
 public final class Machines extends SavedData {
     /** Ce qu'une pièce apporte, écrit par l'univers : `machine` dans son fichier. Watts pris ; portée d'une antenne en blocs, ce qu'elle gagne par mètre de haut, et son maximum ; hauteur qu'il faut à une passerelle. */
     record Role(boolean secteur, int watts, int portee, int parMetre, int max, boolean passerelle, int hauteur, boolean donnee, /** On y conçoit des bions ; ce que l'univers y met (Etabli). null : non. */ JsonObject etabli,
-                /** Elle imprime (Imprimante) : descente seule en mm, travers en mm, ms par gramme. null : non. */ int[] tete, /** Un portique : largeur, profondeur, hauteur parcourues, en mm. */ int[] axes, boolean plateau, /** Grammes de filament au plus. */ int bobine, /** Un fer à souder (Brasage). null : non. */ Brasage.Fer fer, /** Dixièmes de gramme d'étain au plus. */ int etain, /** Une plaque de cuivre : une fraise y taille un circuit. */ boolean cuivre) {
+                /** Elle imprime (Imprimante) : descente seule en mm, travers en mm, ms par gramme. null : non. */ int[] tete, /** Un portique : largeur, profondeur, hauteur parcourues, en mm. */ int[] axes, boolean plateau, /** Grammes de filament au plus. */ int bobine, /** Un fer à souder (Brasage). null : non. */ Brasage.Fer fer, /** Dixièmes de gramme d'étain au plus. */ int etain, /** Une plaque de cuivre : une fraise y taille un circuit. */ boolean cuivre, /** Un bout de ligne de fabrication (Chaine). null : non. */ Chaine.Bout bout) {
         static Role lire(JsonObject o) {
             JsonObject a = o.has("antenne") ? o.getAsJsonObject("antenne") : null, p = o.has("passerelle") ? o.getAsJsonObject("passerelle") : null; JsonObject t = o.has("tete") ? o.getAsJsonObject("tete") : null, x = o.has("portique") ? o.getAsJsonObject("portique") : null; int portee = a == null ? 0 : n(a, "portee", 48, 1, 512);
             return new Role(vrai(o, "secteur"), n(o, "watts", 0, 0, 1_000_000), portee, a == null ? 0 : n(a, "par-metre", 0, 0, 64), a == null ? 0 : n(a, "max", portee, portee, 512), p != null, p == null ? 0 : n(p, "hauteur", 0, 0, 256), vrai(o, "donnee"), o.has("etabli") ? Etabli.verifier(o.getAsJsonObject("etabli")) : null,
-                t == null ? null : new int[]{n(t, "course", 256, 16, 2048), n(t, "travers", 128, 16, 1024), t.has("ms-par-mm") ? n(t, "ms-par-mm", 50, 1, 10_000) : n(t, "ms-par-gramme", 500, 10, 10_000), t.has("ms-par-mm") ? 1 : 0}, x == null ? null : new int[]{n(x, "largeur", 256, 16, 1024), n(x, "profondeur", 256, 16, 1024), n(x, "hauteur", 256, 16, 1024)}, vrai(o, "plateau"), n(o, "bobine", 0, 0, 10_000), o.has("fer") ? Brasage.Fer.lire(o.getAsJsonObject("fer")) : null, n(o, "etain", 0, 0, 100_000), vrai(o, "cuivre"));
+                t == null ? null : new int[]{n(t, "course", 256, 16, 2048), n(t, "travers", 128, 16, 1024), t.has("ms-par-mm") ? n(t, "ms-par-mm", 50, 1, 10_000) : n(t, "ms-par-gramme", 500, 10, 10_000), t.has("ms-par-mm") ? 1 : 0}, x == null ? null : new int[]{n(x, "largeur", 256, 16, 1024), n(x, "profondeur", 256, 16, 1024), n(x, "hauteur", 256, 16, 1024)}, vrai(o, "plateau"), n(o, "bobine", 0, 0, 10_000), o.has("fer") ? Brasage.Fer.lire(o.getAsJsonObject("fer")) : null, n(o, "etain", 0, 0, 100_000), vrai(o, "cuivre"), Chaine.Bout.lire(o));
         }
         private static boolean vrai(JsonObject o, String k) { return o.has(k) && o.get(k).getAsBoolean(); }
         private static int n(JsonObject o, String k, int d, int min, int max) { int v = o.has(k) ? o.get(k).getAsInt() : d; if (v < min || v > max) throw new IllegalStateException("machine : " + k + " de " + min + " à " + max); return v; }
         boolean relais() { return portee > 0 || passerelle; }
-        boolean bouton() { return secteur || relais() || donnee || etabli != null || imprime() || fer != null; }
+        boolean bouton() { return secteur || relais() || donnee || etabli != null || imprime() || fer != null || bout != null && (regie() || bout.quoi().equals("caisse")); }
+        boolean regie() { return bout != null && bout.regie(); }
         /** Un bout d'imprimante. */ boolean imprime() { return tete != null || axes != null || plateau || cuivre; }
         /** Sa tête porte une fraise : elle taille au lieu d'imprimer. */ boolean fraise() { return tete != null && tete[3] == 1; }
     }
@@ -38,7 +39,7 @@ public final class Machines extends SavedData {
         /** Assez haute, à l'air libre : elle voit le vrai monde. */
         boolean ouverte() { return passerelle && ciel && hauteur >= besoin - .01; }
     }
-    static final class Machine { final Set<BlockPos> blocs = new LinkedHashSet<>(), bornes = new LinkedHashSet<>(); final List<Station> stations = new ArrayList<>(); int watts; /** Ce qu'elle est pour Tic ; null : pas de puce. */ Nid.Appareil appareil; }
+    static final class Machine { final Set<BlockPos> blocs = new LinkedHashSet<>(), bornes = new LinkedHashSet<>(); final List<Station> stations = new ArrayList<>(); int watts; /** Ce qu'elle est pour Tic ; null : pas de puce. */ Nid.Appareil appareil; /** Sa ligne de fabrication, ou "" ; ce qu'elle prend est déjà dans watts. */ String ligne = ""; }
     /** Deux antennes : se voient-elles ? */
     record Paire(BlockPos a, BlockPos b) { static Paire de(BlockPos a, BlockPos b) { return a.asLong() < b.asLong() ? new Paire(a, b) : new Paire(b, a); } }
 
@@ -86,7 +87,7 @@ public final class Machines extends SavedData {
         Set<Posee> vus = Collections.newSetFromMap(new IdentityHashMap<>());
         for (BlockPos p : graines) {
             infos.remove(p); if (!(l.getBlockEntity(p) instanceof CadreBE b)) continue; if (infosDans(b)) infos.add(p);
-            for (Posee x : b.poses()) { Role r = Univers.role(x.pose.id()); if ((r == null || !r.secteur && !r.relais()) && !Nid.puce(x.pose.id()).puce() || vus.contains(x)) continue; List<CadreBE.Noeud> g = b.relies(x); for (var n : g) vus.add(n.p()); Machine m = monter(l, g); retenir(m); bornes.addAll(m.bornes); reseau |= !m.stations.isEmpty(); }
+            for (Posee x : b.poses()) { Role r = Univers.role(x.pose.id()); if ((r == null || !r.secteur && !r.relais() && !r.regie()) && !Nid.puce(x.pose.id()).puce() || vus.contains(x)) continue; List<CadreBE.Noeud> g = b.relies(x); for (var n : g) vus.add(n.p()); Machine m = monter(l, g); String k = Chaine.lire(l, g); if (k != null) { m.ligne = k; m.watts += Chaine.watts(l, k); } retenir(m); bornes.addAll(m.bornes); reseau |= !m.stations.isEmpty(); }
         }
         // le courant suit : une prise de plus, une de moins, ou d'autres watts
         Courant c = Courant.de(l);
@@ -95,7 +96,7 @@ public final class Machines extends SavedData {
             if (!la) { var n = c.noeud(p); if (n != null && n.genre == Courant.Genre.CADRE) tomber(l, p, c.enlever(p)); continue; }
             var n = c.poser(p, Courant.Genre.CADRE); if (n.watts != w) { n.watts = w; c.toucher(n); }
         }
-        setDirty(); Nid.changer(); if (reseau || !bornes.isEmpty()) Toile.changer();
+        Chaine.verifier(l, graines); setDirty(); Nid.changer(); if (reseau || !bornes.isEmpty()) Toile.changer();
     }
     private void retenir(Machine m) { machines.add(m); for (BlockPos p : m.blocs) parBloc.computeIfAbsent(p, k -> Collections.newSetFromMap(new IdentityHashMap<>())).add(m); }
     private void oublier(Machine m) { machines.remove(m); for (BlockPos p : m.blocs) { var s = parBloc.get(p); if (s != null && s.remove(m) && s.isEmpty()) parBloc.remove(p); } }
@@ -104,12 +105,18 @@ public final class Machines extends SavedData {
         boolean imprime = g.stream().anyMatch(n -> n.p().reglage.contains("imp"));   // une imprimante au repos ne prend rien
         Map<BlockPos, Station> antennes = new LinkedHashMap<>(), portes = new LinkedHashMap<>();
         for (var n : g) {
-            Role r = Univers.role(n.p().pose.id()); if (r == null) continue; BlockPos p = n.be().getBlockPos().immutable(); m.watts = Math.min(100_000_000, m.watts + (r.imprime() && !imprime || r.fer != null && !n.p().reglage.getBoolean("chaud") ? 0 : r.watts)); if (r.secteur) m.bornes.add(p); if (!r.relais()) continue;
+            Role r = Univers.role(n.p().pose.id()); if (r == null) continue; BlockPos p = n.be().getBlockPos().immutable(); m.watts = Math.min(100_000_000, m.watts + (r.bout != null || r.imprime() && !imprime || r.fer != null && !n.p().reglage.getBoolean("chaud") ? 0 : r.watts)); if (r.secteur) m.bornes.add(p); if (!r.relais()) continue;
             Vec3 v = n.p().pose.boite().getCenter().add(Vec3.atLowerCornerOf(p)); double h = v.y - bas; boolean ciel = ciel(l, p); Map<BlockPos, Station> ou = r.passerelle ? portes : antennes;
             Station s = new Station(p, v, r.passerelle ? 0 : (int) Math.min(r.max, r.portee + r.parMetre * Math.floor(h)), r.passerelle, h, r.hauteur, ciel), la = ou.get(p); if (la == null || s.portee > la.portee) ou.put(p, s);
         }
         m.stations.addAll(antennes.values()); m.stations.addAll(portes.values()); for (Station s : m.stations) s.m = m; m.appareil = Nid.monter(g); return m;
     }
+    private Machine ligne(BlockPos p, String cle) { for (Machine m : parBloc.getOrDefault(p, Set.of())) if (m.ligne.equals(cle)) return m; return null; }
+    /** Les lignes de fabrication dont une prise est là. */
+    List<String> lignes(BlockPos p) { List<String> r = new ArrayList<>(); for (Machine m : parBloc.getOrDefault(p, Set.of())) if (!m.ligne.isEmpty() && m.bornes.contains(p)) r.add(m.ligne); return r; }
+    static boolean alimentee(ServerLevel l, BlockPos p, String ligne) { Machine m = de(l).ligne(p, ligne); return m != null && circuit(Courant.de(l), m) != null; }
+    /** Une ligne se met au travail ou se repose : tant de watts en plus ou en moins. */
+    static void demander(ServerLevel l, BlockPos p, String ligne, int plus) { Machines o = de(l); Machine m = o.ligne(p, ligne); if (m == null) return; m.watts += plus; Courant c = Courant.de(l); for (BlockPos q : m.bornes) { var n = c.noeud(q); if (n != null) { n.watts = Math.max(0, n.watts + plus / (double) m.bornes.size()); c.toucher(n); } } o.setDirty(); }
     /** Le circuit qui la nourrit en ce moment, ou null : pas de prise, pas de courant, ou disjoncté. */
     static Courant.Circuit circuit(Courant c, Machine m) { for (BlockPos p : m.bornes) { var n = c.noeud(p); if (n != null && n.circuit.courant) return n.circuit; } return null; }
 
@@ -135,7 +142,7 @@ public final class Machines extends SavedData {
         for (Machine m : machines) {
             CompoundTag x = new CompoundTag(); x.putLongArray("blocs", longs(m.blocs)); x.putLongArray("bornes", longs(m.bornes)); x.putInt("w", m.watts); ListTag s = new ListTag();
             for (Station a : m.stations) { CompoundTag y = new CompoundTag(); y.putLong("p", a.pos.asLong()); y.putDouble("x", a.p.x); y.putDouble("y", a.p.y); y.putDouble("z", a.p.z); y.putInt("portee", a.portee); y.putBoolean("passerelle", a.passerelle); y.putDouble("h", a.hauteur); y.putInt("besoin", a.besoin); y.putBoolean("ciel", a.ciel); s.add(y); }
-            x.put("stations", s); if (m.appareil != null) x.put("puce", m.appareil.ecrire()); l.add(x);
+            x.put("stations", s); if (!m.ligne.isEmpty()) x.putString("ligne", m.ligne); if (m.appareil != null) x.put("puce", m.appareil.ecrire()); l.add(x);
         }
         vues.forEach((k, ok) -> { CompoundTag x = new CompoundTag(); x.putLongArray("p", new long[]{k.a.asLong(), k.b.asLong()}); x.putBoolean("ok", ok); v.add(x); });
         t.put("machines", l); t.put("vues", v); if (!attente.isEmpty()) t.putLongArray("attente", longs(attente)); return t;
@@ -143,7 +150,7 @@ public final class Machines extends SavedData {
     private static Machines lire(CompoundTag t, HolderLookup.Provider r) {
         Machines o = new Machines();
         for (Tag g : t.getList("machines", Tag.TAG_COMPOUND)) {
-            CompoundTag x = (CompoundTag) g; Machine m = new Machine(); for (long p : x.getLongArray("blocs")) m.blocs.add(BlockPos.of(p)); for (long p : x.getLongArray("bornes")) m.bornes.add(BlockPos.of(p)); m.watts = x.getInt("w");
+            CompoundTag x = (CompoundTag) g; Machine m = new Machine(); for (long p : x.getLongArray("blocs")) m.blocs.add(BlockPos.of(p)); for (long p : x.getLongArray("bornes")) m.bornes.add(BlockPos.of(p)); m.watts = x.getInt("w"); m.ligne = x.getString("ligne");
             for (Tag h : x.getList("stations", Tag.TAG_COMPOUND)) { CompoundTag y = (CompoundTag) h; Station s = new Station(BlockPos.of(y.getLong("p")), new Vec3(y.getDouble("x"), y.getDouble("y"), y.getDouble("z")), y.getInt("portee"), y.getBoolean("passerelle"), y.getDouble("h"), y.getInt("besoin"), y.getBoolean("ciel")); s.m = m; m.stations.add(s); }
             if (x.contains("puce")) m.appareil = Nid.Appareil.lire(x.getCompound("puce")); o.retenir(m);
         }

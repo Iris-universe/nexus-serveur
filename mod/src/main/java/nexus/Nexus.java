@@ -19,7 +19,9 @@ public class Nexus {
         Registre.brancher(bus);
         bus.addListener(Reseau::enregistrer);
         bus.addListener(Univers::donnees);
-        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> { Magasin.tour(e.getServer()); for (var l : e.getServer().getAllLevels()) { Courant.tour(l); Machines.tour(l); } Toile.tour(e.getServer()); Programme.tour(e.getServer()); Etabli.tour(e.getServer()); Imprimante.tour(e.getServer()); Brasage.tour(e.getServer()); Nid.tour(e.getServer()); Voyage.tour(); Remise.tour(e.getServer()); Deplacement.tour(); });
+        bus.addListener((net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent e) -> e.registerBlockEntity(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, Registre.CADRE_BE.get(), (b, d) -> Chaine.bac(b)));
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.level.ChunkWatchEvent.Sent e) -> Chaine.voir(e.getPlayer(), e.getLevel(), e.getPos()));
+        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> { Magasin.tour(e.getServer()); for (var l : e.getServer().getAllLevels()) { Courant.tour(l); Machines.tour(l); Chaine.tour(l); } Toile.tour(e.getServer()); Programme.tour(e.getServer()); Etabli.tour(e.getServer()); Imprimante.tour(e.getServer()); Brasage.tour(e.getServer()); Nid.tour(e.getServer()); Voyage.tour(); Remise.tour(e.getServer()); Deplacement.tour(); });
         Acces.brancher(NeoForge.EVENT_BUS); Voyage.brancher(NeoForge.EVENT_BUS); Passager.brancher(NeoForge.EVENT_BUS); Envoi.brancher(NeoForge.EVENT_BUS);
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStartedEvent e) -> { Voisins.demarrer(e.getServer()); Voyage.demarrer(e.getServer()); Deplacement.demarrer(e.getServer()); Nid.demarrer(e.getServer()); });
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerAboutToStartEvent e) -> Univers.demarrer(e.getServer()));

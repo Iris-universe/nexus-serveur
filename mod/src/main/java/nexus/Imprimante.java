@@ -132,7 +132,7 @@ public final class Imprimante {
     static String lancer(ServerPlayer j, Hote h, String quoi, int bobine) { return lancer(j, h, quoi, bobine, null, null); }
     static String lancer(ServerPlayer j, Hote h, String quoi, int bobine, Modele m) { return lancer(j, h, quoi, bobine, m, null); }
     static String lancer(ServerPlayer j, Hote h, String quoi, int bobine, Modele m, Trace d) {
-        Posee t = h.posee(); var role = t == null ? null : Univers.role(t.pose.id()); if (role == null || role.tete() == null) return "Il lui faut une tête"; if (occupe(List.of(t))) return "Elle travaille déjà"; if (role.fraise()) return tailler(j, h, t, quoi, d);
+        Posee t = h.posee(); var role = t == null ? null : Univers.role(t.pose.id()); if (role == null || role.tete() == null) return "Il lui faut une tête"; if (occupe(List.of(t))) return "Elle travaille déjà"; if (h instanceof Bloc k && Chaine.tient(k.monde, k.pos, k.tete)) return "Elle travaille pour la ligne"; if (role.fraise()) return tailler(j, h, t, quoi, d);
         var l = bobines(h); if (l.isEmpty()) return "Il lui faut une bobine"; Posee b = l.get(Math.clamp(bobine, 0, l.size() - 1)); String non = h.courant(watts(h)); if (non != null) return non;
         Travail tr; Univers.Def neuve = null;
         if (m == null) { Object w = travail(j, quoi, couleur(b)); if (w instanceof String s) return s; tr = (Travail) w; }

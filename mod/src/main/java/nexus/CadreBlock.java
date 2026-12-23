@@ -60,7 +60,7 @@ public class CadreBlock extends BaseEntityBlock {
         if (!j.isShiftKeyDown() && v.pose.bion().leds() > 0) { if (l.isClientSide) nexus.client.NexusClient.dessiner(p, v); return InteractionResult.sidedSuccess(l.isClientSide); }
         boolean bouton = !j.isShiftKeyDown() && v.pose.bion().bouton(); boolean prend = !bouton && j.getMainHandItem().isEmpty();
         if (l.isClientSide) { if (bouton) nexus.client.Ondes.rouvrir(); if (prend) nexus.client.NexusClient.prendre(); return InteractionResult.SUCCESS; }
-        var role = bouton ? Univers.role(v.pose.id()) : null; if (role != null && (role.imprime() || role.fer() != null)) { if (role.imprime() && Imprimante.ouvrir((ServerPlayer) j, b, v) || Brasage.ouvrir((ServerPlayer) j, b, v)) return InteractionResult.CONSUME; role = null; bouton = false; prend = j.getMainHandItem().isEmpty(); }
+        var role = bouton ? Univers.role(v.pose.id()) : null; if (role != null && role.bout() != null) { if (Chaine.ouvrir((ServerPlayer) j, b, v)) return InteractionResult.CONSUME; role = null; bouton = false; prend = j.getMainHandItem().isEmpty(); } if (role != null && (role.imprime() || role.fer() != null)) { if (role.imprime() && Imprimante.ouvrir((ServerPlayer) j, b, v) || Brasage.ouvrir((ServerPlayer) j, b, v)) return InteractionResult.CONSUME; role = null; bouton = false; prend = j.getMainHandItem().isEmpty(); }
         if (role != null && role.bouton()) {
             ServerPlayer sj = (ServerPlayer) j; if (role.etabli() != null) Etabli.ouvrir(sj, b, v); else if (role.relais()) { Machines.de((ServerLevel) l).revoir(p); Toile.montrerAntenne(sj, p, role.passerelle()); } else if (role.donnee()) Toile.montrerInfo(sj, p, v, true); else Reseau.ouvrirCourant(sj, p); return InteractionResult.CONSUME;
         }

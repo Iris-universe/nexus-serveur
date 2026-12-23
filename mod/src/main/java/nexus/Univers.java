@@ -25,7 +25,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 public final class Univers {
     /** Les mécaniques que ce mod sait faire. Une qui change en cassant prend le numéro suivant. */
-    public static final Set<String> CAPACITES = Set.of("piece@1", "effets@1", "signal@1", "tuyau@1", "magasin@1", "corps@1", "porte@1", "acces@1", "voyageur@1", "passager@1", "montage@1", "multivers@1", "envoi@1", "remise@1", "machine@1", "reseau@1", "internet@1", "nid@1", "plan@1", "imprimer@1", "braser@1", "pcb@1");
+    public static final Set<String> CAPACITES = Set.of("piece@1", "effets@1", "signal@1", "tuyau@1", "magasin@1", "corps@1", "porte@1", "acces@1", "voyageur@1", "passager@1", "montage@1", "multivers@1", "envoi@1", "remise@1", "machine@1", "reseau@1", "internet@1", "nid@1", "plan@1", "imprimer@1", "braser@1", "pcb@1", "chaine@1");
     static final Pattern NOM = Pattern.compile("[a-z0-9][a-z0-9_-]{0,31}"), COMPLET = Pattern.compile("[a-z0-9][a-z0-9_-]{0,31}:[a-z0-9][a-z0-9_-]{0,63}");
     static final int BOITES_MAX = 256, APPARENCE_MAX = 24576, PIECES_MAX = 1000;
 
@@ -157,6 +157,9 @@ public final class Univers {
     }
     /** Ce que cette pièce apporte à une machine, ici ; null : rien. Une pièce venue d'ailleurs n'est qu'un décor. */
     static Machines.Role role(String k) { return roles.get(k); }
+    /** La première pièce d'ici dont le rôle convient, ou null. */
+    static String avec(java.util.function.Predicate<Machines.Role> q) { return roles.entrySet().stream().filter(e -> q.test(e.getValue())).map(Map.Entry::getKey).sorted().findFirst().orElse(null); }
+    static Brasage.Fer fer() { String k = avec(r -> r.fer() != null); return k == null ? null : role(k).fer(); }
     private static volatile Map<String, Machines.Role> roles = Map.of();
     private static void publier() {
         Map<String, Catalogue.Bion> m = new LinkedHashMap<>();
