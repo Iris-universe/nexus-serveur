@@ -18,7 +18,7 @@ import net.neoforged.neoforge.common.util.*;
  */
 public final class Automate {
     /** Piles qu'elle garde quand rien ne les prend. */ static final int SOUTE = 4;
-    /** Ce qu'elle montre (`reglage.fore`) : arrêtée, au travail, rien à faire, pleine ou place prise, trop dur, interdit. */ public static final int ARRET = 0, MINE = 1, VIDE = 2, PLEINE = 3, DUR = 4, INTERDIT = 5;
+    /** Ce qu'elle montre (`reglage.fore`) : arrêtée, au travail, rien à faire, pleine ou place prise, trop dur, interdit. */ public static final int ARRET = 0, MINE = 1, VIDE = 2, PLEINE = 3, DUR = 4, INTERDIT = 5, /** Il lui faut du 12 V. */ TENSION = 6;
     record Cle(BlockPos pos, Pose pose) {}
     static final class Etat { long prochain; BlockState bloc; long debut, fin; int cran; }
     private static final Map<ServerLevel, Map<Cle, Etat>> TOUTES = new WeakHashMap<>();
@@ -38,12 +38,12 @@ public final class Automate {
     }
     /** Un signal de redstone la fait déjà suivre son niveau : l'impulsion qui l'accompagne ne la bascule pas. */ static boolean sourde;
     /** Un signal arrive dans ces pièces. null : l'inverse de ce qu'elle fait ; deux signaux à la fois n'en font qu'un. */
-    static void commander(List<CadreBE.Noeud> l, Boolean marche) { if (sourde) return; for (var n : List.copyOf(l)) if (Univers.role(n.p().pose.id()) instanceof Machines.Role r && r.commandee() && n.be().getLevel() instanceof ServerLevel m) { long t = m.getGameTime(); if (marche == null) { if (n.p().recu > t) continue; n.p().recu = t + 5; } regler(n.be(), n.p(), marche == null ? arretee(n.p()) : marche); } }
+    static void commander(List<CadreBE.Noeud> l, Boolean marche) { if (sourde) return; for (var n : List.copyOf(l)) if (Univers.role(n.p().pose.id()) instanceof Machines.Role r && r.nature().telecommande() && r.interrupteur() && n.be().getLevel() instanceof ServerLevel m) { long t = m.getGameTime(); if (marche == null) { if (n.p().recu > t) continue; n.p().recu = t + 5; } Machines.basculer(n.be(), n.p(), marche == null ? !n.p().reglage.getBoolean("ouvert") : !marche); } else if (Univers.role(n.p().pose.id()) instanceof Machines.Role r && r.commandee() && n.be().getLevel() instanceof ServerLevel m) { long t = m.getGameTime(); if (marche == null) { if (n.p().recu > t) continue; n.p().recu = t + 5; } regler(n.be(), n.p(), marche == null ? arretee(n.p()) : marche); } }
 
     // --- travailler ------------------------------------------------------------------------------------------------------------------------------
     static void tour(ServerLevel l) {
         var m = TOUTES.get(l); if (m == null || m.isEmpty()) return; long t = l.getGameTime(); List<Map.Entry<Cle, Etat>> q = null; for (var e : m.entrySet()) if (e.getValue().prochain <= t) { if (q == null) q = new ArrayList<>(); q.add(e); }
-        if (q != null) for (var e : q) { Cle k = e.getKey(); if (!l.isLoaded(k.pos) || !(l.getBlockEntity(k.pos) instanceof CadreBE b) || !(b.trouver(k.pose) instanceof Posee p) || !est(k.pose)) { cran(l, k, -1); m.remove(k); continue; } Etat x = e.getValue(); var r = Univers.role(k.pose.id()); int d = r.foreuse() != null ? Foreuse.avancer(l, b, p, k, x, t) : r.pince() ? Pince.avancer(l, b, p, t) : r.comptoir() ? Comptoir.avancer(l, b, p, t) : Poseuse.avancer(l, b, p); x.prochain = d < 0 ? Long.MAX_VALUE : t + d; }
+        if (q != null) for (var e : q) { Cle k = e.getKey(); if (!l.isLoaded(k.pos) || !(l.getBlockEntity(k.pos) instanceof CadreBE b) || !(b.trouver(k.pose) instanceof Posee p) || !est(k.pose)) { cran(l, k, -1); m.remove(k); continue; } Etat x = e.getValue(); var r = Univers.role(k.pose.id()); int d = !r.nature().geste().isEmpty() ? Actionneur.avancer(l, b, p, k, x, t) : r.foreuse() != null ? Foreuse.avancer(l, b, p, k, x, t) : r.pince() ? Pince.avancer(l, b, p, t) : r.comptoir() ? Comptoir.avancer(l, b, p, t) : Poseuse.avancer(l, b, p); x.prochain = d < 0 ? Long.MAX_VALUE : t + d; }
     }
     private static final GameProfile MAIN = new GameProfile(UUID.nameUUIDFromBytes("nexus:foreuse".getBytes(StandardCharsets.UTF_8)), "[Foreuse]");
     static FakePlayer main(ServerLevel l) { return FakePlayerFactory.get(l, MAIN); }

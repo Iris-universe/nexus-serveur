@@ -1,0 +1,28 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "item": "nexus:coque"
+  },
+  {
+   "item": "minecraft:glass"
+  },
+  {
+   "item": "minecraft:lapis_lazuli"
+  },
+  {
+   "item": "minecraft:quartz"
+  },
+  {
+   "item": "minecraft:copper_ingot"
+  }
+ ],
+ "result": {
+  "id": "nexus:piece",
+  "count": 1,
+  "components": {
+   "nexus:piece": "essai:face-solaire"
+  }
+ }
+}

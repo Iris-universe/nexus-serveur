@@ -144,7 +144,7 @@ public final class Capteurs {
     }
     private static boolean enFer(ItemStack s) { return s.getItem() instanceof ArmorItem a && (a.getMaterial().is(ArmorMaterials.IRON) || a.getMaterial().is(ArmorMaterials.CHAIN)) || s.getItem() instanceof TieredItem t && t.getTier() == Tiers.IRON || s.is(Items.IRON_INGOT) || s.is(Items.SHIELD); }
     /** La température du lieu : son climat, un peu plus frais en hauteur (le jeu le compte) et la nuit sous le ciel. */
-    static int degres(ServerLevel l, BlockPos p) { if (l.dimensionType().ultraWarm()) return 55; double c = 2 + 22 * l.getBiome(p).value().getBaseTemperature() - Math.max(0, p.getY() - 80) * .03; if (l.canSeeSky(p)) c -= l.isNight() ? 6 : 0; if (l.isRainingAt(p)) c -= 3; return (int) Math.round(Math.clamp(c, -30, 55)); }
+    static int degres(ServerLevel l, BlockPos p) { if (l.dimensionType().ultraWarm()) return 55; double c = Chaleur.climat(l, p); if (l.canSeeSky(p)) c -= l.isNight() ? 6 : 0; if (l.isRainingAt(p)) c -= 3; return (int) Math.round(Math.clamp(c, -30, 55)); }
     /** Dehors, 420. Dedans, chacun qui respire et chaque feu en ajoute. */
     private static int gaz(ServerLevel l, Vec3 a, BlockPos p, int n) { if (l.canSeeSky(p)) return 420; int v = 420 + 350 * autour(l, a, n).size(); for (BlockPos q : BlockPos.withinManhattan(p, n, 2, n)) if (l.isLoaded(q)) { BlockState s = l.getBlockState(q); if (s.is(BlockTags.FIRE) || (s.is(BlockTags.CAMPFIRES) || s.getBlock() instanceof AbstractFurnaceBlock) && s.getValue(BlockStateProperties.LIT)) v += 800; } return Math.min(v, 5000); }
     /** Le champ autour de la sonde : l'eau de sa terre labourée, ou ce qui y est mûr. Sans champ, rien n'a soif et rien n'est mûr. */

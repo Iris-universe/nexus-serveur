@@ -33,7 +33,7 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
     private VoxelShape vue, pleine;
     private final Oreille oreille = new Oreille(this);
     /** Ce que les bions inventés d'ici écoutent : 1 un bruit, 2 une secousse, 4 il y a un micro, 8 un gyroscope, 16 une radio ; -1 : à relire. */
-    private int ecoute = -1;
+    private int ecoute = -1; /** Ce que la chaleur d'ici fait à ses pièces, la dernière fois (Chaleur). */ int chaleur;
     int ecoute() { if (ecoute < 0) { int e = 0; for (Posee p : poses) { if (Monture.mou(p)) e |= 32; var b = Programme.de(p.pose.id()); if (b != null) e |= (b.a(Programme.Sorte.SON) ? 1 : 0) | (b.a(Programme.Sorte.SECOUSSE) ? 2 : 0) | (b.micro() ? 4 : 0) | (b.gyro() ? 8 : 0) | (b.radio() ? 16 : 0); } ecoute = e; } return ecoute; }
 
     public CadreBE(BlockPos p, BlockState s) { super(Registre.CADRE_BE.get(), p, s); plein(); }
@@ -99,6 +99,14 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
         for (Posee o : poses) if (o != p && (o.pose.gene(q) || Connecteur.mord(q, o.pose) && !Connecteur.mord(p.pose, o.pose))) return false; if (vissee && !Montage.prevue(poses.stream().filter(o -> o != p).toList(), q)) return false;
         for (Posee o : poses) if (o != p && o.pose.cage() && o.pose.contient(p.pose) && !o.pose.contient(q)) return false;
         var dock = surDock(p); Posee n = new Posee(q, p.reglage); n.on = p.on; n.jusqua = p.jusqua; n.vue = p.vue; n.ancien = p.ancien; n.mixte = p.mixte; poses.set(poses.indexOf(p), n); debrancher(dock); alimenter(List.of(n)); change(); return true;
+    }
+    /** Un cubion et tout ce qu'il tient tournent d'un quart sur eux-mêmes, avec leur énergie. Faux : quelque chose gêne, ou un câble le retient. */
+    boolean pivoter(List<Posee> g, Pose cage) {
+        if (!(level instanceof ServerLevel l) || portail()) return false; Courant c = Courant.de(l); for (Posee p : g) { var n = c.noeud(Borne.de(worldPosition, p.pose)); if (n != null && !n.cables.isEmpty() || p.reglage.contains("imp") || p.reglage.contains("bra")) return false; }
+        int[] mm = {cage.dim(Direction.Axis.X) * 16, cage.dim(Direction.Axis.Y) * 16, cage.dim(Direction.Axis.Z) * 16}; List<Pose> q = new ArrayList<>();
+        for (Posee p : g) { Pose n = Rot.tourner(p.pose.bouger(-cage.x(), -cage.y(), -cage.z()), Rot.de(Direction.EAST), mm, mm).bouger(cage.x(), cage.y(), cage.z()); if (!n.valide()) return false; for (Posee o : poses) if (!g.contains(o) && o.pose.gene(n)) return false; q.add(n); }
+        for (Posee p : g) Machines.sortir(this, p); for (int i = 0; i < g.size(); i++) { Posee p = g.get(i), n = new Posee(q.get(i), p.reglage); n.on = p.on; n.bascule = p.bascule; n.jusqua = p.jusqua; n.vue = p.vue; n.ancien = p.ancien; n.mixte = p.mixte; n.recu = p.recu; poses.set(poses.indexOf(p), n); }
+        l.playSound(null, worldPosition, net.minecraft.sounds.SoundEvents.COPPER_TRAPDOOR_OPEN, net.minecraft.sounds.SoundSource.BLOCKS, .5f, .7f); change(); return true;
     }
     /** Deux demi-frames qui se touchent deviennent un cubion ; ce qui est monté dessus reste en place. */
     void fondre(Pose p) {

@@ -32,7 +32,10 @@
   "cerveau@1",
   "affiche@1",
   "broches@1",
-  "son@1"
+  "son@1",
+  "chaleur@1",
+  "tension@1",
+  "geste@1"
  ],
  "arrivees": {
   "minecraft:stick": {

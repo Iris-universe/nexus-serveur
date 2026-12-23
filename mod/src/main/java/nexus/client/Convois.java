@@ -48,7 +48,7 @@ public final class Convois {
         boolean bloc = mc.getItemRenderer().getModel(s, mc.level, null, 0).isGui3d(); Vector3f d = v(b.dessus()), a = v(b.sens()); Quaternionf q = bloc ? new Quaternionf().setFromNormalized(new Matrix3f(new Vector3f(d).cross(a), d, a)) : new Quaternionf().setFromNormalized(new Matrix3f(new Vector3f(a).cross(d), a, d));
         float g = bloc ? .14f : .085f, e = bloc ? .035f : .004f; for (int i = 0; i < (s.getCount() > 1 ? 2 : 1); i++) { float k = e + i * (bloc ? .026f : .006f); ps.pushPose(); ps.translate(p.x + d.x * k, p.y + d.y * k, p.z + d.z * k); ps.mulPose(q); if (i > 0) ps.mulPose(bloc ? com.mojang.math.Axis.YP.rotationDegrees(25) : com.mojang.math.Axis.ZP.rotationDegrees(25)); ps.scale(g, g, g); mc.getItemRenderer().renderStatic(s, ItemDisplayContext.FIXED, l, OverlayTexture.NO_OVERLAY, ps, buf, mc.level, 0); ps.popPose(); }
     }
-    private static final int[] VOYANT = {0x4A5470, 0x46BE78, 0x3C9AE0, 0xEBA03C, 0xE25C3E, 0xE25C3E};
+    private static final int[] VOYANT = {0x4A5470, 0x46BE78, 0x3C9AE0, 0xEBA03C, 0xE25C3E, 0xE25C3E, 0xB06CFF};
     /** Au travail : la couronne tourne, avance dans le bloc et fait des miettes. Toujours : un trait de couleur dit où elle en est. */
     private static void automate(Minecraft mc, PoseStack ps, MultiBufferSource buf, CadreBE b, Posee p, long t, float partiel) {
         int e = java.lang.Math.clamp(p.reglage.getInt("fore"), 0, VOYANT.length - 1); Vec3 m = p.pose.boite().getCenter().add(Vec3.atLowerCornerOf(b.getBlockPos())); Direction d = p.pose.dir(); int l = LevelRenderer.getLightColor(mc.level, b.getBlockPos()); int[] mm = p.pose.bion().enMm(); boolean mine = p.reglage.getBoolean("bouge"); VertexConsumer c = buf.getBuffer(RenderType.cutout());

@@ -64,7 +64,7 @@ public final class Foreuse {
     }
 
     /** Vide sa soute : le tapis à côté d'elle, ou un coffre contre son bloc, derrière d'abord. Vrai : il n'y a plus rien. */
-    private static boolean ecouler(ServerLevel l, CadreBE b, Posee p) {
+    static boolean ecouler(ServerLevel l, CadreBE b, Posee p) {
         if (!p.reglage.contains("soute")) return true; List<ItemStack> s = Automate.soute(p); Vec3 m = Convoi.milieu(b.getBlockPos(), p.pose); Convoi c = Convoi.de(l); Voie.Bande t = c.pres(m, .15); boolean un = false;
         if (t != null) { if (!s.isEmpty() && c.poser(l, t, m, s.get(0), false)) { s.remove(0); un = true; } }
         else for (Direction d : cotes(p.pose.dir())) { BlockPos q = b.getBlockPos().relative(d); if (!l.isLoaded(q) || l.getBlockEntity(q) instanceof CadreBE) continue; IItemHandler h = l.getCapability(Capabilities.ItemHandler.BLOCK, q, d.getOpposite()); if (h == null) continue; for (int i = 0; i < s.size(); i++) { ItemStack r = ItemHandlerHelper.insertItemStacked(h, s.get(i).copy(), false); if (r.getCount() < s.get(i).getCount()) { s.set(i, r); un = true; } } s.removeIf(ItemStack::isEmpty); if (s.isEmpty()) break; }

@@ -23,7 +23,8 @@ public class Courant extends SavedData {
         INTERRUPTEUR(2, 0, 0, 0, 0, .94), LAMPE(2, 0, 10, 0, 0, .72), PRISE(2, 0, 50, 0, 0, .82),
         /** Le pupitre d'un portail : il commande le cadre le plus proche, et lui passe son courant. */ PORTAIL(2, 0, 0, 0, 0, 1.0),
         /** Un bion secteur dans une machine montée : là où va le câble. Pas un bloc à part. */ CADRE(2, 0, 0, 0, 0, .5),
-        /** Un cadre de portail entier (Cadre), relié à tous ses blocs : sa réserve et ce qu'il prend viennent de l'univers et de sa taille (Portail). */ PASSAGE(0, 0, 0, 0, 0, .5);
+        /** Un cadre de portail entier (Cadre), relié à tous ses blocs : sa réserve et ce qu'il prend viennent de l'univers et de sa taille (Portail). */ PASSAGE(0, 0, 0, 0, 0, .5),
+        /** Un bion qui vit d'un écart de température : jour et nuit, tant que le chaud et le froid sont là (Chaleur). */ CHALEUR(2, 0, 0, 0, 0, .5);
         public final int cables, produit, demande, reserve, charge; public final double haut;
         Genre(int c, int p, int d, int r, int k, double h) { cables = c; produit = p; demande = d; reserve = r; charge = k; haut = h; }
         public static Genre de(int i) { return values()[Math.floorMod(i, values().length)]; }
@@ -37,7 +38,7 @@ public class Courant extends SavedData {
         /** Bion : l'interrupteur monté avec lui est ouvert, donc rien ne passe. */ boolean isole;
         /** Watts demandés par une machine montée, portés par un seul de ses nœuds. */ double watts;
         /** Watts donnés au plus, joules gardés au plus, watts repris au plus : ceux du bloc, ou ceux de la pièce. */ int produit, garde, reprend;
-        boolean ciel, signal; Circuit circuit; /** Pour un cadre seulement ; pour un pupitre d'avant la 0.31, ce qu'il savait, à donner à son cadre. */ Portail portail; /** Pour un pupitre : le cadre qu'il commande. */ Borne passage;
+        boolean ciel, signal; /** Un supercondensateur : il ne donne que ce que les autres réserves ne peuvent pas donner, et se remplit sur elles. */ boolean condo; Circuit circuit; /** Pour un cadre seulement ; pour un pupitre d'avant la 0.31, ce qu'il savait, à donner à son cadre. */ Portail portail; /** Pour un pupitre : le cadre qu'il commande. */ Borne passage;
         Noeud(Borne p, Genre g) { lieu = p; pos = p.pos(); genre = g; produit = g.produit; garde = g.reserve; reprend = g.charge; if (g == Genre.PASSAGE) portail = new Portail(); }
         double reserve() { return portail != null ? portail.reserve() : garde; }
         double charge() { return portail != null ? portail.ouvert() ? 0 : portail.charge() : reprend; }
@@ -191,31 +192,33 @@ public class Courant extends SavedData {
         c.t0 = t;
     }
     private void calculer(ServerLevel l, Circuit c, long t) {
-        c.calculs++; double soleil = 0, feu = 0, piles = 0, demande = 0, place = 0, cadres = 0;
+        c.calculs++; double soleil = 0, feu = 0, piles = 0, demande = 0, place = 0, cadres = 0, vifs = 0, creux = 0;
         for (Noeud n : c.noeuds) {
             n.flux = 0; if (n.isole) continue;   // son interrupteur est ouvert : seul dans son circuit, et rien n'y passe
             switch (n.genre) {
                 case PANNEAU -> { if (l.isLoaded(n.pos)) n.ciel = n.lieu.bion() ? Machines.soleil(l, n.lieu) : l.canSeeSky(n.pos.above()); if (jour && n.ciel) soleil += n.produit; }
+                case CHALEUR -> soleil += n.produit;
                 case GENERATEUR -> { if (!n.coupe && n.energie >= PEU) feu += n.produit; }
-                case BATTERIE -> { if (n.energie >= PEU) piles += n.produit; if (n.energie <= n.garde - PEU) place += n.reprend; }
+                case BATTERIE -> { if (n.condo) { if (n.energie >= PEU) vifs += n.produit; if (n.energie <= n.garde - PEU) creux += n.reprend; } else { if (n.energie >= PEU) piles += n.produit; if (n.energie <= n.garde - PEU) place += n.reprend; } }
                 case PASSAGE -> { if (!n.tient() && n.energie <= n.reserve() - PEU) cadres += n.charge(); }
                 default -> { }
             }
             demande += n.demande();
         }
-        c.demande = demande; c.capacite = soleil + feu + piles; c.produit = 0; c.prochain = Long.MAX_VALUE;
+        c.demande = demande; c.capacite = soleil + feu + piles + vifs; c.produit = 0; c.prochain = Long.MAX_VALUE;
         if (c.capacite > 0 && demande > c.capacite) c.saute = true; // le disjoncteur : tout le réseau s'arrête, on le remet à la main
         c.courant = !c.saute && c.capacite > 0;
         if (c.courant) {
             // d'abord le soleil, puis le combustible, enfin les batteries ; ce qui reste les recharge. Un cadre de portail, lui, se charge aussi sur les batteries
-            double cadre = Math.min(cadres, c.capacite - demande), charge = Math.min(place, Math.max(0, soleil + feu - demande - cadre)), besoin = demande + cadre + charge;
-            double pris = Math.min(besoin, soleil), brule = Math.min(besoin - pris, feu), vide = Math.max(0, demande + cadre - soleil - feu); c.produit = pris + brule + vide;
+            double cadre = Math.min(cadres, c.capacite - demande), charge = Math.min(place, Math.max(0, soleil + feu - demande - cadre)), lent = Math.max(0, demande + cadre - soleil - feu), pic = Math.max(0, lent - piles), plein2 = pic > 0 ? 0 : Math.min(creux, Math.max(0, soleil + feu - demande - cadre - charge) + Math.max(0, piles - lent)), besoin = demande + cadre + charge + plein2;
+            double pris = Math.min(besoin, soleil), brule = Math.min(besoin - pris, feu), vide = Math.max(0, demande + cadre + plein2 - soleil - feu) - pic; c.produit = pris + brule + vide + pic;
             for (Noeud n : c.noeuds) {
                 if (n.isole) continue;
                 double w = switch (n.genre) {
                     case PANNEAU -> jour && n.ciel && soleil > 0 ? pris * n.produit / soleil : 0;
+                    case CHALEUR -> soleil > 0 ? pris * n.produit / soleil : 0;
                     case GENERATEUR -> !n.coupe && n.energie >= PEU && feu > 0 ? brule * n.produit / feu : 0;
-                    case BATTERIE -> vide > 0 ? n.energie >= PEU ? vide * n.produit / piles : 0 : charge > 0 && n.energie <= n.garde - PEU ? -charge * n.reprend / place : 0;
+                    case BATTERIE -> n.condo ? pic > 0 ? n.energie >= PEU ? pic * n.produit / vifs : 0 : plein2 > 0 && n.energie <= n.garde - PEU ? -plein2 * n.reprend / creux : 0 : vide > 0 ? n.energie >= PEU ? vide * n.produit / piles : 0 : charge > 0 && n.energie <= n.garde - PEU ? -charge * n.reprend / place : 0;
                     case PASSAGE -> n.tient() ? -n.demande() : cadre > 0 && n.energie <= n.reserve() - PEU ? -cadre * n.charge() / cadres : 0;
                     default -> -n.demande();
                 };
@@ -232,7 +235,7 @@ public class Courant extends SavedData {
 
     // --- montrer ---------------------------------------------------------------------------------------------------------
     static boolean allume(Noeud n) {
-        return switch (n.genre) { case INTERRUPTEUR -> !n.coupe; case GENERATEUR, PANNEAU -> n.flux > 0; case BATTERIE -> !n.circuit.saute && n.energie >= PEU; case PORTAIL -> n.circuit.courant && n.passage != null; default -> n.circuit.courant; };
+        return switch (n.genre) { case INTERRUPTEUR -> !n.coupe; case GENERATEUR, PANNEAU, CHALEUR -> n.flux > 0; case BATTERIE -> !n.circuit.saute && n.energie >= PEU; case PORTAIL -> n.circuit.courant && n.passage != null; default -> n.circuit.courant; };
     }
     private void montrer(ServerLevel l, Borne q, Set<BlockPos> cadres) {
         Noeud n = noeuds.get(q); if (n == null) return; BlockPos p = q.pos(); if (n.genre == Genre.PASSAGE) { Toile.changer(); n.portail.montrer(l, n); return; } if (n.monte() || n.portail != null) Toile.changer(); if (n.monte()) { Chaine.courant(l, p); Convoi.reveiller(l, Machines.de(l).voisinage(p)); }   // une antenne a du courant ou n'en a plus, un portail s'ouvre ou se ferme
@@ -254,11 +257,11 @@ public class Courant extends SavedData {
      * le soleil tant qu'il fait jour, puis le combustible, puis les batteries. LONGTEMPS : on n'en voit pas la fin.
      */
     double duree(ServerLevel l, Noeud n, double plus) {
-        Circuit c = n.circuit; if (!c.courant) return 0; long t = l.getGameTime(); double demande = plus, soleil = 0, s = 0; List<double[]> feux = new ArrayList<>(), piles = new ArrayList<>();
-        for (Noeud x : c.noeuds) { if (x.isole) continue; demande += x.demande(); switch (x.genre) { case PANNEAU -> { if (x.ciel) soleil += x.produit; } case GENERATEUR -> { if (!x.coupe) feux.add(new double[]{maintenant(x, t), x.produit}); } case BATTERIE -> piles.add(new double[]{maintenant(x, t), x.produit, x.reprend, x.garde}); default -> { } } }
+        Circuit c = n.circuit; if (!c.courant) return 0; long t = l.getGameTime(); double demande = plus, soleil = 0, chaleur = 0, s = 0; List<double[]> feux = new ArrayList<>(), piles = new ArrayList<>();
+        for (Noeud x : c.noeuds) { if (x.isole) continue; demande += x.demande(); switch (x.genre) { case PANNEAU -> { if (x.ciel) soleil += x.produit; } case CHALEUR -> chaleur += x.produit; case GENERATEUR -> { if (!x.coupe) feux.add(new double[]{maintenant(x, t), x.produit}); } case BATTERIE -> piles.add(new double[]{maintenant(x, t), x.produit, x.reprend, x.garde}); default -> { } } }
         boolean clair = jour, tourne = l.dimensionType().hasSkyLight() && !l.dimensionType().hasFixedTime() && l.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DAYLIGHT); double h = l.getDayTime() % 24000;
         for (int k = 0; k < 2000 && s < LONGTEMPS; k++) {
-            double S = clair ? soleil : 0, F = 0, P = 0, place = 0; for (var f : feux) if (f[0] >= PEU) F += f[1]; for (var p : piles) { if (p[0] >= PEU) P += p[1]; if (p[0] <= p[3] - PEU) place += p[2]; }
+            double S = (clair ? soleil : 0) + chaleur, F = 0, P = 0, place = 0; for (var f : feux) if (f[0] >= PEU) F += f[1]; for (var p : piles) { if (p[0] >= PEU) P += p[1]; if (p[0] <= p[3] - PEU) place += p[2]; }
             if (S + F + P <= 0 || demande > S + F + P) return s; double charge = Math.min(place, Math.max(0, S + F - demande)), brule = Math.min(F, Math.max(0, demande + charge - S)), vide = Math.max(0, demande - S - F);
             double nuit = (clair ? 12542 - h : 23460 - h + 24000) % 24000; if (nuit <= 0) nuit += 24000; double d = tourne ? nuit / 20 : LONGTEMPS; if (brule == 0 && vide == 0 && !tourne) return LONGTEMPS;
             for (var f : feux) if (f[0] >= PEU && brule > 0) d = Math.min(d, f[0] / (brule * f[1] / F)); for (var p : piles) if (vide > 0) { if (p[0] >= PEU) d = Math.min(d, p[0] / (vide * p[1] / P)); } else if (charge > 0 && p[0] <= p[3] - PEU) d = Math.min(d, (p[3] - p[0]) / (charge * p[2] / place));
@@ -286,7 +289,7 @@ public class Courant extends SavedData {
             // l'énergie au dernier calcul, son débit et sa date : l'état exact se retrouve par la même droite
             if (n.portail != null) x.put("portail", n.portail.ecrire());
             if (n.reserve() > 0 || n.energie > 0) { x.putDouble("e", n.energie); x.putDouble("f", n.flux); x.putLong("t", n.circuit.t0); }
-            if (n.watts > 0) x.putDouble("w", n.watts); if (n.coupe) x.putBoolean("o", true); if (n.isole) x.putBoolean("i", true); if (n.ciel) x.putBoolean("s", true); if (n.signal) x.putBoolean("r", true); if (n.circuit.saute) x.putBoolean("x", true); l.add(x);
+            if (n.watts > 0) x.putDouble("w", n.watts); if (n.coupe) x.putBoolean("o", true); if (n.isole) x.putBoolean("i", true); if (n.ciel) x.putBoolean("s", true); if (n.signal) x.putBoolean("r", true); if (n.condo) x.putBoolean("u", true); if (n.circuit.saute) x.putBoolean("x", true); l.add(x);
         }
         t.put("noeuds", l); return t;
     }
@@ -295,7 +298,7 @@ public class Courant extends SavedData {
         for (Tag g : t.getList("noeuds", Tag.TAG_COMPOUND)) {
             CompoundTag x = (CompoundTag) g; Genre k; try { k = Genre.valueOf(x.getString("g")); } catch (IllegalArgumentException e) { continue; }
             Noeud n = new Noeud(new Borne(BlockPos.of(x.getLong("p")), x.getInt("n")), k); n.cables.addAll(Borne.lire(x, "c")); n.dedans.addAll(Borne.lire(x, "d")); int[] w = x.getIntArray("k"); if (w.length == 3) { n.produit = w[0]; n.garde = w[1]; n.reprend = w[2]; }
-            n.energie = x.getDouble("e"); n.flux = x.getDouble("f"); n.watts = x.getDouble("w"); n.coupe = x.getBoolean("o"); n.isole = x.getBoolean("i"); n.ciel = x.getBoolean("s"); n.signal = x.getBoolean("r");
+            n.energie = x.getDouble("e"); n.flux = x.getDouble("f"); n.watts = x.getDouble("w"); n.coupe = x.getBoolean("o"); n.isole = x.getBoolean("i"); n.ciel = x.getBoolean("s"); n.signal = x.getBoolean("r"); n.condo = x.getBoolean("u");
             if (k == Genre.PASSAGE) { n.portail.lire(x.getCompound("portail")); if (n.portail.cadre == null) continue; } if (k == Genre.PORTAIL) { n.passage = Borne.lire(x, "q").stream().findFirst().orElse(null); if (x.contains("portail")) Portail.ancien(c, n, x); }
             c.ranger(n); c.seul(n); n.circuit.saute = x.getBoolean("x"); n.circuit.t0 = x.contains("t") ? x.getLong("t") : -1;
         }
