@@ -96,6 +96,25 @@ public final class Reseau {
         @Override public Type<Apparence> type() { return T; }
     }
 
+    /** Un bion vient d'être inventé : lui seul, avec son apparence. Il arrive avant qu'on puisse le poser. */
+    public record PieceNeuve(PieceVue piece, byte[] boites) implements CustomPacketPayload {
+        static final Type<PieceNeuve> T = Reseau.type("piece_neuve");
+        static final StreamCodec<ByteBuf, PieceNeuve> C = StreamCodec.composite(PieceVue.C, PieceNeuve::piece, ByteBufCodecs.byteArray(Univers.APPARENCE_MAX), PieceNeuve::boites, PieceNeuve::new);
+        @Override public Type<PieceNeuve> type() { return T; }
+    }
+    /** L'établi : le plan à montrer (vide : rien de neuf), et s'il a un prototype dessus. ouvre : on vient de cliquer dessus. */
+    public record EtabliVu(BlockPos pos, Pose pose, byte[] plan, String mot, boolean ouvre, boolean essai) implements CustomPacketPayload {
+        static final Type<EtabliVu> T = Reseau.type("etabli");
+        static final StreamCodec<ByteBuf, EtabliVu> C = StreamCodec.composite(BlockPos.STREAM_CODEC, EtabliVu::pos, Pose.C, EtabliVu::pose, ByteBufCodecs.byteArray(Plan.OCTETS_MAX), EtabliVu::plan, COURT, EtabliVu::mot, ByteBufCodecs.BOOL, EtabliVu::ouvre, ByteBufCodecs.BOOL, EtabliVu::essai, EtabliVu::new);
+        @Override public Type<EtabliVu> type() { return T; }
+    }
+    /** quoi : voir Etabli.geste. base : l'empreinte du plan d'où l'on est parti. */
+    public record EtabliGeste(BlockPos pos, Pose pose, int quoi, int n, byte[] plan, String base) implements CustomPacketPayload {
+        static final Type<EtabliGeste> T = Reseau.type("etabli_geste");
+        static final StreamCodec<ByteBuf, EtabliGeste> C = StreamCodec.composite(BlockPos.STREAM_CODEC, EtabliGeste::pos, Pose.C, EtabliGeste::pose, ByteBufCodecs.VAR_INT, EtabliGeste::quoi, ByteBufCodecs.VAR_INT, EtabliGeste::n, ByteBufCodecs.byteArray(Plan.OCTETS_MAX), EtabliGeste::plan, COURT, EtabliGeste::base, EtabliGeste::new);
+        @Override public Type<EtabliGeste> type() { return T; }
+    }
+
     /** Un endroit de la liste de la tablette. `univers` vide = ce serveur ; `univers2` = son nom à lire. */
     public record Lieu(String univers, String dimension, String nom, String univers2, boolean ok) {
         static final StreamCodec<ByteBuf, Lieu> C = StreamCodec.composite(COURT, Lieu::univers, COURT, Lieu::dimension, COURT, Lieu::nom, COURT, Lieu::univers2, ByteBufCodecs.BOOL, Lieu::ok, Lieu::new);
@@ -252,10 +271,11 @@ public final class Reseau {
     }
 
     /** Le langage entre le jeu et le serveur. Il ne change que si un message change en cassant : une petite version du mod reste compatible. */
-    static final String LANGAGE = "13";
+    static final String LANGAGE = "14";
     static void enregistrer(RegisterPayloadHandlersEvent e) {
         var r = e.registrar(LANGAGE);
         r.playToClient(Pieces.T, Pieces.C, (p, c) -> { if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) return; Catalogue.recevoir(p.liste); nexus.client.NexusClient.pieces(p); });
+        r.playToClient(PieceNeuve.T, PieceNeuve.C, (p, c) -> { Catalogue.ajouter(p.piece); nexus.client.NexusClient.piece(p); }); r.playToClient(EtabliVu.T, EtabliVu.C, (p, c) -> nexus.client.EtabliEcran.vu(p)); r.playToServer(EtabliGeste.T, EtabliGeste.C, (p, c) -> Etabli.geste((ServerPlayer) c.player(), p));
         r.playToClient(Preparer.T, Preparer.C, (p, c) -> nexus.client.NexusClient.preparer(p));
         r.playToClient(Apparence.T, Apparence.C, (p, c) -> nexus.client.NexusClient.apparence(p));
         r.playToClient(Lieux.T, Lieux.C, (p, c) -> nexus.client.Voyages.lieux(p));

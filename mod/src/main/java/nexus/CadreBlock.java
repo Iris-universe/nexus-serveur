@@ -62,10 +62,12 @@ public class CadreBlock extends BaseEntityBlock {
         if (l.isClientSide) { if (bouton) nexus.client.Ondes.rouvrir(); if (prend) nexus.client.NexusClient.prendre(); return InteractionResult.SUCCESS; }
         var role = bouton ? Univers.role(v.pose.id()) : null;
         if (role != null && role.bouton()) {
-            ServerPlayer sj = (ServerPlayer) j; if (role.relais()) { Machines.de((ServerLevel) l).revoir(p); Toile.montrerAntenne(sj, p, role.passerelle()); } else if (role.donnee()) Toile.montrerInfo(sj, p, v, true); else Reseau.ouvrirCourant(sj, p); return InteractionResult.CONSUME;
+            ServerPlayer sj = (ServerPlayer) j; if (role.etabli() != null) Etabli.ouvrir(sj, b, v); else if (role.relais()) { Machines.de((ServerLevel) l).revoir(p); Toile.montrerAntenne(sj, p, role.passerelle()); } else if (role.donnee()) Toile.montrerInfo(sj, p, v, true); else Reseau.ouvrirCourant(sj, p); return InteractionResult.CONSUME;
         }
         if (bouton && v.pose.id().equals("nid")) { Nid.dire((ServerPlayer) j, p); return InteractionResult.CONSUME; }
+        if (bouton && Programme.cliquable(v.pose.id())) { Programme.evenement(b, v, Programme.Sorte.BOUTON, 0); Programme.evenement(b, v, Programme.Sorte.BADGE, 0); l.playSound(null, p, SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.BLOCKS, 0.4f, 1.6f); return InteractionResult.CONSUME; }
         if (bouton) { if (v.pose.bion().venue()) { Univers.faire("utiliser", v.pose.id(), (ServerLevel) l, h.getLocation(), j, b, v); return InteractionResult.CONSUME; } if ((v.pose.id().equals("bion_interface") || v.pose.id().equals("dock") || v.pose.id().equals("bion_lumiere"))) b.basculer(v); else b.impulsion(v, 40); l.playSound(null, p, SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.BLOCKS, 0.4f, 1.6f); }
+        else if (prend && Etabli.prototype(v.pose.id())) { b.retirer(v); bruit(l, p); }
         else if (prend) { if (!j.mayBuild() || !l.mayInteract(j, p)) return InteractionResult.FAIL; int r = v.pose.rot(); ItemStack o = b.retirer(v); o.set(Registre.ROT.get(), v.pose.bion().plaque() ? 0 : r); j.setItemInHand(InteractionHand.MAIN_HAND, o); bruit(l, p); }
         else j.displayClientMessage(Component.literal(v.pose.bion().nom()).withColor(v.pose.bion().couleur()).append(Component.literal(" · " + v.pose.bion().etatEnClair()).withStyle(ChatFormatting.GRAY)), true);
         return InteractionResult.CONSUME;

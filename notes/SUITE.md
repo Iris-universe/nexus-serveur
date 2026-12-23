@@ -1,6 +1,6 @@
-0.22.0 · Tes propres bions
-- 🧩 Créer ses propres bions
+0.23.0 · Fabriquer en vrai
+- 🖨️ L'imprimante 3D, le poste à braser et les PCB : tes plans passent par de vraies machines
 **Ensuite, dans l'ordre**
-- 🖨️ L'imprimante 3D, le poste à braser et les PCB
+- 📦 Partir de ton propre fichier STL dans l'établi
 - 📽️ La face projecteur
 - ✨ Un rendu propre à chaque univers (shaders)

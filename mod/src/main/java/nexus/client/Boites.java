@@ -33,6 +33,8 @@ final class Boites {
         vider(); for (String e : new LinkedHashSet<>(EMPREINTES.values())) if (!RECUES.containsKey(e) && DEMANDEES.add(e)) PacketDistributor.sendToServer(new Reseau.Demander(e));
         if (DEMANDEES.isEmpty()) redessiner();
     }
+    /** Une seule de plus : rien n'est redessiné, elle n'est encore posée nulle part. */
+    static void piece(Reseau.PieceNeuve p) { EMPREINTES.put(p.piece().id(), p.piece().empreinte()); if (!RECUES.containsKey(p.piece().empreinte())) cuire(p.piece().empreinte(), p.boites()); }
     static void recue(Reseau.Apparence a) {
         if (!DEMANDEES.remove(a.empreinte())) return;
         cuire(a.empreinte(), a.boites());

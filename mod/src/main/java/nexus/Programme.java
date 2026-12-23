@@ -1,0 +1,109 @@
+package nexus;
+
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.*;
+import net.minecraft.world.level.gameevent.GameEvent;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Le comportement des bions inventés : des blocs reliés, réveillés par un événement (bruit, bouton, radio, fin d'une attente), jamais par une boucle.
+ * Tout est borné : pas par réveil, pas par seconde, attentes, réveils en file. Aucun code ne vient d'un joueur : seulement des numéros de blocs connus d'ici.
+ */
+public final class Programme {
+    /** `besoin` : ce qu'un composant doit savoir faire. Les durées sont en dixièmes de seconde ; 0 = sans fin. */
+    public enum Sorte {
+        SON(true, "Quand il entend", "son", 0, 0, 0), SECOUSSE(true, "Quand ça bouge", "mouvement", 0, 0, 0), BADGE(true, "Quand un badge passe", "badge", 0, 0, 0), BOUTON(true, "Quand on appuie", "bouton", 0, 0, 0),
+        CONTACT(true, "Quand le cubion s'allume", "contact", 0, 0, 0), RECOIT(true, "Quand la radio reçoit", "reception", 1, 99, 1),
+        ATTENDRE(false, "Attendre", "", 1, 36000, 10), COMPTER(false, "Compter jusqu'à", "", 2, 999, 3), SI(false, "Seulement si", "lumiere", 0, 1, 0),
+        LUMIERE(false, "Allumer sa lumière", "lumiere", 0, 6000, 20), ETEINDRE(false, "Éteindre sa lumière", "lumiere", 0, 0, 0), SIGNAL(false, "Allumer le cubion", "contact", 5, 6000, 20), EMETTRE(false, "Envoyer par radio", "emission", 1, 99, 1), NOTE(false, "Jouer une note", "note", 0, 24, 12);
+        public final boolean quand; public final String nom, besoin; public final int min, max, defaut;
+        Sorte(boolean q, String n, String b, int min, int max, int d) { quand = q; nom = n; besoin = b; this.min = min; this.max = max; defaut = d; }
+        String id() { return name().toLowerCase(Locale.ROOT); }
+        static Sorte de(String s) { for (Sorte x : values()) if (x.id().equals(s)) return x; return null; }
+        public boolean duree() { return this == ATTENDRE || this == LUMIERE || this == SIGNAL; }
+        /** Sa valeur, comme on la lit ; vide : il n'en a pas. */
+        public String valeur(int p) { return switch (this) { case ATTENDRE, SIGNAL -> secondes(p); case LUMIERE -> p == 0 ? "sans fin" : secondes(p); case COMPTER -> "" + p; case SI -> p == 1 ? "allumée" : "éteinte"; case RECOIT, EMETTRE -> "canal " + p; case NOTE -> List.of("fa♯", "sol", "sol♯", "la", "la♯", "si", "do", "do♯", "ré", "ré♯", "mi", "fa").get(p % 12) + (p >= 12 ? " aigu" : " grave"); default -> ""; }; }
+        private static String secondes(int p) { return p >= 600 && p % 600 == 0 ? p / 600 + " min" : p % 10 == 0 ? p / 10 + " s" : p / 10 + "," + p % 10 + " s"; }
+        String dire(int p) { String v = valeur(p); return v.isEmpty() ? nom : nom + " " + v; }
+    }
+    static final int PAS_PAR_REVEIL = 64, PAS_PAR_SECONDE = 100, ATTENTES = 16, FILE_MAX = 8192, PAS_PAR_TOUR = 4000, PORTEE_SON = 8;
+
+    // --- les plans qui marchent ici --------------------------------------------------------------------------------------------------------
+    /** Ce qu'on demande sans arrêt à un plan, calculé une fois. `quand` : les départs qu'il a, un bit chacun. */
+    record Bion(Plan plan, int quand, int eclat, boolean micro, boolean gyro, boolean radio) { boolean a(Sorte s) { return (quand & 1 << s.ordinal()) != 0; } }
+    private static final Map<String, Bion> BIONS = new ConcurrentHashMap<>();
+    static void inscrire(String id, Plan p) { int q = 0; for (var b : p.blocs) if (b.sorte().quand) q |= 1 << b.sorte().ordinal(); boolean e = q != 0; BIONS.put(id, new Bion(p, q, p.eclat(), p.sens("son"), p.sens("mouvement"), (q & 1 << Sorte.RECOIT.ordinal()) != 0)); }
+    static void oublier() { BIONS.clear(); }
+    static void oublier(String id) { BIONS.remove(id); }
+    /** null : pas un bion inventé, ou un que cet univers ne fait pas marcher. */
+    static Bion de(String id) { return id.indexOf(':') < 0 ? null : BIONS.get(id); }
+    static boolean cliquable(String id) { Bion b = de(id); return b != null && (b.a(Sorte.BOUTON) || b.a(Sorte.BADGE)); }
+    /** Un tour sans attente bloquerait tout : le numéro d'un de ses blocs, ou -1. */
+    static int boucle(Plan p) {
+        int n = p.blocs.size(); int[] vu = new int[n]; for (int i = 0; i < n; i++) if (vu[i] == 0 && tourne(p, i, vu)) return i; return -1;
+    }
+    private static boolean tourne(Plan p, int i, int[] vu) { if (p.blocs.get(i).sorte() == Sorte.ATTENDRE) return false; vu[i] = 1; for (int k : p.blocs.get(i).vers()) if (vu[k] == 1 || vu[k] == 0 && tourne(p, k, vu)) return true; vu[i] = 2; return false; }
+
+    // --- les réveils ------------------------------------------------------------------------------------------------------------------------
+    /** quand null : une attente est finie. */
+    private record Reveil(long t, long n, ServerLevel l, BlockPos pos, Pose pose, Sorte quand, int p) {}
+    private static final PriorityQueue<Reveil> FILE = new PriorityQueue<>(Comparator.comparingLong(Reveil::t).thenComparingLong(Reveil::n)); private static long numero;
+    static void endormir() { FILE.clear(); }
+    static void vider() { FILE.clear(); BIONS.clear(); }
+    private static void prevoir(ServerLevel l, BlockPos pos, Pose pose, Sorte quand, int p, long t) { if (FILE.size() < FILE_MAX) FILE.add(new Reveil(t, numero++, l, pos, pose, quand, p)); }
+    /** Il se passe quelque chose pour ce bion : il réagira au tour suivant, jamais pendant qu'un signal court. */
+    static void evenement(CadreBE b, Posee x, Sorte quand, int p) {
+        Bion k = de(x.pose.id()); if (k == null || !k.a(quand) || !(b.getLevel() instanceof ServerLevel l)) return; long t = l.getGameTime();
+        // un bruit ou une secousse compte au plus deux fois par seconde
+        if (quand == Sorte.SON || quand == Sorte.SECOUSSE) { if (x.entendu > t) return; x.entendu = t + 10; }
+        // dix émetteurs dans le même tour ne font qu'une réception
+        if (quand == Sorte.RECOIT) { long c = t * 128 + p; if (x.recu == c) return; x.recu = c; } prevoir(l, b.getBlockPos().immutable(), x.pose, quand, p, t);
+    }
+    /** Un bloc revient en mémoire : ses attentes reprennent. */
+    static void charge(CadreBE b) { if (b.getLevel() instanceof ServerLevel l) for (Posee x : b.poses()) if (de(x.pose.id()) != null && x.reglage.contains("m")) { long t = prochaine(x.reglage.getCompound("m")); if (t < Long.MAX_VALUE) prevoir(l, b.getBlockPos().immutable(), x.pose, null, 0, t); } }
+    private static long prochaine(CompoundTag m) { long t = m.contains("l") ? m.getLong("l") : Long.MAX_VALUE; long[] a = m.getLongArray("a"); for (int i = 0; i < a.length; i += 2) t = Math.min(t, a[i]); return t; }
+    static void tour(MinecraftServer s) {
+        if (FILE.isEmpty()) return; long t = s.overworld().getGameTime(), fin = numero; int reste = PAS_PAR_TOUR; List<Reveil> apres = new ArrayList<>();
+        while (reste > 0 && !FILE.isEmpty() && FILE.peek().t <= t) { Reveil r = FILE.poll(); if (r.n >= fin) { apres.add(r); continue; } reste -= 1 + jouer(r, t); }   // né pendant ce tour : au prochain
+        FILE.addAll(apres);
+    }
+    /** @return le nombre de pas faits */
+    private static int jouer(Reveil r, long t) {
+        if (!r.l.isLoaded(r.pos) || !(r.l.getBlockEntity(r.pos) instanceof CadreBE b)) return 0; Posee x = b.trouver(r.pose); Bion k = x == null ? null : de(x.pose.id()); if (k == null) return 0;
+        // trop de pas dans cette seconde : ce qui arrive encore est ignoré tout de suite
+        if (r.quand != null && t / 20 == x.seconde && x.pas > PAS_PAR_SECONDE) return 0;
+        var blocs = k.plan.blocs; CompoundTag m = x.reglage.getCompound("m"); ArrayDeque<Integer> file = new ArrayDeque<>(); boolean avant = x.vue == 2;
+        if (r.quand == null) {
+            // tout ce qui est échu d'un coup ; un vieux rendez-vous déjà servi ne fait rien
+            if (prochaine(m) > t) return 0; long[] a = m.getLongArray("a"); List<Long> garde = new ArrayList<>(); for (int i = 0; i + 1 < a.length; i += 2) if (a[i] <= t) { int n = (int) a[i + 1]; if (n >= 0 && n < blocs.size()) file.addAll(blocs.get(n).vers()); } else { garde.add(a[i]); garde.add(a[i + 1]); }
+            m.putLongArray("a", garde); if (m.contains("l") && m.getLong("l") <= t) { m.remove("l"); x.vue = 1; }
+        } else for (var n : blocs) if (n.sorte() == r.quand && (r.quand != Sorte.RECOIT || n.p() == r.p)) file.addAll(n.vers());
+        int pas = 0; if (t / 20 != x.seconde) { x.seconde = t / 20; x.pas = 0; }
+        while (!file.isEmpty() && pas < PAS_PAR_REVEIL) {
+            if (x.pas >= PAS_PAR_SECONDE) { Vec3 v = x.pose.boite().getCenter().add(Vec3.atLowerCornerOf(r.pos)); if (x.pas == PAS_PAR_SECONDE && x.pas++ > 0) r.l.sendParticles(ParticleTypes.SMOKE, v.x, v.y, v.z, 6, .03, .03, .03, .01); break; }   // il chauffe : la suite de cette seconde est perdue
+            pas++; x.pas++; int n = file.poll(); if (n < 0 || n >= blocs.size()) continue; var c = blocs.get(n); boolean suite = true;
+            switch (c.sorte()) {
+                case ATTENDRE -> { suite = false; long[] a = m.getLongArray("a"); if (a.length < 2 * ATTENTES) { a = Arrays.copyOf(a, a.length + 2); a[a.length - 2] = t + 2L * c.p(); a[a.length - 1] = n; m.putLongArray("a", a); } }
+                case COMPTER -> { int[] q = Arrays.copyOf(m.getIntArray("c"), blocs.size()); suite = ++q[n] >= c.p(); if (suite) q[n] = 0; m.putIntArray("c", q); }
+                case SI -> suite = x.vue == 2 == (c.p() == 1);
+                case LUMIERE -> { x.vue = 2; if (c.p() > 0) m.putLong("l", t + 2L * c.p()); else m.remove("l"); }
+                case ETEINDRE -> { x.vue = 1; m.remove("l"); }
+                case SIGNAL -> { x.emet = true; try { b.impulsion(x, 2 * c.p()); } finally { x.emet = false; } }
+                case EMETTRE -> Radio.canal(r.l, r.pos, x, c.p());
+                case NOTE -> { if (t >= x.note) { x.note = t + 2; Vec3 v = x.pose.boite().getCenter().add(Vec3.atLowerCornerOf(r.pos)); r.l.playSound(null, v.x, v.y, v.z, SoundEvents.NOTE_BLOCK_BIT.value(), SoundSource.BLOCKS, .5f, (float) Math.pow(2, (c.p() - 12) / 12.0)); r.l.gameEvent(null, GameEvent.NOTE_BLOCK_PLAY, v); } }
+                default -> {}
+            }
+            if (suite) file.addAll(c.vers());
+        }
+        // un signal a pu faire tomber ou changer ce bloc
+        if (b.isRemoved() || b.trouver(r.pose) != x) return pas; if (m.getLongArray("a").length == 0) m.remove("a"); if (m.isEmpty()) x.reglage.remove("m"); else x.reglage.put("m", m); b.setChanged();
+        long p = prochaine(m); if (p < Long.MAX_VALUE) prevoir(r.l, r.pos, r.pose, null, 0, p); if (avant != (x.vue == 2)) b.rafraichir(); return pas;
+    }
+    private Programme() {}
+}

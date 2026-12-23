@@ -32,6 +32,9 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
     private List<List<Posee>> groupes;
     private VoxelShape vue, pleine;
     private final Oreille oreille = new Oreille(this);
+    /** Ce que les bions inventés d'ici écoutent : 1 un bruit, 2 une secousse, 4 il y a un micro, 8 un gyroscope, 16 une radio ; -1 : à relire. */
+    private int ecoute = -1;
+    int ecoute() { if (ecoute < 0) { int e = 0; for (Posee p : poses) { var b = Programme.de(p.pose.id()); if (b != null) e |= (b.a(Programme.Sorte.SON) ? 1 : 0) | (b.a(Programme.Sorte.SECOUSSE) ? 2 : 0) | (b.micro() ? 4 : 0) | (b.gyro() ? 8 : 0) | (b.radio() ? 16 : 0); } ecoute = e; } return ecoute; }
 
     public CadreBE(BlockPos p, BlockState s) { super(Registre.CADRE_BE.get(), p, s); }
 
@@ -92,7 +95,7 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
     }
     private List<Posee> dedans(Posee c) { return Montage.portees(poses, c); }
     public static ItemStack objet(String id) {
-        if (id.indexOf(':') >= 0) { ItemStack s = new ItemStack(Registre.PIECE.get()); s.set(Registre.ID_PIECE.get(), id); return s; }
+        if (Etabli.prototype(id)) return ItemStack.EMPTY; if (id.indexOf(':') >= 0) { ItemStack s = new ItemStack(Registre.PIECE.get()); s.set(Registre.ID_PIECE.get(), id); return s; }
         return new ItemStack(BuiltInRegistries.ITEM.get(Registre.id(id))); }
     public List<ItemStack> tout() {
         List<ItemStack> l = new ArrayList<>(); Set<Posee> faits = new HashSet<>();
@@ -101,7 +104,7 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
         return l;
     }
     void change() {
-        vue = pleine = null; groupes = null; setChanged();
+        vue = pleine = null; groupes = null; ecoute = -1; setChanged();
         if (level != null && !level.isClientSide) { Machines.change(this); if (vide()) level.removeBlock(worldPosition, false); else rafraichir(); }
     }
 
@@ -181,7 +184,7 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
         long t = level.getGameTime(), reste = Long.MAX_VALUE; boolean on = false; int lum = 0; List<Posee> allumees = new ArrayList<>();
         for (Posee p : poses) {
             if (p.jusqua > t) reste = Math.min(reste, p.jusqua - t); else p.jusqua = 0;
-            boolean avant = p.on; p.on = p.bascule || p.jusqua > t; if (p.on && !avant && p.pose.bion().venue()) allumees.add(p); on |= p.on; if (p.on) lum = Math.max(lum, p.pose.id().equals("face_rgb") || Univers.eclaire(p.pose.id()) ? 13 : p.pose.id().equals("bion_lumiere") ? 14 : Dessin.lumiere(p));
+            boolean avant = p.on; p.on = p.bascule || p.jusqua > t; if (p.on && !avant && p.pose.bion().venue()) { allumees.add(p); if (!p.emet) Programme.evenement(this, p, Programme.Sorte.CONTACT, 0); } on |= p.on; if (p.vue == 2) { var k = Programme.de(p.pose.id()); if (k != null) lum = Math.max(lum, k.eclat()); } if (p.on) lum = Math.max(lum, p.pose.id().equals("face_rgb") || Univers.eclaire(p.pose.id()) ? 13 : p.pose.id().equals("bion_lumiere") ? 14 : Dessin.lumiere(p));
         }
         setChanged();
         BlockState s = getBlockState(), v = s.setValue(CadreBlock.ACTIF, on).setValue(CadreBlock.LUMIERE, lum);
@@ -192,6 +195,7 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
         if (reste != Long.MAX_VALUE) level.scheduleTick(worldPosition, v.getBlock(), (int) Math.min(reste, 10));
     }
     void rendezVous() {
+        if (vide()) { level.removeBlock(worldPosition, false); return; }   // il ne portait qu'un prototype, oublié au redémarrage
         long t = level.getGameTime(), reste = Long.MAX_VALUE;
         for (Posee p : poses) if (p.jusqua > 0) { if (p.jusqua <= t) { rafraichir(); return; } reste = Math.min(reste, p.jusqua - t); }
         if (reste != Long.MAX_VALUE) level.scheduleTick(worldPosition, getBlockState().getBlock(), (int) Math.min(reste, 10));
@@ -201,13 +205,14 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
     @Override public Oreille getListener() { return oreille; }
     public record Oreille(CadreBE be) implements GameEventListener {
         @Override public PositionSource getListenerSource() { return new BlockPositionSource(be.worldPosition); }
-        @Override public int getListenerRadius() { return be.a("bion_micro") || be.a("nid") ? 8 : be.a("bion_gyro") ? 3 : 0; }
+        @Override public int getListenerRadius() { int e = be.ecoute(); return be.a("bion_micro") || be.a("nid") || (e & 5) != 0 ? 8 : be.a("bion_gyro") || (e & 10) != 0 ? 3 : 0; }
         @Override public boolean handleGameEvent(ServerLevel l, Holder<GameEvent> e, GameEvent.Context c, Vec3 ou) {
             if (e.is(GameEvent.BLOCK_CHANGE) || be.isRemoved()) return false;
             boolean secousse = e.is(GameEvent.HIT_GROUND) || e.is(GameEvent.EXPLODE);
             boolean entend = (secousse || e.is(net.minecraft.tags.GameEventTags.VIBRATIONS)) && !(e.is(GameEvent.STEP) && c.sourceEntity() != null && c.sourceEntity().isSteppingCarefully());
             boolean bouge = secousse && ou.distanceToSqr(Vec3.atCenterOf(be.worldPosition)) <= 9;
-            if (entend && (be.a("bion_micro") || be.a("nid"))) Nid.entendre(be.worldPosition, true); if (bouge && be.a("bion_gyro")) Nid.entendre(be.worldPosition, false);
+            int o = be.ecoute(); if (entend && (be.a("bion_micro") || be.a("nid") || (o & 4) != 0)) Nid.entendre(be.worldPosition, true); if (bouge && (be.a("bion_gyro") || (o & 8) != 0)) Nid.entendre(be.worldPosition, false);
+            if (entend && (o & 1) != 0 || bouge && (o & 2) != 0) for (Posee p : be.poses) { if (entend) Programme.evenement(be, p, Programme.Sorte.SON, 0); if (bouge) Programme.evenement(be, p, Programme.Sorte.SECOUSSE, 0); }
             long t = l.getGameTime();
             be.impulsion(p -> p.jusqua - t <= 20 && (entend && p.pose.id().equals("bion_micro") || bouge && p.pose.id().equals("bion_gyro")), 40);
             return true;
@@ -226,7 +231,7 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
         }
         return f;
     }
-    @Override public void onLoad() { super.onLoad(); if (level instanceof ServerLevel s && Radio.concerne(this)) Radio.entrer(s, worldPosition); if (level != null && !level.isClientSide) Machines.charge(this); }
+    @Override public void onLoad() { super.onLoad(); if (level instanceof ServerLevel s && Radio.concerne(this)) Radio.entrer(s, worldPosition); if (level != null && !level.isClientSide) { Machines.charge(this); Programme.charge(this); if (vide()) level.scheduleTick(worldPosition, getBlockState().getBlock(), 1); } }
     /** Le bion où se branche un câble : le haut de sa forme ; null s'il n'y en a pas. */
     public Vec3 borne() { for (Posee p : poses) if (p.pose.bion() != null && p.pose.bion().secteur()) { AABB b = p.pose.boite(); return new Vec3(worldPosition.getX() + (b.minX + b.maxX) / 2, worldPosition.getY() + b.maxY, worldPosition.getZ() + (b.minZ + b.maxZ) / 2); } return null; }
     @Override public void setRemoved() { if (level instanceof ServerLevel s) Radio.sortir(s, worldPosition); super.setRemoved(); }
@@ -237,12 +242,12 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
     }
     @Override protected void loadAdditional(CompoundTag t, HolderLookup.Provider r) {
         super.loadAdditional(t, r);
-        poses.clear(); vue = pleine = null; groupes = null;
+        poses.clear(); vue = pleine = null; groupes = null; ecoute = -1;
         if (t.getBoolean("coque")) poses.add(new Posee(new Pose("cubion", 28, 0, 28, Rot.de(Direction.NORTH))));
         for (Tag x : t.getList("poses", Tag.TAG_COMPOUND)) { Posee p = Posee.lire((CompoundTag) x); if (p != null && libre(p.pose)) poses.add(p); }
         if (level != null && level.isClientSide) { requestModelDataUpdate(); level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_ALL_IMMEDIATE); }
     }
     @Override public CompoundTag getUpdateTag(HolderLookup.Provider r) { return saveCustomOnly(r); }
     @Override public ClientboundBlockEntityDataPacket getUpdatePacket() { return ClientboundBlockEntityDataPacket.create(this); }
-    @Override public ModelData getModelData() { return ModelData.builder().with(VUS, poses.stream().map(p -> new Vu(p.pose, p.on, p.reglage)).toList()).build(); }
+    @Override public ModelData getModelData() { return ModelData.builder().with(VUS, poses.stream().map(p -> new Vu(p.pose, p.brille(), p.reglage)).toList()).build(); }
 }

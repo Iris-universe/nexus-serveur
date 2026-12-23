@@ -12,12 +12,19 @@ public final class Posee {
     long jusqua;
     public CompoundTag reglage = new CompoundTag();
     int groupe;
+    /** Un bion inventé dit lui-même si sa lumière brille : 0 = pas un bion inventé (elle suit `on`), 1 = éteinte, 2 = allumée. */
+    byte vue;
+    /** Pour son programme (Programme) : il est en train d'émettre ; sourd jusque-là ; pas faits dans cette seconde ; prochaine note permise. */
+    boolean emet; long entendu, recu, seconde, note; int pas;
+    /** Ce qu'on voit briller. */
+    public boolean brille() { return vue == 0 ? on && Programme.de(pose.id()) == null : vue == 2; }
 
     Posee(Pose p) { pose = p; }
     Posee(Pose p, CompoundTag r) { pose = p; reglage = r.copy(); }
     CompoundTag ecrire() {
         CompoundTag t = new CompoundTag();
         t.putString("id", pose.id()); if (pose.montee()) t.putIntArray("mm", new int[]{pose.mm(Direction.Axis.X), pose.mm(Direction.Axis.Y), pose.mm(Direction.Axis.Z), pose.rot()}); else t.putByteArray("c", new byte[]{(byte) pose.x(), (byte) pose.y(), (byte) pose.z(), (byte) pose.rot()});
+        if (vue == 0 && Programme.de(pose.id()) != null) vue = 1; if (vue != 0) t.putByte("v", vue);
         if (on) t.putBoolean("on", true);
         if (bascule) t.putBoolean("b", true);
         if (jusqua > 0) t.putLong("j", jusqua);
@@ -34,7 +41,7 @@ public final class Posee {
         else if (v.length == 4) p = new Pose(id, v[0] + 28, v[1], v[2] + 28, Rot.de(Direction.from3DDataValue(v[3])));
         else return null;
         if (!p.valide()) return null;
-        Posee o = new Posee(p, t.getCompound("r")); o.on = t.getBoolean("on"); o.bascule = t.getBoolean("b"); o.jusqua = t.getLong("j");
+        Posee o = new Posee(p, t.getCompound("r")); o.vue = t.getByte("v"); o.on = t.getBoolean("on"); o.bascule = t.getBoolean("b"); o.jusqua = t.getLong("j");
         return o;
     }
 }

@@ -19,7 +19,7 @@ public class Nexus {
         Registre.brancher(bus);
         bus.addListener(Reseau::enregistrer);
         bus.addListener(Univers::donnees);
-        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> { Magasin.tour(e.getServer()); for (var l : e.getServer().getAllLevels()) { Courant.tour(l); Machines.tour(l); } Toile.tour(e.getServer()); Nid.tour(e.getServer()); Voyage.tour(); Remise.tour(e.getServer()); Deplacement.tour(); });
+        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> { Magasin.tour(e.getServer()); for (var l : e.getServer().getAllLevels()) { Courant.tour(l); Machines.tour(l); } Toile.tour(e.getServer()); Programme.tour(e.getServer()); Etabli.tour(e.getServer()); Nid.tour(e.getServer()); Voyage.tour(); Remise.tour(e.getServer()); Deplacement.tour(); });
         Acces.brancher(NeoForge.EVENT_BUS); Voyage.brancher(NeoForge.EVENT_BUS); Passager.brancher(NeoForge.EVENT_BUS); Envoi.brancher(NeoForge.EVENT_BUS);
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStartedEvent e) -> { Voisins.demarrer(e.getServer()); Voyage.demarrer(e.getServer()); Deplacement.demarrer(e.getServer()); Nid.demarrer(e.getServer()); });
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerAboutToStartEvent e) -> Univers.demarrer(e.getServer()));
@@ -30,7 +30,7 @@ public class Nexus {
         });
         // un bloc de pièces ne se casse jamais d'un coup : le jeu du joueur dit laquelle il retire (Reseau.Retirer)
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.LeftClickBlock e) -> { if (!e.getLevel().isClientSide && e.getLevel().getBlockState(e.getPos()).getBlock() instanceof CadreBlock) e.setCanceled(true); });
-        NeoForge.EVENT_BUS.addListener((ServerStoppedEvent e) -> { Voisins.arreter(); Voyage.arreter(); Remise.vider(); Deplacement.arreter(); Miroir.vider(); Porte.oublier(); Magasin.vider(); Radio.vider(); Toile.vider(); Internet.vider(); Nid.arreter(); });
+        NeoForge.EVENT_BUS.addListener((ServerStoppedEvent e) -> { Voisins.arreter(); Voyage.arreter(); Remise.vider(); Deplacement.arreter(); Miroir.vider(); Porte.oublier(); Magasin.vider(); Radio.vider(); Toile.vider(); Internet.vider(); Programme.vider(); Etabli.vider(); Nid.arreter(); });
         NeoForge.EVENT_BUS.addListener(Nexus::commandes);
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent e) -> { if (!(e.getEntity() instanceof ServerPlayer j)) return; if (j.connection.hasChannel(Reseau.Pieces.T)) net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(j, Univers.pourLeJeu()); j.setTabListFooter(Component.literal("Nexus " + version() + (Univers.nom().isEmpty() ? "" : " · " + Univers.nom())).withColor(0xFF9A3D)); });
     }
@@ -106,9 +106,9 @@ public class Nexus {
                     String non = Portail.ouvrir(c.getSource().getLevel(), net.minecraft.commands.arguments.coordinates.BlockPosArgument.getBlockPos(c, "pupitre"), new Adresse(u.equals("ici") ? "" : u, net.minecraft.commands.arguments.ResourceLocationArgument.getId(c, "dimension").toString(), v.x, v.y, v.z, ""));
                     if (non != null) { c.getSource().sendFailure(Component.literal(non)); return 0; } c.getSource().sendSuccess(() -> Component.literal("Portail ouvert"), false); return 1;
                 })))))))
-            .then(Commands.literal("piece").then(Commands.argument("id", net.minecraft.commands.arguments.ResourceLocationArgument.id()).suggests((c, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(Catalogue.venues().keySet(), b)).executes(c -> {
+            .then(Commands.literal("piece").then(Commands.argument("id", net.minecraft.commands.arguments.ResourceLocationArgument.id()).suggests((c, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(Catalogue.venues().keySet().stream().filter(x -> !Etabli.prototype(x)), b)).executes(c -> {
                 String id = net.minecraft.commands.arguments.ResourceLocationArgument.getId(c, "id").toString();
-                if (Catalogue.bion(id) == null) { c.getSource().sendFailure(Component.literal("Pas de pièce « " + id + " » ici")); return 0; }
+                if (Catalogue.bion(id) == null || Etabli.prototype(id)) { c.getSource().sendFailure(Component.literal("Pas de pièce « " + id + " » ici")); return 0; }
                 Registre.donner(c.getSource().getPlayerOrException(), CadreBE.objet(id)); return 1;
             }))));
         e.getDispatcher().register(Commands.literal("credits")

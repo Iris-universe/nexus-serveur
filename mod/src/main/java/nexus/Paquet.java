@@ -9,14 +9,16 @@ import net.minecraft.world.item.component.CustomData;
 public final class Paquet {
     /** Posée + contenu → objet. Le contenu est noté comme si le cubion n'était pas tourné. */
     static ItemStack fermer(Posee p, List<Posee> dedans) {
-        ItemStack s = CadreBE.objet(p.pose.id()); CompoundTag t = new CompoundTag();
-        if (!p.reglage.isEmpty()) t.put("r", p.reglage.copy());
+        ItemStack s = CadreBE.objet(p.pose.id()); if (s.isEmpty()) return s; CompoundTag t = new CompoundTag();   // un prototype ne se garde pas
+        if (!propre(p).isEmpty()) t.put("r", propre(p));
         ListTag l = new ListTag(); int inv = Rot.inverse(p.pose.rot()); int[] mm = p.pose.bion().boiteMm(), pose = tournee(mm, p.pose.rot());
-        for (Posee o : dedans) l.add(new Posee(Rot.tourner(o.pose.bouger(-p.pose.x(), -p.pose.y(), -p.pose.z()), inv, pose, mm), o.reglage).ecrire());
+        for (Posee o : dedans) if (!Etabli.prototype(o.pose.id())) l.add(new Posee(Rot.tourner(o.pose.bouger(-p.pose.x(), -p.pose.y(), -p.pose.z()), inv, pose, mm), propre(o)).ecrire());
         if (!l.isEmpty()) t.put("dedans", l);
         if (!t.isEmpty()) s.set(Registre.DONNEES.get(), CustomData.of(t));
         return s;
     }
+    /** Repris en main, un bion inventé redémarre : ses compteurs et ses attentes ne suivent pas, et ses pareils s'empilent. */
+    private static CompoundTag propre(Posee p) { CompoundTag t = p.reglage.copy(); t.remove("m"); return t; }
     public static List<Posee> ouvrir(Pose p, CustomData d) {
         CompoundTag t = d.copyTag(); List<Posee> l = new ArrayList<>(List.of(new Posee(p, t.getCompound("r")))); if (p.bion() == null) return l; int[] mm = p.bion().boiteMm(), pose = tournee(mm, p.rot());
         for (Posee o : contenu(d)) l.add(new Posee(Rot.tourner(o.pose, p.rot(), mm, pose).bouger(p.x(), p.y(), p.z()), o.reglage));

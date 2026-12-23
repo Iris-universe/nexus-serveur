@@ -8,7 +8,14 @@ import java.util.*;
 /** Les bions du mod (catalogue.json), et les pièces des univers (Univers), que le serveur envoie à l'entrée. */
 public final class Catalogue {
     /** `puce` : "", "radio" (elle capte les antennes) ou "fil" ; `sens` : "", "son" ou "mouvement". */
-    public record Piece(String id, String nom, int prix, String puce, String sens) {}
+    public record Piece(String id, String nom, int prix, String puce, String sens, /** Largeur, épaisseur, profondeur réelles ; null : ne se pose pas dans un plan. */ int[] mm, int grammes, int mA, int mAh, /** Ce qu'il sait faire dans un plan (Programme.Sorte). */ String fait, /** Il doit toucher l'air libre. */ boolean dehors, int eclat, /** Ses boîtes, en mm : x0 y0 z0 x1 y1 z1, couleur, 1 si elle s'allume. */ List<float[]> vue) {
+        static Piece lire(String id, JsonObject p) {
+            int[] mm = p.has("mm") ? new int[]{p.getAsJsonArray("mm").get(0).getAsInt(), p.getAsJsonArray("mm").get(1).getAsInt(), p.getAsJsonArray("mm").get(2).getAsInt()} : null; List<float[]> v = new ArrayList<>();
+            for (JsonElement e : Univers.liste(p, "vue")) { var a = e.getAsJsonArray(); float[] b = new float[8]; for (int i = 0; i < 6; i++) b[i] = a.get(i).getAsFloat(); b[6] = Integer.parseInt(a.get(6).getAsString().substring(1), 16); b[7] = a.size() > 7 ? a.get(7).getAsFloat() : 0; v.add(b); }
+            return new Piece(id, p.get("nom").getAsString(), p.get("prix").getAsInt(), Univers.texte(p, "puce", ""), Univers.texte(p, "sens", ""), mm, n(p, "g"), n(p, "mA"), n(p, "mAh"), Univers.texte(p, "fait", ""), p.has("dehors"), n(p, "eclat"), List.copyOf(v));
+        }
+        private static int n(JsonObject p, String k) { return p.has(k) ? p.get(k).getAsInt() : 0; }
+    }
     /** Ce qui peut montrer Tic : anneau ou hologramme (une matrice se reconnaît à ses LED). */ static final Map<String, String> MONTRE = new HashMap<>();
     public record Bion(String id, String nom, String etat, int mm, int ep, String effet, Map<String, Integer> recette, List<Integer> taille, boolean bouton, Montage montage, int leds, boolean outil, /** Un câble s'y branche. */ boolean secteur) {
         Bion(String id, String nom, String etat, int mm, int ep, String effet, Map<String, Integer> recette, int leds) { this(id, nom, etat, mm, ep, effet, recette, List.of(), id.equals("bion_interface") || id.equals("bion_nfc") || id.equals("dock") || id.equals("bion_lumiere") || id.equals("nid"), Montage.du(id), leds, false, false); }
@@ -36,14 +43,16 @@ public final class Catalogue {
     static volatile Map<String, Bion> venues = Map.of();
     public static Map<String, Bion> venues() { return venues; }
     /** Reçu du serveur. En solo, le jeu et le serveur partagent déjà la même liste. */
-    static void recevoir(List<Reseau.PieceVue> l) { Map<String, Bion> m = new LinkedHashMap<>(); for (var p : l) m.put(p.id(), new Bion(p.id(), p.nom(), p.etat(), Collections.max(p.taille()), 0, p.effet(), Map.of(), p.taille(), p.bouton(), p.montage(), 0, p.outil(), p.secteur())); venues = Collections.unmodifiableMap(m); }
+    static void recevoir(List<Reseau.PieceVue> l) { Map<String, Bion> m = new LinkedHashMap<>(); for (var p : l) m.put(p.id(), de(p)); venues = Collections.unmodifiableMap(m); }
+    /** Une pièce de plus, sans rien changer aux autres : un bion qui vient d'être inventé. */
+    private static Bion de(Reseau.PieceVue p) { return new Bion(p.id(), p.nom(), p.etat(), Collections.max(p.taille()), 0, p.effet(), Map.of(), p.taille(), p.bouton(), p.montage(), 0, p.outil(), p.secteur()); }
+    static void ajouter(Reseau.PieceVue p) { Map<String, Bion> m = new LinkedHashMap<>(venues); m.put(p.id(), de(p)); venues = Collections.unmodifiableMap(m); }
     public static Bion bion(String id) { Bion b = BIONS.get(id); return b != null ? b : venues.get(id); }
     static {
         try (var r = new InputStreamReader(Objects.requireNonNull(Catalogue.class.getResourceAsStream("/catalogue.json")), StandardCharsets.UTF_8)) {
             JsonObject o = JsonParser.parseReader(r).getAsJsonObject();
             for (var e : o.getAsJsonObject("composants").entrySet()) {
-                JsonObject p = e.getValue().getAsJsonObject();
-                PIECES.put(e.getKey(), new Piece(e.getKey(), p.get("nom").getAsString(), p.get("prix").getAsInt(), p.has("puce") ? p.get("puce").getAsString() : "", p.has("sens") ? p.get("sens").getAsString() : ""));
+                PIECES.put(e.getKey(), Piece.lire(e.getKey(), e.getValue().getAsJsonObject()));
             }
             for (var e : o.getAsJsonObject("bions").entrySet()) {
                 JsonObject b = e.getValue().getAsJsonObject();

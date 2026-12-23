@@ -204,6 +204,33 @@ La vraie page de xerboxion.org, dans un navigateur du jeu ([MCEF](https://github
 - Que des pages `https`. Un lien qui veut ouvrir une fenêtre s'ouvre dans le téléphone.
 - Essais : `-Dnexus.telephone=https://…` change la page d'accueil.
 
+## Les plans : inventer un bion en jeu (`Plan`, `Programme`, `Plans`, `Etabli`, `client/EtabliEcran`)
+Capacité `plan@1`. L'établi est une pièce d'univers (`"machine": {"etabli": {}}`, `outils/piece-etabli.py`), pas un bloc.
+
+**Un plan est une donnée**, la même en jeu, sur le disque, dans un sac ou dans une PR :
+```json
+{"plan": {"plan": 1, "nom": "Sonnette", "mm": 48, "couleurs": ["#e07a2c"], "forme": ["256 caractères par étage, 16 étages"],
+  "composants": [{"id": "xiao_s3", "ou": [3, 3, 3], "rot": 8}], "comportement": [{"fait": "bouton", "p": 0, "ou": [10, 10], "vers": [1]}],
+  "auteurs": ["…"], "version": 1}}
+```
+- Boîte, masse, prix, recette, lumière, puce : **tout est recalculé** par le serveur à partir du plan (`Plan.piece`). Ce qu'un client ou un autre univers affirme à côté est ignoré.
+- Son nom est l'empreinte de son contenu (`univers:plan-…`) : modifier un plan fait une autre pièce, celles déjà fabriquées ne changent jamais. Auteurs et version sont écrits par le serveur.
+- Taille : 16, 32, 48, 64, 96 ou 128 mm, forme de 16 cases de côté. 220 morceaux au plus, 12 Ko compressé, 64 Ko ouvert.
+- `Plan.soucis` : un composant qui dépasse, en touche un autre ou mord la paroi, une forme trop détaillée, une boucle sans « Attendre », un bloc sans son composant. Rouge = refusé, aussi par le serveur.
+
+**Le comportement** ne contient aucun code : des blocs connus du mod, reliés. Il se réveille sur un événement (son, secousse, badge, bouton, cubion allumé, radio), jamais à chaque tour.
+Bornes : 64 pas par réveil, 100 par seconde et par bion, 16 attentes, 4 000 pas par tour pour tout le serveur. Au-delà, il est ignoré, avec un peu de fumée.
+
+**Essayer** pose un prototype sur l'établi : en mémoire seulement, 10 minutes au plus, impossible à mettre dans un sac. **Fabriquer** prend les composants et 1 coque par tranche de 50 g.
+Chaque plan fabriqué est un fichier dans `data/nexus_plans/` du monde. Pour l'offrir à l'univers : une PR avec `pieces/x.json` = l'export `.json`.
+
+Règle dans `univers.json` : `"plans": {"fabriquer": "tous|admins|personne", "venus": true, "max": 2000, "par-joueur": 200}`. `venus` faux : un bion d'ailleurs reste un décor.
+
+Pour la suite (imprimante, brasage, PCB) : `Plan.plastique()` et `Plan.stl()` disent quoi imprimer, `Plan.besoin()` quoi braser, `Plans.inscrire(plan, false)` donne la pièce finie.
+
+Ce que le jeu simplifie, et que l'export dit : ni fils, ni vis, ni jeu entre les pièces, courant non compté.
+Pas encore vérifié : un bout de coque qui ne tient à rien.
+
 ## Au final, tout est un bion
 
 Le but : des composants (imprimés, gravés, brasés) font un bion, des bions font un cubion, et une machine **est** un cubion. Le jeu sert à concevoir de vraies machines, puis à en sortir les plans.

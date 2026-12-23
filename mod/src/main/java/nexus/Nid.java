@@ -34,7 +34,7 @@ public final class Nid {
     private static Puce lire(String id) {
         if (id.equals("cubion_tuyau")) return RIEN; var b = Catalogue.BIONS.get(id); boolean p = false, r = false, s = false, m = false; int v = 0;
         if (b != null) { for (String k : b.recette().keySet()) { var c = Catalogue.PIECES.get(k); p |= !c.puce().isEmpty(); r |= c.puce().equals("radio"); s |= c.sens().equals("son"); m |= c.sens().equals("mouvement"); } v = b.leds() > 0 ? MATRICE : MONTRES.indexOf(Catalogue.MONTRE.getOrDefault(id, "")); }
-        else { var d = Univers.connue(id); if (d == null) return RIEN; JsonObject o = d.brut(); if (o.has("puce")) { p = true; r = o.get("puce").getAsString().equals("radio"); if (o.get("puce").getAsString().equals("non")) p = false; } }
+        else { var d = Univers.connue(id); if (d == null) return RIEN; JsonObject o = d.brut(); if (o.has("puce")) { p = true; r = o.get("puce").getAsString().equals("radio"); if (o.get("puce").getAsString().equals("non")) p = false; } var k = Programme.de(id); if (k != null) { s = k.micro(); m = k.gyro(); } }
         return p || s || m || v > 0 ? new Puce(p, r, v, s, m) : RIEN;
     }
     /** Une pièce d'univers qui ne dit rien : sa recette le dit. C'est écrit dans sa description, donc ça voyage avec elle. */

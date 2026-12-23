@@ -72,6 +72,7 @@ public class NexusClient {
     }
     public static void dessiner(BlockPos ou, Posee p) { Minecraft.getInstance().setScreen(new Matrice.Ecran(ou, p)); }
     public static void pieces(Reseau.Pieces p) { Boites.pieces(p); }
+    public static void piece(Reseau.PieceNeuve p) { Boites.piece(p); }
     public static void preparer(Reseau.Preparer a) { Boites.preparer(a); }
     public static void apparence(Reseau.Apparence a) { Boites.recue(a); }
     static TextureAtlasSprite image(String n) { return Minecraft.getInstance().getModelManager().getAtlas(InventoryMenu.BLOCK_ATLAS).getSprite(Registre.id("block/" + n)); }

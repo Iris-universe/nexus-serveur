@@ -35,6 +35,7 @@ Java 1.21.1, NeoForge. Tout le code d'ici est libre (MIT).
 | **Tic** | tout appareil à puce est un nid où il peut venir, par une grande antenne puis les antennes, les câbles et les portes de confiance ; en volume sur une face hologramme |
 | **Téléphone** | clic droit : web, infos, textos, objets. Barres orange : réseau du jeu ; vertes : vrai internet. Ton compte reste sur ta machine |
 | **Bion info** | une vraie donnée (météo, heure…) et un seuil : quand c'est vrai, il allume son cubion |
+| **Établi à bions** | un tapis de coupe : dessine un bion, mets-y des composants à leur vraie taille, relie ce qu'il fait, essaie-le sur place, fabrique-le. Le plan se garde sur papier et s'exporte (STL, liste) |
 | **Couleur** | vert : marche en vrai · orange : à l'essai · violet : seulement une idée |
 
 Peu d'autres mods, exprès : Immersive Portals (on voit à travers les portes), JEI (chercher une recette), MCEF (la page du téléphone), et de quoi rester fluide (Sodium, Iris, Lithium…).
@@ -46,6 +47,8 @@ python3 outils/univers.py nouveau ~/mon-univers mon-univers "Mon univers"
 outils/piece.py plan.stl ~/mon-univers support "Mon support"     # un vrai plan devient une pièce à sa vraie taille
 python3 outils/univers.py poser ~/mon-univers DOSSIER_DU_SERVEUR  # puis en jeu : /nexus recharger, /nexus piece mon-univers:support
 ```
+
+Sans STL ni JSON : l'établi en jeu, puis « Exporter ». Mettre un établi dans ton univers : `outils/piece-etabli.py ~/mon-univers`.
 
 ## Ajouter un bion dans le mod
 Une entrée dans `mod/src/main/resources/catalogue.json` (nom, taille en mm, recette, état), puis `python3 outils/ressources.py`

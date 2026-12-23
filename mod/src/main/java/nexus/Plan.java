@@ -1,0 +1,218 @@
+package nexus;
+
+import com.google.gson.*;
+import java.io.*;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import java.util.zip.*;
+import net.minecraft.core.Direction;
+
+/**
+ * Un bion inventé, en données : sa forme (16 x 16 x 16 cases), ses composants à leur vraie taille, son comportement, ses auteurs, sa version.
+ * Le même calcul chez le joueur (pour montrer) et sur le serveur (pour décider). Format : docs/ARCHITECTURE.md, « Les plans ».
+ * Mutable pour l'écran de l'établi ; partout ailleurs on ne le touche plus une fois lu.
+ */
+public final class Plan {
+    public static final int N = 16, CASES = N * N * N, COMPOSANTS_MAX = 24, BLOCS_MAX = 32, LIENS_MAX = 8, OCTETS_MAX = 12288, MORCEAUX_MAX = 220;
+    public static final List<Integer> TAILLES = List.of(16, 32, 48, 64, 96, 128);
+    private static final int[] PALETTE = {0x1E212C, 0x3A3F52, 0x8F98B4, 0xE8ECF8, 0xE07A2C, 0xE25C3E, 0xF0C850, 0x46BE78, 0x1C5C46, 0x40D0E2, 0x3C6AE0, 0x9A8CFF, 0xE664F0, 0xF4A6C0, 0x8A5A3A, 0xD6C09A};
+
+    /** Un composant : son premier coin en mm dans le cube, et son orientation (Rot). Au repos il est à plat, son dessus vers le haut. */
+    public record Compo(String id, int x, int y, int z, int rot) {
+        public Catalogue.Piece piece() { return Catalogue.PIECES.get(id); }
+        public int dim(int a) { return Rot.dim(rot, piece().mm(), Direction.Axis.values()[a]); }
+        public int min(int a) { return a == 0 ? x : a == 1 ? y : z; }
+        public int max(int a) { return min(a) + dim(a); }
+        public Direction dessus() { return Rot.tourner(rot, Direction.UP); }
+        public Compo en(int[] c) { return new Compo(id, c[0], c[1], c[2], rot); }
+        boolean croise(Compo o) { for (int a = 0; a < 3; a++) if (min(a) >= o.max(a) || o.min(a) >= max(a)) return false; return true; }
+        /** Ses boîtes à sa place : x0 y0 z0 x1 y1 z1, couleur, s'allume. */
+        public List<float[]> boites() {
+            List<float[]> l = new ArrayList<>(); int[] m = piece().mm(); List<float[]> v = piece().vue().isEmpty() ? List.of(new float[]{0, 0, 0, m[0], m[1], m[2], 0x8F98B4, 0}) : piece().vue();
+            for (float[] b : v) { double[] p = Rot.tourner(rot, b[0] - m[0] / 2.0, b[1] - m[1] / 2.0, b[2] - m[2] / 2.0), q = Rot.tourner(rot, b[3] - m[0] / 2.0, b[4] - m[1] / 2.0, b[5] - m[2] / 2.0); float[] o = new float[8]; o[6] = b[6]; o[7] = b[7];
+                for (int a = 0; a < 3; a++) { double c = min(a) + dim(a) / 2.0; o[a] = (float) (c + Math.min(p[a], q[a])); o[a + 3] = (float) (c + Math.max(p[a], q[a])); } l.add(o); }
+            return l;
+        }
+    }
+    /** Un bloc de comportement, sa valeur, sa place sur la feuille, et les blocs qui viennent après. */
+    public record Bloc(Programme.Sorte sorte, int p, int x, int y, List<Integer> vers) { public String texte() { return sorte.dire(p); } }
+    /** Ce qui ne va pas : `bloque` = on ne peut pas le fabriquer. */
+    public record Souci(boolean bloque, String texte, int composant, int bloc) {}
+
+    public String nom = "Mon bion"; public int mm = 48; public byte[] forme = new byte[CASES]; public int[] couleurs = PALETTE.clone();
+    public final List<Compo> composants = new ArrayList<>(); public final List<Bloc> blocs = new ArrayList<>(); public final List<String> auteurs = new ArrayList<>(); public int version = 1;
+    /** Comment il se monte sur les autres : donné par l'univers de l'établi, jamais par le joueur. */ JsonObject montage;
+
+    public static int i(int x, int y, int z) { return y << 8 | z << 4 | x; }
+    static boolean dans(int x, int y, int z) { return (x | y | z) >= 0 && x < N && y < N && z < N; }
+    public int v() { return mm / N; }
+    /** Une boîte vide, une case d'épaisseur : le départ. */
+    public static Plan neuf(int mm) { Plan p = new Plan(); p.mm = mm; p.remplir(0, 3); return p; }
+    /** quoi : 0 boîte creuse, 1 boîte pleine, 2 boule creuse, 3 cylindre creux. */
+    public void remplir(int quoi, int couleur) {
+        for (int y = 0; y < N; y++) for (int z = 0; z < N; z++) for (int x = 0; x < N; x++) {
+            double r = Math.hypot(x - 7.5, z - 7.5), s = Math.hypot(r, y - 7.5); boolean bord = x == 0 || y == 0 || z == 0 || x == N - 1 || y == N - 1 || z == N - 1;
+            boolean la = switch (quoi) { case 0 -> bord; case 1 -> true; case 2 -> s <= 8 && s > 6.7; default -> r <= 8 && (r > 6.7 || y == 0 || y == N - 1); }; forme[i(x, y, z)] = (byte) (la ? couleur : 0);
+        }
+    }
+
+    // --- lire et écrire --------------------------------------------------------------------------------------------------------------
+    private static void exiger(boolean b, String m) { if (!b) throw new IllegalStateException("plan : " + m); }
+    /** Rien n'est cru : ce qui sort d'ici a été relu valeur par valeur, le reste est oublié. */
+    public static Plan lire(JsonObject o) {
+        try {
+            Plan p = new Plan(); exiger(o.get("plan").getAsInt() == 1, "ce mod lit les plans version 1"); p.mm = o.get("mm").getAsInt(); exiger(TAILLES.contains(p.mm), "taille " + TAILLES); p.nom = propre(Univers.texte(o, "nom", ""), 32); if (p.nom.isEmpty()) p.nom = "Mon bion";
+            JsonArray c = o.getAsJsonArray("couleurs"), f = o.getAsJsonArray("forme"); exiger(c.size() >= 1 && c.size() <= 16, "1 à 16 couleurs"); p.couleurs = new int[c.size()]; for (int i = 0; i < c.size(); i++) { exiger(c.get(i).getAsString().matches("#[0-9a-fA-F]{6}"), "couleur"); p.couleurs[i] = Integer.parseInt(c.get(i).getAsString().substring(1), 16); }
+            exiger(f.size() == N, "forme : 16 étages"); for (int y = 0; y < N; y++) { String s = f.get(y).getAsString(); exiger(s.length() == N * N, "forme : 256 cases par étage"); for (int k = 0; k < N * N; k++) { int v = s.charAt(k) == '.' ? 0 : s.charAt(k) - 'a' + 1; exiger(v >= 0 && v <= p.couleurs.length, "forme : case inconnue"); p.forme[y << 8 | k] = (byte) v; } }
+            exiger(Univers.liste(o, "composants").size() <= COMPOSANTS_MAX, COMPOSANTS_MAX + " composants au plus");
+            for (JsonElement e : Univers.liste(o, "composants")) { JsonObject x = e.getAsJsonObject(); JsonArray a = x.getAsJsonArray("ou"); String id = x.get("id").getAsString(); var q = Catalogue.PIECES.get(id); exiger(q != null && q.mm() != null, "composant inconnu"); int[] m = new int[3]; for (int i = 0; i < 3; i++) { m[i] = a.get(i).getAsInt(); exiger(m[i] >= -128 && m[i] <= 256, "composant trop loin"); } int r = x.get("rot").getAsInt(); exiger(Rot.bon(r), "orientation"); p.composants.add(new Compo(id, m[0], m[1], m[2], r)); }
+            JsonArray b = Univers.liste(o, "comportement"); exiger(b.size() <= BLOCS_MAX, BLOCS_MAX + " blocs au plus");
+            for (JsonElement e : b) { JsonObject x = e.getAsJsonObject(); var s = Programme.Sorte.de(x.get("fait").getAsString()); exiger(s != null, "bloc inconnu"); int v = x.has("p") ? x.get("p").getAsInt() : s.defaut; exiger(v >= s.min && v <= s.max, s.nom + " : de " + s.min + " à " + s.max);
+                TreeSet<Integer> l = new TreeSet<>(); for (JsonElement g : Univers.liste(x, "vers")) { int k = g.getAsInt(); exiger(k >= 0 && k < b.size(), "lien vers rien"); l.add(k); } exiger(l.size() <= LIENS_MAX, LIENS_MAX + " liens au plus par bloc"); JsonArray a = Univers.liste(x, "ou"); p.blocs.add(new Bloc(s, v, a.size() == 2 ? Math.clamp(a.get(0).getAsInt(), 0, 2000) : 0, a.size() == 2 ? Math.clamp(a.get(1).getAsInt(), 0, 2000) : 0, List.copyOf(l))); }
+            for (Bloc x : p.blocs) for (int k : x.vers) exiger(!p.blocs.get(k).sorte.quand, "un départ n'a pas d'entrée");
+            for (JsonElement e : Univers.liste(o, "auteurs")) { String a = propre(e.getAsString(), 32); if (!a.isEmpty() && p.auteurs.size() < 8) p.auteurs.add(a); } p.version = o.has("version") ? Math.clamp(o.get("version").getAsInt(), 1, 9999) : 1;
+            if (o.has("montage")) { JsonObject m = o.getAsJsonObject("montage"), n = new JsonObject(); for (String k : List.of("accroches", "prises")) if (m.has(k)) n.add(k, m.get(k)); Montage.lire(n, List.of(p.mm, p.mm, p.mm)); p.montage = n; }
+            return p;
+        } catch (NullPointerException | NumberFormatException | UnsupportedOperationException | ClassCastException | IndexOutOfBoundsException e) { throw new IllegalStateException("plan illisible", e); }
+    }
+    static String propre(String s, int n) { s = s.replaceAll("[\\p{C}§]", "").strip().replaceAll("\\s+", " "); return s.length() > n ? s.substring(0, n).strip() : s; }
+    public JsonObject json() { JsonObject o = contenu(); o.addProperty("nom", propre(nom, 32)); JsonArray a = new JsonArray(); auteurs.forEach(a::add); o.add("auteurs", a); o.addProperty("version", version); if (montage != null) o.add("montage", montage); return o; }
+    /** Ce qui fait que c'est ce bion-là : sans son nom, ses auteurs ni sa version. */
+    private JsonObject contenu() {
+        JsonObject o = new JsonObject(); o.addProperty("plan", 1); o.addProperty("mm", mm); JsonArray c = new JsonArray(), f = new JsonArray(), l = new JsonArray(), b = new JsonArray(); for (int x : couleurs) c.add(String.format("#%06x", x)); o.add("couleurs", c);
+        for (int y = 0; y < N; y++) { StringBuilder s = new StringBuilder(); for (int k = 0; k < N * N; k++) { int v = forme[y << 8 | k]; s.append(v == 0 ? '.' : (char) ('a' + v - 1)); } f.add(s.toString()); } o.add("forme", f);
+        for (Compo x : composants) { JsonObject e = new JsonObject(); e.addProperty("id", x.id); JsonArray a = new JsonArray(); a.add(x.x); a.add(x.y); a.add(x.z); e.add("ou", a); e.addProperty("rot", x.rot); l.add(e); } o.add("composants", l);
+        for (Bloc x : blocs) { JsonObject e = new JsonObject(); e.addProperty("fait", x.sorte.id()); e.addProperty("p", x.p); JsonArray a = new JsonArray(), v = new JsonArray(); a.add(x.x); a.add(x.y); e.add("ou", a); x.vers.forEach(v::add); e.add("vers", v); b.add(e); } o.add("comportement", b); return o;
+    }
+    public String empreinteContenu() { return Univers.empreinte(contenu().toString().getBytes(StandardCharsets.UTF_8)); }
+    String empreinte() { return Univers.empreinte(json().toString().getBytes(StandardCharsets.UTF_8)).substring(0, 16); }
+    public byte[] emballer() {
+        var s = new ByteArrayOutputStream(); var d = new Deflater(9); try (var z = new DeflaterOutputStream(s, d)) { z.write(json().toString().getBytes(StandardCharsets.UTF_8)); } catch (IOException e) { throw new UncheckedIOException(e); } finally { d.end(); } return s.toByteArray();
+    }
+    private static final Map<ByteBuffer, Plan> LUS = Collections.synchronizedMap(new LinkedHashMap<>(16, .75f, true) { @Override protected boolean removeEldestEntry(Map.Entry<ByteBuffer, Plan> e) { return size() > 64; } });
+    /** null : illisible ou trop gros. Le même objet pour les mêmes octets : ne pas le modifier (voir copie). */
+    public static Plan deballer(byte[] b) {
+        if (b.length == 0 || b.length > OCTETS_MAX) return null; var c = ByteBuffer.wrap(b); Plan p = LUS.get(c); if (p != null) return p;
+        try (var z = new InflaterInputStream(new ByteArrayInputStream(b))) { byte[] j = z.readNBytes(65537); if (j.length > 65536) return null; p = lire(JsonParser.parseString(new String(j, StandardCharsets.UTF_8)).getAsJsonObject()); LUS.put(ByteBuffer.wrap(b.clone()), p); return p; } catch (IOException | RuntimeException | StackOverflowError e) { return null; }
+    }
+    public Plan copie() { return lire(JsonParser.parseString(json().toString()).getAsJsonObject()); }
+
+    // --- est-ce que ça tient ? ---------------------------------------------------------------------------------------------------------
+    /** Les cases que touche ce composant : premier et dernier numéro sur chaque axe. */
+    private int[] cases(Compo c) { int v = v(); return new int[]{Math.floorDiv(c.x, v), Math.floorDiv(c.y, v), Math.floorDiv(c.z, v), Math.ceilDiv(c.max(0), v) - 1, Math.ceilDiv(c.max(1), v) - 1, Math.ceilDiv(c.max(2), v) - 1}; }
+    public boolean sort(Compo c) { for (int a = 0; a < 3; a++) if (c.min(a) < 0 || c.max(a) > mm) return true; return false; }
+    /** Il touche de la coque. */
+    public boolean mord(Compo c) { int[] k = cases(c); for (int y = Math.max(0, k[1]); y <= Math.min(N - 1, k[4]); y++) for (int z = Math.max(0, k[2]); z <= Math.min(N - 1, k[5]); z++) for (int x = Math.max(0, k[0]); x <= Math.min(N - 1, k[3]); x++) if (forme[i(x, y, z)] != 0) return true; return false; }
+    private boolean cogne(Compo c, int sauf) { for (int i = 0; i < composants.size(); i++) if (i != sauf && composants.get(i).croise(c)) return true; return false; }
+    public boolean tient(Compo c, int sauf) { return !sort(c) && !cogne(c, sauf) && !mord(c); }
+    private void creuser(Compo c) { int[] k = cases(c); for (int y = Math.max(0, k[1]); y <= Math.min(N - 1, k[4]); y++) for (int z = Math.max(0, k[2]); z <= Math.min(N - 1, k[5]); z++) for (int x = Math.max(0, k[0]); x <= Math.min(N - 1, k[3]); x++) forme[i(x, y, z)] = 0; }
+    /** Une place où il tient, à plat au fond d'abord. Ce qui doit toucher l'air est mis à fleur de la coque. null : nulle part. */
+    public Compo ranger(String id) {
+        var q = Catalogue.PIECES.get(id); if (q == null || q.mm() == null || composants.size() >= COMPOSANTS_MAX) return null;
+        if (q.dehors()) { for (Direction d : id.equals("bouton") ? new Direction[]{Direction.UP, Direction.NORTH, Direction.EAST, Direction.WEST, Direction.SOUTH, Direction.DOWN} : id.equals("pogo") ? new Direction[]{Direction.DOWN, Direction.SOUTH, Direction.EAST, Direction.WEST, Direction.NORTH, Direction.UP} : new Direction[]{Direction.NORTH, Direction.UP, Direction.EAST, Direction.WEST, Direction.SOUTH, Direction.DOWN}) { Compo c = fleur(id, d); if (c != null) return c; } return null; }
+        Set<List<Integer>> vus = new HashSet<>(); int pas = Math.max(1, v());
+        for (int t = 0; t < 24; t++) { int r = (Rot.de(Direction.NORTH) + t) % 24; Compo m = new Compo(id, 0, 0, 0, r); if (!vus.add(List.of(m.dim(0), m.dim(1), m.dim(2)))) continue;
+            for (int y = 0; y + m.dim(1) <= mm; y += pas) for (int z = 0; z + m.dim(2) <= mm; z += pas) for (int x = 0; x + m.dim(0) <= mm; x += pas) { Compo c = new Compo(id, x, y, z, r); if (tient(c, -1)) return c; } }
+        return null;
+    }
+    private static int vers(Direction d) { for (int t = 0; t < 24; t++) { int r = (Rot.de(Direction.NORTH) + t) % 24; if (Rot.tourner(r, Direction.UP) == d) return r; } throw new IllegalStateException(); }
+    private Compo fleur(String id, Direction d) {
+        int r = vers(d); Compo m = new Compo(id, 0, 0, 0, r); int a = d.getAxis().ordinal(), u = (a + 1) % 3, w = (a + 2) % 3, pas = Math.max(1, v()); Compo mieux = null; double dm = 1e9;
+        for (int i = pas; i + m.dim(u) <= mm - pas; i++) for (int j = pas; j + m.dim(w) <= mm - pas; j++) { int[] c = new int[3]; c[a] = d.getAxisDirection() == Direction.AxisDirection.POSITIVE ? mm - m.dim(a) : 0; c[u] = i; c[w] = j; Compo k = m.en(c); if (sort(k) || cogne(k, -1)) continue; double e = Math.hypot(i + m.dim(u) / 2.0 - mm / 2.0, j + m.dim(w) / 2.0 - mm / 2.0); if (e < dm) { dm = e; mieux = k; } }
+        return mieux;
+    }
+    /** L'ajoute à sa place, et ouvre la coque devant lui s'il doit toucher l'air. */
+    public boolean ajouter(String id) { Compo c = ranger(id); if (c == null) return false; composants.add(c); if (c.piece().dehors()) creuser(c); return true; }
+    /** Le pousse du côté de son dessus jusqu'à fleur, et ouvre la coque devant. */
+    public void affleurer(int n) { Compo c = composants.get(n); Direction d = c.dessus(); int a = d.getAxis().ordinal(); int[] m = {c.x, c.y, c.z}; m[a] = d.getAxisDirection() == Direction.AxisDirection.POSITIVE ? mm - c.dim(a) : 0; c = c.en(m); composants.set(n, c); creuser(c); }
+
+    /** Les cases vides que l'air du dehors atteint (grille de 18 : une case de marge tout autour). */
+    private boolean[] air() {
+        int M = N + 2; boolean[] v = new boolean[M * M * M], plein = new boolean[M * M * M]; double c = v();
+        for (int y = 0; y < N; y++) for (int z = 0; z < N; z++) for (int x = 0; x < N; x++) { boolean p = forme[i(x, y, z)] != 0; if (!p) for (Compo k : composants) if ((x + .5) * c > k.x && (x + .5) * c < k.max(0) && (y + .5) * c > k.y && (y + .5) * c < k.max(1) && (z + .5) * c > k.z && (z + .5) * c < k.max(2)) { p = true; break; } plein[((y + 1) * M + z + 1) * M + x + 1] = p; }
+        int[] file = new int[v.length]; int a = 0, b = 0; file[b++] = 0; v[0] = true;
+        while (a < b) { int k = file[a++], x = k % M, z = k / M % M, y = k / M / M; for (Direction d : Direction.values()) { int X = x + d.getStepX(), Y = y + d.getStepY(), Z = z + d.getStepZ(); if ((X | Y | Z) < 0 || X >= M || Y >= M || Z >= M) continue; int q = (Y * M + Z) * M + X; if (!v[q] && !plein[q]) { v[q] = true; file[b++] = q; } } }
+        return v;
+    }
+    /** L'air le touche : on le voit, on peut appuyer dessus. */
+    private boolean libre(Compo c, boolean[] air) {
+        int M = N + 2; int[] k = cases(c); for (int y = Math.max(0, k[1]); y <= Math.min(N - 1, k[4]); y++) for (int z = Math.max(0, k[2]); z <= Math.min(N - 1, k[5]); z++) for (int x = Math.max(0, k[0]); x <= Math.min(N - 1, k[3]); x++) { int q = ((y + 1) * M + z + 1) * M + x + 1; if (air[q] || air[q + 1] || air[q - 1] || air[q + M] || air[q - M] || air[q + M * M] || air[q - M * M]) return true; } return false;
+    }
+    private boolean fait(String quoi) { for (Compo c : composants) if (c.piece().fait().equals(quoi)) return true; return false; }
+    public boolean puce() { for (Compo c : composants) if (!c.piece().puce().isEmpty()) return true; return false; }
+    boolean radio() { for (Compo c : composants) if (c.piece().puce().equals("radio")) return true; return false; }
+    boolean sens(String s) { for (Compo c : composants) if (c.piece().sens().equals(s)) return true; return false; }
+    /** Le nom de ce qui manque pour ce bloc, ou null. */
+    public String manque(Programme.Sorte s) { if (!puce()) return "une puce"; if (s.besoin.isEmpty() || fait(s.besoin)) return null; StringJoiner j = new StringJoiner(" ou "); for (var p : Catalogue.PIECES.values()) if (p.fait().equals(s.besoin)) j.add(p.nom()); return j.toString(); }
+    public List<Souci> soucis() {
+        List<Souci> l = new ArrayList<>(); boolean[] air = air(); boolean vide = true; for (byte b : forme) if (b != 0) { vide = false; break; } if (vide) l.add(new Souci(true, "Il lui faut une coque", -1, -1));
+        for (int i = 0; i < composants.size(); i++) { Compo c = composants.get(i); String n = c.piece().nom();
+            if (sort(c)) l.add(new Souci(true, n + " dépasse", i, -1)); else if (cogne(c, i)) l.add(new Souci(true, n + " touche un autre composant", i, -1)); else if (mord(c)) l.add(new Souci(true, n + " mord dans la coque", i, -1));
+            else if (!libre(c, air)) { if (c.piece().dehors() && !c.piece().fait().equals("lumiere")) l.add(new Souci(true, n + " est enfermé : ouvre la coque devant", i, -1)); else if (c.piece().fait().equals("lumiere")) l.add(new Souci(false, n + " est enfermée : on ne verra pas sa lumière", i, -1)); } }
+        for (int i = 0; i < blocs.size(); i++) { String m = manque(blocs.get(i).sorte); if (m != null) l.add(new Souci(true, "« " + blocs.get(i).sorte.nom + " » demande : " + m, -1, i)); }
+        int k = Programme.boucle(this); if (k >= 0) l.add(new Souci(true, "Boucle sans « Attendre »", -1, k));
+        int n = morceaux().size(); if (n > MORCEAUX_MAX) l.add(new Souci(true, "Forme trop détaillée : " + n + " morceaux, " + MORCEAUX_MAX + " au plus", -1, -1));
+        if (puce() && !fait("contact") && mAh() == 0) l.add(new Souci(false, "En vrai, il lui faudrait une batterie ou des contacts", -1, -1)); return l;
+    }
+    static String refus(Plan p) { for (Souci s : p.soucis()) if (s.bloque) return s.texte; return null; }
+
+    // --- ce qu'il coûte et ce qu'il pèse -------------------------------------------------------------------------------------------------
+    /** Le plastique, en grammes : PLA plein, 1,24 g/cm³. L'imprimante en aura besoin tel quel. */
+    public double plastique() { int n = 0; for (byte b : forme) if (b != 0) n++; return n * Math.pow(v(), 3) * 1.24 / 1000; }
+    public int coques() { return Math.max(1, (int) Math.ceil(plastique() / 50)); }
+    /** Ce qu'il faut pour un exemplaire : des composants, et des coques imprimées de 50 g. */
+    public Map<String, Integer> besoin() { Map<String, Integer> m = new LinkedHashMap<>(); m.put("coque", coques()); for (Compo c : composants) m.merge(c.id, 1, Integer::sum); return m; }
+    public int prix() { int s = 0; for (var e : besoin().entrySet()) s += Catalogue.PIECES.get(e.getKey()).prix() * e.getValue(); return s; }
+    public int grammes() { double g = plastique(); for (Compo c : composants) g += c.piece().grammes(); return (int) Math.round(g); }
+    public int mA() { int s = 0; for (Compo c : composants) s += c.piece().mA(); return s; }
+    public int mAh() { int s = 0; for (Compo c : composants) s += c.piece().mAh(); return s; }
+
+    // --- la pièce qu'il devient --------------------------------------------------------------------------------------------------------------
+    /** La coque vue de dehors, en peu de boîtes (cases x0 y0 z0 x1 y1 z1, couleur). Ce qu'on ne peut pas voir se fond dans le reste : une boîte fermée unie n'en fait qu'une. */
+    private List<int[]> morceaux() {
+        boolean[] air = air(); int M = N + 2; byte[] f = new byte[CASES]; List<Compo> vus = new ArrayList<>(); for (Compo c : composants) if (libre(c, air)) vus.add(c);
+        // 0 vide, 1 à 16 une couleur qu'on voit, -1 caché : prend la couleur du voisin
+        for (int y = 0; y < N; y++) for (int z = 0; z < N; z++) for (int x = 0; x < N; x++) { int q = ((y + 1) * M + z + 1) * M + x + 1; byte c = forme[i(x, y, z)]; boolean vu = air[q + 1] || air[q - 1] || air[q + M] || air[q - M] || air[q + M * M] || air[q - M * M]; f[i(x, y, z)] = c != 0 ? vu ? c : -1 : air[q] ? 0 : (byte) -1; }
+        for (Compo c : vus) { int[] k = cases(c); for (int y = Math.max(0, k[1]); y <= Math.min(N - 1, k[4]); y++) for (int z = Math.max(0, k[2]); z <= Math.min(N - 1, k[5]); z++) for (int x = Math.max(0, k[0]); x <= Math.min(N - 1, k[3]); x++) if (forme[i(x, y, z)] == 0) f[i(x, y, z)] = 0; }
+        List<int[]> l = new ArrayList<>(); boolean[] pris = new boolean[CASES];
+        for (int y = 0; y < N; y++) for (int z = 0; z < N; z++) for (int x = 0; x < N; x++) { int c = f[i(x, y, z)]; if (c <= 0 || pris[i(x, y, z)]) continue; int[] b = {x, y, z, x + 1, y + 1, z + 1};
+            for (int a = 0; a < 3; a++) while (b[a + 3] < N && tranche(f, pris, b, a, c)) b[a + 3]++;
+            for (int Y = b[1]; Y < b[4]; Y++) for (int Z = b[2]; Z < b[5]; Z++) for (int X = b[0]; X < b[3]; X++) pris[i(X, Y, Z)] = true; l.add(new int[]{b[0], b[1], b[2], b[3], b[4], b[5], couleurs[c - 1]}); }
+        return l;
+    }
+    private static boolean tranche(byte[] f, boolean[] pris, int[] b, int a, int c) { int[] d = b.clone(); d[a] = b[a + 3]; d[a + 3] = d[a] + 1; for (int y = d[1]; y < d[4]; y++) for (int z = d[2]; z < d[5]; z++) for (int x = d[0]; x < d[3]; x++) { int k = i(x, y, z); if (f[k] != c && f[k] != -1 || pris[k] && f[k] != -1) return false; } return true; }
+    private static float r(double v) { return Math.round(v * 10) / 10f; }
+    /** Le fichier de pièce qu'un univers lirait : sa vraie taille (le vide autour ne compte pas), son apparence, comment il se monte. */
+    JsonObject piece() {
+        boolean[] air = air(); int v = v(); int[] a = {mm, mm, mm}, b = {0, 0, 0}; List<float[]> l = new ArrayList<>();
+        for (int y = 0; y < N; y++) for (int z = 0; z < N; z++) for (int x = 0; x < N; x++) if (forme[i(x, y, z)] != 0) { int[] c = {x, y, z}; for (int k = 0; k < 3; k++) { a[k] = Math.min(a[k], c[k] * v); b[k] = Math.max(b[k], (c[k] + 1) * v); } }
+        for (Compo c : composants) for (int k = 0; k < 3; k++) { a[k] = Math.max(0, Math.min(a[k], c.min(k))); b[k] = Math.min(mm, Math.max(b[k], c.max(k))); } if (b[0] <= a[0]) throw new IllegalStateException("plan vide");
+        for (int[] m : morceaux()) l.add(new float[]{m[0] * v, m[1] * v, m[2] * v, m[3] * v, m[4] * v, m[5] * v, m[6], 0}); for (Compo c : composants) if (libre(c, air)) l.addAll(c.boites());
+        JsonObject o = new JsonObject(); JsonArray t = new JsonArray(), bo = new JsonArray(), e = new JsonArray(); for (int k = 0; k < 3; k++) t.add(b[k] - a[k]);
+        for (float[] m : l) { JsonArray x = new JsonArray(); for (int k = 0; k < 6; k++) x.add(r(Math.clamp(m[k] - a[k % 3], 0, b[k % 3] - a[k % 3]))); x.add(String.format("#%06x", (int) m[6])); x.add((int) m[7]); bo.add(x); }
+        e.add("bion"); e.add("plan"); o.addProperty("nom", nom); o.addProperty("etat", "idee"); o.add("mm", t); o.addProperty("effet", resume()); o.add("etiquettes", e); o.add("boites", bo);
+        if (puce()) o.addProperty("puce", radio() ? "radio" : "fil"); if (montage != null && b[0] - a[0] == mm && b[1] - a[1] == mm && b[2] - a[2] == mm) for (String k : List.of("accroches", "prises")) if (montage.has(k)) o.add(k, montage.get(k));
+        o.add("plan", json()); return o;
+    }
+    /** Ce qu'il fait, en une ligne. */
+    public String resume() {
+        StringJoiner j = new StringJoiner(" · ");
+        for (int n = 0; n < blocs.size(); n++) if (blocs.get(n).sorte.quand) { StringBuilder s = new StringBuilder(blocs.get(n).texte()); int k = n; Set<Integer> vus = new HashSet<>(); while (!blocs.get(k).vers.isEmpty() && vus.add(k)) { k = blocs.get(k).vers.get(0); s.append(" → ").append(blocs.get(k).texte()); if (s.length() > 120) break; } j.add(s); }
+        String s = j.toString(); return s.length() > 158 ? s.substring(0, 157) + "…" : s;
+    }
+    /** Ce que ce bion éclaire quand sa lampe est allumée ; 0 si la lumière ne sort pas. */
+    int eclat() { boolean[] air = air(); int m = 0; for (Compo c : composants) if (c.piece().eclat() > m && libre(c, air)) m = c.piece().eclat(); return m; }
+
+    /** La coque seule, en STL : de quoi l'imprimer pour de vrai. */
+    public byte[] stl() {
+        List<float[]> t = new ArrayList<>(); int v = v();
+        for (int y = 0; y < N; y++) for (int z = 0; z < N; z++) for (int x = 0; x < N; x++) if (forme[i(x, y, z)] != 0) for (Direction d : Direction.values()) {
+            int X = x + d.getStepX(), Y = y + d.getStepY(), Z = z + d.getStepZ(); if (dans(X, Y, Z) && forme[i(X, Y, Z)] != 0) continue; int a = d.getAxis().ordinal(), u = (a + 1) % 3, w = (a + 2) % 3; boolean plus = d.getAxisDirection() == Direction.AxisDirection.POSITIVE; float[][] q = new float[4][]; int[] c = {x, y, z};
+            for (int k = 0; k < 4; k++) { int h = plus ? k : 3 - k; float[] p = {c[0], c[1], c[2]}; if (plus) p[a]++; if (h == 1 || h == 2) p[u]++; if (h >= 2) p[w]++; q[k] = new float[]{p[0] * v, (N - p[2]) * v, p[1] * v}; }   // l'imprimante a Z en haut
+            t.add(new float[]{q[0][0], q[0][1], q[0][2], q[1][0], q[1][1], q[1][2], q[2][0], q[2][1], q[2][2]}); t.add(new float[]{q[0][0], q[0][1], q[0][2], q[2][0], q[2][1], q[2][2], q[3][0], q[3][1], q[3][2]});
+        }
+        var b = ByteBuffer.allocate(84 + 50 * t.size()).order(java.nio.ByteOrder.LITTLE_ENDIAN); b.position(80); b.putInt(t.size());
+        for (float[] f : t) { var n = new org.joml.Vector3f(f[3] - f[0], f[4] - f[1], f[5] - f[2]).cross(f[6] - f[0], f[7] - f[1], f[8] - f[2]).normalize(); b.putFloat(n.x).putFloat(n.y).putFloat(n.z); for (float x : f) b.putFloat(x); b.putShort((short) 0); } return b.array();
+    }
+}
