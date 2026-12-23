@@ -40,7 +40,8 @@ public class NexusClient {
     /** Un clic, une pièce : il faut relâcher avant la suivante. */
     private static boolean tenu;
 
-    public NexusClient(IEventBus bus) {
+    public NexusClient(IEventBus bus, net.neoforged.fml.ModContainer mod) {
+        mod.registerConfig(net.neoforged.fml.config.ModConfig.Type.CLIENT, Rendu.SPEC); mod.registerExtensionPoint(net.neoforged.neoforge.client.gui.IConfigScreenFactory.class, net.neoforged.neoforge.client.gui.ConfigurationScreen::new); Rendu.brancher(NeoForge.EVENT_BUS); Shaders.brancher(NeoForge.EVENT_BUS); NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.GameShuttingDownEvent e) -> Shaders.quitter());
         bus.addListener((ModelEvent.RegisterAdditional e) -> {
             for (var b : Catalogue.BIONS.values()) if (b.surGrille()) { e.register(CadreModele.lieu(b.id())); if (!b.id().equals("cubion") && b.leds() == 0) e.register(CadreModele.lieu(b.id() + "_on")); }
             for (String d : DECORS) e.register(CadreModele.lieu(d));
@@ -48,7 +49,7 @@ public class NexusClient {
         bus.addListener((ModelEvent.ModifyBakingResult e) -> e.getModels().replaceAll((k, m) -> k.id().equals(Registre.id("anneau")) && !k.variant().equals("inventory") ? new Passages.CadreVu(m) : k.id().equals(Registre.id("cadre")) ? new CadreModele(m)
             : k.id().equals(Registre.id("tuyau")) && !k.variant().equals("inventory") ? new TuyauModele(m) : k.id().equals(Registre.id("cubion")) && k.variant().equals("inventory") ? new CadreModele.Contenu(m) : k.id().equals(Registre.id("ensemble")) && k.variant().equals("inventory") ? new EnsembleVue.EnMain(m) : k.id().equals(Registre.id("piece")) && k.variant().equals("inventory") ? new Boites.EnMain(m) : k.variant().equals("inventory") && Catalogue.BIONS.containsKey(k.id().getPath()) && Catalogue.BIONS.get(k.id().getPath()).leds() > 0 ? new Matrice.EnMain(new Clips.EnMain(m, Catalogue.BIONS.get(k.id().getPath())), Catalogue.BIONS.get(k.id().getPath())) : k.variant().equals("inventory") && Catalogue.BIONS.containsKey(k.id().getPath()) && !Catalogue.BIONS.get(k.id().getPath()).connecteurs().isEmpty() ? new Clips.EnMain(m, Catalogue.BIONS.get(k.id().getPath())) : m));
         bus.addListener((ModelEvent.BakingCompleted e) -> CadreModele.recharger(e.getModels()));
-        bus.addListener((RegisterKeyMappingsEvent e) -> { e.register(ZOOM); e.register(REGARDER); e.register(QUART); });
+        bus.addListener((RegisterKeyMappingsEvent e) -> { e.register(ZOOM); e.register(REGARDER); e.register(QUART); e.register(Rendu.TOUCHE); });
         bus.addListener((RegisterGuiLayersEvent e) -> e.registerAbove(VanillaGuiLayers.CROSSHAIR, Registre.id("visee"), (g, t) -> etiquette(g))); bus.addListener((RegisterGuiLayersEvent e) -> e.registerAbove(VanillaGuiLayers.HOTBAR, Registre.id("barres"), (g, t) -> Telephone.barres(g)));
         bus.addListener((EntityRenderersEvent.RegisterRenderers e) -> {
             e.registerEntityRenderer(Registre.VAISSEAU.get(), VaisseauVu::new);

@@ -11,6 +11,7 @@ univers.json : "inclus": [{"univers": "atelier", "depot": "https://… ou un dos
 import hashlib, json, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 NOM = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}"); LIBRES = ("pieces", "mobs", "ensembles")
+def shaders(o): return sorted({x["shader"] for x in o if isinstance(x, dict) and "shader" in x})   # noms de shaders/NOM.glsl que ces descriptions demandent
 def stop(m): sys.exit("✗ " + m)
 def lire(p):
     try: return json.loads(Path(p).read_text())
@@ -51,11 +52,16 @@ def verrouiller(d):
                         f = s / g / f"{n}.json"
                         if f.is_symlink() or not f.is_file(): stop(f"{i} n'a pas {g}/{n} à ce commit")
                         b = f.read_bytes(); lire(f); z = neuf / i / g / f.name; z.parent.mkdir(parents=True, exist_ok=True); z.write_bytes(b); e[f"{g}/{n}.json"] = sha(b)
+                veut = shaders([lire(f) for g in ("pieces", "mobs") for f in (neuf / i / g).glob("*.json")] + (list(v.get("rendus", {}).values()) if x.get("data") else []))
+                for n in veut:
+                    f = s / "shaders" / f"{n}.glsl"
+                    if not NOM.fullmatch(n) or f.is_symlink() or not f.is_file(): stop(f"{i} n'a pas shaders/{n}.glsl à ce commit")
+                    z = neuf / i / "shaders" / f.name; z.parent.mkdir(parents=True, exist_ok=True); z.write_bytes(f.read_bytes()); e[f"shaders/{n}.glsl"] = sha(f.read_bytes())
                 if x.get("data"):
                     for f in sorted(s.glob("data/**/*")):
                         if f.is_symlink(): stop(f"{i} : lien refusé dans data/")
                         if f.is_file(): r = f.relative_to(s); z = neuf / i / r; z.parent.mkdir(parents=True, exist_ok=True); z.write_bytes(f.read_bytes()); e[str(r)] = sha(f.read_bytes())
-                    ecrire(neuf / i / "univers.json", {k: v[k] for k in ("id", "nom", "licence", "acces", "dimensions", "arrivees", "creuser") if k in v}); e["univers.json"] = sha((neuf / i / "univers.json").read_bytes())
+                    ecrire(neuf / i / "univers.json", {k: v[k] for k in ("id", "nom", "licence", "acces", "dimensions", "arrivees", "creuser", "requis", "rendus") if k in v}); e["univers.json"] = sha((neuf / i / "univers.json").read_bytes())
                 verrou[i] = {"depot": x["depot"], "commit": c, "licence": v.get("licence", "?"), "fichiers": e}
         ecrire(neuf / "verrou.json", verrou); shutil.rmtree(d / "inclus", ignore_errors=True); neuf.rename(d / "inclus")
     finally: shutil.rmtree(neuf, ignore_errors=True)
@@ -64,6 +70,7 @@ def verifier(d):
     d = Path(d); u = univers(d); n = 0
     for g in LIBRES:
         for f in sorted((d / g).glob("*.json")): lire(f); n += 1; NOM.fullmatch(f.stem) or stop(f"nom refusé : {f.name}")
+    for x in shaders([lire(f) for g in ("pieces", "mobs") for f in (d / g).glob("*.json")] + list(u.get("rendus", {}).values())): (d / "shaders" / f"{x}.glsl").is_file() or stop(f"il manque shaders/{x}.glsl")
     verrou = lire(d / "inclus/verrou.json") if (d / "inclus/verrou.json").exists() else {}
     for x in u.get("inclus", []):
         v = verrou.get(x["univers"])
@@ -83,7 +90,7 @@ def copier(d, depot, i, nom):
 def poser(d, serveur):
     verifier(d); d = Path(d); s = Path(serveur) / "univers"; t = s.with_name("univers.neuf"); shutil.rmtree(t, ignore_errors=True); t.mkdir()
     shutil.copy(d / "univers.json", t)
-    for g in (*LIBRES, "inclus", "data"):
+    for g in (*LIBRES, "shaders", "inclus", "data"):
         if (d / g).is_dir(): shutil.copytree(d / g, t / g)
     a = s.with_name("univers.avant"); shutil.rmtree(a, ignore_errors=True)
     if s.exists(): s.rename(a)

@@ -1,4 +1,2 @@
-0.44.0 · Un rendu propre à chaque univers
-- ✨ Des shaders choisis par l'univers
-**Ensuite, dans l'ordre**
+0.45.0 · La face projecteur
 - 📽️ La face projecteur

@@ -95,5 +95,33 @@
    "nom": "Page d'essai",
    "url": "https://exemple.org/essai"
   }
+ },
+ "facultatif": [
+  "rendu@1",
+  "shader@1"
+ ],
+ "rendus": {
+  "minecraft:overworld": {
+   "ciel": {
+    "haut": "#102030",
+    "etoiles": 10,
+    "astres": [
+     {
+      "couleur": "#ffffff",
+      "taille": 5
+     }
+    ]
+   },
+   "brouillard": {
+    "couleur": "#203040",
+    "debut": 10,
+    "fin": 50
+   },
+   "lumiere": {
+    "teinte": "#ffeedd",
+    "minimum": 0.1
+   },
+   "shader": "vide"
+  }
  }
 }

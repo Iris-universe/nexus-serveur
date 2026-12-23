@@ -139,8 +139,8 @@ public final class Voyages {
     static final class CorpsVu extends EntityRenderer<Corps> {
         CorpsVu(EntityRendererProvider.Context c) { super(c); shadowRadius = .3f; }
         @Override public ResourceLocation getTextureLocation(Corps c) { return InventoryMenu.BLOCK_ATLAS; }
-        @SuppressWarnings({"unchecked", "rawtypes"}) @Override public void render(Corps c, float yaw, float p, PoseStack ps, MultiBufferSource b, int l) {
-            String cle = c.id() + c.allure().hashCode();
+        @SuppressWarnings({"unchecked", "rawtypes"}) @Override public void render(Corps c, float yaw, float p, PoseStack ps, MultiBufferSource b0, int l) {
+            MultiBufferSource b = Shaders.avec(b0, c.id()); String cle = c.id() + c.allure().hashCode();
             if (!cle.equals(c.modeleDe)) { c.modeleDe = cle; c.modele = null; EntityType.by(c.allure()).ifPresent(t -> { try { Entity e = t.create(c.level()); if (e != null) { e.load(c.allure()); e.setCustomName(null); c.modele = e; } } catch (RuntimeException x) { com.mojang.logging.LogUtils.getLogger().warn("Apparence de {} illisible", c.id(), x); } }); }
             if (c.modele instanceof Entity e) {
                 e.setPos(c.position()); e.xo = c.xo; e.yo = c.yo; e.zo = c.zo; e.xOld = c.xOld; e.yOld = c.yOld; e.zOld = c.zOld; e.setYRot(c.getYRot()); e.yRotO = c.yRotO; e.setXRot(c.getXRot()); e.xRotO = c.xRotO; e.tickCount = c.tickCount; e.setOnGround(c.onGround());
@@ -152,7 +152,7 @@ public final class Voyages {
                 VertexConsumer v = b.getBuffer(RenderType.entityCutout(InventoryMenu.BLOCK_ATLAS)); int o = LivingEntityRenderer.getOverlayCoords(c, 0);
                 for (BakedQuad x : q) v.putBulkData(ps.last(), x, 1, 1, 1, 1, x.isShade() ? l : LightTexture.FULL_BRIGHT, o, true); ps.popPose();
             }
-            super.render(c, yaw, p, ps, b, l);
+            super.render(c, yaw, p, ps, b0, l);
         }
     }
     private Voyages() {}

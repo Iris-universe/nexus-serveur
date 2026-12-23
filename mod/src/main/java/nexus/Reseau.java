@@ -114,6 +114,12 @@ public final class Reseau {
         @Override public Type<Apparence> type() { return T; }
     }
 
+    /** Le rendu d'une dimension (Rendus), entier ; vide : elle n'en a plus. */
+    public record RenduVu(String cle, byte[] corps) implements CustomPacketPayload {
+        static final Type<RenduVu> T = Reseau.type("rendu");
+        static final StreamCodec<ByteBuf, RenduVu> C = StreamCodec.composite(COURT, RenduVu::cle, ByteBufCodecs.byteArray(Rendus.CORPS_MAX), RenduVu::corps, RenduVu::new);
+        @Override public Type<RenduVu> type() { return T; }
+    }
     /** Un bion vient d'être inventé : lui seul, avec son apparence. Il arrive avant qu'on puisse le poser. */
     public record PieceNeuve(PieceVue piece, byte[] boites) implements CustomPacketPayload {
         static final Type<PieceNeuve> T = Reseau.type("piece_neuve");
@@ -415,6 +421,7 @@ public final class Reseau {
     static void enregistrer(RegisterPayloadHandlersEvent e) {
         var r = e.registrar(LANGAGE);
         r.playToClient(Pieces.T, Pieces.C, (p, c) -> { if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) return; Catalogue.recevoir(p.liste); nexus.client.NexusClient.pieces(p); });
+        e.registrar("1").optional().playToClient(RenduVu.T, RenduVu.C, (p, c) -> nexus.client.Rendu.recevoir(p, c.connection()));
         r.playToClient(EnsemblesVus.T, EnsemblesVus.C, (p, c) -> { if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) return; Ensembles.recevoir(p.liste); nexus.client.EnsembleVue.recus(); });
         r.playToClient(EnsembleVu.T, EnsembleVu.C, (p, c) -> nexus.client.EnsembleEcran.capture(p)); r.playToServer(EnsembleGeste.T, EnsembleGeste.C, (p, c) -> { ServerPlayer j = (ServerPlayer) c.player(); Ensembles.geste(j, p, pres(j)); });
         r.playToClient(PieceNeuve.T, PieceNeuve.C, (p, c) -> { Catalogue.ajouter(p.piece); nexus.client.NexusClient.piece(p); }); r.playToClient(EtabliVu.T, EtabliVu.C, (p, c) -> nexus.client.EtabliEcran.vu(p)); r.playToServer(EtabliGeste.T, EtabliGeste.C, (p, c) -> Etabli.geste((ServerPlayer) c.player(), p));

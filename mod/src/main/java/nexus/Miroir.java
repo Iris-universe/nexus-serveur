@@ -54,7 +54,7 @@ final class Miroir {
         int[] b = t.getIntArray("blocs"); ListTag l = t.getList("palette", Tag.TAG_COMPOUND); if (b.length != L * L * H || l.isEmpty() || l.size() > 4096) { JOURNAL.warn("Vue illisible depuis {}", vers.univers()); return; } for (int x : b) if (x < 0 || x >= l.size()) return;
         String ciel = t.getString("ciel"); ServerLevel m = s.getLevel(ResourceKey.create(Registries.DIMENSION, Registre.id(ciel.equals("minecraft:the_end") ? "miroir_end" : ciel.equals("minecraft:the_nether") ? "miroir_nether" : "miroir"))); if (m == null) return;
         BlockState[] q = new BlockState[l.size()]; for (int i = 0; i < q.length; i++) { BlockState x = NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), l.getCompound(i)); q[i] = x.hasBlockEntity() && !(x.getBlock() instanceof AnneauBlock || x.getBlock() instanceof AbstractChestBlock || x.getBlock() instanceof SignBlock || x.getBlock() instanceof BedBlock || x.getBlock() instanceof AbstractFurnaceBlock || x.getBlock() instanceof BarrelBlock) ? Blocks.AIR.defaultBlockState() : x; }
-        if (m != monde) entier = false; monde = m; palette = q; blocs = b; BlockPos o = coin(); arrivee = new Vec3(o.getX() + R + t.getDouble("dx"), Y + t.getDouble("dy"), o.getZ() + R + t.getDouble("dz")); ici = 0;
+        if (m != monde) entier = false; monde = m; palette = q; blocs = b; BlockPos o = coin(); Rendus.miroir(Acces.nom(m) + "|" + place, t.getByteArray("rendu"), t.getInt("cx") - (o.getX() + R), t.getInt("cy") - Y, t.getInt("cz") - (o.getZ() + R)); arrivee = new Vec3(o.getX() + R + t.getDouble("dx"), Y + t.getDouble("dy"), o.getZ() + R + t.getDouble("dz")); ici = 0;
     }
 
     // --- chez l'autre : prendre la vue -----------------------------------------------------------------------------------
@@ -75,6 +75,6 @@ final class Miroir {
             for (int y = 0; y < H; y++) { p.set(c.getX() - R + x, c.getY() - BAS + y, c.getZ() - R + z); if (l.isOutsideBuildHeight(p)) continue; BlockState e = chunk.getBlockState(p); if (!e.isAir()) b[(y * L + z) * L + x] = m.computeIfAbsent(e, q -> m.size()); }
         }
         CompoundTag o = new CompoundTag(); ListTag pal = new ListTag(); for (BlockState e : m.keySet()) pal.add(NbtUtils.writeBlockState(e)); o.put("palette", pal); o.putIntArray("blocs", b); o.putString("ciel", l.dimensionType().effectsLocation().toString()); o.putDouble("dx", v.x - c.getX()); o.putDouble("dy", v.y - c.getY()); o.putDouble("dz", v.z - c.getZ());
-        byte[] r = Voisins.octets(o); PRISES.put(k, new Prise(t, r)); return r;
+        o.putByteArray("rendu", Rendus.de(a.dimension())); o.putInt("cx", c.getX()); o.putInt("cy", c.getY()); o.putInt("cz", c.getZ()); byte[] r = Voisins.octets(o); PRISES.put(k, new Prise(t, r)); return r;
     }
 }

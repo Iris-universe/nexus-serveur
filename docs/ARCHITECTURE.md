@@ -13,6 +13,7 @@ Trois idées, dans cet ordre :
 univers.json      id, nom, contrat: 1, licence, admins, requis / facultatif (capacités), inclus, dimensions, acces, arrivees
 pieces/ID.json    une pièce : nom, etat, mm, etiquettes, apparence, effets
 mobs/ID.json      un mob : apparence, taille, vie, comportement, étiquettes
+shaders/NOM.glsl  un shader : « Le rendu d'un univers », plus bas ; `rendus` dans univers.json, `shader` dans une pièce ou un mob
 data/…            un datapack ordinaire du jeu, toujours actif : recettes, dimensions, structures, butin
 ```
 - Le nom complet est `univers:piece` (`neant:eclat`). Jamais de nom court entre deux univers. `nexus` désigne le mod : un univers ne peut pas prendre cet id, ni `minecraft`.
@@ -471,6 +472,31 @@ Un seul connecteur, hermaphrodite, dans quatre sens. En vrai il est dessiné, ja
 - **Les plans** en reçoivent d'office (`Plan.connecteurs`) sur chaque face dont le milieu est plein ; dessinés en 3D, ils ont ceux qu'on y pose. `"petit": true` garde un 16 là où la plaque tiendrait : c'est ainsi qu'on fait un adaptateur.
 - **`Volume`** : des formes pleines, creusées et arrondies → une peau toujours fermée, simplifiée, en STL. Quelques secondes de calcul : jamais sur le fil du jeu.
 - `outils/pieces-connecteurs.py` se relance après les autres `pieces-*.py`, qui réécrivent les pièces.
+
+## Le rendu d'un univers (`Rendus`, `Glsl`, `client/Rendu`, `client/Shaders`, `client/Pochoir`, mixins `Ciel`, `Lumiere`, `Objet`)
+
+Un univers décide de quoi il a l'air, sans mod : des données, envoyées à l'entrée. Deux capacités : `rendu@1` (ciel, brouillard, lumière) et `shader@1`. L'exemple à copier : `univers-neant`.
+```json
+"rendus": { "neant:neant": {
+  "ciel": { "haut": "#07040f", "horizon": "#3a1d72", "bas": "#0a0616", "etoiles": 700, "etoile": "#cbb8ff", "nuages": false,
+            "astres": [{ "couleur": "#a78bff", "taille": 26, "azimut": 200, "hauteur": 28, "anneau": true }] },
+  "brouillard": { "couleur": "#2c175a", "debut": 16, "fin": 110 }, "lumiere": { "teinte": "#dccfff", "minimum": 0.3 }, "shader": "neant" } }
+```
+- **Obligatoire ou facultatif** : `shader@1` dans `facultatif` = un jeu qui ne sait pas l'afficher voit le rendu simple. Dans `requis` = un jeu sans ce mod à jour n'entre pas ; si le mod y est mais que la carte ne suit pas, on reste avec le rendu simple et une phrase le dit. Personne n'est mis dehors pour sa carte.
+- **Un shader** est une fonction, `shaders/NOM.glsl` : `vec3 rendu(vec3 couleur, vec3 ou, vec3 regard, float loin, float temps)`. Elle reçoit la couleur déjà dessinée, le point (en blocs, recommence tous les 1024), la direction du regard, la distance (10000 = le ciel) et les secondes ; elle rend une couleur.
+- **Sur un monde** : quand il est fini de dessiner (`AFTER_LEVEL`), on repasse sur l'image, dans le pochoir qu'Immersive Portals a posé pour sa porte. Le bord est donc exact, dans les deux sens : l'effet du Néant ne déborde pas sur ton monde, et un trou est laissé pour les portes vues depuis le Néant.
+- **Sur ce qui en sort** : `"shader": "vide"` dans une pièce ou un mob. Le texte est rangé dans sa description, il voyage donc avec elle. Ses formes sont redessinées par-dessus lui aux mêmes profondeurs, comme le reflet d'un objet enchanté. Au sol, dans une main vue de dehors, dans un cadre, à travers une porte.
+- **Écarté, parce que ça déborderait** : lire les points voisins (flou, halo, déformation, bords dessinés). Près du bord d'une porte, le voisin est dans l'autre monde. Un shader ne voit donc que son point, et n'a pas de texture.
+- Ne passe pas : les blocs posés (seulement par le shader de leur monde), l'inventaire et la main en première personne. L'air d'un univers enveloppe tout ce qui s'y trouve, visiteurs compris.
+- Avec un shaderpack d'Iris allumé, ou sans le pochoir d'Immersive Portals : pas de shader d'univers. En qualité « Fabuleux » : pas sur les objets ni les mobs. Le ciel et le brouillard restent.
+- Piège : Iris garde les mobs et les objets en attente jusqu'à la fin ; il faut vider toute sa file (`endBatch()`) avant de dessiner par-dessus, sinon ils recouvrent le shader.
+
+**Ce qui protège le joueur.** Le serveur est un inconnu : le jeu relit tout lui-même.
+- `Glsl` relit mot par mot et ne recopie que ce qu'il connaît : ni directive, ni tableau, ni texture, ni `while`. Une boucle a 32 tours au plus, écrits en dur ; une fonction n'appelle que celles d'avant. 4096 octets, 2000 mots, 800 opérations par point.
+- 4 passes par image pour les mondes, 8 shaders d'objets, 64 gardés en mémoire. Au-dessus de 6 ms de carte graphique par passe, en moyenne, le shader est coupé.
+- Il ne compile pas : rendu simple. Le jeu est mort pendant son premier essai : au lancement suivant il reste coupé (`nexus/shaders/`).
+- **F9** : tout, sans shaders, rien du tout. Pareil dans Mods → Nexus → Config. Revenir à « tout » redonne une chance à ceux qui étaient coupés.
+- **Pas garanti** : le pilote de la carte compile et exécute le reste. Un pilote qui a un défaut peut encore figer l'écran ou fermer le jeu, une fois. Un clignotement gênant n'est pas reconnu : F9.
 
 ## Au final, tout est un bion
 

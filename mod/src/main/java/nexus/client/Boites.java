@@ -28,6 +28,8 @@ final class Boites {
     /** Les circuits, par empreinte, et si on les montre brasés. */
     private static final Map<String, Circuit> CIRCUITS = new ConcurrentHashMap<>(); private static final Set<String> BRASES = ConcurrentHashMap.newKeySet();
     static { Circuit.recus = k -> { String e = EMPREINTES.get(k); return e == null ? null : CIRCUITS.get(e); }; }
+    /** Le shader de l'univers d'une pièce, par empreinte (Shaders). */ private static final Map<String, String> SHADERS = new ConcurrentHashMap<>();
+    static String shader(String id) { String e = EMPREINTES.get(id); return e == null ? null : SHADERS.get(e); }
     private static final Set<String> DEMANDEES = new HashSet<>();
 
     /** Le serveur a dit quelles pièces existent : on ne demande que les apparences qu'on n'a pas. */
@@ -49,7 +51,7 @@ final class Boites {
     static void preparer(Reseau.Preparer a) { if (RECUES.size() < 4096 && !RECUES.containsKey(a.empreinte())) cuire(a.empreinte(), a.boites()); }
     private static void cuire(String empreinte, byte[] brut) {
         if (Univers.empreinte(brut).equals(empreinte)) try {
-            JsonElement j = JsonParser.parseString(new String(brut, StandardCharsets.UTF_8)); if (j.isJsonObject()) { JsonObject o = j.getAsJsonObject(); CIRCUITS.put(empreinte, Circuit.lire(o.getAsJsonObject("pcb"))); if (o.get("brasee").getAsBoolean()) BRASES.add(empreinte); j = o.get("boites"); } JsonArray l = j.getAsJsonArray();
+            JsonElement j = JsonParser.parseString(new String(brut, StandardCharsets.UTF_8)); if (j.isJsonObject()) { JsonObject o = j.getAsJsonObject(); if (o.has("glsl")) { String g = o.get("glsl").getAsString(); SHADERS.put(empreinte, g); Shaders.preparer(g); } if (o.has("pcb")) { CIRCUITS.put(empreinte, Circuit.lire(o.getAsJsonObject("pcb"))); if (o.get("brasee").getAsBoolean()) BRASES.add(empreinte); } j = o.get("boites"); } JsonArray l = j.getAsJsonArray();
             // avec un détail : [boîtes du décor, boîtes en main]
             if (l.get(0).getAsJsonArray().get(0).isJsonArray()) { FINES.put(empreinte, boites(l.get(1).getAsJsonArray())); l = l.get(0).getAsJsonArray(); }
             RECUES.put(empreinte, boites(l));
