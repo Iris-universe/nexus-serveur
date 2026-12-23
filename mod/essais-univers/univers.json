@@ -21,7 +21,8 @@
   "foreuse@1",
   "tri@1",
   "pince@1",
-  "poseuse@1"
+  "poseuse@1",
+  "projection@1"
  ],
  "arrivees": {
   "minecraft:stick": {

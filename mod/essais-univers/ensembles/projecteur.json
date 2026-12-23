@@ -1,0 +1,2 @@
+{"rang":12,"nom":"Projecteur","effet":"Pose-le devant un mur, dans le noir. Relié au réseau, Tic peut venir s'y promener.","mots":"projeter, image, lumière, vidéoprojecteur, écran, mur, tic, beamer, face projecteur","blocs":[
+ {"o":[0,0,0],"pieces":[{"id":"cubion","c":[24,0,24],"rot":8},{"id":"essai:face-projecteur","c":[24,0,24],"rot":8},{"id":"essai:batterie","c":[32,0,26],"rot":8,"r":"{J:408000}"}]}]}

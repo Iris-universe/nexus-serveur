@@ -69,7 +69,7 @@ public class CubionTuyau extends Entity {
     public float angle(float p) { return net.minecraft.util.Mth.rotLerp(p, angleAvant, angle); }
     public List<Posee> contenu() { return dedans; }
     boolean radio() { for (Posee p : dedans) if (p.pose.id().equals("bion_radio")) return true; return false; }
-    @Override public void onSyncedDataUpdated(EntityDataAccessor<?> k) { super.onSyncedDataUpdated(k); if (CONTENU.equals(k)) dedans = List.copyOf(Paquet.contenu(CustomData.of(entityData.get(CONTENU)))); if (ANGLE.equals(k)) angle = entityData.get(ANGLE); }
+    @Override public void onSyncedDataUpdated(EntityDataAccessor<?> k) { super.onSyncedDataUpdated(k); if (CONTENU.equals(k)) { dedans = List.copyOf(Paquet.contenu(CustomData.of(entityData.get(CONTENU)))); if (level() != null && level().isClientSide) nexus.client.Projecteurs.suivre(this); } if (ANGLE.equals(k)) angle = entityData.get(ANGLE); }
     void contenir(List<Posee> l) { ListTag t = new ListTag(); for (Posee p : l) t.add(p.ecrire()); CompoundTag c = new CompoundTag(); if (!t.isEmpty()) c.put("dedans", t); entityData.set(CONTENU, c); dedans = List.copyOf(l); }
     /** Le passage du tuyau dans la frame, en mm : rien ne doit y être. */
     static boolean gene(Pose p) { return p.mm(Direction.Axis.X) < 84 && p.mmMax(Direction.Axis.X) > 44 && p.mm(Direction.Axis.Y) < 84 && p.mmMax(Direction.Axis.Y) > 44; }

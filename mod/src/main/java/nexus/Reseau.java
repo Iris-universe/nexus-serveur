@@ -91,11 +91,11 @@ public final class Reseau {
     }
 
     /** Les pièces des univers, sans leur apparence : le jeu demande celles qu'il n'a pas. */
-    public record PieceVue(String id, String nom, String etat, String effet, List<Integer> taille, boolean bouton, boolean outil, boolean secteur, Montage montage, String empreinte, /** Au magasin ; 0 : pas à vendre. */ int prix, List<Connecteur> connecteurs, boolean ossature, boolean foyer, /** Une face de cubion : son épaisseur ; 0 : non. */ int ep, int accueil) {
+    public record PieceVue(String id, String nom, String etat, String effet, List<Integer> taille, boolean bouton, boolean outil, boolean secteur, Montage montage, String empreinte, /** Au magasin ; 0 : pas à vendre. */ int prix, List<Connecteur> connecteurs, boolean ossature, boolean foyer, /** Une face de cubion : son épaisseur ; 0 : non. */ int ep, int accueil, Projection.Lampe lampe) {
         static final StreamCodec<ByteBuf, PieceVue> C = StreamCodec.of((b, p) -> {
             for (String s : new String[]{p.id, p.nom, p.etat, p.effet, p.empreinte}) ByteBufCodecs.stringUtf8(256).encode(b, s);
-            for (int i = 0; i < 3; i++) b.writeShort(p.taille.get(i)); b.writeBoolean(p.bouton); b.writeBoolean(p.outil); b.writeBoolean(p.secteur); p.montage.ecrire(b); ByteBufCodecs.VAR_INT.encode(b, p.prix); Connecteur.ecrire(b, p.connecteurs); b.writeBoolean(p.ossature); b.writeBoolean(p.foyer); b.writeByte(p.ep); b.writeByte(p.accueil);
-        }, b -> { var c = ByteBufCodecs.stringUtf8(256); String i = c.decode(b), n = c.decode(b), e = c.decode(b), f = c.decode(b), h = c.decode(b); return new PieceVue(i, n, e, f, List.of(mm(b), mm(b), mm(b)), b.readBoolean(), b.readBoolean(), b.readBoolean(), Montage.lire(b), h, ByteBufCodecs.VAR_INT.decode(b), Connecteur.lire(b), b.readBoolean(), b.readBoolean(), Math.clamp(b.readByte(), 0, 16), b.readByte()); });
+            for (int i = 0; i < 3; i++) b.writeShort(p.taille.get(i)); b.writeBoolean(p.bouton); b.writeBoolean(p.outil); b.writeBoolean(p.secteur); p.montage.ecrire(b); ByteBufCodecs.VAR_INT.encode(b, p.prix); Connecteur.ecrire(b, p.connecteurs); b.writeBoolean(p.ossature); b.writeBoolean(p.foyer); b.writeByte(p.ep); b.writeByte(p.accueil); Projection.Lampe.ecrire(b, p.lampe);
+        }, b -> { var c = ByteBufCodecs.stringUtf8(256); String i = c.decode(b), n = c.decode(b), e = c.decode(b), f = c.decode(b), h = c.decode(b); return new PieceVue(i, n, e, f, List.of(mm(b), mm(b), mm(b)), b.readBoolean(), b.readBoolean(), b.readBoolean(), Montage.lire(b), h, ByteBufCodecs.VAR_INT.decode(b), Connecteur.lire(b), b.readBoolean(), b.readBoolean(), Math.clamp(b.readByte(), 0, 16), b.readByte(), Projection.Lampe.lire(b)); });
         private static int mm(ByteBuf b) { return Math.clamp(b.readShort(), 1, 1024); }
     }
     public record Pieces(List<PieceVue> liste) implements CustomPacketPayload {
@@ -363,10 +363,10 @@ public final class Reseau {
     }
 
     /** Tic, là où il est : ou = 1 une pièce posée, 2 un cubion qui roule, 3 le téléphone du joueur ; genre = Nid (anneau, matrice, hologramme) ; x y z en millièmes. 0 : il n'est plus là. */
-    public record TicVu(int ou, BlockPos pos, Pose pose, int entite, int genre, int minutes, int sec, String humeur, String allure, int x, int y, int z, int gros) implements CustomPacketPayload {
-        static final Type<TicVu> T = Reseau.type("tic"); public static final TicVu RIEN = new TicVu(0, BlockPos.ZERO, new Pose("nid", 0, 0, 0, 0), 0, 0, 0, 0, "", "", 0, 0, 0, 0);
-        static final StreamCodec<RegistryFriendlyByteBuf, TicVu> C = StreamCodec.of((b, v) -> { b.writeByte(v.ou); if (v.ou == 0) return; b.writeBlockPos(v.pos); Pose.C.encode(b, v.pose); for (int i : new int[]{v.entite, v.genre, v.minutes, v.sec, v.x, v.y, v.z, v.gros}) b.writeVarInt(i); b.writeUtf(v.humeur, 64); b.writeUtf(v.allure, 4096); },
-            b -> { int o = b.readByte(); if (o == 0) return RIEN; BlockPos p = b.readBlockPos(); Pose q = Pose.C.decode(b); int[] i = new int[8]; for (int k = 0; k < 8; k++) i[k] = b.readVarInt(); return new TicVu(o, p, q, i[0], i[1], i[2], i[3], b.readUtf(64), b.readUtf(4096), i[4], i[5], i[6], i[7]); });
+    public record TicVu(int ou, BlockPos pos, Pose pose, int entite, int genre, int minutes, int sec, String humeur, String allure, int x, int y, int z, int gros, /** Projeté : son terrain. */ Projection.Vue terrain) implements CustomPacketPayload {
+        static final Type<TicVu> T = Reseau.type("tic"); public static final TicVu RIEN = new TicVu(0, BlockPos.ZERO, new Pose("nid", 0, 0, 0, 0), 0, 0, 0, 0, "", "", 0, 0, 0, 0, Projection.Vue.RIEN);
+        static final StreamCodec<RegistryFriendlyByteBuf, TicVu> C = StreamCodec.of((b, v) -> { b.writeByte(v.ou); if (v.ou == 0) return; b.writeBlockPos(v.pos); Pose.C.encode(b, v.pose); for (int i : new int[]{v.entite, v.genre, v.minutes, v.sec, v.x, v.y, v.z, v.gros}) b.writeVarInt(i); b.writeUtf(v.humeur, 64); b.writeUtf(v.allure, 4096); if (v.genre != Nid.PROJECTION) return; for (float f : new float[]{v.terrain.s0(), v.terrain.s1(), v.terrain.t0(), v.terrain.t1()}) b.writeFloat(f); b.writeCollection(v.terrain.autres(), (x, s) -> { x.writeBlockPos(s.pos()); Pose.C.encode(x, s.pose()); x.writeVarInt(s.entite()); }); },
+            b -> { int o = b.readByte(); if (o == 0) return RIEN; BlockPos p = b.readBlockPos(); Pose q = Pose.C.decode(b); int[] i = new int[8]; for (int k = 0; k < 8; k++) i[k] = b.readVarInt(); String h = b.readUtf(64), a = b.readUtf(4096); return new TicVu(o, p, q, i[0], i[1], i[2], i[3], h, a, i[4], i[5], i[6], i[7], i[1] != Nid.PROJECTION ? Projection.Vue.RIEN : new Projection.Vue(b.readFloat(), b.readFloat(), b.readFloat(), b.readFloat(), b.readList(x -> new Projection.Source(x.readBlockPos(), Pose.C.decode(x), x.readVarInt())))); });
         @Override public Type<TicVu> type() { return T; }
     }
 
@@ -417,7 +417,7 @@ public final class Reseau {
     }
 
     /** Le langage entre le jeu et le serveur. Il ne change que si un message change en cassant : une petite version du mod reste compatible. */
-    static final String LANGAGE = "24";
+    static final String LANGAGE = "26";
     static void enregistrer(RegisterPayloadHandlersEvent e) {
         var r = e.registrar(LANGAGE);
         r.playToClient(Pieces.T, Pieces.C, (p, c) -> { if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) return; Catalogue.recevoir(p.liste); nexus.client.NexusClient.pieces(p); });

@@ -76,9 +76,37 @@ public final class Tic {
         for (float q = -11.5f; q <= -10.4f; q += 1) { d.z = q; d.trait(-6.5f * c, -6.5f * s, 6.5f * c, 6.5f * s, 4, 0xE6C83C); }
     }
 
+    /** De face, avec ses pattes et ses cloches. */
+    private static void entier(Peintre p) { for (int s = -1; s <= 1; s += 2) { p.boite(s * 9 - 2, 20, s * 9 + 2, 30, 0xC9C2B4); p.boite(s * 13 - 6, -28, s * 13 + 6, -20, allure.cloches); } devant(p); }
+
+    // --- projeté : une image, que Projecteurs pose sur les surfaces ----------------------------------------------------------------------
+    private static final int COTE = 256; private static final float TOUR = 34; private static net.minecraft.client.renderer.texture.DynamicTexture diapo; private static List<Object> peinte;
+    /** null : il n'est pas projeté en ce moment. */
+    static Projecteurs.Image projete() {
+        if (!la() || vu.genre() != Nid.PROJECTION) return null; glisser(); var a = List.<Object>of(texte, vu.minutes(), secondes(), vu.humeur()); if (!a.equals(peinte)) { peinte = a; peindre(); }
+        float g = .26f * vu.gros() / 1000; return new Projecteurs.Image(diapo.getId(), (float) vu.terrain().s(x), (float) vu.terrain().t(y), g, g, new Projection.Source(vu.pos(), vu.pose(), vu.entite()), vu.terrain().autres());
+    }
+    /** Le même dessin, peint dans une image : deux points par point, puis lissé. */
+    private static void peindre() {
+        int n = COTE * 2; int[] f = new int[n * n]; entier(new Peintre(new Toile(f, n), new Matrix4f().scale(n / 2f / TOUR).translate(TOUR, TOUR, 0), 0, 255));
+        if (diapo == null) { diapo = new net.minecraft.client.renderer.texture.DynamicTexture(COTE, COTE, false); diapo.setFilter(true, false); diapo.bind(); com.mojang.blaze3d.platform.GlStateManager._texParameter(3553, 10242, 33071); com.mojang.blaze3d.platform.GlStateManager._texParameter(3553, 10243, 33071); } var im = diapo.getPixels();
+        for (int j = 0; j < COTE; j++) for (int i = 0; i < COTE; i++) { int r = 0, v = 0, b = 0, k = 0; for (int q = 0; q < 4; q++) { int c = f[(2 * j + q / 2) * n + 2 * i + q % 2]; if (c != 0) { k++; r += c >> 16 & 255; v += c >> 8 & 255; b += c & 255; } } im.setPixelRGBA(i, j, k == 0 ? 0 : k * 255 / 4 << 24 | b / k << 16 | v / k << 8 | r / k); } diapo.upload();
+    }
+    /** Reçoit des quadrilatères convexes et les remplit, dans l'ordre. */
+    private static final class Toile implements VertexConsumer {
+        private final int[] f; private final int n; private final float[] p = new float[8]; private int k, couleur; Toile(int[] f, int n) { this.f = f; this.n = n; }
+        @Override public VertexConsumer addVertex(float x, float y, float z) { p[k++] = x; p[k++] = y; return this; }
+        @Override public VertexConsumer setColor(int r, int g, int b, int a) { couleur = 255 << 24 | r << 16 | g << 8 | b; if (k == 8) { k = 0; remplir(); } return this; }
+        private void remplir() {
+            float h = n, b = 0; for (int i = 1; i < 8; i += 2) { h = java.lang.Math.min(h, p[i]); b = java.lang.Math.max(b, p[i]); }
+            for (int y = java.lang.Math.max(0, (int) h); y < java.lang.Math.min(n, b + 1); y++) { float c = y + .5f, g = 1e9f, d = -1e9f; for (int i = 0; i < 4; i++) { float x1 = p[2 * i], y1 = p[2 * i + 1], x2 = p[(2 * i + 2) % 8], y2 = p[(2 * i + 3) % 8]; if (y1 <= c == y2 <= c) continue; float x = x1 + (x2 - x1) * (c - y1) / (y2 - y1); g = java.lang.Math.min(g, x); d = java.lang.Math.max(d, x); } for (int x = java.lang.Math.max(0, java.lang.Math.round(g)); x < java.lang.Math.min(n, java.lang.Math.round(d)); x++) f[y * n + x] = couleur; }
+        }
+        @Override public VertexConsumer setUv(float u, float v) { return this; } @Override public VertexConsumer setUv1(int u, int v) { return this; } @Override public VertexConsumer setUv2(int u, int v) { return this; } @Override public VertexConsumer setNormal(float x, float y, float z) { return this; }
+    }
+
     // --- dans le monde ------------------------------------------------------------------------------------------------------------------------
     static void dessin(RenderLevelStageEvent e) {
-        if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS || !la() || vu.ou() == 3) return; Minecraft mc = Minecraft.getInstance(); if (mc.level == null) return; glisser();
+        if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS || !la() || vu.ou() == 3 || vu.genre() == Nid.PROJECTION) return; Minecraft mc = Minecraft.getInstance(); if (mc.level == null) return; glisser();
         PoseStack ps = e.getPoseStack(); Vec3 cam = e.getCamera().getPosition(), c; Direction dir = Direction.NORTH; Pose q = vu.pose(); var buf = mc.renderBuffers().bufferSource();
         if (vu.ou() == 2) { var t = mc.level.getEntity(vu.entite()); if (t == null || vu.genre() != 3) return; c = t.getPosition(e.getPartialTick().getGameTimeDeltaPartialTick(false)).add(0, .19, 0); }
         else { if (!(mc.level.getBlockEntity(vu.pos()) instanceof CadreBE b) || b.trouver(q) == null || q.bion() == null) return; dir = q.dir(); c = Vec3.atLowerCornerOf(vu.pos()).add((q.mm(Direction.Axis.X) + q.mmMax(Direction.Axis.X)) / 2048., (q.mm(Direction.Axis.Y) + q.mmMax(Direction.Axis.Y)) / 2048., (q.mm(Direction.Axis.Z) + q.mmMax(Direction.Axis.Z)) / 2048.); }
@@ -111,7 +139,7 @@ public final class Tic {
 
     // --- sur le téléphone ------------------------------------------------------------------------------------------------------------------------
     /** `t` : la hauteur de son corps, en points. */
-    private static void plat(GuiGraphics g, float cx, float cy, float t) { g.pose().pushPose(); g.pose().translate(cx, cy, 300); float k = t / 42; g.pose().scale(k, k, 1); VertexConsumer v = g.bufferSource().getBuffer(RenderType.debugQuads()); Peintre p = new Peintre(v, g.pose().last().pose(), .02f, 255); for (int s = -1; s <= 1; s += 2) { p.boite(s * 9 - 2, 20, s * 9 + 2, 30, 0xC9C2B4); p.boite(s * 13 - 6, -28, s * 13 + 6, -20, allure.cloches); } devant(p); g.flush(); g.bufferSource().endBatch(RenderType.debugQuads()); g.pose().popPose(); }
+    private static void plat(GuiGraphics g, float cx, float cy, float t) { g.pose().pushPose(); g.pose().translate(cx, cy, 300); float k = t / 42; g.pose().scale(k, k, 1); VertexConsumer v = g.bufferSource().getBuffer(RenderType.debugQuads()); entier(new Peintre(v, g.pose().last().pose(), .02f, 255)); g.flush(); g.bufferSource().endBatch(RenderType.debugQuads()); g.pose().popPose(); }
     /** Téléphone en main, rangé : tout petit, à côté des barres. */
     static void coin(GuiGraphics g, int px, int py) { if (la() && vu.ou() == 3) plat(g, px + 9, py - 9, 14); }
     static void ecran(GuiGraphics g, int ex, int ey, int el, int eh) { if (!la() || vu.ou() != 3) return; glisser(); plat(g, ex + 16 + (el - 32) * x / 1000, ey + 20 + (eh - 44) * y / 1000, 24); }

@@ -25,9 +25,9 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 public final class Nid {
     // --- ce qu'une pièce a dedans --------------------------------------------------------------------------------------------------
-    /** @param puce elle a un firmware @param radio sa puce capte les antennes @param montre 0 rien, 1 anneau, 2 matrice, 3 hologramme */
+    /** @param puce elle a un firmware @param radio sa puce capte les antennes @param montre 0 rien, 1 anneau, 2 matrice, 3 hologramme, 4 projecteur */
     record Puce(boolean puce, boolean radio, int montre, boolean son, boolean mouvement) {}
-    static final int ANNEAU = 1, MATRICE = 2, HOLOGRAMME = 3; private static final List<String> MONTRES = List.of("", "anneau", "matrice", "hologramme");
+    static final int ANNEAU = 1, MATRICE = 2, HOLOGRAMME = 3; public static final int PROJECTION = 4; private static final List<String> MONTRES = List.of("", "anneau", "matrice", "hologramme");
     private static final Puce RIEN = new Puce(false, false, 0, false, false); private static final Map<String, Puce> PUCES = new ConcurrentHashMap<>();
     static Puce puce(String id) { return PUCES.computeIfAbsent(id, Nid::lire); }
     static boolean utile(String id) { return puce(id) != RIEN; }
@@ -35,7 +35,7 @@ public final class Nid {
     private static Puce lire(String id) {
         if (id.equals("cubion_tuyau")) return RIEN; var b = Catalogue.BIONS.get(id); boolean p = false, r = false, s = false, m = false; int v = 0;
         if (b != null) { for (String k : b.recette().keySet()) { var c = Catalogue.PIECES.get(k); p |= !c.puce().isEmpty(); r |= c.puce().equals("radio"); s |= c.sens().equals("son"); m |= c.sens().equals("mouvement"); } v = b.leds() > 0 ? MATRICE : MONTRES.indexOf(Catalogue.MONTRE.getOrDefault(id, "")); }
-        else { var d = Univers.connue(id); if (d == null) return RIEN; JsonObject o = d.brut(); if (o.has("puce")) { p = true; r = o.get("puce").getAsString().equals("radio"); if (o.get("puce").getAsString().equals("non")) p = false; } var k = Programme.de(id); if (k != null) { s = k.micro(); m = k.gyro(); } }
+        else { var d = Univers.connue(id); if (d == null) return RIEN; JsonObject o = d.brut(); if (o.has("puce")) { p = true; r = o.get("puce").getAsString().equals("radio"); if (o.get("puce").getAsString().equals("non")) p = false; } if (o.has("machine") && o.getAsJsonObject("machine").has("projecteur")) v = PROJECTION; var k = Programme.de(id); if (k != null) { s = k.micro(); m = k.gyro(); } }
         return p || s || m || v > 0 ? new Puce(p, r, v, s, m) : RIEN;
     }
     /** Une pièce d'univers qui ne dit rien : sa recette le dit. C'est écrit dans sa description, donc ça voyage avec elle. */
@@ -52,18 +52,18 @@ public final class Nid {
     // --- un appareil : ce qui est monté ensemble, avec au moins une puce --------------------------------------------------------------
     /** Ce qui le montre : une seule face par appareil, il n'y a qu'un Tic. */
     record Vitrine(BlockPos pos, Pose pose, int genre) {}
-    record Appareil(String nom, Vec3 p, boolean radio, boolean son, boolean mouvement, Vitrine vitrine) {
-        CompoundTag ecrire() { CompoundTag t = new CompoundTag(); t.putString("nom", nom); t.putDouble("x", p.x); t.putDouble("y", p.y); t.putDouble("z", p.z); t.putBoolean("radio", radio); t.putBoolean("son", son); t.putBoolean("mvt", mouvement); if (vitrine != null) { t.put("vue", new Posee(vitrine.pose).ecrire()); t.putLong("vp", vitrine.pos.asLong()); t.putInt("vg", vitrine.genre); } return t; }
-        static Appareil lire(CompoundTag t) { Posee v = t.contains("vue") ? Posee.lire(t.getCompound("vue")) : null; return new Appareil(t.getString("nom"), new Vec3(t.getDouble("x"), t.getDouble("y"), t.getDouble("z")), t.getBoolean("radio"), t.getBoolean("son"), t.getBoolean("mvt"), v == null ? null : new Vitrine(BlockPos.of(t.getLong("vp")), v.pose, t.getInt("vg"))); }
+    record Appareil(String nom, Vec3 p, boolean radio, boolean son, boolean mouvement, Vitrine vitrine, /** Ses projecteurs : allumés, ils passent avant. */ List<Vitrine> projos) {
+        CompoundTag ecrire() { CompoundTag t = new CompoundTag(); t.putString("nom", nom); t.putDouble("x", p.x); t.putDouble("y", p.y); t.putDouble("z", p.z); t.putBoolean("radio", radio); t.putBoolean("son", son); t.putBoolean("mvt", mouvement); if (vitrine != null) { t.put("vue", new Posee(vitrine.pose).ecrire()); t.putLong("vp", vitrine.pos.asLong()); t.putInt("vg", vitrine.genre); } if (!projos.isEmpty()) { ListTag l = new ListTag(); for (Vitrine v : projos) { CompoundTag x = new Posee(v.pose).ecrire(); x.putLong("vp", v.pos.asLong()); l.add(x); } t.put("projos", l); } return t; }
+        static Appareil lire(CompoundTag t) { List<Vitrine> l = new ArrayList<>(); for (Tag x : t.getList("projos", Tag.TAG_COMPOUND)) if (Posee.lire((CompoundTag) x) instanceof Posee q) l.add(new Vitrine(BlockPos.of(((CompoundTag) x).getLong("vp")), q.pose, PROJECTION)); Posee v = t.contains("vue") ? Posee.lire(t.getCompound("vue")) : null; return new Appareil(t.getString("nom"), new Vec3(t.getDouble("x"), t.getDouble("y"), t.getDouble("z")), t.getBoolean("radio"), t.getBoolean("son"), t.getBoolean("mvt"), v == null ? null : new Vitrine(BlockPos.of(t.getLong("vp")), v.pose, t.getInt("vg")), List.copyOf(l)); }
     }
     static Appareil monter(List<CadreBE.Noeud> g) {
-        BlockPos ou = null; Pose chef = null; boolean radio = false, son = false, mvt = false, cubion = false; Vitrine v = null;
+        BlockPos ou = null; Pose chef = null; boolean radio = false, son = false, mvt = false, cubion = false; Vitrine v = null; List<Vitrine> projos = new ArrayList<>();
         for (var n : g) {
-            String id = n.p().pose.id(); cubion |= n.p().pose.cage(); Puce q = puce(id); if (q == RIEN) continue; BlockPos p = n.be().getBlockPos(); son |= q.son; mvt |= q.mouvement; if (q.montre > 0 && (v == null || q.montre > v.genre)) v = new Vitrine(p.immutable(), n.p().pose, q.montre);
+            String id = n.p().pose.id(); cubion |= n.p().pose.cage(); Puce q = puce(id); if (q == RIEN) continue; BlockPos p = n.be().getBlockPos(); son |= q.son; mvt |= q.mouvement; if (q.montre == PROJECTION) projos.add(new Vitrine(p.immutable(), n.p().pose, PROJECTION)); else if (q.montre > 0 && (v == null || q.montre > v.genre)) v = new Vitrine(p.immutable(), n.p().pose, q.montre);
             if (!q.puce) continue; radio |= q.radio; if (ou == null || p.asLong() < ou.asLong() || p.equals(ou) && n.p().pose.toString().compareTo(chef.toString()) < 0) { ou = p.immutable(); chef = n.p().pose; }
         }
         if (ou == null) return null; String t = cubion ? "cubion" : chef.id().replaceFirst("^.*:", "").replaceAll("[^a-z0-9]", "");
-        return new Appareil(t + "-" + (ou.getX() * 64 + chef.x()) + "-" + (ou.getY() * 64 + chef.y()) + "-" + (ou.getZ() * 64 + chef.z()), chef.boite().getCenter().add(Vec3.atLowerCornerOf(ou)), radio, son, mvt, v);
+        return new Appareil(t + "-" + (ou.getX() * 64 + chef.x()) + "-" + (ou.getY() * 64 + chef.y()) + "-" + (ou.getZ() * 64 + chef.z()), chef.boite().getCenter().add(Vec3.atLowerCornerOf(ou)), radio, son, mvt, v, List.copyOf(projos));
     }
     /** Un endroit où il peut être en ce moment. `nets` : les réseaux qui y arrivent, par le câble ou par la radio de sa puce. */
     private record Lieu(String nom, ServerLevel l, Vec3 p, Set<Integer> nets, Appareil a, Set<BlockPos> blocs, boolean passerelle, ServerPlayer j, CubionTuyau t) { boolean relie(Set<Integer> n) { return !Collections.disjoint(nets, n); } }
@@ -79,8 +79,35 @@ public final class Nid {
         }
         List<Lieu> l = new ArrayList<>(fixes);
         for (ServerPlayer j : s.getPlayerList().getPlayers()) if (telephone(j)) { int r = Toile.chemin(j.serverLevel(), j.getEyePosition()).reseau(); l.add(new Lieu("telephone-" + j.getUUID().toString().substring(0, 8), j.serverLevel(), j.getEyePosition(), r < 0 ? Set.of() : Set.of(r), null, Set.of(), false, j, null)); }
-        for (CubionTuyau t : ROULANTS) if (!t.isRemoved() && t.level() instanceof ServerLevel w) { boolean p = false, r = false, son = false, mvt = false; int g = 0; for (Posee x : t.contenu()) { Puce q = puce(x.pose.id()); p |= q.puce; r |= q.radio; son |= q.son; mvt |= q.mouvement; g = Math.max(g, q.montre); } if (!p) continue; int n = r ? Toile.chemin(w, t.position()).reseau() : -1; String nom = "roulant-" + t.getUUID().toString().substring(0, 8); l.add(new Lieu(nom, w, t.position(), n < 0 ? Set.of() : Set.of(n), new Appareil(nom, t.position(), r, false, false, g == 0 ? null : new Vitrine(t.blockPosition(), null, g)), Set.of(), false, null, t)); }
+        for (CubionTuyau t : ROULANTS) if (!t.isRemoved() && t.level() instanceof ServerLevel w) { boolean p = false, r = false, son = false, mvt = false; int g = 0; List<Vitrine> o = new ArrayList<>(); for (Posee x : t.contenu()) { Puce q = puce(x.pose.id()); p |= q.puce; r |= q.radio; son |= q.son; mvt |= q.mouvement; if (q.montre == PROJECTION) o.add(new Vitrine(t.blockPosition(), x.pose, PROJECTION)); else g = Math.max(g, q.montre); } if (!p) continue; int n = r ? Toile.chemin(w, t.position()).reseau() : -1; String nom = "roulant-" + t.getUUID().toString().substring(0, 8); l.add(new Lieu(nom, w, t.position(), n < 0 ? Set.of() : Set.of(n), new Appareil(nom, t.position(), r, false, false, g == 0 ? null : new Vitrine(t.blockPosition(), null, g), o), Set.of(), false, null, t)); }
         return l;
+    }
+    // --- les projecteurs : ce qu'ils éclairent est l'endroit où il est -------------------------------------------------------------------
+    private record Eclaire(Vitrine v, Projection.Terrain t) {} private record Garde(Object cle, long quand, Projection.Terrain t) {}
+    private static final Map<Projection.Source, Garde> TERRAINS = new HashMap<>(); /** Ce qui le montre en ce moment. */ private static Eclaire ecran;
+    private static Map<Projection.Source, Projection.Foyer> allumes(Lieu c) {
+        Map<Projection.Source, Projection.Foyer> m = new LinkedHashMap<>(); if (c.a == null) return m;
+        for (Vitrine v : c.a.projos) if (c.t != null) { for (Posee p : c.t.contenu()) if (p.pose.equals(v.pose) && Projection.allume(c.t, p)) m.put(new Projection.Source(c.t.blockPosition(), v.pose, c.t.getId()), Projection.de(c.t, v.pose, c.t.angle(1), c.t.position())); }
+            else if (c.l.isLoaded(v.pos) && c.l.getBlockEntity(v.pos) instanceof CadreBE b && b.trouver(v.pose) instanceof Posee p && p.on) m.put(new Projection.Source(v.pos, v.pose, 0), Projection.de(v.pos, v.pose));
+        m.values().removeIf(Objects::isNull); return m;
+    }
+    /** Un projecteur allumé qui touche quelque chose passe avant le reste ; sinon ce que l'appareil a d'autre. */
+    private static Eclaire ecran(Lieu c, List<Lieu> tous) {
+        if (c == null || c.a == null) return null; var ici = allumes(c);
+        if (!ici.isEmpty()) {
+            Map<Projection.Source, Projection.Foyer> tout = new LinkedHashMap<>(ici); for (Lieu x : tous) if (x != c && x.a != null && !x.a.projos.isEmpty() && x.l == c.l && x.p.distanceToSqr(c.p) < 32 * 32 && x.relie(c.nets)) tout.putAll(allumes(x)); long t = c.l.getGameTime(); TERRAINS.values().removeIf(g -> t - g.quand > 200 || t < g.quand);
+            for (var e : ici.entrySet()) { var g = TERRAINS.get(e.getKey()); if (g == null || t - g.quand > 40 || g.t.l != c.l || !g.cle.equals(tout)) { var autres = new LinkedHashMap<>(tout); autres.remove(e.getKey()); TERRAINS.put(e.getKey(), g = new Garde(tout, t, new Projection.Terrain(c.l, e.getValue(), autres))); } if (!g.t.vide) return new Eclaire(new Vitrine(e.getKey().pos(), e.getKey().pose(), PROJECTION), g.t); }
+        }
+        return c.a.vitrine == null ? null : new Eclaire(c.a.vitrine, null);
+    }
+    /** `"tic": {"suit": false}` dans univers.json : on ne lui dit pas où est le joueur. */ static volatile boolean suit = true; /** Pour les bancs : quelqu'un, sans vrai joueur. */ static AABB quelquun;
+    /** Le joueur le plus proche de lui, et l'endroit de cette surface (ou de ce volume) qui en est le plus près, en ‰. */
+    private static JsonObject cible(Lieu c, Eclaire e, int x, int y) {
+        if (!suit || e == null || e.t == null && e.v.genre != HOLOGRAMME) return null; var ou = e.t == null ? null : e.t.eclaire(x, y); Vec3 lui = ou == null ? c.p : ou.p(); List<AABB> gens = new ArrayList<>(); for (ServerPlayer q : c.l.players()) if (!q.isSpectator() && q.isAlive()) gens.add(q.getBoundingBox()); if (quelquun != null) gens.add(quelquun); AABB j = null; double d = 24 * 24; for (AABB q : gens) { double k = q.distanceToSqr(lui); if (k < d) { d = k; j = q; } } if (j == null) return null; JsonObject r = new JsonObject();
+        if (e.t != null) { double[] p = e.t.pres(j); if (p == null) return null; r.addProperty("x", (int) Math.round(p[0])); r.addProperty("y", (int) Math.round(p[1])); return r; }
+        // dans l'hologramme : 40 × 24 × 28 mm, tourné comme il est dessiné (client/Tic)
+        Vec3 q = j.getCenter().add(0, j.getYsize() * .4, 0).subtract(c.t != null || e.v.pose == null ? c.p : Vec3.atLowerCornerOf(e.v.pos).add(e.v.pose.boite().getCenter())); org.joml.Vector3f f = new org.joml.Vector3f(0, 0, 1); if (c.t == null && e.v.pose != null) { Direction k = e.v.pose.dir(); f = k.getAxis() == Direction.Axis.Y ? Rot.q(e.v.pose.rot()).transform(new org.joml.Vector3f(0, 1, 0)) : new org.joml.Vector3f(k.getStepX(), 0, k.getStepZ()); }
+        double a = Math.atan2(f.x, f.z), lx = q.x * Math.cos(a) - q.z * Math.sin(a), lz = q.x * Math.sin(a) + q.z * Math.cos(a); r.addProperty("x", (int) Math.clamp(500 + lx / .02 * 500, 0, 1000)); r.addProperty("y", (int) Math.clamp(500 - q.y / .012 * 500, 0, 1000)); r.addProperty("z", (int) Math.clamp(500 + lz / .014 * 500, 0, 1000)); return r;
     }
     private static boolean telephone(ServerPlayer j) { return !j.isSpectator() && j.getInventory().contains(x -> x.getItem() instanceof TelephoneItem); }
 
@@ -112,7 +139,7 @@ public final class Nid {
         if (invite != null) { try { invite.getOutputStream().close(); if (!invite.waitFor(4, TimeUnit.SECONDS)) invite.destroy(); } catch (IOException | InterruptedException e) { invite.destroy(); } }
         if (ecoute != null) { ecoute.stop(0); ((ExecutorService) ecoute.getExecutor()).shutdownNow(); } ecoute = null; vider();
     }
-    private static void vider() { fixes = List.of(); sale = true; COURRIER.clear(); RATES.clear(); PUCES.clear(); ROULANTS.clear(); VUS.clear(); tic = null; dernier = lance = 0; apporte = arret = route = false; invite = null; chez = null; bruits = secousses = 0; sonne = secoue = 0; avant = null; }
+    private static void vider() { fixes = List.of(); sale = true; COURRIER.clear(); RATES.clear(); PUCES.clear(); ROULANTS.clear(); VUS.clear(); tic = null; dernier = lance = 0; apporte = arret = route = false; invite = null; chez = null; bruits = secousses = 0; sonne = secoue = 0; avant = null; ecran = null; TERRAINS.clear(); }
 
     // --- parler au nid d'à côté : cette machine seulement, avec la clé -------------------------------------------------------------------
     private static void demande(HttpExchange x) {
@@ -149,10 +176,16 @@ public final class Nid {
         JsonArray a = new JsonArray(), b = new JsonArray(), c = new JsonArray(); portes.forEach(a::add); entrees.forEach(b::add); passages.keySet().forEach(c::add); r.add("portes", a); r.add("entrees", b); r.add("passages", c);
         JsonArray recu = new JsonArray(); COURRIER.forEach((u, f) -> { JsonObject m; while ((m = f.poll()) != null) { JsonObject e = new JsonObject(); e.addProperty("de", u); e.add("msg", m); recu.add(e); } }); r.add("courrier", recu);
         // qui pourrait le voir : les joueurs près d'un appareil qui le montre
-        int vus = 0; for (ServerPlayer j : serveur.getPlayerList().getPlayers()) if (!j.isSpectator()) for (Lieu x : tous) if ((x.j == j || x.a != null && x.a.vitrine != null && x.l == j.level() && x.p.distanceToSqr(j.position()) < 24 * 24) && (cur != null ? x.relie(cur.nets) : x.relie(net))) { vus++; break; } r.addProperty("vus", Math.min(3, vus));
-        if (cur != null) { sentir(cur, r); if (cur.t != null && cur.t.roule()) { int[] f = cur.t.ticFait(); r.add("moteur", liste(liste("avance", f[0], f[1]), liste("tourne", f[2], f[3]))); if (o.has("bouge")) { int[] v = new int[2]; for (JsonElement e : Univers.liste(o, "bouge")) { JsonArray z = e.getAsJsonArray(); int n = z.get(0).getAsString().equals("avance") ? 0 : z.get(0).getAsString().equals("tourne") ? 1 : -1; if (n >= 0) v[n] = Math.clamp((int) z.get(1).getAsDouble(), -100, 100); } cur.t.tic(v[0], v[1]); } } avant = cur; }
+        int vus = 0; for (ServerPlayer j : serveur.getPlayerList().getPlayers()) if (!j.isSpectator()) for (Lieu x : tous) if ((x.j == j || x.a != null && (x.a.vitrine != null || !x.a.projos.isEmpty()) && x.l == j.level() && x.p.distanceToSqr(j.position()) < 24 * 24) && (cur != null ? x.relie(cur.nets) : x.relie(net))) { vus++; break; } r.addProperty("vus", Math.min(3, vus));
+        ecran = ecran(cur, tous); if (cur != null) { sentir(cur, r); if (cur.t != null && cur.t.roule()) { int[] f = cur.t.ticFait(); r.add("moteur", liste(liste("avance", f[0], f[1]), liste("tourne", f[2], f[3]))); if (o.has("bouge")) { int[] v = new int[2]; for (JsonElement e : Univers.liste(o, "bouge")) { JsonArray z = e.getAsJsonArray(); int n = z.get(0).getAsString().equals("avance") ? 0 : z.get(0).getAsString().equals("tourne") ? 1 : -1; if (n >= 0) v[n] = Math.clamp((int) z.get(1).getAsDouble(), -100, 100); } cur.t.tic(v[0], v[1]); } } avant = cur; }
         else if (!la) avant = null;
-        r.addProperty("ecran", cur == null ? "" : cur.j != null ? "x,y" : cur.a != null && cur.a.vitrine != null && cur.a.vitrine.genre == HOLOGRAMME ? "x,y,z" : ""); tic = la ? new Etat(cur == null ? "" : cur.nom, o.has("montre") && o.get("montre").isJsonObject() ? o.getAsJsonObject("montre") : new JsonObject()) : null; montrer(cur); return r;
+        r.addProperty("ecran", cur == null ? "" : cur.j != null ? "x,y" : ecran != null && ecran.t != null ? "x,y" : ecran != null && ecran.v.genre == HOLOGRAMME ? "x,y,z" : ""); tic = la ? new Etat(cur == null ? "" : cur.nom, o.has("montre") && o.get("montre").isJsonObject() ? o.getAsJsonObject("montre") : new JsonObject()) : null;
+        // projeté, il est toujours sur une surface éclairée : là où il n'y en a pas, il revient au bord
+        if (cur != null && tic.montre.has("pos") && tic.montre.get("pos").isJsonObject() && tic.montre.getAsJsonObject("pos") instanceof JsonObject p && p.has("x") && p.has("y") && p.has("z") == (ecran != null && ecran.t == null)) {
+            int x = part(p, "x"), y = part(p, "y"); if (ecran != null && ecran.t != null) { double[] z = ecran.t.rentrer(x, y); if (z != null) { JsonObject n = new JsonObject(); n.addProperty("x", x = (int) Math.round(z[0])); n.addProperty("y", y = (int) Math.round(z[1])); r.add("place", n); tic.montre.add("pos", n); }
+                var u = ecran.t.eclaire(x, y); if (u != null) { JsonArray s = r.getAsJsonArray("sens"); s.add(liste("lumiere", ecran.t.nettete(u))); s.add(liste(u.cote() == Direction.UP ? "sol" : u.cote() == Direction.DOWN ? "plafond" : "mur", 100)); } }
+            JsonObject k = cible(cur, ecran, x, y); if (k != null) r.add("cible", k); }
+        montrer(cur); return r;
     }
     /** Seulement ce que l'appareil a : un micro, un gyroscope, une radio qui entend les téléphones à 10 m, la main qui le tient. */
     private static void sentir(Lieu c, JsonObject r) {
@@ -180,11 +213,11 @@ public final class Nid {
     // --- le montrer -------------------------------------------------------------------------------------------------------------------------
     private static final Set<UUID> VUS = new HashSet<>();
     private static void montrer(Lieu c) {
-        Reseau.TicVu v = null; double loin = 0; JsonObject m = tic == null ? null : tic.montre;
-        if (c != null && m != null && (c.j != null || c.a != null && c.a.vitrine != null)) {
+        var z = ecran == null ? null : ecran.v; Reseau.TicVu v = null; double loin = 0; JsonObject m = tic == null ? null : tic.montre;
+        if (c != null && m != null && (c.j != null || z != null)) {
             String[] h = Univers.texte(m, "heure", "0:0").split(":"); int min = 0; try { min = Integer.parseInt(h[0]) % 24 * 60 + Integer.parseInt(h[1]) % 60; } catch (RuntimeException e) { /* pas d'heure */ }
-            JsonObject p = m.has("pos") && m.get("pos").isJsonObject() ? m.getAsJsonObject("pos") : new JsonObject(); String al = m.has("allure") ? m.get("allure").toString() : ""; var z = c.a == null ? null : c.a.vitrine;
-            v = new Reseau.TicVu(c.j != null ? 3 : c.t != null ? 2 : 1, z == null ? BlockPos.ZERO : z.pos, z == null || z.pose == null ? new Pose("nid", 0, 0, 0, 0) : z.pose, c.t != null ? c.t.getId() : 0, z == null ? 0 : z.genre, min, m.has("sec") && m.get("sec").isJsonPrimitive() ? Math.floorMod(m.get("sec").getAsInt(), 60) : 0, court(Univers.texte(m, "humeur", "")), al.length() > 4096 ? "" : al, part(p, "x"), part(p, "y"), part(p, "z"), m.has("gros") && m.get("gros").isJsonPrimitive() ? Math.clamp(m.get("gros").getAsInt(), 1000, 2500) : 1000); loin = 64 * 64;
+            JsonObject p = m.has("pos") && m.get("pos").isJsonObject() ? m.getAsJsonObject("pos") : new JsonObject(); String al = m.has("allure") ? m.get("allure").toString() : "";
+            v = new Reseau.TicVu(c.j != null ? 3 : c.t != null ? 2 : 1, z == null ? BlockPos.ZERO : z.pos, z == null || z.pose == null ? new Pose("nid", 0, 0, 0, 0) : z.pose, c.t != null ? c.t.getId() : 0, z == null ? 0 : z.genre, min, m.has("sec") && m.get("sec").isJsonPrimitive() ? Math.floorMod(m.get("sec").getAsInt(), 60) : 0, court(Univers.texte(m, "humeur", "")), al.length() > 4096 ? "" : al, part(p, "x"), part(p, "y"), part(p, "z"), m.has("gros") && m.get("gros").isJsonPrimitive() ? Math.clamp(m.get("gros").getAsInt(), 1000, 2500) : 1000, ecran == null || ecran.t == null ? Projection.Vue.RIEN : ecran.t.vue); loin = 64 * 64;
         }
         for (ServerPlayer j : serveur.getPlayerList().getPlayers()) { boolean le = v != null && (c.j != null ? c.j == j : j.level() == c.l && j.position().distanceToSqr(c.p) < loin) && j.connection.hasChannel(Reseau.TicVu.T); if (le) { PacketDistributor.sendToPlayer(j, v); VUS.add(j.getUUID()); } else if (VUS.remove(j.getUUID()) && j.connection.hasChannel(Reseau.TicVu.T)) PacketDistributor.sendToPlayer(j, Reseau.TicVu.RIEN); }
     }
@@ -206,7 +239,7 @@ public final class Nid {
         String m = la ? "Tic est ici" : ecoute == null ? "Pas de nid ici" : chez != null ? dehors() : c == null || c.nets.isEmpty() ? "Pas de réseau : il faut un câble, ou une antenne pas trop loin" : net ? "Relié au vrai internet : Tic peut venir" : porte ? "Relié à une porte vers un autre univers : Tic peut passer" : "Relié : il manque une porte vers un autre univers" + (apporte ? "" : ", ou une grande antenne"); j.displayClientMessage(Component.literal(m).withColor(la || net || porte ? 0x46BE78 : 0xFF9A3D), true);
     }
     /** Pour les bancs d'essai. */
-    static String essai() { JsonObject o = new JsonObject(); o.addProperty("tic", tic == null ? "" : tic.lieu); o.addProperty("ici", tic != null); o.addProperty("demandes", demandes); JsonArray a = new JsonArray(); Set<Integer> n = Toile.dehors(); for (Lieu x : tous(serveur)) { JsonObject y = new JsonObject(); y.addProperty("nom", x.nom); y.addProperty("net", x.relie(n)); y.addProperty("relie", !x.nets.isEmpty()); a.add(y); } o.add("lieux", a); return o.toString(); }
+    static String essai() { JsonObject o = new JsonObject(); o.addProperty("tic", tic == null ? "" : tic.lieu); o.addProperty("ici", tic != null); o.addProperty("demandes", demandes); if (ecran != null) { o.addProperty("ecran", ecran.v.genre); if (ecran.t != null && tic != null && tic.montre.has("pos") && tic.montre.get("pos").isJsonObject()) { var p = tic.montre.getAsJsonObject("pos"); var q = ecran.t.eclaire(part(p, "x"), part(p, "y")); if (q != null) { o.add("place", liste(q.p().x, q.p().y, q.p().z)); o.addProperty("cote", q.cote().getName()); } } } JsonArray a = new JsonArray(); Set<Integer> n = Toile.dehors(); for (Lieu x : tous(serveur)) { JsonObject y = new JsonObject(); y.addProperty("nom", x.nom); y.addProperty("net", x.relie(n)); y.addProperty("relie", !x.nets.isEmpty()); a.add(y); } o.add("lieux", a); return o.toString(); }
     /** Pour les essais du mod : les appareils d'un monde. */
     static List<Appareil> appareils(ServerLevel l) { return Machines.de(l).machines.stream().map(m -> m.appareil).filter(Objects::nonNull).toList(); }
     private Nid() {}
