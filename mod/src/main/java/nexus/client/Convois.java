@@ -64,7 +64,7 @@ public final class Convois {
     /** Ce qu'on a montré à une trieuse ou à une pince : aux quatre coins de sa face. */
     private static void modeles(Minecraft mc, PoseStack ps, MultiBufferSource buf, CadreBE b, Posee p) {
         Vec3 m = p.pose.boite().getCenter().add(Vec3.atLowerCornerOf(b.getBlockPos())); Direction d = p.pose.dir(), h = Rot.tourner(p.pose.rot(), Direction.UP); Vec3 n = Vec3.atLowerCornerOf(d.getNormal()), y = Vec3.atLowerCornerOf(h.getNormal()), x = y.cross(n); int[] mm = p.pose.bion().enMm(); int l = lumiere(mc, m, d), i = 0;
-        for (String k : Convoi.filtre(p)) { ItemStack s = Convoi.objet(k); double a = (i % 2 == 0 ? -1 : 1) * 51 / 1024.0, c = (i < 2 ? 1 : -1) * 51 / 1024.0; i++; if (!s.isEmpty()) petit(mc, ps, buf, s, m.add(n.scale(mm[2] / 2048.0 + .002)).add(x.scale(a)).add(y.scale(c)), d, h, .022f, l); }
+        for (String k : Convoi.filtre(p)) { ItemStack s = Convoi.objet(k); double a = (i % 2 == 0 ? -1 : 1) * java.lang.Math.min(51, mm[0] / 2 - 8) / 1024.0, c = (i < 2 ? 1 : -1) * java.lang.Math.min(51, mm[1] / 2 - 8) / 1024.0; i++; if (!s.isEmpty()) petit(mc, ps, buf, s, m.add(n.scale(mm[2] / 2048.0 + .002)).add(x.scale(a)).add(y.scale(c)), d, h, .022f, l); }
     }
     /** Le bras d'une pince : une épaule sur sa face, un coude, deux doigts. Il va d'un bord à l'autre en passant par-dessus. */
     private static void bras(Minecraft mc, PoseStack ps, MultiBufferSource buf, Posee p, Vec3 m, long t, float partiel, int l) {

@@ -47,7 +47,18 @@ def poseuse():
     """Une bouche carrée, quatre rouleaux qui poussent le bloc dehors."""
     l = [b(0, 0, 12, 128, 128, 4, NUIT)] + [b(0, y, 0, 128, 14, 12, BORD) for y in (0, 114)] + [b(x, 14, 0, 14, 100, 12, BORD) for x in (0, 114)] + [b(18, y, 3, 92, 7, 7, GRIS) for y in (18, 103)] + [b(x, 28, 3, 7, 72, 7, GRIS) for x in (18, 103)]
     l += [b(x, y, 2.4, 3, 8, .6, ORANGE) for x in (24, 60, 101) for y in (17.5, 102.5)] + [b(28, 28, 11, 72, 72, 1, "#0b1a22")]
-    return {"nom": "Face poseuse", "etat": "idee", "face": True, "mm": [128, 128, 16], "effet": "1,4 kg, 40 W. Pose un bloc devant elle dès que la place est libre. Se sert sur le tapis ou dans le coffre d'à côté.", "connecteurs": [{"vers": "sud", "ou": [64, 64, 16], "taille": 64}], "machine": {"watts": 40, "poseuse": True}, "boites": l}
+    return {"nom": "Face poseuse", "etat": "idee", "face": True, "mm": [128, 128, 16], "effet": "1,4 kg, 40 W. Pose devant elle un bloc, ou une pièce qui se clipse, dès que la place est libre. Se sert sur le tapis ou dans le coffre d'à côté.", "connecteurs": [{"vers": "sud", "ou": [64, 64, 16], "taille": 64}], "machine": {"watts": 40, "poseuse": True}, "boites": l}
+def four():
+    """Un tunnel court : la bande de rouleaux, deux joues en brique réfractaire, quatre résistances rouges et une hotte ouverte au milieu."""
+    l = [b(0, 0, 4, 128, 128, 8, NUIT)] + [b(x, 0, 0, 14, 128, 4, "#8a4b36") for x in (0, 114)]
+    l += [b(18, y, 1.5, 92, 7, 2.5, GRIS) for y in range(4, 124, 12)] + [b(18, y, 2.6, 92, 3, 1.4, "#ff6a30", 1) for y in range(12, 118, 12)] + [b(x, y, 0, 4, 10, .6, ORANGE) for x in (5, 119) for y in (12, 106)]
+    return {"nom": "Face four", "etat": "idee", "face": True, "mm": [128, 128, 12], "effet": "2,1 kg, 600 W quand il chauffe. Un bout de tapis : le minerai s'y arrête et repart en lingots, deux secondes chacun. Le reste passe.", "connecteurs": DOS, "machine": {"watts": 600, "tapis": {"dessus": "nord", "sens": "haut", "four": 40}}, "boites": l}
+def comptoir():
+    """Une borne : trappe devant et derrière au ras d'un tapis, un écran incliné en haut, une bouche de rangement sur les côtés."""
+    l = [b(0, 0, 0, 96, 10, 112, BORD), b(4, 10, 4, 88, 126, 104, NUIT), b(0, 136, 0, 96, 24, 112, BORD)] + [b(x, 10, z, 6, 126, 6, GRIS) for x in (0, 90) for z in (0, 106)]
+    l += [b(12, 100, z, 72, 32, 2, "#0b1a22") for z in (2, 108)] + [b(18, 106 + 8 * i, z, 60 - 16 * i, 4, 1, CYAN, 1) for i in range(3) for z in (1, 110)] + [b(14, 40, z, 68, 48, 2, CUIVRE) for z in (2, 108)] + [b(20, 46, z, 56, 36, 1, "#0b0d14") for z in (1, 110)]
+    l += [b(x, 40, 20, 2, 48, 72, CUIVRE) for x in (2, 92)] + [b(x, 46, 26, 1, 36, 60, "#0b0d14") for x in (1, 94)] + [b(24, 160 - 1, 24, 48, 1, 64, OR)]
+    return {"nom": "Comptoir du magasin", "etat": "idee", "mm": [96, 160, 112], "effet": "3 kg, 15 W. Vend sur ton compte ce qu'un tapis lui apporte, commande ce qui manque à la ligne montée avec lui. Montre-lui un article : il en garde d'avance.", "machine": {"watts": 15, "comptoir": True}, "boites": l}
 def projecteur():
     """Un petit bloc optique DLP au milieu : son objectif au ras de la face, son radiateur autour, sa carte dessous. Rien ne dépasse : la lumière part de z 0."""
     l = [b(0, 0, 13, 128, 128, 3, NUIT)] + [b(0, y, 0, 128, 5, 13, BORD) for y in (0, 123)] + [b(x, 5, 0, 5, 118, 13, BORD) for x in (0, 123)] + [b(x, y, 0, 26, 1.6, .6, OR) for x in (0, 102) for y in (26, 100.4)]
@@ -56,6 +67,8 @@ def projecteur():
     return {"nom": "Face projecteur", "etat": "idee", "face": True, "mm": [128, 128, 16], "puce": "radio", "effet": "310 g, 10 W, 20 lumens. Éclaire les surfaces devant elle, jusqu'à 8 m : plus c'est sombre, mieux on voit. Clic : allumer, éteindre. Sur un réseau, Tic peut venir s'y promener ; plusieurs qui se recouvrent font un seul terrain.", "connecteurs": [{"vers": "sud", "ou": [64, 64, 16], "taille": 64}], "machine": {"watts": 10, "projecteur": {"ouverture": 40, "portee": 8, "lumens": 20}}, "boites": l}
 PIECES = {
   "face-projecteur": (projecteur, [N + "xiao_s3", N + "led", N + "coque", M + "spyglass", M + "copper_ingot"], 1),
+  "face-four": (four, [N + "nema17", N + "galet", N + "coque", M + "furnace", M + "brick", M + "brick", M + "copper_ingot"], 1),
+  "comptoir": (comptoir, [N + "xiao_s3", N + "ecran", N + "coque", N + "coque", M + "chest", M + "redstone"], 1),
   "face-tapis": (tapis, [N + "nema17", N + "galet", N + "galet", N + "coque", M + "leather"], 4),
   "face-foreuse": (foreuse("Face foreuse", "1,9 kg, 150 W. Mine le bloc devant elle comme une pioche en fer, et pose ce qui tombe sur le tapis ou dans le coffre d'à côté.", CLAIR, ORANGE, M + "iron_pickaxe", 2, 150), [N + "nema17", N + "nema17", N + "coque", M + "iron_pickaxe", M + "iron_ingot", M + "iron_ingot"], 1),
   "face-foreuse-diamant": (foreuse("Face foreuse diamant", "2 kg, 300 W. Deux fois plus vite, et l'obsidienne ne l'arrête pas.", "#6fe6dc", CUIVRE, M + "diamond_pickaxe", 4, 300), [N + "nema17", N + "nema17", N + "coque", M + "diamond_pickaxe", M + "iron_ingot", M + "iron_ingot"], 1),
@@ -68,6 +81,6 @@ for nom, (f, r, n) in PIECES.items():
     for x in d["boites"]: assert all(0 <= x[i] < x[i + 3] <= t[i] for i in range(3)), (nom, x)
     assert len(d["boites"]) <= 256; (U / f"pieces/{nom}.json").write_text(json.dumps({"etiquettes": [], **d}, ensure_ascii=False) + "\n"); assert all(i[len(N):] in CAT["composants"] for i in r if i.startswith(N)), r
     q = U / f"data/{ID}/recipe/{nom}.json"; q.parent.mkdir(parents=True, exist_ok=True); q.write_text(json.dumps({"type": M + "crafting_shapeless", "category": "misc", "ingredients": [{"item": i} for i in r], "result": {"id": N + "piece", "count": n, "components": {N + "piece": f"{ID}:{nom}"}}}, indent=1) + "\n"); print(f"✓ {nom} : {len(d['boites'])} boîtes")
-u = json.loads((U / "univers.json").read_text()); neuf = [c for c in ("chaine@1", "face@1", "tapis@1", "foreuse@1", "tri@1", "pince@1", "poseuse@1", "projection@1") if c not in u["requis"]]; u["requis"] += neuf
+u = json.loads((U / "univers.json").read_text()); neuf = [c for c in ("chaine@1", "face@1", "tapis@1", "foreuse@1", "tri@1", "pince@1", "poseuse@1", "projection@1", "four@1", "comptoir@1") if c not in u["requis"]]; u["requis"] += neuf
 if any(i["univers"] == "neant" for i in u.get("inclus", [])): u["creuser"] = {**u.get("creuser", {}), "neant:neant": False}
 (U / "univers.json").write_text(json.dumps(u, ensure_ascii=False, indent=1) + "\n")

@@ -22,11 +22,11 @@ import net.neoforged.neoforge.network.PacketDistributor;
  * Rien ne se perd : bout plein ou courant coupé, tout attend ; tapis retiré, ce qu'il portait tombe.
  */
 public final class Convoi extends SavedData {
-    /** `machine.tapis` : {"dessus": "nord", "sens": "haut"}. De quel côté sont les objets, et vers où ils vont, la pièce au repos. "tri" : une trieuse. */
-    record Sens(Direction dessus, Direction sens, boolean tri) {
+    /** `machine.tapis` : {"dessus": "nord", "sens": "haut"}. De quel côté sont les objets, et vers où ils vont, la pièce au repos. "tri" : une trieuse. "four" : un four, tant de ticks par objet. */
+    record Sens(Direction dessus, Direction sens, boolean tri, int four) {
         static Sens lire(JsonObject o) {
-            if (!o.has("tapis")) return "convoyeur".equals(Univers.texte(o, "chaine", "")) ? new Sens(Direction.UP, Direction.EAST, false) : null; JsonObject t = o.getAsJsonObject("tapis"); Direction d = Connecteur.cote(Univers.texte(t, "dessus", "haut")), s = Connecteur.cote(Univers.texte(t, "sens", "est"));
-            if (d == null || s == null || d.getAxis() == s.getAxis()) throw new IllegalStateException("tapis : dessus et sens, deux côtés qui ne se font pas face"); return new Sens(d, s, t.has("tri") && t.get("tri").getAsBoolean());
+            if (!o.has("tapis")) return "convoyeur".equals(Univers.texte(o, "chaine", "")) ? new Sens(Direction.UP, Direction.EAST, false, 0) : null; JsonObject t = o.getAsJsonObject("tapis"); Direction d = Connecteur.cote(Univers.texte(t, "dessus", "haut")), s = Connecteur.cote(Univers.texte(t, "sens", "est"));
+            if (d == null || s == null || d.getAxis() == s.getAxis()) throw new IllegalStateException("tapis : dessus et sens, deux côtés qui ne se font pas face"); return new Sens(d, s, t.has("tri") && t.get("tri").getAsBoolean(), t.has("four") ? Math.clamp(t.get("four").getAsInt(), 1, 1200) : 0);
         }
     }
     /** Un bout de tapis touche le suivant à 17 mm près : les faces d'un cubion sont un peu en retrait. */ private static final double PRES = 17 / 1024.0;
@@ -43,9 +43,9 @@ public final class Convoi extends SavedData {
     // --- qui suit qui ------------------------------------------------------------------------------------------------------------------------
     /** Machines vient de relire ces blocs : les voies qui y passaient sont refaites, chaque objet reste où il est. */
     static void relire(ServerLevel l, Collection<BlockPos> blocs, List<List<CadreBE.Noeud>> groupes) {
-        Convoi c = de(l); long t = l.getGameTime(); record Reste(ItemStack s, Voie.Bande b, double k, Vec3 v) {} List<Reste> reste = new ArrayList<>(); Set<Voie> vieilles = new LinkedHashSet<>(); Set<BlockPos> s = new HashSet<>(blocs);
+        Convoi c = de(l); long t = l.getGameTime(); record Reste(ItemStack s, Voie.Bande b, double k, Vec3 v) {} List<Reste> reste = new ArrayList<>(); Set<Voie> vieilles = new LinkedHashSet<>(); Map<Voie.Bande, Long> chauds = new HashMap<>(); Set<BlockPos> s = new HashSet<>(blocs);
         for (BlockPos p : s) for (Voie.Bande b : c.ici.getOrDefault(p, List.of())) vieilles.add(c.par.get(b)); boolean un = false; for (var g : groupes) for (var n : g) if (Voie.Bande.de(n.be().getBlockPos(), n.p().pose) != null) { un = true; break; } if (vieilles.isEmpty() && !un) return;
-        for (Voie v : vieilles) { long h = v.heure(t); double[] p = v.places(h); for (int i = 0; i < p.length; i++) { Voie.Bande b = v.sur(p[i]); Vec3 q = v.point(p[i]); reste.add(new Reste(v.objets.get(i).s, b, b.le(q), q)); } c.oter(l, v); }
+        for (Voie v : vieilles) { long h = v.heure(t); if (v.cuit > 0) chauds.put(v.derniere(), Math.max(0, v.cuit - h)); double[] p = v.places(h); for (int i = 0; i < p.length; i++) { Voie.Bande b = v.sur(p[i]); Vec3 q = v.point(p[i]); reste.add(new Reste(v.objets.get(i).s, b, b.le(q), q)); } c.oter(l, v); }
         List<Voie.Bande> neuves = new ArrayList<>(); Map<Voie.Bande, Integer> groupe = new HashMap<>(); Map<Voie.Bande, List<String>> filtres = new HashMap<>();
         for (int i = 0; i < groupes.size(); i++) for (var n : groupes.get(i)) { Voie.Bande b = Voie.Bande.de(n.be().getBlockPos().immutable(), n.p().pose); if (b == null || b.dessus() == Direction.DOWN || c.par.containsKey(b) || groupe.putIfAbsent(b, i) != null) continue; neuves.add(b); if (b.tri()) filtres.put(b, filtre(n.p())); c.ici.computeIfAbsent(b.pos(), k -> new ArrayList<>()).add(b); }
         // le meilleur suivant de chacun ; et de chaque suivant, un seul « avant » dans la même voie : les autres s'y versent
@@ -53,6 +53,7 @@ public final class Convoi extends SavedData {
         Set<Voie.Bande> faites = new HashSet<>(); for (boolean boucle : new boolean[]{false, true}) for (Voie.Bande b : neuves) { if (faites.contains(b) || !boucle && avant.containsKey(b)) continue; List<Voie.Bande> f = new ArrayList<>(); for (Voie.Bande k = b; k != null && faites.add(k); k = apres.get(k)) f.add(k); Voie v = new Voie(f); v.filtre = filtres.getOrDefault(v.derniere(), List.of()); c.mettre(v); }
         for (Voie v : c.voies.values()) c.verser(v);
         for (Reste r : reste) { Voie v = c.par.get(r.b); if (v == null) { if (l.isLoaded(r.b.pos())) lacher(l, r.v, r.s); else c.perdus.computeIfAbsent(r.b.pos(), k -> new ArrayList<>()).add(r.s); continue; } long h = v.heure(t); v.entrer(r.s, v.place(r.b, r.k), r.v, h); }
+        for (var e : chauds.entrySet()) if (c.par.get(e.getKey()) instanceof Voie v && !v.objets.isEmpty()) v.cuit = v.heure(t) + e.getValue(); else Machines.prendre(l, e.getKey().pos(), e.getKey().pose(), -Univers.role(e.getKey().pose().id()).watts());
         for (Voie.Bande b : neuves) l.invalidateCapabilities(b.pos()); for (BlockPos p : s) l.invalidateCapabilities(p); c.setDirty();
     }
     private void mettre(Voie v) { voies.put(v.id, v); for (Voie.Bande b : v.bandes) par.put(b, v); reveils.add(v); aMontrer.add(v); }
@@ -60,7 +61,7 @@ public final class Convoi extends SavedData {
     /** Où cette voie se verse : un tapis d'une autre machine, ou le milieu d'une autre voie. */
     private void verser(Voie v) {
         Voie.Bande d = v.derniere(); Vec3 e = d.tri() ? d.bord(d.sens()) : v.bout(); Voie.Bande n = suivante(d, e, d.sens()); Voie s = n == null ? null : par.get(n), s2 = null; double p = s == null ? 0 : s.place(n, n.le(e)), p2 = 0;
-        if (d.tri()) for (Direction c : d.cotes()) { Vec3 f = d.bord(c); Voie.Bande m = suivante(d, f, c); if (m == null) continue; s2 = par.get(m); p2 = s2.place(m, m.le(f)); break; }
+        if (d.tri() && four(d) == 0) for (Direction c : d.cotes()) { Vec3 f = d.bord(c); Voie.Bande m = suivante(d, f, c); if (m == null) continue; s2 = par.get(m); p2 = s2.place(m, m.le(f)); break; }
         if (s != v.suite || p != v.vers || s2 != v.ecart || p2 != v.versEcart) { v.suite = s; v.vers = p; v.ecart = s2; v.versEcart = p2; reveils.add(v); }
     }
     private static double accord(Voie.Bande a, Voie.Bande b) { return accord(a, a.sens(), b); }
@@ -90,10 +91,23 @@ public final class Convoi extends SavedData {
     /** Le premier objet est au bout. 0 : parti ; sinon, dans combien de ticks réessayer ; -1 : on nous réveillera. */
     private int livrer(ServerLevel l, Voie v, long t, long h) {
         Voie.Bande d = v.derniere(); if (!d.tri()) return donner(l, v, v.suite, v.vers, v.bout(), d.sens(), t, h);
+        if (four(d) > 0) { int c = cuire(l, v, d, t, h); return c > 0 ? c : donner(l, v, v.suite, v.vers, d.bord(d.sens()), d.sens(), t, h); }
         // une trieuse : ce qu'on lui a montré part de côté, à droite s'il y a de quoi, sinon à gauche ; le reste va tout droit
         boolean m = v.filtre.contains(cle(v.objets.get(0).s)); int r; if (!m) r = donner(l, v, v.suite, v.vers, d.bord(d.sens()), d.sens(), t, h); else { Direction[] c = d.cotes(); r = donner(l, v, v.ecart, v.versEcart, d.bord(c[0]), c[0], t, h); if (r == 20 && v.ecart == null) r = donner(l, v, null, 0, d.bord(c[1]), c[1], t, h); }
         if (r == 0 && (m || v.filtre.isEmpty())) signaler(l, d, t); return r;
     }
+    private static int four(Voie.Bande b) { var r = Univers.role(b.pose().id()); return r == null || r.tapis() == null ? 0 : r.tapis().four(); }
+    /** Ce que le minerai devient au four ; vide : rien, il passe. Le sable, la pierre et la nourriture ne sont pas pour lui. */
+    static ItemStack lingot(ServerLevel l, ItemStack s) { var e = new net.minecraft.world.item.crafting.SingleRecipeInput(s); ItemStack r = l.getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.SMELTING, e, l).map(x -> x.value().assemble(e, l.registryAccess())).orElse(ItemStack.EMPTY); return r.is(net.neoforged.neoforge.common.Tags.Items.INGOTS) && r.getCount() * s.getCount() <= r.getMaxStackSize() && !s.is(net.neoforged.neoforge.common.Tags.Items.INGOTS) ? r.copyWithCount(r.getCount() * s.getCount()) : ItemStack.EMPTY; }
+    /** Un four : le minerai s'arrête en son milieu, le temps que toute la pile fonde ; il ne prend ses watts que là. 0 : il peut partir. */
+    private int cuire(ServerLevel l, Voie v, Voie.Bande d, long t, long h) {
+        Voie.Objet o = v.objets.get(0); if (v.cuit == 0) { if (lingot(l, o.s).isEmpty()) return 0; v.cuit = h + (long) four(d) * o.s.getCount(); Machines.prendre(l, d.pos(), d.pose(), Univers.role(d.pose().id()).watts()); setDirty(); }
+        if (h < v.cuit) { if (l.isLoaded(d.pos())) { Vec3 m = v.bout().add(Vec3.atLowerCornerOf(d.dessus().getNormal()).scale(.08)); l.sendParticles(net.minecraft.core.particles.ParticleTypes.SMALL_FLAME, m.x, m.y, m.z, 2, .03, .03, .03, .002); } return (int) Math.min(10, v.cuit - h); }
+        ItemStack r = lingot(l, o.s); eteindre(l, v); if (!r.isEmpty()) { o.s = r; dire(v, 5, h, 0, r.copy(), Vec3.ZERO); } return 0;
+    }
+    private void eteindre(ServerLevel l, Voie v) { if (v.cuit == 0) return; v.cuit = 0; Voie.Bande d = v.derniere(); Machines.prendre(l, d.pos(), d.pose(), -Univers.role(d.pose().id()).watts()); setDirty(); }
+    /** Ce four est en train de fondre. */
+    static boolean chaud(ServerLevel l, BlockPos p, Pose q) { Convoi c = de(l); return c.bande(p, q) instanceof Voie.Bande b && c.par.get(b) instanceof Voie v && v.cuit > 0; }
     /** Le signal d'une trieuse : une impulsion de redstone, et les programmes des bions montés avec elle. */
     private static void signaler(ServerLevel l, Voie.Bande d, long t) {
         if (!l.isLoaded(d.pos()) || !(l.getBlockEntity(d.pos()) instanceof CadreBE b) || !(b.trouver(d.pose()) instanceof Posee p)) return; boolean neuf = p.jusqua <= t; p.jusqua = t + 8; if (neuf) b.rafraichir();
@@ -112,8 +126,14 @@ public final class Convoi extends SavedData {
     }
     /** Ce qui prend des objets à cet endroit : un coffre, un entonnoir, une machine d'un autre mod, une caisse. */
     static IItemHandler recevoir(ServerLevel l, BlockPos p, Vec3 q, Direction cote) {
-        if (l.getBlockEntity(p) instanceof CadreBE b) { Posee x = b.vise(q.subtract(Vec3.atLowerCornerOf(p)), false); var r = x == null ? null : Univers.role(x.pose.id()); return r != null && r.bout() != null && r.bout().quoi().equals("caisse") ? Chaine.bac(b) : null; }
+        if (l.getBlockEntity(p) instanceof CadreBE b) { Posee x = b.vise(q.subtract(Vec3.atLowerCornerOf(p)), false); var r = x == null ? null : Univers.role(x.pose.id()); return r == null ? null : r.combustible() > 0 ? new Foyer(b, x) : r.comptoir() ? new Comptoir.Bac(l, b, x) : r.bout() != null && r.bout().quoi().equals("caisse") ? Chaine.bac(b) : null; }
         return l.getCapability(Capabilities.ItemHandler.BLOCK, p, cote);
+    }
+    /** Un foyer mange ce qui brûle, tant que ça y tient en entier. Un seau de lave n'y va qu'à la main : son seau se perdrait. */
+    private record Foyer(CadreBE b, Posee p) implements IItemHandler {
+        @Override public int getSlots() { return 1; } @Override public ItemStack getStackInSlot(int i) { return ItemStack.EMPTY; } @Override public ItemStack extractItem(int i, int n, boolean e) { return ItemStack.EMPTY; } @Override public int getSlotLimit(int i) { return 64; }
+        @Override public boolean isItemValid(int i, ItemStack s) { return !(s.getItem() instanceof BionItem) && !s.hasCraftingRemainingItem() && s.getBurnTime(null) > 0; }
+        @Override public ItemStack insertItem(int i, ItemStack s, boolean essai) { if (s.isEmpty() || !isItemValid(i, s)) return s; int k = Math.min(s.getCount(), Machines.faim(b, p, s.getBurnTime(null))); if (k < 1) return s; if (!essai) k = Machines.nourrir(b, p, s.getBurnTime(null), k); ItemStack r = s.copy(); r.shrink(k); return r; }
     }
     private void mettre(Voie w, ItemStack s, double p, Vec3 d, long h) { Voie.Objet o = w.entrer(s, p, d, h); dire(w, 1, h, o.n, s.copy(), o.ecart); reveils.add(w); setDirty(); }
     /** Le courant a pu changer dans ces machines, ou une boîte à côté. */
@@ -126,7 +146,7 @@ public final class Convoi extends SavedData {
     boolean poser(ServerLevel l, Voie.Bande b, Vec3 v, ItemStack s, boolean essai) { Voie w = b == null || s.isEmpty() ? null : par.get(b); if (w == null) return false; long h = w.heure(l.getGameTime()); double p = w.place(b, b.le(v)); if (!w.libre(p, h)) return false; if (!essai) mettre(w, s, p, v, h); return true; }
     /** Reprend l'objet le plus près de ce point, à 7 cm au plus. */
     ItemStack prendre(ServerLevel l, Voie.Bande b, Vec3 v) { return prendre(l, b, v, .07, s -> true); }
-    ItemStack prendre(ServerLevel l, Voie.Bande b, Vec3 v, double loin, java.util.function.Predicate<ItemStack> qui) { Voie w = b == null ? null : par.get(b); if (w == null || w.objets.isEmpty()) return ItemStack.EMPTY; long h = w.heure(l.getGameTime()); double[] p = w.places(h); int m = -1; double d = loin * loin; for (int i = 0; i < p.length; i++) { double e = w.ou(i, p[i], h).distanceToSqr(v); if (e < d && qui.test(w.objets.get(i).s)) { d = e; m = i; } } return m < 0 ? ItemStack.EMPTY : oter(w, m, h); }
+    ItemStack prendre(ServerLevel l, Voie.Bande b, Vec3 v, double loin, java.util.function.Predicate<ItemStack> qui) { Voie w = b == null ? null : par.get(b); if (w == null || w.objets.isEmpty()) return ItemStack.EMPTY; long h = w.heure(l.getGameTime()); double[] p = w.places(h); int m = -1; double d = loin * loin; for (int i = 0; i < p.length; i++) { double e = w.ou(i, p[i], h).distanceToSqr(v); if (e < d && qui.test(w.objets.get(i).s)) { d = e; m = i; } } if (m == 0) eteindre(l, w); return m < 0 ? ItemStack.EMPTY : oter(w, m, h); }
 
     // --- ce qu'on lui montre ------------------------------------------------------------------------------------------------------------------------
     /** Ce qu'est cet objet pour une trieuse ou une pince : son nom, ou « = » et celui de la pièce. */
@@ -147,13 +167,13 @@ public final class Convoi extends SavedData {
     private record Bac(ServerLevel l, CadreBE be, Direction cote) implements IItemHandler {
         private Vec3 bord() { Vec3 c = Vec3.atCenterOf(be.getBlockPos()); return cote == null ? c : c.add(Vec3.atLowerCornerOf(cote.getNormal()).scale(.5)); }
         private Voie.Bande tapis() { Voie.Bande m = null; double d = 9; for (Voie.Bande b : de(l).ici.getOrDefault(be.getBlockPos(), List.of())) { double e = b.boite().distanceToSqr(bord()); if (e < d) { d = e; m = b; } } return m; }
-        private List<Voie> bouts() { Convoi c = de(l); Set<Voie> s = new LinkedHashSet<>(); for (Voie.Bande b : c.ici.getOrDefault(be.getBlockPos(), List.of())) { Voie v = c.par.get(b); if (v.suite == null && v.derniere().equals(b) && !v.objets.isEmpty() && v.sortie() <= v.heure(l.getGameTime())) s.add(v); } return List.copyOf(s); }
+        private List<Voie> bouts() { Convoi c = de(l); Set<Voie> s = new LinkedHashSet<>(); for (Voie.Bande b : c.ici.getOrDefault(be.getBlockPos(), List.of())) { Voie v = c.par.get(b); if (v.suite == null && v.cuit == 0 && v.derniere().equals(b) && !v.objets.isEmpty() && v.sortie() <= v.heure(l.getGameTime())) s.add(v); } return List.copyOf(s); }
         @Override public int getSlots() { return 1 + bouts().size() + Automate.SOUTE * Foreuse.dans(be).size(); }
         private ItemStack[] soute(int i) { int k = i - 1 - bouts().size(); var f = Foreuse.dans(be); return k < 0 || k >= Automate.SOUTE * f.size() ? null : new ItemStack[]{Automate.soute(l, f.get(k / Automate.SOUTE), k % Automate.SOUTE)}; }
         @Override public ItemStack getStackInSlot(int i) { var b = bouts(); if (i >= 1 && i <= b.size()) return b.get(i - 1).objets.get(0).s; var s = soute(i); return s == null ? ItemStack.EMPTY : s[0]; }
         @Override public ItemStack insertItem(int i, ItemStack s, boolean essai) { if (i != 0 || s.isEmpty()) return s; Voie.Bande b = tapis(); return b != null && de(l).poser(l, b, bord(), s.copy(), essai) ? ItemStack.EMPTY : s; }
         @Override public ItemStack extractItem(int i, int n, boolean essai) {
-            if (n < 1) return ItemStack.EMPTY; var b = bouts(); if (i >= 1 && i <= b.size()) { Voie v = b.get(i - 1); ItemStack s = v.objets.get(0).s; int k = Math.min(n, s.getCount()); if (essai) return s.copyWithCount(k); Convoi c = de(l); long h = v.heure(l.getGameTime()); if (k == s.getCount()) return c.oter(v, 0, h); ItemStack o = s.split(k); c.dire(v, 3, h, s.getCount(), ItemStack.EMPTY, Vec3.ZERO); c.setDirty(); return o; }
+            if (n < 1) return ItemStack.EMPTY; var b = bouts(); if (i >= 1 && i <= b.size()) { Voie v = b.get(i - 1); ItemStack s = v.objets.get(0).s; int k = Math.min(n, s.getCount()); if (essai) return s.copyWithCount(k); Convoi c = de(l); long h = v.heure(l.getGameTime()); if (k == s.getCount()) { c.eteindre(l, v); return c.oter(v, 0, h); } ItemStack o = s.split(k); c.dire(v, 3, h, s.getCount(), ItemStack.EMPTY, Vec3.ZERO); c.setDirty(); return o; }
             int k = i - 1 - b.size(); var f = Foreuse.dans(be); return k < 0 || k >= Automate.SOUTE * f.size() ? ItemStack.EMPTY : Automate.retirer(l, be, f.get(k / Automate.SOUTE), k % Automate.SOUTE, n, essai);
         }
         @Override public int getSlotLimit(int i) { return 64; }
@@ -161,7 +181,7 @@ public final class Convoi extends SavedData {
     }
     /** Ce qu'un bloc de pièces montre aux entonnoirs : sa caisse, ses tapis, ses foreuses. */
     static IItemHandler bac(CadreBE b, Direction cote) {
-        IItemHandler c = Chaine.bac(b); if (!(b.getLevel() instanceof ServerLevel l) || !de(l).ici.containsKey(b.getBlockPos()) && Foreuse.dans(b).isEmpty()) return c; IItemHandler t = new Bac(l, b, cote); if (c == null) return t;
+        IItemHandler k = Chaine.bac(b), c = k != null ? k : Comptoir.bac(b); if (!(b.getLevel() instanceof ServerLevel l) || !de(l).ici.containsKey(b.getBlockPos()) && Foreuse.dans(b).isEmpty()) return c; IItemHandler t = new Bac(l, b, cote); if (c == null) return t;
         return new IItemHandler() {
             private boolean a(int i) { return i < c.getSlots(); }
             @Override public int getSlots() { return c.getSlots() + t.getSlots(); }

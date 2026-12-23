@@ -14,6 +14,7 @@ def tuyau(x, y, z): return {"o": [x, y, z], "genre": "tuyau"}
 def cadre(x, y, z): return {"o": [x, y, z], "genre": "anneau"}
 def batterie(x, y, z, rot=NORD): return p("batterie", x, y, z, rot, "{J:408000}")
 FACE = "{J:26640}"; FACES = [p("face_tuyau_a", 0, 0, 0), p("face_tuyau_b", 0, 0, 7, SUD)]
+PILES = [p("face_batterie", 0, 0, 0, OUEST, FACE), p("face_batterie", 7, 0, 0, EST, FACE), p("face_batterie", 0, 7, 0, 4, FACE)]
 def pont(n):
     """Un tuyau sur deux pieds, long de n blocs."""
     return [tuyau(0, 0, 0), *(tuyau(x, 1, 0) for x in range(n)), tuyau(n - 1, 0, 0)]
@@ -23,6 +24,32 @@ def tapis(x, y, z, cote=4):
 def machine(x, z, tete):
     """Un châssis de 384 mm garni : plateau, portique, et ce qui travaille dessous. Les pièces montées se placent au mm, sur leurs accroches."""
     a, b = 16 * x, 16 * z; return [p("chassis-384", x, 0, z), p("plateau-256", a + 64, 16, b + 64, mm=True), p("portique-352", a + 16, 336, b + 16, mm=True), p(tete, a + 160, 304, b + 160, mm=True)]
+COTE = {4: (8, 1, 8), 0: (8, 1, 8), 8: (8, 8, 1), 12: (8, 8, 1), 16: (1, 8, 8), 20: (1, 8, 8)}
+def taille(q):
+    """Ce que prend une pièce, comme elle est tournée : en cases, ou en mm si elle est placée au mm."""
+    if q["id"].startswith("face") or ":face" in q["id"]: return COTE[q["rot"] // 4 * 4]
+    m = [128] * 3 if q["id"] == "cubion" else json.loads((U / f"pieces/{q['id'].split(':')[1]}.json").read_text())["mm"]; m = m if isinstance(m, list) else [m] * 3
+    if "mm" not in q: m = [-(-i // 16) for i in m]
+    return (m[2], m[1], m[0]) if q["rot"] >= 16 else tuple(m)
+def quart(blocs, large):
+    """Tout d'un quart de tour : ce qui regardait l'ouest regarde le nord. large : la profondeur (z) en blocs."""
+    r = []
+    for o in blocs:
+        x, y, z = o["o"]; n = {**o, "o": [large - 1 - z, y, x]}
+        if "pieces" in o:
+            n["pieces"] = []
+            for q in o["pieces"]:
+                k = "mm" if "mm" in q else "c"; a = q[k]; t = taille(q); c = q["rot"]; n["pieces"].append({**q, k: [(1024 if k == "mm" else 64) - a[2] - t[2], a[1], a[0]], "rot": (4 + (c + 1) % 4) if 4 <= c < 8 else {8: 20, 20: 12, 12: 16, 16: 8}[c // 4 * 4] + c % 4})
+        r.append(n)
+    return r
+def usine():
+    """Vue de dessus, la roche à l'ouest : le tuyau, le quai (tri, four, comptoir, foyer), la ligne. Un coffre va devant la pince du bout."""
+    quai = bloc(1, 0, 0, *tapis(0, 0, 18, 7), *tapis(8, 0, 18, 7), p("cubion", 16, 0, 18), p("face-trieuse", 16, 7, 18, 7, '{tri:["minecraft:raw_iron","minecraft:raw_copper","minecraft:raw_gold"]}'), *(q for i in (24, 32, 40, 48) for q in tapis(i, 0, 18, 7)),
+        *tapis(16, 0, 10, 7), *tapis(24, 0, 10, 7), p("cubion", 32, 0, 10), p("face-four", 32, 7, 10, 7), *tapis(40, 0, 10, 7), *tapis(48, 0, 10, 4), p("comptoir", 58, 0, 19, r='{tri:["nexus:tuyau","minecraft:coal"]}'),
+        p("cubion", 56, 0, 26), p("face-pince", 56, 7, 26, 4, '{tri:["minecraft:coal","minecraft:charcoal"]}'), p("cubion", 48, 0, 26), p("foyer", 48, 0, 34, r="{J:2560000}"), p("moteur-stirling", 50, 16, 36), p("panneau-solaire", 32, 36, 32), *(batterie(i, 0, 26) for i in (0, 6, 12, 18, 24, 30)))
+    ligne = bloc(2, 0, 0, *(p("convoyeur", 16 * i, 0, 18) for i in range(4)), p("regie", 0, 0, 14, r='{modele:{bion:"bion_interface"}}'), p("fer", 4, 0, 12), p("bras", 10, 0, 14), p("bras", 30, 0, 14), p("bras", 50, 0, 14), p("prise-test", 54, 0, 14), p("caisse", 58, 0, 12), *machine(20, 26, "tete"),
+        batterie(44, 0, 14), p("cubion", 44, 0, 6), p("cubion", 52, 0, 3), p("face-pince", 59, 0, 3, EST + 1))
+    return quart([tuyau(0, 0, 0), quai, ligne], 1)
 E = {
  "poste-a-souder": {"nom": "Poste à souder", "effet": "Un fer, son tapis, de l'étain et du courant : pose tes composants et soude.", "mots": "souder, soudure, braser, fer à souder, étain, électronique",
   "blocs": [bloc(0, 0, 0, p("tapis", 24, 0, 23), p("fer", 24, 0, 35), p("etain", 30, 0, 35), batterie(32, 0, 35))]},
@@ -45,10 +72,12 @@ E = {
   "blocs": [bloc(0, 0, 0, *(q for i in range(8) for q in tapis(24, 0, 8 * i)), p("face-foreuse", 24, 0, 0), batterie(32, 0, 0), batterie(32, 0, 4))]},
  "mine-qui-trie": {"nom": "Mine qui trie", "effet": "Un coffre au bout, un coffre à gauche en regardant la roche : la pierre part de côté, le reste va tout droit.", "mots": "miner, trier, trieuse, foreuse, tapis roulant, automatique, pierre, minerai, coffre, usine",
   "blocs": [bloc(0, 0, 0, *(q for i in range(8) if i != 4 for q in tapis(24, 0, 8 * i)), p("cubion", 24, 0, 32), p("face-trieuse", 24, 7, 32, 4, '{tri:["minecraft:cobblestone","minecraft:cobbled_deepslate"]}'), *(q for i in range(3) for q in tapis(16 - 8 * i, 0, 32, 5)), p("face-foreuse", 24, 0, 0), batterie(32, 0, 0), batterie(32, 0, 4))]},
- "foreuse-de-galerie": {"nom": "Foreuse de galerie", "effet": "Elle creuse, pose son tuyau et avance. Un coffre plein de tuyaux contre son départ, et elle s'y vide toute seule.", "mots": "miner, tunnel, galerie, foreuse, taupe, tuyau, automatique, creuser, mine",
-  "blocs": [tuyau(0, 0, 0), tuyau(1, 0, 0)], "roulants": [{"o": [0, 0, 0], "vers": "est", "pieces": [p("face-foreuse", 0, 0, 0), *FACES]}]},
+ "foreuse-de-galerie": {"nom": "Foreuse de galerie", "effet": "Elle creuse, pose son tuyau et avance. Un coffre plein de tuyaux contre son départ : elle s'y vide, se recharge à la batterie du dessus et repart.", "mots": "miner, tunnel, galerie, foreuse, taupe, tuyau, automatique, creuser, mine",
+  "blocs": [tuyau(0, 0, 0), tuyau(1, 0, 0), bloc(0, 1, 0, batterie(29, 0, 30))], "roulants": [{"o": [0, 0, 0], "vers": "est", "pieces": [p("face-foreuse", 0, 0, 0), *PILES, *FACES]}]},
  "projecteur": {"nom": "Projecteur", "effet": "Pose-le devant un mur, dans le noir. Relié au réseau, Tic peut venir s'y promener.", "mots": "projeter, image, lumière, vidéoprojecteur, écran, mur, tic, beamer, face projecteur",
   "blocs": [bloc(0, 0, 0, p("cubion", 24, 0, 24), p("face-projecteur", 24, 0, 24), batterie(32, 0, 26))]},
+ "usine": {"nom": "Usine complète", "effet": "Sa foreuse contre la roche, un coffre devant la pince du bout : elle mine, trie, fond, vend, achète et range des bions finis.", "mots": "usine, automatique, chaîne, production, miner, mine, minerai, trier, fondre, four, lingot, magasin, vendre, ligne, robot",
+  "blocs": usine(), "roulants": [{"o": [0, 0, 0], "vers": "nord", "pieces": [p("face-foreuse", 0, 0, 0), *PILES, *FACES]}]},
 }
 D = U / "ensembles"; D.mkdir(exist_ok=True)
 for i, (k, e) in enumerate(E.items()): (D / f"{k}.json").write_text(json.dumps({"rang": i + 1, **e}, ensure_ascii=False, separators=(",", ":")).replace('{"o":', '\n {"o":').replace('],"roulants"', '],\n "roulants"') + "\n")

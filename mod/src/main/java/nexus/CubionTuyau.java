@@ -49,9 +49,11 @@ public class CubionTuyau extends Entity {
     public CubionTuyau(EntityType<? extends CubionTuyau> t, Level l) { super(t, l); noPhysics = true; setNoGravity(true); blocksBuilding = true; }
     void poserSur(BlockPos p) { poserSur(p, null); }
     BlockPos sur() { return ici; }
-    /** vers : son devant, si le tuyau continue par là. */
+    /** vers : son devant, si le tuyau continue par là, ou s'il finit là. */
     void poserSur(BlockPos p, Direction vers) {
-        ici = p.immutable(); fait = 0.5;
+        ici = p.immutable(); fait = 0.5; int n = 0; for (Direction d : Direction.values()) if (relie(d)) n++;
+        // au bout du tuyau, ou sur un tuyau tout seul : il regarde dehors
+        if (n == 0 || n == 1 && vers != null && relie(vers.getOpposite())) { Direction v = vers == null ? Direction.NORTH : vers; entree = sortie = v.getOpposite(); entityData.set(DEVANT, v); signal = level().hasNeighborSignal(ici); placer(); return; }
         if (vers != null && relie(vers)) sortie = vers; else for (Direction d : Direction.values()) if (relie(d)) { sortie = d; break; }
         entree = relie(sortie.getOpposite()) ? sortie.getOpposite() : sortie; entityData.set(DEVANT, sortie); signal = level().hasNeighborSignal(ici); placer();
     }
@@ -76,17 +78,17 @@ public class CubionTuyau extends Entity {
     /** Une frame autour d'un tuyau déjà posé. Elle garde ce qu'elle contient, du côté qui laisse passer le tuyau. */
     static InteractionResult poser(Level l, BlockPos p, Player j, ItemStack s) {
         if (l.isClientSide) return InteractionResult.SUCCESS; if (!l.mayInteract(j, p) || !l.getEntitiesOfClass(CubionTuyau.class, new AABB(p).deflate(.4)).isEmpty()) return InteractionResult.FAIL;
-        List<Posee> mieux = null; int[] faces = new int[2], cube = {128, 128, 128}; int note = -1;
+        List<Posee> mieux = null; int[] faces = new int[2], cube = {128, 128, 128}; int note = -1; boolean creuse = false;
         for (Direction d : new Direction[]{Direction.NORTH, Direction.EAST, Direction.UP, Direction.SOUTH, Direction.WEST, Direction.DOWN}) {
             List<Posee> reste = new ArrayList<>(); int[] f = new int[2]; boolean ok = true, fore = false;
             for (Posee o : Paquet.contenu(Paquet.de(s))) {
                 Pose q = Rot.tourner(o.pose, Rot.de(d), cube, cube); int t = type(q.id());
                 if (t != 0 && q.dir() == Direction.NORTH) f[0] = t; else if (t != 0 && q.dir() == Direction.SOUTH) f[1] = t; else if (Taupe.est(q) && q.dir() == Direction.NORTH) { fore = true; reste.add(new Posee(q, o.reglage)); } else if (gene(q)) ok = false; else reste.add(new Posee(q, o.reglage));
             }
-            int n = (f[0] > 0 ? 1 : 0) + (f[1] > 0 ? 1 : 0) + (fore ? 1 : 0); if (ok && n > note) { note = n; mieux = reste; faces = f; }
+            int n = (f[0] > 0 ? 1 : 0) + (f[1] > 0 ? 1 : 0) + (fore ? 1 : 0); if (ok && n > note) { note = n; mieux = reste; faces = f; creuse = fore; }
         }
         if (mieux == null) { j.displayClientMessage(net.minecraft.network.chat.Component.literal("Le tuyau passe au milieu : la frame doit y être vide").withColor(0xFF9A3D), true); return InteractionResult.FAIL; }
-        CubionTuyau e = new CubionTuyau(Registre.CUBION_TUYAU.get(), l); e.poserSur(p); e.contenir(mieux); e.garnir(faces[0], faces[1]); l.addFreshEntity(e); s.consume(1, j); e.bruit(SoundEvents.COPPER_TRAPDOOR_CLOSE, 1.3f); return InteractionResult.CONSUME;
+        CubionTuyau e = new CubionTuyau(Registre.CUBION_TUYAU.get(), l); e.poserSur(p, creuse || TuyauBlock.masque(l.getBlockState(p), false) == 0 ? Direction.getNearest(j.getLookAngle()) : null); e.contenir(mieux); e.garnir(faces[0], faces[1]); l.addFreshEntity(e); s.consume(1, j); e.bruit(SoundEvents.COPPER_TRAPDOOR_CLOSE, 1.3f); return InteractionResult.CONSUME;
     }
     private void bruit(SoundEvent s, float h) { level().playSound(null, getX(), getY(), getZ(), s, SoundSource.BLOCKS, .7f, h); }
     /** La frame et ce qu'elle porte, comme un cubion en main. */
@@ -134,6 +136,8 @@ public class CubionTuyau extends Entity {
     private void etendre() { boolean m = false; for (Posee p : dedans) m |= Taupe.est(p.pose) && p.reglage.getInt("fore") == Automate.MINE; tigesAvant = tiges; tiges += ((m ? 440 : 76) - tiges) * .35f; }
     // --- la foreuse devant (Taupe) -------------------------------------------------------------------------------------------------
     private final Taupe taupe = new Taupe(this); boolean avance() { return sens > 0; } Direction devantLui() { return entree.getOpposite(); }
+    /** Son devant passe de l'autre côté, s'il ne porte que des batteries. */
+    void retourner() { for (Posee p : dedans) if (!p.pose.id().equals("face_batterie")) return; stop(); if (sens > 0) { Direction d = entree; entree = sortie; sortie = d; fait = longueur() - fait; } sens = 1; entityData.set(DEVANT, devant().getOpposite()); garnir(face(1), face(0)); }
     /** Un tuyau vient d'être posé devant : il continue. */
     void suivre(Direction d) { sortie = d; }
     private void placer() { Vec3 v = chemin(fait); setPos(v.x, v.y - getBbHeight() / 2, v.z); }
@@ -145,9 +149,9 @@ public class CubionTuyau extends Entity {
         }
         if (!level().isLoaded(ici)) return;
         if (!(level().getBlockState(ici).getBlock() instanceof TuyauBlock)) { casser(); return; }
-        if (tickCount % 2 == 0) { boolean g = level().hasNeighborSignal(ici); if (g != signal) { signal = g; if (g) basculer(); } }
+        if (tickCount % 2 == 0) { boolean g = signale(); if (g != signal) { signal = g; if (g) basculer(); } }
         if (finMarche > 0 && tickCount >= finMarche) { finMarche = 0; if (marche() != 0) aller(0, tourne()); } if (finTour > 0 && tickCount >= finTour) { finTour = 0; if (tourne() != 0) aller(marche(), 0); }
-        parTour += 5 * tourne(); if (marche() == 0) return;
+        parTour += 5 * tourne(); if (marche() == 0 || !taupe.roule((net.minecraft.server.level.ServerLevel) level())) return;
         // au bout du tuyau, il s'arrête au milieu : le vrai en tomberait
         if (entree == sortie && fait < .5 + 1e-6 && fait + PAS > .5 && (vers() != sortie || !relie(sortie))) { fait = .5; if (traverser()) return; placer(); if (!taupe.bout((net.minecraft.server.level.ServerLevel) level())) stop(); return; }
         // la sortie prévue a été coupée ou enlevée pendant qu'il arrivait
@@ -155,12 +159,14 @@ public class CubionTuyau extends Entity {
         fait += PAS;
         if (fait >= longueur()) {
             fait -= longueur();
-            if (relie(sortie)) { ici = ici.relative(sortie); entree = sortie.getOpposite(); choisir(); } else { fait = longueur(); placer(); stop(); return; }
+            if (relie(sortie)) { ici = ici.relative(sortie); entree = sortie.getOpposite(); choisir(); taupe.pas(sens > 0); } else { fait = longueur(); placer(); stop(); return; }
         }
         // le moteur reste du même côté : en marche arrière, il ne fait pas demi-tour
         if (coude() && fait >= 0.5 - COURBE && devant().getAxis() != sortie.getAxis()) entityData.set(DEVANT, devant() == entree ? sortie.getOpposite() : sortie);
         placer(); parMarche += 5 * marche();
     }
+    /** La redstone sur son tuyau. Avec une foreuse, pas celle des machines de son quai : une trieuse qui clignote l'arrêterait. */
+    private boolean signale() { if (!taupe.la()) return level().hasNeighborSignal(ici); for (Direction d : Direction.values()) { BlockPos q = ici.relative(d); if (!(level().getBlockState(q).getBlock() instanceof CadreBlock) && level().getSignal(q, d) > 0) return true; } return false; }
     /** Le tuyau s'arrête devant un portail et reprend derrière : il passe, sans s'arrêter. */
     private boolean traverser() {
         var s = Porte.derriere(level(), ici, vers()); if (s == null) return false; Direction d = vers(); int m = marche(), t = tourne(); Vec3 v = Vec3.atCenterOf(s.pos());
@@ -178,7 +184,7 @@ public class CubionTuyau extends Entity {
     /** Une face tuyau en main se clipse au bout visé ; sinon, la télécommande. */
     @Override public InteractionResult interactAt(Player j, Vec3 v, InteractionHand h) {
         ItemStack s = j.getItemInHand(h); int t = s.getItem() instanceof BionItem b ? type(b.id(s)) : 0;
-        if (t == 0 && h == InteractionHand.MAIN_HAND && taupe.clic(j, s)) return InteractionResult.sidedSuccess(level().isClientSide);
+        if (t == 0 && h == InteractionHand.MAIN_HAND && taupe.clic(j, s, bout(v.subtract(0, getBbHeight() / 2, 0)))) return InteractionResult.sidedSuccess(level().isClientSide);
         if (t == 0) { if (h == InteractionHand.MAIN_HAND && level().isClientSide && !j.isPassenger()) nexus.client.Voyages.telecommande(this); return h == InteractionHand.MAIN_HAND ? InteractionResult.sidedSuccess(level().isClientSide) : InteractionResult.PASS; }
         if (!j.mayBuild() || Imprimante.occupe(dedans)) return InteractionResult.FAIL; int b = bout(v.subtract(0, getBbHeight() / 2, 0)); if (face(b) != 0) b = 1 - b; if (face(b) != 0) return InteractionResult.FAIL; if (level().isClientSide) return InteractionResult.SUCCESS;
         garnir(b == 0 ? t : face(0), b == 1 ? t : face(1)); s.consume(1, j); bruit(SoundEvents.COPPER_TRAPDOOR_CLOSE, 1.9f); return InteractionResult.CONSUME;

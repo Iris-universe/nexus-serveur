@@ -97,8 +97,8 @@ public record Ensemble(String nom, String effet, String mots, List<Bloc> blocs, 
     public ItemStack objet(boolean plan) { ItemStack s = new ItemStack(plan ? Registre.PLAN_ENSEMBLE.get() : Registre.ENSEMBLE.get()); CompoundTag t = new CompoundTag(); t.put("ensemble", (plan ? nu() : this).ecrire()); s.set(Registre.DONNEES.get(), CustomData.of(t)); return s; }
     Ensemble nu() { return new Ensemble(nom, effet, mots, blocs.stream().map(b -> new Bloc(b.ou, b.genre, b.coupes, nu(b.poses))).toList(), roulants.stream().map(b -> new Roulant(b.ou, b.vers, nu(b.poses))).toList(), fils, taille); }
     private static List<Posee> nu(List<Posee> l) { return l.stream().map(p -> new Posee(p.pose, dessin(p.reglage, new CompoundTag()))).toList(); }
-    /** Ce qu'on a le droit de recopier : un dessin, le modèle d'une régie. Jamais ce qui se fabrique ou se consomme. */
-    private static CompoundTag dessin(CompoundTag de, CompoundTag vers) { for (String k : List.of("dessin", "modele")) if (de.contains(k)) vers.put(k, de.get(k).copy()); return vers; }
+    /** Ce qu'on a le droit de recopier : un dessin, le modèle d'une régie, ce qu'on a montré à une trieuse. Jamais ce qui se fabrique ou se consomme. */
+    private static CompoundTag dessin(CompoundTag de, CompoundTag vers) { for (String k : List.of("dessin", "modele", "tri")) if (de.contains(k)) vers.put(k, de.get(k).copy()); return vers; }
     Ensemble nommer(String n) { return new Ensemble(n, effet, mots, blocs, roulants, fils, taille); }
 
     // --- les pièces --------------------------------------------------------------------------------------------------------------------------------
@@ -163,7 +163,7 @@ public record Ensemble(String nom, String effet, String mots, List<Bloc> blocs, 
     }
     /** Tout, ou rien. */
     static boolean poser(ServerPlayer j, ItemStack s, BlockHitResult h) {
-        ServerLevel l = j.serverLevel(); Cible c = viser(l, j, s, h); if (c == null || !c.ok() || !j.mayBuild()) return false; if (!c.e.poser(l, c.coin, x -> { if (!j.hasInfiniteMaterials()) Registre.donner(j, x); })) return false;
+        ServerLevel l = j.serverLevel(); Cible c = viser(l, j, s, h); if (c == null || !c.ok() || !j.mayBuild()) return false; if (!c.e.poser(l, c.coin, x -> { if (!j.hasInfiniteMaterials()) Registre.donner(j, x); })) return false; for (Bloc b : c.e.blocs) if (l.getBlockEntity(c.coin.offset(b.ou)) instanceof CadreBE k) Comptoir.signer(k, j);
         BlockPos p = h.getBlockPos(); l.playSound(null, p, SoundEvents.COPPER_PLACE, SoundSource.BLOCKS, 1, .9f); l.playSound(null, p, SoundEvents.COPPER_TRAPDOOR_CLOSE, SoundSource.BLOCKS, .7f, 1.5f); l.gameEvent(j, net.minecraft.world.level.gameevent.GameEvent.BLOCK_PLACE, p); s.consume(1, j); return true;
     }
     /** Déjà tourné, la place déjà vérifiée. rendre : ce qui n'a pas pu se brancher. */

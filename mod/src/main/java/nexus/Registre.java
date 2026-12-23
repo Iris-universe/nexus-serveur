@@ -45,11 +45,12 @@ public final class Registre {
     /** D'où il vient et lequel c'est, signé (voir Origine). */
     public static final Supplier<DataComponentType<Cachet>> CACHET = COMPOSANTS.registerComponentType("cachet", b -> b.persistent(Cachet.CODEC).networkSynchronized(Cachet.RESEAU));
     private static BlockBehaviour.Properties metal() { return BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLACK).strength(0.6f, 6).sound(SoundType.COPPER); }
-    public static final DeferredBlock<CadreBlock> CADRE = BLOCS.register("cadre", () -> new CadreBlock(metal().noOcclusion().pushReaction(PushReaction.BLOCK).isRedstoneConductor((s, l, p) -> false)));
+    /** Pleins pour l'eau et la lave : sans ça, une coulée les emporte et tout tombe. */
+    public static final DeferredBlock<CadreBlock> CADRE = BLOCS.register("cadre", () -> new CadreBlock(metal().noOcclusion().forceSolidOn().pushReaction(PushReaction.BLOCK).isRedstoneConductor((s, l, p) -> false)));
     public static final DeferredBlock<ColisBlock> COLIS = BLOCS.register("colis", () -> new ColisBlock(metal().strength(-1, 3600000).noLootTable().noOcclusion().pushReaction(PushReaction.BLOCK)));
     public static final DeferredBlock<EtalBlock> ETAL = BLOCS.register("etal", () -> new EtalBlock(metal().strength(1.5f, 3600000).noOcclusion().pushReaction(PushReaction.BLOCK)));
     public static final DeferredBlock<MagasinBlock> MAGASIN = BLOCS.register("magasin", () -> new MagasinBlock(metal().strength(1.5f, 6).lightLevel(s -> 7)));
-    public static final DeferredBlock<TuyauBlock> TUYAU = BLOCS.register("tuyau", () -> new TuyauBlock(metal().noOcclusion()));
+    public static final DeferredBlock<TuyauBlock> TUYAU = BLOCS.register("tuyau", () -> new TuyauBlock(metal().noOcclusion().forceSolidOn()));
 
     /** Les machines électriques, une par genre. */
     public static final Map<Courant.Genre, DeferredBlock<ElecBlock>> ELEC = new EnumMap<>(Courant.Genre.class); static final List<DeferredItem<BlockItem>> O_ELEC = new ArrayList<>();

@@ -16,7 +16,7 @@ public final class Magasin {
     /** Ce que le magasin rachète (crédits par objet). */
     public static final Map<String, Integer> RACHAT = new LinkedHashMap<>();
     static {
-        RACHAT.put("copper_ingot", 1); RACHAT.put("redstone", 1); RACHAT.put("quartz", 1); RACHAT.put("iron_ingot", 2); RACHAT.put("amethyst_shard", 2);
+        RACHAT.put("copper_ingot", 1); RACHAT.put("redstone", 1); RACHAT.put("lapis_lazuli", 1); RACHAT.put("quartz", 1); RACHAT.put("iron_ingot", 2); RACHAT.put("amethyst_shard", 2);
         RACHAT.put("gold_ingot", 5); RACHAT.put("emerald", 20); RACHAT.put("diamond", 40);
     }
     /** Vaisseaux en l'air (perdus à l'arrêt du serveur, pas la commande : elle reste dans la banque). */

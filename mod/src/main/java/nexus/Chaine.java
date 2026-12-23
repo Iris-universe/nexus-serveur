@@ -37,6 +37,7 @@ public final class Chaine extends SavedData {
     /** Les bions fabriqués ou essayés une fois à la main (gardé dans le premier monde). */ private final Set<String> connus = new LinkedHashSet<>();
     static Chaine de(ServerLevel l) { return l.getDataStorage().computeIfAbsent(new Factory<>(Chaine::new, Chaine::lire), "nexus_chaine"); }
     Collection<Ligne> lignes() { return lignes.values(); }
+    Ligne ligne(String cle) { return lignes.get(cle); }
     Ligne ligne(BlockPos p, Pose q) { return lignes.get(Ligne.cle(p, q)); }
     static void connaitre(Plan p) { Chaine c = de(Univers.serveur().overworld()); if (c.connus.add(p.cle())) c.setDirty(); }
     static boolean connu(Plan p) { return Univers.connue(Plans.nom(p)) != null || de(Univers.serveur().overworld()).connus.contains(p.cle()); }

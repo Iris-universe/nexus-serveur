@@ -57,7 +57,7 @@ def disque(z, e, r, c, n=5, m=0, trou=0):
     return l
 def bobine():
     l = disque(0, 3, 48, BORD, 6, trou=12) + disque(29, 3, 48, BORD, 6, trou=12) + disque(3, 26, 41, CLAIR, 6, 2, 12) + disque(-.0, 1, 20, ORANGE, 3, trou=12)
-    return {"nom": "Bobine de filament", "etat": "idee", "mm": [96, 96, 32], "effet": "200 g de plastique. Sa couleur devient celle de la pièce.", "machine": {"bobine": 200}, "prises": [p("broche-bobine", 48, 48, 32, "sud")], "boites": l}
+    return {"nom": "Bobine de filament", "etat": "idee", "mm": [96, 96, 32], "effet": "200 g de plastique. Sa couleur devient celle de la pièce.", "prix": 6, "machine": {"bobine": 200}, "prises": [p("broche-bobine", 48, 48, 32, "sud")], "boites": l}
 N, M = "nexus:", "minecraft:"
 PIECES = {"chassis-384": (chassis, [M + "iron_ingot"] * 6 + [N + "aimant"]), "plateau-256": (plateau, [M + "iron_ingot"] * 2 + [M + "copper_ingot", N + "aimant"]), "portique-352": (portique, [N + "nema17"] * 2 + [N + "galet"] * 2 + [M + "iron_ingot"] * 2),
   "tete": (tete, [N + "pico", N + "coque", M + "copper_ingot", M + "copper_ingot", M + "blaze_powder"]), "bobine": (bobine, None)}

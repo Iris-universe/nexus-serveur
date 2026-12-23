@@ -1,5 +1,6 @@
-{"rang":11,"nom":"Foreuse de galerie","effet":"Elle creuse, pose son tuyau et avance. Un coffre plein de tuyaux contre son départ, et elle s'y vide toute seule.","mots":"miner, tunnel, galerie, foreuse, taupe, tuyau, automatique, creuser, mine","blocs":[
+{"rang":11,"nom":"Foreuse de galerie","effet":"Elle creuse, pose son tuyau et avance. Un coffre plein de tuyaux contre son départ : elle s'y vide, se recharge à la batterie du dessus et repart.","mots":"miner, tunnel, galerie, foreuse, taupe, tuyau, automatique, creuser, mine","blocs":[
  {"o":[0,0,0],"genre":"tuyau"},
- {"o":[1,0,0],"genre":"tuyau"}],
+ {"o":[1,0,0],"genre":"tuyau"},
+ {"o":[0,1,0],"pieces":[{"id":"essai:batterie","c":[29,0,30],"rot":8,"r":"{J:408000}"}]}],
  "roulants":[
- {"o":[0,0,0],"vers":"est","pieces":[{"id":"essai:face-foreuse","c":[0,0,0],"rot":8},{"id":"face_tuyau_a","c":[0,0,0],"rot":8},{"id":"face_tuyau_b","c":[0,0,7],"rot":12}]}]}
+ {"o":[0,0,0],"vers":"est","pieces":[{"id":"essai:face-foreuse","c":[0,0,0],"rot":8},{"id":"face_batterie","c":[0,0,0],"rot":16,"r":"{J:26640}"},{"id":"face_batterie","c":[7,0,0],"rot":20,"r":"{J:26640}"},{"id":"face_batterie","c":[0,7,0],"rot":4,"r":"{J:26640}"},{"id":"face_tuyau_a","c":[0,0,0],"rot":8},{"id":"face_tuyau_b","c":[0,0,7],"rot":12}]}]}

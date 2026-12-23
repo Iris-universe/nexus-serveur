@@ -42,7 +42,7 @@ def fer():
 def etain():
     """Un petit tube d'étain : deux joues et le fil enroulé."""
     l = [b(4, y, 0, 24, 2.5, 32, BORD) for y in (0, 29.5)] + [b(0, y, 4, 32, 2.5, 24, BORD) for y in (0, 29.5)] + [b(6, 2.5, 3, 20, 27, 26, "#c9d2ea"), b(3, 2.5, 6, 26, 27, 20, "#c9d2ea")] + [b(5.5, 5 + 4 * i, 2.5, 21, .8, 27, "#a8b0c4") for i in range(6)] + [b(11, 31, 11, 10, 1, 10, NUIT), b(26, 14, 26, 1, 1, 6, "#e8ecf8")]
-    return {"nom": "Tube d'étain", "etat": "idee", "mm": [32, 32, 32], "effet": "15 g de fil à souder : 150 points. À poser à côté du fer.", "machine": {"etain": 150}, "boites": l}
+    return {"nom": "Tube d'étain", "etat": "idee", "mm": [32, 32, 32], "effet": "15 g de fil à souder : 150 points. À poser à côté du fer.", "prix": 6, "machine": {"etain": 150}, "boites": l}
 def tapis():
     L, P = 256, 192; l = [b(0, 0, 0, L, 11, P, "#8a5a3a"), b(0, 11, 0, L, 1, P, "#a06c46"), b(4, 12, 4, L - 8, 3.4, P - 8, "#1d3a5c")]
     for i in range(1, 12): l.append(b(4 + 20.6 * i, 15.4, 8, .8, .3, P - 16, "#2f5680"))

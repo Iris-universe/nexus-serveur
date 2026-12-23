@@ -43,7 +43,7 @@ public final class Automate {
     // --- travailler ------------------------------------------------------------------------------------------------------------------------------
     static void tour(ServerLevel l) {
         var m = TOUTES.get(l); if (m == null || m.isEmpty()) return; long t = l.getGameTime(); List<Map.Entry<Cle, Etat>> q = null; for (var e : m.entrySet()) if (e.getValue().prochain <= t) { if (q == null) q = new ArrayList<>(); q.add(e); }
-        if (q != null) for (var e : q) { Cle k = e.getKey(); if (!l.isLoaded(k.pos) || !(l.getBlockEntity(k.pos) instanceof CadreBE b) || !(b.trouver(k.pose) instanceof Posee p) || !est(k.pose)) { cran(l, k, -1); m.remove(k); continue; } Etat x = e.getValue(); var r = Univers.role(k.pose.id()); int d = r.foreuse() != null ? Foreuse.avancer(l, b, p, k, x, t) : r.pince() ? Pince.avancer(l, b, p, t) : Poseuse.avancer(l, b, p); x.prochain = d < 0 ? Long.MAX_VALUE : t + d; }
+        if (q != null) for (var e : q) { Cle k = e.getKey(); if (!l.isLoaded(k.pos) || !(l.getBlockEntity(k.pos) instanceof CadreBE b) || !(b.trouver(k.pose) instanceof Posee p) || !est(k.pose)) { cran(l, k, -1); m.remove(k); continue; } Etat x = e.getValue(); var r = Univers.role(k.pose.id()); int d = r.foreuse() != null ? Foreuse.avancer(l, b, p, k, x, t) : r.pince() ? Pince.avancer(l, b, p, t) : r.comptoir() ? Comptoir.avancer(l, b, p, t) : Poseuse.avancer(l, b, p); x.prochain = d < 0 ? Long.MAX_VALUE : t + d; }
     }
     private static final GameProfile MAIN = new GameProfile(UUID.nameUUIDFromBytes("nexus:foreuse".getBytes(StandardCharsets.UTF_8)), "[Foreuse]");
     static FakePlayer main(ServerLevel l) { return FakePlayerFactory.get(l, MAIN); }

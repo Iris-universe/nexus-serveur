@@ -4,7 +4,7 @@ import java.util.*;
 import net.minecraft.core.*;
 import net.minecraft.gametest.framework.*;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.*;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.component.CustomData;
@@ -68,6 +68,8 @@ public class EssaisEnsemble {
     @GameTest(template = "grand", batch = "ensemble1", timeoutTicks = 60) public static void demonter_le_portail(GameTestHelper h) { demonter(h, "portail-electrique"); }
     @GameTest(template = "grand", batch = "ensemble1", timeoutTicks = 60) public static void demonter_l_antenne(GameTestHelper h) { demonter(h, "antenne"); }
     @GameTest(template = "grand", batch = "ensemble1", timeoutTicks = 60) public static void demonter_le_cubion(GameTestHelper h) { demonter(h, "cubion-tuyau"); }
+    @GameTest(template = "grand", batch = "ensemble1", timeoutTicks = 60) public static void demonter_l_usine(GameTestHelper h) { demonter(h, "usine"); }
+    @GameTest(template = "grand", batch = "ensemble1", timeoutTicks = 60) public static void demonter_la_foreuse(GameTestHelper h) { demonter(h, "foreuse-de-galerie"); }
     @GameTest(template = "grand", batch = "ensemble1", timeoutTicks = 60) public static void demonter_le_coin_energie(GameTestHelper h) { demonter(h, "coin-energie"); }
 
     // --- chacun marche tout de suite ---------------------------------------------------------------------------------------------------------------------
@@ -89,6 +91,16 @@ public class EssaisEnsemble {
         ServerPlayer j = joueur(h); CadreBE c = h.getBlockEntity(poser(h, j, "ligne-fabrication")); Ligne[] y = {null}; for (String s : List.of("plateau-256", "portique-352", "tete")) { Posee p = trouver(c, s); h.assertTrue(Montage.prevue(c.poses().stream().filter(x -> x != p).toList(), p.pose), s + " n'est pas sur une accroche"); }
         h.runAfterDelay(6, () -> { Ligne x = y[0] = Chaine.de(h.getLevel()).ligne(c.getBlockPos(), trouver(c, "regie").pose); h.assertTrue(x != null && x.postes.stream().map(p -> p.sorte).sorted().toList().equals(List.of(0, 2, 3, 4)) && x.nCaisses == 1 && x.convoyeurs.size() == 4, "postes"); h.assertTrue(x.f != null, "elle a perdu son modèle : " + x.refus); x.besoin().forEach((k, n) -> { ItemStack s = Fabrication.icone(k).copy(); s.setCount(k.startsWith("#") ? 1 : 2 * n); x.mettre(s, false); }); Chaine.de(h.getLevel()).reveiller(x); });
         h.runAfterDelay(10, () -> { h.assertTrue(y[0].mot.isEmpty(), "elle ne démarre pas : " + y[0].mot + " " + y[0].manque()); y[0].base += 20_000; Chaine.de(h.getLevel()).reveiller(y[0]); }); h.runAfterDelay(20, () -> { h.assertTrue(y[0].faits > 0, "rien ne sort : " + y[0].mot); partir(j); h.succeed(); });
+    }
+    /** Du bloc de minerai au bion dans le coffre, sans les mains : elle vend, achète ses tuyaux et ses composants, fond, fabrique. */
+    @GameTest(template = "grand", batch = "ensemble5", timeoutTicks = 1500) public static void l_usine_tourne_seule(GameTestHelper h) {
+        ServerPlayer j = joueur(h); ServerLevel l = h.getLevel(); Comptoir.delai = 60; Banque q = Banque.de(j.server); q.donner(j.getUUID(), 2000); BlockPos o = poser(h, j, "usine"); h.setBlock(o.offset(1, 0, 2), Blocks.CHEST); h.setBlock(o.north(), Blocks.STONE); h.setBlock(o.north(2), Blocks.STONE); h.setBlock(o.north().east(), Blocks.IRON_ORE); h.setBlock(o.north().west(), Blocks.COPPER_ORE); h.setBlock(o.north().above(), Blocks.COAL_ORE);
+        CadreBE c = h.getBlockEntity(o.south()), m = h.getBlockEntity(o.south(2)); CubionTuyau[] e = {null}; long[] avant = {0}; boolean[] vu = {false, false}; Ligne[] y = {null};
+        h.startSequence().thenExecuteAfter(6, () -> { Posee k = trouver(c, "comptoir"); h.assertTrue(j.getUUID().equals(Comptoir.compte(k)), "le comptoir n'est à personne"); y[0] = Chaine.de(l).ligne(Machines.ligne(l, c.getBlockPos(), k.pose)); h.assertTrue(y[0] != null && y[0].f != null, "pas monté avec la ligne"); h.assertTrue(c.relies(k).size() == c.poses().size() + m.poses().size(), "tout ne se tient pas : " + c.relies(k).size() + " sur " + (c.poses().size() + m.poses().size())); var n = Courant.de(l).noeud(Courant.de(l).ici(c.getBlockPos()).iterator().next()); h.assertTrue(n.circuit.capacite > 2000 && !n.circuit.saute, "courant : " + n.circuit.capacite); e[0] = h.getEntities(Registre.CUBION_TUYAU.get()).get(0); h.assertTrue(e[0].devant() == Direction.NORTH, "elle regarde " + e[0].devant()); e[0].ordre(j, 'a'); })
+        .thenExecuteAfter(20, () -> { avant[0] = q.solde(j.getUUID()); h.assertTrue(avant[0] < 2500, "rien commandé"); })
+        .thenExecuteFor(1000, () -> { vu[0] |= Convoi.de(l).voies().stream().anyMatch(v -> v.cuit > 0); vu[1] |= q.resteAVendre(j.getUUID(), l.getServer().overworld().getDayTime() / 24000) < Banque.VENTES_PAR_JOUR; })
+        .thenExecute(() -> { Posee k = trouver(c, "comptoir"); String d = " " + k.reglage + " mine " + e[0].contenu().get(0).reglage + e[0].marche() + " ligne " + y[0].mot + y[0].manque() + " voies " + Convoi.de(l).voies().stream().filter(v -> !v.objets().isEmpty()).map(v -> v.bandes.get(0).pos() + " " + v.objets().stream().map(z -> z.objet().toString()).toList()).toList(); h.assertTrue(h.getBlockState(o.north()).getBlock() instanceof TuyauBlock, "elle ne creuse pas" + d); h.assertTrue(h.getBlockState(o.north().east()).isAir(), "le fer reste" + d); h.assertTrue(vu[0], "le four ne chauffe pas" + d); h.assertTrue(vu[1], "rien vendu" + d); y[0].base += 20_000; Chaine.de(l).reveiller(y[0]); })
+        .thenExecuteAfter(200, () -> { var k = (net.minecraft.world.level.block.entity.ChestBlockEntity) h.getBlockEntity(o.offset(1, 0, 2)); int n = 0; for (int i = 0; i < 27; i++) if (k.getItem(i).getItem() instanceof BionItem) n += k.getItem(i).getCount(); h.assertTrue(n > 0, "aucun bion au coffre, faits " + y[0].faits + " " + y[0].mot + y[0].manque()); h.assertTrue(h.getEntities(net.minecraft.world.entity.EntityType.ITEM).isEmpty(), "par terre : " + h.getEntities(net.minecraft.world.entity.EntityType.ITEM)); Comptoir.delai = Magasin.DELAI; e[0].discard(); partir(j); h.succeed(); });
     }
     @GameTest(template = "grand", batch = "ensemble3", timeoutTicks = 2600) public static void le_portail_se_charge_et_s_ouvre(GameTestHelper h) {
         ServerPlayer j = joueur(h); BlockPos o = poser(h, j, "portail-electrique"); var l = h.getLevel(); BlockPos p = h.absolutePos(o.offset(2, 0, 0)); Courant c = Courant.de(l); h.runAfterDelay(6, () -> { var n = c.pupitre(p); h.assertTrue(n != null && n.portail.entier && n.flux < -900, "il ne charge pas : " + (n == null ? null : n.flux + " W")); });

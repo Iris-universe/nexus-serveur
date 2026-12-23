@@ -99,6 +99,8 @@ public class Nexus {
                     String non = Portail.ouvrir(c.getSource().getLevel(), net.minecraft.commands.arguments.coordinates.BlockPosArgument.getBlockPos(c, "pupitre"), new Adresse(u.equals("ici") ? "" : u, net.minecraft.commands.arguments.ResourceLocationArgument.getId(c, "dimension").toString(), v.x, v.y, v.z, ""));
                     if (non != null) { c.getSource().sendFailure(Component.literal(non)); return 0; } c.getSource().sendSuccess(() -> Component.literal("Portail ouvert"), false); return 1;
                 })))))))
+            // /nexus ensemble <nom> [client] : posé là, son coin sur ce bloc ; client : au compte de qui vend son comptoir
+            .then(Commands.literal("ensemble").requires(s -> s.hasPermission(2)).then(Commands.argument("id", net.minecraft.commands.arguments.ResourceLocationArgument.id()).suggests((c, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(Ensembles.tous().keySet(), b)).executes(c -> ensemble(c, null)).then(Commands.argument("client", net.minecraft.commands.arguments.UuidArgument.uuid()).executes(c -> ensemble(c, net.minecraft.commands.arguments.UuidArgument.getUuid(c, "client"))))))
             .then(Commands.literal("piece").then(Commands.argument("id", net.minecraft.commands.arguments.ResourceLocationArgument.id()).suggests((c, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(Catalogue.venues().keySet().stream().filter(x -> !Etabli.prototype(x)), b)).executes(c -> {
                 String id = net.minecraft.commands.arguments.ResourceLocationArgument.getId(c, "id").toString();
                 if (Catalogue.bion(id) == null || Etabli.prototype(id)) { c.getSource().sendFailure(Component.literal("Pas de pièce « " + id + " » ici")); return 0; }
@@ -116,5 +118,10 @@ public class Nexus {
                 ServerPlayer a = EntityArgument.getPlayer(c, "joueur"); long n = LongArgumentType.getLong(c, "n"); Banque.de(a.server).donner(a.getUUID(), n);
                 c.getSource().sendSuccess(() -> Component.literal(a.getScoreboardName() + " : +" + n), true); return 1;
             })))));
+    }
+    private static int ensemble(com.mojang.brigadier.context.CommandContext<net.minecraft.commands.CommandSourceStack> c, java.util.UUID client) {
+        String id = net.minecraft.commands.arguments.ResourceLocationArgument.getId(c, "id").toString(); var d = Ensembles.tous().get(id); Ensemble e = d == null ? null : d.ensemble(); var s = c.getSource(); if (e == null) { s.sendFailure(Component.literal("Pas d'ensemble « " + id + " » ici")); return 0; }
+        var l = s.getLevel(); var o = net.minecraft.core.BlockPos.containing(s.getPosition()); for (var b : e.blocs()) if (!l.isLoaded(o.offset(b.ou())) || !l.getBlockState(o.offset(b.ou())).canBeReplaced()) { s.sendFailure(Component.literal("Pas la place")); return 0; }
+        if (!e.poser(l, o, x -> {})) return 0; for (var b : e.blocs()) if (l.getBlockEntity(o.offset(b.ou())) instanceof CadreBE k) { if (client != null) Comptoir.signer(k, client, "?"); else if (s.getPlayer() != null) Comptoir.signer(k, s.getPlayer()); } return 1;
     }
 }
