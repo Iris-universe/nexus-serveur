@@ -112,7 +112,7 @@ public final class Nid {
         if (invite != null) { try { invite.getOutputStream().close(); if (!invite.waitFor(4, TimeUnit.SECONDS)) invite.destroy(); } catch (IOException | InterruptedException e) { invite.destroy(); } }
         if (ecoute != null) { ecoute.stop(0); ((ExecutorService) ecoute.getExecutor()).shutdownNow(); } ecoute = null; vider();
     }
-    private static void vider() { fixes = List.of(); sale = true; COURRIER.clear(); PUCES.clear(); ROULANTS.clear(); VUS.clear(); tic = null; dernier = lance = 0; apporte = arret = route = false; invite = null; chez = null; bruits = secousses = 0; sonne = secoue = 0; avant = null; }
+    private static void vider() { fixes = List.of(); sale = true; COURRIER.clear(); RATES.clear(); PUCES.clear(); ROULANTS.clear(); VUS.clear(); tic = null; dernier = lance = 0; apporte = arret = route = false; invite = null; chez = null; bruits = secousses = 0; sonne = secoue = 0; avant = null; }
 
     // --- parler au nid d'à côté : cette machine seulement, avec la clé -------------------------------------------------------------------
     private static void demande(HttpExchange x) {
@@ -133,13 +133,15 @@ public final class Nid {
         for (JsonElement e : Univers.liste(o, "courrier")) { JsonObject m = e.getAsJsonObject(); envoyer(m.get("vers").getAsString(), m.getAsJsonObject("msg")); }
         Lieu cur = null; if (la) for (Lieu x : tous) if (x.nom.equals(lieu)) cur = x;
         if (cur != null && avant != null && !cur.nom.equals(avant.nom)) { bruits = secousses = 0; sonne = secoue = 0; }
-        Set<String> portes = new TreeSet<>(), entrees = new TreeSet<>(); Map<String, Toile.Passage> passages = new HashMap<>(); for (var p : Toile.passages(serveur)) { passages.put(p.univers(), p); if (tous.stream().anyMatch(x -> x.relie(p.reseaux()))) entrees.add(p.univers()); if (cur != null && cur.relie(p.reseaux())) portes.add(p.univers()); }
+        Set<String> portes = new TreeSet<>(), entrees = new TreeSet<>(); Map<String, Toile.Passage> passages = new HashMap<>(); for (var p : Toile.passages(serveur)) { if (RATES.getOrDefault(p.univers(), 0L) > dernier) continue; passages.put(p.univers(), p); if (tous.stream().anyMatch(x -> x.relie(p.reseaux()))) entrees.add(p.univers()); if (cur != null && cur.relie(p.reseaux())) portes.add(p.univers()); }
         List<Lieu> l = new ArrayList<>(); Vec3 pres = null; ServerLevel monde = null;
         if (cur != null) { Lieu c = cur; for (Lieu x : tous) if (x == c || x.relie(c.nets)) l.add(x); pres = c.p; monde = c.l; }
         else if (la && !lieu.isEmpty() && avant != null) { // son appareil n'est plus là : le plus proche encore relié
             for (Lieu x : tous) if (x.l == avant.l && !x.nets.isEmpty() && x.p.distanceToSqr(avant.p) < 128 * 128) l.add(x); pres = avant.p; monde = avant.l; }
         else if (passages.containsKey(venu)) { var p = passages.get(venu); for (Lieu x : tous) if (x.relie(p.reseaux())) l.add(x); pres = p.ici(); monde = serveur.getLevel(p.monde()); }
-        else { for (Lieu x : tous) if (x.relie(net)) { l.add(x); if (x.passerelle && pres == null) { pres = x.p; monde = x.l; } } if (pres == null && !l.isEmpty()) { pres = l.getFirst().p; monde = l.getFirst().l; } }
+        else { for (Lieu x : tous) if (x.relie(net)) { l.add(x); if (x.passerelle && pres == null) { pres = x.p; monde = x.l; } }
+            if (la && l.isEmpty()) l.addAll(tous); // il dormait ici pendant que le jeu redémarrait : il se réveille dans un appareil d'ici
+            if (pres == null && !l.isEmpty()) { pres = l.getFirst().p; monde = l.getFirst().l; } }
         Vec3 q = pres; ServerLevel w = monde; if (q != null) l.sort(Comparator.comparingDouble((Lieu x) -> x.l == w ? x.p.distanceToSqr(q) : 1e12 + x.p.distanceToSqr(q))); if (cur != null) { l.remove(cur); l.addFirst(cur); }
         // les plus proches, et quelques places gardées pour les autres mondes, derrière une porte
         List<Lieu> choix = new ArrayList<>(); int loin = (int) Math.min(3, l.stream().filter(x -> x.l != w).count()); for (Lieu x : l) if (x.l == w && choix.size() < OFFERTS - loin) choix.add(x); for (Lieu x : l) if (x.l != w && choix.size() < OFFERTS) choix.add(x);
@@ -164,15 +166,16 @@ public final class Nid {
     // --- d'un univers à l'autre ----------------------------------------------------------------------------------------------------------------
     private static final Map<String, Deque<JsonObject>> COURRIER = new TreeMap<>(); private static final Set<String> TYPES = Set.of("fiche", "tic", "as-tu", "recu", "refus", "ici");
     /** Tic ne passe que si une porte est ouverte. Les questions et les réponses passent toujours, même scellé : c'est par elles qu'il n'y en a jamais deux. */
-    private static boolean passe(Voisins.Voisin v, JsonObject m) { String t = Univers.texte(m, "t", ""); return TYPES.contains(t) && (!t.equals("tic") || !arret && v.passe() && Toile.passages(serveur).stream().anyMatch(p -> p.univers().equals(v.id))); }
+    private static boolean passe(Voisins.Voisin v, JsonObject m) { String t = Univers.texte(m, "t", ""); return TYPES.contains(t) && (!t.equals("tic") || v.passe() && Toile.passages(serveur).stream().anyMatch(p -> p.univers().equals(v.id))); }
     private static void envoyer(String univers, JsonObject m) {
         var v = Voisins.voisin(univers); byte[] b = m.toString().getBytes(StandardCharsets.UTF_8); if (v == null || !passe(v, m) || b.length > Voisins.CORPS_MAX) { pasParti(univers, m); return; }
         Voisins.plusTard(() -> { try { if (Voisins.demander(v, "/nid", b).code() == 409) serveur.execute(() -> pasParti(univers, m)); } catch (ConnectException e) { serveur.execute(() -> pasParti(univers, m)); } catch (Exception e) { /* on ne sait pas : son nid redemandera */ } }, 0);
     }
-    /** Certain qu'il n'est jamais arrivé : son nid le réveille tout de suite. */
-    private static void pasParti(String univers, JsonObject m) { if (!Univers.texte(m, "t", "").equals("tic")) return; JsonObject r = new JsonObject(); r.addProperty("t", "refus"); r.add("h", m.get("h")); deposer(univers, r); }
+    /** Certain qu'il n'est jamais arrivé : son nid le réveille tout de suite, et cette porte-là attend dix secondes. */
+    private static void pasParti(String univers, JsonObject m) { if (!Univers.texte(m, "t", "").equals("tic")) return; JsonObject r = new JsonObject(); r.addProperty("t", "refus"); r.add("h", m.get("h")); deposer(univers, r); RATES.put(univers, System.currentTimeMillis() + 10_000); }
+    private static final Map<String, Long> RATES = new HashMap<>();
     private static boolean deposer(String univers, JsonObject m) { var f = COURRIER.computeIfAbsent(univers, k -> new ArrayDeque<>()); if (f.size() >= 32) return false; f.add(m); return true; }
-    static boolean recevoir(Voisins.Voisin v, JsonObject m) { return ecoute != null && passe(v, m) && deposer(v.id, m); }
+    static boolean recevoir(Voisins.Voisin v, JsonObject m) { return ecoute != null && passe(v, m) && !(arret && Univers.texte(m, "t", "").equals("tic")) && deposer(v.id, m); }
 
     // --- le montrer -------------------------------------------------------------------------------------------------------------------------
     private static final Set<UUID> VUS = new HashSet<>();
