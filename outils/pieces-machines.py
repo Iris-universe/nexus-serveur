@@ -25,7 +25,7 @@ def tapis():
 def foreuse(nom, effet, dent, corps, outil, vitesse, watts):
     """Une couronne plate de 112 mm et ses dents, sur un moteur-couple. Elle avance de quelques millimètres dans le bloc quand elle travaille."""
     def f():
-        l = [b(0, 0, 10, 128, 128, 6, NUIT)] + [b(x, y, 2, 14, 14, 8, BORD) for x in (0, 114) for y in (0, 114)] + [b(x, y, 1, 6, 6, 1, CUIVRE) for x in (4, 118) for y in (4, 118)] + [b(14, y, 6, 100, 4, 4, BORD) for y in (0, 124)] + [b(x, 14, 6, 4, 100, 4, BORD) for x in (0, 124)] + [b(44, 118, 1, 40, 9, 5, BORD)]
+        l = [b(0, 0, 10, 128, 128, 6, NUIT)] + [b(x, y, 2, 14, 14, 8, BORD) for x in (0, 114) for y in (0, 114)] + [b(x, y, 1, 6, 6, 1, CUIVRE) for x in (4, 118) for y in (4, 118)] + [b(14, y, 6, 100, 4, 4, BORD) for y in (0, 124)] + [b(x, 14, 6, 4, 100, 4, BORD) for x in (0, 124)] + [b(44, 2, 1, 40, 8, 5, BORD)]
         l += disque(52, 6, 4, GRIS, 9, 3) + disque(38, 3.5, 2.5, corps, 7, 3) + disque(12, 1.5, 2, BORD, 3, 3)
         for r, n, t in ((46, 14, 8), (30, 9, 7), (9, 4, 5)):
             for i in range(n): a = 2 * math.pi * i / n + r; l.append(b(64 + r * math.cos(a) - t / 2, 64 + r * math.sin(a) - t / 2, 0 if r != 46 else 2, t, t, 1.5 if r == 9 else 3.5 if r == 30 else 4, dent, 3))

@@ -52,7 +52,7 @@ public final class Convois {
     /** Au travail : la couronne tourne, avance dans le bloc et fait des miettes. Toujours : un trait de couleur dit où elle en est. */
     private static void foreuse(Minecraft mc, PoseStack ps, VertexConsumer c, CadreBE b, Posee p, long t, float partiel) {
         int e = java.lang.Math.clamp(p.reglage.getInt("fore"), 0, VOYANT.length - 1); Vec3 m = p.pose.boite().getCenter().add(Vec3.atLowerCornerOf(b.getBlockPos())); Direction d = p.pose.dir(); int l = LevelRenderer.getLightColor(mc.level, b.getBlockPos()); int[] mm = p.pose.bion().enMm(); boolean mine = e == Foreuse.MINE;
-        ps.pushPose(); ps.translate(m.x, m.y, m.z); ps.mulPose(Rot.q(p.pose.rot())); float z = -mm[2] / 2048f; int teinte = e < 2 || t / 10 % 2 == 0 ? VOYANT[e] : 0x2A2E3C; Impression.boite(c, ps.last(), -.018f, mm[1] / 2048f - .0085f, z - .0008f, .018f, mm[1] / 2048f - .0035f, z + .001f, teinte, LightTexture.FULL_BRIGHT);
+        ps.pushPose(); ps.translate(m.x, m.y, m.z); ps.mulPose(Rot.q(p.pose.rot())); float z = -mm[2] / 2048f; int teinte = e < 2 || t / 10 % 2 == 0 ? VOYANT[e] : 0x2A2E3C; Impression.boite(c, ps.last(), -.018f, .0035f - mm[1] / 2048f, z - .0002f, .018f, .0085f - mm[1] / 2048f, z + .001f, teinte, LightTexture.FULL_BRIGHT);
         if (mine) { Impression.piece(c, ps.last(), p.pose.id(), -1, false, l); ps.translate(0, 0, -.004 - .003 * java.lang.Math.sin((t + partiel) * .9)); ps.mulPose(com.mojang.math.Axis.ZP.rotationDegrees((t % 360 + partiel) * 19)); Impression.piece(c, ps.last(), p.pose.id(), -1, true, l); }
         ps.popPose();
         // la face du bloc qu'elle creuse, juste devant elle
