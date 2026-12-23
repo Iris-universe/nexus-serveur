@@ -66,4 +66,43 @@ public class EssaisImprimante {
         Posee a = u.posee(); presque(a, 5); u.redire();
         h.runAfterDelay(45, () -> { Posee x = sortie(c, plaque); h.assertTrue(x != null && x.reglage.getInt("teinte") == ROUGE, "rien sous le tuyau : " + u.posee().reglage); e.ordre(j, 'a'); h.assertTrue(e.marche() == 1, "il ne repart pas"); int g = 0; for (Posee y : e.contenu()) if (y.pose.id().equals("essai:bobine")) g = y.reglage.getInt("g"); h.assertTrue(g == 162, "filament : " + g); e.discard(); partir(j); h.succeed(); });
     }
+    // --- un STL du joueur -------------------------------------------------------------------------------------------------------------------
+    private static void pave(List<float[]> l, float x0, float y0, float z0, float x1, float y1, float z1, boolean creux) {
+        float[][] c = {{x0, y0, z0}, {x1, y0, z0}, {x1, y1, z0}, {x0, y1, z0}, {x0, y0, z1}, {x1, y0, z1}, {x1, y1, z1}, {x0, y1, z1}}; int[][] f = {{0, 2, 1}, {0, 3, 2}, {4, 5, 6}, {4, 6, 7}, {0, 1, 5}, {0, 5, 4}, {2, 3, 7}, {2, 7, 6}, {1, 2, 6}, {1, 6, 5}, {0, 4, 7}, {0, 7, 3}};
+        for (int[] t : f) for (int k = 0; k < 3; k++) l.add(c[t[creux ? 2 - k : k]]);
+    }
+    private static float[] plat(List<float[]> l) { float[] t = new float[l.size() * 3]; for (int i = 0; i < t.length; i++) t[i] = l.get(i / 3)[i % 3]; return t; }
+    private static java.nio.file.Path fichier(float[] t, boolean texte) throws java.io.IOException {
+        var p = java.nio.file.Files.createTempFile("nexus", ".stl"); if (texte) { StringBuilder s = new StringBuilder("solid x\n"); for (int i = 0; i < t.length; i += 9) { s.append("facet normal 0 0 0\nouter loop\n"); for (int k = 0; k < 9; k += 3) s.append("vertex ").append(t[i + k]).append(' ').append(t[i + k + 1]).append(' ').append(t[i + k + 2]).append('\n'); s.append("endloop\nendfacet\n"); } return java.nio.file.Files.writeString(p, s + "endsolid x"); }
+        var b = java.nio.ByteBuffer.allocate(84 + t.length / 9 * 50).order(java.nio.ByteOrder.LITTLE_ENDIAN); b.putInt(80, t.length / 9); for (int i = 0; i < t.length / 9; i++) for (int k = 0; k < 9; k++) b.putFloat(96 + i * 50 + k * 4, t[i * 9 + k]); return java.nio.file.Files.write(p, b.array());
+    }
+    private static Modele lire(float[] t, boolean texte, int face, double e) throws java.io.IOException { var p = fichier(t, texte); try { return Modele.de("Essai", Modele.stl(p), face, e); } finally { java.nio.file.Files.delete(p); } }
+    private static String rate(float[] t, double e) { try { Modele.de("Essai", t, 0, e); return ""; } catch (java.io.IOException x) { return x.getMessage(); } }
+    @GameTest(template = "vide", batch = "imprime4") public static void un_stl_sallege_sans_changer_de_taille(GameTestHelper h) throws java.io.IOException {
+        // une boîte de 80 x 40 x 60 (Z en haut), vide dedans, parois de 8 mm
+        List<float[]> l = new ArrayList<>(); pave(l, -10, 5, 0, 70, 45, 60, false); pave(l, -2, 13, 8, 62, 37, 52, true); float[] t = plat(l); double plein = (80 * 40 * 60 - 64 * 24 * 44) * 1.24 / 1000 * Modele.PLEIN;
+        for (boolean texte : new boolean[]{false, true}) { Modele m = lire(t, texte, 0, 1); h.assertTrue(Arrays.equals(m.mm(), new int[]{80, 60, 40}) && m.refus() == null && Math.abs(m.grammes() - plein) < plein * .12, "boîte : " + Arrays.toString(m.mm()) + m.grammes() + " g pour " + plein + ", " + m.nombre() + " boîtes"); }
+        h.assertTrue(Arrays.equals(lire(t, false, 1, .5).mm(), new int[]{40, 20, 30}), "tournée, à moitié"); for (int f = 0; f < 6; f++) h.assertTrue(lire(t, false, f, 1).refus() == null, "face " + f);
+        // des parois d'un millimètre ne disparaissent pas, un maillage ouvert non plus
+        l.clear(); pave(l, 0, 0, 0, 120, 120, 120, false); pave(l, 1, 1, 1, 119, 119, 119, true); Modele fin = lire(plat(l), false, 0, 1); h.assertTrue(fin.nombre() >= 6 && fin.refus() == null, "parois fines"); l.clear(); pave(l, 0, 0, 0, 50, 50, 50, false); Modele ouvert = lire(Arrays.copyOfRange(plat(l), 18, 108), false, 0, 1); h.assertTrue(ouvert.nombre() >= 1 && ouvert.refus() == null, "ouvert");
+        // une boule de 20 000 triangles
+        int n = 100; float[] b = new float[n * n * 2 * 9]; int k = 0; for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) for (int[] v : new int[][]{{0, 0}, {1, 0}, {1, 1}, {0, 0}, {1, 1}, {0, 1}}) { double a = Math.PI * (i + v[0]) / n, o = 2 * Math.PI * (j + v[1]) / n; b[k++] = (float) (50 * Math.sin(a) * Math.cos(o)); b[k++] = (float) (50 * Math.sin(a) * Math.sin(o)); b[k++] = (float) (50 * Math.cos(a)); }
+        long d = System.nanoTime(); Modele boule = lire(b, false, 0, 1); double vrai = 4 / 3. * Math.PI * 125000 * 1.24 / 1000 * Modele.PLEIN; System.out.println("[nexus] une boule de " + n * n * 2 + " triangles : " + boule.nombre() + " boîtes, grille " + boule.n()[0] + ", " + boule.grammes() + " g pour " + Math.round(vrai) + ", " + (System.nanoTime() - d) / 1000000 + " ms"); h.assertTrue(Math.abs(boule.grammes() - vrai) < vrai * .12, "boule : " + boule.grammes() + " g pour " + vrai);
+        h.assertTrue(rate(t, 10).contains("Trop grand") && rate(t, .001).contains("Trop petit"), "limites"); try { lire(new float[]{0, 0, 0, 1, 0, 0, Float.NaN, 1, 0}, false, 0, 1); h.fail("NaN accepté"); } catch (java.io.IOException e) { /* voulu */ }
+        // ce qu'un jeu trafiqué pourrait envoyer
+        int[] mm = {50, 50, 50}, g = {4, 4, 4}; for (byte[] x : new byte[][]{{}, {0, 0, 0, 5, 1, 1}, {0, 0, 0, 0, 1, 1}, {-1, 0, 0, 1, 1, 1}, {0, 0, 0, 1, 1}, {0, 0, 0, 2, 2, 2, 1, 1, 1, 3, 3, 3}, new byte[Modele.OCTETS_MAX + 6]}) h.assertTrue(new Modele("x", mm, g, x).refus() != null, "accepté : " + x.length); h.assertTrue(new Modele("x", new int[]{50, 900, 50}, g, new byte[]{0, 0, 0, 1, 1, 1}).refus() != null, "900 mm"); h.succeed();
+    }
+    @GameTest(template = "vide", batch = "imprime5", timeoutTicks = 200) public static void on_imprime_son_propre_fichier(GameTestHelper h) throws java.io.IOException {
+        ServerPlayer j = joueur(h); CadreBE c = chassis(h); monter(h, c, "essai:plateau-256"); monter(h, c, "essai:portique-352"); Posee t = monter(h, c, "essai:tete"), b = monter(h, c, "essai:bobine", filament(ROUGE, 200)); c.ajouter(new Pose("essai:secteur", 26, 24, 20, NORD)); var u = hote(h, t);
+        BlockPos g = h.absolutePos(new BlockPos(0, 1, 0)); h.setBlock(new BlockPos(0, 1, 0), Registre.ELEC.get(Courant.Genre.GENERATEUR).get()); Courant k = Courant.de(h.getLevel()); k.poser(g, Courant.Genre.GENERATEUR); k.remplir(h.getLevel(), g, 400_000);
+        List<float[]> l = new ArrayList<>(); pave(l, 0, 0, 0, 50, 30, 20, false); pave(l, 0, 0, 20, 10, 30, 45, false); Modele m = Modele.de("Mon support", plat(l), 0, 1), haut = Modele.de("Trop haut", plat(l), 0, 5); String id = Modele.id(m);
+        h.runAfterDelay(3, () -> k.relier(g, h.absolutePos(P))); h.runAfterDelay(6, () -> {
+            String non = Imprimante.lancer(j, u, "", 0, haut); h.assertTrue(non != null && Univers.connue(Modele.id(haut)) == null, "un refus laisse une trace : " + non);
+            var r = Plans.regle; Plans.regle = new Plans.Regle("personne", true, 10, 10); non = Imprimante.lancer(j, u, "", 0, m); Plans.regle = r; h.assertTrue(non != null, "l'univers a dit non");
+            non = Imprimante.lancer(j, u, "", 0, m); h.assertTrue(non == null && b.reglage.getInt("g") == 200 - m.grammes() && java.nio.file.Files.exists(Plans.fichier(id)), "refus : " + non); presque(t, 5); });
+        h.runAfterDelay(40, () -> {
+            Posee s = sortie(c, id); h.assertTrue(s != null && s.reglage.getInt("teinte") == ROUGE && s.pose.bion().nom().equals("Mon support") && s.pose.mmMax(Direction.Axis.Y) - s.pose.mm(Direction.Axis.Y) == 45, "sortie : " + s);
+            // il voyage : le même nom veut dire le même contenu, et ce qu'on affirme à côté est oublié
+            var o = Univers.connue(id).brut().deepCopy(); Univers.oublier(id); h.assertTrue(Univers.adopter(id, o).equals(id), "de retour"); var faux = Univers.connue(id).brut().deepCopy(); faux.addProperty("machine", "x"); faux.addProperty("nom", "Menteur"); String v = Univers.adopter("ailleurs:modele-0123456789abcdef", faux); h.assertTrue(Univers.connue(v).bion().nom().equals("Mon support") && !Univers.connue(v).brut().has("machine"), "menteur"); partir(j); h.succeed(); });
+    }
 }

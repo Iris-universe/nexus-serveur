@@ -64,7 +64,8 @@ public final class Imprimante {
     record Travail(String id, int grammes, CompoundTag reglage) {}
     /** `imprime` dans le fichier d'une pièce : {"grammes": 46}. */
     static int grammes(JsonObject brut) { if (!brut.has("imprime")) return 0; int g = brut.getAsJsonObject("imprime").get("grammes").getAsInt(); if (g < 1 || g > 5000) throw new IllegalStateException("imprime : de 1 à 5000 grammes"); return g; }
-    static int duree(int[] tete, int g) { return Math.clamp(FIXE + (long) g * tete[2] / 50, FIXE, LONG_MAX); }
+    static int duree(int[] tete, int g) { return duree(tete[2], g); }
+    public static int duree(int vitesse, int g) { return Math.clamp(FIXE + (long) g * vitesse / 50, FIXE, LONG_MAX); }
     /** Ce qu'on propose à ce joueur : les plans de son sac, puis les pièces d'ici. */
     private static List<Reseau.Imprimable> liste(ServerPlayer j, int[] tete) {
         List<Reseau.Imprimable> l = new ArrayList<>(); var sac = j.getInventory();
@@ -127,11 +128,17 @@ public final class Imprimante {
     private static int watts(Hote h) { int w = 0; for (Posee p : h.pieces()) { var r = Univers.role(p.pose.id()); if (r != null && !r.secteur()) w += r.watts(); } return w; }
 
     /** null : c'est parti. */
-    static String lancer(ServerPlayer j, Hote h, String quoi, int bobine) {
+    static String lancer(ServerPlayer j, Hote h, String quoi, int bobine) { return lancer(j, h, quoi, bobine, null); }
+    static String lancer(ServerPlayer j, Hote h, String quoi, int bobine, Modele m) {
         Posee t = h.posee(); var role = t == null ? null : Univers.role(t.pose.id()); if (role == null || role.tete() == null) return "Il lui faut une tête"; if (occupe(List.of(t))) return "Elle imprime déjà";
         var l = bobines(h); if (l.isEmpty()) return "Il lui faut une bobine"; Posee b = l.get(Math.clamp(bobine, 0, l.size() - 1)); String non = h.courant(watts(h)); if (non != null) return non;
-        Object w = travail(j, quoi, couleur(b)); if (w instanceof String s) return s; Travail tr = (Travail) w; if (reste(b) < tr.grammes) return "Il faut " + tr.grammes + " g de filament, il en reste " + reste(b);
-        Object ou = place(h, Catalogue.bion(tr.id)); if (ou instanceof String s) return s; Place p = (Place) ou;
+        Travail tr; Univers.Def neuve = null;
+        if (m == null) { Object w = travail(j, quoi, couleur(b)); if (w instanceof String s) return s; tr = (Travail) w; }
+        else { non = m.refus(); if (non == null) non = Modele.plein(j, m); if (non != null) return non; CompoundTag r = new CompoundTag(); r.putInt("teinte", couleur(b)); tr = new Travail(Modele.id(m), m.grammes(), r); }
+         if (reste(b) < tr.grammes) return "Il faut " + tr.grammes + " g de filament, il en reste " + reste(b);
+        // un fichier du joueur : cette forme n'est gardée que si elle part vraiment
+        if (m != null && Univers.connue(tr.id) == null) { com.google.gson.JsonObject o = new com.google.gson.JsonObject(); o.add("modele", m.json(Plan.propre(j.getScoreboardName(), 32))); try { neuve = Univers.def(tr.id, o); } catch (IllegalStateException e) { return "Modèle refusé"; } Univers.apprendre(tr.id, neuve); }
+        Object ou = place(h, Catalogue.bion(tr.id)); if (ou instanceof String s) { if (neuve != null) Univers.oublier(tr.id); return s; } Place p = (Place) ou; if (neuve != null) { Plans.ecrire(tr.id, neuve); Plans.dire(tr.id, neuve); }
         CompoundTag i = new CompoundTag(); i.putString("id", tr.id); i.put("r", tr.reglage); i.putInt("g", tr.grammes); i.putInt("teinte", couleur(b)); i.putInt("duree", duree(role.tete(), tr.grammes)); i.putInt("fait", 0); i.putLong("t", h.monde().getGameTime()); i.putString("mot", ""); i.putLong("pos", p.pos.asLong()); i.put("piece", new Posee(p.pose).ecrire());
         b.reglage.putInt("teinte", couleur(b)); b.reglage.putInt("g", reste(b) - tr.grammes); t.reglage.put("imp", i); h.debut(true); h.redire(); if (h instanceof Bloc) for (var n : ((Bloc) h).relies()) if (n.p() == b) n.be().rafraichir(); ACTIFS.put(cle(h), h);
         Vec3 v = h.buse(); if (v != null) h.monde().playSound(null, v.x, v.y, v.z, SoundEvents.PISTON_EXTEND, SoundSource.BLOCKS, .25f, 1.9f); return null;
@@ -184,14 +191,14 @@ public final class Imprimante {
     private static void montrer(ServerPlayer j, Hote h, String mot, boolean ouvre) {
         Posee t = h.posee(); if (t == null || !j.connection.hasChannel(Reseau.ImprimanteVu.T)) return; int[] tete = Univers.role(t.pose.id()).tete(); CompoundTag i = t.reglage.getCompound("imp"); boolean on = !i.isEmpty(); List<Integer> b = new ArrayList<>(); for (Posee p : bobines(h)) { b.add(couleur(p)); b.add(reste(p)); }
         String manque = on ? i.getString("mot") : h.portee() == null ? h instanceof Roulant ? "Il lui faut ses deux faces tuyau, A et B" : "Rien ne la déplace : monte-la sous un portique" : b.isEmpty() ? "Il lui faut une bobine" : Objects.requireNonNullElse(h.courant(watts(h)), "");
-        PacketDistributor.sendToPlayer(j, new Reseau.ImprimanteVu(ouvre, h instanceof Roulant r ? r.e.getId() : -1, h instanceof Bloc k ? k.pos : BlockPos.ZERO, h.tete(), ouvre ? liste(j, tete) : List.of(), b, on ? Catalogue.bion(i.getString("id")) == null ? i.getString("id") : Catalogue.bion(i.getString("id")).nom() : "", on ? fait(i, h.monde().getGameTime()) : 0, on ? i.getInt("duree") : 0, manque, mot));
+        PacketDistributor.sendToPlayer(j, new Reseau.ImprimanteVu(ouvre, h instanceof Roulant r ? r.e.getId() : -1, h instanceof Bloc k ? k.pos : BlockPos.ZERO, h.tete(), ouvre ? liste(j, tete) : List.of(), b, on ? Catalogue.bion(i.getString("id")) == null ? i.getString("id") : Catalogue.bion(i.getString("id")).nom() : "", on ? fait(i, h.monde().getGameTime()) : 0, on ? i.getInt("duree") : 0, manque, mot, tete[2]));
     }
     /** quoi : 0 relire, 1 imprimer, 2 arrêter, 3 ouvrir. */
     static void geste(ServerPlayer j, Reseau.ImprimanteGeste g) {
         Hote h; if (j.isSpectator() || !j.mayBuild()) return; var l = j.serverLevel();
         if (g.entite() >= 0) { if (!(l.getEntity(g.entite()) instanceof CubionTuyau e) || j.distanceToSqr(e) > 400) return; Posee t = null; for (Posee p : e.contenu()) { var r = Univers.role(p.pose.id()); if (r != null && r.tete() != null) { t = p; break; } } if (t == null) return; h = new Roulant(e, t.pose); }
         else { if (!l.isLoaded(g.pos()) || !j.canInteractWithBlock(g.pos(), 4) || !l.mayInteract(j, g.pos()) || !(l.getBlockEntity(g.pos()) instanceof CadreBE b) || b.trouver(g.tete()) == null) return; var r = Univers.role(g.tete().id()); if (r == null || r.tete() == null) return; h = new Bloc(l, g.pos().immutable(), g.tete()); }
-        String mot = ""; if (g.quoi() == 1) mot = Objects.requireNonNullElse(lancer(j, h, g.cle(), g.bobine()), ""); else if (g.quoi() == 2) arreter(h); montrer(j, h, mot, g.quoi() == 3);
+        String mot = ""; if (g.quoi() == 1) mot = Objects.requireNonNullElse(lancer(j, h, g.cle(), g.bobine(), g.modele()), ""); else if (g.quoi() == 2) arreter(h); montrer(j, h, mot, g.quoi() == 3);
     }
     private Imprimante() {}
 }

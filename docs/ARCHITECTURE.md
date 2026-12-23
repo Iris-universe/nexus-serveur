@@ -237,7 +237,7 @@ Capacité `imprimer@1`. **Aucun bloc imprimante** : la machine est ce qui se tro
 | Il faut | Dans `machine` | Sur un tuyau |
 |---|---|---|
 | une tête | `tete` | la même |
-| de quoi la déplacer | `axes` | les deux faces tuyau (A et B) ; la buse descend au bout de quatre câbles |
+| de quoi la déplacer | `portique` | les deux faces tuyau (A et B) ; la buse descend au bout de quatre câbles |
 | un plateau dessous | `plateau` | posé dans le bloc du dessous |
 | du filament | `bobine` | la même, dans le cubion |
 | du courant | bion secteur + câble | une face batterie suffit (60 W) |
@@ -247,6 +247,12 @@ Capacité `imprimer@1`. **Aucun bloc imprimante** : la machine est ce qui se tro
 - Tout l'état est dans `reglage.imp` de la tête : il se sauvegarde, se synchronise et survit à un redémarrage. Le serveur n'envoie rien pendant l'impression, le jeu dessine seul à partir de l'heure de départ.
 - Durée : 4 s + 0,5 s par gramme, 2 minutes au plus. S'il manque quelque chose : pause, puis reprise. Arrêter rend le filament non utilisé.
 - La coque d'un plan est un plan sans composant, avec `r.coque` = l'empreinte de sa forme : `Etabli.coqueDe` la prend avant les coques toutes faites.
+
+**Le fichier d'un joueur** (`Modele`) : son jeu lit le STL (dossier `nexus-modeles`, 64 Mo et 600 000 triangles au plus), le met en grille, puis en 256 boîtes au plus ; la grille devient plus grossière jusqu'à ce que ça tienne.
+- Le serveur ne reçoit que ces boîtes (1,5 Ko au plus). Il revérifie bornes et chevauchements, et recalcule le poids. Son nom vient de son contenu (`univers:modele-…`), comme un plan ; il est gardé dans `data/nexus_plans/`.
+- C'est un décor : aucun rôle, aucun effet, quoi que dise le fichier. Il n'est gardé que si l'impression part vraiment.
+- Les règles `plans` de l'univers valent aussi pour lui (`fabriquer`, `max`, `par-joueur`).
+- Son poids compte 35 % de remplissage ; les pièces de l'univers et les coques de plan sont comptées pleines. Des parois plus fines que la grille sortent plus épaisses.
 
 Ce que le jeu simplifie : bien plus rapide qu'en vrai (des heures), une couleur par pièce, pas de supports ni de raté, la charge de la face batterie n'est pas comptée, 1,5 m de câble tient dans 32 mm.
 

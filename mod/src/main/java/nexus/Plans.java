@@ -35,18 +35,21 @@ final class Plans {
     }
     static Path fichier(String k) { return dossier.resolve(k.replace(':', '.') + ".json"); }
     static void ecrire(String k, Univers.Def d) {
-        if (dossier == null) return; JsonObject o = new JsonObject(); o.addProperty("id", k); o.add("plan", d.brut().get("plan"));
+        if (dossier == null) return; JsonObject o = new JsonObject(); o.addProperty("id", k); String q = est(d) ? "plan" : "modele"; o.add(q, d.brut().get(q));
         try { Files.createDirectories(dossier); Path p = fichier(k), t = dossier.resolve("ecriture.tmp"); if (Files.exists(p)) return; Files.write(t, o.toString().getBytes(StandardCharsets.UTF_8)); Files.move(t, p, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); } catch (IOException e) { throw new UncheckedIOException(e); }
     }
     /** Marche-t-il ici ? Ceux d'ici toujours, ceux d'ailleurs si l'univers le veut. */
     static boolean ici(String k) { return k.startsWith(espace() + ":") || regle.venus; }
-    private static String espace() { return Univers.id().isEmpty() ? "monde" : Univers.id(); }
+    static String espace() { return Univers.id().isEmpty() ? "monde" : Univers.id(); }
     static String nom(Plan p) { return espace() + ":plan-" + p.empreinte(); }
     /** Fait de ce plan une pièce de ce monde. Rend son nom complet, le même si on l'a déjà. */
     static String inscrire(Plan p, boolean prototype) {
         String k = espace() + (prototype ? Etabli.ESSAI : ":plan-") + p.empreinte(); if (Univers.connue(k) != null) return k;
-        JsonObject o = new JsonObject(); o.add("plan", p.json()); var d = Univers.def(k, o); Univers.apprendre(k, d); if (!prototype) ecrire(k, d);
-        Reseau.PieceNeuve n = new Reseau.PieceNeuve(Univers.vue(k), d.boites()); for (var j : Univers.serveur().getPlayerList().getPlayers()) if (j.connection.hasChannel(Reseau.PieceNeuve.T)) PacketDistributor.sendToPlayer(j, n); return k;
+        JsonObject o = new JsonObject(); o.add("plan", p.json()); var d = Univers.def(k, o); Univers.apprendre(k, d); if (!prototype) ecrire(k, d); dire(k, d); return k;
+    }
+    /** Les jeux connectés l'apprennent. */
+    static void dire(String k, Univers.Def d) {
+        Reseau.PieceNeuve n = new Reseau.PieceNeuve(Univers.vue(k), d.boites()); for (var j : Univers.serveur().getPlayerList().getPlayers()) if (j.connection.hasChannel(Reseau.PieceNeuve.T)) PacketDistributor.sendToPlayer(j, n);
     }
     /** Ce joueur, ou ce monde, en a-t-il déjà trop ? */
     static String plein(net.minecraft.server.level.ServerPlayer j, Plan p) { if (Univers.connue(nom(p)) != null) return null; int[] c = compte(Plan.propre(j.getScoreboardName(), 32)); return c[1] >= regle.parJoueur() ? "Tu as fabriqué trop de plans différents" : c[0] >= regle.max() ? "Ce monde connaît trop de plans" : null; }

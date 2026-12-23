@@ -95,23 +95,28 @@ public final class Impression {
 
     // --- son écran ----------------------------------------------------------------------------------------------------------------------------
     public static void vu(Reseau.ImprimanteVu v) { Minecraft mc = Minecraft.getInstance(); if (mc.screen instanceof Ecran e && e.v.pos().equals(v.pos()) && e.v.entite() == v.entite() && !v.ouvre()) e.recevoir(v); else if (v.ouvre()) mc.setScreen(new Ecran(v)); }
-    static void ouvrir(CubionTuyau c, Pose tete) { PacketDistributor.sendToServer(new Reseau.ImprimanteGeste(c.getId(), BlockPos.ZERO, tete, 3, "", 0)); }
+    static void ouvrir(CubionTuyau c, Pose tete) { PacketDistributor.sendToServer(new Reseau.ImprimanteGeste(c.getId(), BlockPos.ZERO, tete, 3, "", 0, null)); }
     static final class Ecran extends Ecrans.Base {
-        Reseau.ImprimanteVu v; private final List<Reseau.Imprimable> liste; private int choix, bobine, haut0, age, sec;
-        Ecran(Reseau.ImprimanteVu v) { super("Imprimante 3D", 316, 206); this.v = v; liste = v.liste(); int plein = -1; for (int i = 1; i < v.bobines().size(); i += 2) if (v.bobines().get(i) > plein) { plein = v.bobines().get(i); bobine = i / 2; } }
+        Reseau.ImprimanteVu v; private final List<Reseau.Imprimable> base; private List<Reseau.Imprimable> liste; private int choix, bobine, haut0, age, sec;
+        Ecran(Reseau.ImprimanteVu v) { super("Imprimante 3D", 316, 214); this.v = v; base = v.liste(); Fichiers.relire(); refaire(); int plein = -1; for (int i = 1; i < v.bobines().size(); i += 2) if (v.bobines().get(i) > plein) { plein = v.bobines().get(i); bobine = i / 2; } }
+        /** Tes fichiers d'abord, puis ce que ce monde propose. */
+        private void refaire() { List<Reseau.Imprimable> l = new ArrayList<>(); for (var f : Fichiers.LISTE) l.add(new Reseau.Imprimable("fichier:" + f.nom, f.nom, f.modele == null ? 0 : f.modele.grammes(), f.modele == null ? 0 : Imprimante.duree(v.vitesse(), f.modele.grammes()), f.modele == null ? 0 : java.util.Arrays.stream(f.modele.mm()).max().getAsInt())); l.addAll(base); liste = l; choix = java.lang.Math.clamp(choix, 0, java.lang.Math.max(0, l.size() - 1)); }
+        private static Fichiers.Un fichier(Reseau.Imprimable x) { if (x != null && x.cle().startsWith("fichier:")) for (var f : Fichiers.LISTE) if (f.nom.equals(x.cle().substring(8))) return f; return null; }
+        @Override public void onFilesDrop(List<java.nio.file.Path> l) { String n = Fichiers.deposer(l); if (n == null) return; refaire(); for (int i = 0; i < liste.size(); i++) if (liste.get(i).cle().equals("fichier:" + n)) { choix = i; haut0 = i; } }
         void recevoir(Reseau.ImprimanteVu n) { v = n; sec = 0; }
-        private void geste(int q) { PacketDistributor.sendToServer(new Reseau.ImprimanteGeste(v.entite(), v.pos(), v.tete(), q, liste.isEmpty() ? "" : liste.get(choix).cle(), bobine)); }
+        private void geste(int q) { PacketDistributor.sendToServer(new Reseau.ImprimanteGeste(v.entite(), v.pos(), v.tete(), q, q != 1 || liste.isEmpty() ? "" : liste.get(choix).cle(), bobine, q == 1 && !liste.isEmpty() && fichier(liste.get(choix)) instanceof Fichiers.Un f ? f.modele : null)); }
         @Override public void tick() { sec++; if (++age % 20 == 0) geste(0); }
         @Override public boolean mouseScrolled(double x, double y, double dx, double dy) { haut0 -= (int) java.lang.Math.signum(dy); return true; }
         private static String duree(int t) { int s = java.lang.Math.max(0, t + 19) / 20; return s < 60 ? s + " s" : s / 60 + " min " + (s % 60 < 10 ? "0" : "") + s % 60; }
         private ItemStack objet(Reseau.Imprimable x, int teinte) { if (x.cle().startsWith("plan:")) { int i = Integer.parseInt(x.cle().substring(5)); return i < minecraft.player.getInventory().items.size() ? minecraft.player.getInventory().items.get(i) : ItemStack.EMPTY; } ItemStack s = CadreBE.objet(x.cle()); CompoundTag t = new CompoundTag(), r = new CompoundTag(); r.putInt("teinte", teinte); t.put("r", r); s.set(Registre.DONNEES.get(), net.minecraft.world.item.component.CustomData.of(t)); return s; }
         @Override void dessin(GuiGraphics g, int mx, int my) {
+            if (Fichiers.change) { Fichiers.change = false; refaire(); }
             boolean marche = v.duree() > 0; int teinte = v.bobines().size() > bobine * 2 ? v.bobines().get(bobine * 2) : 0xE8ECF8, reste = v.bobines().size() > bobine * 2 ? v.bobines().get(bobine * 2 + 1) : 0;
             t(g, "Imprimante 3D", gx + 10, gy + 9, Ecrans.CLAIR); String etat = !v.manque().isEmpty() ? court(v.manque(), 200) : marche ? "Elle imprime" : "Prête"; droite(g, etat, gx + larg - 10, gy + 9, v.manque().isEmpty() ? Ecrans.VERT : Antennes.ROUGE);
             int rangs = 8, L = 176; haut0 = java.lang.Math.clamp(haut0, 0, java.lang.Math.max(0, liste.size() - rangs));
             for (int i = 0; i < rangs && i + haut0 < liste.size(); i++) {
                 int k = i + haut0, y = gy + 26 + i * 21; var x = liste.get(k); boolean s = mx >= gx + 8 && mx < gx + 8 + L && my >= y && my < y + 20; g.fill(gx + 8, y, gx + 8 + L, y + 20, s || k == choix ? Ecrans.SURVOL : Ecrans.CARTE); if (k == choix) g.fill(gx + 8, y, gx + 10, y + 20, Ecrans.VIF);
-                g.renderItem(objet(x, teinte), gx + 13, y + 2); t(g, court(x.cle().startsWith("plan:") ? "Coque de « " + x.nom() + " »" : x.nom(), L - 28), gx + 33, y + 2, Ecrans.CLAIR); t(g, x.grammes() + " g · " + duree(x.ticks()) + " · " + x.mm() + " mm", gx + 33, y + 11, Ecrans.GRIS); zones.add(new Zone(gx + 8, y, L, 20, () -> choix = k));
+                var un = fichier(x); if (un != null) { if (un.modele != null) Fichiers.montrer(g, un.modele, teinte, gx + 21, y + 10, 14, 35); } else g.renderItem(objet(x, teinte), gx + 13, y + 2); t(g, court(x.cle().startsWith("plan:") ? "Coque de « " + x.nom() + " »" : x.nom(), L - 28), gx + 33, y + 2, Ecrans.CLAIR); t(g, un != null && un.modele == null ? court(un.mot, L - 28) : x.grammes() + " g · " + duree(x.ticks()) + " · " + x.mm() + " mm", gx + 33, y + 11, un != null && un.rate() ? Antennes.ROUGE : Ecrans.GRIS); zones.add(new Zone(gx + 8, y, L, 20, () -> choix = k));
             }
             if (liste.size() > rangs) { int h = rangs * 21 - 1, b = java.lang.Math.max(8, h * rangs / liste.size()), y = gy + 26 + (h - b) * haut0 / (liste.size() - rangs); g.fill(gx + 186, gy + 26, gx + 188, gy + 26 + h, Ecrans.CARTE); g.fill(gx + 186, y, gx + 188, y + b, Ecrans.VIF); }
             int x = gx + 196, l = 110; var la = liste.isEmpty() ? null : liste.get(choix); t(g, "Filament", x, gy + 27, Ecrans.GRIS);
@@ -121,10 +126,47 @@ public final class Impression {
                 int f = java.lang.Math.min(v.duree(), v.fait() + (v.manque().isEmpty() ? sec : 0)); t(g, court(v.quoi(), l), x, gy + 82, Ecrans.CLAIR); g.fill(x, gy + 95, x + l, gy + 101, Ecrans.CARTE); g.fill(x, gy + 95, x + (int) ((long) l * f / v.duree()), gy + 101, v.manque().isEmpty() ? Ecrans.VIF : Antennes.ROUGE); t(g, 100L * f / v.duree() + " %", x, gy + 106, Ecrans.GRIS); droite(g, "encore " + duree(v.duree() - f), x + l, gy + 106, Ecrans.GRIS);
                 bouton(g, mx, my, x, gy + 170, l, 20, "Arrêter", true, false, () -> geste(2));
             } else {
-                if (la != null) { g.pose().pushPose(); g.pose().translate(x + 27, gy + 74, 0); g.pose().scale(3.5f, 3.5f, 3.5f); g.renderItem(objet(la, teinte), 0, 0); g.pose().popPose(); }
-                bouton(g, mx, my, x, gy + 170, l, 20, "Imprimer", la != null && v.manque().isEmpty() && la.grammes() <= reste, true, () -> geste(1));
+                var un = fichier(la); if (un != null) {
+                    if (un.modele != null) Fichiers.montrer(g, un.modele, teinte, x + 55, gy + 98, 46, (System.currentTimeMillis() % 9000) / 25f);
+                    bouton(g, mx, my, x, gy + 150, 14, 16, "-", un.echelle > 0, false, () -> Fichiers.regler(un, un.echelle - 1, un.face)); String e = Fichiers.ECHELLES[un.echelle] + " %"; t(g, e, x + 34 - font.width(e) / 2, gy + 154, Ecrans.CLAIR); bouton(g, mx, my, x + 54, gy + 150, 14, 16, "+", un.echelle < Fichiers.ECHELLES.length - 1, false, () -> Fichiers.regler(un, un.echelle + 1, un.face)); bouton(g, mx, my, x + 72, gy + 150, 38, 16, "Tourne", true, false, () -> Fichiers.regler(un, un.echelle, (un.face + 1) % 6));
+                } else if (la != null) { g.pose().pushPose(); g.pose().translate(x + 27, gy + 74, 0); g.pose().scale(3.5f, 3.5f, 3.5f); g.renderItem(objet(la, teinte), 0, 0); g.pose().popPose(); }
+                bouton(g, mx, my, x, gy + 170, l, 20, "Imprimer", la != null && v.manque().isEmpty() && la.grammes() <= reste && (un == null || un.modele != null && un.mot.isEmpty()), true, () -> geste(1));
             }
-            if (!v.mot().isEmpty()) { int y = gy + 136; for (var s : font.split(net.minecraft.network.chat.Component.literal(v.mot()), l)) { g.drawString(font, s, x, y, Antennes.ROUGE, false); y += 10; } }
+            boolean pied = mx >= gx + 8 && mx < gx + 184 && my >= gy + 197 && my < gy + 209; t(g, "Glisse ici un fichier .stl · dossier", gx + 10, gy + 199, pied ? Ecrans.CLAIR : Ecrans.GRIS); zones.add(new Zone(gx + 8, gy + 197, 176, 12, Fichiers::ouvrir));
+            if (!v.mot().isEmpty()) { int y = gy + 128; for (var s : font.split(net.minecraft.network.chat.Component.literal(v.mot()), l)) { g.drawString(font, s, x, y, Antennes.ROUGE, false); y += 10; } }
+        }
+    }
+
+    // --- les fichiers du joueur : le dossier nexus-modeles du jeu ------------------------------------------------------------------------------
+    /** Tout reste sur sa machine : seule la forme allégée part au serveur, quand il lance l'impression. */
+    static final class Fichiers {
+        static final int[] ECHELLES = {10, 25, 50, 75, 100, 150, 200, 300, 500, 1000}; static final List<Un> LISTE = new ArrayList<>(); static volatile boolean change; private static String dernier = "";
+        static final class Un { final java.nio.file.Path ou; final String nom; final long date; int echelle = 4, face; private float[] stl; volatile Modele modele; volatile String mot = "Lecture…"; int tour; Un(java.nio.file.Path p, String n, long d) { ou = p; nom = n; date = d; } boolean rate() { return modele == null && !mot.endsWith("…"); } }
+        private static final java.util.concurrent.ExecutorService FIL = java.util.concurrent.Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "nexus-modeles"); t.setDaemon(true); t.setPriority(Thread.MIN_PRIORITY); return t; });
+        private static java.nio.file.Path dossier() { return Minecraft.getInstance().gameDirectory.toPath().resolve("nexus-modeles"); }
+        private static boolean stl(java.nio.file.Path p) { return p.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".stl"); }
+        private static String nom(java.nio.file.Path p) { String s = p.getFileName().toString(); s = Plan.propre(s.substring(0, s.length() - 4).replace('_', ' '), 32); return s.isEmpty() ? "Sans nom" : s; }
+        /** 64 fichiers au plus, les plus récents d'abord ; ceux déjà lus le restent. */
+        static void relire() {
+            var d = dossier(); List<Un> l = new ArrayList<>(); if (java.nio.file.Files.isDirectory(d)) try (var s = java.nio.file.Files.list(d)) {
+                for (var p : s.filter(Fichiers::stl).toList()) { long t = java.nio.file.Files.getLastModifiedTime(p).toMillis(); Un u = LISTE.stream().filter(x -> x.ou.equals(p) && x.date == t).findFirst().orElse(null); if (u == null) { String n = nom(p), b = n; for (int i = 2; pris(l, b); i++) b = Plan.propre(n, 28) + " " + i; u = new Un(p, b, t); } l.add(u); }
+            } catch (java.io.IOException e) { com.mojang.logging.LogUtils.getLogger().warn("nexus-modeles illisible", e); }
+            l.sort(Comparator.comparingLong((Un u) -> u.date).reversed()); LISTE.clear(); LISTE.addAll(l.subList(0, java.lang.Math.min(64, l.size()))); for (Un u : LISTE) if (u.modele == null && u.tour == 0) regler(u, u.echelle, u.face);
+        }
+        private static boolean pris(List<Un> l, String n) { for (Un u : l) if (u.nom.equals(n)) return true; return false; }
+        static void regler(Un u, int echelle, int face) {
+            u.echelle = echelle; u.face = face; int t = ++u.tour; u.mot = "Allégement…"; float[] garde = u.stl;
+            FIL.execute(() -> { if (t != u.tour) return; Modele m = null; String mot = ""; try { float[] s = garde != null ? garde : Modele.stl(u.ou); if (s.length < 9 * 100_000) u.stl = s; m = Modele.de(u.nom, s, face, ECHELLES[echelle] / 100.0); mot = java.util.Objects.requireNonNullElse(m.refus(), ""); if (!mot.isEmpty()) m = null; } catch (java.io.IOException | RuntimeException | OutOfMemoryError e) { mot = e instanceof java.io.IOException && e.getMessage() != null ? e.getMessage() : "Fichier illisible"; } if (t == u.tour) { u.mot = mot; u.modele = m; change = true; } });
+        }
+        /** Copie ce qu'on a glissé sur l'écran dans le dossier. Rend le nom du dernier. */
+        static String deposer(List<java.nio.file.Path> l) {
+            String n = null; for (var p : l) if (stl(p) && java.nio.file.Files.isRegularFile(p)) try { java.nio.file.Files.createDirectories(dossier()); var o = dossier().resolve(p.getFileName().toString()); if (!o.toAbsolutePath().equals(p.toAbsolutePath())) java.nio.file.Files.copy(p, o, java.nio.file.StandardCopyOption.REPLACE_EXISTING); java.nio.file.Files.setLastModifiedTime(o, java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis())); relire(); for (Un u : LISTE) if (u.ou.equals(o)) n = u.nom; } catch (java.io.IOException e) { com.mojang.logging.LogUtils.getLogger().warn("Copie ratée : {}", p, e); } return n;
+        }
+        static void ouvrir() { try { java.nio.file.Files.createDirectories(dossier()); net.minecraft.Util.getPlatform().openPath(dossier()); } catch (java.io.IOException e) { com.mojang.logging.LogUtils.getLogger().warn("nexus-modeles", e); } }
+        /** La forme allégée, tournée, dans un carré de `cote` pixels autour de (x, y). */
+        static void montrer(GuiGraphics g, Modele m, int teinte, int x, int y, int cote, float angle) {
+            int[] t = m.mm(); float e = cote * 1024f / (float) java.lang.Math.sqrt(t[0] * t[0] + t[1] * t[1] + t[2] * t[2]); g.flush(); PoseStack p = g.pose(); p.pushPose(); p.translate(x, y, 150); p.scale(e, -e, e); p.mulPose(com.mojang.math.Axis.XP.rotationDegrees(28)); p.mulPose(com.mojang.math.Axis.YP.rotationDegrees(angle));
+            VertexConsumer v = g.bufferSource().getBuffer(RenderType.cutout()); int c = CadreModele.melange(0xE8ECF8, teinte); for (int i = 0; i < m.nombre(); i++) { float[] b = m.boite(i); boite(v, p.last(), (b[0] - t[0] / 2f) / 1024, (b[1] - t[1] / 2f) / 1024, (b[2] - t[2] / 2f) / 1024, (b[3] - t[0] / 2f) / 1024, (b[4] - t[1] / 2f) / 1024, (b[5] - t[2] / 2f) / 1024, c, LightTexture.FULL_BRIGHT); } p.popPose(); g.flush();
         }
     }
     private Impression() {}

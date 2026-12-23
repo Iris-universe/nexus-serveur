@@ -120,16 +120,17 @@ public final class Reseau {
         static final StreamCodec<ByteBuf, Imprimable> C = StreamCodec.composite(COURT, Imprimable::cle, COURT, Imprimable::nom, ByteBufCodecs.VAR_INT, Imprimable::grammes, ByteBufCodecs.VAR_INT, Imprimable::ticks, ByteBufCodecs.VAR_INT, Imprimable::mm, Imprimable::new);
     }
     /** entite : le cubion qui roule, ou -1. bobines : teinte, grammes, teinte, grammes… duree 0 : au repos. manque : ce qui l'arrête ; mot : la réponse au dernier geste. */
-    public record ImprimanteVu(boolean ouvre, int entite, BlockPos pos, Pose tete, List<Imprimable> liste, List<Integer> bobines, String quoi, int fait, int duree, String manque, String mot) implements CustomPacketPayload {
+    public record ImprimanteVu(boolean ouvre, int entite, BlockPos pos, Pose tete, List<Imprimable> liste, List<Integer> bobines, String quoi, int fait, int duree, String manque, String mot, int vitesse) implements CustomPacketPayload {
         static final Type<ImprimanteVu> T = Reseau.type("imprimante");
-        static final StreamCodec<RegistryFriendlyByteBuf, ImprimanteVu> C = StreamCodec.of((b, v) -> { b.writeBoolean(v.ouvre); b.writeInt(v.entite); b.writeBlockPos(v.pos); Pose.C.encode(b, v.tete); b.writeCollection(v.liste, Imprimable.C::encode); b.writeCollection(v.bobines, (x, i) -> x.writeInt(i)); b.writeUtf(v.quoi, 128); b.writeVarInt(v.fait); b.writeVarInt(v.duree); b.writeUtf(v.manque, 128); b.writeUtf(v.mot, 128); },
-            b -> new ImprimanteVu(b.readBoolean(), b.readInt(), b.readBlockPos(), Pose.C.decode(b), b.readList(Imprimable.C::decode), b.readList(x -> x.readInt()), b.readUtf(128), b.readVarInt(), b.readVarInt(), b.readUtf(128), b.readUtf(128)));
+        static final StreamCodec<RegistryFriendlyByteBuf, ImprimanteVu> C = StreamCodec.of((b, v) -> { b.writeBoolean(v.ouvre); b.writeInt(v.entite); b.writeBlockPos(v.pos); Pose.C.encode(b, v.tete); b.writeCollection(v.liste, Imprimable.C::encode); b.writeCollection(v.bobines, (x, i) -> x.writeInt(i)); b.writeUtf(v.quoi, 128); b.writeVarInt(v.fait); b.writeVarInt(v.duree); b.writeUtf(v.manque, 128); b.writeUtf(v.mot, 128); b.writeVarInt(v.vitesse); },
+            b -> new ImprimanteVu(b.readBoolean(), b.readInt(), b.readBlockPos(), Pose.C.decode(b), b.readList(Imprimable.C::decode), b.readList(x -> x.readInt()), b.readUtf(128), b.readVarInt(), b.readVarInt(), b.readUtf(128), b.readUtf(128), b.readVarInt()));
         @Override public Type<ImprimanteVu> type() { return T; }
     }
-    /** quoi : voir Imprimante.geste. */
-    public record ImprimanteGeste(int entite, BlockPos pos, Pose tete, int quoi, String cle, int bobine) implements CustomPacketPayload {
+    /** quoi : voir Imprimante.geste. modele : la forme d'un fichier du joueur, sinon null. */
+    public record ImprimanteGeste(int entite, BlockPos pos, Pose tete, int quoi, String cle, int bobine, Modele modele) implements CustomPacketPayload {
         static final Type<ImprimanteGeste> T = Reseau.type("imprimante_geste");
-        static final StreamCodec<ByteBuf, ImprimanteGeste> C = StreamCodec.composite(ByteBufCodecs.INT, ImprimanteGeste::entite, BlockPos.STREAM_CODEC, ImprimanteGeste::pos, Pose.C, ImprimanteGeste::tete, ByteBufCodecs.VAR_INT, ImprimanteGeste::quoi, COURT, ImprimanteGeste::cle, ByteBufCodecs.VAR_INT, ImprimanteGeste::bobine, ImprimanteGeste::new);
+        static final StreamCodec<RegistryFriendlyByteBuf, ImprimanteGeste> C = StreamCodec.of((b, v) -> { b.writeInt(v.entite); b.writeBlockPos(v.pos); Pose.C.encode(b, v.tete); b.writeVarInt(v.quoi); b.writeUtf(v.cle, 128); b.writeVarInt(v.bobine); b.writeBoolean(v.modele != null); if (v.modele != null) { b.writeUtf(v.modele.nom(), 32); for (int k = 0; k < 3; k++) { b.writeVarInt(v.modele.mm()[k]); b.writeVarInt(v.modele.n()[k]); } b.writeByteArray(v.modele.boites()); } },
+            b -> { int e = b.readInt(); BlockPos p = b.readBlockPos(); Pose t = Pose.C.decode(b); int q = b.readVarInt(); String c = b.readUtf(128); int f = b.readVarInt(); Modele m = null; if (b.readBoolean()) { String n = b.readUtf(32); int[] x = new int[3], y = new int[3]; for (int k = 0; k < 3; k++) { x[k] = b.readVarInt(); y[k] = b.readVarInt(); } m = new Modele(Plan.propre(n, 32), x, y, b.readByteArray(Modele.OCTETS_MAX)); } return new ImprimanteGeste(e, p, t, q, c, f, m); });
         @Override public Type<ImprimanteGeste> type() { return T; }
     }
 
@@ -289,7 +290,7 @@ public final class Reseau {
     }
 
     /** Le langage entre le jeu et le serveur. Il ne change que si un message change en cassant : une petite version du mod reste compatible. */
-    static final String LANGAGE = "15";
+    static final String LANGAGE = "16";
     static void enregistrer(RegisterPayloadHandlersEvent e) {
         var r = e.registrar(LANGAGE);
         r.playToClient(Pieces.T, Pieces.C, (p, c) -> { if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) return; Catalogue.recevoir(p.liste); nexus.client.NexusClient.pieces(p); });

@@ -76,7 +76,7 @@ public final class Plan {
             return p;
         } catch (NullPointerException | NumberFormatException | UnsupportedOperationException | ClassCastException | IndexOutOfBoundsException e) { throw new IllegalStateException("plan illisible", e); }
     }
-    static String propre(String s, int n) { s = s.replaceAll("[\\p{C}§]", "").strip().replaceAll("\\s+", " "); return s.length() > n ? s.substring(0, n).strip() : s; }
+    public static String propre(String s, int n) { s = s.replaceAll("[\\p{C}§]", "").strip().replaceAll("\\s+", " "); return s.length() > n ? s.substring(0, n).strip() : s; }
     public JsonObject json() { JsonObject o = contenu(); o.addProperty("nom", propre(nom, 32)); JsonArray a = new JsonArray(); auteurs.forEach(a::add); o.add("auteurs", a); o.addProperty("version", version); if (montage != null) o.add("montage", montage); return o; }
     /** Ce qui fait que c'est ce bion-là : sans son nom, ses auteurs ni sa version. */
     private JsonObject contenu() {

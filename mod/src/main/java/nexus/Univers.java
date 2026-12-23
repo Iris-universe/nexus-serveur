@@ -107,6 +107,7 @@ public final class Univers {
             exiger(COMPLET.matcher(k).matches(), "nom refusé");
             // un plan : tout le reste s'en déduit, et ce qu'on nous dit d'autre est oublié
             if (o.has("plan")) { Plan p = Plan.lire(o.getAsJsonObject("plan")); String non = Plan.refus(p); exiger(non == null, "" + non); o = p.piece(); }
+            else if (o.has("modele")) o = Modele.piece(o.getAsJsonObject("modele"));
             List<Integer> t = new ArrayList<>();
             if (o.get("mm").isJsonArray()) for (JsonElement e : o.getAsJsonArray("mm")) t.add(e.getAsInt()); else for (int i = 0; i < 3; i++) t.add(o.get("mm").getAsInt());
             exiger(t.size() == 3 && t.stream().allMatch(v -> v >= 1 && v <= 1024), "mm : un nombre, ou [largeur, hauteur, profondeur], de 1 à 1024");
@@ -117,7 +118,7 @@ public final class Univers {
             if (o.has("machine")) Machines.Role.lire(o.getAsJsonObject("machine")); Imprimante.grammes(o); effets(k, o); comportements(k, o); String etat = texte(o, "etat", "idee"); exiger(Set.of("marche", "essai", "idee").contains(etat), "etat : marche, essai ou idee");
             List<String> tags = new ArrayList<>(); for (JsonElement e : liste(o, "etiquettes")) tags.add(e.getAsString());
             var bion = new Catalogue.Bion(k, couper(texte(o, "nom", k), 48), etat, Collections.max(t), 0, couper(texte(o, "effet", ""), 160), Map.of(), List.copyOf(t), false, Montage.lire(o, t), 0, o.has("outil") && o.get("outil").getAsBoolean(), false);
-            if (o.has("plan")) o.remove("boites"); return new Def(bion, List.copyOf(tags), brut, empreinte(brut), o);
+            if (o.has("plan") || o.has("modele")) o.remove("boites"); return new Def(bion, List.copyOf(tags), brut, empreinte(brut), o);
         } catch (IllegalStateException | NullPointerException | NumberFormatException | UnsupportedOperationException | ClassCastException e) { throw new IllegalStateException("pièce « " + k + " » : " + e.getMessage(), e); }
     }
     private static final Set<String> COMPORTEMENTS = new TreeSet<>(Set.of("paisible", "suit", "fuit", "defend", "attaque"));
@@ -146,7 +147,7 @@ public final class Univers {
     /** Une pièce posée ne disparaît jamais parce que son fichier a disparu : le monde garde la description de tout ce qu'il a connu. */
     private static void retenir() {
         if (registre == null) return;
-        JsonObject o = new JsonObject(); CONNUES.forEach((k, d) -> { if (!Plans.est(d) || ICI.contains(k) && !k.contains(":plan-") && !Etabli.prototype(k)) o.add(k, d.brut); }); byte[] b = o.toString().getBytes(StandardCharsets.UTF_8);
+        JsonObject o = new JsonObject(); CONNUES.forEach((k, d) -> { if (!Plans.est(d) && !Modele.est(d) || ICI.contains(k) && !k.contains(":plan-") && !Modele.est(d) && !Etabli.prototype(k)) o.add(k, d.brut); }); byte[] b = o.toString().getBytes(StandardCharsets.UTF_8);
         try {
             if (Files.exists(registre) && Arrays.equals(Files.readAllBytes(registre), b)) return;
             Files.createDirectories(registre.getParent()); Path t = registre.resolveSibling("nexus_connues.tmp"); Files.write(t, b); Files.move(t, registre, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
@@ -168,7 +169,7 @@ public final class Univers {
     /** Un bion inventé marche-t-il ici ? Alors son comportement est prêt. */
     private static void activer(String k, Def d) { if (!Plans.ici(k) && !ICI.contains(k)) return; ICI.add(k); Programme.inscrire(k, Plan.lire(d.brut.getAsJsonObject("plan"))); }
     /** Une pièce de plus, sans relire ni renvoyer les autres. */
-    static void apprendre(String k, Def d) { CONNUES.put(k, d); activer(k, d); Nid.oublierPuces(); Map<String, Catalogue.Bion> m = new LinkedHashMap<>(Catalogue.venues); m.put(k, publique(k, d)); Catalogue.venues = Collections.unmodifiableMap(m); }
+    static void apprendre(String k, Def d) { CONNUES.put(k, d); if (Plans.est(d)) activer(k, d); Nid.oublierPuces(); Map<String, Catalogue.Bion> m = new LinkedHashMap<>(Catalogue.venues); m.put(k, publique(k, d)); Catalogue.venues = Collections.unmodifiableMap(m); }
     /** Un prototype rangé. */
     static void oublier(String k) { CONNUES.remove(k); ICI.remove(k); Programme.oublier(k); Nid.oublierPuces(); Map<String, Catalogue.Bion> m = new LinkedHashMap<>(Catalogue.venues); m.remove(k); Catalogue.venues = Collections.unmodifiableMap(m); }
     static Map<String, Def> connues() { return CONNUES; }
@@ -194,10 +195,10 @@ public final class Univers {
     /** Retient une pièce venue d'ailleurs. Rend le nom sous lequel ce monde la connaît. */
     static String adopter(String k, JsonObject o) {
         exiger(CONNUES.size() < 4000, "ce monde connaît déjà trop de pièces"); Def d = def(k, o), la = CONNUES.get(k); if (la != null && la.empreinte.equals(d.empreinte)) return k;
-        Nid.oublierPuces(); boolean plan = Plans.est(d);
+        Nid.oublierPuces(); boolean plan = Plans.est(d), modele = Modele.est(d);
         // un plan de chez nous qui revient après l'avoir perdu : son nom dit son contenu, donc on sait que c'est lui
-        if (la == null && (!k.startsWith(id + ":") || plan && k.equals(Plans.nom(Plan.lire(d.brut.getAsJsonObject("plan")))))) { CONNUES.put(k, d); if (plan) { Plans.ecrire(k, d); activer(k, d); } return k; }
-        String autre = k + "--" + d.empreinte.substring(0, 8); if (!CONNUES.containsKey(autre)) { Def v = def(autre, o); CONNUES.put(autre, v); if (plan) { Plans.ecrire(autre, v); activer(autre, v); } } return autre;
+        if (la == null && (!k.startsWith(id + ":") || plan && k.equals(Plans.nom(Plan.lire(d.brut.getAsJsonObject("plan")))) || modele && k.equals(Modele.id(Modele.lire(d.brut.getAsJsonObject("modele")))))) { CONNUES.put(k, d); if (plan || modele) Plans.ecrire(k, d); if (plan) activer(k, d); return k; }
+        String autre = k + "--" + d.empreinte.substring(0, 8); if (!CONNUES.containsKey(autre)) { Def v = def(autre, o); CONNUES.put(autre, v); if (plan || modele) Plans.ecrire(autre, v); if (plan) activer(autre, v); } return autre;
     }
     static void annoncer() { publier(); retenir(); envoyer(); }
     /** Un objet qu'aucun mod d'ici ne connaît : un petit paquet à son nom. */
