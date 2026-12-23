@@ -30,7 +30,7 @@ public class EssaisPortail {
     /** Ce bion se clipse au milieu de la face n de ce bloc du cadre, comme un joueur qui la vise n'importe où. */
     private static Posee clipser(GameTestHelper h, BlockPos p, Direction n, String id) {
         var l = h.getLevel(); CadreBE b = (CadreBE) l.getBlockEntity(p); double[] ou = {300, 700, 300}; ou[n.getAxis().ordinal()] = n.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 1024 : 0;
-        var c = Connecteur.viser(p, b.poses().get(0), ou, n, false, Catalogue.bion(id), Rot.de(Direction.NORTH), false); h.assertTrue(c != null, id + " ne trouve pas le connecteur"); if (!(l.getBlockEntity(c.pos()) instanceof CadreBE)) l.setBlock(c.pos(), Registre.CADRE.get().defaultBlockState(), 3); CadreBE v = (CadreBE) l.getBlockEntity(c.pos()); h.assertTrue(v.ajouter(c.pose()), id + " ne se clipse pas"); return v.trouver(c.pose());
+        var c = Connecteur.viser(p, b.poses().get(0), ou, n, false, Catalogue.bion(id), new net.minecraft.nbt.CompoundTag(), Rot.de(Direction.NORTH), false); h.assertTrue(c != null, id + " ne trouve pas le connecteur"); if (!(l.getBlockEntity(c.pos()) instanceof CadreBE)) l.setBlock(c.pos(), Registre.CADRE.get().defaultBlockState(), 3); CadreBE v = (CadreBE) l.getBlockEntity(c.pos()); h.assertTrue(v.ajouter(c.pose()), id + " ne se clipse pas"); return v.trouver(c.pose());
     }
     private static CadreBE be(GameTestHelper h, Cadre k, int a, int b, Direction n) { return (CadreBE) h.getLevel().getBlockEntity(k.la(a, b).relative(n)); }
 

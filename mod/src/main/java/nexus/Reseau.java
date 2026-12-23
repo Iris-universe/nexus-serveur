@@ -61,6 +61,18 @@ public final class Reseau {
         @Override public Type<Retirer> type() { return T; }
     }
     /** Tourner d'un quart de tour une pièce posée, autour du connecteur qui la tient. */
+    /** Monter un connecteur du bion tenu : la pièce `bit` du connecteur n, à mettre ou à enlever (Monture). */
+    public record Monter(int n, int bit, boolean met) implements CustomPacketPayload {
+        static final Type<Monter> T = Reseau.type("monter");
+        static final StreamCodec<ByteBuf, Monter> C = StreamCodec.composite(ByteBufCodecs.VAR_INT, Monter::n, ByteBufCodecs.VAR_INT, Monter::bit, ByteBufCodecs.BOOL, Monter::met, Monter::new);
+        @Override public Type<Monter> type() { return T; }
+    }
+    /** tout : il a déjà monté le même ; fer : un fer alimenté est à portée ; mot : pourquoi non. */
+    public record MonterVu(boolean tout, boolean fer, String mot) implements CustomPacketPayload {
+        static final Type<MonterVu> T = Reseau.type("monter_vu");
+        static final StreamCodec<ByteBuf, MonterVu> C = StreamCodec.composite(ByteBufCodecs.BOOL, MonterVu::tout, ByteBufCodecs.BOOL, MonterVu::fer, ByteBufCodecs.stringUtf8(128), MonterVu::mot, MonterVu::new);
+        @Override public Type<MonterVu> type() { return T; }
+    }
     public record Quart(BlockPos pos, Pose pose, int vise, boolean plus) implements CustomPacketPayload {
         static final Type<Quart> T = Reseau.type("quart");
         static final StreamCodec<ByteBuf, Quart> C = StreamCodec.composite(BlockPos.STREAM_CODEC, Quart::pos, Pose.C, Quart::pose, ByteBufCodecs.VAR_INT, Quart::vise, ByteBufCodecs.BOOL, Quart::plus, Quart::new);
@@ -439,6 +451,7 @@ public final class Reseau {
         r.playToServer(Tourner.T, Tourner.C, (p, c) -> { ItemStack s = c.player().getMainHandItem(); if (s.getItem() instanceof BionItem) s.set(Registre.ROT.get(), Math.floorMod(p.rot, 24)); else if (s.is(Registre.ENSEMBLE.get())) { if ((p.rot & 3) == 0) s.remove(Registre.ROT.get()); else s.set(Registre.ROT.get(), p.rot & 3); } });
         r.playToServer(Poser.T, Poser.C, (p, c) -> BionItem.poser((ServerPlayer) c.player(), p.pos, p.pose));
         r.playToServer(Dessiner.T, Dessiner.C, (p, c) -> Dessin.recevoir((ServerPlayer) c.player(), p));
+        r.playToServer(Monter.T, Monter.C, (p, c) -> Monture.geste((ServerPlayer) c.player(), p)); r.playToClient(MonterVu.T, MonterVu.C, (p, c) -> nexus.client.GrosPlan.vu(p));
         r.playToServer(Quart.T, Quart.C, (p, c) -> CadreBlock.tourner((ServerPlayer) c.player(), p.pos, p.pose, net.minecraft.core.Direction.from3DDataValue(Math.floorMod(p.vise, 6)), p.plus));
         r.playToServer(Retirer.T, Retirer.C, (p, c) -> CadreBlock.decrocher((ServerPlayer) c.player(), p.pos, p.pose));
     }

@@ -93,6 +93,8 @@ public record Connecteur(float x, float y, float z, Direction vers, int taille) 
         boolean clipse(Place o, int[] saut) { return vers == o.vers.getOpposite() && accouple(o) && pres(o, saut); }
         /** La seule règle : plaque contre plaque, petit contre petit ; et les dents d'une couronne ne doivent pas buter sur une face plate plus large qu'elles. Posés avant la plaque, tous s'accouplaient. */
         boolean accouple(Place o) { return sur.mixte && o.sur.mixte || Connecteur.accouple(sur.pose.bion(), c, o.sur.pose.bion(), o.c); }
+        /** Ses trois fils sont soudés : le courant et les données passent. */ boolean soude() { return Monture.soude(Monture.etat(sur.reglage, n)); }
+        boolean mou() { return Monture.mou(Monture.etat(sur.reglage, n)); }
         boolean pres(Place o, int[] saut) { for (int i = 0; i < 3; i++) if (Math.abs(p[i] - o.p[i] - saut[i]) > PRES) return false; return true; }
     }
     static boolean accouple(Catalogue.Bion a, Connecteur p, Catalogue.Bion b, Connecteur q) { return p.plaque() == q.plaque() && (p.taille == q.taille || !(p.taille == GRAND ? large(b, q) : large(a, p))); }
@@ -104,11 +106,16 @@ public record Connecteur(float x, float y, float z, Direction vers, int taille) 
     static double[] ici(Catalogue.Bion b, Connecteur c, boolean exacte) { int[] t = b.enMm(); return new double[]{c.x - t[0] / 2.0, c.y - t[1] / 2.0, b.plaque() && !exacte ? (c.vers == Direction.SOUTH ? 8 : c.z - 8) : c.z - t[2] / 2.0}; }
     static List<Place> places(Posee s) {
         var b = s.pose.bion(); if (b == null || b.connecteurs().isEmpty()) return List.of(); List<Place> l = new ArrayList<>(b.connecteurs().size()); var m = s.pose.boite().getCenter().scale(1024);
-        for (int n = 0; n < b.connecteurs().size(); n++) { Connecteur c = b.connecteurs().get(n); double[] v = ici(b, c, s.pose.montee()); v = Rot.tourner(s.pose.rot(), v[0], v[1], v[2]); l.add(new Place(s, n, c, new double[]{m.x + v[0], m.y + v[1], m.z + v[2]}, Rot.tourner(s.pose.rot(), c.vers))); }
+        for (int n = 0; n < b.connecteurs().size(); n++) { if (!Monture.tient(Monture.etat(s.reglage, n))) continue; Connecteur c = b.connecteurs().get(n); double[] v = ici(b, c, s.pose.montee()); v = Rot.tourner(s.pose.rot(), v[0], v[1], v[2]); l.add(new Place(s, n, c, new double[]{m.x + v[0], m.y + v[1], m.z + v[2]}, Rot.tourner(s.pose.rot(), c.vers))); }
         return l;
     }
     /** Clipsés l'un sur l'autre. d : q est dans le bloc de ce côté ; null : dans le même. */
-    static boolean clipses(Posee p, Posee q, Direction d) { var l = places(q); if (l.isEmpty()) return false; int[] s = saut(d); for (Place a : places(p)) for (Place b : l) if (a.clipse(b, s)) return true; return false; }
+    static boolean clipses(Posee p, Posee q, Direction d) { var l = places(q); if (l.isEmpty()) return false; int[] s = saut(d); for (Place a : places(p)) for (Place b : l) if (a.clipse(b, s) && a.soude() && b.soude()) return true; return false; }
+    /** Elle ne tient aux autres que par des connecteurs mal montés. */
+    static boolean pendue(CadreBE be, Posee s) {
+        boolean un = false; for (Place c : places(s)) for (int i = -1; i < 6; i++) { Direction d = i < 0 ? null : COTES[i]; var v = d == null ? be : be.getLevel().isLoaded(be.getBlockPos().relative(d)) && be.getLevel().getBlockEntity(be.getBlockPos().relative(d)) instanceof CadreBE x ? x : null; if (v == null) continue;
+            for (Posee o : v.poses()) if (o != s) { if (d == null && o.pose.cage() && o.pose.contient(s.pose)) return false; if (!o.pose.cage()) for (Place q : places(o)) if (c.clipse(q, saut(d))) { if (!c.mou() && !q.mou()) return false; un = true; } } } return un;
+    }
 
     // --- ce qui relie deux pièces -----------------------------------------------------------------------------------------------------------
     /**
@@ -125,10 +132,10 @@ public record Connecteur(float x, float y, float z, Direction vers, int taille) 
     /** Où cette pièce se clipserait : la pose, dans le bloc qui la contient. null : pas de connecteur là, ou rien en face. */
     record Clip(net.minecraft.core.BlockPos pos, Pose pose) {}
     /** @param ou le point visé, en mm dans ce bloc @param n le côté visé @param dedans on vise le fond d'une cage : on se clipse contre elle, de l'intérieur */
-    static Clip viser(net.minecraft.core.BlockPos bloc, Posee sur, double[] ou, Direction n, boolean dedans, Catalogue.Bion b, int rot, boolean fin) {
+    static Clip viser(net.minecraft.core.BlockPos bloc, Posee sur, double[] ou, Direction n, boolean dedans, Catalogue.Bion b, net.minecraft.nbt.CompoundTag r0, int rot, boolean fin) {
         if (b.connecteurs().isEmpty() || b.creux()) return null; Place m = null; double dm = 1e9; int a = n.getAxis().ordinal(), u = (a + 1) % 3, v = (a + 2) % 3;
         for (Place l : places(sur)) { if (l.vers != (dedans ? n.getOpposite() : n)) continue; double e = Math.max(Math.abs(ou[u] - l.p[u]), Math.abs(ou[v] - l.p[v])); if (e < dm && e <= (sur.pose.bion().mm() > 512 && !fin ? 512 : fin ? Math.max(5, l.c.taille / 4) : l.c.plaque() ? 40 : 24)) { dm = e; m = l; } }
-        if (m == null) return null; int r = tourne(b, rot, n.getOpposite()); if (r < 0) return null; Connecteur c = null; for (Connecteur x : b.connecteurs()) if (Rot.tourner(r, x.vers) == n.getOpposite() && accouple(b, x, m.sur.pose.bion(), m.c) && (c == null || x.taille == m.c.taille && c.taille != x.taille)) c = x; if (c == null) return null;
+        if (m == null) return null; int r = tourne(b, r0, rot, n.getOpposite()); if (r < 0) return null; Connecteur c = null; for (Connecteur x : b.connecteurs()) if (Monture.tient(Monture.etat(r0, b.connecteurs().indexOf(x))) && Rot.tourner(r, x.vers) == n.getOpposite() && accouple(b, x, m.sur.pose.bion(), m.c) && (c == null || x.taille == m.c.taille && c.taille != x.taille)) c = x; if (c == null) return null;
         return coller(bloc, b, c, r, m.p);
     }
     /** La pose, dans ce sens, qui met ce connecteur en ce point du bloc : sur la grille si ça tombe juste ; sinon au mm, comme une pièce vissée. */
@@ -143,8 +150,8 @@ public record Connecteur(float x, float y, float z, Direction vers, int taille) 
     }
     private static final int APPEL = 20;
     /** Posée à côté d'une autre, à moins de 20 mm d'un connecteur qui lui fait face : les aimants l'appellent, elle se place seule. null : rien d'assez près, ou déjà en place. */
-    static Clip appeler(net.minecraft.core.BlockPos bloc, List<Posee> poses, Pose p) {
-        var b = p.bion(); if (b.connecteurs().isEmpty() || b.creux()) return null; List<Place> mes = places(new Posee(p)); Place de = null, vers = null; double dm = 1e9;
+    static Clip appeler(net.minecraft.core.BlockPos bloc, List<Posee> poses, Pose p, net.minecraft.nbt.CompoundTag r0) {
+        var b = p.bion(); if (b.connecteurs().isEmpty() || b.creux()) return null; List<Place> mes = places(new Posee(p, r0)); Place de = null, vers = null; double dm = 1e9;
         for (Posee o : poses) { if (o.pose.cage()) continue; boolean pres = true; for (Direction.Axis a : AXES) pres &= o.pose.mm(a) <= p.mmMax(a) + APPEL && p.mm(a) <= o.pose.mmMax(a) + APPEL; if (!pres) continue;
             for (Place l : places(o)) for (Place m : mes) { if (m.vers != l.vers.getOpposite() || !m.accouple(l)) continue; double e = 0, x = 0; for (int i = 0; i < 3; i++) { double d = Math.abs(l.p[i] - m.p[i]); x = Math.max(x, d); e += d; } if (x <= APPEL && e < dm) { dm = e; de = m; vers = l; } } }
         return de == null || dm < PRES ? null : coller(bloc, b, de.c, p.rot(), vers.p);
@@ -159,17 +166,17 @@ public record Connecteur(float x, float y, float z, Direction vers, int taille) 
         Pose n = p.montee() ? Pose.exacte(p.id(), m[0], m[1], m[2], r) : rond ? new Pose(p.id(), m[0] / 16, m[1] / 16, m[2] / 16, r) : null; return n != null && n.valide() ? n : null;
     }
     /** L'orientation la plus proche de celle-ci qui met un connecteur de ce côté ; -1 : aucune. */
-    private static int tourne(Catalogue.Bion b, int rot, Direction vers) {
-        int m = -1; float dm = -1; for (int r = 0; r < 24; r++) { boolean ok = false; for (Connecteur c : b.connecteurs()) ok |= Rot.tourner(r, c.vers) == vers; if (!ok) continue; float d = Math.abs(Rot.q(r).dot(Rot.q(rot))); if (d > dm + 1e-4) { dm = d; m = r; } } return m;
+    private static int tourne(Catalogue.Bion b, net.minecraft.nbt.CompoundTag r0, int rot, Direction vers) {
+        int m = -1; float dm = -1; for (int r = 0; r < 24; r++) { boolean ok = false; for (Connecteur c : b.connecteurs()) ok |= Monture.tient(Monture.etat(r0, b.connecteurs().indexOf(c))) && Rot.tourner(r, c.vers) == vers; if (!ok) continue; float d = Math.abs(Rot.q(r).dot(Rot.q(rot))); if (d > dm + 1e-4) { dm = d; m = r; } } return m;
     }
     /** Le serveur ne croit pas la position envoyée : au mm près, il faut un connecteur en face, ici ou dans le bloc voisin. */
-    static boolean prevu(net.minecraft.world.level.Level l, net.minecraft.core.BlockPos pos, Pose p) {
-        Posee s = new Posee(p); var m = places(s); if (m.isEmpty()) return false;
+    static boolean prevu(net.minecraft.world.level.Level l, net.minecraft.core.BlockPos pos, Pose p, net.minecraft.nbt.CompoundTag r0) {
+        Posee s = new Posee(p, r0); var m = places(s); if (m.isEmpty()) return false;
         for (int i = -1; i < 6; i++) { Direction d = i < 0 ? null : COTES[i]; var q = d == null ? pos : pos.relative(d); if (!l.isLoaded(q) || !(l.getBlockEntity(q) instanceof CadreBE b)) continue; int[] k = saut(d); for (Posee o : b.poses()) for (Place x : places(o)) for (Place y : m) if (y.clipse(x, k) || o.pose.cage() && x.vers == y.vers && y.pres(x, k)) return true; }
         return false;
     }
     /** Elle vient de se clipser à une autre. */
-    static boolean accroche(net.minecraft.world.level.Level l, net.minecraft.core.BlockPos pos, Pose p) { return prevu(l, pos, p); }
+    static boolean accroche(net.minecraft.world.level.Level l, net.minecraft.core.BlockPos pos, Pose p, net.minecraft.nbt.CompoundTag r0) { return prevu(l, pos, p, r0); }
     /** Une pièce clipsée au mm ne mord dans aucune autre (3 mm : la hauteur des dents), et ne traverse pas une cage. */
     static boolean mord(Pose p, Pose o) {
         if (!clip(p) && !clip(o)) return false; if (p.contient(o) || o.contient(p)) return false;

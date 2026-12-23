@@ -144,6 +144,11 @@ public final class Brasage {
     }
     static void reprendre(ServerPlayer j, Imprimante.Bloc h) { Posee f = h.posee(); CompoundTag b = f == null ? null : ouvrage(f); Electronique x = b == null ? null : sur(b); if (x == null) return; finir(j, h, f, b, x); h.redire(); }
 
+    /** Un fer alimenté à portée de ce joueur : de quoi souder trois fils. null : oui ; sinon ce qui manque. */
+    static String pret(ServerPlayer j) {
+        String non = "Va près d'un fer à souder allumé"; for (var n : pres(j.serverLevel(), new AABB(j.position(), j.getEyePosition()).inflate(3))) if (fer(n.p().pose) != null) { var h = new Imprimante.Bloc(j.serverLevel(), n.be().getBlockPos().immutable(), n.p().pose); String k = courant(h, n.p()); if (k == null) { chauffer(h, n.p()); return null; } non = k; } return non;
+    }
+
     // --- son écran -------------------------------------------------------------------------------------------------------------------------------
     /** Le fer le plus proche de ce qu'on a touché. Faux : pas de fer ici. */
     static boolean ouvrir(ServerPlayer j, CadreBE b, Posee v) {

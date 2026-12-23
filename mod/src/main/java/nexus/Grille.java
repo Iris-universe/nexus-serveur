@@ -72,13 +72,13 @@ public final class Grille {
         p = new Pose(b.id(), c[0], c[1], c[2], rot);
         // l'aimant a visé trop juste : la grille simple passe peut-être
         if (la != null && !la.libre(p)) { Pose q = new Pose(b.id(), g[0], g[1], g[2], rot); if (la.libre(q)) p = q; }
-        if (!fin && la != null) { var a = Connecteur.appeler(pos, la.poses(), p); if (a != null && possible(monde, a.pos(), a.pose(), j, s)) return new Cible(a.pos(), a.pose(), n, true, true); }
+        if (!fin && la != null) { var a = Connecteur.appeler(pos, la.poses(), p, Monture.reglage(s)); if (a != null && possible(monde, a.pos(), a.pose(), j, s)) return new Cible(a.pos(), a.pose(), n, true, true); }
         return new Cible(pos, p, n, possible(monde, pos, p, j, s));
     }
     /** Un connecteur en face d'un connecteur : la pièce s'aligne seule. Elle garde le sens choisi parmi les quatre. */
     private static Cible clipser(Level monde, BlockPos pos, Posee sur, Vec3 h, Direction n, boolean dedans, Catalogue.Bion b, Player j, ItemStack s, boolean fin) {
         Vec3 a = h.subtract(Vec3.atLowerCornerOf(pos)).scale(1024); int rot = b.plaque() ? Rot.composer(aPlat(n, j.getDirection()), Rot.de(Direction.NORTH) + tour(s)) : orientation(s, j);
-        var c = Connecteur.viser(pos, sur, new double[]{a.x, a.y, a.z}, n, dedans, b, rot, fin); return c != null && possible(monde, c.pos(), c.pose(), j, s) ? new Cible(c.pos(), c.pose(), n, true, true) : null;
+        var c = Connecteur.viser(pos, sur, new double[]{a.x, a.y, a.z}, n, dedans, b, Monture.reglage(s), rot, fin); return c != null && possible(monde, c.pos(), c.pose(), j, s) ? new Cible(c.pos(), c.pose(), n, true, true) : null;
     }
     /** Attiré par les voisins : bord contre bord, ou aligné. */
     private static int aimant(CadreBE la, Pose p, double[] brut, int[] c, Direction.Axis a, Direction n, int[] zone) {
@@ -95,7 +95,7 @@ public final class Grille {
     /** Le serveur ne croit personne : place libre, bloc remplaçable, personne dedans. */
     static boolean possible(Level l, BlockPos pos, Pose p, Player j, ItemStack s) {
         if (!p.valide() || !l.isInWorldBounds(pos) || !l.isLoaded(pos) || !l.mayInteract(j, pos)) return false;
-        List<Posee> tout = Paquet.ouvrir(p, Paquet.de(s)); boolean vissee = l.getBlockEntity(pos) instanceof CadreBE b && p.montee() && Montage.prevue(b.poses(), p); if (p.montee() && !vissee && !Connecteur.prevu(l, pos, p)) return false;
+        List<Posee> tout = Paquet.ouvrir(p, Paquet.de(s)); boolean vissee = l.getBlockEntity(pos) instanceof CadreBE b && p.montee() && Montage.prevue(b.poses(), p); if (p.montee() && !vissee && !Connecteur.prevu(l, pos, p, Monture.reglage(s))) return false;
         if (l.getBlockEntity(pos) instanceof CadreBE b) { if (b.poses().size() + tout.size() > CadreBE.POSES_MAX) return false; for (Posee q : tout) if (!b.libre(q.pose)) return false; if (!vissee) for (Posee o : b.poses()) if (Connecteur.mord(p, o.pose)) return false; }
         else if (!l.getBlockState(pos).canBeReplaced() || !l.getFluidState(pos).isEmpty()) return false;
         return l.getEntitiesOfClass(LivingEntity.class, p.boite().move(pos).deflate(1e-3), e -> e.isAlive() && !e.isSpectator()).isEmpty();

@@ -34,7 +34,7 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
     private final Oreille oreille = new Oreille(this);
     /** Ce que les bions inventés d'ici écoutent : 1 un bruit, 2 une secousse, 4 il y a un micro, 8 un gyroscope, 16 une radio ; -1 : à relire. */
     private int ecoute = -1;
-    int ecoute() { if (ecoute < 0) { int e = 0; for (Posee p : poses) { var b = Programme.de(p.pose.id()); if (b != null) e |= (b.a(Programme.Sorte.SON) ? 1 : 0) | (b.a(Programme.Sorte.SECOUSSE) ? 2 : 0) | (b.micro() ? 4 : 0) | (b.gyro() ? 8 : 0) | (b.radio() ? 16 : 0); } ecoute = e; } return ecoute; }
+    int ecoute() { if (ecoute < 0) { int e = 0; for (Posee p : poses) { if (Monture.mou(p)) e |= 32; var b = Programme.de(p.pose.id()); if (b != null) e |= (b.a(Programme.Sorte.SON) ? 1 : 0) | (b.a(Programme.Sorte.SECOUSSE) ? 2 : 0) | (b.micro() ? 4 : 0) | (b.gyro() ? 8 : 0) | (b.radio() ? 16 : 0); } ecoute = e; } return ecoute; }
 
     public CadreBE(BlockPos p, BlockState s) { super(Registre.CADRE_BE.get(), p, s); plein(); }
     /** Le cadre d'un portail : toute la place est prise, par lui. */
@@ -232,7 +232,7 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
     @Override public Oreille getListener() { return oreille; }
     public record Oreille(CadreBE be) implements GameEventListener {
         @Override public PositionSource getListenerSource() { return new BlockPositionSource(be.worldPosition); }
-        @Override public int getListenerRadius() { int e = be.ecoute(); return be.a("bion_micro") || be.a("nid") || (e & 5) != 0 ? 8 : be.a("bion_gyro") || (e & 10) != 0 ? 3 : 0; }
+        @Override public int getListenerRadius() { int e = be.ecoute(); return be.a("bion_micro") || be.a("nid") || (e & 5) != 0 ? 8 : be.a("bion_gyro") || (e & 42) != 0 ? 3 : 0; }
         @Override public boolean handleGameEvent(ServerLevel l, Holder<GameEvent> e, GameEvent.Context c, Vec3 ou) {
             if (e.is(GameEvent.BLOCK_CHANGE) || be.isRemoved()) return false;
             boolean secousse = e.is(GameEvent.HIT_GROUND) || e.is(GameEvent.EXPLODE);
@@ -240,6 +240,7 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
             boolean bouge = secousse && ou.distanceToSqr(Vec3.atCenterOf(be.worldPosition)) <= 9;
             int o = be.ecoute(); if (entend && (be.a("bion_micro") || be.a("nid") || (o & 4) != 0)) Nid.entendre(be.worldPosition, true); if (bouge && (be.a("bion_gyro") || (o & 8) != 0)) Nid.entendre(be.worldPosition, false);
             if (entend && (o & 1) != 0 || bouge && (o & 2) != 0) for (Posee p : be.poses) { if (entend) Programme.evenement(be, p, Programme.Sorte.SON, 0); if (bouge) Programme.evenement(be, p, Programme.Sorte.SECOUSSE, 0); }
+            if (bouge && (o & 32) != 0) { l.getServer().tell(new net.minecraft.server.TickTask(0, () -> { if (!be.isRemoved()) Monture.secouer(l, be); })); }
             long t = l.getGameTime();
             be.impulsion(p -> p.jusqua - t <= 20 && (entend && p.pose.id().equals("bion_micro") || bouge && p.pose.id().equals("bion_gyro")), 40);
             return true;
