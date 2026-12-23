@@ -453,6 +453,18 @@ Capacités `face@1`, `tapis@1`, `foreuse@1`, `tri@1`, `pince@1`, `poseuse@1`, `f
 - **Une usine complète, seule sur un vrai terrain** (`outils/essai-usine.py`, le temps accéléré, sans personne) : 3 h de jeu sur cinq terrains, rien de bloqué, perdu ni doublé (autant de bions au coffre que la ligne en a faits). 40 bions à y -57, 23 à -40, 17 à -10, 11 à 16, 6 à 45 : plus c'est profond, plus elle rapporte. Une usine et ses blocs chargés : 0,17 ms par tick. Dix usines : 3,4 à 5,2 ms, contre 3,3 à 4,7 pour les mêmes 1 600 chunks sans elles, donc sous le bruit de la mesure (`--cout`).
 - **Quand le jeu triche** : 150 W ne percent pas un mètre cube de roche en une seconde, et la foreuse de 128 mm creuse le bloc entier. Celle de la galerie attrape un minerai à 3 blocs, et ses batteries se rechargent vingt-cinq fois plus vite que de vraies cellules. Le four fond un lingot en deux secondes. Tapis et foreuses n'ont pas de vrai plan (« idée »).
 
+## Les capteurs (`Capteurs`, `Valeurs`, `client/Sonde`, `outils/pieces-capteurs.py`)
+
+Capacité `capteur@1`. `"mesure": {"genre": "distance", "portee": 4}` dans une pièce suffit : elle lit le monde du jeu, montre sa valeur sous le viseur, et un clic ouvre sa jauge (quoi mesurer, seuil, sens). Genres : `distance`, `ultrasons`, `lidar`, `radar`, `camera`, `thermique`, `magneto`, `air`, `lumiere`.
+
+- **La valeur circule par les connecteurs** (`Valeurs.dire`) : une matrice montre le nombre, ou l'image de la caméra, de la thermique, du laser et du lidar ; un comparateur la lit de 0 à 15 ; un bion inventé réagit à « Quand la mesure dépasse / passe sous » et « Seulement si la mesure dépasse ».
+- **Le seuil allume** (`Valeurs.tenir`) : comme si on basculait le cubion. Lampes, interrupteurs, faces qui travaillent et radio suivent, seulement au passage du seuil : une main peut reprendre entre-temps. 2 % de jeu, pour ne pas clignoter. Deux capteurs : il suffit d'un.
+- **Capteur parti** : ce qui le suivait redevient libre au tour d'après (`Valeurs.change`). Un dessin fait à la main n'est jamais écrasé.
+- **Dans un cubion sur tuyau** : seuil passé, il s'arrête ; libre, il repart, sauf ordre donné entre-temps.
+- **Ce que ça coûte** : deux mesures par seconde, une pour les images, étalées sur les tours, 200 au plus par tour. 800 capteurs : 2,3 ms par tour. L'image n'est calculée que si une matrice est reliée et un joueur à 24 blocs.
+- **Comme en vrai** : le laser traverse le verre ; l'écho non, la laine l'avale et une surface rasante ne le renvoie pas ; le radar traverse les murs, pas le métal.
+- **Simplifié** : ils ne prennent pas de courant, comme les autres petits bions. Température, humidité et CO₂ sont calculés (climat du lieu, nuit, pluie, qui respire, feux), le jeu n'en a pas. Portées des vrais modules, sauf la caméra et la thermique (16 et 12 m).
+
 ## Projeter sur les surfaces (`Projection`, `client/Projecteurs`, `shaders/core/projection`)
 
 Capacité `projection@1`. `"machine": {"watts": 10, "projecteur": {"ouverture": 40, "portee": 8, "lumens": 20}}` : la pièce éclaire droit devant elle (le nord de sa forme), tant qu'elle a du courant. Un clic ou un signal l'arrête et la relance ; sur un tuyau, il faut une face batterie dans le cubion.

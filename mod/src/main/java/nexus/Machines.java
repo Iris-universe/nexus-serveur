@@ -137,7 +137,7 @@ public final class Machines extends SavedData {
         boolean imprime = g.stream().anyMatch(n -> n.p().reglage.contains("imp"));   // une imprimante au repos ne prend rien
         Map<BlockPos, Station> antennes = new LinkedHashMap<>(), portes = new LinkedHashMap<>();
         for (var n : g) {
-            Role r = Univers.role(n.p().pose.id()); if (r == null) continue; BlockPos p = n.be().getBlockPos().immutable(); if (r.sceau && Sceau.engage(p, n.p()) instanceof Sceau.Cible s) m.sceaux.add(s); if (r.voyant()) m.voyants.add(Borne.de(n)); m.coupe |= r.interrupteur && n.p().reglage.getBoolean("ouvert"); if (r.genre() != null || r.produit > 0) bouts.add(n); m.watts = Math.min(100_000_000, m.watts + (r.bout != null || r.tapis != null && r.tapis.four() > 0 && !Convoi.chaud(l, p, n.p().pose) || r.commandee() && Automate.arretee(n.p()) || r.imprime() && !imprime || r.fer != null && !n.p().reglage.getBoolean("chaud") ? 0 : r.watts)); if (!r.relais()) continue;
+            Role r = Univers.role(n.p().pose.id()); if (r == null) continue; BlockPos p = n.be().getBlockPos().immutable(); if (r.sceau && Sceau.engage(p, n.p()) instanceof Sceau.Cible s) m.sceaux.add(s); if (r.voyant()) m.voyants.add(Borne.de(n)); m.coupe |= r.interrupteur && n.p().reglage.getBoolean("ouvert"); if (r.genre() != null || r.produit > 0) bouts.add(n); m.watts = Math.min(100_000_000, m.watts + (r.bout != null || r.tapis != null && r.tapis.four() > 0 && !Convoi.chaud(l, p, n.p().pose) || r.commandee() && Automate.arretee(n.p()) || r.imprime() && !imprime || r.fer != null && !n.p().reglage.getBoolean("chaud") ? 0 : Valeurs.doser(r, n.p(), r.watts))); if (!r.relais()) continue;
             Vec3 v = n.p().pose.boite().getCenter().add(Vec3.atLowerCornerOf(p)); double h = v.y - bas; boolean ciel = ciel(l, p); Map<BlockPos, Station> ou = r.passerelle ? portes : antennes;
             Station s = new Station(p, v, r.passerelle ? 0 : (int) Math.min(r.max, r.portee + r.parMetre * Math.floor(h)), r.passerelle, h, r.hauteur, ciel), la = ou.get(p); if (la == null || s.portee > la.portee) ou.put(p, s);
         }
@@ -156,7 +156,7 @@ public final class Machines extends SavedData {
     static boolean vif(CadreBE b, Posee p, Role r) {
         if (r.interrupteur) return !p.reglage.getBoolean("ouvert"); ServerLevel l = (ServerLevel) b.getLevel(); if (!suivi(l)) return p.on; Borne o = Borne.de(b.getBlockPos(), p.pose); Machine m = de(l).de(o); if (m == null || r.sceau && Sceau.engage(b.getBlockPos(), p) == null || r.projecteur != null && Automate.arretee(p)) return false; Courant c = Courant.de(l); var n = c.noeud(o);
         if (r.soleil || r.combustible > 0) return n != null && n.flux > 0; if (r.produit > 0) { for (Borne q : m.noeuds) { var f = c.noeud(q); if (f != null && f.genre == Courant.Genre.GENERATEUR && f.flux > 0) return true; } return false; }
-        return r.reserve != null || r.portail ? n != null && Courant.allume(n) : circuit(c, m) != null;
+        return r.reserve != null || r.portail ? n != null && Courant.allume(n) : (r.lampe == 0 || Valeurs.part(p) > 0) && circuit(c, m) != null;
     }
     /** Le nœud à montrer quand on touche cette pièce : le sien, le foyer d'un moteur, sinon le premier de sa machine. null : pas de courant du tout. */
     static Courant.Noeud noeud(ServerLevel l, BlockPos p, Posee x) {

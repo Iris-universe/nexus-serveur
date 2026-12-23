@@ -42,6 +42,9 @@ public class CadreBlock extends BaseEntityBlock {
     @Override public int getLightEmission(BlockState s, BlockGetter l, BlockPos p) { return s.getValue(LUMIERE); }
     @Override protected boolean isSignalSource(BlockState s) { return true; }
     @Override protected int getSignal(BlockState s, BlockGetter l, BlockPos p, Direction d) { return s.getValue(ACTIF) ? 15 : 0; }
+    @Override protected boolean hasAnalogOutputSignal(BlockState s) { return true; }
+    /** Un comparateur lit la mesure du capteur, de 0 à 15. */
+    @Override protected int getAnalogOutputSignal(BlockState s, Level l, BlockPos p) { return l.getBlockEntity(p) instanceof CadreBE b ? Valeurs.comparer(b) : 0; }
     @Override protected void tick(BlockState s, ServerLevel l, BlockPos p, RandomSource r) { if (l.getBlockEntity(p) instanceof CadreBE b) b.rendezVous(); }
     /** De la redstone (pas un autre cubion : eux se parlent par leurs contacts) allume le cubion. */
     @Override protected void neighborChanged(BlockState s, Level l, BlockPos p, Block de, BlockPos ou, boolean m) {
@@ -77,6 +80,7 @@ public class CadreBlock extends BaseEntityBlock {
         if (l.isClientSide) { if (bouton) nexus.client.Ondes.rouvrir(); if (prend) nexus.client.NexusClient.prendre(); return InteractionResult.SUCCESS; }
         // main vide sur un tapis : l'objet visé d'abord, la pièce ensuite
         if (Automate.tapis(v.pose) && j.getMainHandItem().isEmpty() && !j.isShiftKeyDown() && j.mayBuild()) { Convoi c = Convoi.de((ServerLevel) l); ItemStack o = c.prendre((ServerLevel) l, c.bande(p, v.pose), h.getLocation()); if (!o.isEmpty()) { j.setItemInHand(InteractionHand.MAIN_HAND, o); l.playSound(null, p, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, .3f, 1.4f); return InteractionResult.CONSUME; } }
+        if (bouton && Valeurs.capteur(v.pose.id()) != null && !Programme.cliquable(v.pose.id())) { Capteurs.ouvrir((ServerPlayer) j, p, v, true); return InteractionResult.CONSUME; }
         var role = bouton ? Univers.role(v.pose.id()) : null; if (role != null && role.comptoir()) { Comptoir.clic((ServerPlayer) j, b, v); return InteractionResult.CONSUME; } if (role != null && role.commandee()) { if (j.mayBuild() && l.mayInteract(j, p)) Automate.regler(b, v, Automate.arretee(v)); return InteractionResult.CONSUME; } if (role != null && role.bout() != null) { if (Chaine.ouvrir((ServerPlayer) j, b, v)) return InteractionResult.CONSUME; role = null; bouton = false; prend = j.getMainHandItem().isEmpty(); } if (role != null && (role.imprime() || role.fer() != null)) { if (role.imprime() && Imprimante.ouvrir((ServerPlayer) j, b, v) || Brasage.ouvrir((ServerPlayer) j, b, v)) return InteractionResult.CONSUME; role = null; bouton = false; prend = j.getMainHandItem().isEmpty(); }
         if (role != null && role.bouton()) {
             ServerPlayer sj = (ServerPlayer) j; if (role.etabli() != null) Etabli.ouvrir(sj, b, v); else if (role.relais()) { Machines.de((ServerLevel) l).revoir(p); Toile.montrerAntenne(sj, p, role.passerelle()); } else if (role.donnee()) Toile.montrerInfo(sj, p, v, true); else if (role.sceau()) Sceau.toucher(sj, p, b, v); else if (role.interrupteur()) { if (j.mayBuild()) Machines.basculer(b, v, !v.reglage.getBoolean("ouvert")); } else if (role.portail() && Courant.de((ServerLevel) l).noeud(Borne.de(p, v.pose)) != null) Portail.montrer(sj, p, "");
@@ -111,7 +115,7 @@ public class CadreBlock extends BaseEntityBlock {
         bruit(l, p);
         if (!j.hasInfiniteMaterials()) Registre.donner(j, o);
     }
-    @Override protected void onRemove(BlockState s, Level l, BlockPos p, BlockState n, boolean m) { super.onRemove(s, l, p, n, m); if (!s.is(n.getBlock()) && l instanceof ServerLevel sl) Machines.parti(sl, p); }
+    @Override protected void onRemove(BlockState s, Level l, BlockPos p, BlockState n, boolean m) { super.onRemove(s, l, p, n, m); if (!s.is(n.getBlock()) && l instanceof ServerLevel sl) { Machines.parti(sl, p); Valeurs.change(sl, p); } }
     @Override protected List<ItemStack> getDrops(BlockState s, LootParams.Builder c) {
         return c.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof CadreBE b ? b.tout() : List.of();
     }

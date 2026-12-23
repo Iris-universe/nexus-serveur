@@ -1,0 +1,2 @@
+{"rang":13,"nom":"Caméra et son écran","effet":"L'écran montre ce que voit la caméra, en 8 × 8. Clic sur la caméra : qui guetter.","mots":"caméra, surveillance, image, capteur, alarme, guet, sécurité, matrice","blocs":[
+ {"o":[0,0,0],"pieces":[{"id":"cubion","c":[28,0,28],"rot":8},{"id":"face_matrice","c":[30,2,28],"rot":8},{"id":"essai:bion-camera","c":[30,8,30],"rot":8}]}]}

@@ -1,0 +1,25 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "item": "nexus:xiao_c3"
+  },
+  {
+   "item": "nexus:coque"
+  },
+  {
+   "item": "nexus:aimant"
+  },
+  {
+   "item": "minecraft:spyglass"
+  }
+ ],
+ "result": {
+  "id": "nexus:piece",
+  "count": 1,
+  "components": {
+   "nexus:piece": "essai:bion-camera"
+  }
+ }
+}

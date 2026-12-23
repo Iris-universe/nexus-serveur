@@ -8,7 +8,7 @@ from pathlib import Path
 if len(sys.argv) != 2: raise SystemExit(__doc__)
 U = Path(sys.argv[1]); F = U / "univers.json"; O = json.loads(F.read_text()); ID = O["id"]; NORD, SUD, OUEST, EST = 8, 12, 16, 20
 def p(id, x, y, z, rot=NORD, r=None, mm=False): return {"id": id if id in MOD else f"{ID}:{id}", "mm" if mm else "c": [x, y, z], "rot": rot, **({"r": r} if r else {})}
-MOD = {"cubion", "face_batterie", "face_tuyau_a", "face_tuyau_b", "bion_interface", "bion_radio"}
+MOD = {"cubion", "face_matrice", "face_rgb", "face_batterie", "face_tuyau_a", "face_tuyau_b", "bion_interface", "bion_radio"}
 def bloc(x, y, z, *l): return {"o": [x, y, z], "pieces": list(l)}
 def tuyau(x, y, z): return {"o": [x, y, z], "genre": "tuyau"}
 def cadre(x, y, z): return {"o": [x, y, z], "genre": "anneau"}
@@ -76,6 +76,10 @@ E = {
   "blocs": [tuyau(0, 0, 0), tuyau(1, 0, 0), bloc(0, 1, 0, batterie(29, 0, 30))], "roulants": [{"o": [0, 0, 0], "vers": "est", "pieces": [p("face-foreuse", 0, 0, 0), *PILES, *FACES]}]},
  "projecteur": {"nom": "Projecteur", "effet": "Pose-le devant un mur, dans le noir. Relié au réseau, Tic peut venir s'y promener.", "mots": "projeter, image, lumière, vidéoprojecteur, écran, mur, tic, beamer, face projecteur",
   "blocs": [bloc(0, 0, 0, p("cubion", 24, 0, 24), p("face-projecteur", 24, 0, 24), batterie(32, 0, 26))]},
+ "camera": {"nom": "Caméra et son écran", "effet": "L'écran montre ce que voit la caméra, en 8 × 8. Clic sur la caméra : qui guetter.", "mots": "caméra, surveillance, image, capteur, alarme, guet, sécurité, matrice",
+  "blocs": [bloc(0, 0, 0, p("cubion", 28, 0, 28), p("face_matrice", 30, 2, 28), p("bion-camera", 30, 8, 30))]},
+ "lampe-presence": {"nom": "Lampe qui te sent", "effet": "Elle s'allume quand quelqu'un est à 5 m, même derrière un mur.", "mots": "présence, détecteur, mouvement, radar, lampe, lumière, capteur, automatique",
+  "blocs": [bloc(0, 0, 0, p("cubion", 28, 0, 28), p("face_rgb", 28, 0, 28), p("bion-radar", 30, 8, 30))]},
  "usine": {"nom": "Usine complète", "effet": "Sa foreuse contre la roche, un coffre devant la pince du bout : elle mine, trie, fond, vend, achète et range des bions finis.", "mots": "usine, automatique, chaîne, production, miner, mine, minerai, trier, fondre, four, lingot, magasin, vendre, ligne, robot",
   "blocs": usine(), "roulants": [{"o": [0, 0, 0], "vers": "nord", "pieces": [p("face-foreuse", 0, 0, 0), *PILES, *FACES]}]},
 }

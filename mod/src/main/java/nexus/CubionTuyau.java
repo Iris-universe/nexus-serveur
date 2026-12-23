@@ -112,11 +112,13 @@ public class CubionTuyau extends Entity {
         // au milieu d'un bout de tuyau : si on en a ajouté devant, il continue
         if (m != 0 && Math.abs(fait - .5) < 1e-6 && entree == sortie) { if (relie(vers())) { sortie = vers(); if (relie(sortie.getOpposite())) entree = sortie.getOpposite(); } }
     }
+    /** Son capteur voit quelque chose : il s'arrête, et repart quand c'est libre, sauf si on lui a donné un ordre entre-temps. */
+    private boolean bouche, attend; void obstacle(boolean v) { if (v == bouche) return; bouche = v; if (v) { attend = marche() != 0 || tourne() != 0; if (attend) stop(); } else if (attend) { attend = false; aller(dernier, dernierTour); } }
     private Direction vers() { return sens > 0 ? devant() : devant().getOpposite(); }
     /** Un signal : il part comme la dernière fois, ou il s'arrête. */
-    void basculer() { main = tickCount + 200; finMarche = finTour = 0; if (marche() != 0 || tourne() != 0) stop(); else aller(dernier == 0 && dernierTour == 0 ? 1 : dernier, dernierTour); }
+    void basculer() { attend = false; main = tickCount + 200; finMarche = finTour = 0; if (marche() != 0 || tourne() != 0) stop(); else aller(dernier == 0 && dernierTour == 0 ? 1 : dernier, dernierTour); }
     void ordre(net.minecraft.server.level.ServerPlayer j, char q) {
-        main = tickCount + 200; finMarche = finTour = 0; switch (q) { case 'a' -> aller(marche() > 0 ? 0 : 1, tourne()); case 'r' -> aller(marche() < 0 ? 0 : -1, tourne()); case 'g' -> aller(marche(), tourne() < 0 ? 0 : -1); case 'd' -> aller(marche(), tourne() > 0 ? 0 : 1); case 's' -> stop(); case 'm' -> { if (!j.isPassenger()) j.startRiding(this); } default -> { } }
+        attend = false; main = tickCount + 200; finMarche = finTour = 0; switch (q) { case 'a' -> aller(marche() > 0 ? 0 : 1, tourne()); case 'r' -> aller(marche() < 0 ? 0 : -1, tourne()); case 'g' -> aller(marche(), tourne() < 0 ? 0 : -1); case 'd' -> aller(marche(), tourne() > 0 ? 0 : 1); case 's' -> stop(); case 'm' -> { if (!j.isPassenger()) j.startRiding(this); } default -> { } }
     }
     public Direction devant() { return entityData.get(DEVANT); }
     private boolean relie(Direction d) { return TuyauBlock.lien(level().getBlockState(ici), d) == TuyauBlock.Lien.RELIE; }
@@ -151,7 +153,7 @@ public class CubionTuyau extends Entity {
         if (!(level().getBlockState(ici).getBlock() instanceof TuyauBlock)) { casser(); return; }
         if (tickCount % 2 == 0) { boolean g = signale(); if (g != signal) { signal = g; if (g) basculer(); } }
         if (finMarche > 0 && tickCount >= finMarche) { finMarche = 0; if (marche() != 0) aller(0, tourne()); } if (finTour > 0 && tickCount >= finTour) { finTour = 0; if (tourne() != 0) aller(marche(), 0); }
-        parTour += 5 * tourne(); if (marche() == 0 || !taupe.roule((net.minecraft.server.level.ServerLevel) level())) return;
+        Capteurs.rouler(this); parTour += 5 * tourne(); if (marche() == 0 || !taupe.roule((net.minecraft.server.level.ServerLevel) level())) return;
         // au bout du tuyau, il s'arrête au milieu : le vrai en tomberait
         if (entree == sortie && fait < .5 + 1e-6 && fait + PAS > .5 && (vers() != sortie || !relie(sortie))) { fait = .5; if (traverser()) return; placer(); if (!taupe.bout((net.minecraft.server.level.ServerLevel) level())) stop(); return; }
         // la sortie prévue a été coupée ou enlevée pendant qu'il arrivait

@@ -1,2 +1,3 @@
-0.49.0 · À toi de choisir
-- 💬 Rien n’est prévu pour l’instant : dis ce que tu veux ensuite
+0.50.0 · Des boutons, un joystick et un clavier qui pilotent tes machines
+- 🔨 **Bouton, touche, clavier, trackpad, molette, joystick, curseur, tactile** : chacun commande vraiment ce qui est clipsé avec lui
+- 💡 **Après** : une télécommande qui apprend, une carte NFC, un cadenas, un compteur, un buzzer qui parle

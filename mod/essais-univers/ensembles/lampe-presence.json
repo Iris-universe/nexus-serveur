@@ -1,0 +1,2 @@
+{"rang":14,"nom":"Lampe qui te sent","effet":"Elle s'allume quand quelqu'un est à 5 m, même derrière un mur.","mots":"présence, détecteur, mouvement, radar, lampe, lumière, capteur, automatique","blocs":[
+ {"o":[0,0,0],"pieces":[{"id":"cubion","c":[28,0,28],"rot":8},{"id":"face_rgb","c":[28,0,28],"rot":8},{"id":"essai:bion-radar","c":[30,8,30],"rot":8}]}]}

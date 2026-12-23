@@ -362,6 +362,29 @@ public final class Reseau {
         @Override public Type<InfoRegle> type() { return T; }
     }
 
+    /** Un capteur : ce qu'il sait mesurer, ce qu'il lit, son seuil et de tant à tant. */
+    public record CapteurVu(boolean ouvre, BlockPos pos, Pose pose, List<String> quois, int quoi, String texte, int v, int seuil, int min, int max, boolean dessus, boolean vrai) implements CustomPacketPayload {
+        static final Type<CapteurVu> T = Reseau.type("capteur");
+        static final StreamCodec<RegistryFriendlyByteBuf, CapteurVu> C = StreamCodec.of((b, v) -> { b.writeBoolean(v.ouvre); b.writeBlockPos(v.pos); Pose.C.encode(b, v.pose); b.writeCollection(v.quois, (x, s) -> x.writeUtf(s, 64)); b.writeVarInt(v.quoi); b.writeUtf(v.texte, 64); b.writeInt(v.v); b.writeInt(v.seuil); b.writeInt(v.min); b.writeInt(v.max); b.writeBoolean(v.dessus); b.writeBoolean(v.vrai); },
+            b -> new CapteurVu(b.readBoolean(), b.readBlockPos(), Pose.C.decode(b), b.readList(x -> x.readUtf(64)), b.readVarInt(), b.readUtf(64), b.readInt(), b.readInt(), b.readInt(), b.readInt(), b.readBoolean(), b.readBoolean()));
+        @Override public Type<CapteurVu> type() { return T; }
+    }
+    /** quoi -1 = seulement relire. */
+    public record CapteurGeste(BlockPos pos, Pose pose, int quoi, int seuil, boolean dessus) implements CustomPacketPayload {
+        static final Type<CapteurGeste> T = Reseau.type("capteur_geste");
+        static final StreamCodec<ByteBuf, CapteurGeste> C = StreamCodec.composite(BlockPos.STREAM_CODEC, CapteurGeste::pos, Pose.C, CapteurGeste::pose, ByteBufCodecs.INT, CapteurGeste::quoi, ByteBufCodecs.INT, CapteurGeste::seuil, ByteBufCodecs.BOOL, CapteurGeste::dessus, CapteurGeste::new);
+        @Override public Type<CapteurGeste> type() { return T; }
+    }
+    /** Le regard posé sur une pièce : que mesure-t-elle ? */
+    public record Lire(BlockPos pos, Pose pose) implements CustomPacketPayload {
+        static final Type<Lire> T = Reseau.type("lire"); static final StreamCodec<ByteBuf, Lire> C = StreamCodec.composite(BlockPos.STREAM_CODEC, Lire::pos, Pose.C, Lire::pose, Lire::new);
+        @Override public Type<Lire> type() { return T; }
+    }
+    public record Lu(BlockPos pos, Pose pose, String texte) implements CustomPacketPayload {
+        static final Type<Lu> T = Reseau.type("lu"); static final StreamCodec<ByteBuf, Lu> C = StreamCodec.composite(BlockPos.STREAM_CODEC, Lu::pos, Pose.C, Lu::pose, COURT, Lu::texte, Lu::new);
+        @Override public Type<Lu> type() { return T; }
+    }
+
     /** Tic, là où il est : ou = 1 une pièce posée, 2 un cubion qui roule, 3 le téléphone du joueur ; genre = Nid (anneau, matrice, hologramme) ; x y z en millièmes. 0 : il n'est plus là. */
     public record TicVu(int ou, BlockPos pos, Pose pose, int entite, int genre, int minutes, int sec, String humeur, String allure, int x, int y, int z, int gros, /** Projeté : son terrain. */ Projection.Vue terrain) implements CustomPacketPayload {
         static final Type<TicVu> T = Reseau.type("tic"); public static final TicVu RIEN = new TicVu(0, BlockPos.ZERO, new Pose("nid", 0, 0, 0, 0), 0, 0, 0, 0, "", "", 0, 0, 0, 0, Projection.Vue.RIEN);
@@ -417,7 +440,7 @@ public final class Reseau {
     }
 
     /** Le langage entre le jeu et le serveur. Il ne change que si un message change en cassant : une petite version du mod reste compatible. */
-    static final String LANGAGE = "25";
+    static final String LANGAGE = "26";
     static void enregistrer(RegisterPayloadHandlersEvent e) {
         var r = e.registrar(LANGAGE);
         r.playToClient(Pieces.T, Pieces.C, (p, c) -> { if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) return; Catalogue.recevoir(p.liste); nexus.client.NexusClient.pieces(p); });
@@ -439,6 +462,8 @@ public final class Reseau {
         r.playToServer(RemiseGeste.T, RemiseGeste.C, (p, c) -> Remise.geste((ServerPlayer) c.player(), p));
         r.playToClient(NetVu.T, NetVu.C, (p, c) -> nexus.client.Telephone.recu(p)); r.playToClient(AntenneVu.T, AntenneVu.C, (p, c) -> nexus.client.Antennes.antenne(p)); r.playToClient(InfoVu.T, InfoVu.C, (p, c) -> nexus.client.Antennes.info(p));
         r.playToServer(NetGeste.T, NetGeste.C, (p, c) -> Toile.geste((ServerPlayer) c.player(), p)); r.playToServer(InfoRegle.T, InfoRegle.C, (p, c) -> Toile.regler((ServerPlayer) c.player(), p));
+        r.playToClient(CapteurVu.T, CapteurVu.C, (p, c) -> nexus.client.Sonde.vu(p)); r.playToServer(CapteurGeste.T, CapteurGeste.C, (p, c) -> Capteurs.geste((ServerPlayer) c.player(), p));
+        r.playToClient(Lu.T, Lu.C, (p, c) -> nexus.client.Sonde.lu(p)); r.playToServer(Lire.T, Lire.C, (p, c) -> Capteurs.lire((ServerPlayer) c.player(), p));
         r.playToClient(TicVu.T, TicVu.C, (p, c) -> nexus.client.Tic.recu(p));
         r.playToClient(Partir.T, Partir.C, (p, c) -> nexus.client.Bascule.partir(p, c.connection())); r.playToClient(Approche.T, Approche.C, (p, c) -> nexus.client.Bascule.approcher(p.adresse, c.connection())); r.playToServer(Rate.T, Rate.C, (p, c) -> Passager.rate((ServerPlayer) c.player()));
         r.configurationToClient(Attente.T, Attente.C, (p, c) -> nexus.client.Bascule.attente(c)); r.configurationToServer(Franchir.T, Franchir.C, (p, c) -> { String non = Passager.presenter(((net.minecraft.server.network.ServerCommonPacketListenerImpl) c.listener()).getOwner().getId(), p.sac); if (non != null) c.disconnect(net.minecraft.network.chat.Component.literal(non)); else c.finishCurrentTask(Porche.T); });

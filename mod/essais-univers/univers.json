@@ -24,7 +24,8 @@
   "poseuse@1",
   "projection@1",
   "four@1",
-  "comptoir@1"
+  "comptoir@1",
+  "capteur@1"
  ],
  "arrivees": {
   "minecraft:stick": {

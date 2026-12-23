@@ -77,7 +77,7 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
     public Posee trouver(Pose p) { for (Posee o : poses) if (o.pose.equals(p)) return o; return null; }
     /** Reprend une pose. Une cage part avec tout ce qu'elle contient. */
     public ItemStack retirer(Posee p) {
-        if (p == null || !poses.contains(p) || portail()) return ItemStack.EMPTY; Portail.effacer(p);
+        if (p == null || !poses.contains(p) || portail()) return ItemStack.EMPTY; Portail.effacer(p); Valeurs.effacer(p.reglage);
         var dock = surDock(p); List<Posee> dedans = dedans(p); if (level instanceof ServerLevel) { Machines.sortir(this, p); for (Posee o : dedans) Machines.sortir(this, o); }
         ItemStack s = Paquet.fermer(p, dedans);
         poses.remove(p); poses.removeAll(dedans); debrancher(dock);
@@ -87,7 +87,7 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
     }
     /** Une seule pièce : ce qui est autour ou dedans ne bouge pas. */
     ItemStack retirerSeule(Posee p) {
-        if (p == null || !poses.contains(p) || portail()) return ItemStack.EMPTY; Portail.effacer(p); var dock = surDock(p); if (level instanceof ServerLevel) Machines.sortir(this, p); poses.remove(p); debrancher(dock); ItemStack s = Paquet.fermer(p, List.of());
+        if (p == null || !poses.contains(p) || portail()) return ItemStack.EMPTY; Portail.effacer(p); Valeurs.effacer(p.reglage); var dock = surDock(p); if (level instanceof ServerLevel) Machines.sortir(this, p); poses.remove(p); debrancher(dock); ItemStack s = Paquet.fermer(p, List.of());
         if (level instanceof ServerLevel l && !Radio.concerne(this)) Radio.sortir(l, worldPosition); change(); return s;
     }
     /** Cette pièce en devient une autre, dans la même place : le circuit sort de sa plaque. */
@@ -122,7 +122,7 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
     }
     void change() {
         vue = pleine = null; groupes = null; ecoute = -1; setChanged();
-        if (level != null && !level.isClientSide) { Machines.change(this); if (vide()) level.removeBlock(worldPosition, false); else rafraichir(); }
+        if (level != null && !level.isClientSide) { Machines.change(this); if (level instanceof ServerLevel s) { Capteurs.entrer(s, this); Valeurs.change(s, worldPosition); } if (vide()) level.removeBlock(worldPosition, false); else rafraichir(); }
     }
 
     // --- le signal : il suit les connecteurs (Connecteur.lies), d'un bion à l'autre et d'un bloc à l'autre --------------------------
@@ -211,7 +211,7 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
         long t = level.getGameTime(), reste = Long.MAX_VALUE; boolean on = false; int lum = 0; List<Posee> allumees = new ArrayList<>();
         for (Posee p : poses) {
             if (p.jusqua > t) reste = Math.min(reste, p.jusqua - t); else p.jusqua = 0;
-            boolean avant = p.on; var r = Univers.role(p.pose.id()); boolean elec = r != null && r.voyant(); p.on = elec ? Machines.vif(this, p, r) : p.bascule || p.jusqua > t; if (elec) { if (p.jusqua > t && r.tapis() != null) on = true; if (p.on) { on |= r.redstone(); lum = Math.max(lum, r.combustible() > 0 ? 6 : r.lampe()); } continue; } if (p.on && !avant && p.pose.bion().venue()) { allumees.add(p); if (!p.emet) Programme.evenement(this, p, Programme.Sorte.CONTACT, 0); } on |= p.on; if (p.vue == 2) { var k = Programme.de(p.pose.id()); if (k != null) lum = Math.max(lum, k.eclat()); } if (p.on) lum = Math.max(lum, p.pose.id().equals("face_rgb") || Univers.eclaire(p.pose.id()) ? 13 : p.pose.id().equals("bion_lumiere") ? 14 : Dessin.lumiere(p));
+            boolean avant = p.on; var r = Univers.role(p.pose.id()); boolean elec = r != null && r.voyant(); p.on = elec ? Machines.vif(this, p, r) : p.bascule || p.jusqua > t; if (elec) { if (p.jusqua > t && r.tapis() != null) on = true; if (p.on) { on |= r.redstone(); lum = Math.max(lum, r.combustible() > 0 ? 6 : Valeurs.doser(r, p, r.lampe())); } continue; } if (p.on && !avant && p.pose.bion().venue()) { allumees.add(p); if (!p.emet) Programme.evenement(this, p, Programme.Sorte.CONTACT, 0); } on |= p.on; if (p.vue == 2) { var k = Programme.de(p.pose.id()); if (k != null) lum = Math.max(lum, k.eclat()); } if (p.on) lum = Math.max(lum, p.pose.id().equals("face_rgb") || Univers.eclaire(p.pose.id()) ? 13 : p.pose.id().equals("bion_lumiere") ? 14 : Dessin.lumiere(p));
         }
         setChanged();
         BlockState s = getBlockState(), v = portail() ? s : s.setValue(CadreBlock.ACTIF, on).setValue(CadreBlock.LUMIERE, lum);   // celle d'un portail : sa charge (Portail)
@@ -259,7 +259,7 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
         }
         return f;
     }
-    @Override public void onLoad() { super.onLoad(); if (level != null && level.isClientSide && !cables.isEmpty()) nexus.client.Electricite.suivre(this); if (level != null && level.isClientSide) { nexus.client.Convois.suivre(this); nexus.client.Projecteurs.suivre(this); } if (level != null && level.isClientSide && Imprimante.occupe(poses)) nexus.client.Impression.suivre(this); if (level != null && level.isClientSide && Brasage.occupe(poses)) nexus.client.Soudage.suivre(this); if (level instanceof ServerLevel s && Radio.concerne(this)) Radio.entrer(s, worldPosition); if (level != null && !level.isClientSide) { Machines.charge(this); Automate.reveiller(this); Programme.charge(this); Imprimante.charge(this); Brasage.charge(this); if (vide()) level.scheduleTick(worldPosition, getBlockState().getBlock(), 1); } }
+    @Override public void onLoad() { super.onLoad(); if (level != null && level.isClientSide && !cables.isEmpty()) nexus.client.Electricite.suivre(this); if (level != null && level.isClientSide) { nexus.client.Convois.suivre(this); nexus.client.Projecteurs.suivre(this); } if (level != null && level.isClientSide && Imprimante.occupe(poses)) nexus.client.Impression.suivre(this); if (level != null && level.isClientSide && Brasage.occupe(poses)) nexus.client.Soudage.suivre(this); if (level instanceof ServerLevel s && Radio.concerne(this)) Radio.entrer(s, worldPosition); if (level != null && !level.isClientSide) { if (level instanceof ServerLevel s) Capteurs.entrer(s, this); Machines.charge(this); Automate.reveiller(this); Programme.charge(this); Imprimante.charge(this); Brasage.charge(this); if (vide()) level.scheduleTick(worldPosition, getBlockState().getBlock(), 1); } }
     /** Le bion où se branche un câble : le haut de sa forme ; null s'il n'y en a pas. */
     public Vec3 borne(int n) { if (portail()) return accroche(); for (Posee p : poses) if (p.pose.bion() != null && p.pose.bion().secteur() && (n == 0 || Borne.de(worldPosition, p.pose).n() == n)) { AABB b = p.pose.boite(); return new Vec3(worldPosition.getX() + (b.minX + b.maxX) / 2, worldPosition.getY() + b.maxY, worldPosition.getZ() + (b.minZ + b.maxZ) / 2); } return null; }
     /** Le câble tient au connecteur d'une face libre du cadre : devant ou derrière d'abord, jamais dans le passage si on peut. */
