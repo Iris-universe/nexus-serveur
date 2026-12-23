@@ -42,11 +42,16 @@ public final class Foreuse {
         if (Automate.arretee(p) || !courant) { Automate.oublier(l, k, x); Automate.montrer(b, p, Automate.ARRET); return reste && courant ? 10 : -1; }
         if (reste && Automate.soute(p).size() >= Automate.SOUTE) { Automate.oublier(l, k, x); Automate.montrer(b, p, Automate.PLEINE); return 10; }
         BlockPos c = Automate.cible(k.pos(), p.pose); if (!l.isLoaded(c)) { Automate.oublier(l, k, x); return 40; } BlockState s = l.getBlockState(c); int non = libre(b, p) ? refus(l, c, s, f) : Automate.VIDE; if (non != 0) { Automate.oublier(l, k, x); Automate.montrer(b, p, non); return 40; }
-        if (x.bloc != s) { x.bloc = s; x.debut = t; x.fin = t + Math.max(4, (int) Math.ceil(s.getDestroySpeed(l, c) * 30 / f.vitesse)); x.cran = -1; }
+        if (x.bloc != s) { x.bloc = s; x.debut = t; x.fin = t + duree(l, c, s, f); x.cran = -1; }
         Automate.montrer(b, p, Automate.MINE); long d = x.fin - x.debut; if (t < x.fin) { int n = (int) ((t - x.debut) * CRANS / d); if (n != x.cran) { x.cran = n; Automate.cran(l, k, n * 10 / CRANS); var q = s.getSoundType(l, c, null); l.playSound(null, c, q.getHitSound(), SoundSource.BLOCKS, .25f, q.getPitch() * .6f); } return (int) Math.max(1, x.debut + (n + 1) * d / CRANS + (((n + 1) * d) % CRANS == 0 ? 0 : 1) - t); }
         // tout ce qui tombe entre dans sa soute au même instant que le bloc disparaît
-        FakePlayer j = Automate.main(l); ItemStack o = new ItemStack(f.outil); if (NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(l, c, s, j)).isCanceled()) { Automate.oublier(l, k, x); Automate.montrer(b, p, Automate.INTERDIT); return 100; }
-        List<ItemStack> butin = Block.getDrops(s, l, c, null, j, o); Automate.oublier(l, k, x); if (!l.destroyBlock(c, false, j)) return 20; List<ItemStack> g = Automate.soute(p); for (ItemStack i : butin) if (!i.isEmpty()) Ligne.ranger(g, i); Automate.garder(l, b, p, g); ecouler(l, b, p); return 2;
+        List<ItemStack> g = Automate.soute(p); Automate.oublier(l, k, x); int r = casser(l, c, s, f, g); if (r != 0) { Automate.montrer(b, p, r); return 100; } Automate.garder(l, b, p, g); ecouler(l, b, p); return 2;
+    }
+    static int duree(ServerLevel l, BlockPos c, BlockState s, Foret f) { return Math.max(4, (int) Math.ceil(s.getDestroySpeed(l, c) * 30 / f.vitesse)); }
+    /** Le bloc disparaît et ce qui en tombe est dans `butin`. 0 : fait ; sinon ce qui l'empêche. */
+    static int casser(ServerLevel l, BlockPos c, BlockState s, Foret f, List<ItemStack> butin) {
+        FakePlayer j = Automate.main(l); if (NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(l, c, s, j)).isCanceled()) return Automate.INTERDIT;
+        List<ItemStack> t = Block.getDrops(s, l, c, null, j, new ItemStack(f.outil)); if (!l.destroyBlock(c, false, j)) return Automate.INTERDIT; for (ItemStack i : t) if (!i.isEmpty()) Ligne.ranger(butin, i); return 0;
     }
     /** Rien d'autre dans son bloc entre elle et ce qu'elle creuse. */
     static boolean libre(CadreBE b, Posee p) { AABB a = p.pose.boite().deflate(.02).expandTowards(Vec3.atLowerCornerOf(p.pose.dir().getNormal())); for (Posee o : b.poses()) if (o != p && !(o.pose.cage() && o.pose.contient(p.pose)) && !p.pose.contient(o.pose) && a.intersects(o.pose.boite())) return false; return true; }

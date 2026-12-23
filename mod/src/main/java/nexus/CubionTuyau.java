@@ -44,7 +44,7 @@ public class CubionTuyau extends Entity {
     /** Ce qui s'est vraiment passé depuis la dernière fois : avancé, repoussé, tourné, repoussé. */
     int[] ticFait() { int a = (int) Math.round(parMarche), b = (int) Math.round(parTour); parMarche = parTour = 0; return new int[]{a, a - ditMarche, b, b - ditTour}; }
     @Override public void onAddedToLevel() { super.onAddedToLevel(); if (!level().isClientSide) { Nid.roulant(this, true); Imprimante.charge(this); } }
-    @Override public void onRemovedFromLevel() { super.onRemovedFromLevel(); if (!level().isClientSide) Nid.roulant(this, false); }
+    @Override public void onRemovedFromLevel() { if (!level().isClientSide) taupe.oublier(); super.onRemovedFromLevel(); if (!level().isClientSide) Nid.roulant(this, false); }
 
     public CubionTuyau(EntityType<? extends CubionTuyau> t, Level l) { super(t, l); noPhysics = true; setNoGravity(true); blocksBuilding = true; }
     void poserSur(BlockPos p) { poserSur(p, null); }
@@ -77,13 +77,13 @@ public class CubionTuyau extends Entity {
     static InteractionResult poser(Level l, BlockPos p, Player j, ItemStack s) {
         if (l.isClientSide) return InteractionResult.SUCCESS; if (!l.mayInteract(j, p) || !l.getEntitiesOfClass(CubionTuyau.class, new AABB(p).deflate(.4)).isEmpty()) return InteractionResult.FAIL;
         List<Posee> mieux = null; int[] faces = new int[2], cube = {128, 128, 128}; int note = -1;
-        for (Direction d : new Direction[]{Direction.NORTH, Direction.EAST, Direction.UP}) {
-            List<Posee> reste = new ArrayList<>(); int[] f = new int[2]; boolean ok = true;
+        for (Direction d : new Direction[]{Direction.NORTH, Direction.EAST, Direction.UP, Direction.SOUTH, Direction.WEST, Direction.DOWN}) {
+            List<Posee> reste = new ArrayList<>(); int[] f = new int[2]; boolean ok = true, fore = false;
             for (Posee o : Paquet.contenu(Paquet.de(s))) {
                 Pose q = Rot.tourner(o.pose, Rot.de(d), cube, cube); int t = type(q.id());
-                if (t != 0 && q.dir() == Direction.NORTH) f[0] = t; else if (t != 0 && q.dir() == Direction.SOUTH) f[1] = t; else if (gene(q)) ok = false; else reste.add(new Posee(q, o.reglage));
+                if (t != 0 && q.dir() == Direction.NORTH) f[0] = t; else if (t != 0 && q.dir() == Direction.SOUTH) f[1] = t; else if (Taupe.est(q) && q.dir() == Direction.NORTH) { fore = true; reste.add(new Posee(q, o.reglage)); } else if (gene(q)) ok = false; else reste.add(new Posee(q, o.reglage));
             }
-            int n = (f[0] > 0 ? 1 : 0) + (f[1] > 0 ? 1 : 0); if (ok && n > note) { note = n; mieux = reste; faces = f; }
+            int n = (f[0] > 0 ? 1 : 0) + (f[1] > 0 ? 1 : 0) + (fore ? 1 : 0); if (ok && n > note) { note = n; mieux = reste; faces = f; }
         }
         if (mieux == null) { j.displayClientMessage(net.minecraft.network.chat.Component.literal("Le tuyau passe au milieu : la frame doit y être vide").withColor(0xFF9A3D), true); return InteractionResult.FAIL; }
         CubionTuyau e = new CubionTuyau(Registre.CUBION_TUYAU.get(), l); e.poserSur(p); e.contenir(mieux); e.garnir(faces[0], faces[1]); l.addFreshEntity(e); s.consume(1, j); e.bruit(SoundEvents.COPPER_TRAPDOOR_CLOSE, 1.3f); return InteractionResult.CONSUME;
@@ -129,6 +129,10 @@ public class CubionTuyau extends Entity {
         if (t < Math.PI / 2) return c.add(e.add(s).scale(COURBE)).subtract(s.scale(COURBE * Math.cos(t))).subtract(e.scale(COURBE * Math.sin(t)));
         return c.add(s.scale(0.5 - (longueur() - x)));
     }
+    // --- la foreuse devant (Taupe) -------------------------------------------------------------------------------------------------
+    private final Taupe taupe = new Taupe(this); boolean avance() { return sens > 0; } Direction devantLui() { return entree.getOpposite(); }
+    /** Un tuyau vient d'être posé devant : il continue. */
+    void suivre(Direction d) { sortie = d; }
     private void placer() { Vec3 v = chemin(fait); setPos(v.x, v.y - getBbHeight() / 2, v.z); }
     @Override public void tick() {
         super.tick(); angleAvant = angle; if (tourne() != 0) angle = net.minecraft.util.Mth.wrapDegrees(angle + DEGRES * tourne());
@@ -142,7 +146,7 @@ public class CubionTuyau extends Entity {
         if (finMarche > 0 && tickCount >= finMarche) { finMarche = 0; if (marche() != 0) aller(0, tourne()); } if (finTour > 0 && tickCount >= finTour) { finTour = 0; if (tourne() != 0) aller(marche(), 0); }
         parTour += 5 * tourne(); if (marche() == 0) return;
         // au bout du tuyau, il s'arrête au milieu : le vrai en tomberait
-        if (entree == sortie && fait < .5 + 1e-6 && fait + PAS > .5 && (vers() != sortie || !relie(sortie))) { fait = .5; if (traverser()) return; placer(); stop(); return; }
+        if (entree == sortie && fait < .5 + 1e-6 && fait + PAS > .5 && (vers() != sortie || !relie(sortie))) { fait = .5; if (traverser()) return; placer(); if (!taupe.bout((net.minecraft.server.level.ServerLevel) level())) stop(); return; }
         // la sortie prévue a été coupée ou enlevée pendant qu'il arrivait
         if (fait <= 0.5 - COURBE && entree != sortie && !relie(sortie)) choisir();
         fait += PAS;
@@ -166,11 +170,12 @@ public class CubionTuyau extends Entity {
         sortie = l.isEmpty() ? entree : l.contains(droit) && random.nextInt(3) != 0 ? droit : l.get(random.nextInt(l.size()));
     }
     /** Le tuyau a disparu : tout tombe, pièce par pièce. */
-    private void casser() { ejectPassengers(); Imprimante.avant(this); for (int b = 0; b < 2; b++) if (face(b) != 0) spawnAtLocation(objetFace(face(b))); spawnAtLocation(frame()); discard(); }
+    private void casser() { ejectPassengers(); Imprimante.avant(this); for (int b = 0; b < 2; b++) if (face(b) != 0) spawnAtLocation(objetFace(face(b))); taupe.vider(); spawnAtLocation(frame()); discard(); }
     @Override public void lerpTo(double x, double y, double z, float a, float b, int n) { cx = x; cy = y; cz = z; lx = Math.max(n, 1); }
     /** Une face tuyau en main se clipse au bout visé ; sinon, la télécommande. */
     @Override public InteractionResult interactAt(Player j, Vec3 v, InteractionHand h) {
         ItemStack s = j.getItemInHand(h); int t = s.getItem() instanceof BionItem b ? type(b.id(s)) : 0;
+        if (t == 0 && h == InteractionHand.MAIN_HAND && taupe.clic(j, s)) return InteractionResult.sidedSuccess(level().isClientSide);
         if (t == 0) { if (h == InteractionHand.MAIN_HAND && level().isClientSide && !j.isPassenger()) nexus.client.Voyages.telecommande(this); return h == InteractionHand.MAIN_HAND ? InteractionResult.sidedSuccess(level().isClientSide) : InteractionResult.PASS; }
         if (!j.mayBuild() || Imprimante.occupe(dedans)) return InteractionResult.FAIL; int b = bout(v.subtract(0, getBbHeight() / 2, 0)); if (face(b) != 0) b = 1 - b; if (face(b) != 0) return InteractionResult.FAIL; if (level().isClientSide) return InteractionResult.SUCCESS;
         garnir(b == 0 ? t : face(0), b == 1 ? t : face(1)); s.consume(1, j); bruit(SoundEvents.COPPER_TRAPDOOR_CLOSE, 1.9f); return InteractionResult.CONSUME;
@@ -180,7 +185,7 @@ public class CubionTuyau extends Entity {
         if (level().isClientSide || isRemoved()) return true;
         if (!(s.getEntity() instanceof Player j) || !j.mayBuild()) return false;
         Vec3 o = j.getEyePosition(), c = position().add(0, getBbHeight() / 2, 0), v = new AABB(c, c).inflate(.125).clip(o, o.add(j.getViewVector(1).scale(8))).orElse(o).subtract(c); int b = bout(v); if (face(b) == 0) b = 1 - b; Imprimante.avant(this); ItemStack r;
-        if (face(b) != 0) { r = objetFace(face(b)); garnir(b == 0 ? 0 : face(0), b == 1 ? 0 : face(1)); } else { r = frame(); ejectPassengers(); discard(); }
+        if (face(b) != 0) { r = objetFace(face(b)); garnir(b == 0 ? 0 : face(0), b == 1 ? 0 : face(1)); } else { taupe.vider(); r = frame(); ejectPassengers(); discard(); }
         bruit(SoundEvents.COPPER_BREAK, 1.5f); if (!j.hasInfiniteMaterials()) Registre.donner(j, r); return true;
     }
     @Override protected Vec3 getPassengerAttachmentPoint(Entity e, EntityDimensions d, float s) { return new Vec3(0, d.height(), 0); }

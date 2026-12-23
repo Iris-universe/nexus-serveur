@@ -45,6 +45,8 @@ E = {
   "blocs": [bloc(0, 0, 0, *(q for i in range(8) for q in tapis(24, 0, 8 * i)), p("face-foreuse", 24, 0, 0), batterie(32, 0, 0), batterie(32, 0, 4))]},
  "mine-qui-trie": {"nom": "Mine qui trie", "effet": "Un coffre au bout, un coffre à gauche en regardant la roche : la pierre part de côté, le reste va tout droit.", "mots": "miner, trier, trieuse, foreuse, tapis roulant, automatique, pierre, minerai, coffre, usine",
   "blocs": [bloc(0, 0, 0, *(q for i in range(8) if i != 4 for q in tapis(24, 0, 8 * i)), p("cubion", 24, 0, 32), p("face-trieuse", 24, 7, 32, 4, '{tri:["minecraft:cobblestone","minecraft:cobbled_deepslate"]}'), *(q for i in range(3) for q in tapis(16 - 8 * i, 0, 32, 5)), p("face-foreuse", 24, 0, 0), batterie(32, 0, 0), batterie(32, 0, 4))]},
+ "foreuse-de-galerie": {"nom": "Foreuse de galerie", "effet": "Elle creuse, pose son tuyau et avance. Un coffre plein de tuyaux contre son départ, et elle s'y vide toute seule.", "mots": "miner, tunnel, galerie, foreuse, taupe, tuyau, automatique, creuser, mine",
+  "blocs": [tuyau(0, 0, 0), tuyau(1, 0, 0)], "roulants": [{"o": [0, 0, 0], "vers": "est", "pieces": [p("face-foreuse", 0, 0, 0), *FACES]}]},
 }
 D = U / "ensembles"; D.mkdir(exist_ok=True)
 for i, (k, e) in enumerate(E.items()): (D / f"{k}.json").write_text(json.dumps({"rang": i + 1, **e}, ensure_ascii=False, separators=(",", ":")).replace('{"o":', '\n {"o":').replace('],"roulants"', '],\n "roulants"') + "\n")

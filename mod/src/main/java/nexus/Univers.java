@@ -191,7 +191,7 @@ public final class Univers {
 
     /** Les pièces d'ici qu'on peut imprimer. */
     static List<String> imprimables() { return ICI.stream().filter(k -> CONNUES.get(k).brut.has("imprime")).sorted().toList(); }
-    private static Catalogue.Bion publique(String k, Def d) { var b = d.bion; var x = roles.get(k); return new Catalogue.Bion(k, b.nom(), b.etat(), b.mm(), b.ep(), b.effet(), Map.of(), b.taille(), bouton(k) || Programme.cliquable(k) || x != null && x.bouton(), b.montage(), 0, b.outil(), x != null && x.secteur(), b.connecteurs(), b.ossature(), x != null && x.combustible() > 0, x == null ? 0 : x.tapis() != null ? x.tapis().tri() ? 2 : 1 : x.pince() ? 2 : x.poseuse() ? 3 : 0); }
+    private static Catalogue.Bion publique(String k, Def d) { var b = d.bion; var x = roles.get(k); return new Catalogue.Bion(k, b.nom(), b.etat(), b.mm(), b.ep(), b.effet(), Map.of(), b.taille(), bouton(k) || Programme.cliquable(k) || x != null && x.bouton(), b.montage(), 0, b.outil(), x != null && x.secteur(), b.connecteurs(), b.ossature(), x != null && x.combustible() > 0, x == null ? 0 : x.tapis() != null ? x.tapis().tri() ? 2 : 1 : x.pince() ? 2 : x.poseuse() ? 3 : x.foreuse() != null ? 4 : 0); }
     /** Un bion inventé marche-t-il ici ? Alors son comportement est prêt. */
     private static void activer(String k, Def d) { if (!Plans.ici(k) && !ICI.contains(k)) return; ICI.add(k); if (Plans.est(d)) Programme.inscrire(k, Plan.lire(d.brut.getAsJsonObject("plan"))); }
     /** Un circuit dessiné : nu et brasé, prêts tous les deux, et retenus. dire : les jeux connectés l'apprennent. */

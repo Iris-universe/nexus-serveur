@@ -381,18 +381,22 @@ Capacité `chaine@1`. **Aucun bloc usine** : une ligne est tout ce qui se touche
 - **Le dessin** : le serveur n'envoie que les départs et les arrivées ; chaque jeu calcule les mouvements. Les pièces mobiles portent `bouge` et ne sont plus dans le décor.
 - **Quand le jeu triche** : bras, prise de test, régie, convoyeur et caisse sont à l'échelle mais sans plan réel (« idée ») ; un vrai bras de cette taille n'aurait pas la précision pour souder. Les durées sont raccourcies, comme pour l'imprimante.
 
-## Les faces qui automatisent (`Convoi`, `Voie`, `Foreuse`, `client/Convois`, `outils/pieces-machines.py`)
+## Les faces qui automatisent (`Convoi`, `Voie`, `Automate`, `Foreuse`, `Pince`, `Poseuse`, `Taupe`, `client/Convois`, `outils/pieces-machines.py`)
 
-Capacités `face@1`, `tapis@1`, `foreuse@1`. Une pièce d'univers avec `"face": true` se clipse sur le côté d'un cubion comme celles du mod : elle regarde le nord, sa profondeur (16 mm au plus) est son épaisseur. Deux faces voisines partagent leur arête (`Pose.arete`).
+Capacités `face@1`, `tapis@1`, `foreuse@1`, `tri@1`, `pince@1`, `poseuse@1`. Une pièce d'univers avec `"face": true` se clipse sur le côté d'un cubion comme celles du mod : elle regarde le nord, sa profondeur (16 mm au plus) est son épaisseur. Deux faces voisines partagent leur arête (`Pose.arete`).
 
 - **Un tapis** : `"tapis": {"dessus": "nord", "sens": "haut"}`. Un seul système : le `convoyeur` des lignes en est un aussi (à plat, vers l'est). Un tapis dont le dessus regarde le sol ne porte rien.
 - **Une voie** (`Voie`) = les tapis d'une même machine qui se suivent. Une file, l'heure d'arrivée de chaque objet, et un seul rendez-vous : le premier au bout. L'heure s'arrête sans courant. 77 mm entre deux objets, 40 ticks par bloc. Une voie peut se verser au milieu d'une autre.
 - **Au bout** : une autre voie, un coffre devant puis dessous, une porte ouverte ; sinon ça attend. Tapis retiré : ses objets tombent ; bloc pas chargé : ils sont rendus quand il l'est (`perdus`). Gardé dans `nexus_convoi`, donc avance blocs déchargés, jusqu'à un coffre qui ne l'est pas.
 - **Le dessin** : ni entité, ni paquet par objet et par tick. Le serveur dit ce qui entre et sort (`VoieGestes`), le jeu refait le même calcul.
 - **Une foreuse** : `"foreuse": {"outil": "minecraft:iron_pickaxe", "vitesse": 2}`. Durée = dureté × 30 / vitesse. Elle respecte l'outil nécessaire, les protections (`BreakEvent`, `Envoi.protege`, déplacements en cours), ne touche ni aux blocs qui contiennent quelque chose, ni aux pièces, ni aux tuyaux. Ce qui tombe entre dans `reglage.soute` au même tick que le bloc disparaît, puis s'écoule ; dès 4 piles, elle attend. `reglage.fore` dit où elle en est.
+- **Une trieuse** : un tapis avec `"tri": true`, toujours le bout de sa voie. L'objet s'arrête en son milieu ; montré (`reglage.tri`, quatre au plus, `Convoi.cle`), il part à droite, ou à gauche s'il n'y a rien à droite ; sinon tout droit. À chaque objet choisi (à tous si rien n'est montré) : un signal de redstone de 8 ticks et « Quand un objet passe » dans les programmes des bions montés avec elle. Le filtre est aussi dans la voie, donc elle trie blocs déchargés.
+- **Une pince** (`"pince": true`) prend à 128 mm derrière son milieu et pose à 128 mm devant. Elle ne prend que ce que l'autre côté accepte ; une pile sur un tapis, 16 objets dans un coffre.
+- **Une poseuse** (`"poseuse": true`) pose un bloc devant elle dès que la place est libre, par la main d'un faux joueur (les protections s'appliquent). Elle se sert sur le tapis ou dans le coffre d'à côté. Des blocs seulement, pas encore des pièces.
+- **La galerie** (`Taupe`) : une foreuse clipsée devant un cubion sur tuyau. Au bout du tuyau elle mine, pose un tuyau de sa réserve (64), avance ; soute pleine ou réserve vide, il recule jusqu'au coffre qui touche son départ. Devant un liquide, un bloc trop dur ou interdit, il s'arrête. Il faut au moins deux tuyaux pour qu'il sache où est son devant.
 - **Interdire** : dans `univers.json`, `"creuser": {"neant:neant": false}`. Un univers inclus ne règle que ses propres dimensions.
 - **Mesuré** : 200 tapis avec 250 objets et 20 foreuses, 0,3 ms par tick environ (0,2 à 0,7 selon la charge du serveur).
-- **Quand le jeu triche** : 150 W ne percent pas un mètre cube de roche en une seconde, et la foreuse de 128 mm creuse le bloc entier. Tapis et foreuses n'ont pas de vrai plan (« idée »).
+- **Quand le jeu triche** : 150 W ne percent pas un mètre cube de roche en une seconde, et la foreuse de 128 mm creuse le bloc entier. Celle du cubion sur tuyau ne compte pas son courant, comme ses moteurs. Tapis et foreuses n'ont pas de vrai plan (« idée »).
 
 ## Les ensembles (`Ensemble`, `Ensembles`, `EnsembleItem`, `EnsembleRecette`, `client/EnsembleVue`, `client/EnsembleEcran`, `client/Jei`, `outils/ensembles.py`)
 

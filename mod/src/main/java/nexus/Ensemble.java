@@ -41,7 +41,7 @@ public record Ensemble(String nom, String effet, String mots, List<Bloc> blocs, 
         if (l.isEmpty()) non("il est vide");
         for (Tag x : t.getList("roulants", Tag.TAG_COMPOUND)) {
             CompoundTag b = (CompoundTag) x; BlockPos o = coin(b.getIntArray("o")); if (la.get(o) == null || !la.get(o).genre.equals(TUYAU)) non("un cubion roulant sans tuyau"); int d = b.getInt("d"); if (d < 0 || d > 5) non("direction"); List<Posee> p = poses(b); n += 1 + p.size();
-            if (p.stream().anyMatch(q -> CubionTuyau.type(q.pose.id()) != 0 ? q.pose.dir().getAxis() != Direction.Axis.Z : CubionTuyau.gene(q.pose))) non("le tuyau passe au milieu du cubion"); r.add(new Roulant(o, Direction.from3DDataValue(d), p));
+            if (p.stream().anyMatch(q -> CubionTuyau.type(q.pose.id()) != 0 ? q.pose.dir().getAxis() != Direction.Axis.Z : !Taupe.est(q.pose) && CubionTuyau.gene(q.pose))) non("le tuyau passe au milieu du cubion"); r.add(new Roulant(o, Direction.from3DDataValue(d), p));
         }
         int[] c = t.getIntArray("cables"); for (int i = 0; i + 3 < c.length; i += 4) { if (!piece(l, c[i], c[i + 1]) || !piece(l, c[i + 2], c[i + 3])) non("un câble ne tient à rien"); f.add(new Fil(c[i], c[i + 1], c[i + 2], c[i + 3])); } if (n + f.size() > PIECES_MAX) non(PIECES_MAX + " pièces au plus");
         return new Ensemble(couper(t.getString("nom"), 48), couper(t.getString("effet"), 160), couper(t.getString("mots"), 200), List.copyOf(l), List.copyOf(r), List.copyOf(f), m);
