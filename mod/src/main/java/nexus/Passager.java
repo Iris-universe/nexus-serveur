@@ -232,6 +232,10 @@ final class Passager {
         jeu.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> { if (!(e.getEntity() instanceof ServerPlayer j) || dossier == null || !actif()) return; ENTRE.remove(j.getUUID()); Tenu x = TENUS.get(j.getUUID()); if (x == null) return; rendreMains(j); garder(j, proprietaire(j)); toucher(j, x); });
         jeu.addListener((net.neoforged.neoforge.event.level.ChunkDataEvent.Save e) -> { if (e.getLevel() instanceof ServerLevel l && serveur != null && serveur.isSameThread()) SAUVES.add(new Lieu(l, e.getChunk().getPos().toLong())); });
         // entre deux mondes, rien ne le touche
+        // son sac est déjà parti : le temps que son jeu construise l'autre monde, il marche encore ici, mais ne prend rien
+        jeu.addListener((net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent.Pre e) -> { if (ENTRE.containsKey(e.getPlayer().getUUID())) e.setCanPickup(net.neoforged.neoforge.common.util.TriState.FALSE); });
+        jeu.addListener((net.neoforged.neoforge.event.entity.player.PlayerXpEvent.PickupXp e) -> { if (ENTRE.containsKey(e.getEntity().getUUID())) e.setCanceled(true); });
+        jeu.addListener((net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock e) -> { if (ENTRE.containsKey(e.getEntity().getUUID())) e.setCanceled(true); });
         jeu.addListener((net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent e) -> { if (e.getEntity() instanceof ServerPlayer j && ENTRE.containsKey(j.getUUID())) e.setCanceled(true); });
         jeu.addListener((net.neoforged.neoforge.event.server.ServerStoppingEvent e) -> fermer(e.getServer()));
     }

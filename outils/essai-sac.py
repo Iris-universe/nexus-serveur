@@ -22,10 +22,10 @@ def fermer(m, dur=False): subprocess.run(["pkill", "-KILL" if dur else "-TERM", 
 def ouvrir(m, q, attend=True):
     fermer(m, True); subprocess.Popen([R / "vrai-client.sh"], env={**os.environ, "SEUL": "1", "JEU": str(C / m), "JOURNAL": f"sac{E.N}{m}", "PORT": str(S[q][1]), "MEMOIRE": "-Xmx1300M", "FPS": "10"}, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     if attend and not attendre(lambda: la(q), 90): print((V / f"sac{E.N}{m}.log").read_text(errors="replace")[-1500:]); fin(f"le jeu {m} n'entre pas chez {q}")
-def menu(de, vers): t = time.time(); rcon(de, f"transfer 127.0.0.1 {S[vers][1]} Essai"); r = attendre(lambda: la(vers), 40); return r and time.time() - t
+def menu(de, vers): t = time.time(); rcon(de, f"transfer 127.0.0.1 {S[vers][1]} Essai"); r = attendre(lambda: la(vers) and not la(de), 40); return r and time.time() - t
 def porte(de, vers, attend=True):
     u, dim, sorte = (("neant", "neant:neant", "tablette") if vers == "b" else ("atelier", "minecraft:overworld", "tablette")); ici = re.search(r'"(.*?)"', rcon(de, "data get entity Essai Dimension"))[1]; rcon(de, "kill @e[type=nexus:porte]")
-    ok(f"la porte vers {u} s'ouvre", attendre(lambda: "ouverte" in rcon(de, f"execute in {ici} positioned 8 100 8 run nexus porte {sorte} {u} {dim} 8 -9999 8"), 25)); time.sleep(2.5); rcon(de, f"execute in {ici} run tp Essai 8 100 8"); return attend and attendre(lambda: la(vers), 40)
+    ok(f"la porte vers {u} s'ouvre", attendre(lambda: "ouverte" in rcon(de, f"execute in {ici} positioned 8 100 8 run nexus porte {sorte} {u} {dim} 8 -9999 8"), 25)); time.sleep(2.5); rcon(de, f"execute in {ici} run tp Essai 8 100 8"); return attend and attendre(lambda: la(vers) and not la(de), 40)
 def journal(q): return (E.D / q / "sortie.log").read_text(errors="replace")
 def relancer(*q): [E.lancer(x) for x in q]; [E.pret(x) for x in q]
 def lancer(jar=None):

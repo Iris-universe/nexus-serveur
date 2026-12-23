@@ -41,7 +41,7 @@ public final class Bascule {
     private static final class Prete {
         final String adresse; final boolean chezMoi; volatile Connection c; volatile IPayloadContext seuil; volatile boolean retient = true, franchir, parti, branchee; final ArrayDeque<Packet<?>> file = new ArrayDeque<>();
         volatile long debut = maintenant(), vu = debut, pret, demande, entre; volatile int terrains; Vec3 base;
-        /** Ce qu'on construit ; où le serveur l'a mis, où il en est. */ Monde monde; Vec3 la, ou; int calme, tour, envois; boolean presse; final List<Packet<?>> tard = new ArrayList<>(); long lu, echange; double pire; String morceau = "";
+        /** Ce qu'on construit ; où le serveur l'a mis, où il en est. */ Monde monde; Vec3 la, ou; int calme, tour, envois; boolean presse, bref; final List<Packet<?>> tard = new ArrayList<>(); long lu, echange; double pire; String morceau = "";
         Prete(String a, boolean moi) { adresse = a; chezMoi = moi; }
     }
     private static volatile Prete p, suite; private static boolean enCours, rentre; private static LevelRenderer reserve; private static int larg, haut; private static final ArrayDeque<Runnable> ruines = new ArrayDeque<>(); private static long repos; private static int recettes;
@@ -173,7 +173,7 @@ public final class Bascule {
         }
         LocalPlayer j = mc.player; float yaw = j.getYRot(), pitch = j.getXRot(); ClientPacketListener neuf = (ClientPacketListener) q.c.getPacketListener();
         dedans(mc, q, () -> {
-            int n = 0; do { Packet<?> x; synchronized (q.file) { x = q.file.poll(); } if (x == null) break; n++; if (x instanceof ClientboundLoginPacket e) mc.options.setServerRenderDistance(e.chunkRadius()); if (inutile(x)) continue; if (attendra(x)) q.tard.add(x); if (attendra(x) && !doublement(x)) continue; if (terrain(x)) q.calme = 0; lire(q, x, neuf); } while (System.nanoTime() < fin); q.lu += n;
+            int n = 0; do { Packet<?> x; synchronized (q.file) { x = q.file.poll(); } if (x == null) break; n++; if (x instanceof ClientboundLoginPacket e) mc.options.setServerRenderDistance(e.chunkRadius()); if (inutile(x)) continue; if (attendra(x)) q.tard.add(x); if (partir(x)) q.bref = true; if (attendra(x) && !doublement(x)) continue; if (terrain(x)) q.calme = 0; lire(q, x, neuf); } while (System.nanoTime() < fin); q.lu += n;
             LocalPlayer k = mc.player; if (k == null || mc.level == null || q.la == null) return; Vec3 v = q.ou == null ? q.la : q.ou;
             chrono("lumières", () -> { mc.level.pollLightUpdates(); mc.level.getChunkSource().getLightEngine().runLightUpdates(); }); if (System.nanoTime() > fin && ++q.envois % 3 != 0) return;
             chrono("terrains", () -> viser(mc, k, v, yaw + 90 * (q.tour++ % 4), pitch));
@@ -208,15 +208,17 @@ public final class Bascule {
     private static boolean attendra(Packet<?> x) {
         return x instanceof ClientboundSystemChatPacket || x instanceof ClientboundPlayerChatPacket || x instanceof ClientboundDisguisedChatPacket || x instanceof ClientboundDeleteChatPacket || x instanceof ClientboundBossEventPacket || x instanceof ClientboundSetTitleTextPacket || x instanceof ClientboundSetSubtitleTextPacket || x instanceof ClientboundSetTitlesAnimationPacket
             || x instanceof ClientboundSetActionBarTextPacket || x instanceof ClientboundClearTitlesPacket || x instanceof ClientboundTabListPacket || x instanceof ClientboundOpenScreenPacket || x instanceof ClientboundContainerClosePacket || x instanceof ClientboundOpenBookPacket || x instanceof ClientboundOpenSignEditorPacket || x instanceof ClientboundHorseScreenOpenPacket || x instanceof ClientboundMapItemDataPacket
-            || x instanceof ClientboundPlayerCombatKillPacket || x instanceof ClientboundGameEventPacket g && g.getEvent() == ClientboundGameEventPacket.WIN_GAME || x instanceof ClientboundCustomPayloadPacket c && c.payload().type().id().getNamespace().equals("nexus") && !(c.payload() instanceof Reseau.Apparence) && !(c.payload() instanceof Reseau.Sacoche);
+            || partir(x) || x instanceof ClientboundPlayerCombatKillPacket || x instanceof ClientboundGameEventPacket g && g.getEvent() == ClientboundGameEventPacket.WIN_GAME || x instanceof ClientboundCustomPayloadPacket c && c.payload().type().id().getNamespace().equals("nexus") && !(c.payload() instanceof Reseau.Apparence) && !(c.payload() instanceof Reseau.Sacoche);
     }
+    /** Ce serveur l'envoie déjà ailleurs, ou veut tout reconfigurer : d'abord y être. */
+    private static boolean partir(Packet<?> x) { return x instanceof ClientboundTransferPacket || x instanceof ClientboundStartConfigurationPacket; }
     /** Les pièces de l'univers d'arrivée : il les faut pour dessiner ses terrains, et encore une fois quand on y est. */
     private static boolean doublement(Packet<?> x) { return x instanceof ClientboundCustomPayloadPacket c && (c.payload() instanceof Reseau.Pieces || c.payload() instanceof Reseau.PieceNeuve); }
 
     /** Tout ce qu'on verra en arrivant est là et prêt à dessiner. Plus il attend, moins on en demande ; en attendant il joue toujours dans l'ancien. */
     private static boolean pret(Minecraft mc, Prete q) {
         Monde m = q.monde; if (m == null || m.joueur == null || m.level == null || q.la == null) return false; synchronized (q.file) { if (q.file.size() > 20) return false; } long t = maintenant() - q.entre;
-        int r = q.presse || t > 8000 ? 1 : t > 4000 ? 2 : t > 2500 ? 3 : Math.min(t > 1500 ? 5 : 10, Math.max(1, mc.options.getEffectiveRenderDistance() - 1)), x = m.joueur.chunkPosition().x, z = m.joueur.chunkPosition().z;
+        int r = q.presse || q.bref || t > 8000 ? 1 : t > 4000 ? 2 : t > 2500 ? 3 : Math.min(t > 1500 ? 5 : 10, Math.max(1, mc.options.getEffectiveRenderDistance() - 1)), x = m.joueur.chunkPosition().x, z = m.joueur.chunkPosition().z;
         for (int a = -r; a <= r; a++) for (int b = -r; b <= r; b++) if (a * a + b * b <= r * r && m.level.getChunkSource().getChunk(x + a, z + b, net.minecraft.world.level.chunk.status.ChunkStatus.FULL, false) == null) return false;
         return (q.calme >= 8 || t > 12_000) && (Boites.completes() || t > 4000);
     }
