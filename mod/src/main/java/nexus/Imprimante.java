@@ -69,7 +69,7 @@ public final class Imprimante {
     /** Ce qu'on propose à ce joueur : les plans de son sac, puis les pièces d'ici. */
     private static List<Reseau.Imprimable> liste(ServerPlayer j, int[] tete) {
         List<Reseau.Imprimable> l = new ArrayList<>(); var sac = j.getInventory();
-        for (int i = 0; i < sac.items.size() && l.size() < 64; i++) { Plan p = Plan.deballer(Etabli.PlanItem.octets(sac.items.get(i))); if (p != null) { int g = (int) Math.ceil(p.plastique()); l.add(new Reseau.Imprimable("plan:" + i, p.nom, g, duree(tete, g), p.mm)); } }
+        for (int i = 0; i < sac.items.size() && l.size() < 64; i++) { Plan p = Plan.deballer(Etabli.PlanItem.octets(sac.items.get(i))); if (p != null) { int g = p.prevoir(j.server, null) ? (int) Math.ceil(p.plastique()) : 1; l.add(new Reseau.Imprimable("plan:" + i, p.nom, g, duree(tete, g), p.mm)); } }
         for (String k : Univers.imprimables()) { var b = Catalogue.bion(k); int g = grammes(Univers.connue(k).brut()); if (l.size() < 256) l.add(new Reseau.Imprimable(k, b.nom(), g, duree(tete, g), b.mm())); }
         return l;
     }
@@ -79,7 +79,7 @@ public final class Imprimante {
         CompoundTag r = new CompoundTag();
         if (quoi.startsWith("plan:")) {
             int i; try { i = Integer.parseInt(quoi.substring(5)); } catch (NumberFormatException e) { return "Choisis une pièce"; } if (i < 0 || i >= j.getInventory().items.size()) return "Choisis une pièce";
-            Plan p = Plan.deballer(Etabli.PlanItem.octets(j.getInventory().items.get(i))); if (p == null) return "Ce plan n'est plus dans ton sac"; Plan c = p.coque(teinte); String non = Plan.refus(c); if (non == null) non = Plans.plein(j, c); if (non != null) return non;
+            Plan p = Plan.deballer(Etabli.PlanItem.octets(j.getInventory().items.get(i))); if (p == null) return "Ce plan n'est plus dans ton sac"; if (!p.prevoir(j.server, null)) return Plan.ATTENDS; Plan c = p.coque(teinte); String non = Plan.refus(c); if (non == null) non = Plans.plein(j, c); if (non != null) return non;
             r.putString("coque", c.forme()); return new Travail(Plans.inscrire(c, false), (int) Math.ceil(c.plastique()), r);
         }
         if (!Univers.imprimables().contains(quoi)) return "Choisis une pièce"; r.putInt("teinte", teinte); return new Travail(quoi, grammes(Univers.connue(quoi).brut()), r);

@@ -42,7 +42,9 @@ public final class Etabli {
         var l = j.serverLevel(); if (!j.mayBuild() || j.isSpectator() || !l.isLoaded(g.pos()) || !j.canInteractWithBlock(g.pos(), 4) || !l.mayInteract(j, g.pos()) || Deplacement.verrou(l, g.pos()) || !(l.getBlockEntity(g.pos()) instanceof CadreBE b)) return "Trop loin";
         Posee e = b.trouver(g.pose()); var role = e == null ? null : Univers.role(e.pose.id()); if (role == null || role.etabli() == null) return "Pas un établi";
         if (g.quoi() == 2) { ranger(l, g.pos(), e.pose); montrer(j, b, e, new byte[0], "", false); return null; }
-        Plan lu = Plan.deballer(g.plan()); if (lu == null) return dire(j, b, e, "Plan illisible"); Plan p = signer(lu, j, e, g.base(), role.etabli()); byte[] z = p.emballer(); if (z.length > Plan.OCTETS_MAX) return dire(j, b, e, "Plan trop gros"); String non = null;
+        Plan lu = Plan.deballer(g.plan()); if (lu == null) return dire(j, b, e, "Plan illisible");
+        // la forme se calcule à côté ; le geste revient quand elle est là
+        if (g.quoi() != 0 && !lu.prevoir(l.getServer(), () -> { if (!j.hasDisconnected() && lu.pret()) geste(j, g); })) return null; Plan p = signer(lu, j, e, g.base(), role.etabli()); byte[] z = p.emballer(); if (z.length > Plan.OCTETS_MAX) return dire(j, b, e, "Plan trop gros"); String non = null;
         if (g.quoi() != 0) {
             if (e.note > l.getGameTime()) return null; e.note = l.getGameTime() + 5; non = Plan.refus(p); if (non == null) non = switch (g.quoi()) { case 1 -> essayer(j, l, b, e, p); case 3 -> garder(j, p, z); case 4 -> fabriquer(j, p, g.n()); default -> "?"; };
         }
@@ -95,11 +97,13 @@ public final class Etabli {
     /** La forme de cette coque imprimée, ou rien. */
     public static String coqueDe(ItemStack s) { return s.is(Registre.PIECE.get()) ? Paquet.de(s).copyTag().getCompound("r").getString("coque") : ""; }
     /** L'électronique brasée du sac qui sert à ce plan, la plus complète, en n exemplaires ; vide : aucune. */
-    public static ItemStack brasee(Player j, Plan p, int n) {
+    static ItemStack brasee(Player j, Plan p, int n) { return brasee(j, p.besoin(), n); }
+    public static ItemStack brasee(Player j, Map<String, Integer> p, int n) {
         ItemStack m = ItemStack.EMPTY; int plus = 0; for (ItemStack s : j.getInventory().items) { var l = s.getCount() >= n ? Electronique.dans(s) : List.<String>of(); if (l.size() > plus && reste(p, s).values().stream().allMatch(v -> v >= 0)) { plus = l.size(); m = s; } } return m;
     }
     /** Ce qu'il faut encore, une fois cette électronique prise. */
-    public static Map<String, Integer> reste(Plan p, ItemStack elec) { Map<String, Integer> m = new LinkedHashMap<>(p.besoin()); for (String k : Electronique.dans(elec)) m.merge(k, -1, (a, b) -> a + b); return m; }
+    static Map<String, Integer> reste(Plan p, ItemStack elec) { return reste(p.besoin(), elec); }
+    public static Map<String, Integer> reste(Map<String, Integer> p, ItemStack elec) { Map<String, Integer> m = new LinkedHashMap<>(p); for (String k : Electronique.dans(elec)) m.merge(k, -1, (a, b) -> a + b); return m; }
     /** Tout, ou rien. */
     static boolean prendre(ServerPlayer j, Map<Item, Integer> m) {
         var sac = j.getInventory(); for (var e : m.entrySet()) if (compter(j, e.getKey()) < e.getValue()) return false;

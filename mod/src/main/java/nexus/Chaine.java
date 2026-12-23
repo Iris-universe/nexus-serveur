@@ -157,7 +157,7 @@ public final class Chaine extends SavedData {
     String choisir(ServerPlayer j, ServerLevel l, Ligne x, ItemStack s) {
         Object m = Fabrication.modele(s); if (m == null) return "Montre-lui un plan, un bion, un cubion garni ou un ensemble"; if (m instanceof String non) return non; if (Plans.regle.fabriquer().equals("personne") || Plans.regle.fabriquer().equals("admins") && !j.hasPermissions(2)) return "Cet univers ne laisse pas fabriquer";
         CompoundTag t = (CompoundTag) m; if (t.contains("plan")) { Plan p = Plan.deballer(t.getByteArray("plan")); if (p == null) return "Plan illisible"; String non = Plans.plein(j, p); if (non != null) return non; }
-        Map<String, Fabrication.Coque> q = coques(x); try { new Fabrication(t, q); } catch (IllegalStateException e) { return e.getMessage(); } poser(l, x, t); reveiller(x); return "";
+        Map<String, Fabrication.Coque> q = coques(x); if (t.contains("plan") && Plan.deballer(t.getByteArray("plan")) instanceof Plan z && !z.prevoir(l.getServer(), null)) return Plan.ATTENDS; try { new Fabrication(t, q); } catch (IllegalStateException e) { return e.getMessage(); } poser(l, x, t); reveiller(x); return "";
     }
     /** Le modèle est aussi écrit dans la régie : reprise en main, elle s'en souvient. */
     private static void poser(ServerLevel l, Ligne x, CompoundTag m) {

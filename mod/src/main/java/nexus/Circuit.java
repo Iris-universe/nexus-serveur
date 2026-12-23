@@ -22,7 +22,7 @@ public final class Circuit {
     /** Un bout du chemin de la fraise. coupe : elle est dans la matière ; percer : elle reste sur place. */
     public record Pas(float x0, float z0, float x1, float z1, float debut, float fin, boolean coupe) {}
 
-    public final int[] mm = new int[2]; public final int vernis; public final boolean[] plans = new boolean[2]; private final float[][] contour;
+    public final int[] mm = new int[2]; public final int vernis; public final boolean[] plans = new boolean[2]; final float[][] contour;
     public final List<Piste> pistes = new ArrayList<>(); public final List<Pastille> pastilles = new ArrayList<>(); public final List<Via> vias = new ArrayList<>(); public final List<Compo> composants = new ArrayList<>(); private final List<float[]> aplats = new ArrayList<>();
     private final JsonObject json; /** Voir Electronique.carte. */ volatile Electronique ouvrage;
 

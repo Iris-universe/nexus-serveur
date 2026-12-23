@@ -39,6 +39,7 @@ public final class Volume {
     /** Ce qui fait la forme ; ce qui renforce le dedans une fois vidée (jamais dehors) ; ce qu'on enlève à la fin. */
     public final List<Forme> pleins = new ArrayList<>(), renforts = new ArrayList<>(), trous = new ArrayList<>(); final List<Fraise> fraises = new ArrayList<>(); final List<Relief> reliefs = new ArrayList<>();
     /** Ce qui reste à la fin quoi qu'on ait creusé (un gabarit, une lèvre) ; et la seule partie gardée, ou null. */ public final List<Forme> restes = new ArrayList<>(); public Forme garde;
+    /** Un couvercle : ce qui n'est pas de ce côté de la coupe s'en va ; puis ce qu'il porte ; et sa lèvre, une bande qui suit le dedans de la paroi, à ce jeu près. */ Forme coupe, levre; final List<Forme> apres = new ArrayList<>(); double jeu; static final double EP_LEVRE = 1.4;
     /** Épaisseur de paroi ; 0 : plein. */ public double paroi;
     /** Ne se vide pas : l'ancienne forme en cases, dessinée avec ses propres parois. */ public final List<Forme> cases = new ArrayList<>();
 
@@ -49,6 +50,8 @@ public final class Volume {
     /** Dedans, à plus d'une paroi de la peau : négatif. Deux formes accolées n'y font pas de cloison. */
     private double vide(double o, double x, double y, double z) { if (o >= 0) return o + paroi; if (o < -paroi - 1.5) return o + paroi; double m = -LOIN; for (double[] d : AUTOUR) { m = Math.max(m, plein(pleins, x + d[0] * paroi, y + d[1] * paroi, z + d[2] * paroi)); if (m > paroi) break; } return m; }
 
+    /** La lèvre du couvercle, là où aucun renfort du corps ne gêne. */
+    private double levre(double x, double y, double z) { if (x < levre.a[0] || y < levre.a[1] || z < levre.a[2] || x > levre.b[0] || y > levre.b[1] || z > levre.b[2]) return Math.max(.001, levre.en(x, y, z)); double o = plein(pleins, x, y, z); if (o >= -paroi * .3) return Math.max(.001, o + paroi); double c = vide(o, x, y, z), r = plein(renforts, x, y, z); return Math.max(levre.en(x, y, z), Math.max(jeu - r, Math.max(c + jeu, -(c + jeu + EP_LEVRE)))); }
     /** -1 : de la matière en ce point ; 1 : du vide. */
     double en(double[] p) { return dedans(p[0], p[1], p[2]) ? -1 : 1; }
 
@@ -66,7 +69,8 @@ public final class Volume {
         if (paroi > 0 && !pleins.isEmpty()) { s = new float[n]; float[] r = rempli(n); int[] tr = teintes == null || renforts.isEmpty() ? null : new int[n]; graver(renforts, X, Y, Z, r, tr);
             for (int i = 0; i < n; i++) { double d = o[i]; if (d >= 0) { s[i] = o[i]; continue; } double c = vide(d, X[i % nx], Y[i / nx % ny], Z[i / nx / ny]), v = Math.max(d, -c), w = Math.max(d, r[i]); if (w < v) { v = w; if (tr != null) teintes[i] = tr[i]; } s[i] = (float) v; } }
         else s = o;
-        graver(cases, X, Y, Z, s, teintes);
+        if (coupe != null && s == o) s = o.clone(); graver(cases, X, Y, Z, s, teintes);
+        if (coupe != null) { float[] r = rempli(n); graver(apres, X, Y, Z, r, null); for (int i = 0; i < n; i++) { double x = X[i % nx], y = Y[i / nx % ny], z = Z[i / nx / ny]; s[i] = (float) Math.min(Math.max(s[i], coupe.en(x, y, z)), Math.max(o[i], r[i])); if (levre != null && paroi > 0) s[i] = (float) Math.min(s[i], levre(x, y, z)); } }
         if (!trous.isEmpty()) { float[] t = rempli(n); graver(trous, X, Y, Z, t, null); for (int i = 0; i < n; i++) if (-t[i] > s[i]) s[i] = -t[i]; }
         double[] p = new double[3];
         for (Fraise f : fraises) for (int i = 0; i < n; i++) { p[0] = X[i % nx]; p[1] = Y[i / nx % ny]; p[2] = Z[i / nx / ny]; double d = -f.en(p); if (d > s[i]) s[i] = (float) d; }
@@ -80,7 +84,8 @@ public final class Volume {
     /** Le même calcul en un seul point : dedans (vrai) ou dehors. */
     private boolean dedans(double x, double y, double z) {
         double s = pres(pleins, x, y, z); if (paroi > 0 && s < 0) { double v = Math.max(s, -vide(s, x, y, z)); s = v < 0 ? v : Math.min(v, Math.max(s, pres(renforts, x, y, z))); }
-        if (s >= 0) s = Math.min(s, pres(cases, x, y, z)); double[] p = null;
+        double dehors = coupe == null ? 0 : pres(pleins, x, y, z); if (s >= 0) s = Math.min(s, pres(cases, x, y, z)); double[] p = null;
+        if (coupe != null) { s = Math.min(Math.max(s, coupe.en(x, y, z)), Math.max(dehors, pres(apres, x, y, z))); if (s >= 0 && levre != null && paroi > 0) s = Math.min(s, levre(x, y, z)); }
         if (!reliefs.isEmpty()) { p = new double[]{x, y, z}; s = sculpter(s < 0 && pres(trous, x, y, z) <= 0 ? 1 : s, p); } else if (s < 0 && pres(trous, x, y, z) <= 0) s = 1;
         if (s < 0) for (Fraise f : fraises) { if (p == null) p = new double[]{x, y, z}; if (f.en(p) <= 0) { s = 1; break; } } if (s >= 0) s = Math.min(s, pres(restes, x, y, z)); return s < 0 && (garde == null || garde.en(x, y, z) < 0);
     }
@@ -92,7 +97,7 @@ public final class Volume {
     // --- la peau ---------------------------------------------------------------------------------------------------------------------------
     /** Les lignes de la grille sur un axe : de part et d'autre de chaque face, et serrées dans les ronds. */
     private double[] lignes(int k, double pas, TreeSet<Double> plans) { plans.clear();
-        TreeSet<Double> l = new TreeSet<>(); for (var g : List.of(pleins, renforts, cases, trous, restes)) for (Forme f : g) { bords(l, plans, f, k, 0, pas); if (g == pleins && paroi > 0) bords(l, plans, f, k, paroi, pas); } if (garde != null) bords(l, plans, garde, k, 0, pas);
+        TreeSet<Double> l = new TreeSet<>(); for (var g : List.of(pleins, renforts, cases, trous, restes, apres)) for (Forme f : g) { bords(l, plans, f, k, 0, pas); if (g == pleins && paroi > 0) { bords(l, plans, f, k, paroi, pas); if (levre != null) { bords(l, plans, f, k, paroi + jeu, pas); bords(l, plans, f, k, paroi + jeu + EP_LEVRE, pas); } } if (g == renforts && levre != null) bords(l, plans, f, k, -jeu, pas); } if (coupe != null) bords(l, plans, coupe, k, 0, pas); if (levre != null) bords(l, plans, levre, k, 0, pas); if (garde != null) bords(l, plans, garde, k, 0, pas);
         for (Fraise f : fraises) { if (f.axe == k) { for (double v : new double[]{f.h0, f.h1}) { l.add(v - E); l.add(v + E); plans.add(v); } } else { double c = (f.axe + 1) % 3 == k ? f.u : f.v, r = Math.max(f.r0, f.r1) + E; for (double v = -r; v <= r; v += Math.min(pas, r / 5)) l.add(c + v); l.add(c + r); } }
         for (Relief g : reliefs) { double c = new double[]{g.c.x(), g.c.y(), g.c.z()}[k]; if (g.c.vers().getAxis().ordinal() == k) for (double v : new double[]{-2.225, -2.2, -1.2, 0, 1, 2}) { l.add(c + v - E); l.add(c + v + E); plans.add(c + v); } else for (double v = -31; v <= 31; v += pas) l.add(c + v); }
         // les paires d'une face d'abord ; les lignes des ronds, seulement si elles ne sont pas déjà là à peu de chose près
@@ -176,11 +181,15 @@ public final class Volume {
         } }
         return new Peau(s.t, s.c, s.n).simplifier();
     }
-    private static final class Sortie { float[] t = new float[9 << 12]; int[] c = new int[1 << 12]; int n; final float[] q = new float[12]; final List<TreeSet<Double>> plans; final Volume v; Sortie(Volume v, List<TreeSet<Double>> p) { this.v = v; plans = p; } }
-    private static void bout(Sortie s, int o, float[] f, int[] c, double[][] p, int a, int b) { if (c[a] > c[b]) { int k = a; a = b; b = k; } double[] A = p[a], B = p[b]; double t = f[c[a]] / (double) (f[c[a]] - f[c[b]]);
+    private static final class Sortie { float[] t = new float[9 << 12]; int[] c = new int[1 << 12]; int n; final float[] q = new float[12]; final List<TreeSet<Double>> plans; final Volume v;
+        /** Arête → son point, en adressage ouvert. */ long[] cles = new long[1 << 16]; int[] ou = new int[1 << 16]; float[] points = new float[3 << 14]; int faits;
+        int trouver(long k) { k++; int m = cles.length - 1, i = (int) (k * 0x9E3779B97F4A7C15L >>> 40) & m; while (cles[i] != 0) { if (cles[i] == k) return ou[i]; i = i + 1 & m; } if (faits * 3 > cles.length) { long[] c = cles; int[] o = ou; cles = new long[c.length * 2]; ou = new int[c.length * 2]; m = cles.length - 1; for (int j = 0; j < c.length; j++) if (c[j] != 0) { int q = (int) (c[j] * 0x9E3779B97F4A7C15L >>> 40) & m; while (cles[q] != 0) q = q + 1 & m; cles[q] = c[j]; ou[q] = o[j]; } i = (int) (k * 0x9E3779B97F4A7C15L >>> 40) & m; while (cles[i] != 0) i = i + 1 & m; } cles[i] = k; ou[i] = faits * 3; if (faits * 3 + 3 > points.length) points = Arrays.copyOf(points, points.length * 2); return -1 - 3 * faits++; }
+        Sortie(Volume v, List<TreeSet<Double>> p) { this.v = v; plans = p; } }
+    /** Chaque arête de la grille sert à plusieurs triangles : son point n'est cherché qu'une fois. */
+    private static void bout(Sortie s, int o, float[] f, int[] c, double[][] p, int a, int b) { if (c[a] > c[b]) { int k = a; a = b; b = k; } int place = s.trouver((long) c[a] << 3 | (Integer.bitCount(a ^ b) == 3 ? 7 : a ^ b)); if (place >= 0) { System.arraycopy(s.points, place, s.q, o, 3); return; } double[] A = p[a], B = p[b]; double t = f[c[a]] / (double) (f[c[a]] - f[c[b]]);
         // près d'une autre face, la moyenne se trompe : on cherche le vrai passage
         if (Math.abs(A[0] - B[0]) + Math.abs(A[1] - B[1]) + Math.abs(A[2] - B[2]) > .05) { boolean la = f[c[a]] < 0; double g = 0, d = 1; for (int i = 0; i < 7; i++) { double x = i == 0 ? Math.clamp(t, .05, .95) : (g + d) / 2; if (s.v.dedans(A[0] + (B[0] - A[0]) * x, A[1] + (B[1] - A[1]) * x, A[2] + (B[2] - A[2]) * x) == la) g = x; else d = x; } t = (g + d) / 2; }
-        for (int i = 0; i < 3; i++) s.q[o + i] = caler(s.plans.get(i), p[a][i] + (p[b][i] - p[a][i]) * t); }
+        for (int i = 0; i < 3; i++) s.q[o + i] = caler(s.plans.get(i), p[a][i] + (p[b][i] - p[a][i]) * t); System.arraycopy(s.q, o, s.points, -1 - place, 3); }
     private static void tetra(Sortie s, float[] f, int[] te, int[] c, double[][] p, int[] t) {
         int m = 0; for (int i = 0; i < 4; i++) if (f[c[t[i]]] < 0) m |= 1 << i; if (m == 0 || m == 15) return; boolean inv = Integer.bitCount(m) == 3; int k = inv ? ~m & 15 : m; int teinte = te[c[t[Integer.numberOfTrailingZeros(m)]]]; float[] q = s.q;
         if (Integer.bitCount(k) == 1) { int a = Integer.numberOfTrailingZeros(k), n = 0; int[] o = new int[3]; for (int i = 0; i < 4; i++) if (i != a) o[n++] = i; if ((a & 1) != 0) { int x = o[0]; o[0] = o[1]; o[1] = x; }
