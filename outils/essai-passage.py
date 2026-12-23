@@ -40,7 +40,7 @@ def jeu(complet=False):
     subprocess.Popen([R / "vrai-client.sh"], env=e, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     def la():
         if "ouvert au multivers" in lire(J): return True
-        if "Loaded 1399" in lire(J): subprocess.run("for w in $(xdotool search --name 'Minecraft NeoForge'); do xdotool getwindowname $w | grep -q ' - ' || xdotool windowraise $w mousemove 800 310 click 1 sleep .3 mousemove 720 335 click 1; done", shell=True, env=X, capture_output=True); time.sleep(1)
+        if re.search(r"Loaded \d+ advancements", lire(J)): subprocess.run("for w in $(xdotool search --name 'Minecraft NeoForge'); do xdotool getwindowname $w | grep -q ' - ' || xdotool windowraise $w mousemove 800 310 click 1 sleep .3 mousemove 720 335 click 1; done", shell=True, env=X, capture_output=True); time.sleep(1)
     ok("son monde solo s'ouvre", attendre(la, 170), lire(J)[-1500:]); ok("il y est", attendre(lambda: re.search("Bob (a rejoint|joined)", lire(J)), 60)); ok("Alice le voit", attendre(lambda: "allumé" in liste("a"), 60))
 def passer(porte):
     d = len(lire(J)); porte(); time.sleep(6); touche("keydown", "w"); r = attendre(lambda: "Échangé avec" in lire(J)[d:], 40); time.sleep(.4); touche("keyup", "w"); attendre(lambda: "images du passage" in lire(J)[d:], 12); return r, d
