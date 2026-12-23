@@ -18,7 +18,7 @@ import org.joml.*;
 /** Les tapis et ce qu'ils portent, les foreuses qui tournent : le jeu les dessine d'après les seules entrées et sorties, sans une entité. */
 public final class Convois {
     private static final Map<ClientLevel, Map<Integer, Voie>> VOIES = new WeakHashMap<>(); private static final Set<CadreBE> FOREUSES = Collections.newSetFromMap(new WeakHashMap<>());
-    static void quitter() { VOIES.clear(); FOREUSES.clear(); }
+    static void quitter() { VOIES.clear(); FOREUSES.removeIf(Bascule::reste); }
     public static void vue(Reseau.VoieVue m) { var l = Minecraft.getInstance().level; if (l == null) return; var v = VOIES.computeIfAbsent(l, k -> new HashMap<>()); Voie x = m.v().isEmpty() ? null : Voie.lire(m.v(), l.registryAccess(), null); if (x == null) v.remove(m.id()); else v.put(m.id(), x); }
     public static void gestes(Reseau.VoieGestes m) { var l = Minecraft.getInstance().level; Voie v = l == null ? null : VOIES.getOrDefault(l, Map.of()).get(m.id()); if (v != null) m.l().forEach(v::rejouer); }
     public static void suivre(CadreBE b) { for (Posee p : b.poses()) if (p.reglage.contains("fore")) { FOREUSES.add(b); return; } FOREUSES.remove(b); }

@@ -3,7 +3,7 @@
   essai-passage.py preparer      deux serveurs, le monde solo de Bob (1 min) ; ils restent allumés
   essai-passage.py relancer [complet] après une compilation : le serveur redémarre avec le nouveau mod (20 s)
   essai-passage.py jeu [complet] ouvre le monde solo de Bob dans un vrai jeu (complet : tout le modpack)
-  essai-passage.py aller | retour | porte_coupee | patienter | tuer | quitter | bilan | arreter      le joueur est « Bob » ; images dans /tmp/nexus-vue"""
+  essai-passage.py aller | retour | porte_coupee | renvoye | porte_fermee | patienter | tuer | quitter | bilan | arreter      le joueur est « Bob » ; images dans /tmp/nexus-vue"""
 import importlib.util, os, re, shutil, subprocess, sys, time
 from pathlib import Path
 R = Path(__file__).resolve().parent; s = importlib.util.spec_from_file_location("m", R / "essai-multivers.py"); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); v = m.v; rcon, attendre, ok = v.rcon, v.attendre, v.ok
@@ -13,7 +13,8 @@ def solo(*c):
     f = BOB / "commandes.txt"; attendre(lambda: not f.exists(), 5); t = BOB / "c.tmp"; t.write_text("\n".join(c) + "\n"); t.rename(f); attendre(lambda: not f.exists(), 10)
 def chez(q): return "Bob" in rcon(q, "list")
 def sac(): i = rcon("a", "data get entity Bob Inventory"); return i.count("diamond") == 1 and "count: 7" in i
-def journal(depuis=0): return "\n".join(l for l in lire(J)[depuis:].splitlines() if re.search(r"nexus|Bascule|Passag|figé|Où|fois :|Image arr|keep up|ERROR|Exception", l))
+def journal(depuis=0): # DETAIL=1 : aussi où chaque image s'est arrêtée
+    return "\n".join(l[:900 if "images du passage" in l else 260] for l in lire(J)[depuis:].splitlines() if "Chunk loading failure" not in l and re.search(r" ms : |Passage chez|Échangé|Prêt à|Départ|raté|keep up|/ERROR|Exception" + ("|Où|fois :" if os.environ.get("DETAIL") else ""), l))
 def preparer():
     SALON.parent.mkdir(exist_ok=True); v.preparer(); SALON.write_text(m.SALON); subprocess.run(["pkill", "-KILL", "-f", f"gameDir {BOB}"]); shutil.rmtree(BOB, ignore_errors=True)
     for q in v.S: (v.D / q / "voisins.json").unlink(); shutil.rmtree(v.D / q / "univers"); f = v.D / q / "server.properties"; f.write_text(f.read_text() + "accepts-transfers=true\nallow-flight=true\nforce-gamemode=true\n")
@@ -31,26 +32,33 @@ def relancer(complet=False): # un mod recompilé, les mêmes mondes : bien plus 
     except OSError: pass
     [f.unlink() for f in (v.D / "a/mods").glob("nexus-*.jar")]; shutil.copy(max((R.parent / "mod/build/libs").glob("nexus-*.jar"), key=os.path.getmtime), v.D / "a/mods"); m.SALON = lire(SALON); mods(complet); m.lancer("a"); v.pret("a")
 def jeu(complet=False):
-    J.unlink(missing_ok=True); e = {**os.environ, "JEU": str(BOB), "JOURNAL": "bob", "NOM": "Bob", "MONDE": "bob", "FPS": "60", "MEMOIRE": f"-Dnexus.essai.voyage=1,-Dnexus.salon={lire(SALON)},-Dnexus.lien.sanslocal=true,-Xmx3G"}; e.pop("SEUL", None); complet or e.update(SEUL="1")
+    J.unlink(missing_ok=True); e = {**os.environ, "JEU": str(BOB), "JOURNAL": "bob", "NOM": "Bob", "MONDE": "bob", "FPS": "60", "RES": os.environ.get("RES", "640x360"), "MEMOIRE": f"-Dnexus.essai.voyage=1,-Dnexus.salon={lire(SALON)},-Dnexus.lien.sanslocal=true,-Xlog:gc*=info,safepoint=info:file=/tmp/nexus-vue/gc.log,-Xmx3G"}; e.pop("SEUL", None); complet or e.update(SEUL="1")
     subprocess.Popen([R / "vrai-client.sh"], env=e, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     def la():
         if "ouvert au multivers" in lire(J): return True
         if "Loaded 1399" in lire(J): subprocess.run("for w in $(xdotool search --name 'Minecraft NeoForge'); do xdotool getwindowname $w | grep -q ' - ' || xdotool windowraise $w mousemove 800 310 click 1; done", shell=True, env=X, capture_output=True); time.sleep(1)
     ok("son monde solo s'ouvre", attendre(la, 170), lire(J)[-1500:]); ok("il y est", attendre(lambda: re.search("Bob (a rejoint|joined)", lire(J)), 60)); ok("Alice le voit", attendre(lambda: "allumé" in liste("a"), 60))
 def passer(porte):
-    d = len(lire(J)); porte(); time.sleep(6); touche("keydown", "w"); r = attendre(lambda: "image arrêtée" in lire(J)[d:], 30); time.sleep(.4); touche("keyup", "w"); time.sleep(1.5); return r, d
+    d = len(lire(J)); porte(); time.sleep(6); touche("keydown", "w"); r = attendre(lambda: "Échangé avec" in lire(J)[d:], 40); time.sleep(.4); touche("keyup", "w"); attendre(lambda: "images du passage" in lire(J)[d:], 12); return r, d
 def aller():
-    solo("gamemode survival Bob", "clear Bob", "give Bob diamond 7", "kill @e[type=nexus:porte]", "tp Bob 8 -60 1.5 0 8"); d = len(lire(J)); attendre(lambda: (solo(f"execute in minecraft:overworld positioned 8 -60 8 rotated 0 0 run nexus porte paire {lire(V / 'ia')} minecraft:overworld 8 -60 8"), time.sleep(1), "Porte ouverte" in lire(J)[d:])[-1], 40); r, d = passer(lambda: None)
+    solo("gamemode survival Bob", "clear Bob", "give Bob diamond 7", "kill @e[type=nexus:porte]", "tp Bob 8 -60 1.5 0 8"); time.sleep(9); d = len(lire(J)); attendre(lambda: (solo(f"execute in minecraft:overworld positioned 8 -60 8 rotated 0 0 run nexus porte paire {lire(V / 'ia')} minecraft:overworld 8 -60 8"), time.sleep(1), "Porte ouverte" in lire(J)[d:])[-1], 40); r, d = passer(lambda: None)
     ok("il est chez Alice", r and chez("a"), journal(d)); ok("avec son sac, une seule fois", sac(), rcon("a", "data get entity Bob Inventory")); print("  place :", rcon("a", "data get entity Bob Pos"), rcon("a", "data get entity Bob Rotation")); ok("son monde tourne toujours", "allumé" in liste("a")); print(journal(d)); subprocess.run([R / "vue.sh", "photo", "aller"])
 def retour():
     d = len(lire(J)); rcon("a", "tp Bob 8 -60 13 180 8"); r, d = passer(lambda: None); ok("il est rentré", r and attendre(lambda: not chez("a"), 5), journal(d)); solo("execute if entity @a[name=Bob,nbt={Inventory:[{id:\"minecraft:diamond\",count:7}]}] run say SAC BON", "data get entity Bob Pos"); time.sleep(1); ok("avec son sac", "SAC BON" in lire(J)[d:], lire(J)[d:][-1500:]); print(journal(d)); subprocess.run([R / "vue.sh", "photo", "retour"])
 def porte_coupee(): # le serveur s'éteint pendant qu'il y est : il se retrouve chez lui, avec son sac
-    aller(); d = len(lire(J)); rcon("a", "stop"); ok("coupé : il est rentré chez lui", attendre(lambda: "retour dans son monde" in lire(J)[d:] and "image arrêtée" in lire(J)[d:], 25), lire(J)[d:][-1500:]); ok("avec son sac, tout de suite", attendre(lambda: (solo("execute if entity @a[name=Bob,nbt={Inventory:[{id:\"minecraft:diamond\",count:7}]}] run say SAC BON"), "SAC BON" in lire(J)[d:])[1], 3), lire(J)[d:][-1500:]); print(journal(d)); subprocess.run([R / "vue.sh", "photo", "coupee"])
+    aller(); d = len(lire(J)); rcon("a", "stop"); ok("coupé : il est rentré chez lui", attendre(lambda: "retour dans son monde" in lire(J)[d:] and "Échangé avec" in lire(J)[d:], 25), lire(J)[d:][-1500:]); ok("avec son sac, tout de suite", attendre(lambda: (solo("execute if entity @a[name=Bob,nbt={Inventory:[{id:\"minecraft:diamond\",count:7}]}] run say SAC BON"), "SAC BON" in lire(J)[d:])[1], 3), lire(J)[d:][-1500:]); time.sleep(5); d = len(lire(J)); entier(d); print(journal(d)); subprocess.run([R / "vue.sh", "photo", "coupee"])
+def renvoye(): # le serveur le renvoie : chez lui, devant sa porte, vivant, avec son sac
+    aller(); d = len(lire(J)); rcon("a", "kick Bob"); ok("renvoyé : il est rentré chez lui", attendre(lambda: "Échangé avec" in lire(J)[d:], 25), lire(J)[d:][-1500:]); time.sleep(6); entier(d); print(journal(d)); subprocess.run([R / "vue.sh", "photo", "renvoye"])
+def entier(d): solo("execute in minecraft:overworld positioned 8 -60 8 if entity @a[name=Bob,distance=..12,nbt={Inventory:[{id:\"minecraft:diamond\",count:7}]}] unless entity @a[name=Bob,nbt={Health:0f}] run say SAC BON"); time.sleep(1); ok("dans son vrai monde, vivant, avec son sac", "SAC BON" in lire(J)[d:], lire(J)[d:][-1500:])
 def patienter(): # devant la porte 35 s, demi-tour assez loin pour tout lâcher, puis il revient et passe
     solo("gamemode survival Bob", "clear Bob", "give Bob diamond 7", "kill @e[type=nexus:porte]", "tp Bob 8 -60 1.5 0 8"); d = len(lire(J)); attendre(lambda: (solo(f"execute in minecraft:overworld positioned 8 -60 8 rotated 0 0 run nexus porte paire {lire(V / 'ia')} minecraft:overworld 8 -60 8"), time.sleep(1), "Porte ouverte" in lire(J)[d:])[-1], 40)
     ok("prêt d'avance", attendre(lambda: "Prêt à passer" in lire(J)[d:], 20)); time.sleep(35); ok("toujours prêt après 35 s, une seule préparation", lire(J)[d:].count("Prêt à passer") == 1 and "raté" not in lire(J)[d:], journal(d)); ok("et pas encore là-bas", not chez("a"))
     solo("tp Bob 8 -60 -60"); time.sleep(9); ok("demi-tour : rien ne s'est passé, son sac est sur lui", not chez("a") and (solo("execute if entity @a[name=Bob,nbt={Inventory:[{id:\"minecraft:diamond\",count:7}]}] run say SAC BON"), time.sleep(1), "SAC BON" in lire(J)[d:])[-1])
     solo("tp Bob 8 -60 1.5 0 8"); r, d = passer(lambda: None); ok("revenu, il passe", r and chez("a"), journal(d)); ok("avec son sac", sac()); print(journal(d))
+def porte_fermee(): # la porte se ferme pile pendant qu'il la passe
+    solo("gamemode survival Bob", "clear Bob", "give Bob diamond 7", "kill @e[type=nexus:porte]", "tp Bob 8 -60 1.5 0 8"); d = len(lire(J)); attendre(lambda: (solo(f"execute in minecraft:overworld positioned 8 -60 8 rotated 0 0 run nexus porte paire {lire(V / 'ia')} minecraft:overworld 8 -60 8"), time.sleep(1), "Porte ouverte" in lire(J)[d:])[-1], 40)
+    time.sleep(6); touche("keydown", "w"); attendre(lambda: "Départ de Bob" in lire(J)[d:], 20); (BOB / "commandes.txt").write_text("kill @e[type=nexus:porte]\n"); rcon("a", "kill @e[type=nexus:porte]"); r = attendre(lambda: "Échangé avec" in lire(J)[d:], 40); touche("keyup", "w"); attendre(lambda: "images du passage" in lire(J)[d:], 12)
+    ok("la porte fermée sur lui, il est passé", r and chez("a"), journal(d)); ok("avec son sac, une seule fois", sac(), rcon("a", "data get entity Bob Inventory")); print(journal(d)); subprocess.run([R / "vue.sh", "photo", "fermee"])
 def tuer(complet=False): # le jeu tué net pendant le départ ; relancé, le sac est à un endroit, un seul
     solo("gamemode survival Bob", "clear Bob", "give Bob diamond 7", "kill @e[type=nexus:porte]", "tp Bob 8 -60 1.5 0 8"); d = len(lire(J)); attendre(lambda: (solo(f"execute in minecraft:overworld positioned 8 -60 8 rotated 0 0 run nexus porte paire {lire(V / 'ia')} minecraft:overworld 8 -60 8"), time.sleep(1), "Porte ouverte" in lire(J)[d:])[-1], 40)
     time.sleep(5); touche("keydown", "w"); attendre(lambda: "Départ de Bob" in lire(J)[d:], 20); subprocess.run(["pkill", "-KILL", "-f", f"gameDir {BOB}"]); touche("keyup", "w"); print(journal(d)); time.sleep(2); jeu(complet); time.sleep(8); d = len(lire(J)); solo("say debut")
@@ -60,5 +68,5 @@ def quitter(): # depuis l'autre serveur, vers le menu : son monde se sauve et se
 def bilan(): print(journal())
 def arreter(): subprocess.run(["pkill", "-f", f"gameDir {BOB}"]); subprocess.run(["pkill", "-f", v.ESSAI[1:]])
 if __name__ == "__main__":
-    if len(sys.argv) < 2 or sys.argv[1] not in ("preparer", "relancer", "jeu", "aller", "retour", "porte_coupee", "patienter", "tuer", "quitter", "bilan", "arreter"): sys.exit(__doc__)
+    if len(sys.argv) < 2 or sys.argv[1] not in ("preparer", "relancer", "jeu", "aller", "retour", "porte_coupee", "renvoye", "porte_fermee", "patienter", "tuer", "quitter", "bilan", "arreter"): sys.exit(__doc__)
     t = time.time(); globals()[sys.argv[1]](*([True] if "complet" in sys.argv else [])); print(f"{len(v.FAUTES)} échec, {time.time() - t:.0f} s"); sys.exit(bool(v.FAUTES))

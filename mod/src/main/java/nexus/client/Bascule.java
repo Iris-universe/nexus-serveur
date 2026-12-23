@@ -1,13 +1,12 @@
 package nexus.client;
 
-import com.mojang.blaze3d.pipeline.*;
-import com.mojang.blaze3d.platform.GlStateManager;
 import java.net.*;
 import java.util.*;
-import net.minecraft.client.Minecraft;
+import net.minecraft.client.*;
 import net.minecraft.client.multiplayer.*;
 import net.minecraft.client.multiplayer.resolver.*;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.*;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -30,25 +29,27 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 import nexus.*;
 
 /**
- * Passer d'un serveur à l'autre sans écran. Près d'une porte, une deuxième connexion s'ouvre et s'arrête sur le seuil. Le sac reçu là-bas, on y entre pendant que le monde d'ici
- * continue d'être joué ; ce que l'autre envoie attend dans une file. Quand son terrain est là, on change de monde entre deux images, et la dernière image reste jusqu'à ce que le nouveau soit dessiné.
+ * Passer d'un serveur à l'autre sans écran et sans image arrêtée. Près d'une porte, une deuxième connexion s'ouvre et s'arrête sur le seuil. Le sac reçu là-bas, on y entre pendant que le
+ * monde d'ici continue d'être joué et dessiné : à chaque image, quelques millisecondes servent à construire l'autre à côté (Monde), terrains prêts à dessiner compris. Quand il est prêt, et pas
+ * avant, on échange les deux entre deux images. L'ancien se défait ensuite, un morceau par image.
  */
 public final class Bascule {
     private static final org.slf4j.Logger JOURNAL = com.mojang.logging.LogUtils.getLogger();
-    /** Terrains reçus avant de basculer, ou le temps qu'on les attend (ms) ; la plus longue image arrêtée. */
-    private static final int TERRAINS = 45, ATTENTE = 500, IMAGE_MAX = 1500;
+    /** Ce qu'on prend à chaque image pour construire l'autre monde : un quart de sa durée, entre ces deux bornes (ms). */
+    private static final double MOINS = 2, PLUS = 8;
 
     private static final class Prete {
-        final String adresse; final boolean chezMoi; volatile Connection c; volatile IPayloadContext seuil; volatile boolean retient = true, franchir, parti, vuPartir, branchee; final ArrayDeque<Packet<?>> file = new ArrayDeque<>();
+        final String adresse; final boolean chezMoi; volatile Connection c; volatile IPayloadContext seuil; volatile boolean retient = true, franchir, parti, branchee; final ArrayDeque<Packet<?>> file = new ArrayDeque<>();
         volatile long debut = maintenant(), vu = debut, pret, demande, entre; volatile int terrains; Vec3 base;
+        /** Ce qu'on construit ; où le serveur l'a mis, où il en est. */ Monde monde; Vec3 la, ou; int calme, tour, envois; boolean presse; final List<Packet<?>> tard = new ArrayList<>(); long lu, echange; double pire; String morceau = "";
         Prete(String a, boolean moi) { adresse = a; chezMoi = moi; }
     }
-    private static volatile Prete p; private static boolean enCours, rentre; private static long repos; private static int recettes;
+    private static volatile Prete p, suite; private static boolean enCours, rentre; private static LevelRenderer reserve; private static int larg, haut; private static final ArrayDeque<Runnable> ruines = new ArrayDeque<>(); private static long repos; private static int recettes;
     private static MinecraftServer canalDe; private static SocketAddress canal;
     private static long maintenant() { return System.nanoTime() / 1_000_000; }
 
     static void brancher(IEventBus jeu) {
-        jeu.addListener((ClientTickEvent.Post e) -> tour()); jeu.addListener((RenderFrameEvent.Post e) -> image());
+        jeu.addListener((ClientTickEvent.Post e) -> tour()); jeu.addListener((RenderFrameEvent.Post e) -> { long a = System.nanoTime(); image(); travail = Math.max(travail, System.nanoTime() - a); });
         Runtime.getRuntime().addShutdownHook(new Thread(() -> { MinecraftServer s = Seuil.derriere; if (s != null) s.halt(true); }, "nexus-derriere"));
     }
 
@@ -60,7 +61,7 @@ public final class Bascule {
     /** Un mot du monde qu'on vient de quitter, encore dans la file : le suivre ouvrirait une deuxième partie là où il est déjà. */
     private static boolean perime(Connection de) { var l = Minecraft.getInstance().getConnection(); return l == null || l.getConnection() != de; }
     private static Prete ouvrir(String adresse) {
-        MinecraftServer s = Seuil.derriere; boolean moi = s != null && adresse.equals("lien:" + Multivers.publique()); Prete q = new Prete(adresse, moi); p = q; Minecraft mc = Minecraft.getInstance();
+        MinecraftServer s = Seuil.derriere; boolean moi = s != null && adresse.equals("lien:" + Multivers.publique()); Prete q = new Prete(adresse, moi); p = q; if (bilan == null) Fluidite.recommencer(); Minecraft mc = Minecraft.getInstance();
         Thread.ofVirtual().start(() -> { try {
             Connection c; String hote; int port = 0;
             if (moi) { if (canalDe != s) { canal = s.getConnection().startMemoryChannel(); canalDe = s; } hote = canal.toString(); q.c = c = Connection.connectToLocalServer(canal); }
@@ -87,11 +88,11 @@ public final class Bascule {
 
     /** Sur le fil du réseau : ce qui arrive avant la bascule attend, dans l'ordre. */
     public static boolean retenir(Connection c, Packet<?> x) {
-        Prete q = p; if (q == null || q.c != c || !q.retient || !(c.getPacketListener() instanceof ClientPacketListener)) return false;
+        Prete q = p; if (q == null || q.c != c) q = suite; if (q == null || q.c != c || !q.retient || !(c.getPacketListener() instanceof ClientPacketListener)) return false;
         if (x instanceof ClientboundDisconnectPacket) return false;
         if (x instanceof ClientboundKeepAlivePacket k) { c.send(new ServerboundKeepAlivePacket(k.getId())); return true; } if (x instanceof ClientboundPingPacket k) { c.send(new ServerboundPongPacket(k.getId())); return true; }
         // le serveur n'envoie la suite du terrain que si on lui dit qu'on a reçu le début
-        if (x instanceof ClientboundChunkBatchStartPacket) return true; if (x instanceof ClientboundChunkBatchFinishedPacket) { c.send(new ServerboundChunkBatchReceivedPacket(64)); return true; }
+        if (x instanceof ClientboundChunkBatchStartPacket) return true; if (x instanceof ClientboundChunkBatchFinishedPacket) { c.send(new ServerboundChunkBatchReceivedPacket(q == suite ? 12 : 64)); return true; }
         synchronized (q.file) { if (!q.retient) return false; q.file.add(x); } if (q.entre == 0) q.entre = maintenant(); if (terrain(x)) q.terrains++; return true;
     }
 
@@ -108,71 +109,153 @@ public final class Bascule {
     /** true : on s'en occupe, le jeu ne ferme rien. */
     public static boolean coupe(Connection c, DisconnectionDetails d) {
         Prete q = p; if (q != null && q.c == c) { Minecraft.getInstance().execute(() -> { if (p == q) rate(q, d.reason().getString()); }); return true; }
+        // le monde qu'il quitte tombe pendant qu'on prépare l'autre, où il est déjà : on finit d'y aller
+        Minecraft mc = Minecraft.getInstance(); if (q != null && q.parti && mc.getConnection() != null && mc.getConnection().getConnection() == c) { JOURNAL.info("Le monde quitté s'est coupé pendant le passage : on continue"); q.presse = true; return true; }
         // le serveur où il est s'éteint ou le renvoie, et son monde tourne toujours : il rentre
-        Minecraft mc = Minecraft.getInstance(); if (Seuil.derriere == null || rentre || mc.player == null || mc.getConnection() == null || mc.getConnection().getConnection() != c) return false;
+        if (Seuil.derriere == null || rentre || mc.player == null || mc.getConnection() == null || mc.getConnection().getConnection() != c) return false;
         JOURNAL.info("Coupé ({}) : retour dans son monde", d.reason().getString()); mc.gui.getChat().addMessage(d.reason()); if (q != null) lacher(q, "coupé"); rentre = true; Prete r = ouvrir("lien:" + Multivers.publique()); r.franchir = true; r.demande = maintenant(); return true;
     }
-    private static void lacher(Prete q, String pourquoi) { if (p == q) p = null; if (q.c != null) q.c.disconnect(Component.literal(pourquoi)); }
+    private static void lacher(Prete q, String pourquoi) { if (p == q) p = null; if (q.c != null) { q.c.disconnect(Component.literal(pourquoi)); if (q.monde != null && q.c.getPacketListener() instanceof ClientPacketListener l) l.close(); } if (q.monde != null) { ruines.addAll(q.monde.ruines(d -> reserve = d)); q.monde = null; } }
     private static void rate(Prete q, String pourquoi) {
         JOURNAL.info("Passage chez {} raté : {}", q.adresse, pourquoi); lacher(q, pourquoi); repos = maintenant() + 3000; Minecraft mc = Minecraft.getInstance(); if (!q.franchir) return;
-        if (rentre) { rentre = false; mc.disconnect(new net.minecraft.client.gui.screens.DisconnectedScreen(new net.minecraft.client.gui.screens.TitleScreen(), Component.translatable("disconnect.lost"), Component.literal(pourquoi))); return; }
+        if (q.presse && !rentre && Seuil.derriere != null) { rentre = true; Prete r = ouvrir("lien:" + Multivers.publique()); r.franchir = true; r.demande = maintenant(); return; }
+        if (rentre || q.presse) { rentre = false; mc.disconnect(new net.minecraft.client.gui.screens.DisconnectedScreen(new net.minecraft.client.gui.screens.TitleScreen(), Component.translatable("disconnect.lost"), Component.literal(pourquoi))); return; }
         if (mc.getConnection() != null) PacketDistributor.sendToServer(new Reseau.Rate()); if (mc.player != null) mc.player.displayClientMessage(Component.literal("Le passage n'a pas tenu : " + pourquoi), true);
     }
     /** On quitte pour de bon. */
     public static void quitter(Minecraft mc) {
-        if (enCours) return; rentre = false; Prete q = p; if (q != null) lacher(q, "quitte"); MinecraftServer s = Seuil.derriere; if (s == null) return; JOURNAL.info("Le monde resté derrière se ferme"); s.halt(false); mc.singleplayerServer = (IntegratedServer) s; Seuil.derriere = null;
+        if (enCours) return; rentre = false; Prete q = p; if (q != null) lacher(q, "quitte"); suite = null; MinecraftServer s = Seuil.derriere; if (s == null) return; JOURNAL.info("Le monde resté derrière se ferme"); s.halt(false); mc.singleplayerServer = (IntegratedServer) s; Seuil.derriere = null;
     }
 
     private static void tour() {
         Prete q = p; if (q == null) return; Connection c = q.c; if (c != null && !enCours) { if (c.isConnected()) { q.branchee = true; c.tick(); } else if (q.branchee) c.handleDisconnection(); } if (p != q) return; long t = maintenant();
-        if (!q.franchir && t - q.vu > 6000) lacher(q, "il s'est éloigné"); else if (q.franchir && t - q.demande > 15_000) rate(q, "là-bas ne répond pas");
+        if (!q.franchir && t - q.vu > 6000) lacher(q, "il s'est éloigné"); else if (q.franchir && (q.entre == 0 && t - q.demande > 15_000 || q.entre > 0 && t - q.entre > 30_000)) rate(q, "là-bas ne répond pas"); if (p == q && q.monde != null && q.monde.joueur != null) vivre(q);
     }
 
-    // --- basculer ---------------------------------------------------------------------------------------------------------------
+    // --- construire l'autre monde à côté ----------------------------------------------------------------------------------------
+    /** On lit les messages d'un autre monde que celui qu'on joue, ou on échange les deux. */
     public static boolean enCours() { return enCours; }
+    /** On construit : rien de ce qu'on lit ne doit se voir encore. */
+    public static boolean prepare() { return Seuil.prepare; }
     /** « Nouvelles recettes », « messages non vérifiés » : pas à chaque porte. */
     public static boolean sansToast() { return enCours || maintenant() < sansToast; }
-    private static RenderTarget tenue; private static Veilleur oeil; private static long depuis, derniere, pire, avant, sansToast; private static int images; private static String bilan = "";
-    /** Une image vient d'être finie. */
+    /** En quittant un monde : ce bloc en était (ceux de l'autre, déjà chargés, restent). */
+    static boolean reste(net.minecraft.world.level.block.entity.BlockEntity b) { Prete q = p; return !enCours || q == null || q.monde == null || b.getLevel() != q.monde.level; }
+    private static Veilleur oeil; private static long sansToast, fini, travail; private static String bilan;
+    private static final boolean ESSAI = System.getProperty("nexus.essai.voyage") != null;
+
+    /** Une image vient d'être finie : le reste de son temps sert à l'autre monde. */
     private static void image() {
-        Minecraft mc = Minecraft.getInstance(); Prete q = p; if (q != null && oeil == null) oeil = new Veilleur("Image arrêtée", Thread.currentThread(), () -> p == null && depuis == 0, 8, 40, 250); if (oeil != null) oeil.bat(); long t = maintenant(), trou = t - derniere; derniere = t; if (q == null || q.franchir && q.entre == 0 && !q.vuPartir) { if (q != null) { avant = pire; q.vuPartir = true; } pire = 0; } else if (trou > pire) pire = trou;
-        if (depuis > 0) {
-            images++; boolean dessine = mc.level == null || images > 1 && mc.player != null && mc.levelRenderer.isSectionCompiled(mc.player.blockPosition()) && (t - depuis > 200 || mc.levelRenderer.hasRenderedAllSections());
-            if (!dessine && t - depuis < IMAGE_MAX) { copier(tenue, mc.getMainRenderTarget()); return; }
-            JOURNAL.info("{}, image arrêtée {} ms ({} images)", bilan, t - depuis, images); depuis = 0; return;
+        Minecraft mc = Minecraft.getInstance(); Prete q = p; long t = maintenant(); if (mc.level == null || mc.player == null) { Fluidite.rien(); suite = null; bilan = null; if (q == null && !ruines.isEmpty()) ruines.poll().run(); return; }
+        boolean calme = q == null && suite == null && ruines.isEmpty() && bilan == null; float image = Fluidite.image(calme ? -1 : q == null || bilan != null && q.demande == 0 ? 2 : q.demande == 0 ? 0 : 1);
+        // le deuxième dessin se fabrique en entrant dans un monde, quand tout se charge : à la porte, il est déjà là
+        if (calme) { oeil = eteindre(oeil); if (reserve == null) { reserve = dessin(mc); Tampons.davance(); } travail = 0; return; }
+        if (bilan != null && t - fini > 2000 && ruines.isEmpty() || bilan != null && q != null && q.demande > 0) { JOURNAL.info("{}, au plus {} ms de travail dans une image | {}", bilan, travail / 1_000_000, Fluidite.bilan()); bilan = null; Fluidite.recommencer(); travail = 0; }
+        if (oeil == null) oeil = new Veilleur("Image arrêtée", Thread.currentThread(), () -> false, 8, 40, 100); oeil.bat(); long fin = System.nanoTime() + (long) (Math.clamp(image * .25, MOINS, PLUS) * (q != null && q.presse ? 3 : 1) * 1e6);
+        if (suite != null) { vider(suite, fin); return; }
+        if (q != null && q.entre > 0) { try { construire(mc, q, fin); } catch (Throwable e) { JOURNAL.error("Préparer {}", q.adresse, e); Seuil.prepare = false; enCours = false; if (p == q) rate(q, "il n'a pas pu être préparé"); return; } if (p == q && pret(mc, q)) echanger(mc, q); return; }
+        if (!ruines.isEmpty()) { chrono("ranger", ruines.poll()); return; }
+        if (q != null && q.seuil != null && reserve == null) { chrono("dessin", () -> reserve = dessin(mc)); return; }
+    }
+    private static Veilleur eteindre(Veilleur v) { if (v != null) v.fini(); return null; }
+    private static void chrono(String quoi, Runnable r) { long a = System.nanoTime(); r.run(); double ms = (System.nanoTime() - a) / 1e6; if (ms > 8 && ESSAI) JOURNAL.info("  {} ms : {}", Math.round(ms), quoi); Prete q = p != null ? p : suite; if (q != null && ms > q.pire) { q.pire = ms; q.morceau = quoi; } }
+    /** Le jeu n'a qu'un dessin de terrains ; il en faut deux, qui servent à tour de rôle. */
+    private static LevelRenderer dessin(Minecraft mc) {
+        LevelRenderer d = new LevelRenderer(mc, mc.getEntityRenderDispatcher(), mc.getBlockEntityRenderDispatcher(), mc.renderBuffers()); d.onResourceManagerReload(mc.getResourceManager());
+        if (mc.getResourceManager() instanceof net.minecraft.server.packs.resources.ReloadableResourceManager m) m.registerReloadListener(d); larg = mc.getWindow().getWidth(); haut = mc.getWindow().getHeight(); return d;
+    }
+    private static String nom(Packet<?> x) { return x instanceof ClientboundCustomPayloadPacket y ? y.payload().type().id().toString() : x.getClass().getSimpleName(); }
+    private static void construire(Minecraft mc, Prete q, long fin) {
+        if (q.monde == null) {
+            if (!ruines.isEmpty()) { chrono("ranger", ruines.poll()); return; } if (reserve == null) { chrono("dessin", () -> reserve = dessin(mc)); return; }
+            if (larg != mc.getWindow().getWidth() || haut != mc.getWindow().getHeight()) { larg = mc.getWindow().getWidth(); haut = mc.getWindow().getHeight(); reserve.resize(larg, haut); }
+            q.monde = Monde.neuf(reserve, q.chezMoi ? (IntegratedServer) Seuil.derriere : null); reserve = null;
         }
-        if (q != null && q.parti && q.entre > 0 && (q.terrains >= TERRAINS || t - q.entre > ATTENTE)) basculer(mc, q);
+        LocalPlayer j = mc.player; float yaw = j.getYRot(), pitch = j.getXRot(); ClientPacketListener neuf = (ClientPacketListener) q.c.getPacketListener();
+        dedans(mc, q, () -> {
+            int n = 0; do { Packet<?> x; synchronized (q.file) { x = q.file.poll(); } if (x == null) break; n++; if (x instanceof ClientboundLoginPacket e) mc.options.setServerRenderDistance(e.chunkRadius()); if (inutile(x)) continue; if (attendra(x)) q.tard.add(x); if (attendra(x) && !doublement(x)) continue; if (terrain(x)) q.calme = 0; lire(q, x, neuf); } while (System.nanoTime() < fin); q.lu += n;
+            LocalPlayer k = mc.player; if (k == null || mc.level == null || q.la == null) return; Vec3 v = q.ou == null ? q.la : q.ou;
+            chrono("lumières", () -> { mc.level.pollLightUpdates(); mc.level.getChunkSource().getLightEngine().runLightUpdates(); }); if (System.nanoTime() > fin && ++q.envois % 3 != 0) return;
+            chrono("terrains", () -> viser(mc, k, v, yaw + 90 * (q.tour++ % 4), pitch));
+            if (mc.levelRenderer.hasRenderedAllSections() && mc.level.isLightUpdateQueueEmpty()) q.calme++; else q.calme = 0;
+        });
     }
-    private static void copier(RenderTarget de, RenderTarget vers) {
-        GlStateManager._glBindFramebuffer(36008, de.frameBufferId); GlStateManager._glBindFramebuffer(36009, vers.frameBufferId); GlStateManager._glBlitFrameBuffer(0, 0, de.width, de.height, 0, 0, vers.width, vers.height, 16384, 9728); Minecraft.getInstance().getMainRenderTarget().bindWrite(false);
+    private static void dedans(Minecraft mc, Prete q, Runnable r) { Seuil.chezLui = mc.singleplayerServer != null; enCours = true; Seuil.prepare = true; try { q.monde.avec(r); } finally { Seuil.prepare = false; enCours = false; mc.gameRenderer.lightTexture().updateLightTexture = true; mc.getMainRenderTarget().bindWrite(true); } }
+    private static void lire(Prete q, Packet<?> x, ClientPacketListener l) {
+        if (!l.shouldHandleMessage(x)) return; chrono(nom(x), () -> { try { traiter(x, l); } catch (net.minecraft.server.RunningOnDifferentThreadException e) { throw e; } catch (RuntimeException e) { if (x instanceof ClientboundLoginPacket) throw e; erreur(x, l, e); } }); LocalPlayer k = Minecraft.getInstance().player;
+        // sa place là-bas ; s'il est corrigé en route, on repart de là
+        if (x instanceof ClientboundPlayerPositionPacket && k != null && Seuil.prepare) { if (q.la != null) q.base = null; q.la = k.position(); q.ou = null; }
     }
-    private static void basculer(Minecraft mc, Prete q) {
-        long t0 = maintenant(); RenderTarget ecran = mc.getMainRenderTarget(); if (tenue == null) tenue = new TextureTarget(ecran.width, ecran.height, false, Minecraft.ON_OSX); else if (tenue.width != ecran.width || tenue.height != ecran.height) tenue.resize(ecran.width, ecran.height, Minecraft.ON_OSX); copier(ecran, tenue);
-        LocalPlayer j = mc.player; ClientPacketListener vieux = mc.getConnection(); Vec3 ici = j.position(), elan = j.getDeltaMovement(); float yaw = j.getYRot(), pitch = j.getXRot(); boolean court = j.isSprinting(), sol = j.onGround(); int n;
+    /** Un message illisible : comme le jeu d'habitude, il l'écrit au journal et continue. */
+    @SuppressWarnings({"unchecked", "rawtypes"}) private static void erreur(Packet x, ClientPacketListener l, RuntimeException e) { l.onPacketError(x, e); }
+    /** Le monde à préparer se regarde des quatre côtés : ses terrains se construisent sur d'autres fils, et partent à la carte graphique par petits paquets. */
+    private static void viser(Minecraft mc, LocalPlayer k, Vec3 v, float yaw, float pitch) {
+        float y = k.getYRot(), x = k.getXRot(); k.moveTo(v.x, v.y, v.z, yaw, Math.clamp(pitch, -30, 30)); var c = mc.gameRenderer.mainCamera; if (!c.isInitialized()) for (int i = 0; i < 12; i++) { c.setup(mc.level, k, false, false, 1); c.tick(); } c.setup(mc.level, k, false, false, 1);
+        var vue = new org.joml.Matrix4f().rotation(c.rotation().conjugate(new org.joml.Quaternionf())); mc.levelRenderer.prepareCullFrustum(c.getPosition(), vue, mc.gameRenderer.getProjectionMatrix(100)); var d = (nexus.mixin.DessinMixin) mc.levelRenderer; d.nexus$viser(c, mc.levelRenderer.getFrustum(), false, false); d.nexus$batir(c); k.setYRot(y); k.setXRot(x); k.yRotO = y; k.xRotO = x;
+    }
+    /** Un tour de jeu là-bas : ses mobs bougent, et le serveur nous y voit marcher du même pas qu'ici. */
+    private static void vivre(Prete q) {
+        Minecraft mc = Minecraft.getInstance(); LocalPlayer j = mc.player; if (j == null || q.la == null) return; Vec3 ici = j.position(); float yaw = j.getYRot(), pitch = j.getXRot(); boolean sol = j.onGround();
+        try { dedans(mc, q, () -> {
+            LocalPlayer k = mc.player; ClientLevel l = mc.level; if (k == null || l == null) return; for (var e : l.entitiesForRendering()) if (e != k && !e.isPassenger() && !e.isRemoved()) l.guardEntityTick(l::tickNonPassenger, e);
+            if (q.base == null) { q.base = ici; return; } Vec3 v = q.la.add(ici.subtract(q.base)); if (v.equals(q.ou) || v.distanceToSqr(q.la) > 2500 || l.getChunkSource().getChunk(net.minecraft.util.Mth.floor(v.x) >> 4, net.minecraft.util.Mth.floor(v.z) >> 4, net.minecraft.world.level.chunk.status.ChunkStatus.FULL, false) == null) return;
+            if (!l.noCollision(k, k.getDimensions(k.getPose()).makeBoundingBox(v).deflate(.02))) return; q.ou = v; k.moveTo(v.x, v.y, v.z, yaw, pitch); k.connection.send(new ServerboundMovePlayerPacket.PosRot(v.x, v.y, v.z, yaw, pitch, sol));
+        }); } catch (Throwable e) { JOURNAL.error("Préparer {}", q.adresse, e); if (p == q) rate(q, "il n'a pas pu être préparé"); }
+    }
+    /** Bruits et étincelles d'un monde où il n'est pas encore : passés. */
+    private static boolean inutile(Packet<?> x) { return x instanceof ClientboundSoundPacket || x instanceof ClientboundSoundEntityPacket || x instanceof ClientboundStopSoundPacket || x instanceof ClientboundLevelParticlesPacket || x instanceof ClientboundLevelEventPacket; }
+    /** Ce qui se voit ou touche à ce que le jeu n'a qu'une fois attend l'échange, dans l'ordre. */
+    private static boolean attendra(Packet<?> x) {
+        return x instanceof ClientboundSystemChatPacket || x instanceof ClientboundPlayerChatPacket || x instanceof ClientboundDisguisedChatPacket || x instanceof ClientboundDeleteChatPacket || x instanceof ClientboundBossEventPacket || x instanceof ClientboundSetTitleTextPacket || x instanceof ClientboundSetSubtitleTextPacket || x instanceof ClientboundSetTitlesAnimationPacket
+            || x instanceof ClientboundSetActionBarTextPacket || x instanceof ClientboundClearTitlesPacket || x instanceof ClientboundTabListPacket || x instanceof ClientboundOpenScreenPacket || x instanceof ClientboundContainerClosePacket || x instanceof ClientboundOpenBookPacket || x instanceof ClientboundOpenSignEditorPacket || x instanceof ClientboundHorseScreenOpenPacket || x instanceof ClientboundMapItemDataPacket
+            || x instanceof ClientboundPlayerCombatKillPacket || x instanceof ClientboundGameEventPacket g && g.getEvent() == ClientboundGameEventPacket.WIN_GAME || x instanceof ClientboundCustomPayloadPacket c && c.payload().type().id().getNamespace().equals("nexus") && !(c.payload() instanceof Reseau.Apparence) && !(c.payload() instanceof Reseau.Sacoche);
+    }
+    /** Les pièces de l'univers d'arrivée : il les faut pour dessiner ses terrains, et encore une fois quand on y est. */
+    private static boolean doublement(Packet<?> x) { return x instanceof ClientboundCustomPayloadPacket c && (c.payload() instanceof Reseau.Pieces || c.payload() instanceof Reseau.PieceNeuve); }
+
+    /** Tout ce qu'on verra en arrivant est là et prêt à dessiner. Plus il attend, moins on en demande ; en attendant il joue toujours dans l'ancien. */
+    private static boolean pret(Minecraft mc, Prete q) {
+        Monde m = q.monde; if (m == null || m.joueur == null || m.level == null || q.la == null) return false; synchronized (q.file) { if (q.file.size() > 20) return false; } long t = maintenant() - q.entre;
+        int r = q.presse || t > 8000 ? 1 : t > 4000 ? 2 : t > 2500 ? 3 : Math.min(t > 1500 ? 5 : 10, Math.max(1, mc.options.getEffectiveRenderDistance() - 1)), x = m.joueur.chunkPosition().x, z = m.joueur.chunkPosition().z;
+        for (int a = -r; a <= r; a++) for (int b = -r; b <= r; b++) if (a * a + b * b <= r * r && m.level.getChunkSource().getChunk(x + a, z + b, net.minecraft.world.level.chunk.status.ChunkStatus.FULL, false) == null) return false;
+        return (q.calme >= 8 || t > 12_000) && (Boites.completes() || t > 4000);
+    }
+
+    // --- échanger ---------------------------------------------------------------------------------------------------------------
+    /** Entre deux images. Tout est déjà construit : il ne reste qu'à changer de mains. */
+    private static void echanger(Minecraft mc, Prete q) {
+        long t0 = System.nanoTime(); LocalPlayer j = mc.player; ClientPacketListener vieux = mc.getConnection(); Vec3 ici = j.position(), pas = ici.subtract(j.xo, j.yo, j.zo); Camera camera = mc.gameRenderer.mainCamera; Monde quitte = Monde.ici(); int n;
         enCours = true;
         try {
-            if (mc.screen != null) mc.setScreen(null); net.neoforged.neoforge.client.ClientHooks.firePlayerLogout(mc.gameMode, null);
-            if (mc.singleplayerServer != null) { Catalogue.sortir(); Seuil.derriere = mc.singleplayerServer; mc.singleplayerServer = null; mc.isLocalServer = false; }
-            vieux.getConnection().disconnect(Component.literal("passé par une porte")); vieux.close();
-            if (q.chezMoi) { mc.singleplayerServer = (IntegratedServer) Seuil.derriere; mc.isLocalServer = true; Seuil.derriere = null; }
-            mc.gameRenderer.resetData(); mc.gui.getBossOverlay().reset(); mc.hitResult = null; mc.crosshairPickEntity = null; mc.cameraEntity = null; mc.player = null; mc.gameMode = null; n = q.file.size(); if (System.getProperty("nexus.essai.voyage") != null) { Map<String, Integer> h = new TreeMap<>(); synchronized (q.file) { q.file.forEach(x -> h.merge(x instanceof ClientboundCustomPayloadPacket y ? y.payload().type().id().toString() : x.getClass().getSimpleName(), 1, Integer::sum)); } JOURNAL.info("Reçu d'avance : {}", h); }
-            ClientPacketListener neuf = (ClientPacketListener) q.c.getPacketListener();
-            while (true) { Packet<?> x; synchronized (q.file) { x = q.file.poll(); if (x == null) { q.retient = false; break; } } long a = maintenant(); if (neuf.shouldHandleMessage(x)) traiter(x, neuf); long b = maintenant() - a; if (b > 8 && System.getProperty("nexus.essai.voyage") != null) JOURNAL.info("  {} ms : {}", b, x instanceof ClientboundCustomPayloadPacket y ? y.payload().type().id() : x.getClass().getSimpleName()); }
-            LocalPlayer k = mc.player; if (k == null) throw new IllegalStateException("pas de joueur là-bas");
-            Vec3 d = q.base == null ? Vec3.ZERO : ici.subtract(q.base), v = k.position(); if (d.lengthSqr() < 400 && mc.level.noCollision(k, k.getBoundingBox().move(d).deflate(.02))) v = v.add(d);
-            if (q.base != null) { k.moveTo(v.x, v.y, v.z, yaw, pitch); k.setYHeadRot(yaw); k.setYBodyRot(yaw); k.yHeadRotO = yaw; k.yBodyRotO = yaw; k.setDeltaMovement(elan); k.setSprinting(court); k.setOnGround(sol); }
+            if (mc.screen != null && !(mc.screen instanceof net.minecraft.client.gui.screens.ChatScreen) && !(mc.screen instanceof net.minecraft.client.gui.screens.PauseScreen)) mc.setScreen(null); net.neoforged.neoforge.client.ClientHooks.firePlayerLogout(mc.gameMode, null); Monde.oublier();
+            if (mc.singleplayerServer != null) { Catalogue.sortir(); Seuil.derriere = mc.singleplayerServer; }
+            vieux.getConnection().disconnect(Component.literal("passé par une porte")); vieux.close(); if (q.chezMoi) Seuil.derriere = null;
+            q.monde.mettre(); LocalPlayer k = mc.player; mc.gameRenderer.mainCamera = camera; mc.gameRenderer.resetData(); mc.gameRenderer.lightTexture().updateLightTexture = true; mc.gui.getBossOverlay().reset(); mc.particleEngine.setLevel(mc.level); mc.hitResult = null; mc.crosshairPickEntity = null;
+            for (SoundSource s : List.of(SoundSource.AMBIENT, SoundSource.WEATHER, SoundSource.NEUTRAL, SoundSource.HOSTILE)) mc.getSoundManager().stop(null, s);
+            Vec3 v = q.ou != null ? q.ou : q.la; if (q.ou != null) { Vec3 w = q.la.add(ici.subtract(q.base)); if (w.distanceToSqr(v) < 4 && mc.level.noCollision(k, k.getDimensions(j.getPose()).makeBoundingBox(w).deflate(.02))) v = w; }
+            continuer(j, k, v, pas); ClientPacketListener neuf = k.connection; net.neoforged.neoforge.client.ClientHooks.firePlayerLogin(mc.gameMode, k, neuf.getConnection());
+            n = q.tard.size(); for (Packet<?> x : q.tard) lire(q, x, neuf); q.tard.clear();
         } catch (Throwable e) {
-            JOURNAL.error("Bascule vers {}", q.adresse, e); p = null; enCours = false; rentre = false; depuis = 0; mc.disconnect(new net.minecraft.client.gui.screens.DisconnectedScreen(new net.minecraft.client.gui.screens.TitleScreen(), Component.translatable("disconnect.lost"), Component.literal("Le passage a cassé : " + e))); return;
+            JOURNAL.error("Bascule vers {}", q.adresse, e); p = null; enCours = false; rentre = false; mc.disconnect(new net.minecraft.client.gui.screens.DisconnectedScreen(new net.minecraft.client.gui.screens.TitleScreen(), Component.translatable("disconnect.lost"), Component.literal("Le passage a cassé : " + e))); return;
         }
-        p = null; enCours = false; rentre = false; sansToast = maintenant() + 3000; mc.getMainRenderTarget().bindWrite(false); long t = maintenant(); depuis = t0; images = 0;
-        bilan = "Passage chez " + q.adresse + " : préparé " + (q.pret > 0 && q.pret <= q.demande ? "d'avance" : (q.pret - q.demande) + " ms trop tard") + ", entré en " + (q.entre - q.demande) + " ms, terrain attendu " + (t0 - q.entre) + " ms (" + q.terrains + "), " + n + " messages lus en " + (t - t0) + " ms, plus long arrêt en préparant " + avant + " ms, en attendant " + pire + " ms";
+        q.monde = null; p = null; suite = q; enCours = false; rentre = false; ruines.addAll(quitte.ruines(d -> reserve = d)); mc.getMainRenderTarget().bindWrite(true); long t = maintenant(); sansToast = t + 3000; fini = t;
+        bilan = "Passage chez " + q.adresse + " : préparé " + (q.pret > 0 && q.pret <= q.demande ? "d'avance" : (q.pret - q.demande) + " ms trop tard") + ", entré en " + (q.entre - q.demande) + " ms, construit à côté en " + (t - q.entre) + " ms (" + q.terrains + " terrains, " + q.lu + " messages), échange " + (System.nanoTime() - t0) / 1_000_000 + " ms (" + n + " messages), plus long morceau " + Math.round(q.pire) + " ms (" + q.morceau + ")";
+        JOURNAL.info("Échangé avec {} en {} ms", q.adresse, (System.nanoTime() - t0) / 1_000_000);
+    }
+    /** Le même geste continue : place, élan, regard, balancement de la marche, bras. */
+    private static void continuer(LocalPlayer j, LocalPlayer k, Vec3 v, Vec3 pas) {
+        k.moveTo(v.x, v.y, v.z, j.getYRot(), j.getXRot()); k.xo = k.xOld = v.x - pas.x; k.yo = k.yOld = v.y - pas.y; k.zo = k.zOld = v.z - pas.z; k.yRotO = j.yRotO; k.xRotO = j.xRotO; k.yHeadRot = j.yHeadRot; k.yHeadRotO = j.yHeadRotO; k.yBodyRot = j.yBodyRot; k.yBodyRotO = j.yBodyRotO;
+        k.setDeltaMovement(j.getDeltaMovement()); k.setSprinting(j.isSprinting()); k.setOnGround(j.onGround()); k.setPose(j.getPose()); k.bob = j.bob; k.oBob = j.oBob; k.walkDist = j.walkDist; k.walkDistO = j.walkDistO; k.xBob = j.xBob; k.xBobO = j.xBobO; k.yBob = j.yBob; k.yBobO = j.yBobO;
+        k.swinging = j.swinging; k.swingTime = j.swingTime; k.attackAnim = j.attackAnim; k.oAttackAnim = j.oAttackAnim; k.swingingArm = j.swingingArm;
+    }
+    /** Il y est. La suite des messages passe encore par la file, à petites doses, jusqu'à ce qu'elle soit vide. */
+    private static void vider(Prete q, long fin) {
+        Minecraft mc = Minecraft.getInstance(); if (mc.getConnection() == null || mc.getConnection().getConnection() != q.c) { suite = null; return; } ClientPacketListener l = mc.getConnection();
+        do { Packet<?> x; synchronized (q.file) { x = q.file.poll(); if (x == null) { q.retient = false; suite = null; return; } } try { lire(q, x, l); } catch (net.minecraft.server.RunningOnDifferentThreadException e) { /* remis à plus tard par le jeu */ } } while (System.nanoTime() < fin);
     }
     @SuppressWarnings("unchecked") private static <T extends PacketListener> void traiter(Packet<T> x, PacketListener l) { x.handle((T) l); }
-    /** À la place de Minecraft.setLevel : ni écran, ni silence. */
-    public static boolean poser(Minecraft mc, ClientLevel l) {
-        if (!enCours) return false; if (mc.level != null) net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.level.LevelEvent.Unload(mc.level));
-        for (SoundSource s : List.of(SoundSource.AMBIENT, SoundSource.WEATHER, SoundSource.NEUTRAL, SoundSource.HOSTILE)) mc.getSoundManager().stop(null, s); mc.level = l; mc.updateLevelInEngines(l); return true;
-    }
+    /** À la place de Minecraft.setLevel, pour le monde qu'on construit : ni écran, ni silence. */
+    public static boolean poser(Minecraft mc, ClientLevel l) { if (!enCours) return false; mc.level = l; mc.levelRenderer.setLevel(l); mc.particleEngine.level = l; mc.getBlockEntityRenderDispatcher().level = l; return true; }
 
     // --- ce qui n'a pas changé ne se refait pas -----------------------------------------------------------------------------------
     public static boolean memesRecettes(RecipeManager m) {

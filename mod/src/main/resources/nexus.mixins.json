@@ -4,6 +4,6 @@
   "compatibilityLevel": "JAVA_21",
   "minVersion": "0.8",
   "mixins": ["JoueursMixin", "CourrierMixin", "RegistresMixin"],
-  "client": ["LiaisonMixin", "AnnoncesMixin", "ReglagesMixin", "DonneesMixin", "JeuMixin", "PartieMixin", "CommunMixin", "RecettesMixin", "EtiquettesMixin"],
+  "client": ["LiaisonMixin", "AnnoncesMixin", "ReglagesMixin", "DonneesMixin", "JeuMixin", "PartieMixin", "CommunMixin", "RecettesMixin", "EtiquettesMixin", "DessinMixin", "EntreeMixin", "TamponsMixin"],
   "injectors": {"defaultRequire": 1}
 }

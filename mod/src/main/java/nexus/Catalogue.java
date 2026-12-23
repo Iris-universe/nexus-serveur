@@ -43,6 +43,8 @@ public final class Catalogue {
     static volatile Map<String, Bion> venues = Map.of();
     /** Son monde solo tourne derrière lui, dans le même programme : ce que son jeu voit là où il est reste à part. */
     private static volatile Map<String, Bion> ailleurs = Map.of(); private static volatile Map<String, Integer> ventesAilleurs = Map.of();
+    /** Les pièces du monde qu'on prépare de l'autre côté d'une porte : ses terrains se dessinent avant qu'on y soit. */
+    private static volatile Map<String, Bion> arrivee = Map.of();
     private static boolean loin() { return Seuil.derriere != null && !net.neoforged.fml.util.thread.EffectiveSide.get().isServer(); }
     /** Il quitte son monde : il en garde la liste jusqu'à recevoir l'autre. */
     public static void sortir() { Ensembles.sortir(); ailleurs = venues; ventesAilleurs = ventes; }
@@ -57,14 +59,14 @@ public final class Catalogue {
     public static List<String> articles() { List<String> l = new ArrayList<>(PIECES.keySet()); for (String k : ventes().keySet()) if (venues().containsKey(k)) l.add(k); return l; }
     public static String nom(String id) { if (Ensembles.est(id)) return Ensembles.nom(id); Piece p = PIECES.get(id); Bion b = p == null ? bion(id) : null; return p != null ? p.nom() : b != null ? b.nom() : id; }
     /** Reçu du serveur. En solo, le jeu et le serveur partagent déjà la même liste. */
-    static void recevoir(List<Reseau.PieceVue> l) { Map<String, Bion> m = new LinkedHashMap<>(); Map<String, Integer> v = new TreeMap<>(); for (var p : l) { m.put(p.id(), de(p)); if (p.prix() > 0) v.put(p.id(), p.prix()); } if (loin()) { ailleurs = Collections.unmodifiableMap(m); ventesAilleurs = Collections.unmodifiableMap(v); return; } venues = Collections.unmodifiableMap(m); prix(v); }
+    static void recevoir(List<Reseau.PieceVue> l) { if (Seuil.prepare) { Map<String, Bion> a = new HashMap<>(); for (var p : l) a.put(p.id(), de(p)); arrivee = Map.copyOf(a); return; } arrivee = Map.of(); Map<String, Bion> m = new LinkedHashMap<>(); Map<String, Integer> v = new TreeMap<>(); for (var p : l) { m.put(p.id(), de(p)); if (p.prix() > 0) v.put(p.id(), p.prix()); } if (loin()) { ailleurs = Collections.unmodifiableMap(m); ventesAilleurs = Collections.unmodifiableMap(v); return; } venues = Collections.unmodifiableMap(m); prix(v); }
     /** Une pièce de plus, sans rien changer aux autres : un bion qui vient d'être inventé. */
     private static Bion de(Reseau.PieceVue p) { return new Bion(p.id(), p.nom(), p.etat(), Collections.max(p.taille()), p.ep(), p.effet(), Map.of(), p.taille(), p.bouton(), p.montage(), 0, p.outil(), p.secteur(), p.connecteurs(), p.ossature(), p.foyer(), p.tapis()); }
-    static void ajouter(Reseau.PieceVue p) { Map<String, Bion> m = new LinkedHashMap<>(venues()); m.put(p.id(), de(p)); if (loin()) ailleurs = Collections.unmodifiableMap(m); else venues = Collections.unmodifiableMap(m); }
+    static void ajouter(Reseau.PieceVue p) { if (Seuil.prepare) { Map<String, Bion> a = new HashMap<>(arrivee); a.put(p.id(), de(p)); arrivee = Map.copyOf(a); return; } Map<String, Bion> m = new LinkedHashMap<>(venues()); m.put(p.id(), de(p)); if (loin()) ailleurs = Collections.unmodifiableMap(m); else venues = Collections.unmodifiableMap(m); }
     /** Le bloc de cadre d'un portail (AnneauBlock), vu comme une pièce : un mètre plein, un connecteur au milieu de chaque face, et un câble s'y branche. Ni vendu, ni posé à la main. */
     static final String CADRE = "cadre_portail";
     private static final Bion LE_CADRE = new Bion(CADRE, "Cadre de portail", "idee", 1024, 0, "", Map.of(), List.of(1024, 1024, 1024), false, Montage.du(CADRE), 0, false, true, Connecteur.lire(JsonParser.parseString("{\"connecteurs\":[\"nord\",\"sud\",\"est\",\"ouest\",\"haut\",\"bas\"]}").getAsJsonObject(), List.of(1024, 1024, 1024)), false, false, false);
-    public static Bion bion(String id) { Bion b = BIONS.get(id); return b != null ? b : id.equals(CADRE) ? LE_CADRE : venues().get(id); }
+    public static Bion bion(String id) { Bion b = BIONS.get(id); return b != null ? b : id.equals(CADRE) ? LE_CADRE : (b = venues().get(id)) != null ? b : arrivee.get(id); }
     static {
         try (var r = new InputStreamReader(Objects.requireNonNull(Catalogue.class.getResourceAsStream("/catalogue.json")), StandardCharsets.UTF_8)) {
             JsonObject o = JsonParser.parseReader(r).getAsJsonObject();

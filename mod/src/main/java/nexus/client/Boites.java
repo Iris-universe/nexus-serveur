@@ -32,9 +32,11 @@ final class Boites {
 
     /** Le serveur a dit quelles pièces existent : on ne demande que les apparences qu'on n'a pas. */
     static void pieces(Reseau.Pieces p) {
-        Map<String, String> avant = Map.copyOf(EMPREINTES); EMPREINTES.clear(); for (var x : p.liste()) EMPREINTES.put(x.id(), x.empreinte());
-        if (!avant.equals(EMPREINTES)) vider(); for (String e : new LinkedHashSet<>(EMPREINTES.values())) if (!RECUES.containsKey(e) && DEMANDEES.add(e)) PacketDistributor.sendToServer(new Reseau.Demander(e));
-        if (DEMANDEES.isEmpty() && !Bascule.enCours()) redessiner();
+        Map<String, String> avant = Map.copyOf(EMPREINTES); boolean davance = Bascule.prepare(), change = false;
+        // d'avance, on ajoute à côté de celles du monde où l'on est encore ; à l'échange elles sont déjà toutes là, et rien n'est à refaire
+        if (davance) { DEMANDEES.clear(); for (var x : p.liste()) EMPREINTES.putIfAbsent(x.id(), x.empreinte()); } else { EMPREINTES.clear(); for (var x : p.liste()) { EMPREINTES.put(x.id(), x.empreinte()); change |= !x.empreinte().equals(avant.get(x.id())); } if (change) vider(); }
+        for (String e : new LinkedHashSet<>(EMPREINTES.values())) if (!RECUES.containsKey(e) && DEMANDEES.add(e)) PacketDistributor.sendToServer(new Reseau.Demander(e));
+        if (DEMANDEES.isEmpty() && !davance && (change || !Bascule.enCours())) redessiner();
     }
     /** Une seule de plus : rien n'est redessiné, elle n'est encore posée nulle part. */
     static void piece(Reseau.PieceNeuve p) { EMPREINTES.put(p.piece().id(), p.piece().empreinte()); if (!RECUES.containsKey(p.piece().empreinte())) cuire(p.piece().empreinte(), p.boites()); }
@@ -58,7 +60,8 @@ final class Boites {
         for (int i = 0; i < b.length; i++) { JsonArray x = l.get(i).getAsJsonArray(); b[i] = new float[8]; for (int k = 0; k < 6; k++) b[i][k] = x.get(k).getAsFloat(); b[i][6] = Integer.parseInt(x.get(6).getAsString().substring(1), 16); b[i][7] = x.get(7).getAsFloat(); }
         return b;
     }
-    static void quitter() { DEMANDEES.clear(); if (!Bascule.enCours()) EMPREINTES.clear(); }
+    static void quitter() { if (Bascule.enCours()) return; DEMANDEES.clear(); EMPREINTES.clear(); }
+    static boolean completes() { return DEMANDEES.isEmpty(); }
     private static void vider() { EnsembleVue.vider(); CadreModele.vider(); EnMain.VUS.clear(); }
     private static void redessiner() { var r = Minecraft.getInstance().levelRenderer; if (Minecraft.getInstance().level != null) r.allChanged(); }
 

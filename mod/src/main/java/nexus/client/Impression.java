@@ -20,7 +20,7 @@ import org.joml.*;
 public final class Impression {
     private static final Set<CadreBE> SUIVIES = Collections.newSetFromMap(new WeakHashMap<>());
     public static void suivre(CadreBE b) { SUIVIES.add(b); }
-    static void quitter() { SUIVIES.clear(); }
+    static void quitter() { SUIVIES.removeIf(Bascule::reste); }
 
     // --- peindre des boîtes ------------------------------------------------------------------------------------------------------------
     private static final float[] OMBRE = {.5f, 1, .8f, .8f, .62f, .62f};
@@ -81,7 +81,7 @@ public final class Impression {
     static void dessin(RenderLevelStageEvent e) {
         if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES || SUIVIES.isEmpty()) return; Minecraft mc = Minecraft.getInstance(); if (mc.level == null) return; Vec3 cam = e.getCamera().getPosition(); PoseStack ps = e.getPoseStack(); var buf = mc.renderBuffers().bufferSource(); boolean un = false;
         for (var it = SUIVIES.iterator(); it.hasNext(); ) {
-            CadreBE b = it.next(); if (b.isRemoved() || b.getLevel() != mc.level || !occupee(b)) { it.remove(); continue; } if (Vec3.atCenterOf(b.getBlockPos()).distanceToSqr(cam) > 64 * 64) continue;
+            CadreBE b = it.next(); if (b.getLevel() != mc.level) continue; if (b.isRemoved() || !occupee(b)) { it.remove(); continue; } if (Vec3.atCenterOf(b.getBlockPos()).distanceToSqr(cam) > 64 * 64) continue;
             for (Posee t : b.poses()) {
                 CompoundTag i = travail(t); if (i == null) continue; boolean fraise = i.getBoolean("fraise"); long now = mc.level.getGameTime(); float partiel = e.getPartialTick().getGameTimeDeltaPartialTick(false); Vue w = fraise ? null : vue(i, now, partiel); VertexConsumer v = buf.getBuffer(RenderType.cutout()); un = true; Vec3 c = t.pose.boite().getCenter().add(Vec3.atLowerCornerOf(b.getBlockPos())), repos = c.subtract(0, t.pose.bion().enMm()[1] / 2048.0, 0), bout = fraise ? tailler(v, ps, i, now, partiel, cam, LevelRenderer.getLightColor(mc.level, b.getBlockPos())) : w == null ? null : w.buse, d = bout == null ? Vec3.ZERO : bout.subtract(repos); int l = LevelRenderer.getLightColor(mc.level, b.getBlockPos());
                 if (w != null) objet(v, ps, w, cam, l);

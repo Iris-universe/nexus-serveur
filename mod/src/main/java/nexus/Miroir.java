@@ -29,8 +29,10 @@ final class Miroir {
 
     final int place; private final Adresse vers; private ServerLevel monde; private Vec3 arrivee; private int[] blocs; private BlockState[] palette; private int ici = -1; private long demande = -SOUVENT; private boolean entier, ferme;
     private Miroir(int p, Adresse a) { place = p; vers = a; PRIS[p] = this; }
-    static Miroir ouvrir(Adresse a) { for (int i = 0; i < PLACES; i++) if (PRIS[i] == null) return new Miroir(i, a); return null; }
-    void fermer() { ferme = true; if (PRIS[place] == this) PRIS[place] = null; }
+    static Miroir ouvrir(Adresse a) { for (int i = 0; i < PLACES; i++) if (PRIS[i] == null || PRIS[i].ferme && !PRIS[i].habite()) return new Miroir(i, a); return null; }
+    /** Porte fermée : le décor reste tel quel tant que quelqu'un y marche encore, entre deux mondes. */
+    void fermer() { ferme = true; if (PRIS[place] == this && !habite()) PRIS[place] = null; }
+    private boolean habite() { if (monde != null) for (var j : monde.players()) if (Math.abs(j.getX() - place * 512) < 256) return true; return false; }
     static void vider() { Arrays.fill(PRIS, null); }
     static boolean cache(String dim) { return dim.startsWith("nexus:miroir"); }
     /** Le monde caché et l'endroit à montrer, quand la première copie est finie. */

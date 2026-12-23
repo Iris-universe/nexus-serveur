@@ -11,5 +11,5 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(value = ClientRegistryManager.class, remap = false)
 abstract class DonneesMixin {
     @Inject(method = "handleDataMapSync", at = @At("HEAD"), cancellable = true)
-    private static void nexus$garder(RegistryDataMapSyncPayload<?> p, IPayloadContext x, CallbackInfo c) { if (nexus.Seuil.derriere != null) c.cancel(); }
+    private static void nexus$garder(RegistryDataMapSyncPayload<?> p, IPayloadContext x, CallbackInfo c) { if (nexus.Seuil.partage()) c.cancel(); }
 }

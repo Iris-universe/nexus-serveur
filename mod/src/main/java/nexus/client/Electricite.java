@@ -54,7 +54,7 @@ public final class Electricite {
     }
     /** Les blocs de pièces d'où partent des câbles vers un autre bion secteur : chacun dessine sa moitié. */
     private static final java.util.Set<CadreBE> SUIVIS = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
-    public static void suivre(CadreBE b) { SUIVIS.add(b); } static void quitter() { SUIVIS.clear(); }
+    public static void suivre(CadreBE b) { SUIVIS.add(b); } static void quitter() { SUIVIS.removeIf(Bascule::reste); }
     private static void entreBions(RenderLevelStageEvent e, Minecraft mc) {
         if (SUIVIS.isEmpty()) return; SUIVIS.removeIf(b -> b.isRemoved() || b.cables.isEmpty()); Vec3 cam = e.getCamera().getPosition(); var buf = mc.renderBuffers().bufferSource(); VertexConsumer v = null;
         for (CadreBE b : SUIVIS) { if (b.getLevel() != mc.level || b.getBlockPos().distToCenterSqr(cam) > 128 * 128) continue; for (var c : b.cables) { Vec3 a = b.borne(c.de()); if (a == null) continue; Vec3 z = Courant.attache(mc.level, c.vers().pos(), c.vers().n()); if (z == null) z = c.vers().genre().attache(c.vers().pos()); if (v == null) v = buf.getBuffer(matiere()); cable(e.getPoseStack(), v, mc.level, cam, a, z, .5, 0x23262F); } }

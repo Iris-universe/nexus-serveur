@@ -9,5 +9,5 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(value = ConfigSync.class, remap = false)
 abstract class ReglagesMixin {
     @Inject(method = "receiveSyncedConfig", at = @At("HEAD"), cancellable = true)
-    private static void nexus$garder(byte[] b, String nom, CallbackInfo c) { if (nexus.Seuil.derriere != null) c.cancel(); }
+    private static void nexus$garder(byte[] b, String nom, CallbackInfo c) { if (nexus.Seuil.partage()) c.cancel(); }
 }

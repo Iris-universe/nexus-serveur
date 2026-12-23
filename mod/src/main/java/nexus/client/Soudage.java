@@ -21,7 +21,7 @@ public final class Soudage {
     private static final Set<CadreBE> SUIVIES = Collections.newSetFromMap(new WeakHashMap<>());
     static final int CUIVRE = 0xD68E4E, ETAIN = 0xDFE6F2, BRAISE = 0xFF8A2A;
     public static void suivre(CadreBE b) { SUIVIES.add(b); }
-    static void quitter() { SUIVIES.clear(); }
+    static void quitter() { SUIVIES.removeIf(Bascule::reste); }
 
     // --- dans le monde ---------------------------------------------------------------------------------------------------------------------
     private static void mm(VertexConsumer v, PoseStack.Pose m, float[] b, int c, int l) { Impression.boite(v, m, b[0] / 1024, b[1] / 1024, b[2] / 1024, b[3] / 1024, b[4] / 1024, b[5] / 1024, c, l); }
@@ -37,7 +37,7 @@ public final class Soudage {
     static void dessin(RenderLevelStageEvent e) {
         if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES || SUIVIES.isEmpty()) return; Minecraft mc = Minecraft.getInstance(); if (mc.level == null) return; Vec3 cam = e.getCamera().getPosition(); PoseStack ps = e.getPoseStack(); var buf = mc.renderBuffers().bufferSource(); boolean un = false; float partiel = e.getPartialTick().getGameTimeDeltaPartialTick(false);
         for (var it = SUIVIES.iterator(); it.hasNext(); ) {
-            CadreBE b = it.next(); if (b.isRemoved() || b.getLevel() != mc.level || !Brasage.occupe(b.poses())) { it.remove(); continue; } double loin = Vec3.atCenterOf(b.getBlockPos()).distanceToSqr(cam); if (loin > 64 * 64) continue;
+            CadreBE b = it.next(); if (b.getLevel() != mc.level) continue; if (b.isRemoved() || !Brasage.occupe(b.poses())) { it.remove(); continue; } double loin = Vec3.atCenterOf(b.getBlockPos()).distanceToSqr(cam); if (loin > 64 * 64) continue;
             for (Posee f : b.poses()) {
                 CompoundTag o = Brasage.ouvrage(f); if (o == null) continue; un = true; VertexConsumer v = buf.getBuffer(RenderType.cutout()); int l = LevelRenderer.getLightColor(mc.level, b.getBlockPos()); Vec3 c = f.pose.boite().getCenter().add(Vec3.atLowerCornerOf(b.getBlockPos())); float age = mc.level.getGameTime() - o.getLong("t") + partiel; int n = o.getInt("n");
                 Electronique x = loin < 24 * 24 && la(mc, o) ? Brasage.sur(o) : null; boolean touche = x != null && age >= 0 && age < 30 && n >= 0 && n < x.points.size();

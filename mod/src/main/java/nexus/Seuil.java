@@ -13,6 +13,10 @@ import net.minecraft.server.players.PlayerList;
 public final class Seuil {
     /** Son monde solo, quand il est ailleurs : il tourne toujours, et se ferme quand il quitte le jeu. */
     public static volatile MinecraftServer derriere;
+    /** Son jeu construit l'autre monde à côté de celui qu'il joue : ce qu'il lit en ce moment n'est pas encore là où il est. `chezLui` : celui qu'il joue est son monde solo. */
+    public static volatile boolean prepare, chezLui;
+    /** Un monde solo tourne dans ce programme pendant qu'on lit les messages d'un autre : les listes communes sont à lui. */
+    public static boolean partage() { return derriere != null || prepare && chezLui; }
     public static Optional<CompoundTag> situer(PlayerList l, ServerPlayer j, Optional<CompoundTag> o) { return Passager.situer(l, j, o); }
     public static void avantSauver(ServerPlayer j) { Passager.avantSauver(j); }
     public static void adieu(ServerPlayer j) { Passager.adieu(j); }
