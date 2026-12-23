@@ -63,7 +63,7 @@ final class Passager {
         try {
             UUID u = j.getUUID(); String de = note(j).getString("nexus_de"), n = venus(note(j)).getString(de); Voisins.Voisin v = Voisins.voisin(de);
             if (n.isEmpty() || v == null || v.dims == null || serveur.isSingleplayerOwner(j.getGameProfile()) || ATTENDUS.containsKey(u) || Files.exists(ailleurs(u))) return null;
-            CompoundTag tout = new CompoundTag(); j.saveWithoutId(tout); if (!j.isAlive()) tout.remove("Health"); String x = retour(n, u); byte[] b = Voisins.octets(passeport(u, j.getScoreboardName(), sac(tout), x)); if (b.length * 4L / 3 > Voisins.CORPS_MAX) return null;
+            CompoundTag tout = new CompoundTag(); j.saveWithoutId(tout); if (!j.isAlive()) tout.remove("Health"); String x = retour(n, u); CompoundTag p = passeport(u, j.getScoreboardName(), sac(tout), x); Origine.sceller(p, v); byte[] b = Voisins.octets(p); if (b.length * 4L / 3 > Voisins.CORPS_MAX) return null;
             Voyage.ecrire(ailleurs(u), ("sac|" + x + "|" + de).getBytes(StandardCharsets.UTF_8)); Voyage.ecrire(dossier.resolve("rendus/" + x + ".nbt"), b); vider(j); note(j).putString("nexus_parti", x);
             // pas de réponse : son univers le redemandera (/sac), le même numéro ne compte qu'une fois
             return Thread.ofVirtual().start(() -> { for (int i = 0; i < 3; i++) try { var r = Voisins.demander(v, "/rends", b); JOURNAL.info("Sac de {} rentré dans {} : {}", j.getScoreboardName(), de, r.texte()); return; } catch (Exception e) { JOURNAL.info("Sac de {} pas encore rentré : {}", j.getScoreboardName(), e.toString()); try { Thread.sleep(1500); } catch (InterruptedException y) { return; } } });
@@ -71,7 +71,7 @@ final class Passager {
     }
     /** Le sac d'un joueur parti d'ici revient sans lui. */
     static Voisins.Reponse revient(Voisins.Voisin v, byte[] b) throws Exception {
-        CompoundTag t = Voisins.lire(b); UUID u = t.getUUID("joueur"); if (!joueur(t)) return new Voisins.Reponse(409, "pas un sac"); String n = UUID.fromString(t.getString("numero")).toString(); for (String k : List.of("rendu", "perime")) t.remove(k); t.putBoolean("rappel", true);
+        CompoundTag t = Voisins.lire(b); UUID u = t.getUUID("joueur"); if (!joueur(t)) return new Voisins.Reponse(409, "pas un sac"); String n = UUID.fromString(t.getString("numero")).toString(); for (String k : List.of("rendu", "perime")) t.remove(k); t.putBoolean("rappel", true); Origine.verifier(t, v);
         return serveur.submit(() -> { try {
             boolean la = Files.exists(dossier.resolve("arrives/" + n + ".nbt")) || Files.exists(dossier.resolve("arrives/" + n + ".ok")); String[] o = ou(u);
             if (!la && (o == null || !o[0].equals("porte") || !o[2].equals(v.id) || !retour(o[1], u).equals(n) || Files.exists(dossier.resolve("partis/" + o[1] + ".nbt")))) return new Voisins.Reponse(409, "on ne l'attend pas"); return Voyage.arriver(t, v.id);
@@ -102,7 +102,7 @@ final class Passager {
     static String restaurer(ServerPlayer j, int numero) {
         try {
             UUID u = j.getUUID(); var l = gardees(u); if (numero < 1 || numero > l.size()) return "Pas de copie n° " + numero; if (ou(u) == null || ATTENDUS.containsKey(u)) return "Son sac est déjà ici";
-            CompoundTag t = Voisins.lire(Files.readAllBytes(l.get(numero - 1))); if (Files.exists(dossier.resolve("partis/" + ou(u)[1] + ".nbt"))) return "Son sac est en route : attends qu'il arrive"; String non = Voyage.adopter(t); if (non != null) return non;
+            CompoundTag t = Voisins.lire(Files.readAllBytes(l.get(numero - 1))); if (Files.exists(dossier.resolve("partis/" + ou(u)[1] + ".nbt"))) return "Son sac est en route : attends qu'il arrive"; Origine.defaire(t, "/copie"); String non = Voyage.adopter(t); if (non != null) return non;
             Files.deleteIfExists(ailleurs(u)); RAPPELS.remove(u); remplir(j, t.getCompound("donnees"), false); serveur.getPlayerList().saveAll(); JOURNAL.info("Copie du sac rendue à {}", j.getScoreboardName()); return null;
         } catch (IOException | RuntimeException e) { JOURNAL.error("Copie du sac", e); return "Copie illisible"; }
     }
@@ -113,7 +113,7 @@ final class Passager {
         if (!j.isAlive() || ATTENDUS.containsKey(j.getUUID()) || Files.exists(ailleurs(j.getUUID()))) { dire(j, "Ton sac n'est pas encore là"); return; }
         j.stopRiding(); j.ejectPassengers(); if (j.containerMenu != j.inventoryMenu) j.closeContainer(); CompoundTag tout = new CompoundTag(); j.saveWithoutId(tout);
         try {
-            CompoundTag t = passeport(j.getUUID(), j.getScoreboardName(), sac(tout), UUID.randomUUID().toString()); String n = t.getString("numero");
+            CompoundTag t = passeport(j.getUUID(), j.getScoreboardName(), sac(tout), UUID.randomUUID().toString()); String n = t.getString("numero"); Origine.sceller(t, v);
             t.putString("sorte", porte.sorte()); t.putString("de", Acces.nom(j.level())); t.put("vers", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, porte.vers()).getOrThrow()); t.put("retour", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, Adresse.ici(j.serverLevel(), Porte.devant(porte.position()))).getOrThrow());
             byte[] b = Voisins.octets(t); if (b.length > Voisins.CORPS_MAX) { dire(j, "Ton sac est trop chargé pour voyager"); return; }
             Path p = dossier.resolve("partis/" + n + ".nbt"); copier(j.getUUID(), b); Voyage.ecrire(p, b); parti(t, porte.vers().univers());
@@ -204,7 +204,7 @@ final class Passager {
                 if (v != null && !Files.exists(dossier.resolve("partis/" + o[1] + ".nbt"))) {
                     // toujours le même numéro pour la même absence : une réponse perdue se redemande sans risque
                     String n = retour(o[1], u); CompoundTag q = new CompoundTag(); q.putUUID("joueur", u); q.putString("nom", nom); q.putString("numero", n); var r = Voisins.demander(v, "/sac", Voisins.octets(q));
-                    if (r.code() == 200) { CompoundTag t = Voisins.lire(Base64.getDecoder().decode(r.texte())); t.putBoolean("rappel", true); if (serveur.submit(() -> { try { return Voyage.arriver(t, v.id); } catch (IOException e) { throw new java.util.concurrent.CompletionException(e); } }).get().code() == 200) { RAPPELS.remove(u); return; } }
+                    if (r.code() == 200) { CompoundTag t = Voisins.lire(Base64.getDecoder().decode(r.texte())); t.putBoolean("rappel", true); Origine.verifier(t, v); if (serveur.submit(() -> { try { return Voyage.arriver(t, v.id); } catch (IOException e) { throw new java.util.concurrent.CompletionException(e); } }).get().code() == 200) { RAPPELS.remove(u); return; } }
                     else if (r.code() == 410 && Voisins.voisin(r.texte()) != null) Voyage.ecrire(ailleurs(u), ("porte|" + o[1] + "|" + r.texte()).getBytes(StandardCharsets.UTF_8));
                 }
             } catch (Exception e) { JOURNAL.info("Sac de {} pas encore rendu : {}", nom, e.toString()); }
@@ -226,7 +226,7 @@ final class Passager {
             if (a != null) sac = Voisins.lire(Files.readAllBytes(dossier.resolve("arrives/" + a + ".nbt"))).getCompound("donnees");
             else if (o != null && !o[1].equals(n)) return new Voisins.Reponse(410, o[2]);
             else { Path f = serveur.getWorldPath(LevelResource.PLAYER_DATA_DIR).resolve(u + ".dat"); sac = Files.exists(f) ? sac(NbtIo.readCompressed(f, NbtAccounter.unlimitedHeap())) : new CompoundTag(); }
-            byte[] x = Voisins.octets(passeport(u, q.getString("nom"), sac, n)); if (x.length * 4L / 3 > Voisins.CORPS_MAX) return new Voisins.Reponse(413, "sac trop chargé");
+            CompoundTag y = passeport(u, q.getString("nom"), sac, n); Origine.sceller(y, v); byte[] x = Voisins.octets(y); if (x.length * 4L / 3 > Voisins.CORPS_MAX) return new Voisins.Reponse(413, "sac trop chargé");
             // d'abord « il n'est plus ici », puis le sac : entre les deux, il est encore ici (entrer le voit)
             Voyage.ecrire(ailleurs(u), ("sac|" + n + "|" + de).getBytes(StandardCharsets.UTF_8)); Voyage.ecrire(r, x);
             if (a != null) { ATTENDUS.remove(u); Files.writeString(dossier.resolve("arrives/" + a + ".ok"), ""); Files.deleteIfExists(dossier.resolve("arrives/" + a + ".nbt")); }

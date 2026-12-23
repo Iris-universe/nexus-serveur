@@ -28,6 +28,11 @@ public final class Multivers {
     private static void ecrire(Path p, JsonObject o) { try { p = p.toAbsolutePath(); Files.createDirectories(p.getParent()); Voyage.ecrire(p, new GsonBuilder().setPrettyPrinting().create().toJson(o).getBytes(StandardCharsets.UTF_8)); } catch (IOException e) { throw new UncheckedIOException(e); } }
     /** Le nom d'un monde ouvert qui n'a pas de dossier d'univers. */
     static String[] identite(MinecraftServer s) { JsonObject o = s == null ? new JsonObject() : lire(fichier(s)); return o.has("id") ? new String[]{o.get("id").getAsString(), o.get("nom").getAsString()} : null; }
+    /** Le fichier de la clé privée de cet univers, créée la première fois. Le monde n'en garde que le nom. */
+    static synchronized Path cle(MinecraftServer s) throws IOException {
+        JsonObject o = lire(fichier(s)); Path d = Path.of("nexus", "cles"); if (o.has("cle")) return d.resolve(o.get("cle").getAsString());
+        String f = UUID.randomUUID() + ".cle"; o.addProperty("publique", Origine.neuve(d.resolve(f))); o.addProperty("cle", f); ecrire(fichier(s), o); return d.resolve(f);
+    }
     public static boolean ouvert() { return lien != null; }
     public static String mot() { return mot; }
     public static String accueil() { return accueil; }
@@ -106,10 +111,10 @@ public final class Multivers {
     public static String ouvrir(MinecraftServer s, String nom, String accueil, boolean relais) {
         nom = nom.strip(); if (nom.isEmpty() || nom.length() > 32) return "Donne un nom à ton univers"; if (!List.of("tous", "connus", "personne").contains(accueil)) return "Accueil inconnu"; if (!Lien.possible()) return "Pas encore de liaison pour ce système"; if (!s.usesAuthentication() && System.getProperty("nexus.essai.voyage") == null) return "Il faut vérifier les comptes Minecraft (online-mode=true)";
         try {
-            JsonObject o = lire(fichier(s)); if (!o.has("cle")) {
-                String f = UUID.randomUUID() + ".cle"; Lien l = new Lien(Path.of("nexus", "cles", f), relais); String moi; try { moi = l.moi(); } finally { l.fermer(); }
+            cle(s); JsonObject o = lire(fichier(s)); if (!o.has("id")) {
+                String moi = o.get("publique").getAsString();
                 String court = java.text.Normalizer.normalize(nom.toLowerCase(Locale.ROOT), java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "").replaceAll("[^a-z0-9]+", "_").replaceAll("^_+|_+$", ""); if (court.length() > 20) court = court.substring(0, 20); if (court.isEmpty()) court = "univers";
-                o.addProperty("id", Univers.id().isEmpty() ? court + "_" + moi.substring(0, 8) : Univers.id()); o.addProperty("cle", f); o.addProperty("publique", moi);
+                o.addProperty("id", Univers.id().isEmpty() ? court + "_" + moi.substring(0, 8) : Univers.id());
             }
             o.addProperty("nom", Univers.nom().isEmpty() || !dossier() ? nom : Univers.nom()); o.addProperty("accueil", accueil); o.addProperty("relais", relais); o.addProperty("ouvert", true);
             s.submit(() -> { ecrire(fichier(s), o); Passager.fermer(s); Voisins.arreter(); Univers.charger(); Univers.envoyer(); Voisins.demarrer(s); }).get(20, TimeUnit.SECONDS); return null;

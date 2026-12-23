@@ -36,6 +36,8 @@ public final class Registre {
 
     /** Ce qu'un objet était dans son univers, quand aucun mod d'ici ne le connaît : intact, jamais lu. */
     public static final Supplier<DataComponentType<net.minecraft.world.item.component.CustomData>> ORIGINE = COMPOSANTS.registerComponentType("origine", b -> b.persistent(net.minecraft.world.item.component.CustomData.CODEC).networkSynchronized(net.minecraft.world.item.component.CustomData.STREAM_CODEC));
+    /** D'où il vient, signé (voir Origine). */
+    public static final Supplier<DataComponentType<net.minecraft.world.item.component.CustomData>> CACHET = COMPOSANTS.registerComponentType("cachet", b -> b.persistent(net.minecraft.world.item.component.CustomData.CODEC).networkSynchronized(net.minecraft.world.item.component.CustomData.STREAM_CODEC));
     private static BlockBehaviour.Properties metal() { return BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLACK).strength(0.6f, 6).sound(SoundType.COPPER); }
     public static final DeferredBlock<CadreBlock> CADRE = BLOCS.register("cadre", () -> new CadreBlock(metal().noOcclusion().pushReaction(PushReaction.BLOCK).isRedstoneConductor((s, l, p) -> false)));
     public static final DeferredBlock<ColisBlock> COLIS = BLOCS.register("colis", () -> new ColisBlock(metal().strength(-1, 3600000).noLootTable().noOcclusion().pushReaction(PushReaction.BLOCK)));

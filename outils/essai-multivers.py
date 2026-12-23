@@ -40,5 +40,5 @@ if __name__ == "__main__":
         for q in v.S: v.P[q].wait(60)
         time.sleep(6); ok("aucune liaison ne reste après l'arrêt", n() == "0", n())
     for q in v.S:
-        e = [l for l in (v.D / q / "sortie.log").read_text().splitlines() if ("/ERROR]" in l or "Exception" in l) and "No key layers" not in l]; ok(f"journal de {q} sans erreur", not e, "\n".join(e[:6]))
+        e = [l for l in (v.D / q / "sortie.log").read_text().splitlines() if ("/ERROR]" in l or "Exception" in l) and "No key layers" not in l and "on redemande" not in l]; ok(f"journal de {q} sans erreur", not e, "\n".join(e[:6]))
     print(f"{len(v.FAUTES)} échec, {time.time() - t0:.0f} s"); sys.exit(bool(v.FAUTES))

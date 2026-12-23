@@ -7,7 +7,9 @@ s = importlib.util.spec_from_file_location("ev", Path(__file__).with_name("essai
 def la(q):
     try: return "Essai" in rcon(q, "list")
     except OSError: return False
-def sac(q): return [re.sub(r"^.*?data: ", "", rcon(q, f"data get entity Essai {k}")).strip() for k in ("Inventory", "EnderItems", "XpLevel")]
+def sans(r): # le cachet d'origine change exprès d'un univers à l'autre
+    r = re.sub(r', "nexus:cachet": \{[^}]*\}|"nexus:cachet": \{[^}]*\}(, )?', "", r); return re.sub(r"components: \{\}, |, components: \{\}", "", r)
+def sac(q): return [sans(re.sub(r"^.*?data: ", "", rcon(q, f"data get entity Essai {k}")).strip()) for k in ("Inventory", "EnderItems", "XpLevel")]
 def client(q):
     subprocess.run(["pkill", "-f", "gameDir .*nexus-client/seul"]); time.sleep(1); subprocess.Popen([Path(__file__).with_name("vrai-client.sh")], env={**os.environ, "SEUL": "1", "PORT": str(S[q][1])}, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     if not attendre(lambda: la(q), 90): print(Path("/tmp/nexus-vue/client.log").read_text()[-1500:]); sys.exit("✗ le jeu n'entre pas")
@@ -26,7 +28,7 @@ client("a"); print(f"dans le jeu en {time.time() - t0:.0f} s"); rcon("a", "gamem
 rcon("a", *["item replace entity Essai " + x for x in ('hotbar.3 with diamond_sword[damage=7,custom_name=\'"Lame"\'] 1', 'inventory.5 with nexus:piece[nexus:piece="atelier:balise"] 3', "armor.head with golden_helmet", "weapon.offhand with shield", "enderchest.4 with emerald 9", "hotbar.0 with nexus:cubion[nexus:donnees={dedans:[{id:\"bion_micro\",c:[B;0b,0b,0b,8b]}]}]")], "xp set Essai 12 levels")
 s0 = sac("a"); ok("le sac d'essai est complet", s0[0].count("Slot") == 5 and "emerald" in s0[1] and "12" in s0[2], s0)
 # --- par une porte
-passer("a", "tablette", "neant", "neant:neant"); ok("il arrive chez l'autre par la porte", attendre(lambda: la("b"), 40)); time.sleep(1.5); s1 = sac("b"); ok("avec tout son sac, à l'identique", s1 == s0, f"\n{s0}\n{s1}"); ok("dans la bonne dimension", "neant:neant" in rcon("b", "data get entity Essai Dimension")); ok("et n'est plus au départ", not la("a"))
+passer("a", "tablette", "neant", "neant:neant"); ok("il arrive chez l'autre par la porte", attendre(lambda: la("b"), 40)); time.sleep(1.5); s1 = sac("b"); ok("avec tout son sac, à l'identique", s1 == s0, f"\n{s0}\n{s1}"); i = rcon("b", "data get entity Essai Inventory"); ok("chaque objet dit d'où il vient", 'u: "atelier"' in i, i); ok("dans la bonne dimension", "neant:neant" in rcon("b", "data get entity Essai Dimension")); ok("et n'est plus au départ", not la("a"))
 # --- il revient sans porte : le sac le suit
 ok("il revient par le menu", aller("a")); ok("son sac le rejoint", attendre(lambda: sac("a") == s0, 20), sac("a")); ok("il repart par le menu", aller("b")); ok("le sac le rejoint encore", attendre(lambda: sac("b") == s0, 20), sac("b"))
 # --- réponses perdues

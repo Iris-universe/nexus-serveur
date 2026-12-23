@@ -94,7 +94,8 @@ public final class Voyage {
         CompoundTag defs = new CompoundTag(); Tag corps = emballer(brut, defs);
         t.putInt("v", 1); t.putString("numero", UUID.randomUUID().toString()); t.putString("genre", e instanceof ItemEntity ? "objet" : "mob"); t.putString("id", Univers.base(id)); t.putString("nom", nom); t.put("defs", defs);
         t.put("donnees", corps); t.putString("sorte", porte.sorte()); t.putString("de", Acces.nom(l)); t.put("vers", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, porte.vers()).getOrThrow());
-        t.put("retour", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, Adresse.ici(l, Porte.devant(porte.position()))).getOrThrow()); return t;
+        t.put("retour", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, Adresse.ici(l, Porte.devant(porte.position()))).getOrThrow());
+        try { Origine.sceller(t, Voisins.voisin(porte.vers().univers())); } catch (IOException x) { JOURNAL.error("Voyage impossible, rien n'est parti", x); return null; } return t;
     }
     /** Le contenu avec le vrai nom des pièces ; leurs définitions partent avec, dans `defs`. */
     static Tag emballer(CompoundTag brut, CompoundTag defs) {
@@ -129,8 +130,8 @@ public final class Voyage {
     }
     /** Refusé : il réapparaît d'où il vient, par le même journal que les arrivées. */
     private static void rendre(Path p, CompoundTag t, String pourquoi) {
-        JOURNAL.info("{} revient : {}", t.getString("nom"), pourquoi); t.put("vers", t.get("retour")); t.putBoolean("rendu", true);
-        serveur.execute(() -> { try { arriver(t, Univers.id()); Files.deleteIfExists(p); } catch (Exception e) { JOURNAL.error("Voyageur gardé dans {}", p, e); } });
+        JOURNAL.info("{} revient : {}", t.getString("nom"), pourquoi); t.putBoolean("rendu", true);
+        serveur.execute(() -> { try { Origine.defaire(t, "/rendu"); t.put("vers", t.get("retour")); arriver(t, Univers.id()); Files.deleteIfExists(p); } catch (Exception e) { JOURNAL.error("Voyageur gardé dans {}", p, e); } });
     }
 
     /** Sur la même machine : la dimension d'arrivée décide aussi. Un mob d'ailleurs prend un corps, un corps redevient lui-même là où rien n'est prévu. */
@@ -147,7 +148,10 @@ public final class Voyage {
     }
 
     // --- arrivée ------------------------------------------------------------------------------------------------------
-    static Voisins.Reponse recevoir(MinecraftServer s, String de, byte[] b) throws Exception { CompoundTag t = Voisins.lire(b); for (String k : List.of("rendu", "rappel", "perime")) t.remove(k); return s.submit(() -> { try { return arriver(t, de); } catch (IOException e) { throw new CompletionException(e); } }).get(10, TimeUnit.SECONDS); }
+    static Voisins.Reponse recevoir(MinecraftServer s, Voisins.Voisin v, byte[] b) throws Exception {
+        String de = v.id; CompoundTag t = Voisins.lire(b); for (String k : List.of("rendu", "rappel", "perime")) t.remove(k); CompoundTag brut = t.copy(); if (v.signe() == null) Voisins.regarder(v); Origine.verifier(t, v);
+        var r = s.submit(() -> { try { return arriver(t, de); } catch (IOException e) { throw new CompletionException(e); } }).get(10, TimeUnit.SECONDS); if (r.code() == 409) Origine.recuser(brut, v); return r;
+    }
     static Voisins.Reponse arriver(CompoundTag t, String de) throws IOException {
         String n = UUID.fromString(t.getString("numero")).toString(); Path p = dossier.resolve("arrives/" + n + ".nbt"); boolean joueur = Passager.joueur(t), chezNous = t.getBoolean("rendu") || t.getBoolean("rappel");
         if (Files.exists(p) || Files.exists(dossier.resolve("arrives/" + n + ".ok"))) { if (joueur && t.getBoolean("rappel")) Passager.oublier(t); return new Voisins.Reponse(200, joueur && !chezNous ? Voisins.adresse() : "déjà là"); }

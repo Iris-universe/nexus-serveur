@@ -64,6 +64,7 @@ public class NexusClient {
             var pret = java.lang.invoke.MethodHandles.publicLookup().findStatic(Class.forName("qouteall.imm_ptl.core.ClientWorldLoader"), "initializeIfNeeded", java.lang.invoke.MethodType.methodType(void.class));
             jeu.addListener((ClientPlayerNetworkEvent.Clone e) -> { try { pret.invokeExact(); } catch (Throwable x) { com.mojang.logging.LogUtils.getLogger().warn("Immersive Portals", x); } });
         } catch (ReflectiveOperationException e) { com.mojang.logging.LogUtils.getLogger().warn("Immersive Portals a changé", e); }
+        jeu.addListener((net.neoforged.neoforge.event.entity.player.ItemTooltipEvent e) -> { Object[] l = Origine.ligne(e.getItemStack()); if (l != null) e.getToolTip().add(Math.min(1, e.getToolTip().size()), net.minecraft.network.chat.Component.literal((String) l[0]).withColor((int) l[1])); });
         jeu.addListener(Maison::pause); jeu.addListener(Electricite::bout); jeu.addListener(NexusClient::fantome); jeu.addListener(NexusClient::molette); jeu.addListener(NexusClient::contour); jeu.addListener(NexusClient::decrocher); jeu.addListener(NexusClient::tour);
         jeu.addListener((ViewportEvent.ComputeFov e) -> { if (e.usedConfiguredFov()) e.setFOV(e.getFOV() * approche()); });
         jeu.addListener((CalculatePlayerTurnEvent e) -> { if (zoom < .98f) e.setMouseSensitivity(e.getMouseSensitivity() * finesse); });

@@ -27,7 +27,7 @@ public final class Voisins {
     private static final Logger JOURNAL = com.mojang.logging.LogUtils.getLogger();
     static final int CORPS_MAX = 262144;
     record Dim(String id, String nom, Set<String> entrer) {}
-    static final class Voisin { final String id, url; final byte[] secret; /** Sa clé publique, s'il vient du multivers. */ final String cle; volatile String nom; volatile List<Dim> dims; volatile boolean joueurs; int rate; /** Ses derniers envois : 120 par minute au plus. */ long minute; int recus; Voisin(String i, String u, byte[] c, String k) { id = i; url = u; secret = c; cle = k; nom = i; } }
+    static final class Voisin { final String id, url; final byte[] secret; /** Sa clé publique, s'il vient du multivers. */ final String cle; volatile String nom; volatile List<Dim> dims; volatile boolean joueurs; int rate; /** Ses derniers envois : 120 par minute au plus. */ long minute; int recus; /** La clé qui signe ses objets, dite par lui. */ private volatile String signe; String signe() { return cle != null ? cle : signe; } Voisin(String i, String u, byte[] c, String k) { id = i; url = u; secret = c; cle = k; nom = i; } }
     private static final Map<String, Voisin> voisins = new ConcurrentHashMap<>();
     private static String publique = "";
     private static MinecraftServer serveur; private static HttpServer ecoute; private static HttpClient client; private static ScheduledExecutorService fil;
@@ -43,7 +43,7 @@ public final class Voisins {
             JsonObject o = seul ? JsonParser.parseString("{\"port\":0,\"voisins\":{}}").getAsJsonObject() : Multivers.lire(f); Map<String, Voisin> m = new LinkedHashMap<>();
             for (var e : o.getAsJsonObject("voisins").entrySet()) { JsonObject v = e.getValue().getAsJsonObject(); String c = v.get("cle").getAsString(); if (c.length() < 32 || e.getKey().equals(Univers.id())) throw new IllegalStateException("voisin " + e.getKey() + " : clé trop courte, ou c'est nous"); m.put(e.getKey(), new Voisin(e.getKey(), v.get("url").getAsString().replaceAll("/+$", ""), c.getBytes(StandardCharsets.UTF_8), null)); }
             publique = o.has("public") ? o.get("public").getAsString() : ""; if (!publique.isEmpty() && !publique.matches("[^:/\\s]+:\\d{1,5}")) throw new IllegalStateException("public : « adresse:port »");
-            voisins.clear(); voisins.putAll(m); client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(4)).followRedirects(HttpClient.Redirect.NEVER).build();
+            Origine.demarrer(s); voisins.clear(); voisins.putAll(m); client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(4)).followRedirects(HttpClient.Redirect.NEVER).build();
             fil = Executors.newScheduledThreadPool(2, x -> { Thread t = new Thread(x, "nexus-voisins"); t.setDaemon(true); return t; });
             ecoute = HttpServer.create(new InetSocketAddress(o.has("ecoute") ? o.get("ecoute").getAsString() : "127.0.0.1", o.get("port").getAsInt()), 16);
             ecoute.setExecutor(Executors.newFixedThreadPool(8, x -> { Thread t = new Thread(x, "nexus-ecoute"); t.setDaemon(true); return t; }));
@@ -58,6 +58,7 @@ public final class Voisins {
     private static void suivre(Voisin v) { Thread.ofVirtual().start(() -> { while (voisins.get(v.id) == v) { regarder(v); v.rate = v.dims != null ? 0 : v.rate + 1; try { Thread.sleep(Math.min(300, 10L << Math.min(v.rate, 5)) * 1000); } catch (InterruptedException e) { return; } } }); }
     static void retirer(String id) { voisins.remove(id); }
     static Voisin parCle(String c) { for (Voisin v : voisins.values()) if (c.equals(v.cle)) return v; return null; }
+    static Voisin parSignature(String c) { for (Voisin v : voisins.values()) if (c.equals(v.signe())) return v; return null; }
     static Voisin voisin(String id) { return voisins.get(id); }
     /** Où un joueur peut se connecter ici (« public » dans voisins.json, et accepts-transfers=true), ou vide. */
     static String adresse() { return serveur != null && serveur.acceptsTransfers() && !publique.isEmpty() ? publique : Multivers.entree(); }
@@ -72,13 +73,13 @@ public final class Voisins {
         Voisin v = voisins.get(a.univers()); if (v == null) return "Univers inconnu"; List<Dim> l = v.dims; if (l == null) return v.nom + " ne répond pas";
         for (Dim d : l) if (d.id.equals(a.dimension())) return d.entrer.contains(sorte) ? null : "Seule la tablette mène là-bas"; return "Cette dimension n'existe pas";
     }
-    private static void regarder(Voisin v) {
+    static void regarder(Voisin v) {
         try {
             Reponse r = demander(v, "/etat", new byte[0]); if (r.code != 200) { v.dims = null; return; }
             JsonObject o = JsonParser.parseString(r.texte).getAsJsonObject(); List<Dim> l = new ArrayList<>(); Set<String> c = new HashSet<>(); o.getAsJsonArray("capacites").forEach(x -> c.add(x.getAsString()));
             if (!c.contains("voyageur@1")) { v.dims = null; return; }
             for (JsonElement e : o.getAsJsonArray("dimensions")) { if (l.size() >= 64) break; JsonObject d = e.getAsJsonObject(); Set<String> s = new HashSet<>(); d.getAsJsonArray("entrer").forEach(x -> s.add(x.getAsString())); l.add(new Dim(d.get("id").getAsString(), Multivers.propre(d.get("nom").getAsString(), "?"), s)); }
-            v.nom = Multivers.propre(o.get("nom").getAsString(), v.id); v.joueurs = o.has("joueurs") && o.get("joueurs").getAsBoolean(); v.dims = List.copyOf(l); if (v.cle != null) Multivers.nommer(v.cle, v.nom);
+            v.nom = Multivers.propre(o.get("nom").getAsString(), v.id); if (o.has("cle") && Lien.cleBonne(o.get("cle").getAsString())) v.signe = o.get("cle").getAsString(); v.joueurs = o.has("joueurs") && o.get("joueurs").getAsBoolean(); v.dims = List.copyOf(l); if (v.cle != null) Multivers.nommer(v.cle, v.nom);
         } catch (Exception e) { v.dims = null; }
     }
 
@@ -108,14 +109,14 @@ public final class Voisins {
             VUS.values().removeIf(z -> ici - z > 300_000);
             if (!bon || VUS.putIfAbsent(n, ici) != null) { x.sendResponseHeaders(403, -1); return; }
             Reponse r;
-            try { r = switch (chemin) { case "/etat" -> new Reponse(200, etat()); case "/connus" -> Multivers.connus(b); case "/voyageur" -> Voyage.recevoir(serveur, de, b); case "/rends" -> Passager.revient(v, b); case "/porte" -> porte(b, v); case "/fermer" -> { Porte.fermerPaire(UUID.fromString(new String(b, StandardCharsets.UTF_8)), de); yield new Reponse(200, "ok"); } case "/vue" -> vue(b, v); case "/sac" -> Passager.rendre(v, b); case "/apparences" -> apparences(b); default -> new Reponse(404, "?"); }; }
+            try { r = switch (chemin) { case "/etat" -> new Reponse(200, etat()); case "/connus" -> Multivers.connus(b); case "/voyageur" -> Voyage.recevoir(serveur, v, b); case "/cession" -> Origine.cession(b, v); case "/rends" -> Passager.revient(v, b); case "/porte" -> porte(b, v); case "/fermer" -> { Porte.fermerPaire(UUID.fromString(new String(b, StandardCharsets.UTF_8)), de); yield new Reponse(200, "ok"); } case "/vue" -> vue(b, v); case "/sac" -> Passager.rendre(v, b); case "/apparences" -> apparences(b); default -> new Reponse(404, "?"); }; }
             catch (Exception e) { JOURNAL.warn("Voisin {} : {} en échec", de, chemin, e); r = new Reponse(500, "erreur"); }
             if (perdreReponse && (chemin.equals("/voyageur") || chemin.equals("/sac"))) return;
             byte[] o = r.texte.getBytes(StandardCharsets.UTF_8); x.getResponseHeaders().set("X-Nexus-Signe", signer(v.secret, "reponse", Integer.toString(r.code), n, nous, de, o)); x.sendResponseHeaders(r.code, o.length == 0 ? -1 : o.length); if (o.length > 0) x.getResponseBody().write(o);
         } catch (IOException e) { JOURNAL.debug("Voisin parti", e); }
     }
     private static String etat() {
-        JsonObject o = new JsonObject(); o.addProperty("id", Univers.id()); o.addProperty("nom", Univers.nom()); JsonArray c = new JsonArray(); Univers.CAPACITES.forEach(c::add); o.add("capacites", c); o.addProperty("joueurs", !adresse().isEmpty()); JsonArray l = new JsonArray();
+        JsonObject o = new JsonObject(); o.addProperty("id", Univers.id()); o.addProperty("nom", Univers.nom()); JsonArray c = new JsonArray(); Univers.CAPACITES.forEach(c::add); o.add("capacites", c); o.addProperty("joueurs", !adresse().isEmpty()); if (!Origine.publique().isEmpty()) o.addProperty("cle", Origine.publique()); JsonArray l = new JsonArray();
         for (ServerLevel w : serveur.getAllLevels()) { if (Miroir.cache(Acces.nom(w))) continue; JsonObject d = new JsonObject(); String i = Acces.nom(w); d.addProperty("id", i); d.addProperty("nom", Univers.nomDe(i)); JsonArray s = new JsonArray(); for (String k : List.of(Acces.SIMPLE, Acces.TABLETTE)) if (Acces.entrer(i, k)) s.add(k); d.add("entrer", s); l.add(d); }
         o.add("dimensions", l); return o.toString();
     }

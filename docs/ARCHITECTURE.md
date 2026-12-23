@@ -130,9 +130,20 @@ Il manque une action ou une capacité ? C'est une PR sur le mod commun, d'abord 
 - Ce qui reste limité pour un univers venu par la liaison : arriver, regarder et ouvrir une porte à 512 blocs du point de départ (ou près d'une porte déjà ouverte vers lui), 4 portes, 120 arrivées par minute, et seulement des objets et des mobs (pas de wagon à commandes). Il ne peut redemander (`/sac`) qu'un sac arrivé par sa porte. Le compte Minecraft est toujours vérifié.
 - **Un monde solo s'éteint** : quand un invité le quitte, ou quand le monde se ferme, son sac rentre tout de suite chez lui (`/rends`). Si son univers est éteint à ce moment, il le redemandera quand les deux seront allumés.
 - **La copie de secours** : à chaque départ, l'univers quitté garde une copie datée du sac (les 5 dernières). `/nexus sac JOUEUR` les montre, `/nexus sac JOUEUR rendre N` en rend une, seulement si le vrai sac est encore dehors ; il ne sera alors plus accepté ici. Jamais rendue toute seule.
-- **Ce que ça n'empêche pas** : le maître d'un univers peut fabriquer ce qu'il veut chez lui et l'envoyer, abîmer le sac d'un joueur venu chez lui, ou en envoyer un faux à son nom. C'est la confiance choisie en ouvrant ; `connus`, `bloquer` et la copie de secours sont là pour ça, l'origine signée des objets viendra ensuite.
+- **Ce que ça n'empêche pas** : le maître d'un univers peut fabriquer ce qu'il veut chez lui et l'envoyer, abîmer le sac d'un joueur venu chez lui, ou en envoyer un faux à son nom. C'est la confiance choisie en ouvrant ; `connus`, `bloquer` et la copie de secours sont là pour ça. L'origine signée (plus bas) dit qui a vraiment fabriqué chaque objet.
 - Commandes : `/nexus multivers ouvrir NOM`, `accueil tous|connus|personne`, `fermer`, `liste`, `bloquer|accepter UNIVERS`. Essai : `outils/essai-multivers.py`.
 - L'essai utilise le vrai réseau : il lui faut internet.
+
+## D'où vient un objet (`Origine`)
+
+Un objet qui quitte son univers prend un **cachet** : la clé publique de l'origine, son nom, l'empreinte du contenu, une signature Ed25519. Le même contenu a le même cachet, donc les piles s'empilent toujours. Rentré chez lui, il redevient un objet ordinaire.
+- Recopié sur un autre objet, le cachet est faux : l'empreinte ne va plus. L'usure et ce qu'une boîte contient n'en font pas partie (le contenu a ses propres cachets). Un objet transformé ailleurs (enchanté, renommé) devient un objet de là-bas.
+- **Une copie parfaite** a un cachet juste. C'est le **registre** de l'origine qui tranche : qui en a combien. Pour donner, B signe une *cession* « n de e à C » ; C la montre à l'origine, qui ne compte que ce que B avait. Chaque passage a son numéro, compté une fois. Il n'y a donc jamais plus d'objets vérifiés que l'origine n'en a laissé partir.
+- Une copie n'est pas détruite : elle porte « copie faite dans B, pas l'original de A ».
+- **Origine éteinte** : l'objet passe « en attente ». Il se règle tout seul quand elle revient, sur les joueurs, ou au prochain passage s'il était dans un coffre.
+- Le registre est hors du monde (`nexus/registre/`) : ramener une vieille sauvegarde du monde ne le ramène pas. La copie de secours d'un sac reprend au registre ce que l'autre univers avait : là-bas, ce sont désormais des copies.
+- **Ce que ça n'empêche pas** : l'origine peut en fabriquer autant qu'elle veut, ce sont ses objets. Un univers qui a 10 vrais objets et en consomme 3 peut faire passer 3 copies à leur place : le total reste juste, pas l'histoire de chaque objet. Et un cachet ne dit rien de la valeur.
+- `/nexus origine` : combien d'objets d'ici sont chez qui. Essai : `outils/essai-origine.py` (trois univers).
 
 ## Au final, tout est un bion
 
