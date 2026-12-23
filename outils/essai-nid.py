@@ -43,7 +43,12 @@ def detail(): return json.dumps({n: {k: etat(n).get(k) for k in ("tic", "voisins
 def antenne(q, u): rcon(q, cadre(4, 80, 8, pose(u + ":antenne", 30, 0, 30), pose(u + ":secteur", 26, 0, 30)), "setblock 4 80 4 nexus:generateur"); time.sleep(.5); rcon(q, "nexus portail 4 80 4 remplir", "nexus essai cable 4 80 4 4 80 8")
 def parabole(): return cadre(12, 87, 4, pose("atelier:parabole", 7, 0, 7))
 def grande(): rcon("a", *[cadre(12, 80 + i, 4, pose("atelier:mat", 28, 0, 28), *([pose("atelier:secteur", 24, 0, 30)] if i == 0 else [])) for i in range(7)], parabole(), "setblock 12 80 0 nexus:generateur", "setblock 8 80 1 nexus:poteau"); time.sleep(.5); r = rcon("a", "nexus portail 12 80 0 remplir", "nexus essai cable 12 80 0 12 80 4", "nexus essai cable 12 80 0 8 80 1", "nexus essai cable 8 80 1 4 80 4"); any(r[1:]) and sys.exit(f"câbles du banc : {r}")
-def porte(): return attendre(lambda: "ouverte" in a.porte(), 30)
+def porte():                                             # un chemin des deux côtés ; un univers qui vient de démarrer refuse la première porte : on rouvre, comme un joueur
+    relie = lambda: all("aucun univers" not in rcon(q, "nexus tic") for q in "ab")
+    for _ in range(6):
+        if attendre(lambda: "ouverte" in a.porte(), 15) and attendre(relie, 9): return True
+        v.ferme("a"); v.ferme("b")
+    return False
 if __name__ == "__main__":
     t0 = time.time(); tmp = Path(tempfile.mkdtemp()); voisin = tmp / "univers-voisin"
     try:
