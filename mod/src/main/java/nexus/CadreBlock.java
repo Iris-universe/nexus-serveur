@@ -58,7 +58,7 @@ public class CadreBlock extends BaseEntityBlock {
         if (v == null) return InteractionResult.PASS;
         if (!j.isShiftKeyDown() && v.pose.bion().leds() > 0) { if (l.isClientSide) nexus.client.NexusClient.dessiner(p, v); return InteractionResult.sidedSuccess(l.isClientSide); }
         boolean bouton = !j.isShiftKeyDown() && v.pose.bion().bouton(), prend = !bouton && j.getMainHandItem().isEmpty();
-        if (l.isClientSide) { if (prend) nexus.client.NexusClient.prendre(); return InteractionResult.SUCCESS; }
+        if (l.isClientSide) { if (bouton) nexus.client.Ondes.rouvrir(); if (prend) nexus.client.NexusClient.prendre(); return InteractionResult.SUCCESS; }
         if (bouton) { if (v.pose.bion().venue()) { Univers.faire("utiliser", v.pose.id(), (ServerLevel) l, h.getLocation(), j, b, v); return InteractionResult.CONSUME; } if ((v.pose.id().equals("bion_interface") || v.pose.id().equals("dock") || v.pose.id().equals("bion_lumiere"))) b.basculer(v); else b.impulsion(v, 40); l.playSound(null, p, SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.BLOCKS, 0.4f, 1.6f); }
         else if (prend) { if (!j.mayBuild() || !l.mayInteract(j, p)) return InteractionResult.FAIL; int r = v.pose.rot(); ItemStack o = b.retirer(v); o.set(Registre.ROT.get(), v.pose.bion().plaque() ? 0 : r); j.setItemInHand(InteractionHand.MAIN_HAND, o); bruit(l, p); }
         else j.displayClientMessage(Component.literal(v.pose.bion().nom()).withColor(v.pose.bion().couleur()).append(Component.literal(" · " + v.pose.bion().etatEnClair()).withStyle(ChatFormatting.GRAY)), true);
@@ -68,7 +68,7 @@ public class CadreBlock extends BaseEntityBlock {
     /** Clic gauche : la pièce visée, seule. Même une frame garnie : le reste tient en place. */
     static void decrocher(ServerPlayer j, BlockPos p, Pose quoi) {
         Level l = j.level();
-        if (!j.mayBuild() || !j.canInteractWithBlock(p, 1) || !l.isLoaded(p) || !l.mayInteract(j, p) || !(l.getBlockEntity(p) instanceof CadreBE b)) return;
+        if (!j.mayBuild() || Deplacement.verrou(l, p) || !j.canInteractWithBlock(p, 1) || !l.isLoaded(p) || !l.mayInteract(j, p) || !(l.getBlockEntity(p) instanceof CadreBE b)) return;
         Posee vu = b.trouver(quoi); ItemStack o;
         // accroupi sur une frame : elle s'ouvre en deux (vide seulement)
         if (vu != null && j.isShiftKeyDown() && Montage.moitie(quoi.id()) != null) { o = b.separer(vu); if (o.isEmpty()) { l.playSound(null, p, SoundEvents.CHAIN_HIT, SoundSource.BLOCKS, 0.5f, 0.7f); return; } }

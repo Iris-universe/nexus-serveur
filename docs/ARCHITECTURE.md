@@ -111,6 +111,26 @@ Il manque une action ou une capacité ? C'est une PR sur le mod commun, d'abord 
 - **Fusionner deux mondes comme git** : on partage la recette d'un monde, pas ses blocs. Deux sauvegardes modifiées ne se fusionnent pas proprement.
 - **Suivre la dernière version d'un univers inclus** : un inconnu changerait ton monde pendant la nuit. Toujours un commit exact.
 
+## Envoyer, et remettre à l'origine (`Envoi`, `Remise`, `Terrain`, `Deplacement`)
+
+Deux capacités, `envoi@1` et `remise@1`. Le mod sait faire ; l'univers dit avec quelle pièce, vers où, et pour qui.
+- **Un outil** : `"outil": true` dans une pièce, et `"quand": "viser"`. Ce qu'il vise est cherché par le serveur. `{"action": "envoyer", "vers": "neant:neant", "portee": 8, "joueurs": "non|admin|oui"}` (`non` par défaut).
+- **Un appareil posé** : `{"action": "remise", "vers": …, "rayon": 8, "max": 32, "secondes": 10, "droit": "admin|tous", "zones": 64, "blocs": 400000}`. `max` ne dépasse pas 48. Une seule remise à la fois.
+- **Endroits protégés** : `"protege": [{"dimension": …, "de": [x,y,z], "a": [x,y,z]}]` dans `univers.json`. Ni outil ni remise n'y touche.
+- L'envoi suit les règles d'accès comme une tablette. Vers une autre machine, un mob ou un objet passe ; un bloc ou une zone, pas encore.
+
+**Tout ou rien.** L'état d'avant et l'état voulu des deux côtés sont écrits sur le disque (`nexus_deplacements/N.nbt`) avant de toucher au monde. Après un plantage, tout est refait en entier au démarrage ; les deux endroits sont fermés pendant l'onde, donc refaire ne copie rien. Fini, le fichier devient `N.fait` : les 30 derniers s'annulent. L'annulation ramène ce qui est vraiment là-bas : ce qui a été pris n'est pas recréé.
+
+**Le terrain d'origine** est fabriqué dans un monde caché, avec la même graine et le même générateur, quelques millisecondes par tour. Ce qui n'est pas exact :
+- l'ordre de fabrication compte au bord des morceaux de 16 : un arbre ou un minerai peut différer. Mesuré sur terrain neuf : 0, 0 et 1 bloc sur 57 000 (rayon 24) ; sur une copie du vrai monde, né avec Create : 214, 12 et 0 ;
+- roche naturelle contre roche naturelle : laissée telle quelle (dont les anciens filons de Create). Herbe, neige, algues et eau qui coule aussi ;
+- un coffre d'origine revient vide, sinon il donnerait des trésors sans fin ;
+- changer de version de Minecraft ou de générateur change l'origine.
+
+Les bêtes et les joueurs restent. Là-bas, la zone est posée sur un sol vierge, au plus près des mêmes X et Z, jamais sur une autre.
+- Commandes : `/nexus envoyer entites|bloc … DIMENSION` (dans l'autre sens, il fait aussi ressortir quelqu'un), `/nexus remise zone X Y Z RAYON DIMENSION`, `liste`, `arreter`, `annuler N`. Le journal : `nexus_deplacements/journal.txt`.
+- Essais : `outils/essai-neant.py`, puis `panne`, puis `fidele [MONDE]`.
+
 ## L'électricité (`Courant`)
 
 - Un monde a **un graphe** : des machines (`Genre` : poteau, générateur, panneau, batterie, interrupteur, lampe, prise) et des câbles. Il vit dans la sauvegarde du monde, pas dans les blocs : un réseau marche aussi là où personne n'est.

@@ -77,6 +77,8 @@ public class Porte extends Entity {
     public boolean voit() { return entityData.get(VOIT); }
     public Adresse vers() { return vers; }
 
+    /** Un passage qui n'existe que le temps d'un envoi (Envoi) : jamais posé dans le monde. */
+    static Porte passage(ServerLevel l, Vec3 ou, Adresse vers) { Porte p = new Porte(Registre.PORTE.get(), l); p.vers = vers; p.entityData.set(SORTE, Acces.TABLETTE); p.setPos(ou); return p; }
     /** null si l'accès est refusé : une porte simple dans le Néant ne s'allume pas. */
     static Porte ouvrir(ServerLevel l, Vec3 ou, float yaw, String sorte, Adresse vers) { return ouvrir(l, ou, yaw, sorte, vers, null, DUREE * 50L); }
     static Porte ouvrir(ServerLevel l, Vec3 ou, float yaw, String sorte, Adresse vers, UUID paire, long ms) {

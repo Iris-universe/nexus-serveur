@@ -8,8 +8,8 @@ import java.util.*;
 /** Les bions du mod (catalogue.json), et les pièces des univers (Univers), que le serveur envoie à l'entrée. */
 public final class Catalogue {
     public record Piece(String id, String nom, int prix) {}
-    public record Bion(String id, String nom, String etat, int mm, int ep, String effet, Map<String, Integer> recette, List<Integer> taille, boolean bouton, Montage montage, int leds) {
-        Bion(String id, String nom, String etat, int mm, int ep, String effet, Map<String, Integer> recette, int leds) { this(id, nom, etat, mm, ep, effet, recette, List.of(), id.equals("bion_interface") || id.equals("bion_nfc") || id.equals("dock") || id.equals("bion_lumiere"), Montage.du(id), leds); }
+    public record Bion(String id, String nom, String etat, int mm, int ep, String effet, Map<String, Integer> recette, List<Integer> taille, boolean bouton, Montage montage, int leds, boolean outil) {
+        Bion(String id, String nom, String etat, int mm, int ep, String effet, Map<String, Integer> recette, int leds) { this(id, nom, etat, mm, ep, effet, recette, List.of(), id.equals("bion_interface") || id.equals("bion_nfc") || id.equals("dock") || id.equals("bion_lumiere"), Montage.du(id), leds, false); }
         public boolean creux() { return montage.creux(); }
         public int[] enMm() { return taille.size() == 3 ? new int[]{taille.get(0), taille.get(1), taille.get(2)} : new int[]{mm, mm, plaque() ? ep : mm}; }
         /** La boîte de cases qu'elle prend, en mm. */
@@ -23,7 +23,7 @@ public final class Catalogue {
         public int max() { return enCases(mm); }
         private static int enCases(int mm) { return Math.max(1, (mm + 15) / 16); }
         /** Se pose sur la grille (sinon c'est une machine qui bouge). */
-        public boolean surGrille() { return !id.equals("cubion_tuyau"); }
+        public boolean surGrille() { return !id.equals("cubion_tuyau") && !outil; }
         public int cout() { int s = 0; for (var e : recette.entrySet()) s += PIECES.get(e.getKey()).prix * e.getValue(); return s; }
         public int couleur() { return switch (etat) { case "marche" -> 0x46BE78; case "essai" -> 0xEBA03C; default -> 0x9A8CFF; }; }
         public String etatEnClair() { return switch (etat) { case "marche" -> "marche en vrai"; case "essai" -> "à l'essai en vrai"; default -> "seulement une idée"; }; }
@@ -34,7 +34,7 @@ public final class Catalogue {
     static volatile Map<String, Bion> venues = Map.of();
     public static Map<String, Bion> venues() { return venues; }
     /** Reçu du serveur. En solo, le jeu et le serveur partagent déjà la même liste. */
-    static void recevoir(List<Reseau.PieceVue> l) { Map<String, Bion> m = new LinkedHashMap<>(); for (var p : l) m.put(p.id(), new Bion(p.id(), p.nom(), p.etat(), Collections.max(p.taille()), 0, p.effet(), Map.of(), p.taille(), p.bouton(), p.montage(), 0)); venues = Collections.unmodifiableMap(m); }
+    static void recevoir(List<Reseau.PieceVue> l) { Map<String, Bion> m = new LinkedHashMap<>(); for (var p : l) m.put(p.id(), new Bion(p.id(), p.nom(), p.etat(), Collections.max(p.taille()), 0, p.effet(), Map.of(), p.taille(), p.bouton(), p.montage(), 0, p.outil())); venues = Collections.unmodifiableMap(m); }
     public static Bion bion(String id) { Bion b = BIONS.get(id); return b != null ? b : venues.get(id); }
     static {
         try (var r = new InputStreamReader(Objects.requireNonNull(Catalogue.class.getResourceAsStream("/catalogue.json")), StandardCharsets.UTF_8)) {

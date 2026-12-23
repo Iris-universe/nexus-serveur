@@ -8,6 +8,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.*;
 import net.neoforged.neoforge.gametest.*;
@@ -430,5 +431,16 @@ public class Essais {
     @GameTest(template = "vide") public static void le_bion_lumiere_eclaire(GameTestHelper h) {
         h.setBlock(P, Registre.CADRE.get()); CadreBE b = h.getBlockEntity(P); Pose p = new Pose("bion_lumiere", 30, 0, 30, NORD); b.ajouter(p); h.assertBlockProperty(P, CadreBlock.LUMIERE, 0);
         b.basculer(b.trouver(p)); h.assertBlockProperty(P, CadreBlock.LUMIERE, 14); b.basculer(b.trouver(p)); h.assertBlockProperty(P, CadreBlock.LUMIERE, 0); h.succeed();
+    }
+    // --- envoyer et remettre à l'origine ---
+    @GameTest(template = "vide") public static void un_baton_n_envoie_pas_les_joueurs(GameTestHelper h) {
+        ServerPlayer j = joueur(h), autre = joueur(h); var l = h.getLevel(); var o = new com.google.gson.JsonObject(); o.addProperty("vers", "minecraft:the_nether");
+        h.assertTrue("Pas les joueurs, dans cet univers".equals(Envoi.entite(l, autre, o, j)), "par défaut : personne"); o.addProperty("joueurs", "admin"); h.assertTrue("Seul un admin envoie un joueur".equals(Envoi.entite(l, autre, o, j)), "réglé sur admin : pas lui");
+        var v = h.spawnWithNoFreeWill(net.minecraft.world.entity.EntityType.HORSE, P); autre.startRiding(v, true); h.assertTrue("Seul un admin envoie un joueur".equals(Envoi.entite(l, v, o, j)), "sa monture non plus"); h.assertTrue(!v.isRemoved() && autre.level() == l, "rien n'a bougé"); h.succeed();
+    }
+    @GameTest(template = "vide") public static void ce_que_le_monde_fait_seul_ne_part_pas(GameTestHelper h) {
+        BlockState air = Blocks.AIR.defaultBlockState(), pierre = Blocks.STONE.defaultBlockState(); java.util.function.Function<Block, BlockState> b = Block::defaultBlockState;
+        h.assertTrue(Remise.juger(b.apply(Blocks.OAK_PLANKS), air) == 2 && Remise.juger(b.apply(Blocks.CHEST), pierre) == 2 && Remise.juger(b.apply(Blocks.COBBLESTONE), pierre) == 2 && Remise.juger(pierre, air) == 2, "une construction part");
+        h.assertTrue(Remise.juger(air, pierre) == 1, "un trou se rebouche"); h.assertTrue(Remise.juger(b.apply(Blocks.DEEPSLATE), pierre) == 0 && Remise.juger(b.apply(Blocks.COAL_ORE), pierre) == 0 && Remise.juger(b.apply(Blocks.SNOW), air) == 0 && Remise.juger(b.apply(Blocks.WATER), b.apply(Blocks.ICE)) == 0, "un filon, la neige, la glace fondue restent"); h.succeed();
     }
 }

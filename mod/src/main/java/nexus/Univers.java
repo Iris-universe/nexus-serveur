@@ -25,7 +25,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 public final class Univers {
     /** Les mécaniques que ce mod sait faire. Une qui change en cassant prend le numéro suivant. */
-    public static final Set<String> CAPACITES = Set.of("piece@1", "effets@1", "signal@1", "tuyau@1", "magasin@1", "corps@1", "porte@1", "acces@1", "voyageur@1", "passager@1", "montage@1", "multivers@1");
+    public static final Set<String> CAPACITES = Set.of("piece@1", "effets@1", "signal@1", "tuyau@1", "magasin@1", "corps@1", "porte@1", "acces@1", "voyageur@1", "passager@1", "montage@1", "multivers@1", "envoi@1", "remise@1");
     static final Pattern NOM = Pattern.compile("[a-z0-9][a-z0-9_-]{0,31}"), COMPLET = Pattern.compile("[a-z0-9][a-z0-9_-]{0,31}:[a-z0-9][a-z0-9_-]{0,63}");
     static final int BOITES_MAX = 256, APPARENCE_MAX = 24576, PIECES_MAX = 1000;
 
@@ -38,7 +38,7 @@ public final class Univers {
     /** id ou #étiquette → ce que cet univers en fait, à la place de leur effet d'origine. */
     private static final Map<String, Map<String, JsonObject>> ARRIVEES = new HashMap<>();
     /** Les règles de cette dimension : celles de son univers s'il est inclus ici (neant:neant suit le Néant), sinon les nôtres. */
-    private static Map<String, JsonObject> arrivees(Level l) { return ARRIVEES.getOrDefault(l == null ? id : l.dimension().location().getNamespace(), ARRIVEES.getOrDefault(id, Map.of())); }
+    static Map<String, JsonObject> arrivees(Level l) { return ARRIVEES.getOrDefault(l == null ? id : l.dimension().location().getNamespace(), ARRIVEES.getOrDefault(id, Map.of())); }
     private static Map<String, String> dimensions = Map.of();
     private static String nom = "", id = "";
     private static Path registre;
@@ -72,10 +72,10 @@ public final class Univers {
     }
     /** Relit le dossier. Tout est vérifié avant de remplacer quoi que ce soit. */
     static int charger() {
-        Path d = dossier(); Map<String, Def> l = new LinkedHashMap<>(); Map<String, Map<String, JsonObject>> regles = new HashMap<>(); Map<String, Acces.Regle> acces = new HashMap<>(); Map<String, String> dims = new HashMap<>(); String i = "", n = ""; Portail.Regle prix = Portail.Regle.BASE;
+        Path d = dossier(); Map<String, Def> l = new LinkedHashMap<>(); Map<String, Map<String, JsonObject>> regles = new HashMap<>(); Map<String, Acces.Regle> acces = new HashMap<>(); Map<String, String> dims = new HashMap<>(); List<Envoi.Garde> gardes = List.of(); String i = "", n = ""; Portail.Regle prix = Portail.Regle.BASE;
         String[] soi = Multivers.identite(serveur); if (soi != null) { i = soi[0]; n = soi[1]; }
         if (Files.exists(d.resolve("univers.json"))) {
-            JsonObject u = lire(d.resolve("univers.json")); i = texte(u, "id", ""); n = texte(u, "nom", i); prix = Portail.Regle.lire(u);
+            JsonObject u = lire(d.resolve("univers.json")); i = texte(u, "id", ""); n = texte(u, "nom", i); prix = Portail.Regle.lire(u); gardes = Envoi.lireGardes(u);
             exiger(NOM.matcher(i).matches() && !i.equals("nexus") && !i.equals("minecraft"), "univers.json : id refusé « " + i + " »");
             exiger(u.has("contrat") && u.get("contrat").getAsInt() == 1, "univers.json : ce mod parle le contrat 1");
             for (JsonElement c : liste(u, "requis")) exiger(CAPACITES.contains(c.getAsString()), "l'univers « " + i + " » a besoin de « " + c.getAsString() + " », que ce mod (" + Nexus.version() + ") n'a pas : mets-le à jour");
@@ -84,7 +84,7 @@ public final class Univers {
             if (Files.isDirectory(d.resolve("inclus"))) try (var s = Files.list(d.resolve("inclus"))) { for (Path p : s.filter(Files::isDirectory).sorted().toList()) { pieces(p.resolve("pieces"), p.getFileName().toString(), l); pieces(p.resolve("mobs"), p.getFileName().toString(), l); if (Files.exists(p.resolve("univers.json"))) monde(lire(p.resolve("univers.json")), p.getFileName().toString(), regles, acces, dims); } } catch (IOException e) { throw new UncheckedIOException(e); }
         }
         exiger(l.size() <= PIECES_MAX, "trop de pièces : " + l.size());
-        Portail.regle = prix; Acces.poser(acces); dimensions = Map.copyOf(dims); id = i; nom = n; CONNUES.putAll(l); ICI.clear(); ICI.addAll(l.keySet()); ARRIVEES.clear(); ARRIVEES.putAll(regles); publier(); retenir();
+        Portail.regle = prix; Envoi.gardes = gardes; Acces.poser(acces); dimensions = Map.copyOf(dims); id = i; nom = n; CONNUES.putAll(l); ICI.clear(); ICI.addAll(l.keySet()); ARRIVEES.clear(); ARRIVEES.putAll(regles); publier(); retenir();
         return l.size();
     }
     /** Ce qu'un univers dit de ses dimensions : qui passe, leur nom, et ce que deviennent les voyageurs. */
@@ -113,7 +113,7 @@ public final class Univers {
             byte[] brut = net.toString().getBytes(StandardCharsets.UTF_8); exiger(brut.length <= APPARENCE_MAX, "apparence trop lourde : " + brut.length + " octets");
             effets(k, o); comportements(k, o); String etat = texte(o, "etat", "idee"); exiger(Set.of("marche", "essai", "idee").contains(etat), "etat : marche, essai ou idee");
             List<String> tags = new ArrayList<>(); for (JsonElement e : liste(o, "etiquettes")) tags.add(e.getAsString());
-            var bion = new Catalogue.Bion(k, couper(texte(o, "nom", k), 48), etat, Collections.max(t), 0, couper(texte(o, "effet", ""), 160), Map.of(), List.copyOf(t), false, Montage.lire(o, t), 0);
+            var bion = new Catalogue.Bion(k, couper(texte(o, "nom", k), 48), etat, Collections.max(t), 0, couper(texte(o, "effet", ""), 160), Map.of(), List.copyOf(t), false, Montage.lire(o, t), 0, o.has("outil") && o.get("outil").getAsBoolean());
             return new Def(bion, List.copyOf(tags), brut, empreinte(brut), o);
         } catch (IllegalStateException | NullPointerException | NumberFormatException | UnsupportedOperationException | ClassCastException e) { throw new IllegalStateException("pièce « " + k + " » : " + e.getMessage(), e); }
     }
@@ -127,7 +127,7 @@ public final class Univers {
     }
     private static void effets(String k, JsonObject o) {
         for (JsonElement e : liste(o, "effets")) {
-            JsonObject x = e.getAsJsonObject(); String q = texte(x, "quand", ""); exiger(q.equals("utiliser") || q.equals("signal"), k + " : quand = utiliser ou signal, pas « " + q + " »");
+            JsonObject x = e.getAsJsonObject(); String q = texte(x, "quand", ""); exiger(q.equals("utiliser") || q.equals("signal") || q.equals("viser"), k + " : quand = utiliser, signal ou viser, pas « " + q + " »");
             exiger(liste(x, "fait").size() <= 16, k + " : 16 actions au plus");
             for (JsonElement a : liste(x, "fait")) { String n = texte(a.getAsJsonObject(), "action", ""); exiger(ACTIONS.contains(n), k + " : action inconnue « " + n + " » (il y a : " + String.join(", ", ACTIONS) + ")"); }
         }
@@ -151,12 +151,12 @@ public final class Univers {
     }
     private static void publier() {
         Map<String, Catalogue.Bion> m = new LinkedHashMap<>();
-        CONNUES.forEach((k, d) -> { var b = d.bion; m.put(k, new Catalogue.Bion(k, b.nom(), b.etat(), b.mm(), 0, b.effet(), Map.of(), b.taille(), bouton(k), b.montage(), 0)); });
+        CONNUES.forEach((k, d) -> { var b = d.bion; m.put(k, new Catalogue.Bion(k, b.nom(), b.etat(), b.mm(), 0, b.effet(), Map.of(), b.taille(), bouton(k), b.montage(), 0, b.outil())); });
         Catalogue.venues = Collections.unmodifiableMap(m);
     }
 
     // --- vers le jeu --------------------------------------------------------------------------------------------------
-    static Reseau.Pieces pourLeJeu() { return new Reseau.Pieces(Catalogue.venues.values().stream().map(b -> new Reseau.PieceVue(b.id(), b.nom(), b.etat(), b.effet(), b.taille(), b.bouton(), b.montage(), CONNUES.get(b.id()).empreinte)).toList()); }
+    static Reseau.Pieces pourLeJeu() { return new Reseau.Pieces(Catalogue.venues.values().stream().map(b -> new Reseau.PieceVue(b.id(), b.nom(), b.etat(), b.effet(), b.taille(), b.bouton(), b.outil(), b.montage(), CONNUES.get(b.id()).empreinte)).toList()); }
     /** Ce que ce monde sait dessiner lui-même. */
     static Map<String, byte[]> apparences() { Map<String, byte[]> m = new LinkedHashMap<>(); for (Def d : CONNUES.values()) if (d.boites.length > 0) m.put(d.empreinte, d.boites); return m; }
     static byte[] apparence(String e) { for (Def d : CONNUES.values()) if (d.empreinte.equals(e)) return d.boites; return null; }
@@ -194,7 +194,7 @@ public final class Univers {
     }
 
     // --- ce que ça fait ici -------------------------------------------------------------------------------------------
-    private static final Set<String> ACTIONS = new TreeSet<>(Set.of("signal", "son", "particules", "effet", "pousser"));
+    private static final Set<String> ACTIONS = new TreeSet<>(Set.of("signal", "son", "particules", "effet", "pousser", "envoyer", "remise"));
     static boolean eclaire(String k) { Def d = CONNUES.get(k); return d != null && d.brut.has("lumiere") && d.brut.get("lumiere").getAsBoolean() && ICI.contains(k); }
     private static boolean bouton(String k) { for (String u : ARRIVEES.keySet()) if (regle("utiliser", k, ARRIVEES.get(u)) != null) return true; return regle("utiliser", k, Map.of()) != null; }
     /** L'univers décide : sa règle pour cette pièce, sa règle pour une étiquette, sinon l'effet d'origine si la pièce fait partie d'ici. */
@@ -216,7 +216,8 @@ public final class Univers {
                 case "particules" -> { if (BuiltInRegistries.PARTICLE_TYPE.get(ResourceLocation.tryParse(texte(a, "id", "")) instanceof ResourceLocation x ? x : Registre.id("rien")) instanceof ParticleOptions o) { double d = Math.abs(nombre(a, "rayon", .2, 4)); l.sendParticles(o, ou.x, ou.y, ou.z, (int) Math.abs(nombre(a, "nombre", 10, 200)), d, d, d, Math.abs(nombre(a, "vitesse", .02, 2))); } }
                 case "effet" -> { var x = BuiltInRegistries.MOB_EFFECT.getHolder(ResourceLocation.tryParse(texte(a, "id", "")) instanceof ResourceLocation y ? y : Registre.id("rien")); if (qui != null) x.ifPresent(h -> qui.addEffect(new MobEffectInstance(h, (int) (20 * Math.abs(nombre(a, "secondes", 5, 600))), (int) Math.abs(nombre(a, "force", 0, 9))))); }
                 case "pousser" -> { if (qui != null) { Vec3 v = qui.getLookAngle().scale(nombre(a, "avant", 0, 3)).add(0, nombre(a, "haut", 0, 3), 0); qui.setDeltaMovement(qui.getDeltaMovement().add(v)); qui.hurtMarked = true; qui.resetFallDistance(); } }
-                default -> { }
+                case "remise" -> { if (be != null && qui instanceof ServerPlayer j) Remise.ouvrir(j, be.getBlockPos(), k, a); }
+                default -> { }   // « envoyer » : Envoi s'en charge, lui seul sait ce qui est visé
             }
         }
         return true;

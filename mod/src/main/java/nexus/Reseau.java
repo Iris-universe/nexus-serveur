@@ -73,11 +73,11 @@ public final class Reseau {
     }
 
     /** Les pièces des univers, sans leur apparence : le jeu demande celles qu'il n'a pas. */
-    public record PieceVue(String id, String nom, String etat, String effet, List<Integer> taille, boolean bouton, Montage montage, String empreinte) {
+    public record PieceVue(String id, String nom, String etat, String effet, List<Integer> taille, boolean bouton, boolean outil, Montage montage, String empreinte) {
         static final StreamCodec<ByteBuf, PieceVue> C = StreamCodec.of((b, p) -> {
             for (String s : new String[]{p.id, p.nom, p.etat, p.effet, p.empreinte}) ByteBufCodecs.stringUtf8(256).encode(b, s);
-            for (int i = 0; i < 3; i++) b.writeShort(p.taille.get(i)); b.writeBoolean(p.bouton); p.montage.ecrire(b);
-        }, b -> { var c = ByteBufCodecs.stringUtf8(256); String i = c.decode(b), n = c.decode(b), e = c.decode(b), f = c.decode(b), h = c.decode(b); return new PieceVue(i, n, e, f, List.of(mm(b), mm(b), mm(b)), b.readBoolean(), Montage.lire(b), h); });
+            for (int i = 0; i < 3; i++) b.writeShort(p.taille.get(i)); b.writeBoolean(p.bouton); b.writeBoolean(p.outil); p.montage.ecrire(b);
+        }, b -> { var c = ByteBufCodecs.stringUtf8(256); String i = c.decode(b), n = c.decode(b), e = c.decode(b), f = c.decode(b), h = c.decode(b); return new PieceVue(i, n, e, f, List.of(mm(b), mm(b), mm(b)), b.readBoolean(), b.readBoolean(), Montage.lire(b), h); });
         private static int mm(ByteBuf b) { return Math.clamp(b.readShort(), 1, 1024); }
     }
     public record Pieces(List<PieceVue> liste) implements CustomPacketPayload {
@@ -174,8 +174,33 @@ public final class Reseau {
         @Override public Type<Partir> type() { return T; }
     }
 
+    /** Ce qui vient d'être envoyé se défait sous les yeux : une entité (son numéro), ou un bloc (-1, où, son état). */
+    public record Dissoudre(int entite, BlockPos pos, int bloc) implements CustomPacketPayload {
+        static final Type<Dissoudre> T = Reseau.type("dissoudre");
+        static final StreamCodec<ByteBuf, Dissoudre> C = StreamCodec.composite(ByteBufCodecs.INT, Dissoudre::entite, BlockPos.STREAM_CODEC, Dissoudre::pos, ByteBufCodecs.VAR_INT, Dissoudre::bloc, Dissoudre::new);
+        @Override public Type<Dissoudre> type() { return T; }
+    }
+    /** La bulle d'une remise à l'origine. etat : 0 plus rien, 1 calcul, 2 prêt, 3 compte à rebours, 4 l'onde. blocs : x + 64, y + 64, z + 64 sur 7 bits, puis 1 = il part, 0 = il revient. */
+    public record Bulle(BlockPos centre, int rayon, int etat, int reste, int[] blocs) implements CustomPacketPayload {
+        static final Type<Bulle> T = Reseau.type("bulle");
+        static final StreamCodec<RegistryFriendlyByteBuf, Bulle> C = StreamCodec.of((b, v) -> { b.writeBlockPos(v.centre); b.writeVarInt(v.rayon); b.writeVarInt(v.etat); b.writeVarInt(v.reste); b.writeVarIntArray(v.blocs); }, b -> new Bulle(b.readBlockPos(), b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readVarIntArray(Remise.MONTRES)));
+        @Override public Type<Bulle> type() { return T; }
+    }
+    public record RemiseVu(BlockPos pos, int rayon, int max, int etat, int pct, int partent, int reviennent, int coffres, int reste, int secondes, String ou, String mot) implements CustomPacketPayload {
+        static final Type<RemiseVu> T = Reseau.type("remise");
+        static final StreamCodec<RegistryFriendlyByteBuf, RemiseVu> C = StreamCodec.of((b, v) -> { b.writeBlockPos(v.pos); for (int i : new int[]{v.rayon, v.max, v.etat, v.pct, v.partent, v.reviennent, v.coffres, v.reste, v.secondes}) b.writeVarInt(i); b.writeUtf(v.ou, 128); b.writeUtf(v.mot, 128); },
+            b -> new RemiseVu(b.readBlockPos(), b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readUtf(128), b.readUtf(128)));
+        @Override public Type<RemiseVu> type() { return T; }
+    }
+    /** quoi : 0 relire, 1 changer le rayon, 2 lancer, 3 annuler. */
+    public record RemiseGeste(BlockPos pos, int quoi, int rayon) implements CustomPacketPayload {
+        static final Type<RemiseGeste> T = Reseau.type("remise_geste");
+        static final StreamCodec<ByteBuf, RemiseGeste> C = StreamCodec.composite(BlockPos.STREAM_CODEC, RemiseGeste::pos, ByteBufCodecs.VAR_INT, RemiseGeste::quoi, ByteBufCodecs.VAR_INT, RemiseGeste::rayon, RemiseGeste::new);
+        @Override public Type<RemiseGeste> type() { return T; }
+    }
+
     /** Le langage entre le jeu et le serveur. Il ne change que si un message change en cassant : une petite version du mod reste compatible. */
-    static final String LANGAGE = "10";
+    static final String LANGAGE = "11";
     static void enregistrer(RegisterPayloadHandlersEvent e) {
         var r = e.registrar(LANGAGE);
         r.playToClient(Pieces.T, Pieces.C, (p, c) -> { if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) return; Catalogue.recevoir(p.liste); nexus.client.NexusClient.pieces(p); });
@@ -185,6 +210,8 @@ public final class Reseau {
         r.playToServer(Mains.T, Mains.C, (p, c) -> Atelier.geste((ServerPlayer) c.player(), p));
         r.playToServer(Ouvrir.T, Ouvrir.C, (p, c) -> TabletteItem.ouvrir((ServerPlayer) c.player(), p));
         r.playToServer(Demander.T, Demander.C, (p, c) -> { byte[] b = Univers.apparence(p.empreinte); if (b != null) PacketDistributor.sendToPlayer((ServerPlayer) c.player(), new Apparence(p.empreinte, b)); });
+        r.playToClient(Dissoudre.T, Dissoudre.C, (p, c) -> nexus.client.Ondes.dissoudre(p)); r.playToClient(Bulle.T, Bulle.C, (p, c) -> nexus.client.Ondes.bulle(p)); r.playToClient(RemiseVu.T, RemiseVu.C, (p, c) -> nexus.client.Ondes.ecran(p));
+        r.playToServer(RemiseGeste.T, RemiseGeste.C, (p, c) -> Remise.geste((ServerPlayer) c.player(), p));
         r.playToClient(Partir.T, Partir.C, (p, c) -> nexus.client.Maison.partir(p.adresse));
         r.playToClient(CourantVu.T, CourantVu.C, (p, c) -> nexus.client.Electricite.vu(p));
         r.playToServer(CourantGeste.T, CourantGeste.C, (p, c) -> courant((ServerPlayer) c.player(), p));

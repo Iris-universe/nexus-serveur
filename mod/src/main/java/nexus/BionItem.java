@@ -22,6 +22,8 @@ public class BionItem extends Item {
     /** null : une pièce qu'aucun univers connu ne décrit. */
     public Catalogue.Bion bion(ItemStack s) { return Catalogue.bion(id(s)); }
 
+    /** Un outil d'univers agit avant le bloc visé : pas de coffre qui s'ouvre sous le bâton. */
+    @Override public InteractionResult onItemUseFirst(ItemStack s, UseOnContext c) { if (!Envoi.outil(s) || c.getPlayer() == null) return InteractionResult.PASS; if (c.getPlayer() instanceof ServerPlayer j && c.getHand() == InteractionHand.MAIN_HAND) Envoi.viser(j); return InteractionResult.sidedSuccess(c.getLevel().isClientSide); }
     @Override public InteractionResult useOn(UseOnContext c) {
         Player j = c.getPlayer(); Level l = c.getLevel();
         if (j == null || !j.mayBuild()) return InteractionResult.FAIL;
@@ -39,7 +41,7 @@ public class BionItem extends Item {
     /** Côté serveur : tout est revérifié, puis posé d'un coup. */
     static boolean poser(ServerPlayer j, BlockPos pos, Pose p) {
         Level l = j.level(); ItemStack m = j.getMainHandItem();
-        if (!(m.getItem() instanceof BionItem b) || !b.id(m).equals(p.id()) || !j.mayBuild() || !j.canInteractWithBlock(pos, 1) || !Grille.possible(l, pos, p, j, m)) return false;
+        if (!(m.getItem() instanceof BionItem b) || !b.id(m).equals(p.id()) || !j.mayBuild() || !j.canInteractWithBlock(pos, 1) || Deplacement.verrou(l, pos) || !Grille.possible(l, pos, p, j, m)) return false;
         if (!(l.getBlockEntity(pos) instanceof CadreBE) && !l.setBlock(pos, Registre.CADRE.get().defaultBlockState(), 11)) return false;
         if (!(l.getBlockEntity(pos) instanceof CadreBE c) || !c.ajouter(p, Paquet.de(m))) return false;
         if (p.montee()) { c.fondre(p); l.playSound(null, pos, SoundEvents.COPPER_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 0.7f, 1.9f); } else l.playSound(null, pos, SoundEvents.COPPER_PLACE, SoundSource.BLOCKS, 0.8f, 1.3f);
@@ -51,6 +53,7 @@ public class BionItem extends Item {
     /** En l'air avec une pièce d'univers : elle fait ce que l'univers d'ici a décidé. */
     @Override public InteractionResultHolder<ItemStack> use(Level l, Player j, InteractionHand h) {
         ItemStack s = j.getItemInHand(h); var b = bion(s);
+        if (b != null && b.outil()) { if (j instanceof ServerPlayer p && h == InteractionHand.MAIN_HAND) Envoi.viser(p); return InteractionResultHolder.sidedSuccess(s, l.isClientSide); }
         if (b == null || !b.venue() || !b.bouton()) return InteractionResultHolder.pass(s);
         if (l instanceof net.minecraft.server.level.ServerLevel m) { Univers.faire("utiliser", b.id(), m, j.getEyePosition().add(j.getLookAngle()), j, null, null); j.getCooldowns().addCooldown(this, 10); }
         return InteractionResultHolder.sidedSuccess(s, l.isClientSide);

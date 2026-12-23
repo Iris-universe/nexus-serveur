@@ -19,9 +19,9 @@ public class Nexus {
         Registre.brancher(bus);
         bus.addListener(Reseau::enregistrer);
         bus.addListener(Univers::donnees);
-        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> { Magasin.tour(e.getServer()); for (var l : e.getServer().getAllLevels()) Courant.tour(l); Voyage.tour(); });
-        Acces.brancher(NeoForge.EVENT_BUS); Voyage.brancher(NeoForge.EVENT_BUS); Passager.brancher(NeoForge.EVENT_BUS);
-        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStartedEvent e) -> { Voisins.demarrer(e.getServer()); Voyage.demarrer(e.getServer()); });
+        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> { Magasin.tour(e.getServer()); for (var l : e.getServer().getAllLevels()) Courant.tour(l); Voyage.tour(); Remise.tour(e.getServer()); Deplacement.tour(); });
+        Acces.brancher(NeoForge.EVENT_BUS); Voyage.brancher(NeoForge.EVENT_BUS); Passager.brancher(NeoForge.EVENT_BUS); Envoi.brancher(NeoForge.EVENT_BUS);
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStartedEvent e) -> { Voisins.demarrer(e.getServer()); Voyage.demarrer(e.getServer()); Deplacement.demarrer(e.getServer()); });
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerAboutToStartEvent e) -> Univers.demarrer(e.getServer()));
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickItem e) -> {
             // l'univers peut aussi donner un effet à un objet ordinaire du jeu (« arrivees »)
@@ -30,7 +30,7 @@ public class Nexus {
         });
         // un bloc de pièces ne se casse jamais d'un coup : le jeu du joueur dit laquelle il retire (Reseau.Retirer)
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.LeftClickBlock e) -> { if (!e.getLevel().isClientSide && e.getLevel().getBlockState(e.getPos()).getBlock() instanceof CadreBlock) e.setCanceled(true); });
-        NeoForge.EVENT_BUS.addListener((ServerStoppedEvent e) -> { Voisins.arreter(); Voyage.arreter(); Miroir.vider(); Porte.oublier(); Magasin.vider(); Radio.vider(); });
+        NeoForge.EVENT_BUS.addListener((ServerStoppedEvent e) -> { Voisins.arreter(); Voyage.arreter(); Remise.vider(); Deplacement.arreter(); Miroir.vider(); Porte.oublier(); Magasin.vider(); Radio.vider(); });
         NeoForge.EVENT_BUS.addListener(Nexus::commandes);
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent e) -> { if (!(e.getEntity() instanceof ServerPlayer j)) return; if (j.connection.hasChannel(Reseau.Pieces.T)) net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(j, Univers.pourLeJeu()); j.setTabListFooter(Component.literal("Nexus " + version() + (Univers.nom().isEmpty() ? "" : " · " + Univers.nom())).withColor(0xFF9A3D)); });
     }
@@ -67,6 +67,23 @@ public class Nexus {
                 .then(Commands.literal("fermer").executes(c -> { Multivers.fermer(c.getSource().getServer()); return 1; }))
                 .then(Commands.literal("liste").executes(c -> { var l = Multivers.liste(); c.getSource().sendSuccess(() -> Component.literal((Multivers.ouvert() ? "Ouvert, clé " + Multivers.publique() : "Fermé " + Multivers.mot()) + (l.isEmpty() ? "" : "\n" + String.join("\n", l))), false); return l.size(); }))
                 .then(regler("bloquer")).then(regler("accepter")))
+            // /nexus envoyer entites <qui> <dimension> · /nexus envoyer bloc <x y z> <dimension>
+            .then(Commands.literal("envoyer")
+                .then(Commands.literal("entites").then(Commands.argument("qui", EntityArgument.entities()).then(Commands.argument("dimension", net.minecraft.commands.arguments.ResourceLocationArgument.id()).executes(c -> {
+                    int n = 0; for (var x : EntityArgument.getEntities(c, "qui")) if (Envoi.envoyable(x)) { String non = Envoi.entite((net.minecraft.server.level.ServerLevel) x.level(), x, new Adresse("", net.minecraft.commands.arguments.ResourceLocationArgument.getId(c, "dimension").toString(), x.getX(), Adresse.SURFACE, x.getZ(), ""), Envoi.nom(c.getSource().getPlayer())); if (non != null) { c.getSource().sendFailure(Component.literal(non)); return n; } n++; }
+                    int k = n; c.getSource().sendSuccess(() -> Component.literal(k + " envoyés"), true); return n;
+                }))))
+                .then(Commands.literal("bloc").then(Commands.argument("ou", net.minecraft.commands.arguments.coordinates.BlockPosArgument.blockPos()).then(Commands.argument("dimension", net.minecraft.commands.arguments.ResourceLocationArgument.id()).executes(c -> {
+                    String non = Envoi.bloc(c.getSource().getLevel(), net.minecraft.commands.arguments.coordinates.BlockPosArgument.getLoadedBlockPos(c, "ou"), net.minecraft.commands.arguments.ResourceLocationArgument.getId(c, "dimension").toString(), c.getSource().getPlayer(), null); if (non != null) { c.getSource().sendFailure(Component.literal(non)); return 0; } c.getSource().sendSuccess(() -> Component.literal("Envoyé"), true); return 1;
+                })))))
+            // /nexus remise zone <x y z> <rayon> <dimension où va le reste> · liste · annuler <n°> · arreter
+            .then(Commands.literal("remise").requires(s -> s.hasPermission(3))
+                .then(Commands.literal("zone").then(Commands.argument("ou", net.minecraft.commands.arguments.coordinates.BlockPosArgument.blockPos()).then(Commands.argument("rayon", com.mojang.brigadier.arguments.IntegerArgumentType.integer(2, Remise.RAYON_MAX)).then(Commands.argument("dimension", net.minecraft.commands.arguments.ResourceLocationArgument.id()).executes(c -> {
+                    String non = Remise.directe(c.getSource().getLevel(), net.minecraft.commands.arguments.coordinates.BlockPosArgument.getBlockPos(c, "ou"), com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "rayon"), net.minecraft.commands.arguments.ResourceLocationArgument.getId(c, "dimension").toString(), c.getSource().getPlayer()); if (non != null) { c.getSource().sendFailure(Component.literal(non)); return 0; } c.getSource().sendSuccess(() -> Component.literal("C'est parti"), true); return 1;
+                })))))
+                .then(Commands.literal("liste").executes(c -> { var l = Deplacement.faits(); StringBuilder b = new StringBuilder(l.isEmpty() ? "Rien à annuler" : "Annulables :"); for (var x : l) { b.append("\nn° ").append(x.n).append(" · ").append(x.par).append(" · ").append(x.titre).append(" · ").append(Acces.nom(x.a)).append(" ").append(x.centre.toShortString()); if (x.arrivee() != null) b.append(" → ").append(Univers.nomDe(Acces.nom(x.b))).append(" ").append(x.arrivee().getCenter().toShortString()); } c.getSource().sendSuccess(() -> Component.literal(b.toString()), false); return l.size(); }))
+                .then(Commands.literal("arreter").executes(c -> { String non = Remise.arreterTout(); if (non != null) c.getSource().sendFailure(Component.literal(non)); else c.getSource().sendSuccess(() -> Component.literal("Arrêté"), true); return non == null ? 1 : 0; }))
+                .then(Commands.literal("annuler").then(Commands.argument("numero", LongArgumentType.longArg(1)).executes(c -> { var s = c.getSource(); String non = Deplacement.annuler(LongArgumentType.getLong(c, "numero"), Envoi.nom(s.getPlayer()), m -> s.sendSuccess(() -> Component.literal(m), true)); if (non != null) { s.sendFailure(Component.literal(non)); return 0; } s.sendSuccess(() -> Component.literal("Ça revient…"), false); return 1; }))))
             // /nexus porte <simple|tablette|paire> <univers> <dimension> <x> <y> <z> : ouvre là où la commande est lancée
             .then(Commands.literal("porte").then(Commands.argument("sorte", com.mojang.brigadier.arguments.StringArgumentType.word()).then(Commands.argument("univers", com.mojang.brigadier.arguments.StringArgumentType.word()).then(Commands.argument("dimension", net.minecraft.commands.arguments.ResourceLocationArgument.id()).then(Commands.argument("ou", net.minecraft.commands.arguments.coordinates.Vec3Argument.vec3()).executes(c -> {
                 var v = net.minecraft.commands.arguments.coordinates.Vec3Argument.getVec3(c, "ou"); String s = com.mojang.brigadier.arguments.StringArgumentType.getString(c, "sorte"), u = com.mojang.brigadier.arguments.StringArgumentType.getString(c, "univers");

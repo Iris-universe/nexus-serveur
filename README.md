@@ -29,6 +29,7 @@ Java 1.21.1, NeoForge. Tout le code d'ici est libre (MIT).
 | **Cubion sur tuyau** | pose une frame autour d'un tuyau, puis ses deux faces miroir (A et B) : il roule, tourne sur lui-même et s'arrête au bout. Une seule face, il ne bouge pas |
 | **Multivers** | en solo : Échap, « Ouvrir au multivers ». Ton monde tourne chez toi, les autres y entrent par une porte, avec leur sac |
 | **Portes** | tablette (60 s, partout) ou portail électrique (12 segments d'anneau, un pupitre, du courant ; partout sauf le Néant) |
+| **Vers le Néant** | un bâton (ce qu'il vise part, intact) et un bion d'origine (une zone redevient comme au premier jour, ce qui était bâti part en un morceau) ; un admin peut ramener la zone |
 | **Origine** | un objet venu d'un autre univers dit d'où il vient, signé ; une copie dit qu'elle en est une |
 | **Téléphone** | clic droit : la vraie page de xerboxion.org. Ton compte reste sur ta machine |
 | **Couleur** | vert : marche en vrai · orange : à l'essai · violet : seulement une idée |
