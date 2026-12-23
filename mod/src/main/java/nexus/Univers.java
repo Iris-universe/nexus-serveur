@@ -25,7 +25,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 public final class Univers {
     /** Les mécaniques que ce mod sait faire. Une qui change en cassant prend le numéro suivant. */
-    public static final Set<String> CAPACITES = Set.of("piece@1", "effets@1", "signal@1", "tuyau@1", "magasin@1", "corps@1", "porte@1", "acces@1", "voyageur@1", "passager@1", "montage@1", "multivers@1", "envoi@1", "remise@1", "machine@1", "reseau@1", "internet@1", "nid@1", "plan@1", "imprimer@1", "braser@1", "pcb@1", "chaine@1");
+    public static final Set<String> CAPACITES = Set.of("piece@1", "effets@1", "signal@1", "tuyau@1", "magasin@1", "corps@1", "porte@1", "acces@1", "voyageur@1", "passager@1", "montage@1", "multivers@1", "envoi@1", "remise@1", "machine@1", "reseau@1", "internet@1", "nid@1", "plan@1", "imprimer@1", "braser@1", "pcb@1", "chaine@1", "connecteur@1");
     static final Pattern NOM = Pattern.compile("[a-z0-9][a-z0-9_-]{0,31}"), COMPLET = Pattern.compile("[a-z0-9][a-z0-9_-]{0,31}:[a-z0-9][a-z0-9_-]{0,63}");
     static final int BOITES_MAX = 256, APPARENCE_MAX = 24576, PIECES_MAX = 1000;
 
@@ -119,7 +119,7 @@ public final class Univers {
             byte[] brut = vu.toString().getBytes(StandardCharsets.UTF_8); exiger(brut.length <= APPARENCE_MAX, "apparence trop lourde : " + brut.length + " octets");
             if (o.has("machine")) Machines.Role.lire(o.getAsJsonObject("machine")); Imprimante.grammes(o); effets(k, o); comportements(k, o); String etat = texte(o, "etat", "idee"); exiger(Set.of("marche", "essai", "idee").contains(etat), "etat : marche, essai ou idee");
             List<String> tags = new ArrayList<>(); for (JsonElement e : liste(o, "etiquettes")) tags.add(e.getAsString());
-            var bion = new Catalogue.Bion(k, couper(texte(o, "nom", k), 48), etat, Collections.max(t), 0, couper(texte(o, "effet", ""), 160), Map.of(), List.copyOf(t), false, Montage.lire(o, t), 0, o.has("outil") && o.get("outil").getAsBoolean(), false);
+            var bion = new Catalogue.Bion(k, couper(texte(o, "nom", k), 48), etat, Collections.max(t), 0, couper(texte(o, "effet", ""), 160), Map.of(), List.copyOf(t), false, Montage.lire(o, t), 0, o.has("outil") && o.get("outil").getAsBoolean(), false, Connecteur.lire(o, t), o.has("ossature") && o.get("ossature").getAsBoolean());
             if (o.has("plan") || o.has("modele") || o.has("electronique") || o.has("pcb")) o.remove("boites"); if (o.has("prix")) exiger(o.get("prix").getAsInt() >= 1 && o.get("prix").getAsInt() <= 1_000_000, "prix : de 1 à 1 000 000"); return new Def(bion, List.copyOf(tags), brut, empreinte(brut), o);
         } catch (IllegalStateException | NullPointerException | NumberFormatException | UnsupportedOperationException | ClassCastException e) { throw new IllegalStateException("pièce « " + k + " » : " + e.getMessage(), e); }
     }
@@ -176,7 +176,7 @@ public final class Univers {
 
     /** Les pièces d'ici qu'on peut imprimer. */
     static List<String> imprimables() { return ICI.stream().filter(k -> CONNUES.get(k).brut.has("imprime")).sorted().toList(); }
-    private static Catalogue.Bion publique(String k, Def d) { var b = d.bion; var x = roles.get(k); return new Catalogue.Bion(k, b.nom(), b.etat(), b.mm(), 0, b.effet(), Map.of(), b.taille(), bouton(k) || Programme.cliquable(k) || x != null && x.bouton(), b.montage(), 0, b.outil(), x != null && x.secteur()); }
+    private static Catalogue.Bion publique(String k, Def d) { var b = d.bion; var x = roles.get(k); return new Catalogue.Bion(k, b.nom(), b.etat(), b.mm(), 0, b.effet(), Map.of(), b.taille(), bouton(k) || Programme.cliquable(k) || x != null && x.bouton(), b.montage(), 0, b.outil(), x != null && x.secteur(), b.connecteurs(), b.ossature()); }
     /** Un bion inventé marche-t-il ici ? Alors son comportement est prêt. */
     private static void activer(String k, Def d) { if (!Plans.ici(k) && !ICI.contains(k)) return; ICI.add(k); if (Plans.est(d)) Programme.inscrire(k, Plan.lire(d.brut.getAsJsonObject("plan"))); }
     /** Un circuit dessiné : nu et brasé, prêts tous les deux, et retenus. dire : les jeux connectés l'apprennent. */
@@ -197,7 +197,7 @@ public final class Univers {
 
     // --- vers le jeu --------------------------------------------------------------------------------------------------
     static Reseau.Pieces pourLeJeu() { return new Reseau.Pieces(Catalogue.venues.keySet().stream().map(Univers::vue).toList()); }
-    static Reseau.PieceVue vue(String k) { var b = Catalogue.venues.get(k); return new Reseau.PieceVue(b.id(), b.nom(), b.etat(), b.effet(), b.taille(), b.bouton(), b.outil(), b.secteur(), b.montage(), CONNUES.get(k).empreinte, Catalogue.prix(k)); }
+    static Reseau.PieceVue vue(String k) { var b = Catalogue.venues.get(k); return new Reseau.PieceVue(b.id(), b.nom(), b.etat(), b.effet(), b.taille(), b.bouton(), b.outil(), b.secteur(), b.montage(), CONNUES.get(k).empreinte, Catalogue.prix(k), b.connecteurs(), b.ossature()); }
     /** Ce que ce monde sait dessiner lui-même. */
     static Map<String, byte[]> apparences() { Map<String, byte[]> m = new LinkedHashMap<>(); for (Def d : CONNUES.values()) if (d.boites.length > 0) m.put(d.empreinte, d.boites); return m; }
     static byte[] apparence(String e) { for (Def d : CONNUES.values()) if (d.empreinte.equals(e)) return d.boites; return null; }

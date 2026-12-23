@@ -17,8 +17,8 @@ public final class Catalogue {
         private static int n(JsonObject p, String k) { return p.has(k) ? p.get(k).getAsInt() : 0; }
     }
     /** Ce qui peut montrer Tic : anneau ou hologramme (une matrice se reconnaît à ses LED). */ static final Map<String, String> MONTRE = new HashMap<>();
-    public record Bion(String id, String nom, String etat, int mm, int ep, String effet, Map<String, Integer> recette, List<Integer> taille, boolean bouton, Montage montage, int leds, boolean outil, /** Un câble s'y branche. */ boolean secteur) {
-        Bion(String id, String nom, String etat, int mm, int ep, String effet, Map<String, Integer> recette, int leds) { this(id, nom, etat, mm, ep, effet, recette, List.of(), id.equals("bion_interface") || id.equals("bion_nfc") || id.equals("dock") || id.equals("bion_lumiere") || id.equals("nid"), Montage.du(id), leds, false, false); }
+    public record Bion(String id, String nom, String etat, int mm, int ep, String effet, Map<String, Integer> recette, List<Integer> taille, boolean bouton, Montage montage, int leds, boolean outil, /** Un câble s'y branche. */ boolean secteur, /** Par où elle se clipse aux autres. */ List<Connecteur> connecteurs, /** Ni bion ni cage, mais elle relie ce qui la touche : convoyeur, mât, plateau… */ boolean ossature) {
+        Bion(String id, String nom, String etat, int mm, int ep, String effet, Map<String, Integer> recette, int leds, List<Connecteur> connecteurs) { this(id, nom, etat, mm, ep, effet, recette, List.of(), id.equals("bion_interface") || id.equals("bion_nfc") || id.equals("dock") || id.equals("bion_lumiere") || id.equals("nid"), Montage.du(id), leds, false, false, connecteurs, false); }
         public boolean creux() { return montage.creux(); }
         public int[] enMm() { return taille.size() == 3 ? new int[]{taille.get(0), taille.get(1), taille.get(2)} : new int[]{mm, mm, plaque() ? ep : mm}; }
         /** La boîte de cases qu'elle prend, en mm. */
@@ -53,7 +53,7 @@ public final class Catalogue {
     /** Reçu du serveur. En solo, le jeu et le serveur partagent déjà la même liste. */
     static void recevoir(List<Reseau.PieceVue> l) { Map<String, Bion> m = new LinkedHashMap<>(); Map<String, Integer> v = new TreeMap<>(); for (var p : l) { m.put(p.id(), de(p)); if (p.prix() > 0) v.put(p.id(), p.prix()); } venues = Collections.unmodifiableMap(m); prix(v); }
     /** Une pièce de plus, sans rien changer aux autres : un bion qui vient d'être inventé. */
-    private static Bion de(Reseau.PieceVue p) { return new Bion(p.id(), p.nom(), p.etat(), Collections.max(p.taille()), 0, p.effet(), Map.of(), p.taille(), p.bouton(), p.montage(), 0, p.outil(), p.secteur()); }
+    private static Bion de(Reseau.PieceVue p) { return new Bion(p.id(), p.nom(), p.etat(), Collections.max(p.taille()), 0, p.effet(), Map.of(), p.taille(), p.bouton(), p.montage(), 0, p.outil(), p.secteur(), p.connecteurs(), p.ossature()); }
     static void ajouter(Reseau.PieceVue p) { Map<String, Bion> m = new LinkedHashMap<>(venues); m.put(p.id(), de(p)); venues = Collections.unmodifiableMap(m); }
     public static Bion bion(String id) { Bion b = BIONS.get(id); return b != null ? b : venues.get(id); }
     static {
@@ -66,8 +66,9 @@ public final class Catalogue {
                 JsonObject b = e.getValue().getAsJsonObject();
                 Map<String, Integer> rec = new LinkedHashMap<>(); if (b.has("montre")) MONTRE.put(e.getKey(), b.get("montre").getAsString());
                 for (var i : b.getAsJsonObject("recette").entrySet()) rec.put(i.getKey(), i.getValue().getAsInt());
+                int mm = b.get("mm").getAsInt(), ep = b.has("ep") ? b.get("ep").getAsInt() : mm;
                 BIONS.put(e.getKey(), new Bion(e.getKey(), b.get("nom").getAsString(), b.get("etat").getAsString(), b.get("mm").getAsInt(),
-                        b.has("ep") ? b.get("ep").getAsInt() : 0, b.get("effet").getAsString(), rec, b.has("leds") ? b.get("leds").getAsInt() : 0));
+                        b.has("ep") ? b.get("ep").getAsInt() : 0, b.get("effet").getAsString(), rec, b.has("leds") ? b.get("leds").getAsInt() : 0, Connecteur.lire(b, List.of(mm, mm, ep))));
             }
         } catch (Exception e) { throw new IllegalStateException("catalogue.json illisible", e); }
     }

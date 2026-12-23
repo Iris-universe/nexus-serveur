@@ -45,7 +45,7 @@ public class BionItem extends Item {
         if (!(m.getItem() instanceof BionItem b) || !b.id(m).equals(p.id()) || !j.mayBuild() || !j.canInteractWithBlock(pos, 1) || Deplacement.verrou(l, pos) || !Grille.possible(l, pos, p, j, m)) return false;
         if (!(l.getBlockEntity(pos) instanceof CadreBE) && !l.setBlock(pos, Registre.CADRE.get().defaultBlockState(), 11)) return false;
         if (!(l.getBlockEntity(pos) instanceof CadreBE c) || !c.ajouter(p, Paquet.de(m))) return false;
-        if (p.montee()) { c.fondre(p); l.playSound(null, pos, SoundEvents.COPPER_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 0.7f, 1.9f); } else l.playSound(null, pos, SoundEvents.COPPER_PLACE, SoundSource.BLOCKS, 0.8f, 1.3f);
+        if (p.montee() || Connecteur.accroche(l, pos, p)) { c.fondre(p); l.playSound(null, pos, SoundEvents.COPPER_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 0.7f, 1.9f); } else l.playSound(null, pos, SoundEvents.COPPER_PLACE, SoundSource.BLOCKS, 0.8f, 1.3f);
         l.gameEvent(j, GameEvent.BLOCK_PLACE, pos);
         m.consume(1, j);
         return true;

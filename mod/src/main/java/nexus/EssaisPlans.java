@@ -80,7 +80,7 @@ public class EssaisPlans {
     }
     @GameTest(template = "vide", batch = "plan4") public static void la_radio_choisit_son_canal_et_le_contact_reveille(GameTestHelper h) {
         String e = Plans.inscrire(avec(plan(64, "Émet", "xiao_c3", "bouton", "radio_tx"), b(Sorte.BOUTON, 0, 1), b(Sorte.EMETTRE, 42)), false), r = Plans.inscrire(avec(plan(64, "Reçoit", "xiao_c3", "pogo", "radio_rx"), b(Sorte.RECOIT, 42, 1), b(Sorte.SIGNAL, 100)), false), s = Plans.inscrire(avec(plan(64, "Sourd", "xiao_c3", "pogo", "radio_rx"), b(Sorte.RECOIT, 41, 1), b(Sorte.SIGNAL, 100)), false), t = Plans.inscrire(avec(plan(32, "Témoin", "xiao_c3", "led_rgb", "pogo"), b(Sorte.CONTACT, 0, 1), b(Sorte.LUMIERE, 50)), false);
-        Posee a = poser(h, new BlockPos(0, 1, 0), e, 0, 0, 0), b = poser(h, new BlockPos(4, 1, 0), r, 0, 0, 0), v = poser(h, new BlockPos(4, 1, 0), t, 4, 0, 0), c = poser(h, new BlockPos(0, 1, 4), s, 0, 0, 0); Programme.evenement(h.getBlockEntity(new BlockPos(0, 1, 0)), a, Sorte.BOUTON, 0);
+        Posee a = poser(h, new BlockPos(0, 1, 0), e, 0, 0, 0), b = poser(h, new BlockPos(4, 1, 0), r, 0, 0, 0), v = poser(h, new BlockPos(4, 1, 0), t, 4, 1, 1), c = poser(h, new BlockPos(0, 1, 4), s, 0, 0, 0); Programme.evenement(h.getBlockEntity(new BlockPos(0, 1, 0)), a, Sorte.BOUTON, 0);
         h.startSequence().thenExecuteAfter(6, () -> { h.assertTrue(b.on && v.on, "la radio n'arrive pas"); h.assertFalse(c.on, "un autre canal a répondu"); h.assertTrue(v.brille() && !b.brille(), "le contact ne réveille pas le témoin"); }).thenSucceed();
     }
 

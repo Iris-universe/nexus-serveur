@@ -22,7 +22,7 @@ public final class EtabliEcran extends Ecrans.Base {
     private static final int ROUGE = 0xFFFF6B5E, BLEU = 0xFF6FA8FF, SOMBRE = 0xFF5A6480, FOND = 0xFF090C16, G = 116;
     private static final String[] ONGLETS = {"Forme", "Composants", "Comportement", "Fabriquer"}, OUTILS = {"Creuser", "Percer", "Ajouter", "Peindre"}, FORMES = {"Boîte", "Pleine", "Boule", "Cylindre"};
     private final BlockPos ou; private final Pose pose; private Plan p; private String base, envoye, essaye = "", ici = ""; private boolean essai, attend; private String mot = ""; private long motA;
-    private int onglet, outil, taille = 2, encre = 3, coupe, choisi = -1, defile, n = 1; private EditBox nom; private List<Plan.Souci> soucis; private final Deque<Plan> avant = new ArrayDeque<>();
+    private int onglet, outil, taille = 2, encre = 3, coupe, choisi = -1, defile, n = 1; private EditBox nom; private List<Connecteur> clips = List.of(); private List<Plan.Souci> soucis; private final Deque<Plan> avant = new ArrayDeque<>();
     private final Quaternionf q = new Quaternionf().rotationXYZ(.45f, -.6f + (float) java.lang.Math.PI, 0); private float zoom = 1; private double resteX, resteY; private int geste;   // geste : 1 tourner, 2 peindre, 3 bouger un composant, 4 bouger un bloc, 5 relier
     private int bloc = -1, bx, by; private int vx, vy, vl, vh; private int[] vise;
 
@@ -41,7 +41,7 @@ public final class EtabliEcran extends Ecrans.Base {
     }
     private void avant() { p.nom = nom.getValue(); avant.push(p.copie()); if (avant.size() > 60) avant.removeLast(); soucis = null; mot = ""; }
     private void annuler() { if (avant.isEmpty()) return; p = avant.pop(); choisi = -1; bloc = -1; soucis = null; }
-    private List<Plan.Souci> soucis() { if (soucis == null) { soucis = p.soucis(); ici = p.empreinteContenu(); } return soucis; }
+    private List<Plan.Souci> soucis() { if (soucis == null) { soucis = p.soucis(); clips = p.connecteurs(); ici = p.empreinteContenu(); } return soucis; }
 
     // --- tout l'écran ------------------------------------------------------------------------------------------------------------------
     @Override void dessin(GuiGraphics g, int mx, int my) {
@@ -66,7 +66,17 @@ public final class EtabliEcran extends Ecrans.Base {
         for (Direction d : Direction.values()) { var v = q.transform(new Vector3f(d.getStepX(), d.getStepY(), d.getStepZ())); o[d.ordinal()] = Mth.clamp(.66f + .22f * v.y + .16f * v.z, .3f, 1.05f); }
         var buf = g.bufferSource(); VertexConsumer b = buf.getBuffer(RenderType.debugQuads());
         for (int i = 0; i < p.composants.size(); i++) { var c = p.composants.get(i); int k = i; boolean mal = soucis().stream().anyMatch(s -> s.bloque() && s.composant() == k); for (float[] e : c.boites()) boite(b, m, e, mal ? meler((int) e[6], 0xFF2A20, .65f) : i == choisi && onglet == 1 ? meler((int) e[6], 0xFFFFFF, .3f) : (int) e[6], 255, o); }
-        g.flush(); b = buf.getBuffer(RenderType.debugQuads()); coque(b, m, o, verre ? 46 : 255); g.flush(); ps.popPose(); g.disableScissor();
+        g.flush(); b = buf.getBuffer(RenderType.debugQuads()); coque(b, m, o, verre ? 46 : 255); soucis(); for (var c : clips) if (coupe == 0 || onglet != 0 || c.vers() == Direction.DOWN) motif(b, m, c, verre ? 90 : 255, o[c.vers().ordinal()]); g.flush(); ps.popPose(); g.disableScissor();
+    }
+    /** Un connecteur : sa couronne, ses clés, ses trois anneaux. */
+    private void motif(VertexConsumer b, Matrix4f m, Connecteur c, int a, float o) {
+        if (c.taille() == Connecteur.GRAND) for (int k = 0; k < 8; k++) secteur(b, m, c, Connecteur.R0, Connecteur.R1, 22.5 + 45 * k, 19.5, 3, k % 2 == 0 ? Connecteur.DENT : .25f, k % 2 == 0 ? 0x96A0BC : 0x3A4054, a, o);
+        else for (int k = 0; k < 4; k++) { secteur(b, m, c, 7.4f, 9, 32 + 90 * k, 11, 1, 1, 0x96A0BC, a, o); secteur(b, m, c, 7.4f, 9, 58 + 90 * k, 11, 1, .25f, 0x3A4054, a, o); }
+        secteur(b, m, c, 0, 6.5f, 0, 180, 12, .3f, 0x1A4A34, a, o); for (float r : new float[]{2.15f, 3.45f, 4.75f}) secteur(b, m, c, r, r + 1.1f, 0, 180, 12, .5f, 0xD6AC54, a, o);
+    }
+    private void secteur(VertexConsumer b, Matrix4f m, Connecteur c, float r0, float r1, double milieu, double demi, int n, float h, int teinte, int a, float o) {
+        int[] x = Connecteur.axes(c.vers()); int k = c.vers().getAxis().ordinal(), s = c.vers().getAxisDirection().getStep(); int r = java.lang.Math.min(255, (int) ((teinte >> 16 & 255) * o)), v = java.lang.Math.min(255, (int) ((teinte >> 8 & 255) * o)), l = java.lang.Math.min(255, (int) ((teinte & 255) * o));
+        for (int i = 0; i < n; i++) for (int e = 0; e < 4; e++) { double t = java.lang.Math.toRadians(milieu - demi + 2 * demi * (i + (e == 2 || e == 3 ? 1 : 0)) / n); float q = e == 1 || e == 2 ? r1 : r0; float[] z = {c.x(), c.y(), c.z()}; z[x[0]] += q * (float) java.lang.Math.cos(t); z[x[1]] += q * (float) java.lang.Math.sin(t); z[k] += s * h; b.addVertex(m, z[0] / p.mm - .5f, z[1] / p.mm - .5f, z[2] / p.mm - .5f).setColor(r, v, l, a); }
     }
     private float echelle() { return java.lang.Math.min(vl, vh) * .56f * zoom; }
     private static int meler(int a, int b, float f) { int r = 0; for (int s = 0; s < 24; s += 8) r |= (int) Mth.lerp(f, a >> s & 255, b >> s & 255) << s; return r; }
@@ -192,7 +202,7 @@ public final class EtabliEcran extends Ecrans.Base {
         String forme = p.forme(); boolean faites = false; for (ItemStack s : minecraft.player.getInventory().items) faites |= s.getCount() >= n && Etabli.coqueDe(s).equals(forme);
         ItemStack elec = Etabli.brasee(minecraft.player, p, n); if (!elec.isEmpty()) { b = Etabli.reste(p, elec); if (k++ < reste) { t(g, court(n + " Électronique brasée", l - 14), x, y, Ecrans.CLAIR); droite(g, "✔", x + l, y, Ecrans.VERT); y += 11; } }
         for (var e : b.entrySet()) { if (e.getValue() < 1) continue; if (faites && e.getKey().equals("coque")) { if (k++ < reste) { t(g, court(n + " Coque sortie de l'imprimante", l - 14), x, y, Ecrans.CLAIR); droite(g, "✔", x + l, y, Ecrans.VERT); y += 11; } continue; } int a = Etabli.compter(minecraft.player, Ecrans.objet("nexus", e.getKey()).getItem()), f = e.getValue() * n; tout &= a >= f; if (k++ >= reste) continue; t(g, court(f + " " + Catalogue.PIECES.get(e.getKey()).nom(), l - 34), x, y, Ecrans.CLAIR); droite(g, a >= f ? "✔" : a + "/" + f, x + l, y, a >= f ? Ecrans.VERT : ROUGE); y += 11; }
-        if (k > reste) t(g, "… " + (k - reste) + " autres", x, y, SOMBRE); boolean libre = minecraft.player.hasInfiniteMaterials(), faux = soucis().stream().anyMatch(Plan.Souci::bloque); int f = bas - 56;
+        if (!clips.isEmpty() && k < reste) t(g, "● " + clips.size() + (clips.size() > 1 ? " connecteurs" : " connecteur") + ", à l'essai", x, y, 0xFFEBA03C); if (k > reste) t(g, "… " + (k - reste) + " autres", x, y, SOMBRE); boolean libre = minecraft.player.hasInfiniteMaterials(), faux = soucis().stream().anyMatch(Plan.Souci::bloque); int f = bas - 56;
         t(g, p.prix() + " cr · " + p.grammes() + " g · " + p.mA() + " mA" + (p.mAh() > 0 && p.mA() > 0 ? " · " + heures(p.mAh() / (double) p.mA()) : ""), x, f, Ecrans.GRIS);
         bouton(g, mx, my, x, f + 12, 16, 17, "-", n > 1, false, () -> n = java.lang.Math.max(1, n - (hasShiftDown() ? 8 : 1))); t(g, "" + n, x + 26 - font.width("" + n) / 2, f + 17, Ecrans.CLAIR); bouton(g, mx, my, x + 36, f + 12, 16, 17, "+", n < 64, false, () -> n = java.lang.Math.min(64, n + (hasShiftDown() ? 8 : 1)));
         bouton(g, mx, my, x + 56, f + 12, l - 56, 17, "Fabriquer", !faux && (libre || tout), true, () -> envoyer(4, n));
@@ -207,6 +217,7 @@ public final class EtabliEcran extends Ecrans.Base {
         p.nom = nom.getValue(); String f = java.text.Normalizer.normalize(p.nom, java.text.Normalizer.Form.NFD).toLowerCase(Locale.ROOT).replaceAll("\\p{M}", "").replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", ""); if (f.isEmpty()) f = "bion"; Path d = minecraft.gameDirectory.toPath().resolve("nexus-plans").resolve(f);
         StringBuilder s = new StringBuilder(p.nom + "\n" + p.mm + " mm, version " + p.version + ", " + String.join(", puis ", p.auteurs) + "\n\nComposants\n"); for (var e : p.besoin().entrySet()) if (!e.getKey().equals("coque")) s.append("- ").append(e.getValue()).append(" x ").append(Catalogue.PIECES.get(e.getKey()).nom()).append("\n");
         s.append(String.format(Locale.FRENCH, "%nCoque : %.0f g de PLA plein (coque.stl, en mm)%nMasse : %d g · consommation au plus : %d mA%n%nComportement%n%s%n%nPlaces, en mm depuis le coin (largeur, hauteur, profondeur)%n", p.plastique(), p.grammes(), p.mA(), p.resume())); for (var c : p.composants) s.append("- ").append(c.piece().nom()).append(" : ").append(c.x()).append(", ").append(c.y()).append(", ").append(c.z()).append(" ; prend ").append(c.dim(0)).append(" x ").append(c.dim(1)).append(" x ").append(c.dim(2)).append("\n");
+        s.append(p.connecteursTexte());
         s.append("\nCe que le jeu simplifie : ni fils, ni vis, ni fixations, ni jeu entre les pièces ; le courant n'est pas compté ; les cotes sont celles de modèles courants, à mesurer sur les tiens.\n");
         JsonObject o = new JsonObject(); o.add("plan", p.json()); try { Files.createDirectories(d); Files.write(d.resolve("coque.stl"), p.stl()); Files.writeString(d.resolve("a-lire.txt"), s.toString()); Files.writeString(d.resolve(f + ".json"), new GsonBuilder().setPrettyPrinting().create().toJson(o)); mot = "Dans nexus-plans/" + f; net.minecraft.Util.getPlatform().openPath(d); } catch (java.io.IOException e) { mot = "Export impossible : " + e.getMessage(); } motA = System.currentTimeMillis();
     }

@@ -71,7 +71,7 @@ final class Boites {
         for (float[] b : l) { float[] p = new float[6]; for (int i = 0; i < 6; i++) p[i] = (b[i] - t.get(i % 3) / 2f) / 128; for (Direction d : Direction.values()) q.add(cote(p, d, (int) b[6], on && b[7] == 1, b[7] >= 2 ? (int) b[7] : -1)); }
         Circuit c = CIRCUITS.get(e); if (c != null) { boolean b = BRASES.contains(e); float x = 0, y = 0, z = 0; if (b) { var m = c.montee(); x = m.x; y = m.y; z = m.z; for (float[] o : m.composants) { float[] p = new float[6]; for (int i = 0; i < 6; i++) p[i] = (o[i] - t.get(i % 3) / 2f) / 128; for (Direction d : Direction.values()) q.add(cote(p, d, (int) o[6], false, -1)); } }
             for (var p : c.dessin(b, fin)) { float[] s = coins(p, x, y, z); for (int i = 0; i < 12; i++) s[i] = (s[i] - t.get(i % 3) / 2f) / 128; q.add(plat(s, p.face() == 0 ? Direction.UP : Direction.DOWN, p.couleur())); } }
-        return List.copyOf(q);
+        Clips.ajouter(q, bion, on, fin); return List.copyOf(q);
     }
     /** Ses boîtes telles quelles : mm, couleur, marque (1 s'allume, 2 prend la teinte du filament, 3 bouge à part). null : pas encore là. */
     static float[][] brutes(String id) { String e = EMPREINTES.get(id); return e == null ? null : RECUES.get(e); }

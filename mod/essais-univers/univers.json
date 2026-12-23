@@ -12,7 +12,8 @@
   "internet@1",
   "braser@1",
   "pcb@1",
-  "chaine@1"
+  "chaine@1",
+  "connecteur@1"
  ],
  "arrivees": {
   "minecraft:stick": {

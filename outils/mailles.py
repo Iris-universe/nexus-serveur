@@ -59,10 +59,11 @@ def matrice(nom, stl, n, pas):
     # décor : 0,4 mm de moins autour, 0,2 mm devant, pour ne pas scintiller avec la frame où elle est clipsée
     v = trimesh.util.concatenate([face(P / "face-led" / stl, BLANC, True), devant(r)]); piece(nom, v, boite([-c + .4, -c + .4, -64.2], [c - .4, c - .4, -53.1]), 128, None, 128, 3200)
 def dock():
-    """Le vrai dock plat, sur un socle simplifié (l'électronique) : le tout fait 16 mm, et ses dents entrent dans ce qu'on pose dessus."""
-    m = lire(P / "cubion-pieces/stl/06-dock-plat.stl"); m.apply_translation([0, 0, 54.6]); return devant(trimesh.util.concatenate([peint(m, COUVERCLE), peint(boite([-64.75, -64.75, 48], [64.75, 64.75, 54.6]), NOIR)]))
-def dock_simple():
-    d = trimesh.creation.annulus(21, 30, 2, sections=24); d.apply_translation([0, 0, 65]); return trimesh.util.concatenate([boite([-64.75, -64.75, -64], [64.75, 64.75, -48]), devant(d)])
+    """Le vrai dock plat, sur un socle simplifié (l'électronique) : le tout fait 16 mm, et sa couronne est celle du connecteur."""
+    m = lire(P / "cubion-pieces/stl/06-dock-plat.stl"); m.apply_translation([0, 0, 54.6]); c = m.triangles_center
+    m.update_faces((np.hypot(c[:, 0], c[:, 1]) > 30.6) | (c[:, 2] < 56)); m = trimesh.util.concatenate([m, boite([-31, -31, 55], [31, 31, 63.98])])   # sans sa couronne : le mod la dessine
+    return devant(trimesh.util.concatenate([peint(m, COUVERCLE), peint(boite([-64.75, -64.75, 48], [64.75, 64.75, 54.6]), NOIR)]))
+def dock_simple(): return boite([-64.75, -64.75, -64], [64.75, 64.75, -48])   # sa couronne est le connecteur, dessiné par le mod
 def tuyau_vrai(cadre=True):
     d = tempfile.mkdtemp() + "/m.off"; subprocess.run(["openscad", "-o", d, "-D", "TAILLE=128", "-D", 'MOTEUR="nema"', "-D", 'piece="montage"', P / "cubion-tuyau/vision/face-bague.scad"], check=True, capture_output=True)
     m = off(d); m.apply_translation([0, 0, 61]); return trimesh.util.concatenate([devant(m), *([peint(frame(), ARETE)] if cadre else [])])

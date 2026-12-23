@@ -1352,7 +1352,14 @@
     "aimant": 1
    },
    "mm": 32,
-   "effet": "Clic droit : allume ou éteint tout le cubion."
+   "effet": "Clic droit : allume ou éteint tout le cubion.",
+   "connecteurs": [
+    "sud",
+    "est",
+    "ouest",
+    "haut",
+    "bas"
+   ]
   },
   "bion_micro": {
    "nom": "Bion micro",
@@ -1364,7 +1371,14 @@
     "aimant": 1
    },
    "mm": 48,
-   "effet": "Entend à 8 blocs : un bruit allume le cubion 2 s."
+   "effet": "Entend à 8 blocs : un bruit allume le cubion 2 s.",
+   "connecteurs": [
+    "sud",
+    "est",
+    "ouest",
+    "haut",
+    "bas"
+   ]
   },
   "bion_gyro": {
    "nom": "Bion gyroscope",
@@ -1376,7 +1390,14 @@
     "aimant": 1
    },
    "mm": 32,
-   "effet": "Sent les secousses : quelqu'un qui atterrit, une explosion."
+   "effet": "Sent les secousses : quelqu'un qui atterrit, une explosion.",
+   "connecteurs": [
+    "sud",
+    "est",
+    "ouest",
+    "haut",
+    "bas"
+   ]
   },
   "bion_nfc": {
    "nom": "Bion NFC",
@@ -1388,7 +1409,14 @@
     "aimant": 1
    },
    "mm": 64,
-   "effet": "Un badge (clic droit) allume le cubion 2 s."
+   "effet": "Un badge (clic droit) allume le cubion 2 s.",
+   "connecteurs": [
+    "sud",
+    "est",
+    "ouest",
+    "haut",
+    "bas"
+   ]
   },
   "bion_radio": {
    "nom": "Bion radio 433",
@@ -1401,7 +1429,13 @@
     "aimant": 1
    },
    "mm": 64,
-   "effet": "Répète le signal aux autres bions radio, à 128 blocs."
+   "effet": "Répète le signal aux autres bions radio, à 128 blocs.",
+   "connecteurs": [
+    "est",
+    "ouest",
+    "haut",
+    "bas"
+   ]
   },
   "bion_ir": {
    "nom": "Bion infrarouge",
@@ -1413,7 +1447,13 @@
     "aimant": 1
    },
    "mm": 64,
-   "effet": "Envoie le signal droit devant, à 16 blocs, à un autre bion infrarouge. Un mur l'arrête, pas le verre."
+   "effet": "Envoie le signal droit devant, à 16 blocs, à un autre bion infrarouge. Un mur l'arrête, pas le verre.",
+   "connecteurs": [
+    "est",
+    "ouest",
+    "haut",
+    "bas"
+   ]
   },
   "bion_lumiere": {
    "nom": "Bion lumière",
@@ -1425,7 +1465,13 @@
     "aimant": 1
    },
    "mm": 32,
-   "effet": "Une lampe de 32 mm. Clic droit, ou n'importe quel signal, l'allume."
+   "effet": "Une lampe de 32 mm. Clic droit, ou n'importe quel signal, l'allume.",
+   "connecteurs": [
+    "sud",
+    "est",
+    "ouest",
+    "bas"
+   ]
   },
   "face_rgb": {
    "nom": "Face RGB",
@@ -1439,7 +1485,10 @@
    "mm": 128,
    "effet": "S'éclaire quand le cubion est allumé.",
    "ep": 3,
-   "montre": "anneau"
+   "montre": "anneau",
+   "connecteurs": [
+    "sud"
+   ]
   },
   "face_matrice": {
    "nom": "Face matrice 8 × 8",
@@ -1454,7 +1503,10 @@
    "mm": 64,
    "effet": "64 LED de couleur. Clic droit : dessine dessus.",
    "ep": 11,
-   "leds": 8
+   "leds": 8,
+   "connecteurs": [
+    "sud"
+   ]
   },
   "face_matrice_16": {
    "nom": "Face matrice 16 × 16",
@@ -1469,7 +1521,10 @@
    "mm": 128,
    "effet": "256 LED rouges. Clic droit : dessine dessus.",
    "ep": 11,
-   "leds": 16
+   "leds": 16,
+   "connecteurs": [
+    "sud"
+   ]
   },
   "face_hologramme": {
    "nom": "Face hologramme",
@@ -1485,7 +1540,10 @@
    "mm": 128,
    "effet": "Quatre plexis penchés font flotter une image. Tic s'y montre en volume.",
    "ep": 12,
-   "montre": "hologramme"
+   "montre": "hologramme",
+   "connecteurs": [
+    "sud"
+   ]
   },
   "face_batterie": {
    "nom": "Face batterie",
@@ -1498,7 +1556,10 @@
    },
    "mm": 128,
    "effet": "Garde le signal 30 s de plus.",
-   "ep": 12
+   "ep": 12,
+   "connecteurs": [
+    "sud"
+   ]
   },
   "cubion": {
    "nom": "Cubion 128",
@@ -1509,7 +1570,15 @@
     "pogo": 1
    },
    "mm": 128,
-   "effet": "La cage de 128 mm. On y met des bions, on y clipse des faces."
+   "effet": "La cage de 128 mm. On y met des bions, on y clipse des faces.",
+   "connecteurs": [
+    "nord",
+    "sud",
+    "est",
+    "ouest",
+    "haut",
+    "bas"
+   ]
   },
   "dock": {
    "nom": "Dock",
@@ -1523,7 +1592,10 @@
    },
    "mm": 128,
    "effet": "Donne le courant à ce qui est posé dessus. Clic droit : allumer ou couper.",
-   "ep": 16
+   "ep": 16,
+   "connecteurs": [
+    "nord"
+   ]
   },
   "face_tuyau_a": {
    "nom": "Face tuyau A",
@@ -1575,7 +1647,14 @@
    },
    "mm": 128,
    "effet": "Un vrai nid : relié au vrai internet, Tic peut y venir s'il en a envie. Clic droit : son réseau.",
-   "montre": "anneau"
+   "montre": "anneau",
+   "connecteurs": [
+    "sud",
+    "est",
+    "ouest",
+    "haut",
+    "bas"
+   ]
   }
  },
  "_composants": "mm = largeur, épaisseur, profondeur réelles, à plat ; g ; mA quand il sert ; fait = ce qu'il sait faire dans un plan ; dehors = doit toucher l'air libre ; vue = boîtes [x0,y0,z0,x1,y1,z1,couleur,1 si elle s'allume]."

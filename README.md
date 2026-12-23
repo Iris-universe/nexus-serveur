@@ -21,6 +21,7 @@ Java 1.21.1, NeoForge. Tout le code d'ici est libre (MIT).
 | **Décrocher** | clic gauche : seulement ce qu'on vise |
 | **Signal** | micro, gyroscope, badge NFC, interface ou redstone allument le cubion et ses voisins ; la radio porte à 128 blocs, l'infrarouge à 16, droit devant et sans mur ; la face RGB et le bion lumière éclairent ; il sort de la redstone |
 | **Faces matrice LED** | 8 × 8 en couleurs ou 16 × 16 rouge : clic droit pour dessiner dessus. Le dessin suit la face ; accroupi + clic droit pour la reprendre |
+| **Connecteur** | sur chaque face libre d'un bion, le même partout, quatre sens. Vise-en un : le bion s'aligne et se clipse, courant et données passent (anneaux allumés). De travers, rien ne passe. Accroupi + molette : un quart de tour |
 | **Dock** | ce qui est posé dessus a du courant ; clic droit pour allumer ou couper |
 | **Magasin stellaire** | une borne : panier, coordonnées, 1 minute, et un vaisseau pose le colis |
 | **Crédits** | 500 au départ ; le magasin rachète des minerais (1000 par jour au plus) ; `/credits`, `/credits payer` |

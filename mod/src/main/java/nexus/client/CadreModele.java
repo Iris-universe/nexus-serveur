@@ -21,7 +21,7 @@ import org.joml.*;
 
 /** Le modèle d'un cadre : ses bions (vraies formes, mailles/) sont cuits dans le tronçon du monde, comme de la pierre. Aucun coût par image. */
 public class CadreModele extends BakedModelWrapper<BakedModel> implements IDynamicBakedModel {
-    private record Cle(Pose pose, boolean on, boolean seule, int cases, int teinte) {}
+    private record Cle(Pose pose, boolean on, boolean seule, int cases, int teinte, int caches) {}
     private static final Map<Cle, List<BakedQuad>> CUITS = new ConcurrentHashMap<>();
     private static final Map<String, List<BakedQuad>> BRUTS = new ConcurrentHashMap<>();
     static Map<ModelResourceLocation, BakedModel> modeles = Map.of();
@@ -36,7 +36,7 @@ public class CadreModele extends BakedModelWrapper<BakedModel> implements IDynam
         if (vus == null) return List.of();
         List<BakedQuad> l = new ArrayList<>();
         var caches = caches(vus);
-        for (var v : vus) if (!caches.contains(v) && !v.reglage().contains("imp") && !v.reglage().contains("bouge") && !v.reglage().contains("bra")) { boolean s1 = seule(v.pose(), vus); l.addAll(quads(v.pose(), v.on(), s1, Pose.N, teinte(v.reglage()))); if (v.on() && v.pose().bion().leds() > 0) l.addAll(placer(Matrice.leds(v.pose().bion().leds(), v.reglage()), v.pose(), s1, Pose.N)); }
+        for (var v : vus) if (!caches.contains(v) && !v.reglage().contains("imp") && !v.reglage().contains("bouge") && !v.reglage().contains("bra")) { boolean s1 = seule(v.pose(), vus); l.addAll(quads(v.pose(), v.on(), s1, Pose.N, teinte(v.reglage()), v.clips().caches())); if (!v.clips().joints().isEmpty()) Clips.joints(l, v.clips().joints(), v.on()); if (!v.clips().pattes().isEmpty()) Clips.pattes(l, v.clips().pattes()); if (v.on() && v.pose().bion().leds() > 0) l.addAll(placer(Matrice.leds(v.pose().bion().leds(), v.reglage()), v.pose(), s1, Pose.N)); }
         return l;
     }
     /** Un cubion fermé sur ses six côtés ne montre plus son intérieur : inutile de le dessiner. */
@@ -63,15 +63,18 @@ public class CadreModele extends BakedModelWrapper<BakedModel> implements IDynam
             List<BakedQuad> l = new ArrayList<>(); RandomSource r = RandomSource.create(1);
             for (Direction d : Direction.values()) l.addAll(m.getQuads(null, d, r, ModelData.EMPTY, null));
             l.addAll(m.getQuads(null, null, r, ModelData.EMPTY, null));
-            return l;
+            Clips.ajouter(l, Catalogue.bion(k.endsWith("_on") ? k.substring(0, k.length() - 3) : k), k.endsWith("_on"), false); return l;
         });
     }
     /** La forme d'un bion (au repos : regarde le nord, son milieu à l'origine, 128 mm = 1) tournée et posée. `cases` = cases par unité : 64 dans un bloc. */
     static List<BakedQuad> quads(Pose p, boolean on, boolean seule, int cases) { return quads(p, on, seule, cases, -1); }
-    static List<BakedQuad> quads(Pose p, boolean on, boolean seule, int cases, int teinte) {
-        return CUITS.computeIfAbsent(new Cle(p, on, seule, cases, teinte), k -> {
+    static List<BakedQuad> quads(Pose p, boolean on, boolean seule, int cases, int teinte) { return quads(p, on, seule, cases, teinte, 0); }
+    /** caches : ses connecteurs qu'un voisin couvre, un bit chacun. */
+    static List<BakedQuad> quads(Pose p, boolean on, boolean seule, int cases, int teinte, int caches) {
+        return CUITS.computeIfAbsent(new Cle(p, on, seule, cases, teinte, caches), k -> {
             List<BakedQuad> brut = bruts(p.id() + (on ? "_on" : ""));
             if (brut.isEmpty()) brut = bruts(p.id());
+            if (caches != 0) brut = brut.stream().filter(q -> q.getTintIndex() < Clips.MARQUE || (caches >> q.getTintIndex() - Clips.MARQUE & 1) == 0).toList();
             return placer(teindre(brut, teinte, p.id().equals("cubion")), p, seule, cases);
         });
     }
@@ -90,6 +93,7 @@ public class CadreModele extends BakedModelWrapper<BakedModel> implements IDynam
         Quaternionf q = Rot.q(p.rot()); var c = p.boite().getCenter();
         Matrix4f m = new Matrix4f().translate((float) c.x * u, (float) c.y * u, (float) c.z * u).rotate(q).scale(e);
         if (seule) m.translate(0, 0, (16 - p.bion().ep()) / 128f);
+        else if (p.montee() && p.bion().plaque()) m.translate(0, 0, (8 - p.bion().ep() / 2f) / 128f);   // son dessin est mesuré depuis le milieu de sa case
         IQuadTransformer tr = QuadTransformers.applying(new Transformation(m));
         List<BakedQuad> l = new ArrayList<>(brut.size());
         for (BakedQuad o : brut) {
@@ -118,7 +122,7 @@ public class CadreModele extends BakedModelWrapper<BakedModel> implements IDynam
         }
     }
     static class Garni extends BakedModelWrapper<BakedModel> {
-        private final List<BakedQuad> plus = new ArrayList<>();
+        final List<BakedQuad> plus = new ArrayList<>();
         Garni(BakedModel b, List<BakedQuad> q) { super(b); plus.addAll(q); }
         Garni(BakedModel b, CustomData d) {
             super(b);

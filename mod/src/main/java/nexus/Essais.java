@@ -415,7 +415,7 @@ public class Essais {
         partir(j); h.succeed();
     }
     @GameTest(template = "vide") public static void le_dock_donne_le_courant(GameTestHelper h) {
-        h.setBlock(P, Registre.CADRE.get()); CadreBE b = h.getBlockEntity(P); Pose dock = new Pose("dock", 8, 0, 8, Rot.de(Direction.UP)), un = new Pose("bion_interface", 9, 1, 9, NORD), deux = new Pose("bion_gyro", 9, 3, 9, NORD), loin = new Pose("bion_gyro", 40, 0, 40, NORD);
+        h.setBlock(P, Registre.CADRE.get()); CadreBE b = h.getBlockEntity(P); Pose dock = new Pose("dock", 8, 0, 8, Rot.de(Direction.UP)), un = new Pose("bion_interface", 11, 1, 11, NORD), deux = new Pose("bion_gyro", 11, 3, 11, NORD), loin = new Pose("bion_gyro", 40, 0, 40, NORD);
         h.assertTrue(b.ajouter(dock) && b.ajouter(un) && b.ajouter(loin), "posés"); h.assertFalse(b.actif(), "déjà allumé"); b.basculer(b.trouver(dock)); h.assertTrue(b.trouver(un).on && !b.trouver(loin).on, "allumer");
         h.assertTrue(b.ajouter(deux) && b.trouver(deux).on, "posé après : pas de courant"); b.retirer(b.trouver(un)); h.assertTrue(!b.trouver(deux).on && b.trouver(dock).on, "débranché mais allumé");
         h.assertTrue(b.ajouter(un) && b.trouver(un).on && b.trouver(deux).on, "rebranché"); b.retirerSeule(b.trouver(dock)); h.assertFalse(b.actif(), "sans dock, encore allumé");
@@ -516,7 +516,7 @@ public class Essais {
     @GameTest(template = "vide", batch = "toile2", timeoutTicks = 400, skyAccess = true) public static void une_grande_antenne_ouvre_le_vrai_internet(GameTestHelper h) {
         var l = h.getLevel(); Courant c = Courant.de(l); BlockPos g = elec(h, Courant.Genre.GENERATEUR, 0, 0), g2 = elec(h, Courant.Genre.GENERATEUR, 0, 1), base = new BlockPos(2, 1, 2), I = new BlockPos(4, 1, 4); c.remplir(l, g, 2_000_000); c.remplir(l, g2, 2_000_000);
         bloc(h, base, mat(), secteur()); for (int y = 1; y < 5; y++) bloc(h, base.above(y), mat()); ((CadreBE) h.getBlockEntity(base.above(4))).ajouter(cote()); bloc(h, base.above(5), coupe());
-        Pose info = new Pose("essai:info", 30, 0, 30, NORD), rgb = new Pose("bion_lumiere", 34, 0, 30, NORD); CadreBE b = bloc(h, I, info, rgb); var r = b.trouver(info).reglage; r.putString("donnee", "essai.pluie"); r.putInt("sens", 0); r.putDouble("seuil", 1);
+        Pose info = new Pose("essai:info", 30, 0, 30, NORD), rgb = new Pose("bion_lumiere", 34, 1, 31, NORD); CadreBE b = bloc(h, I, info, rgb); var r = b.trouver(info).reglage; r.putString("donnee", "essai.pluie"); r.putInt("sens", 0); r.putDouble("seuil", 1);
         var d = new Dehors().nom("source.exemple.org", "1.1.1.1").page("source.exemple.org", ok("{\"current\":{\"rain\":1.5}}")); Internet.reseau = d;
         h.startSequence().thenExecuteAfter(12, () -> relier(h, g, g2, h.absolutePos(base)))
         .thenExecuteAfter(40, () -> { h.assertTrue(c.noeud(h.absolutePos(base)).demande() == 415, "watts : " + c.noeud(h.absolutePos(base)).demande()); var x = ici(h, I); h.assertTrue(x.barres() > 0 && !x.internet(), "5 m ne suffisent pas : " + x); h.assertTrue(d.branches.isEmpty() && !b.trouver(rgb).on, "demandé sans antenne"); h.setBlock(base.above(5), Blocks.AIR); bloc(h, base.above(5), mat()); bloc(h, base.above(6), coupe()); })

@@ -153,7 +153,7 @@ public final class Plan {
     boolean radio() { for (Compo c : composants) if (c.piece().puce().equals("radio")) return true; return false; }
     boolean sens(String s) { for (Compo c : composants) if (c.piece().sens().equals(s)) return true; return false; }
     /** Le nom de ce qui manque pour ce bloc, ou null. */
-    public String manque(Programme.Sorte s) { if (!puce()) return "une puce"; if (s.besoin.isEmpty() || fait(s.besoin)) return null; StringJoiner j = new StringJoiner(" ou "); for (var p : Catalogue.PIECES.values()) if (p.fait().equals(s.besoin)) j.add(p.nom()); return j.toString(); }
+    public String manque(Programme.Sorte s) { if (!puce()) return "une puce"; if (s.besoin.isEmpty() || fait(s.besoin) || s.besoin.equals("contact") && !connecteurs().isEmpty()) return null; StringJoiner j = new StringJoiner(" ou "); for (var p : Catalogue.PIECES.values()) if (p.fait().equals(s.besoin)) j.add(p.nom()); return j.toString(); }
     public List<Souci> soucis() {
         List<Souci> l = new ArrayList<>(); boolean[] air = air(); boolean vide = true; for (byte b : forme) if (b != 0) { vide = false; break; } if (vide) l.add(new Souci(true, "Il lui faut une coque", -1, -1));
         for (int i = 0; i < composants.size(); i++) { Compo c = composants.get(i); String n = c.piece().nom();
@@ -162,7 +162,7 @@ public final class Plan {
         for (int i = 0; i < blocs.size(); i++) { String m = manque(blocs.get(i).sorte); if (m != null) l.add(new Souci(true, "« " + blocs.get(i).sorte.nom + " » demande : " + m, -1, i)); }
         int k = Programme.boucle(this); if (k >= 0) l.add(new Souci(true, "Boucle sans « Attendre »", -1, k));
         int n = morceaux().size(); if (n > MORCEAUX_MAX) l.add(new Souci(true, "Forme trop détaillée : " + n + " morceaux, " + MORCEAUX_MAX + " au plus", -1, -1));
-        if (puce() && !fait("contact") && mAh() == 0) l.add(new Souci(false, "En vrai, il lui faudrait une batterie ou des contacts", -1, -1)); return l;
+        if (puce() && !fait("contact") && mAh() == 0 && connecteurs().isEmpty()) l.add(new Souci(false, "En vrai, il lui faudrait une batterie ou des contacts", -1, -1)); return l;
     }
     static String refus(Plan p) { for (Souci s : p.soucis()) if (s.bloque) return s.texte; return null; }
 
@@ -192,17 +192,39 @@ public final class Plan {
     }
     private static boolean tranche(byte[] f, boolean[] pris, int[] b, int a, int c) { int[] d = b.clone(); d[a] = b[a + 3]; d[a + 3] = d[a] + 1; for (int y = d[1]; y < d[4]; y++) for (int z = d[2]; z < d[5]; z++) for (int x = d[0]; x < d[3]; x++) { int k = i(x, y, z); if (f[k] != c && f[k] != -1 || pris[k] && f[k] != -1) return false; } return true; }
     private static float r(double v) { return Math.round(v * 10) / 10f; }
+    /** La place qu'il prend dans son cube, en mm : a premier coin, b dernier. */
+    private void bornes(int[] a, int[] b) {
+        int v = v();
+        for (int y = 0; y < N; y++) for (int z = 0; z < N; z++) for (int x = 0; x < N; x++) if (forme[i(x, y, z)] != 0) { int[] c = {x, y, z}; for (int k = 0; k < 3; k++) { a[k] = Math.min(a[k], c[k] * v); b[k] = Math.max(b[k], (c[k] + 1) * v); } }
+        for (Compo c : composants) for (int k = 0; k < 3; k++) { a[k] = Math.max(0, Math.min(a[k], c.min(k))); b[k] = Math.min(mm, Math.max(b[k], c.max(k))); }
+    }
+    /**
+     * Les faces libres ont toutes un connecteur, sans que le joueur le demande : au milieu, le grand si la face est pleine sur 64 mm, sinon le petit.
+     * Un écran, un micro, un bouton ou un trou à cet endroit : pas de connecteur. Places en mm dans le cube du plan.
+     */
+    public List<Connecteur> connecteurs() {
+        int[] a = {mm, mm, mm}, b = {0, 0, 0}; bornes(a, b); List<Connecteur> l = new ArrayList<>(); if (b[0] <= a[0]) return l;
+        for (Direction d : Direction.values()) for (int t : new int[]{Connecteur.GRAND, Connecteur.PETIT}) if (carre(a, b, d, t) != null) { float[] p = new float[3]; for (int k = 0; k < 3; k++) p[k] = (a[k] + b[k]) / 2f; int k = d.getAxis().ordinal(); p[k] = d.getAxisDirection() == Direction.AxisDirection.POSITIVE ? b[k] : a[k]; l.add(new Connecteur(p[0], p[1], p[2], d, t)); break; }
+        return l;
+    }
+    /** Les cases de surface qu'il prendrait : étage, puis première et dernière dans les deux sens de la face ; null : elles ne sont pas toutes là. */
+    private int[] carre(int[] a, int[] b, Direction d, int taille) {
+        int k = d.getAxis().ordinal(), u = (k + 1) % 3, w = (k + 2) % 3, v = v(), e = d.getAxisDirection() == Direction.AxisDirection.POSITIVE ? b[k] : a[k]; if (e % v != 0) return null; e = d.getAxisDirection() == Direction.AxisDirection.POSITIVE ? e / v - 1 : e / v;
+        int[] r = {e, bas(a[u] + b[u], taille, v), bas(a[w] + b[w], taille, v), haut(a[u] + b[u], taille, v), haut(a[w] + b[w], taille, v)}; int[] c = new int[3]; c[k] = e;
+        for (c[u] = r[1]; c[u] < r[3]; c[u]++) for (c[w] = r[2]; c[w] < r[4]; c[w]++) if (!dans(c[0], c[1], c[2]) || forme[i(c[0], c[1], c[2])] == 0 && !contacts(c)) return null; return r;
+    }
+    private static int bas(int somme, int taille, int v) { return Math.floorDiv(somme - taille, 2 * v); }
+    private static int haut(int somme, int taille, int v) { return Math.ceilDiv(somme + taille, 2 * v); }
     /** Le fichier de pièce qu'un univers lirait : sa vraie taille (le vide autour ne compte pas), son apparence, comment il se monte. */
     JsonObject piece() {
         boolean[] air = air(); int v = v(); int[] a = {mm, mm, mm}, b = {0, 0, 0}; List<float[]> l = new ArrayList<>();
-        for (int y = 0; y < N; y++) for (int z = 0; z < N; z++) for (int x = 0; x < N; x++) if (forme[i(x, y, z)] != 0) { int[] c = {x, y, z}; for (int k = 0; k < 3; k++) { a[k] = Math.min(a[k], c[k] * v); b[k] = Math.max(b[k], (c[k] + 1) * v); } }
-        for (Compo c : composants) for (int k = 0; k < 3; k++) { a[k] = Math.max(0, Math.min(a[k], c.min(k))); b[k] = Math.min(mm, Math.max(b[k], c.max(k))); } if (b[0] <= a[0]) throw new IllegalStateException("plan vide");
+        bornes(a, b); if (b[0] <= a[0]) throw new IllegalStateException("plan vide");
         for (int[] m : morceaux()) l.add(new float[]{m[0] * v, m[1] * v, m[2] * v, m[3] * v, m[4] * v, m[5] * v, m[6], 0}); for (Compo c : composants) if (libre(c, air)) l.addAll(c.boites());
         JsonObject o = new JsonObject(); JsonArray t = new JsonArray(), bo = new JsonArray(), e = new JsonArray(); for (int k = 0; k < 3; k++) t.add(b[k] - a[k]);
         for (float[] m : l) { JsonArray x = new JsonArray(); for (int k = 0; k < 6; k++) x.add(r(Math.clamp(m[k] - a[k % 3], 0, b[k % 3] - a[k % 3]))); x.add(String.format("#%06x", (int) m[6])); x.add((int) m[7]); bo.add(x); }
         e.add("bion"); e.add("plan"); o.addProperty("nom", nom); o.addProperty("etat", "idee"); o.add("mm", t); o.addProperty("effet", resume()); o.add("etiquettes", e); o.add("boites", bo);
         if (puce()) o.addProperty("puce", radio() ? "radio" : "fil"); if (montage != null && b[0] - a[0] == mm && b[1] - a[1] == mm && b[2] - a[2] == mm) for (String k : List.of("accroches", "prises")) if (montage.has(k)) o.add(k, montage.get(k));
-        o.add("plan", json()); return o;
+        JsonArray co = new JsonArray(); for (Connecteur c : connecteurs()) co.add(new Connecteur(c.x() - a[0], c.y() - a[1], c.z() - a[2], c.vers(), c.taille()).json()); o.add("connecteurs", co); o.add("plan", json()); return o;
     }
     /** Ce qu'il fait, en une ligne. */
     public String resume() {
@@ -213,15 +235,25 @@ public final class Plan {
     /** Ce que ce bion éclaire quand sa lampe est allumée ; 0 si la lumière ne sort pas. */
     int eclat() { boolean[] air = air(); int m = 0; for (Compo c : composants) if (c.piece().eclat() > m && libre(c, air)) m = c.piece().eclat(); return m; }
 
-    /** La coque seule, en STL : de quoi l'imprimer pour de vrai. */
-    public byte[] stl() {
-        List<float[]> t = new ArrayList<>(); int v = v();
-        for (int y = 0; y < N; y++) for (int z = 0; z < N; z++) for (int x = 0; x < N; x++) if (forme[i(x, y, z)] != 0) for (Direction d : Direction.values()) {
-            int X = x + d.getStepX(), Y = y + d.getStepY(), Z = z + d.getStepZ(); if (dans(X, Y, Z) && forme[i(X, Y, Z)] != 0) continue; int a = d.getAxis().ordinal(), u = (a + 1) % 3, w = (a + 2) % 3; boolean plus = d.getAxisDirection() == Direction.AxisDirection.POSITIVE; float[][] q = new float[4][]; int[] c = {x, y, z};
-            for (int k = 0; k < 4; k++) { int h = plus ? k : 3 - k; float[] p = {c[0], c[1], c[2]}; if (plus) p[a]++; if (h == 1 || h == 2) p[u]++; if (h >= 2) p[w]++; q[k] = new float[]{p[0] * v, (N - p[2]) * v, p[1] * v}; }   // l'imprimante a Z en haut
-            t.add(new float[]{q[0][0], q[0][1], q[0][2], q[1][0], q[1][1], q[1][2], q[2][0], q[2][1], q[2][2]}); t.add(new float[]{q[0][0], q[0][1], q[0][2], q[2][0], q[2][1], q[2][2], q[3][0], q[3][1], q[3][2]});
-        }
-        var b = ByteBuffer.allocate(84 + 50 * t.size()).order(java.nio.ByteOrder.LITTLE_ENDIAN); b.position(80); b.putInt(t.size());
-        for (float[] f : t) { var n = new org.joml.Vector3f(f[3] - f[0], f[4] - f[1], f[5] - f[2]).cross(f[6] - f[0], f[7] - f[1], f[8] - f[2]).normalize(); b.putFloat(n.x).putFloat(n.y).putFloat(n.z); for (float x : f) b.putFloat(x); b.putShort((short) 0); } return b.array();
+    /** La coque seule, en STL, avec le motif de ses connecteurs : de quoi l'imprimer pour de vrai. */
+    public byte[] stl() { return Coque.stl(this, connecteurs()); }
+    /** Pour qui le fabrique en vrai : où sont les connecteurs, ce qu'il leur faut, comment les câbler, et ce qui n'est pas sûr. */
+    public String connecteursTexte() {
+        var l = connecteurs(); if (l.isEmpty()) return "\nConnecteurs : aucun, toutes les faces sont prises.\n"; int n = l.size(); long g = l.stream().filter(c -> c.taille() == Connecteur.GRAND).count(), petits = n - g;
+        StringBuilder s = new StringBuilder("\nConnecteurs : " + n + ", à l'essai\nÀ L'ESSAI : la mécanique est dessinée, la partie électrique n'a jamais été fabriquée ni essayée. Fais-en deux avant d'en faire vingt.\n");
+        for (Connecteur c : l) { s.append("- ").append(c.cote()).append(" : ").append(c.taille()).append(" mm, milieu à ").append(Math.round(c.x())).append(", ").append(Math.round(c.y())).append(", ").append(Math.round(c.z())); String x = derriere(c); if (x != null) s.append(" ; trop près derrière : ").append(x); s.append("\n"); }
+        s.append("Pièces : ").append(n).append(" x disque contact-bion-v4-3 (Ø 12,9, épais de 1 mm), ").append(3 * n).append(" x picot à ressort C5221287, ").append(n).append(" x résistance 220 ohms"); if (g > 0) s.append(", ").append(8 * g).append(" x aimant Ø 6 x 3"); if (petits > 0) s.append(", ").append(8 * petits).append(" x aimant Ø 2 x 2");
+        s.append("\nAimants : une dent, le nord dehors ; un creux, le sud dehors. Le même partout, sinon deux bions se repoussent.\nCâblage de chaque disque, du centre vers le bord : +5V, DATA, GND. Tous les +5V ensemble, tous les GND ensemble, et chaque DATA vers la puce à travers sa résistance de 220 ohms.\nÀ percer dans la coque, au milieu de chaque motif : un trou de 9 mm pour les fils. Les dents dépassent de la coque : il faut des supports sous la face du bas.\n");
+        if (petits > 0) s.append("Un petit connecteur entouré de coque à plus de 21 mm de son centre bute, en vrai, sur les dents d'un connecteur de 64 : le jeu n'en tient pas compte.\n"); return s.toString();
     }
+    private String derriere(Connecteur c) {
+        int k = c.vers().getAxis().ordinal(); float[] m = {c.x(), c.y(), c.z()}; double f = Connecteur.fond(c.taille()), d = c.taille() / 2.0; boolean plus = c.vers().getAxisDirection() == Direction.AxisDirection.POSITIVE;
+        for (Compo x : composants) { if (x.piece().fait().equals("contact")) continue; boolean la = true; for (int i = 0; i < 3; i++) { double a = i != k ? m[i] - d : plus ? m[i] - f : m[i], b = i != k ? m[i] + d : plus ? m[i] : m[i] + f; la &= x.min(i) < b && x.max(i) > a; } if (la) return x.piece().nom(); } return null;
+    }
+    /** Pour Coque : les cases de surface sous ce connecteur. */
+    int[] carre(Connecteur c) { int[] a = {mm, mm, mm}, b = {0, 0, 0}; bornes(a, b); return carre(a, b, c.vers(), c.taille()); }
+    /** Il y a un composant dans cette case. Des contacts posés là où vient un connecteur n'y comptent pas : ses trois anneaux les remplacent. */
+    boolean prise(int x, int y, int z) { return en(false, x, y, z); }
+    private boolean contacts(int[] c) { return en(true, c[0], c[1], c[2]) && !prise(c[0], c[1], c[2]); }
+    private boolean en(boolean contacts, int... q) { for (Compo c : composants) if (c.piece().fait().equals("contact") == contacts) { int[] k = cases(c); boolean la = true; for (int n = 0; n < 3; n++) la &= q[n] >= k[n] && q[n] <= k[n + 3]; if (la) return true; } return false; }
 }

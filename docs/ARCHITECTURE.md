@@ -311,6 +311,19 @@ Capacité `chaine@1`. **Aucun bloc usine** : une ligne est tout ce qui se touche
 - **Le dessin** : le serveur n'envoie que les départs et les arrivées ; chaque jeu calcule les mouvements. Les pièces mobiles portent `bouge` et ne sont plus dans le décor.
 - **Quand le jeu triche** : bras, prise de test, régie, convoyeur et caisse sont à l'échelle mais sans plan réel (« idée ») ; un vrai bras de cette taille n'aurait pas la précision pour souder. Les durées sont raccourcies, comme pour l'imprimante.
 
+## Le connecteur (`Connecteur`, `Coque`, `client/Clips`, `outils/connecteur.py`, `outils/pieces-connecteurs.py`)
+
+Un seul connecteur, hermaphrodite, dans quatre sens. Le mod part du principe qu'il existe ; en vrai il est dessiné, jamais fabriqué ni essayé (« à l'essai » partout).
+
+- **Une pièce dit où elle en a** (`connecteur@1`) : `"connecteurs": ["sud", {"vers": "haut", "ou": [65, 9.4, 65], "taille": 64}]`. Un nom seul = au milieu de ce côté, le plus grand qui tient. Deux tailles : 64 (couronne et anneaux) et 16 (anneaux et clés de coin). Les deux se branchent ensemble. Absent = aucun.
+- **`"ossature": true`** : une pièce qui n'est ni bion ni cage mais relie ce qui la touche (convoyeur, mât, plateau, établi…).
+- **Ce qui relie** (`Connecteur.lies`), toujours au contact : deux connecteurs face à face et alignés (à 1,1 mm près) ; une cage ou une ossature ; deux faces côte à côte ; une pièce vissée à la sienne (`montage@1`). Rien d'autre.
+- **Les anciennes constructions** : un cadre sauvé sans `liens` date d'avant ; ses pièces sont marquées `a` et restent reliées entre elles au simple contact. Une pièce reprise puis reposée perd la marque.
+- **La forme** vient d'une seule fonction, `Connecteur.relief` : le STL et les essais s'en servent ; `outils/connecteur.py` a les mêmes cotes pour les images. Un connecteur couvert n'est pas dessiné.
+- **Les plans** en reçoivent d'office (`Plan.connecteurs`) sur chaque face dont le milieu est plein. Des contacts à cet endroit sont remplacés par lui.
+- **Le jeu triche ici** : un petit connecteur entouré de coque à plus de 21 mm bute, en vrai, sur les dents d'un grand (un bion de 48 sur un de 64). L'export du plan le dit.
+- `outils/pieces-connecteurs.py` se relance après les autres `pieces-*.py`, qui réécrivent les pièces.
+
 ## Au final, tout est un bion
 
 Le but : des composants (imprimés, gravés, brasés) font un bion, des bions font un cubion, et une machine **est** un cubion. Le jeu sert à concevoir de vraies machines, puis à en sortir les plans.

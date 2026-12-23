@@ -46,7 +46,7 @@ public class NexusClient {
             for (String d : DECORS) e.register(CadreModele.lieu(d));
         });
         bus.addListener((ModelEvent.ModifyBakingResult e) -> e.getModels().replaceAll((k, m) -> k.id().equals(Registre.id("cadre")) ? new CadreModele(m)
-            : k.id().equals(Registre.id("tuyau")) && !k.variant().equals("inventory") ? new TuyauModele(m) : k.id().equals(Registre.id("cubion")) && k.variant().equals("inventory") ? new CadreModele.Contenu(m) : k.id().equals(Registre.id("piece")) && k.variant().equals("inventory") ? new Boites.EnMain(m) : k.variant().equals("inventory") && Catalogue.BIONS.containsKey(k.id().getPath()) && Catalogue.BIONS.get(k.id().getPath()).leds() > 0 ? new Matrice.EnMain(m, Catalogue.BIONS.get(k.id().getPath())) : m));
+            : k.id().equals(Registre.id("tuyau")) && !k.variant().equals("inventory") ? new TuyauModele(m) : k.id().equals(Registre.id("cubion")) && k.variant().equals("inventory") ? new CadreModele.Contenu(m) : k.id().equals(Registre.id("piece")) && k.variant().equals("inventory") ? new Boites.EnMain(m) : k.variant().equals("inventory") && Catalogue.BIONS.containsKey(k.id().getPath()) && Catalogue.BIONS.get(k.id().getPath()).leds() > 0 ? new Matrice.EnMain(new Clips.EnMain(m, Catalogue.BIONS.get(k.id().getPath())), Catalogue.BIONS.get(k.id().getPath())) : k.variant().equals("inventory") && Catalogue.BIONS.containsKey(k.id().getPath()) && !Catalogue.BIONS.get(k.id().getPath()).connecteurs().isEmpty() ? new Clips.EnMain(m, Catalogue.BIONS.get(k.id().getPath())) : m));
         bus.addListener((ModelEvent.BakingCompleted e) -> CadreModele.recharger(e.getModels()));
         bus.addListener((RegisterKeyMappingsEvent e) -> { e.register(ZOOM); e.register(REGARDER); });
         bus.addListener((RegisterGuiLayersEvent e) -> e.registerAbove(VanillaGuiLayers.CROSSHAIR, Registre.id("visee"), (g, t) -> etiquette(g))); bus.addListener((RegisterGuiLayersEvent e) -> e.registerAbove(VanillaGuiLayers.HOTBAR, Registre.id("barres"), (g, t) -> Telephone.barres(g)));
@@ -101,7 +101,8 @@ public class NexusClient {
         LocalPlayer j = Minecraft.getInstance().player;
         if (j == null || !precis(j) || Minecraft.getInstance().screen != null) return;
         ItemStack s = j.getMainHandItem(); boolean plus = e.getScrollDeltaY() > 0; int r;
-        var vu = cible(); if (vu != null && vu.pose().montee()) { int k = s.getOrDefault(Registre.ROT.get(), 0); r = k & ~3 | (k + (plus ? 1 : 3)) & 3; }
+        var vu = cible(); if (vu != null && vu.pose().montee() && !vu.clip()) { int k = s.getOrDefault(Registre.ROT.get(), 0); r = k & ~3 | (k + (plus ? 1 : 3)) & 3; }
+        else if (vu != null && vu.clip() && !vu.pose().bion().plaque()) { var a = vu.sur(); r = Rot.proche(new org.joml.Quaternionf().rotationAxis((plus ? 1 : -1) * (float) Math.PI / 2, a.getStepX(), a.getStepY(), a.getStepZ()).mul(Rot.q(vu.pose().rot()))); }
         else if (((BionItem) s.getItem()).bion(s).plaque()) r = Math.floorMod(s.getOrDefault(Registre.ROT.get(), 0) + (plus ? 1 : 3), 4);
         else r = Rot.proche(new org.joml.Quaternionf().rotationY((plus ? 1 : -1) * (float) Math.PI / 2).mul(Rot.q(Grille.orientation(s, j))));
         s.set(Registre.ROT.get(), r); PacketDistributor.sendToServer(new Reseau.Tourner(r)); e.setCanceled(true);
