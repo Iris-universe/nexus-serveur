@@ -73,13 +73,13 @@ public final class Ecrans {
             bouton(g, mx, my, gx + 176, gy + 5, 50, 15, "Vendre", true, vente, () -> vente = true);
             g.fill(gx + 228, gy + 26, gx + 229, gy + haut - 8, TRAIT);
             ItemStack bulle = ItemStack.EMPTY;
-            int i = 0, rangs = (Catalogue.PIECES.size() + 1) / 2; haut0 = Math.clamp(haut0, 0, Math.max(0, rangs - RANGS));
+            int i = 0, rangs = (Catalogue.articles().size() + 1) / 2; haut0 = Math.clamp(haut0, 0, Math.max(0, rangs - RANGS));
             if (!vente && rangs > RANGS) { int h = RANGS * 24 - 1, b = h * RANGS / rangs; g.fill(gx + 224, gy + 27, gx + 226, gy + 27 + h, CARTE); g.fill(gx + 224, gy + 27 + (h - b) * haut0 / (rangs - RANGS), gx + 226, gy + 27 + (h - b) * haut0 / (rangs - RANGS) + b, VIF); }
-            if (!vente) for (var p : Catalogue.PIECES.values()) {
+            if (!vente) for (String p : Catalogue.articles()) {
                 int x = gx + 8 + i % 2 * 109, y = gy + 27 + (i / 2 - haut0) * 24, rang = i++ / 2 - haut0; if (rang < 0 || rang >= RANGS) continue;
-                ItemStack s = objet("nexus", p.id());
-                if (carte(g, mx, my, x, y, s, p.nom(), p.prix() + " cr", panier.getOrDefault(p.id(), 0))) bulle = s;
-                zones.add(new Zone(x, y, 106, 23, () -> panier.merge(p.id(), hasShiftDown() ? 8 : 1, (a, b) -> Math.min(Magasin.PAR_LIGNE, a + b))));
+                ItemStack s = CadreBE.objet(p);
+                if (carte(g, mx, my, x, y, s, Catalogue.nom(p), Catalogue.prix(p) + " cr", panier.getOrDefault(p, 0))) bulle = s;
+                zones.add(new Zone(x, y, 106, 23, () -> panier.merge(p, hasShiftDown() ? 8 : 1, (a, b) -> Math.min(Magasin.PAR_LIGNE, a + b))));
             }
             else for (var e : Magasin.RACHAT.entrySet()) {
                 int x = gx + 8 + i % 2 * 109, y = gy + 27 + i / 2 * 24; i++;
@@ -93,7 +93,7 @@ public final class Ecrans {
             for (var e : List.copyOf(panier.entrySet())) {
                 if (n >= 7) { t(g, "… " + (panier.size() - 6) + " autres", x, y + 12 + n * 11, GRIS); break; }
                 int yy = y + 12 + n++ * 11; boolean s = mx >= x && mx < x + 100 && my >= yy && my < yy + 11;
-                t(g, court(e.getValue() + " " + Catalogue.PIECES.get(e.getKey()).nom(), 98), x, yy, s ? VIF : CLAIR);
+                t(g, court(e.getValue() + " " + Catalogue.nom(e.getKey()), 98), x, yy, s ? VIF : CLAIR);
                 zones.add(new Zone(x, yy, 100, 11, () -> panier.computeIfPresent(e.getKey(), (k, q) -> q > 1 && !hasShiftDown() ? q - 1 : null)));
             }
             if (panier.isEmpty()) t(g, "vide", x, y + 12, 0xFF4A5470);

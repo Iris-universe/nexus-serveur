@@ -18,17 +18,18 @@ import net.minecraft.world.phys.*;
 public final class Machines extends SavedData {
     /** Ce qu'une pièce apporte, écrit par l'univers : `machine` dans son fichier. Watts pris ; portée d'une antenne en blocs, ce qu'elle gagne par mètre de haut, et son maximum ; hauteur qu'il faut à une passerelle. */
     record Role(boolean secteur, int watts, int portee, int parMetre, int max, boolean passerelle, int hauteur, boolean donnee, /** On y conçoit des bions ; ce que l'univers y met (Etabli). null : non. */ JsonObject etabli,
-                /** Elle imprime (Imprimante) : descente seule en mm, travers en mm, ms par gramme. null : non. */ int[] tete, /** Un portique : largeur, profondeur, hauteur parcourues, en mm. */ int[] axes, boolean plateau, /** Grammes de filament au plus. */ int bobine, /** Un fer à souder (Brasage). null : non. */ Brasage.Fer fer, /** Dixièmes de gramme d'étain au plus. */ int etain) {
+                /** Elle imprime (Imprimante) : descente seule en mm, travers en mm, ms par gramme. null : non. */ int[] tete, /** Un portique : largeur, profondeur, hauteur parcourues, en mm. */ int[] axes, boolean plateau, /** Grammes de filament au plus. */ int bobine, /** Un fer à souder (Brasage). null : non. */ Brasage.Fer fer, /** Dixièmes de gramme d'étain au plus. */ int etain, /** Une plaque de cuivre : une fraise y taille un circuit. */ boolean cuivre) {
         static Role lire(JsonObject o) {
             JsonObject a = o.has("antenne") ? o.getAsJsonObject("antenne") : null, p = o.has("passerelle") ? o.getAsJsonObject("passerelle") : null; JsonObject t = o.has("tete") ? o.getAsJsonObject("tete") : null, x = o.has("portique") ? o.getAsJsonObject("portique") : null; int portee = a == null ? 0 : n(a, "portee", 48, 1, 512);
             return new Role(vrai(o, "secteur"), n(o, "watts", 0, 0, 1_000_000), portee, a == null ? 0 : n(a, "par-metre", 0, 0, 64), a == null ? 0 : n(a, "max", portee, portee, 512), p != null, p == null ? 0 : n(p, "hauteur", 0, 0, 256), vrai(o, "donnee"), o.has("etabli") ? Etabli.verifier(o.getAsJsonObject("etabli")) : null,
-                t == null ? null : new int[]{n(t, "course", 256, 16, 2048), n(t, "travers", 128, 16, 1024), n(t, "ms-par-gramme", 500, 10, 10_000)}, x == null ? null : new int[]{n(x, "largeur", 256, 16, 1024), n(x, "profondeur", 256, 16, 1024), n(x, "hauteur", 256, 16, 1024)}, vrai(o, "plateau"), n(o, "bobine", 0, 0, 10_000), o.has("fer") ? Brasage.Fer.lire(o.getAsJsonObject("fer")) : null, n(o, "etain", 0, 0, 100_000));
+                t == null ? null : new int[]{n(t, "course", 256, 16, 2048), n(t, "travers", 128, 16, 1024), t.has("ms-par-mm") ? n(t, "ms-par-mm", 50, 1, 10_000) : n(t, "ms-par-gramme", 500, 10, 10_000), t.has("ms-par-mm") ? 1 : 0}, x == null ? null : new int[]{n(x, "largeur", 256, 16, 1024), n(x, "profondeur", 256, 16, 1024), n(x, "hauteur", 256, 16, 1024)}, vrai(o, "plateau"), n(o, "bobine", 0, 0, 10_000), o.has("fer") ? Brasage.Fer.lire(o.getAsJsonObject("fer")) : null, n(o, "etain", 0, 0, 100_000), vrai(o, "cuivre"));
         }
         private static boolean vrai(JsonObject o, String k) { return o.has(k) && o.get(k).getAsBoolean(); }
         private static int n(JsonObject o, String k, int d, int min, int max) { int v = o.has(k) ? o.get(k).getAsInt() : d; if (v < min || v > max) throw new IllegalStateException("machine : " + k + " de " + min + " à " + max); return v; }
         boolean relais() { return portee > 0 || passerelle; }
         boolean bouton() { return secteur || relais() || donnee || etabli != null || imprime() || fer != null; }
-        /** Un bout d'imprimante. */ boolean imprime() { return tete != null || axes != null || plateau; }
+        /** Un bout d'imprimante. */ boolean imprime() { return tete != null || axes != null || plateau || cuivre; }
+        /** Sa tête porte une fraise : elle taille au lieu d'imprimer. */ boolean fraise() { return tete != null && tete[3] == 1; }
     }
     /** Une antenne, ou une passerelle (portée 0) : au plus une de chaque par bloc. */
     static final class Station {

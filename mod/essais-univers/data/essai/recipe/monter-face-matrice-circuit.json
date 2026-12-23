@@ -1,0 +1,40 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "type": "neoforge:components",
+   "items": "nexus:piece",
+   "components": {
+    "nexus:piece": "essai:pcb-face-rgb-brasee"
+   },
+   "strict": false
+  },
+  {
+   "item": "nexus:pico"
+  },
+  {
+   "item": "nexus:pogo"
+  },
+  {
+   "type": "neoforge:compound",
+   "children": [
+    {
+     "item": "nexus:coque"
+    },
+    {
+     "type": "neoforge:components",
+     "items": "nexus:piece",
+     "components": {
+      "nexus:piece": "essai:plaque-64"
+     },
+     "strict": false
+    }
+   ]
+  }
+ ],
+ "result": {
+  "id": "nexus:face_matrice",
+  "count": 1
+ }
+}

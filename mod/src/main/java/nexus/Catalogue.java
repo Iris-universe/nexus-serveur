@@ -42,8 +42,16 @@ public final class Catalogue {
     /** Les pièces des univers, par nom complet (« univers:piece »). Remplacée d'un coup : le dessin la lit depuis d'autres fils. */
     static volatile Map<String, Bion> venues = Map.of();
     public static Map<String, Bion> venues() { return venues; }
+    /** Les pièces d'univers que le magasin vend, et leur prix. */
+    private static volatile Map<String, Integer> ventes = Map.of();
+    static void prix(Map<String, Integer> m) { ventes = Collections.unmodifiableMap(new LinkedHashMap<>(m)); }
+    /** 0 : pas à vendre. */
+    public static int prix(String id) { Piece p = PIECES.get(id); return p != null ? p.prix() : ventes.getOrDefault(id, 0); }
+    /** Tout ce que le magasin vend, composants d'abord. */
+    public static List<String> articles() { List<String> l = new ArrayList<>(PIECES.keySet()); for (String k : ventes.keySet()) if (venues.containsKey(k)) l.add(k); return l; }
+    public static String nom(String id) { Piece p = PIECES.get(id); Bion b = p == null ? bion(id) : null; return p != null ? p.nom() : b != null ? b.nom() : id; }
     /** Reçu du serveur. En solo, le jeu et le serveur partagent déjà la même liste. */
-    static void recevoir(List<Reseau.PieceVue> l) { Map<String, Bion> m = new LinkedHashMap<>(); for (var p : l) m.put(p.id(), de(p)); venues = Collections.unmodifiableMap(m); }
+    static void recevoir(List<Reseau.PieceVue> l) { Map<String, Bion> m = new LinkedHashMap<>(); Map<String, Integer> v = new TreeMap<>(); for (var p : l) { m.put(p.id(), de(p)); if (p.prix() > 0) v.put(p.id(), p.prix()); } venues = Collections.unmodifiableMap(m); prix(v); }
     /** Une pièce de plus, sans rien changer aux autres : un bion qui vient d'être inventé. */
     private static Bion de(Reseau.PieceVue p) { return new Bion(p.id(), p.nom(), p.etat(), Collections.max(p.taille()), 0, p.effet(), Map.of(), p.taille(), p.bouton(), p.montage(), 0, p.outil(), p.secteur()); }
     static void ajouter(Reseau.PieceVue p) { Map<String, Bion> m = new LinkedHashMap<>(venues); m.put(p.id(), de(p)); venues = Collections.unmodifiableMap(m); }

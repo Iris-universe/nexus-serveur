@@ -275,6 +275,18 @@ Capacité `braser@1`. **Aucun bloc poste à braser** : un fer, et ce qui est pos
 
 Ce que le jeu simplifie : 0,26 s par point au lieu de 2 à 3 s, 0,1 g d'étain par point, aucun raté, ni flux ni fumée à aspirer, la charge de la batterie n'est pas comptée. Les fils suivent un trajet lisible, pas un vrai plan de câblage, et l'électronique ne se plie pas à la forme de la coque.
 
+## Les circuits imprimés (`Circuit`, `client/Boites`, `outils/pcb.py`, `outils/pieces-pcb.py`)
+Capacité `pcb@1`. Une pièce qui a `pcb` est un vrai PCB : `outils/pcb.py FICHIER.kicad_pcb` lit le contour, les pistes, les pastilles, les vias, les trous et les composants, rien n'est redessiné à la main.
+
+- Tout est en **mm depuis le coin** (x est, z sud) ; face `0` dessus, `1` dessous, `2` les deux. Le mod vérifie tout avant d'accepter : dimensions, faces, composants connus, au moins un composant. Une carte refusée ne casse pas l'univers voisin.
+- Sa jumelle `-brasee` est créée d'office, avec ses composants : l'univers n'écrit que la carte nue.
+- **La tailler** : une tête à `ms-par-mm` (une fraise) à la place de la buse, sous le même portique, et une plaque `cuivre` sur le plateau. 150 W pendant le travail. Le circuit remplace la plaque quand c'est fini ; arrêtée avant, la plaque reste.
+- **L'acheter** : `prix` dans la pièce, le magasin stellaire la livre.
+- **La braser** : ses points sont ses pastilles. Un petit composant à plat prend d'un geste, une patte qui traverse se brase de l'autre côté : la carte se retourne seule.
+- Des recettes `monter-*` en font un bion.
+
+Ce que le jeu simplifie : le dessous est taillé sans retourner la plaque, les trous sont percés par le même outil et métallisés d'office, le vernis est déjà là, les plans de masse ne sont pas dessinés, les courbes du contour sont faites de petites marches et la fraise va bien plus vite qu'une vraie.
+
 ## Au final, tout est un bion
 
 Le but : des composants (imprimés, gravés, brasés) font un bion, des bions font un cubion, et une machine **est** un cubion. Le jeu sert à concevoir de vraies machines, puis à en sortir les plans.

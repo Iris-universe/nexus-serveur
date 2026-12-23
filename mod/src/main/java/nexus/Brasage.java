@@ -39,6 +39,8 @@ public final class Brasage {
     /** L'ouvrage sur le tapis ; null : illisible. */
     public static Electronique sur(CompoundTag b) { return Electronique.deTexte(b.getString("e")); }
     public static boolean brase(CompoundTag b, int n) { long[] l = b.getLongArray("fait"); return n >> 6 < l.length && (l[n >> 6] >> (n & 63) & 1) != 0; }
+    /** La carte est-elle retournée sur le tapis ? */
+    public static boolean retournee(CompoundTag b, Electronique x) { return x.retournee(i -> brase(b, i), b.getBoolean("de")); }
     private static int combien(CompoundTag b) { int n = 0; for (long x : b.getLongArray("fait")) n += Long.bitCount(x); return n; }
     private static long[] tous(int n) { long[] l = new long[(n + 63) / 64]; for (int i = 0; i < n; i++) l[i >> 6] |= 1L << (i & 63); return l; }
 
@@ -86,33 +88,41 @@ public final class Brasage {
     private static Plan plan(ItemStack s) { var d = s.is(Registre.PIECE.get()) ? Univers.connue(s.getOrDefault(Registre.ID_PIECE.get(), "")) : null; return d != null && Plans.est(d) ? Plan.lire(d.brut().getAsJsonObject("plan")) : null; }
     /** Ce qu'il y a dans cet objet, si on sait l'ouvrir ici : tout ce qu'il rend. null : rien à dessouder. */
     private static Map<String, Integer> ouvrir(ItemStack s, Fer f) {
-        if (s.isEmpty() || !(s.getItem() instanceof BionItem i) || s.has(Registre.ORIGINE.get()) || !Paquet.contenu(Paquet.de(s)).isEmpty()) return null; var e = Electronique.dans(s); if (!e.isEmpty()) { Map<String, Integer> m = new LinkedHashMap<>(); for (String k : e) m.merge(k, 1, Integer::sum); return m; }
+        if (s.isEmpty() || !(s.getItem() instanceof BionItem i) || s.has(Registre.ORIGINE.get()) || !Paquet.contenu(Paquet.de(s)).isEmpty()) return null; if (Circuit.brasee(s.getOrDefault(Registre.ID_PIECE.get(), "")) && Electronique.dans(s).isEmpty()) return null; var e = Electronique.dans(s); if (!e.isEmpty()) { Map<String, Integer> m = new LinkedHashMap<>(); for (String k : e) m.merge(k, 1, Integer::sum); return m; }
         String k = i.id(s); if (f.recettes.containsKey(k) && Catalogue.BIONS.containsKey(k)) return Catalogue.BIONS.get(k).recette(); Plan p = plan(s); return p == null || p.composants.isEmpty() ? null : p.besoin();
     }
     private static Electronique dedans(Map<String, Integer> m, Fer f) { try { return Electronique.de(Electronique.aBraser(m, f.broches), f.broches); } catch (IllegalStateException e) { return null; } }
     private static List<Reseau.Brasable> liste(ServerPlayer j, Fer f) {
         List<Reseau.Brasable> l = new ArrayList<>(); var sac = j.getInventory().items;
         for (int i = 0; i < sac.size(); i++) { Plan p = Plan.deballer(Etabli.PlanItem.octets(sac.get(i))); Electronique e = p == null ? null : dedans(p.besoin(), f); if (e != null) l.add(new Reseau.Brasable("plan:" + i, p.nom, String.join(",", e.ids), e.points.size())); }
+        for (int i = 0; i < sac.size(); i++) { Electronique e = nue(sac.get(i)); if (e != null) l.add(new Reseau.Brasable("carte:" + i, Catalogue.nom(e.carte), compte(e.ids), e.points.size())); }
         f.recettes.forEach((k, ids) -> { var b = Catalogue.bion(k); l.add(new Reseau.Brasable("pour:" + k, b == null ? k : b.nom(), String.join(",", ids), Electronique.de(ids, f.broches).points.size())); });
-        for (int i = 0; i < sac.size(); i++) { var m = ouvrir(sac.get(i), f); Electronique e = m == null ? null : dedans(m, f); if (e != null) l.add(new Reseau.Brasable("sac:" + i, sac.get(i).getHoverName().getString(), String.join(",", e.ids), e.points.size())); }
+        for (int i = 0; i < sac.size(); i++) { var m = ouvrir(sac.get(i), f); Electronique e = m == null ? null : brasee(sac.get(i)); if (e == null && m != null) e = dedans(m, f); if (e != null) l.add(new Reseau.Brasable("sac:" + i, sac.get(i).getHoverName().getString(), compte(e.ids), e.points.size())); }
         return l;
     }
+
+    /** Un circuit nu de ce sac, prêt à être garni. */
+    private static Electronique nue(ItemStack s) { String k = s.is(Registre.PIECE.get()) ? s.getOrDefault(Registre.ID_PIECE.get(), "") : ""; return k.isEmpty() || Circuit.brasee(k) || s.has(Registre.ORIGINE.get()) || !Univers.ici(k) ? null : Electronique.carte(k); }
+    /** L'ouvrage d'un circuit déjà brasé. */
+    private static Electronique brasee(ItemStack s) { String k = s.is(Registre.PIECE.get()) ? s.getOrDefault(Registre.ID_PIECE.get(), "") : ""; return Circuit.brasee(k) && Univers.ici(k) ? Electronique.carte(Circuit.nue(k)) : null; }
+    /** « condo*30,ws2812*64 » */
+    private static String compte(List<String> ids) { Map<String, Integer> m = new LinkedHashMap<>(); for (String k : ids) m.merge(k, 1, Integer::sum); StringJoiner j = new StringJoiner(","); m.forEach((k, n) -> j.add(n > 1 ? k + "*" + n : k)); return j.toString(); }
 
     // --- les gestes ------------------------------------------------------------------------------------------------------------------------------
     /** Pose les composants sur le tapis. null : c'est fait. */
     static String commencer(ServerPlayer j, Imprimante.Bloc h, String cle) {
-        Posee f = h.posee(); Fer r = f == null ? null : fer(f.pose); if (r == null) return "Il lui faut un fer"; if (f.reglage.contains("bra")) return "Il y a déjà quelque chose sur le tapis"; Electronique x; Map<String, Integer> rend = Map.of(); ItemStack ouvert = ItemStack.EMPTY; List<String> ids;
+        Posee f = h.posee(); Fer r = f == null ? null : fer(f.pose); if (r == null) return "Il lui faut un fer"; if (f.reglage.contains("bra")) return "Il y a déjà quelque chose sur le tapis"; Electronique x; Map<String, Integer> rend = Map.of(); ItemStack ouvert = ItemStack.EMPTY, plaque = ItemStack.EMPTY; Electronique sur = null; List<String> ids;
         if (cle.startsWith("pour:")) { ids = r.recettes.get(cle.substring(5)); if (ids == null) return "Choisis quelque chose"; }
         else {
             int i; try { i = Integer.parseInt(cle.substring(cle.indexOf(':') + 1)); } catch (NumberFormatException e) { return "Choisis quelque chose"; } if (i < 0 || i >= j.getInventory().items.size()) return "Choisis quelque chose"; ItemStack s = j.getInventory().items.get(i); Map<String, Integer> m;
-            if (cle.startsWith("plan:")) { Plan p = Plan.deballer(Etabli.PlanItem.octets(s)); if (p == null) return "Ce plan n'est plus dans ton sac"; m = p.besoin(); } else if (cle.startsWith("sac:")) { m = ouvrir(s, r); if (m == null) return "Rien à dessouder là-dedans"; ouvert = s; } else return "Choisis quelque chose";
-            ids = Electronique.aBraser(m, r.broches); if (!ouvert.isEmpty()) { rend = new LinkedHashMap<>(m); for (String k : ids) rend.merge(k, -1, Integer::sum); }
+            if (cle.startsWith("carte:")) { sur = nue(s); if (sur == null) return "Ce circuit n'est plus dans ton sac"; plaque = s; m = Map.of(); } else if (cle.startsWith("plan:")) { Plan p = Plan.deballer(Etabli.PlanItem.octets(s)); if (p == null) return "Ce plan n'est plus dans ton sac"; m = p.besoin(); } else if (cle.startsWith("sac:")) { m = ouvrir(s, r); if (m == null) return "Rien à dessouder là-dedans"; ouvert = s; sur = brasee(s); } else return "Choisis quelque chose";
+            ids = sur != null ? sur.ids : Electronique.aBraser(m, r.broches); if (!ouvert.isEmpty()) { rend = new LinkedHashMap<>(m); for (String k : ids) rend.merge(k, -1, Integer::sum); }
         }
-        try { x = Electronique.de(ids, r.broches); } catch (IllegalStateException e) { return e.getMessage(); } CompoundTag b = new CompoundTag(); String non = placer(h, b, x); if (non != null) return non;
+        try { x = sur != null ? sur : Electronique.de(ids, r.broches); } catch (IllegalStateException e) { return e.getMessage(); } CompoundTag b = new CompoundTag(); String non = placer(h, b, x); if (non != null) return non;
         if (!ouvert.isEmpty()) {
             Plan p = plan(ouvert); ouvert.shrink(1); String coque = p == null ? null : coque(p); if (coque != null) { rend.remove("coque"); ItemStack c = CadreBE.objet(coque); var t = new CompoundTag(); var q = new CompoundTag(); q.putString("coque", p.forme()); t.put("r", q); c.set(Registre.DONNEES.get(), net.minecraft.world.item.component.CustomData.of(t)); Registre.donner(j, c); }
             rendre(j, rend); b.putLongArray("fait", tous(x.points.size())); b.putBoolean("de", true);
-        } else { Map<Item, Integer> m = new LinkedHashMap<>(); for (String k : ids) m.merge(Registre.PIECES.get(k).get(), 1, Integer::sum); if (!j.hasInfiniteMaterials() && !Etabli.prendre(j, m)) return "Il manque des composants"; b.putLongArray("fait", new long[(x.points.size() + 63) / 64]); }
+        } else { Map<Item, Integer> m = new LinkedHashMap<>(); for (String k : ids) m.merge(Registre.PIECES.get(k).get(), 1, Integer::sum); if (!j.hasInfiniteMaterials() && !Etabli.prendre(j, m)) return "Il manque des composants"; if (!j.hasInfiniteMaterials()) plaque.shrink(1); b.putLongArray("fait", new long[(x.points.size() + 63) / 64]); }
         b.putString("e", x.json().toString()); b.putInt("n", -1); b.putLong("t", 0); f.reglage.put("bra", b); chauffer(h, f); h.redire(); h.monde().playSound(null, h.pos(), SoundEvents.COPPER_PLACE, SoundSource.BLOCKS, .5f, 1.8f); return null;
     }
     /** La coque imprimée dont ce bion est fait, si ce monde la connaît encore. */
@@ -120,17 +130,17 @@ public final class Brasage {
     private static void rendre(ServerPlayer j, Map<String, Integer> m) { m.forEach((k, n) -> { if (n > 0) Registre.donner(j, new ItemStack(Registre.PIECES.get(k).get(), n)); }); }
     /** Le fer touche ce point. null : c'est fait. */
     static String toucher(ServerPlayer j, Imprimante.Bloc h, int n) {
-        Posee f = h.posee(); CompoundTag b = f == null ? null : ouvrage(f); Electronique x = b == null ? null : sur(b); if (x == null || n < 0 || n >= x.points.size()) return "Rien à braser"; long t = h.monde().getGameTime(); boolean de = b.getBoolean("de"); if (brase(b, n) != de) return ""; if (t - b.getLong("t") < RYTHME && t >= b.getLong("t")) return "";
+        Posee f = h.posee(); CompoundTag b = f == null ? null : ouvrage(f); Electronique x = b == null ? null : sur(b); if (x == null || n < 0 || n >= x.points.size()) return "Rien à braser"; long t = h.monde().getGameTime(); boolean de = b.getBoolean("de"); if (brase(b, n) != de || x.verso(n) != retournee(b, x)) return ""; if (t - b.getLong("t") < (x.plat(n) ? 1 : RYTHME) && t >= b.getLong("t")) return "";
         String non = placer(h, b, x); if (non == null) non = courant(h, f); if (non != null) return non; 
         if (!de) { CadreBE.Noeud tube = null; for (var k : pres(h.monde(), boite(h))) if (etain(k.p()) >= GOUTTE && (tube == null || etain(k.p()) < etain(tube.p()))) tube = k; if (tube == null) return "Il n'y a plus d'étain"; tube.p().reglage.putInt("etain", etain(tube.p()) - GOUTTE); if (tube.be() != h.be()) tube.be().rafraichir(); }
-        long[] l = b.getLongArray("fait").clone(); l[n >> 6] ^= 1L << (n & 63); b.putLongArray("fait", l); b.putInt("n", n); b.putLong("t", t); chauffer(h, f); Vec3 v = point(b, x, n); h.monde().playSound(null, v.x, v.y, v.z, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, .12f, 1.9f + (float) j.getRandom().nextDouble() * .1f);
+        long[] l = b.getLongArray("fait").clone(); for (int q : x.ensemble(n)) if (brase(b, q) == de) l[q >> 6] ^= 1L << (q & 63); Vec3 v = point(b, x, n); b.putLongArray("fait", l); b.putInt("n", n); b.putLong("t", t); chauffer(h, f); h.monde().playSound(null, v.x, v.y, v.z, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, .12f, 1.9f + (float) j.getRandom().nextDouble() * .1f);
         int k = combien(b); if (de ? k == 0 : k == x.points.size()) finir(j, h, f, b, x); h.redire(); return null;
     }
     /** Où est ce point dans le monde. */
-    public static Vec3 point(CompoundTag b, Electronique x, int n) { CompoundTag m = b.getCompound("tapis"); var p = x.points.get(n); double[] v = Rot.tourner(m.getInt("rot"), p.x() - x.mm[0] / 2.0, p.y(), p.z() - x.mm[2] / 2.0); return new Vec3(m.getDouble("x") + v[0] / 1024, m.getDouble("y") + v[1] / 1024, m.getDouble("z") + v[2] / 1024); }
+    public static Vec3 point(CompoundTag b, Electronique x, int n) { CompoundTag m = b.getCompound("tapis"); var p = x.points.get(n); boolean dos = retournee(b, x); double[] v = Rot.tourner(m.getInt("rot"), p.x() - x.mm[0] / 2.0, dos ? x.mm[1] - p.y() : p.y(), (p.z() - x.mm[2] / 2.0) * (dos ? -1 : 1)); return new Vec3(m.getDouble("x") + v[0] / 1024, m.getDouble("y") + v[1] / 1024, m.getDouble("z") + v[2] / 1024); }
     /** Tout est brasé : une électronique. Plus rien ne tient, ou à moitié : les composants, l'étain est perdu. */
     private static void finir(ServerPlayer j, Imprimante.Bloc h, Posee f, CompoundTag b, Electronique x) {
-        f.reglage.remove("bra"); if (combien(b) == x.points.size()) { Registre.donner(j, x.objet()); h.monde().playSound(null, h.pos(), SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.BLOCKS, .6f, 1.4f); } else { Map<String, Integer> m = new LinkedHashMap<>(); for (String k : x.ids) m.merge(k, 1, Integer::sum); rendre(j, m); h.monde().playSound(null, h.pos(), SoundEvents.COPPER_BREAK, SoundSource.BLOCKS, .5f, 1.7f); }
+        f.reglage.remove("bra"); if (combien(b) == x.points.size()) { Registre.donner(j, x.objet()); h.monde().playSound(null, h.pos(), SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.BLOCKS, .6f, 1.4f); } else { Map<String, Integer> m = new LinkedHashMap<>(); for (String k : x.ids) m.merge(k, 1, Integer::sum); rendre(j, m); if (x.carte != null) Registre.donner(j, CadreBE.objet(x.carte)); h.monde().playSound(null, h.pos(), SoundEvents.COPPER_BREAK, SoundSource.BLOCKS, .5f, 1.7f); }
     }
     static void reprendre(ServerPlayer j, Imprimante.Bloc h) { Posee f = h.posee(); CompoundTag b = f == null ? null : ouvrage(f); Electronique x = b == null ? null : sur(b); if (x == null) return; finir(j, h, f, b, x); h.redire(); }
 

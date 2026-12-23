@@ -83,6 +83,8 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
         if (p == null || !poses.contains(p)) return ItemStack.EMPTY; var dock = surDock(p); poses.remove(p); debrancher(dock); ItemStack s = Paquet.fermer(p, List.of());
         if (level instanceof ServerLevel l && !Radio.concerne(this)) Radio.sortir(l, worldPosition); change(); return s;
     }
+    /** Cette pièce en devient une autre, dans la même place : le circuit sort de sa plaque. */
+    boolean remplacer(Posee p, Pose q) { if (!poses.contains(p) || !q.valide()) return false; for (Posee o : poses) if (o != p && o.pose.gene(q)) return false; poses.set(poses.indexOf(p), new Posee(q)); change(); return true; }
     /** Deux demi-frames qui se touchent deviennent un cubion ; ce qui est monté dessus reste en place. */
     void fondre(Pose p) {
         Posee a = trouver(p); if (a == null) return;

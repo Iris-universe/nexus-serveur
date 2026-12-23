@@ -25,6 +25,9 @@ import nexus.*;
 final class Boites {
     private static final Map<String, float[][]> RECUES = new ConcurrentHashMap<>(), FINES = new ConcurrentHashMap<>();
     private static final Map<String, String> EMPREINTES = new ConcurrentHashMap<>();
+    /** Les circuits, par empreinte, et si on les montre brasés. */
+    private static final Map<String, Circuit> CIRCUITS = new ConcurrentHashMap<>(); private static final Set<String> BRASES = ConcurrentHashMap.newKeySet();
+    static { Circuit.recus = k -> { String e = EMPREINTES.get(k); return e == null ? null : CIRCUITS.get(e); }; }
     private static final Set<String> DEMANDEES = new HashSet<>();
 
     /** Le serveur a dit quelles pièces existent : on ne demande que les apparences qu'on n'a pas. */
@@ -44,7 +47,7 @@ final class Boites {
     static void preparer(Reseau.Preparer a) { if (RECUES.size() < 4096 && !RECUES.containsKey(a.empreinte())) cuire(a.empreinte(), a.boites()); }
     private static void cuire(String empreinte, byte[] brut) {
         if (Univers.empreinte(brut).equals(empreinte)) try {
-            JsonArray l = JsonParser.parseString(new String(brut, StandardCharsets.UTF_8)).getAsJsonArray();
+            JsonElement j = JsonParser.parseString(new String(brut, StandardCharsets.UTF_8)); if (j.isJsonObject()) { JsonObject o = j.getAsJsonObject(); CIRCUITS.put(empreinte, Circuit.lire(o.getAsJsonObject("pcb"))); if (o.get("brasee").getAsBoolean()) BRASES.add(empreinte); j = o.get("boites"); } JsonArray l = j.getAsJsonArray();
             // avec un détail : [boîtes du décor, boîtes en main]
             if (l.get(0).getAsJsonArray().get(0).isJsonArray()) { FINES.put(empreinte, boites(l.get(1).getAsJsonArray())); l = l.get(0).getAsJsonArray(); }
             RECUES.put(empreinte, boites(l));
@@ -66,6 +69,8 @@ final class Boites {
         if (bion == null || l == null) return null;
         List<BakedQuad> q = new ArrayList<>(l.length * 6); var t = bion.taille();
         for (float[] b : l) { float[] p = new float[6]; for (int i = 0; i < 6; i++) p[i] = (b[i] - t.get(i % 3) / 2f) / 128; for (Direction d : Direction.values()) q.add(cote(p, d, (int) b[6], on && b[7] == 1, b[7] >= 2 ? (int) b[7] : -1)); }
+        Circuit c = CIRCUITS.get(e); if (c != null) { boolean b = BRASES.contains(e); float x = 0, y = 0, z = 0; if (b) { var m = c.montee(); x = m.x; y = m.y; z = m.z; for (float[] o : m.composants) { float[] p = new float[6]; for (int i = 0; i < 6; i++) p[i] = (o[i] - t.get(i % 3) / 2f) / 128; for (Direction d : Direction.values()) q.add(cote(p, d, (int) o[6], false, -1)); } }
+            for (var p : c.dessin(b, fin)) { float[] s = coins(p, x, y, z); for (int i = 0; i < 12; i++) s[i] = (s[i] - t.get(i % 3) / 2f) / 128; q.add(plat(s, p.face() == 0 ? Direction.UP : Direction.DOWN, p.couleur())); } }
         return List.copyOf(q);
     }
     /** Ses boîtes telles quelles : mm, couleur, marque (1 s'allume, 2 prend la teinte du filament, 3 bouge à part). null : pas encore là. */
@@ -80,6 +85,13 @@ final class Boites {
         return v.bakeQuad();
     }
 
+    /** Les quatre coins d'un bout de cuivre, en mm, la plaque posée en (x, y, z). */
+    static float[] coins(Circuit.Plaque p, float x, float y, float z) { float[] s = new float[12]; float h = p.face() == 0 ? y + Circuit.EP + p.h() : y - p.h(); for (int i = 0; i < 4; i++) { s[3 * i] = x + p.c()[2 * i]; s[3 * i + 1] = h; s[3 * i + 2] = z + p.c()[2 * i + 1]; } return s; }
+    private static BakedQuad plat(float[] p, Direction d, int couleur) {
+        var s = NexusClient.image("blanc"); var v = new QuadBakingVertexConsumer(); v.setSprite(s); v.setDirection(d); v.setTintIndex(-1); v.setShade(true); float c = s.getU(.5f), f = s.getV(.5f);
+        for (int i = 0; i < 4; i++) v.addVertex(p[3 * i], p[3 * i + 1], p[3 * i + 2]).setColor(couleur >> 16 & 255, couleur >> 8 & 255, couleur & 255, 255).setUv(c, f).setUv1(0, 10).setLight(0).setNormal(0, d.getStepY(), 0); return v.bakeQuad();
+    }
+
     /** L'objet générique prend en main la forme de la pièce qu'il porte. */
     static final class EnMain extends BakedModelWrapper<BakedModel> {
         static final Map<String, BakedModel> VUS = new ConcurrentHashMap<>();
@@ -91,17 +103,19 @@ final class Boites {
                     var q = quads(id, false, true); if (q == null) return m; q = CadreModele.teindre(q, teinte, false);
                     var tr = QuadTransformers.applying(new com.mojang.math.Transformation(new org.joml.Matrix4f().translate(.5f, .5f, .5f).scale(.62f * 128 / Catalogue.bion(id).mm())));
                     if (!dedans.isEmpty()) { q = new ArrayList<>(q); var t = Catalogue.bion(id).enMm(); var ici = QuadTransformers.applying(new com.mojang.math.Transformation(new org.joml.Matrix4f().translate(-t[0] / 256f, -t[1] / 256f, -t[2] / 256f))); for (Posee p : dedans) for (BakedQuad x : CadreModele.quads(p.pose, false, false, Pose.CUBION, CadreModele.teinte(p.reglage))) q.add(ici.process(x)); }
-                    v = new Forme(originalModel, q.stream().map(tr::process).toList()); VUS.put(cle, v); return v;
+                    v = new Forme(originalModel, q.stream().map(tr::process).toList(), Circuit.de(id) != null || id.endsWith("-brasee")); VUS.put(cle, v); return v;
                 }
             };
         }
     }
     private static final class Forme extends BakedModelWrapper<BakedModel> {
-        private final List<BakedQuad> quads;
-        Forme(BakedModel b, List<BakedQuad> q) { super(b); quads = q; }
+        private final List<BakedQuad> quads; private final boolean circuit;
+        Forme(BakedModel b, List<BakedQuad> q, boolean circuit) { super(b); quads = q; this.circuit = circuit; }
         @Override public List<BakedQuad> getQuads(BlockState s, Direction c, RandomSource r) { return c == null ? quads : List.of(); }
         @Override public List<BakedQuad> getQuads(BlockState s, Direction c, RandomSource r, ModelData d, RenderType t) { return getQuads(s, c, r); }
-        @Override public BakedModel applyTransform(net.minecraft.world.item.ItemDisplayContext t, com.mojang.blaze3d.vertex.PoseStack ps, boolean g) { super.applyTransform(t, ps, g); return this; }
+        @Override public BakedModel applyTransform(net.minecraft.world.item.ItemDisplayContext t, com.mojang.blaze3d.vertex.PoseStack ps, boolean g) {
+            // une icône de circuit se regarde de dessus, pas par la tranche
+            if (circuit && t == net.minecraft.world.item.ItemDisplayContext.GUI) { ps.mulPose(new org.joml.Quaternionf().rotationX(1.1f).rotateY(-.35f)); ps.scale(1.35f, 1.35f, 1.35f); } else super.applyTransform(t, ps, g); return this; }
         @Override public List<BakedModel> getRenderPasses(ItemStack s, boolean f) { return List.of(this); }
         @Override public List<RenderType> getRenderTypes(ItemStack s, boolean f) { return originalModel.getRenderTypes(s, f); }
         @Override public TextureAtlasSprite getParticleIcon() { return NexusClient.image("blanc"); }

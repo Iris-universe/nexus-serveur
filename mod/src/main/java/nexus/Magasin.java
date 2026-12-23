@@ -22,13 +22,13 @@ public final class Magasin {
     /** Vaisseaux en l'air (perdus à l'arrêt du serveur, pas la commande : elle reste dans la banque). */
     private static final Set<UUID> EN_VOL = new HashSet<>();
 
-    public static long prix(Map<String, Integer> panier) { long t = 0; for (var e : panier.entrySet()) t += (long) Catalogue.PIECES.get(e.getKey()).prix() * e.getValue(); return t; }
+    public static long prix(Map<String, Integer> panier) { long t = 0; for (var e : panier.entrySet()) t += (long) Catalogue.prix(e.getKey()) * e.getValue(); return t; }
 
     /** null = commande passée ; sinon la raison du refus. Tout est revérifié ici : le client ne décide de rien. */
     public static String commander(ServerPlayer j, Map<String, Integer> panier, int x, int z) { return commander(j, panier, x, z, DELAI); }
     public static String commander(ServerPlayer j, Map<String, Integer> panier, int x, int z, int delai) {
         if (panier.isEmpty()) return "Panier vide";
-        for (var e : panier.entrySet()) if (!Catalogue.PIECES.containsKey(e.getKey()) || e.getValue() < 1 || e.getValue() > PAR_LIGNE) return "Commande refusée";
+        for (var e : panier.entrySet()) if (Catalogue.prix(e.getKey()) < 1 || e.getValue() < 1 || e.getValue() > PAR_LIGNE) return "Commande refusée";
         ServerLevel l = j.serverLevel();
         if (Math.abs((long) x) > LOIN || Math.abs((long) z) > LOIN || !l.getWorldBorder().isWithinBounds(new BlockPos(x, 64, z))) return "Hors du monde";
         if (l.dimensionType().hasCeiling()) return "Un vaisseau ne descend pas sous un plafond";

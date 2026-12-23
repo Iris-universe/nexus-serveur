@@ -73,6 +73,7 @@ public final class Imprimante {
         for (String k : Univers.imprimables()) { var b = Catalogue.bion(k); int g = grammes(Univers.connue(k).brut()); if (l.size() < 256) l.add(new Reseau.Imprimable(k, b.nom(), g, duree(tete, g), b.mm())); }
         return l;
     }
+    private static List<Reseau.Imprimable> circuits(int[] tete) { List<Reseau.Imprimable> l = new ArrayList<>(); for (String k : Univers.circuits()) { Circuit c = Circuit.de(k); if (l.size() < 256) l.add(new Reseau.Imprimable(k, Catalogue.bion(k).nom(), c.pastilles.size(), duree(tete[2], c), Math.max(c.mm[0], c.mm[1]))); } return l; }
     /** La pièce à faire, dans cette teinte ; un texte : pourquoi non. */
     private static Object travail(ServerPlayer j, String quoi, int teinte) {
         CompoundTag r = new CompoundTag();
@@ -130,7 +131,7 @@ public final class Imprimante {
     /** null : c'est parti. */
     static String lancer(ServerPlayer j, Hote h, String quoi, int bobine) { return lancer(j, h, quoi, bobine, null); }
     static String lancer(ServerPlayer j, Hote h, String quoi, int bobine, Modele m) {
-        Posee t = h.posee(); var role = t == null ? null : Univers.role(t.pose.id()); if (role == null || role.tete() == null) return "Il lui faut une tête"; if (occupe(List.of(t))) return "Elle imprime déjà";
+        Posee t = h.posee(); var role = t == null ? null : Univers.role(t.pose.id()); if (role == null || role.tete() == null) return "Il lui faut une tête"; if (occupe(List.of(t))) return "Elle travaille déjà"; if (role.fraise()) return tailler(j, h, t, quoi);
         var l = bobines(h); if (l.isEmpty()) return "Il lui faut une bobine"; Posee b = l.get(Math.clamp(bobine, 0, l.size() - 1)); String non = h.courant(watts(h)); if (non != null) return non;
         Travail tr; Univers.Def neuve = null;
         if (m == null) { Object w = travail(j, quoi, couleur(b)); if (w instanceof String s) return s; tr = (Travail) w; }
@@ -143,6 +144,27 @@ public final class Imprimante {
         b.reglage.putInt("teinte", couleur(b)); b.reglage.putInt("g", reste(b) - tr.grammes); t.reglage.put("imp", i); h.debut(true); h.redire(); if (h instanceof Bloc) for (var n : ((Bloc) h).relies()) if (n.p() == b) n.be().rafraichir(); ACTIFS.put(cle(h), h);
         Vec3 v = h.buse(); if (v != null) h.monde().playSound(null, v.x, v.y, v.z, SoundEvents.PISTON_EXTEND, SoundSource.BLOCKS, .25f, 1.9f); return null;
     }
+    // --- tailler un circuit dans une plaque de cuivre : une fraise à la place de la buse --------------------------------------------------
+    static int duree(int msParMm, Circuit c) { return Math.clamp(FIXE / 2 + (long) (c.longueur() * msParMm / 50), FIXE, LONG_MAX); }
+    /** La plaque de cuivre sous la fraise ; un texte : pourquoi non. */
+    private static Object plaque(Bloc h) {
+        Vec3 n = h.buse(); if (n == null) return "La fraise doit regarder en bas"; int[] portee = h.portee(); if (portee == null) return "Rien ne la déplace : monte-la sous un portique"; ServerLevel l = h.monde();
+        for (int k = 0; k <= 2; k++) {
+            BlockPos q = BlockPos.containing(n).below(k); if (!l.isLoaded(q)) return "Le terrain n'est pas chargé"; Posee m = null; double haut = -1e9;
+            if (l.getBlockEntity(q) instanceof CadreBE c) { for (Posee o : c.poses()) { var r = Univers.role(o.pose.id()); if (o.pose.cage() || h.pos.equals(q) && o.pose.equals(h.tete) || r != null && r.axes() != null) continue; AABB a = o.pose.boite().move(q); if (n.x >= a.minX && n.x <= a.maxX && n.z >= a.minZ && n.z <= a.maxZ && a.maxY <= n.y + 1e-3 && a.maxY > haut) { haut = a.maxY; m = o; } } }
+            else if (!l.getBlockState(q).getCollisionShape(l, q).isEmpty()) break;
+            if (m == null) continue; var r = Univers.role(m.pose.id()); if (r == null || !r.cuivre()) return r != null && r.plateau() ? "Pose une plaque de cuivre sur le plateau" : "Il y a déjà quelque chose dessous : " + m.pose.bion().nom(); if (Rot.tourner(m.pose.rot(), Direction.UP) != Direction.UP) return "La plaque est de travers"; if ((n.y - haut) * 1024 > portee[2] + 8) return "La plaque est trop bas : " + portee[2] + " mm au plus sous la fraise";
+            return new CadreBE.Noeud((CadreBE) l.getBlockEntity(q), m);
+        }
+        return "Il lui faut une plaque de cuivre dessous";
+    }
+    private static String tailler(ServerPlayer j, Hote h, Posee t, String quoi) {
+        if (!(h instanceof Bloc b)) return "Une fraise veut un portique bien rigide, pas des câbles"; Circuit c = Univers.circuits().contains(quoi) ? Circuit.de(quoi) : null; if (c == null) return "Choisis un circuit"; String non = h.courant(watts(h)); if (non != null) return non; Object o = plaque(b); if (o instanceof String s) return s; var n = (CadreBE.Noeud) o; Pose p = n.p().pose; int[] portee = h.portee();
+        int x = p.mmMax(Direction.Axis.X) - p.mm(Direction.Axis.X), z = p.mmMax(Direction.Axis.Z) - p.mm(Direction.Axis.Z); if (c.mm[0] > Math.min(x, portee[0]) || c.mm[1] > Math.min(z, portee[1])) return "Trop grand pour cette plaque : " + c.mm[0] + " × " + c.mm[1] + " mm";
+        Pose q = Pose.exacte(quoi, p.mm(Direction.Axis.X) + (x - c.mm[0]) / 2, p.mm(Direction.Axis.Y), p.mm(Direction.Axis.Z) + (z - c.mm[1]) / 2, Rot.de(Direction.NORTH)); CompoundTag i = new CompoundTag(); i.putBoolean("fraise", true); i.putString("id", quoi); i.putInt("teinte", -1); i.putInt("duree", duree(Univers.role(t.pose.id()).tete()[2], c)); i.putInt("fait", 0); i.putLong("t", h.monde().getGameTime()); i.putString("mot", ""); i.putLong("pos", n.be().getBlockPos().asLong()); i.put("piece", new Posee(q).ecrire()); i.put("plaque", new Posee(p).ecrire());
+        t.reglage.put("imp", i); h.debut(true); h.redire(); ACTIFS.put(cle(h), h); Vec3 v = h.buse(); h.monde().playSound(null, v.x, v.y, v.z, SoundEvents.GRINDSTONE_USE, SoundSource.BLOCKS, .25f, 1.7f); return null;
+    }
+    private static Posee plaque(Hote h, CompoundTag i) { BlockPos p = BlockPos.of(i.getLong("pos")); Posee q = Posee.lire(i.getCompound("plaque")); return q != null && h.monde().isLoaded(p) && h.monde().getBlockEntity(p) instanceof CadreBE c ? c.trouver(q.pose) : null; }
     static int fait(CompoundTag i, long t) { long d = i.getLong("t"); return (int) Math.clamp(i.getInt("fait") + (d < 0 ? 0 : t - d), 0, i.getInt("duree")); }
     /** On l'arrête : ce qui n'a pas servi retourne sur la bobine de la même teinte, ce qui est sorti est perdu. */
     static void arreter(Hote h) {
@@ -168,14 +190,14 @@ public final class Imprimante {
         }
     }
     private static String manque(Hote h, CompoundTag i) {
-        if (h.portee() == null) return h instanceof Roulant ? "Il lui faut ses deux faces tuyau" : "Son portique est parti"; String non = h.courant(watts(h)); if (non != null) return non; boolean b = false; for (Posee p : bobines(h)) b |= couleur(p) == i.getInt("teinte"); if (!b) return "Sa bobine est partie";
+        if (h.portee() == null) return h instanceof Roulant ? "Il lui faut ses deux faces tuyau" : "Son portique est parti"; String non = h.courant(watts(h)); if (non != null) return non; if (i.getBoolean("fraise")) return h.monde().isLoaded(BlockPos.of(i.getLong("pos"))) ? plaque(h, i) == null ? "Sa plaque est partie" : null : "Le terrain n'est pas chargé"; boolean b = false; for (Posee p : bobines(h)) b |= couleur(p) == i.getInt("teinte"); if (!b) return "Sa bobine est partie";
         BlockPos p = BlockPos.of(i.getLong("pos")); Posee q = Posee.lire(i.getCompound("piece")); if (q == null) return "Pièce inconnue ici"; ServerLevel l = h.monde(); if (!l.isLoaded(p)) return "Le terrain n'est pas chargé"; non = libre(l, p, q.pose); if (non != null) return non;
         BlockPos sous = q.pose.y() == 0 ? p.below() : p; int haut = q.pose.y() == 0 ? Pose.N : q.pose.y(); if (l.getBlockEntity(sous) instanceof CadreBE c) for (Posee o : c.poses()) { var r = Univers.role(o.pose.id()); if (r != null && r.plateau() && o.pose.max(Direction.Axis.Y) == haut && o.pose.min(Direction.Axis.X) <= q.pose.x() && o.pose.min(Direction.Axis.Z) <= q.pose.z() && o.pose.max(Direction.Axis.X) >= q.pose.max(Direction.Axis.X) && o.pose.max(Direction.Axis.Z) >= q.pose.max(Direction.Axis.Z)) return null; }
         return "Son plateau est parti";
     }
     private static void sortir(Hote h, Posee t, CompoundTag i) {
         ServerLevel l = h.monde(); BlockPos p = BlockPos.of(i.getLong("pos")); Pose q = Posee.lire(i.getCompound("piece")).pose; if (!(l.getBlockEntity(p) instanceof CadreBE)) l.setBlock(p, Registre.CADRE.get().defaultBlockState(), 11);
-        CompoundTag r = new CompoundTag(); r.put("r", i.getCompound("r").copy()); if (!(l.getBlockEntity(p) instanceof CadreBE c) || !c.ajouter(q, CustomData.of(r))) return; finir(h, t);
+        CompoundTag r = new CompoundTag(); r.put("r", i.getCompound("r").copy()); if (i.getBoolean("fraise")) { Posee o = plaque(h, i); if (o == null || !((CadreBE) l.getBlockEntity(p)).remplacer(o, q)) return; finir(h, t); } else if (!(l.getBlockEntity(p) instanceof CadreBE c) || !c.ajouter(q, CustomData.of(r))) return; else finir(h, t);
         Vec3 v = q.boite().getCenter().add(Vec3.atLowerCornerOf(p)); l.playSound(null, v.x, v.y, v.z, SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.BLOCKS, .6f, 1.4f);
         if (h instanceof Bloc b && b.be() != null) b.be().impulsion(b.be().trouver(b.tete), 20);   // finie : son cubion s'allume, de quoi enchaîner
     }
@@ -190,8 +212,8 @@ public final class Imprimante {
     static boolean ouvrir(ServerPlayer j, CadreBE b, Posee v) { Hote h = trouver(b, v); if (h == null) return false; montrer(j, h, "", true); return true; }
     private static void montrer(ServerPlayer j, Hote h, String mot, boolean ouvre) {
         Posee t = h.posee(); if (t == null || !j.connection.hasChannel(Reseau.ImprimanteVu.T)) return; int[] tete = Univers.role(t.pose.id()).tete(); CompoundTag i = t.reglage.getCompound("imp"); boolean on = !i.isEmpty(); List<Integer> b = new ArrayList<>(); for (Posee p : bobines(h)) { b.add(couleur(p)); b.add(reste(p)); }
-        String manque = on ? i.getString("mot") : h.portee() == null ? h instanceof Roulant ? "Il lui faut ses deux faces tuyau, A et B" : "Rien ne la déplace : monte-la sous un portique" : b.isEmpty() ? "Il lui faut une bobine" : Objects.requireNonNullElse(h.courant(watts(h)), "");
-        PacketDistributor.sendToPlayer(j, new Reseau.ImprimanteVu(ouvre, h instanceof Roulant r ? r.e.getId() : -1, h instanceof Bloc k ? k.pos : BlockPos.ZERO, h.tete(), ouvre ? liste(j, tete) : List.of(), b, on ? Catalogue.bion(i.getString("id")) == null ? i.getString("id") : Catalogue.bion(i.getString("id")).nom() : "", on ? fait(i, h.monde().getGameTime()) : 0, on ? i.getInt("duree") : 0, manque, mot, tete[2]));
+        boolean fraise = tete[3] == 1; String manque = on ? i.getString("mot") : fraise ? !(h instanceof Bloc k) ? "Une fraise veut un portique bien rigide" : plaque(k) instanceof String s ? s : Objects.requireNonNullElse(h.courant(watts(h)), "") : h.portee() == null ? h instanceof Roulant ? "Il lui faut ses deux faces tuyau, A et B" : "Rien ne la déplace : monte-la sous un portique" : b.isEmpty() ? "Il lui faut une bobine" : Objects.requireNonNullElse(h.courant(watts(h)), "");
+        PacketDistributor.sendToPlayer(j, new Reseau.ImprimanteVu(ouvre, h instanceof Roulant r ? r.e.getId() : -1, h instanceof Bloc k ? k.pos : BlockPos.ZERO, h.tete(), ouvre ? fraise ? circuits(tete) : liste(j, tete) : List.of(), b, on ? Catalogue.bion(i.getString("id")) == null ? i.getString("id") : Catalogue.bion(i.getString("id")).nom() : "", on ? fait(i, h.monde().getGameTime()) : 0, on ? i.getInt("duree") : 0, manque, mot, fraise ? 0 : tete[2]));
     }
     /** quoi : 0 relire, 1 imprimer, 2 arrêter, 3 ouvrir. */
     static void geste(ServerPlayer j, Reseau.ImprimanteGeste g) {

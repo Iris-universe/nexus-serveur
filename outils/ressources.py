@@ -198,6 +198,9 @@ def piece(id):
     elif id == "led_rgb": d.line((6, 11, 6, 15), fill=AR); d.line((9, 11, 9, 14), fill=AR); d.ellipse((4, 1, 11, 9), fill=(110, 226, 240)); d.rectangle((4, 6, 11, 11), fill=(110, 226, 240)); d.point((6, 3), fill=(255, 255, 255)); d.point(((7, 7), (8, 8)), fill=(255, 120, 200))
     elif id == "bouton": d.rectangle((2, 5, 13, 13), fill=AR); d.rectangle((2, 12, 13, 13), fill=(120, 126, 142)); d.ellipse((4, 2, 11, 9), fill=(226, 92, 62)); d.arc((4, 2, 11, 9), 180, 300, fill=(255, 170, 140))
     elif id == "buzzer": d.ellipse((1, 3, 14, 14), fill=(16, 17, 22)); d.ellipse((1, 1, 14, 12), fill=(38, 41, 54)); d.ellipse((6, 5, 9, 8), fill=(106, 112, 136)); d.point((3, 4), fill=(226, 180, 80))
+    elif id == "ws2812": d.rectangle((2, 3, 13, 14), fill=(242, 244, 248)); [d.rectangle((x, y, x + 1, y + 1), fill=AR) for x in (1, 13) for y in (4, 11)]; d.ellipse((4, 5, 11, 12), fill=(239, 214, 130)); d.rectangle((7, 8, 8, 9), fill=(58, 63, 82)); d.point((5, 7), fill=(255, 250, 225))
+    elif id == "condo": d.rectangle((2, 5, 13, 10), fill=(176, 138, 90)); d.rectangle((2, 5, 4, 10), fill=(223, 230, 242)); d.rectangle((11, 5, 13, 10), fill=(223, 230, 242)); d.line((5, 5, 10, 5), fill=(204, 168, 118))
+    elif id in ("barrette_f", "barrette_m"): d.rectangle((0, 7, 15, 12), fill=(30, 33, 44)); [d.rectangle((x, 6, x + 2, 8), fill=(214, 220, 232)) for x in (0, 13)]; [d.rectangle((x, 7 if id.endswith("f") else 2, x + 1, 9 if id.endswith("f") else 7), fill=O) for x in (4, 7, 10)]; [d.line((x, 13, x, 14), fill=AR) for x in (4, 7, 10)]
     else: d.rectangle((3, 3, 12, 12), fill=AR)
     return im
 cle = Image.new("RGBA", (16, 16), (0, 0, 0, 0)); d = ImageDraw.Draw(cle); d.line((3, 13, 10, 6), fill=(226, 92, 62), width=3); d.line((3, 14, 9, 8), fill=(150, 52, 36)); d.arc((8, 1, 15, 8), 20, 290, fill=(190, 198, 214), width=2)

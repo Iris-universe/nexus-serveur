@@ -17,6 +17,6 @@ public class ColisBE extends BlockEntity {
     }
     @Override protected void loadAdditional(CompoundTag t, HolderLookup.Provider r) {
         super.loadAdditional(t, r); a = t.hasUUID("a") ? t.getUUID("a") : null; contenu.clear();
-        CompoundTag c = t.getCompound("contenu"); for (String k : c.getAllKeys()) if (Catalogue.PIECES.containsKey(k)) contenu.put(k, c.getInt(k));
+        CompoundTag c = t.getCompound("contenu"); for (String k : c.getAllKeys()) if (Catalogue.PIECES.containsKey(k) || k.indexOf(':') > 0) contenu.put(k, c.getInt(k));
     }
 }

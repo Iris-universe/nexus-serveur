@@ -25,7 +25,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 public final class Univers {
     /** Les mécaniques que ce mod sait faire. Une qui change en cassant prend le numéro suivant. */
-    public static final Set<String> CAPACITES = Set.of("piece@1", "effets@1", "signal@1", "tuyau@1", "magasin@1", "corps@1", "porte@1", "acces@1", "voyageur@1", "passager@1", "montage@1", "multivers@1", "envoi@1", "remise@1", "machine@1", "reseau@1", "internet@1", "nid@1", "plan@1", "imprimer@1", "braser@1");
+    public static final Set<String> CAPACITES = Set.of("piece@1", "effets@1", "signal@1", "tuyau@1", "magasin@1", "corps@1", "porte@1", "acces@1", "voyageur@1", "passager@1", "montage@1", "multivers@1", "envoi@1", "remise@1", "machine@1", "reseau@1", "internet@1", "nid@1", "plan@1", "imprimer@1", "braser@1", "pcb@1");
     static final Pattern NOM = Pattern.compile("[a-z0-9][a-z0-9_-]{0,31}"), COMPLET = Pattern.compile("[a-z0-9][a-z0-9_-]{0,31}:[a-z0-9][a-z0-9_-]{0,63}");
     static final int BOITES_MAX = 256, APPARENCE_MAX = 24576, PIECES_MAX = 1000;
 
@@ -107,18 +107,20 @@ public final class Univers {
             exiger(COMPLET.matcher(k).matches(), "nom refusé");
             // un plan : tout le reste s'en déduit, et ce qu'on nous dit d'autre est oublié
             if (o.has("plan")) { Plan p = Plan.lire(o.getAsJsonObject("plan")); String non = Plan.refus(p); exiger(non == null, "" + non); o = p.piece(); }
-            else if (o.has("modele")) o = Modele.piece(o.getAsJsonObject("modele")); else if (o.has("electronique")) o = Electronique.piece(o.getAsJsonObject("electronique"));
+            else if (o.has("modele")) o = Modele.piece(o.getAsJsonObject("modele")); else if (o.has("electronique")) o = Electronique.piece(o.getAsJsonObject("electronique")); else if (o.has("pcb")) o = Circuit.piece(o);
             List<Integer> t = new ArrayList<>();
             if (o.get("mm").isJsonArray()) for (JsonElement e : o.getAsJsonArray("mm")) t.add(e.getAsInt()); else for (int i = 0; i < 3; i++) t.add(o.get("mm").getAsInt());
             exiger(t.size() == 3 && t.stream().allMatch(v -> v >= 1 && v <= 1024), "mm : un nombre, ou [largeur, hauteur, profondeur], de 1 à 1024");
             JsonArray b = o.getAsJsonArray("boites"), net = new JsonArray(); exiger(b != null && !b.isEmpty() && b.size() <= BOITES_MAX, "boites : de 1 à " + BOITES_MAX);
             for (JsonElement e : b) net.add(boite(e.getAsJsonArray(), t));
             JsonArray fin = liste(o, "detail"); if (!fin.isEmpty()) { exiger(fin.size() <= BOITES_MAX, "detail : " + BOITES_MAX + " boîtes au plus"); JsonArray d = new JsonArray(); for (JsonElement e : fin) d.add(boite(e.getAsJsonArray(), t)); JsonArray deux = new JsonArray(); deux.add(net); deux.add(d); net = deux; }
-            byte[] brut = net.toString().getBytes(StandardCharsets.UTF_8); exiger(brut.length <= APPARENCE_MAX, "apparence trop lourde : " + brut.length + " octets");
+            // un circuit part avec son apparence : le jeu dessine ses pistes, et sait où vont les composants
+            com.google.gson.JsonElement vu = net; if (o.has("pcb")) { JsonObject x = new JsonObject(); x.add("boites", net); x.add("pcb", o.get("pcb")); x.addProperty("brasee", o.has("brasee")); vu = x; }
+            byte[] brut = vu.toString().getBytes(StandardCharsets.UTF_8); exiger(brut.length <= APPARENCE_MAX, "apparence trop lourde : " + brut.length + " octets");
             if (o.has("machine")) Machines.Role.lire(o.getAsJsonObject("machine")); Imprimante.grammes(o); effets(k, o); comportements(k, o); String etat = texte(o, "etat", "idee"); exiger(Set.of("marche", "essai", "idee").contains(etat), "etat : marche, essai ou idee");
             List<String> tags = new ArrayList<>(); for (JsonElement e : liste(o, "etiquettes")) tags.add(e.getAsString());
             var bion = new Catalogue.Bion(k, couper(texte(o, "nom", k), 48), etat, Collections.max(t), 0, couper(texte(o, "effet", ""), 160), Map.of(), List.copyOf(t), false, Montage.lire(o, t), 0, o.has("outil") && o.get("outil").getAsBoolean(), false);
-            if (o.has("plan") || o.has("modele") || o.has("electronique")) o.remove("boites"); return new Def(bion, List.copyOf(tags), brut, empreinte(brut), o);
+            if (o.has("plan") || o.has("modele") || o.has("electronique") || o.has("pcb")) o.remove("boites"); if (o.has("prix")) exiger(o.get("prix").getAsInt() >= 1 && o.get("prix").getAsInt() <= 1_000_000, "prix : de 1 à 1 000 000"); return new Def(bion, List.copyOf(tags), brut, empreinte(brut), o);
         } catch (IllegalStateException | NullPointerException | NumberFormatException | UnsupportedOperationException | ClassCastException e) { throw new IllegalStateException("pièce « " + k + " » : " + e.getMessage(), e); }
     }
     private static final Set<String> COMPORTEMENTS = new TreeSet<>(Set.of("paisible", "suit", "fuit", "defend", "attaque"));
@@ -160,8 +162,14 @@ public final class Univers {
         Map<String, Catalogue.Bion> m = new LinkedHashMap<>();
         Map<String, Machines.Role> r = new HashMap<>(); for (String k : ICI) if (CONNUES.get(k).brut.has("machine")) r.put(k, Machines.Role.lire(CONNUES.get(k).brut.getAsJsonObject("machine"))); roles = Map.copyOf(r);
         CONNUES.forEach((k, d) -> m.put(k, publique(k, d)));
-        Catalogue.venues = Collections.unmodifiableMap(m);
+        Catalogue.venues = Collections.unmodifiableMap(m); Catalogue.prix(ventes());
+        Circuit.oublier(); CONNUES.forEach((k, d) -> { if (Circuit.est(d)) Circuit.connaitre(k, Circuit.lire(d.brut.getAsJsonObject("pcb"))); });
     }
+    /** Ce que le magasin vend en plus des composants : `prix` dans le fichier d'une pièce d'ici. */
+    private static Map<String, Integer> ventes() { Map<String, Integer> m = new TreeMap<>(); for (String k : ICI) if (CONNUES.get(k).brut.has("prix")) m.put(k, CONNUES.get(k).brut.get("prix").getAsInt()); return m; }
+    /** Les circuits d'ici, nus : ce qu'une fraise sait tailler. */
+    static List<String> circuits() { return ICI.stream().filter(k -> Circuit.est(CONNUES.get(k)) && !Circuit.brasee(k)).sorted().toList(); }
+    static boolean ici(String k) { return ICI.contains(k); }
 
     /** Les pièces d'ici qu'on peut imprimer. */
     static List<String> imprimables() { return ICI.stream().filter(k -> CONNUES.get(k).brut.has("imprime")).sorted().toList(); }
@@ -170,6 +178,7 @@ public final class Univers {
     private static void activer(String k, Def d) { if (!Plans.ici(k) && !ICI.contains(k)) return; ICI.add(k); Programme.inscrire(k, Plan.lire(d.brut.getAsJsonObject("plan"))); }
     /** Les électroniques des recettes du fer existent dès le départ : la table de travail et JEI les montrent. */
     private static void preparer() {
+        for (String k : List.copyOf(ICI)) { Def d = CONNUES.get(k); if (!Circuit.est(d) || Circuit.brasee(k)) continue; String b = Circuit.finie(k); exiger(COMPLET.matcher(b).matches(), "nom de circuit trop long : " + k); CONNUES.put(b, def(b, Circuit.brasee(d.brut))); ICI.add(b); }
         for (String k : List.copyOf(ICI)) { JsonObject b = CONNUES.get(k).brut; if (!b.has("machine") || !b.getAsJsonObject("machine").has("fer")) continue; var f = Machines.Role.lire(b.getAsJsonObject("machine")).fer();
             for (var l : f.recettes().values()) { var x = Electronique.de(l, f.broches()); if (CONNUES.containsKey(x.id())) continue; JsonObject o = new JsonObject(); o.add("electronique", x.json()); Def d = def(x.id(), o); CONNUES.put(x.id(), d); Plans.ecrire(x.id(), d); } }
     }
@@ -181,7 +190,7 @@ public final class Univers {
 
     // --- vers le jeu --------------------------------------------------------------------------------------------------
     static Reseau.Pieces pourLeJeu() { return new Reseau.Pieces(Catalogue.venues.keySet().stream().map(Univers::vue).toList()); }
-    static Reseau.PieceVue vue(String k) { var b = Catalogue.venues.get(k); return new Reseau.PieceVue(b.id(), b.nom(), b.etat(), b.effet(), b.taille(), b.bouton(), b.outil(), b.secteur(), b.montage(), CONNUES.get(k).empreinte); }
+    static Reseau.PieceVue vue(String k) { var b = Catalogue.venues.get(k); return new Reseau.PieceVue(b.id(), b.nom(), b.etat(), b.effet(), b.taille(), b.bouton(), b.outil(), b.secteur(), b.montage(), CONNUES.get(k).empreinte, Catalogue.prix(k)); }
     /** Ce que ce monde sait dessiner lui-même. */
     static Map<String, byte[]> apparences() { Map<String, byte[]> m = new LinkedHashMap<>(); for (Def d : CONNUES.values()) if (d.boites.length > 0) m.put(d.empreinte, d.boites); return m; }
     static byte[] apparence(String e) { for (Def d : CONNUES.values()) if (d.empreinte.equals(e)) return d.boites; return null; }
