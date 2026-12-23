@@ -131,12 +131,25 @@ class Jeu:
         s.pose, s.lieu, s.nid.lieu, s.plan, s.coupe, s.venu = False, None, None, None, None, u
         s.f.unlink(missing_ok=True); s.reveil.set()
 
+    def suit(s):
+        """Le joueur le plus proche, vu de lui, sur ses axes d'ici : ((axe d) …), en centièmes de pas (BUT.md, PROTOCOLE.md). Le jeu ne le dit pas : rien."""
+        c = s.rep.get("cible") if s.plan and s.vivant() else None
+        return [[a, max(0, min(1000, int(c[a]))) * module_plan.PLAN // 1000 - s.plan.place[a]] for a in s.plan.axes if isinstance(c.get(a), (int, float))] if isinstance(c, dict) else []
+    def replacer(s, dit):
+        """Le jeu l'a remis au bord d'une surface : il le sent comme un mur."""
+        c, p = s.rep.get("place"), s.plan
+        if not (p and isinstance(c, dict) and isinstance(dit, dict)): return
+        for q in p.senti:
+            a = q[0]
+            if a in c and a in dit: n = max(0, min(module_plan.PLAN, p.place[a] + (int(c[a]) - dit[a]) * module_plan.PLAN // 1000)); d = n - p.place[a]; p.place[a] = n; q[1] += d; q[2] += d
     def axes(s):
+        s.nid.plus.pop("suit", None)
         if not s.vivant(): return None
         a = [x for x in s.rep.get("ecran", "").split(",") if x]
         if a and (s.plan is None or s.plan.axes != a): s.plan = module_plan.Plan(a)
         if not a: s.plan = None
-        r = s.plan.senti_tic() if s.plan else []
+        r = s.plan.senti_tic() if s.plan else []; v = s.suit()
+        if v: s.nid.plus["suit"] = v
         for q in s.rep.get("moteur", []): r.append([q[0], int(q[1]), int(q[2]), [["borne", 100]] if q[0] == "avance" else []])
         return r or None
     def bouger(s, v):
@@ -159,7 +172,7 @@ class Jeu:
             with n.verrou: d.sortie = [c for c in courrier if c["msg"]["t"] in ("recu", "refus")] + d.sortie
             return
         with n.verrou:
-            s.rep, s.vu = r, time.monotonic()
+            s.rep, s.vu = r, time.monotonic(); s.replacer((m["montre"] or {}).get("pos"))
             if ici and n.tic is not None: s.pose = True
             bouche = r.get("lieux") and not r.get("internet") and not r.get("portes")
             s.coupe = None if not (ici and bouche) else s.coupe or time.monotonic()

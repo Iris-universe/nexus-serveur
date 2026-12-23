@@ -104,7 +104,7 @@ impl Hote {
         for q in self.rep.get("moteur").and_then(Value::as_array).into_iter().flatten().take(4) { if let (Some(a), Some(b), Some(r)) = (q.get(0).and_then(Value::as_str), q.get(1).and_then(Value::as_f64), q.get(2).and_then(Value::as_f64)) { axes.push(tic::liste(vec![tic::txt(a), V::N(b), V::N(r), tic::liste(if a == "avance" { vec![paire("borne", 100.0)] } else { vec![] })])); } }
         let bouger = !axes.is_empty(); let sens = self.rep.get("sens").filter(|s| s.as_array().is_some_and(|a| !a.is_empty()));
         e("ici", tic::txt(&ici)); e("heure", V::N(h as f64)); e("minute", V::N(m as f64)); e("tirage", V::N((u64::from_str_radix(&hasard(), 16).unwrap_or(0) % 1000) as f64)); e("arrivee", V::B(l.arrivee)); e("arret", V::B(arret)); e("ouverts", tic::liste(ouv.iter().map(|o| tic::txt(&o.0)).collect())); e("odeurs", tic::liste(od)); e("lieux", tic::liste(lieux.iter().map(|x| tic::txt(x)).collect())); e("lieu", self.lieu.as_deref().map_or(V::Rien, tic::txt)); e("autres", tic::liste(vec![])); e("pres", tic::liste(vec![]));
-        if bouger { e("axes", tic::liste(axes)); } if let Some(s) = sens { e("sens", tic::depuis_json(s)); }
+        if bouger { e("axes", tic::liste(axes)); } if let Some(s) = sens { e("sens", tic::depuis_json(s)); } if let Some(s) = self.suit() { e("suit", s); }
         l.arrivee = false; let (mut humeur, mut allure, mut part) = ("attend".to_string(), Value::Null, None);
         match tic::tour(&mut l.etat, &l.arbre, &ent, &["base".into(), "ecran".into()]) {
             Err(x) => eprintln!("tour raté : {}", x.0),
@@ -127,6 +127,16 @@ impl Hote {
         let l = self.lui.as_ref().unwrap(); let mut e = l.etat.clone(); e.mettre("g", V::N(l.etat.n("g") + 1.0)); let f = ticz::json_z(&tic::ecrire(&e, &l.prog, &l.sections)); eprintln!("il part chez {u}");
         let (n, maison, nid) = self.voyage.clone(); self.envoyer(u, json!({"t": "tic", "h": h, "n": n, "maison": maison, "nid": nid, "fichier": f})); self.demande = Instant::now(); self.montre = Value::Null;
     }
+    /// Le joueur le plus proche, vu de lui, sur ses axes d'ici : ((axe d) …), en centièmes de pas (PROTOCOLE de Tic). Le jeu ne le dit pas : rien.
+    fn suit(&self) -> Option<V> {
+        let (p, c) = (self.plan.as_ref()?, self.rep.get("cible")?); if !self.vivant() { return None; }
+        let l: Vec<V> = p.axes.iter().zip(&p.place).filter_map(|(a, x)| Some(tic::liste(vec![tic::txt(a), V::N((c.get(a)?.as_i64()?.clamp(0, 1000) * plan::PLAN / 1000 - x) as f64)]))).collect(); if l.is_empty() { None } else { Some(tic::liste(l)) }
+    }
+    /// Le jeu l'a remis au bord d'une surface : il le sent comme un mur.
+    fn replacer(&mut self) {
+        let (Some(p), Some(c)) = (&mut self.plan, self.rep.get("place")) else { return };
+        for (i, a) in p.axes.iter().enumerate() { if let (Some(v), Some(dit)) = (c.get(a).and_then(Value::as_i64), self.montre["pos"][a].as_i64()) { let n = (p.place[i] + (v.clamp(0, 1000) - dit) * plan::PLAN / 1000).clamp(0, plan::PLAN); let d = n - p.place[i]; p.place[i] = n; p.senti[i].0 += d; p.senti[i].1 += d; } }
+    }
     fn force(&self) -> f64 { self.rep.get("vus").and_then(Value::as_f64).unwrap_or(0.0).clamp(0.0, 3.0) * 0.5 }
 
     // ── parler au jeu ──
@@ -137,7 +147,7 @@ impl Hote {
         let mut m = json!({"ici": ici, "lieu": if ici { self.lieu.clone().unwrap_or_default() } else { String::new() }, "venu": self.venu, "courrier": courrier, "montre": if ici { self.montre.clone() } else { Value::Null }}); if let Some((u, _)) = &self.route { m["route"] = json!(u); } if let Some(b) = self.bouge.take() { m["bouge"] = b; } m
     }
     pub fn reponse(&mut self, r: Value) {
-        self.rep = r; self.vu = Instant::now(); let vide = |k: &str| noms(&self.rep, k).is_empty(); self.coupe = if self.ici() && !vide("lieux") && vide("portes") { self.coupe.or(Some(Instant::now())) } else { None };
+        self.rep = r; self.vu = Instant::now(); self.replacer(); let vide = |k: &str| noms(&self.rep, k).is_empty(); self.coupe = if self.ici() && !vide("lieux") && vide("portes") { self.coupe.or(Some(Instant::now())) } else { None };
         for c in self.rep.get("courrier").and_then(Value::as_array).cloned().unwrap_or_default().iter().take(64) { let de = t(c, "de").to_string(); if let (true, Some(m)) = (nom_bon(&de), c.get("msg").filter(|m| m.is_object())) { self.recevoir(&de, m); } }
     }
     /// Ses nouvelles à ceux dont la porte est ouverte : il y a une place ici, ou non.
@@ -187,6 +197,12 @@ mod essais {
         }
         assert!(voyages > 300, "{voyages} voyages"); for x in &mut h { x.rep = Value::Null; } for _ in 0..50 { for i in 0..3 { h[i].demande = Instant::now().checked_sub(Duration::from_secs(9)).unwrap(); for c in h[i].battement()["courrier"].as_array().unwrap() { if let Some(j) = noms.iter().position(|n| *n == t(c, "vers")) { let m = c["msg"].clone(); h[j].recevoir(noms[i], &m); } } } }
         assert_eq!(h.iter().filter(|x| x.occupe()).count(), 1); assert_eq!(h.iter().filter(|x| x.ici()).count(), 1); std::fs::remove_dir_all(d).unwrap();
+    }
+    #[test] fn il_sait_ou_est_le_joueur_et_reste_sur_la_surface() {
+        let d = dossier(); let mut h = Hote::ouvrir(&d.join("hote.json")).unwrap(); let prog = "TIC 3\ng 1\nne 1796209200\npropre 0\nfuseau 3600\n%%\n(si suit (fait \"bouge\" suit))\n(fait \"montrer\" \"attend\")\n"; let mut m = tic_msg("00000000000000aa"); m["fichier"] = json!(ticz::json_z(prog)); h.recevoir("m", &m); assert!(h.ici());
+        let rep = |c: Value| { let mut r = json!({"moi": "a", "lieux": ["x"], "ecran": "x,y"}); for (k, v) in c.as_object().unwrap() { r[k] = v.clone(); } r }; h.reponse(rep(json!({}))); h.tourner(false); assert_eq!(h.montre["pos"], json!({"x": 500, "y": 500})); assert!(h.suit().is_none());
+        for _ in 0..30 { h.reponse(rep(json!({"cible": {"x": 900, "y": 400}}))); h.tourner(false); } assert_eq!(h.montre["pos"], json!({"x": 900, "y": 400}), "il se rapproche");
+        h.reponse(rep(json!({"cible": {"x": 900, "y": 400}, "place": {"x": 700, "y": 400}}))); assert_eq!(h.plan.as_ref().unwrap().place, vec![2800, 1600]); assert_eq!(h.plan.as_ref().unwrap().senti[0], (-800, -800)); std::fs::remove_dir_all(d).unwrap();
     }
     #[test] fn on_ne_lui_fait_pas_avaler_n_importe_quoi() {
         let d = dossier(); let mut h = Hote::ouvrir(&d.join("hote.json")).unwrap(); let mut m = tic_msg("00000000000000cc"); m["fichier"] = json!(ticz::json_z(&"a".repeat(900_000))); h.recevoir("x", &m); assert!(!h.occupe()); h.recevoir("x", &tic_msg("00000000000000cc")); assert!(!h.occupe(), "un numéro refusé entre quand même");
