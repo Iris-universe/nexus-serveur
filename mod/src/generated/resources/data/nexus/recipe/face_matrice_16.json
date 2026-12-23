@@ -1,0 +1,34 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "item": "nexus:led"
+  },
+  {
+   "item": "nexus:led"
+  },
+  {
+   "item": "nexus:led"
+  },
+  {
+   "item": "nexus:led"
+  },
+  {
+   "item": "nexus:pico"
+  },
+  {
+   "item": "nexus:coque"
+  },
+  {
+   "item": "nexus:coque"
+  },
+  {
+   "item": "nexus:pogo"
+  }
+ ],
+ "result": {
+  "id": "nexus:face_matrice_16",
+  "count": 1
+ }
+}

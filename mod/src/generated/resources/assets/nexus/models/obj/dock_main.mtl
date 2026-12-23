@@ -1,0 +1,24 @@
+newmtl d
+Kd 1 1 1
+Ka 0 0 0
+map_Kd #d
+newmtl e
+Kd 1 1 1
+Ka 0 0 0
+map_Kd #e
+newmtl n
+Kd 1 1 1
+Ka 0 0 0
+map_Kd #n
+newmtl s
+Kd 1 1 1
+Ka 0 0 0
+map_Kd #s
+newmtl u
+Kd 1 1 1
+Ka 0 0 0
+map_Kd #u
+newmtl w
+Kd 1 1 1
+Ka 0 0 0
+map_Kd #w

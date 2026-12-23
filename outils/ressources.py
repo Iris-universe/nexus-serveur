@@ -63,14 +63,14 @@ for id, b in C["bions"].items():
     # origine = milieu de la pièce ; une face est mesurée depuis le milieu de sa case de 16 mm
     maille(id, id, 1 / 128, (0, 0, 56 / 128 if f else 0))
     if id.startswith("face_tuyau"): maille(id + "_on", id, 1 / 128, (0, 0, 56 / 128))
-    if proj: maille(id + "_on", id, 1 / 128, (0, 0, 56 / 128 if f else 0), on=True)
+    if proj and not b.get("leds"): maille(id + "_on", id, 1 / 128, (0, 0, 56 / 128 if f else 0), on=True)
     k = .62 / b["mm"] * (.72 if "tuyau" in id else 1); maille(id + "_main", id + "_main", k, (.5, .5, .5 + (60 * k if f else 25 * k if id == "cubion_tuyau" else 0)), modele=f"item/{id}", display=en_main(f))
 def uv(l):
     for e in l:
         for f in e["faces"].values(): f.pop("uv", None)
     return l
 gal = Image.new("RGBA", (16, 16), (235, 120, 60, 255)); d = ImageDraw.Draw(gal); [d.line((x, 0, x, 16), fill=(200, 92, 42)) for x in range(0, 16, 4)]; sauver(gal, "galet")
-sauver(Image.new("RGB", (16, 16), (255, 255, 255)), "blanc"); a = en_main(False); js(A / "models/item/piece.json", {"render_type": "minecraft:cutout", "gui_light": "side", "display": a, "textures": {"particle": "nexus:block/blanc", "t": "nexus:block/arete"}, "elements": uv([boite(0, (10, 10, 10), "#t", "#t", (3, 3, 3))])})
+sauver(Image.new("RGB", (16, 16), (255, 255, 255)), "blanc"); q = Image.new("RGBA", (16, 16), (255, 255, 255, 0)); ImageDraw.Draw(q).ellipse((0, 0, 15, 15), fill=(225, 225, 225, 255)); ImageDraw.Draw(q).ellipse((3, 3, 12, 12), fill=(255, 255, 255, 255)); sauver(q, "led"); a = en_main(False); js(A / "models/item/piece.json", {"render_type": "minecraft:cutout", "gui_light": "side", "display": a, "textures": {"particle": "nexus:block/blanc", "t": "nexus:block/arete"}, "elements": uv([boite(0, (10, 10, 10), "#t", "#t", (3, 3, 3))])})
 # vaisseau
 hub = Image.new("RGBA", (16, 16), (225, 230, 242, 255)); d = ImageDraw.Draw(hub); d.line((0, 8, 16, 8), fill=(190, 197, 215)); d.line((8, 0, 8, 16), fill=(190, 197, 215)); sauver(hub, "blindage")
 Image_v = Image.new("RGBA", (16, 16), (40, 120, 170, 255)); d = ImageDraw.Draw(Image_v); d.line((2, 12, 12, 2), fill=(140, 215, 245), width=2); sauver(Image_v, "verriere")
@@ -187,6 +187,9 @@ def piece(id):
     elif id == "batterie": d.rectangle((2, 4, 13, 12), fill=(205, 210, 222)); d.rectangle((2, 4, 13, 5), fill=(240, 200, 80)); d.line((5, 1, 5, 3), fill=(220, 60, 60)); d.line((8, 1, 8, 3), fill=(30, 30, 36))
     elif id == "nema17": d.rectangle((2, 4, 13, 15), fill=(40, 42, 52)); d.rectangle((2, 4, 13, 6), fill=AR); d.rectangle((2, 13, 13, 15), fill=AR); d.rectangle((7, 0, 8, 3), fill=(225, 230, 240))
     elif id == "galet": d.ellipse((2, 2, 13, 13), fill=(30, 31, 38)); d.ellipse((4, 4, 11, 11), fill=(235, 120, 60)); d.ellipse((7, 7, 8, 8), fill=(40, 40, 50))
+    elif id == "pico": carte(V, 7, 16); d.rectangle((7, 6, 8, 8), fill=(20, 22, 28)); d.rectangle((7, 0, 8, 1), fill=AR)
+    elif id == "led":
+        for x, y, c in ((1, 2, (255, 80, 80)), (6, 5, (110, 230, 110)), (11, 2, (100, 130, 255))): d.line((x + 1, y + 6, x + 1, y + 10), fill=AR); d.line((x + 3, y + 6, x + 3, y + 9), fill=AR); d.ellipse((x, y, x + 4, y + 6), fill=c); d.point((x + 1, y + 2), fill=(255, 255, 255))
     elif id == "pogo": d.rectangle((1, 9, 14, 13), fill=(30, 33, 44)); [d.rectangle((x, 4, x + 1, 9), fill=O) for x in (2, 5, 8, 11)]
     else: d.rectangle((3, 3, 12, 12), fill=AR)
     return im

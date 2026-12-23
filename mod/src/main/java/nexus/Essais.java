@@ -46,7 +46,7 @@ public class Essais {
     @GameTest(template = "vide") public static void cinq_cent_douze_cubions_dans_un_bloc(GameTestHelper h) {
         h.setBlock(P, Registre.CADRE.get()); CadreBE b = h.getBlockEntity(P); long t = System.nanoTime();
         for (int i = 0; i < 512; i++) h.assertTrue(b.ajouter(new Pose("cubion", (i & 7) * 8, (i >> 3 & 7) * 8, (i >> 6) * 8, NORD)), "cubion " + i);
-        long u = System.nanoTime(); b.forme(false); b.forme(true); long v = System.nanoTime(); int n = b.relies(b.poses().get(0)).size(); long w = System.nanoTime();
+        long u = System.nanoTime(); h.assertTrue(u - t < 300_000_000L, "poser 512 cubions traîne : " + (u - t) / 1000000 + " ms"); b.forme(false); b.forme(true); long v = System.nanoTime(); int n = b.relies(b.poses().get(0)).size(); long w = System.nanoTime();
         System.out.printf("[nexus] 512 cubions : posés en %.1f ms, formes %.1f ms, réseau %.1f ms%n", (u - t) / 1e6, (v - u) / 1e6, (w - v) / 1e6); h.assertTrue(n == 512, "reliés " + n); h.succeed();
     }
     @GameTest(template = "vide") public static void les_vingt_quatre_orientations(GameTestHelper h) {
@@ -402,5 +402,22 @@ public class Essais {
         var l = h.getLevel(); Courant c = Courant.de(l); BlockPos i = elec(h, Courant.Genre.INTERRUPTEUR, 2, 2); BlockPos r = new BlockPos(2, 1, 3);
         h.runAfterDelay(2, () -> h.setBlock(r, Blocks.REDSTONE_BLOCK)); h.runAfterDelay(4, () -> { h.assertFalse(c.noeud(i).coupe, "signal = fermé"); h.setBlock(r, Blocks.AIR); });
         h.runAfterDelay(6, () -> h.assertTrue(c.noeud(i).coupe && !lit(h, i), "sans signal = ouvert")); h.runAfterDelay(7, () -> { ElecBlock.basculer(l, i, false); }); h.runAfterDelay(10, () -> { h.assertTrue(lit(h, i), "la main décide aussi"); h.succeed(); });
+    }
+    @GameTest(template = "vide") public static void on_dessine_sur_une_face(GameTestHelper h) {
+        h.setBlock(P, Registre.CADRE.get()); CadreBE b = h.getBlockEntity(P); Pose f = new Pose("face_matrice", 10, 10, 0, NORD); h.assertTrue(b.ajouter(f), "posée"); ServerPlayer j = joueur(h); BlockPos ou = h.absolutePos(P);
+        byte[] d = new byte[64]; d[0] = 0x30; d[63] = (byte) 0xFF; h.assertTrue(Dessin.recevoir(j, new Reseau.Dessiner(ou, f, d, true)), "refusé"); Posee p = b.trouver(f); byte[] r = Dessin.de(p.reglage, 8);
+        h.assertTrue(r[0] == 0x30 && r[63] == 63 && p.on && b.getBlockState().getValue(CadreBlock.LUMIERE) > 0, "dessin, lumière"); Posee copie = Posee.lire(p.ecrire()); h.assertTrue(java.util.Arrays.equals(r, Dessin.de(copie.reglage, 8)), "sauvegarde");
+        h.assertFalse(Dessin.recevoir(j, new Reseau.Dessiner(ou, f, new byte[65], true)), "mauvaise taille"); h.assertFalse(Dessin.recevoir(j, new Reseau.Dessiner(ou, f.bouger(1, 0, 0), d, true)), "pas de face là");
+        h.assertTrue(Dessin.recevoir(j, new Reseau.Dessiner(ou, f, new byte[64], true)) && b.getBlockState().getValue(CadreBlock.LUMIERE) == 0, "vide mais éclaire"); Dessin.recevoir(j, new Reseau.Dessiner(ou, f, d, false)); h.assertFalse(b.actif(), "pas éteinte");
+        j.setPos(ou.getX() + 30, ou.getY(), ou.getZ()); h.assertFalse(Dessin.recevoir(j, new Reseau.Dessiner(ou, f, d, true)), "de trop loin");
+        ItemStack s = b.retirer(p); h.assertTrue(java.util.Arrays.equals(r, Dessin.de(Paquet.ouvrir(f, Paquet.de(s)).get(0).reglage, 8)), "la face reprise a perdu son dessin");
+        partir(j); h.succeed();
+    }
+    @GameTest(template = "vide") public static void le_dock_donne_le_courant(GameTestHelper h) {
+        h.setBlock(P, Registre.CADRE.get()); CadreBE b = h.getBlockEntity(P); Pose dock = new Pose("dock", 8, 0, 8, Rot.de(Direction.UP)), un = new Pose("bion_interface", 9, 1, 9, NORD), deux = new Pose("bion_gyro", 9, 3, 9, NORD), loin = new Pose("bion_gyro", 40, 0, 40, NORD);
+        h.assertTrue(b.ajouter(dock) && b.ajouter(un) && b.ajouter(loin), "posés"); h.assertFalse(b.actif(), "déjà allumé"); b.basculer(b.trouver(dock)); h.assertTrue(b.trouver(un).on && !b.trouver(loin).on, "allumer");
+        h.assertTrue(b.ajouter(deux) && b.trouver(deux).on, "posé après : pas de courant"); b.retirer(b.trouver(un)); h.assertTrue(!b.trouver(deux).on && b.trouver(dock).on, "débranché mais allumé");
+        h.assertTrue(b.ajouter(un) && b.trouver(un).on && b.trouver(deux).on, "rebranché"); b.retirerSeule(b.trouver(dock)); h.assertFalse(b.actif(), "sans dock, encore allumé");
+        h.assertTrue(b.ajouter(dock), "dock remis"); CadreBE c = cadre(h, P.east(), 0, 0, "bion_gyro"); h.assertFalse(c.actif(), "le voisin"); h.succeed();
     }
 }

@@ -60,6 +60,12 @@ public final class Reseau {
         static final StreamCodec<ByteBuf, Retirer> C = StreamCodec.composite(BlockPos.STREAM_CODEC, Retirer::pos, Pose.C, Retirer::pose, Retirer::new);
         @Override public Type<Retirer> type() { return T; }
     }
+    /** Le dessin d'une face en matrice LED, un octet par LED, et si elle doit être allumée. */
+    public record Dessiner(BlockPos pos, Pose pose, byte[] dessin, boolean on) implements CustomPacketPayload {
+        static final Type<Dessiner> T = Reseau.type("dessiner");
+        static final StreamCodec<ByteBuf, Dessiner> C = StreamCodec.composite(BlockPos.STREAM_CODEC, Dessiner::pos, Pose.C, Dessiner::pose, ByteBufCodecs.byteArray(256), Dessiner::dessin, ByteBufCodecs.BOOL, Dessiner::on, Dessiner::new);
+        @Override public Type<Dessiner> type() { return T; }
+    }
     public record Tourner(int rot) implements CustomPacketPayload {
         static final Type<Tourner> T = Reseau.type("tourner");
         static final StreamCodec<ByteBuf, Tourner> C = StreamCodec.composite(ByteBufCodecs.VAR_INT, Tourner::rot, Tourner::new);
@@ -169,7 +175,7 @@ public final class Reseau {
     }
 
     /** Le langage entre le jeu et le serveur. Il ne change que si un message change en cassant : une petite version du mod reste compatible. */
-    static final String LANGAGE = "9";
+    static final String LANGAGE = "10";
     static void enregistrer(RegisterPayloadHandlersEvent e) {
         var r = e.registrar(LANGAGE);
         r.playToClient(Pieces.T, Pieces.C, (p, c) -> { if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) return; Catalogue.recevoir(p.liste); nexus.client.NexusClient.pieces(p); });
@@ -200,6 +206,7 @@ public final class Reseau {
         });
         r.playToServer(Tourner.T, Tourner.C, (p, c) -> { ItemStack s = c.player().getMainHandItem(); if (s.getItem() instanceof BionItem) s.set(Registre.ROT.get(), Math.floorMod(p.rot, 24)); });
         r.playToServer(Poser.T, Poser.C, (p, c) -> BionItem.poser((ServerPlayer) c.player(), p.pos, p.pose));
+        r.playToServer(Dessiner.T, Dessiner.C, (p, c) -> Dessin.recevoir((ServerPlayer) c.player(), p));
         r.playToServer(Retirer.T, Retirer.C, (p, c) -> CadreBlock.decrocher((ServerPlayer) c.player(), p.pos, p.pose));
     }
     private static String dire(String refus, String bien) { return refus == null ? bien : refus; }

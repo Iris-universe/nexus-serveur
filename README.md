@@ -20,6 +20,8 @@ Java 1.21.1, NeoForge. Tout le code d'ici est libre (MIT).
 | **Prendre dans les mains** | main vide, clic droit : gros plan, on tourne à la souris, on repose. Un cubion garde tout ce qu'il contient. **V** : revoir ce qu'on a en main |
 | **Décrocher** | clic gauche : seulement ce qu'on vise |
 | **Signal** | micro, gyroscope, badge NFC, interface ou redstone allument le cubion et ses voisins ; la radio porte à 128 blocs ; la face RGB éclaire ; il sort de la redstone |
+| **Faces matrice LED** | 8 × 8 en couleurs ou 16 × 16 rouge : clic droit pour dessiner dessus. Le dessin suit la face ; accroupi + clic droit pour la reprendre |
+| **Dock** | ce qui est posé dessus a du courant ; clic droit pour allumer ou couper |
 | **Magasin stellaire** | une borne : panier, coordonnées, 1 minute, et un vaisseau pose le colis |
 | **Crédits** | 500 au départ ; le magasin rachète des minerais (1000 par jour au plus) ; `/credits`, `/credits payer` |
 | **Étal** | ta boutique : elle vend même quand tu n'es pas là |
@@ -43,7 +45,7 @@ python3 outils/univers.py poser ~/mon-univers DOSSIER_DU_SERVEUR  # puis en jeu 
 
 ## Ajouter un bion dans le mod
 Une entrée dans `mod/src/main/resources/catalogue.json` (nom, taille en mm, recette, état), puis `python3 outils/ressources.py`
-fabrique recette, modèle et texture. Sa forme vient d'un vrai plan : une ligne dans `outils/mailles.py`. Un comportement se code dans `CadreBE`.
+fabrique recette, modèle et texture. Sa forme vient d'un vrai plan : une ligne dans `outils/mailles.py`. `leds` : 8 ou 16 en fait une face où l'on dessine. Un comportement se code dans `CadreBE`.
 
 ## Pourquoi ça ne lague pas
 Tous les bions d'un bloc tiennent dans un seul bloc spécial, qui n'a **aucune boucle** : il se réveille sur un événement, s'éteint

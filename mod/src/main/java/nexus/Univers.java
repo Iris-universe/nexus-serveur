@@ -113,7 +113,7 @@ public final class Univers {
             byte[] brut = net.toString().getBytes(StandardCharsets.UTF_8); exiger(brut.length <= APPARENCE_MAX, "apparence trop lourde : " + brut.length + " octets");
             effets(k, o); comportements(k, o); String etat = texte(o, "etat", "idee"); exiger(Set.of("marche", "essai", "idee").contains(etat), "etat : marche, essai ou idee");
             List<String> tags = new ArrayList<>(); for (JsonElement e : liste(o, "etiquettes")) tags.add(e.getAsString());
-            var bion = new Catalogue.Bion(k, couper(texte(o, "nom", k), 48), etat, Collections.max(t), 0, couper(texte(o, "effet", ""), 160), Map.of(), List.copyOf(t), false, Montage.lire(o, t));
+            var bion = new Catalogue.Bion(k, couper(texte(o, "nom", k), 48), etat, Collections.max(t), 0, couper(texte(o, "effet", ""), 160), Map.of(), List.copyOf(t), false, Montage.lire(o, t), 0);
             return new Def(bion, List.copyOf(tags), brut, empreinte(brut), o);
         } catch (IllegalStateException | NullPointerException | NumberFormatException | UnsupportedOperationException | ClassCastException e) { throw new IllegalStateException("pièce « " + k + " » : " + e.getMessage(), e); }
     }
@@ -151,7 +151,7 @@ public final class Univers {
     }
     private static void publier() {
         Map<String, Catalogue.Bion> m = new LinkedHashMap<>();
-        CONNUES.forEach((k, d) -> { var b = d.bion; m.put(k, new Catalogue.Bion(k, b.nom(), b.etat(), b.mm(), 0, b.effet(), Map.of(), b.taille(), bouton(k), b.montage())); });
+        CONNUES.forEach((k, d) -> { var b = d.bion; m.put(k, new Catalogue.Bion(k, b.nom(), b.etat(), b.mm(), 0, b.effet(), Map.of(), b.taille(), bouton(k), b.montage(), 0)); });
         Catalogue.venues = Collections.unmodifiableMap(m);
     }
 

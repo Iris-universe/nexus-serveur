@@ -48,7 +48,7 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
         List<Posee> l = Paquet.ouvrir(p, d);
         for (Posee q : l) if (!libre(q.pose)) return false;
         if (poses.size() + l.size() > POSES_MAX) return false;
-        poses.addAll(l); change();
+        poses.addAll(l); alimenter(l); change();
         if (level instanceof ServerLevel s && a("bion_radio")) Radio.entrer(s, worldPosition);
         return true;
     }
@@ -68,16 +68,16 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
     /** Reprend une pose. Une cage part avec tout ce qu'elle contient. */
     public ItemStack retirer(Posee p) {
         if (p == null || !poses.contains(p)) return ItemStack.EMPTY;
-        List<Posee> dedans = dedans(p);
+        var dock = surDock(p); List<Posee> dedans = dedans(p);
         ItemStack s = Paquet.fermer(p, dedans);
-        poses.remove(p); poses.removeAll(dedans);
+        poses.remove(p); poses.removeAll(dedans); debrancher(dock);
         if (level instanceof ServerLevel l && !a("bion_radio")) Radio.sortir(l, worldPosition);
         change();
         return s;
     }
     /** Une seule pièce : ce qui est autour ou dedans ne bouge pas. */
     ItemStack retirerSeule(Posee p) {
-        if (p == null || !poses.remove(p)) return ItemStack.EMPTY; ItemStack s = Paquet.fermer(p, List.of());
+        if (p == null || !poses.contains(p)) return ItemStack.EMPTY; var dock = surDock(p); poses.remove(p); debrancher(dock); ItemStack s = Paquet.fermer(p, List.of());
         if (level instanceof ServerLevel l && !a("bion_radio")) Radio.sortir(l, worldPosition); change(); return s;
     }
     /** Deux demi-frames qui se touchent deviennent un cubion ; ce qui est monté dessus reste en place. */
@@ -145,10 +145,30 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
         Set<Posee> faits = new HashSet<>();
         for (Posee p : List.copyOf(poses)) if (!faits.contains(p) && qui.test(p)) { for (Noeud n : relies(p)) faits.add(n.p); impulsion(p, ticks); }
     }
-    public void basculer(Posee de) {
-        boolean v = !de.bascule; var l = relies(de);
+    public void basculer(Posee de) { basculerVers(de, !de.bascule); }
+    void basculerVers(Posee de, boolean v) {
+        var l = relies(de);
         for (Noeud n : l) { n.p.bascule = v; n.p.jusqua = 0; }
         rafraichir(l);
+    }
+    /** Posé sur un dock allumé : le courant arrive tout de suite. */
+    private void alimenter(List<Posee> l) {
+        if (level == null || level.isClientSide) return; groupes = null; Set<Posee> vus = new HashSet<>();
+        for (Posee q : l) if (!vus.contains(q) && presDuCourant(q)) { var r = relies(q); for (Noeud n : r) vus.add(n.p); if (r.stream().anyMatch(n -> n.p.bascule && n.p.pose.id().equals("dock"))) { for (Noeud n : r) n.p.bascule = true; rafraichir(r); } }
+    }
+    /** Un voisin direct est tenu allumé : sinon, inutile de suivre tous les contacts (un mur se pose sans rien coûter). */
+    private boolean presDuCourant(Posee q) {
+        for (Posee o : poses) if (o.bascule && o.pose.colle(q.pose)) return true;
+        for (Direction d : Direction.values()) if ((d.getAxisDirection() == Direction.AxisDirection.POSITIVE ? q.pose.max(d.getAxis()) == Pose.N : q.pose.min(d.getAxis()) == 0) && level.isLoaded(worldPosition.relative(d)) && level.getBlockEntity(worldPosition.relative(d)) instanceof CadreBE v)
+            for (Posee o : v.poses) if (o.bascule && q.pose.touche(o.pose, d, Pose.N)) return true;
+        return false;
+    }
+    /** Ce qu'un dock allumé fait marcher avec cette pose, avant qu'on l'enlève. */
+    private List<Noeud> surDock(Posee p) { if (level == null || level.isClientSide || !p.bascule) return List.of(); var l = relies(p); return contient(l, "dock") ? l : List.of(); }
+    /** Une fois la pièce enlevée : ce qui n'est plus relié à un dock s'éteint. */
+    private void debrancher(List<Noeud> avant) {
+        if (avant.isEmpty()) return; groupes = null; Set<Posee> vus = new HashSet<>();
+        for (Noeud n : avant) if (n.be.poses.contains(n.p) && !vus.contains(n.p)) { var r = n.be.relies(n.p); boolean dock = contient(r, "dock"); for (Noeud m : r) { vus.add(m.p); if (!dock) m.p.bascule = false; } if (!dock) rafraichir(r); }
     }
     static void allumer(List<Noeud> l, int ticks) {
         if (l.isEmpty()) return;
@@ -158,13 +178,13 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
     }
     private static void rafraichir(List<Noeud> l) { Set<CadreBE> s = new LinkedHashSet<>(); for (Noeud n : l) s.add(n.be); for (CadreBE b : s) b.rafraichir(); }
     void rafraichir() {
-        long t = level.getGameTime(), reste = Long.MAX_VALUE; boolean on = false, lum = false; List<Posee> allumees = new ArrayList<>();
+        long t = level.getGameTime(), reste = Long.MAX_VALUE; boolean on = false; int lum = 0; List<Posee> allumees = new ArrayList<>();
         for (Posee p : poses) {
             if (p.jusqua > t) reste = Math.min(reste, p.jusqua - t); else p.jusqua = 0;
-            boolean avant = p.on; p.on = p.bascule || p.jusqua > t; if (p.on && !avant && p.pose.bion().venue()) allumees.add(p); on |= p.on; lum |= p.on && (p.pose.id().equals("face_rgb") || Univers.eclaire(p.pose.id()));
+            boolean avant = p.on; p.on = p.bascule || p.jusqua > t; if (p.on && !avant && p.pose.bion().venue()) allumees.add(p); on |= p.on; if (p.on) lum = Math.max(lum, p.pose.id().equals("face_rgb") || Univers.eclaire(p.pose.id()) ? 13 : Dessin.lumiere(p));
         }
         setChanged();
-        BlockState s = getBlockState(), v = s.setValue(CadreBlock.ACTIF, on).setValue(CadreBlock.LUMIERE, lum ? 13 : 0);
+        BlockState s = getBlockState(), v = s.setValue(CadreBlock.ACTIF, on).setValue(CadreBlock.LUMIERE, lum);
         if (v != s) level.setBlock(worldPosition, v, Block.UPDATE_ALL);
         level.sendBlockUpdated(worldPosition, s, v, Block.UPDATE_CLIENTS);
         for (Posee p : allumees) Univers.faire("signal", p.pose.id(), (ServerLevel) level, p.pose.boite().getCenter().add(Vec3.atLowerCornerOf(worldPosition)), null, null, null);

@@ -8,8 +8,8 @@ import java.util.*;
 /** Les bions du mod (catalogue.json), et les pièces des univers (Univers), que le serveur envoie à l'entrée. */
 public final class Catalogue {
     public record Piece(String id, String nom, int prix) {}
-    public record Bion(String id, String nom, String etat, int mm, int ep, String effet, Map<String, Integer> recette, List<Integer> taille, boolean bouton, Montage montage) {
-        Bion(String id, String nom, String etat, int mm, int ep, String effet, Map<String, Integer> recette) { this(id, nom, etat, mm, ep, effet, recette, List.of(), id.equals("bion_interface") || id.equals("bion_nfc"), Montage.du(id)); }
+    public record Bion(String id, String nom, String etat, int mm, int ep, String effet, Map<String, Integer> recette, List<Integer> taille, boolean bouton, Montage montage, int leds) {
+        Bion(String id, String nom, String etat, int mm, int ep, String effet, Map<String, Integer> recette, int leds) { this(id, nom, etat, mm, ep, effet, recette, List.of(), id.equals("bion_interface") || id.equals("bion_nfc") || id.equals("dock"), Montage.du(id), leds); }
         public boolean creux() { return montage.creux(); }
         public int[] enMm() { return taille.size() == 3 ? new int[]{taille.get(0), taille.get(1), taille.get(2)} : new int[]{mm, mm, plaque() ? ep : mm}; }
         /** La boîte de cases qu'elle prend, en mm. */
@@ -34,7 +34,7 @@ public final class Catalogue {
     static volatile Map<String, Bion> venues = Map.of();
     public static Map<String, Bion> venues() { return venues; }
     /** Reçu du serveur. En solo, le jeu et le serveur partagent déjà la même liste. */
-    static void recevoir(List<Reseau.PieceVue> l) { Map<String, Bion> m = new LinkedHashMap<>(); for (var p : l) m.put(p.id(), new Bion(p.id(), p.nom(), p.etat(), Collections.max(p.taille()), 0, p.effet(), Map.of(), p.taille(), p.bouton(), p.montage())); venues = Collections.unmodifiableMap(m); }
+    static void recevoir(List<Reseau.PieceVue> l) { Map<String, Bion> m = new LinkedHashMap<>(); for (var p : l) m.put(p.id(), new Bion(p.id(), p.nom(), p.etat(), Collections.max(p.taille()), 0, p.effet(), Map.of(), p.taille(), p.bouton(), p.montage(), 0)); venues = Collections.unmodifiableMap(m); }
     public static Bion bion(String id) { Bion b = BIONS.get(id); return b != null ? b : venues.get(id); }
     static {
         try (var r = new InputStreamReader(Objects.requireNonNull(Catalogue.class.getResourceAsStream("/catalogue.json")), StandardCharsets.UTF_8)) {
@@ -48,7 +48,7 @@ public final class Catalogue {
                 Map<String, Integer> rec = new LinkedHashMap<>();
                 for (var i : b.getAsJsonObject("recette").entrySet()) rec.put(i.getKey(), i.getValue().getAsInt());
                 BIONS.put(e.getKey(), new Bion(e.getKey(), b.get("nom").getAsString(), b.get("etat").getAsString(), b.get("mm").getAsInt(),
-                        b.has("ep") ? b.get("ep").getAsInt() : 0, b.get("effet").getAsString(), rec));
+                        b.has("ep") ? b.get("ep").getAsInt() : 0, b.get("effet").getAsString(), rec, b.has("leds") ? b.get("leds").getAsInt() : 0));
             }
         } catch (Exception e) { throw new IllegalStateException("catalogue.json illisible", e); }
     }

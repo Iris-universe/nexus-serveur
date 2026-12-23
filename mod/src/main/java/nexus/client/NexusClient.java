@@ -42,11 +42,11 @@ public class NexusClient {
 
     public NexusClient(IEventBus bus) {
         bus.addListener((ModelEvent.RegisterAdditional e) -> {
-            for (var b : Catalogue.BIONS.values()) if (b.surGrille()) { e.register(CadreModele.lieu(b.id())); if (!b.id().equals("cubion")) e.register(CadreModele.lieu(b.id() + "_on")); }
+            for (var b : Catalogue.BIONS.values()) if (b.surGrille()) { e.register(CadreModele.lieu(b.id())); if (!b.id().equals("cubion") && b.leds() == 0) e.register(CadreModele.lieu(b.id() + "_on")); }
             for (String d : DECORS) e.register(CadreModele.lieu(d));
         });
         bus.addListener((ModelEvent.ModifyBakingResult e) -> e.getModels().replaceAll((k, m) -> k.id().equals(Registre.id("cadre")) ? new CadreModele(m)
-            : k.id().equals(Registre.id("tuyau")) && !k.variant().equals("inventory") ? new TuyauModele(m) : k.id().equals(Registre.id("cubion")) && k.variant().equals("inventory") ? new CadreModele.Contenu(m) : k.id().equals(Registre.id("piece")) && k.variant().equals("inventory") ? new Boites.EnMain(m) : m));
+            : k.id().equals(Registre.id("tuyau")) && !k.variant().equals("inventory") ? new TuyauModele(m) : k.id().equals(Registre.id("cubion")) && k.variant().equals("inventory") ? new CadreModele.Contenu(m) : k.id().equals(Registre.id("piece")) && k.variant().equals("inventory") ? new Boites.EnMain(m) : k.variant().equals("inventory") && Catalogue.BIONS.containsKey(k.id().getPath()) && Catalogue.BIONS.get(k.id().getPath()).leds() > 0 ? new Matrice.EnMain(m, Catalogue.BIONS.get(k.id().getPath())) : m));
         bus.addListener((ModelEvent.BakingCompleted e) -> CadreModele.recharger(e.getModels()));
         bus.addListener((RegisterKeyMappingsEvent e) -> { e.register(ZOOM); e.register(REGARDER); });
         bus.addListener((RegisterGuiLayersEvent e) -> e.registerAbove(VanillaGuiLayers.CROSSHAIR, Registre.id("visee"), (g, t) -> etiquette(g)));
@@ -70,6 +70,7 @@ public class NexusClient {
         jeu.addListener((CalculatePlayerTurnEvent e) -> { if (zoom < .98f) e.setMouseSensitivity(e.getMouseSensitivity() * finesse); });
         jeu.addListener((ScreenEvent.Render.Post e) -> { if (e.getScreen() instanceof net.minecraft.client.gui.screens.TitleScreen t) e.getGuiGraphics().drawString(Minecraft.getInstance().font, "Nexus " + Nexus.version(), 2, 2, 0xFFFF9A3D); });
     }
+    public static void dessiner(BlockPos ou, Posee p) { Minecraft.getInstance().setScreen(new Matrice.Ecran(ou, p)); }
     public static void pieces(Reseau.Pieces p) { Boites.pieces(p); }
     public static void preparer(Reseau.Preparer a) { Boites.preparer(a); }
     public static void apparence(Reseau.Apparence a) { Boites.recue(a); }
@@ -231,7 +232,7 @@ public class NexusClient {
             for (Posee x : v.contenu()) {
                 var bb = x.pose; ps.pushPose(); ps.translate((bb.mm(Direction.Axis.X) + bb.mmMax(Direction.Axis.X)) / 256f - .5f, (bb.mm(Direction.Axis.Y) + bb.mmMax(Direction.Axis.Y)) / 256f - .5f, (bb.mm(Direction.Axis.Z) + bb.mmMax(Direction.Axis.Z)) / 256f - .5f); ps.mulPose(Rot.q(bb.rot()));
                 if (bb.bion().plaque()) ps.translate(0, 0, bb.bion().ep() / 256f - 1 / 16f);   // une face est mesurée depuis sa case, pas depuis son épaisseur
-                String on = !bb.id().equals("cubion") && x.on ? "_on" : ""; var q = Boites.quads(bb.id(), x.on); if (q == null) dessiner(bb.id() + on, ps, b, l); else { VertexConsumer vc = b.getBuffer(RenderType.cutout()); for (BakedQuad y : q) vc.putBulkData(ps.last(), y, 1, 1, 1, 1, l, OverlayTexture.NO_OVERLAY); } ps.popPose();
+                String on = !bb.id().equals("cubion") && x.on && bb.bion().leds() == 0 ? "_on" : ""; if (x.on && bb.bion().leds() > 0) { VertexConsumer vl = b.getBuffer(RenderType.cutout()); for (BakedQuad y : Matrice.leds(bb.bion().leds(), x.reglage)) vl.putBulkData(ps.last(), y, 1, 1, 1, 1, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY); } var q = Boites.quads(bb.id(), x.on); if (q == null) dessiner(bb.id() + on, ps, b, l); else { VertexConsumer vc = b.getBuffer(RenderType.cutout()); for (BakedQuad y : q) vc.putBulkData(ps.last(), y, 1, 1, 1, 1, l, OverlayTexture.NO_OVERLAY); } ps.popPose();
             }
             ps.popPose();
         }

@@ -75,16 +75,16 @@ public final class Ecrans {
             ItemStack bulle = ItemStack.EMPTY;
             int i = 0;
             if (!vente) for (var p : Catalogue.PIECES.values()) {
-                int x = gx + 8 + i % 2 * 109, y = gy + 27 + i / 2 * 27; i++;
+                int x = gx + 8 + i % 2 * 109, y = gy + 27 + i / 2 * 24; i++;
                 ItemStack s = objet("nexus", p.id());
                 if (carte(g, mx, my, x, y, s, p.nom(), p.prix() + " cr", panier.getOrDefault(p.id(), 0))) bulle = s;
-                zones.add(new Zone(x, y, 106, 25, () -> panier.merge(p.id(), hasShiftDown() ? 8 : 1, (a, b) -> Math.min(Magasin.PAR_LIGNE, a + b))));
+                zones.add(new Zone(x, y, 106, 23, () -> panier.merge(p.id(), hasShiftDown() ? 8 : 1, (a, b) -> Math.min(Magasin.PAR_LIGNE, a + b))));
             }
             else for (var e : Magasin.RACHAT.entrySet()) {
-                int x = gx + 8 + i % 2 * 109, y = gy + 27 + i / 2 * 27; i++;
+                int x = gx + 8 + i % 2 * 109, y = gy + 27 + i / 2 * 24; i++;
                 ItemStack s = objet("minecraft", e.getKey());
                 carte(g, mx, my, x, y, s, s.getHoverName().getString(), e.getValue() + " cr", minecraft.player.getInventory().countItem(s.getItem()));
-                zones.add(new Zone(x, y, 106, 25, () -> PacketDistributor.sendToServer(new Reseau.Vendre(e.getKey()))));
+                zones.add(new Zone(x, y, 106, 23, () -> PacketDistributor.sendToServer(new Reseau.Vendre(e.getKey()))));
             }
             if (vente) t(g, "Encore " + v.aVendre() + " cr aujourd'hui", gx + 10, gy + haut - 14, GRIS);
             int x = gx + 236, y = gy + 28, n = 0;
@@ -105,9 +105,9 @@ public final class Ecrans {
             if (!bulle.isEmpty()) g.renderTooltip(font, bulle, mx, my);
         }
         boolean carte(GuiGraphics g, int mx, int my, int x, int y, ItemStack s, String nom, String prix, int n) {
-            boolean sur = mx >= x && mx < x + 106 && my >= y && my < y + 25;
-            g.fill(x, y, x + 106, y + 25, sur ? SURVOL : CARTE); g.renderOutline(x, y, 106, 25, n > 0 ? VIF : TRAIT); g.renderItem(s, x + 4, y + 4);
-            t(g, court(nom, 80), x + 24, y + 4, CLAIR); t(g, prix, x + 24, y + 14, GRIS); if (n > 0) droite(g, "×" + n, x + 102, y + 14, VIF);
+            boolean sur = mx >= x && mx < x + 106 && my >= y && my < y + 23;
+            g.fill(x, y, x + 106, y + 23, sur ? SURVOL : CARTE); g.renderOutline(x, y, 106, 23, n > 0 ? VIF : TRAIT); g.renderItem(s, x + 4, y + 3);
+            t(g, court(nom, 80), x + 24, y + 3, CLAIR); t(g, prix, x + 24, y + 13, GRIS); if (n > 0) droite(g, "×" + n, x + 102, y + 13, VIF);
             return sur;
         }
     }

@@ -56,6 +56,14 @@
   "pogo": {
    "nom": "Contacts de bion",
    "prix": 10
+  },
+  "led": {
+   "nom": "64 LED 5 mm",
+   "prix": 25
+  },
+  "pico": {
+   "nom": "Pico 2",
+   "prix": 40
   }
  },
  "bions": {
@@ -132,6 +140,36 @@
    "effet": "S'éclaire quand le cubion est allumé.",
    "ep": 3
   },
+  "face_matrice": {
+   "nom": "Face matrice 8 × 8",
+   "etat": "essai",
+   "face": true,
+   "recette": {
+    "led": 1,
+    "pico": 1,
+    "coque": 1,
+    "pogo": 1
+   },
+   "mm": 64,
+   "effet": "64 LED de couleur. Clic droit : dessine dessus.",
+   "ep": 11,
+   "leds": 8
+  },
+  "face_matrice_16": {
+   "nom": "Face matrice 16 × 16",
+   "etat": "essai",
+   "face": true,
+   "recette": {
+    "led": 4,
+    "pico": 1,
+    "coque": 2,
+    "pogo": 1
+   },
+   "mm": 128,
+   "effet": "256 LED rouges. Clic droit : dessine dessus.",
+   "ep": 11,
+   "leds": 16
+  },
   "face_batterie": {
    "nom": "Face batterie",
    "etat": "idee",
@@ -155,6 +193,20 @@
    },
    "mm": 128,
    "effet": "La cage de 128 mm. On y met des bions, on y clipse des faces."
+  },
+  "dock": {
+   "nom": "Dock",
+   "etat": "essai",
+   "face": true,
+   "recette": {
+    "pico": 1,
+    "coque": 2,
+    "aimant": 1,
+    "pogo": 1
+   },
+   "mm": 128,
+   "effet": "Donne le courant à ce qui est posé dessus. Clic droit : allumer ou couper.",
+   "ep": 16
   },
   "face_tuyau_a": {
    "nom": "Face tuyau A",

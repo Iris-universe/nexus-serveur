@@ -25,7 +25,7 @@ public class CadreModele extends BakedModelWrapper<BakedModel> implements IDynam
     private static final Map<Cle, List<BakedQuad>> CUITS = new ConcurrentHashMap<>();
     private static final Map<String, List<BakedQuad>> BRUTS = new ConcurrentHashMap<>();
     static Map<ModelResourceLocation, BakedModel> modeles = Map.of();
-    static void recharger(Map<ModelResourceLocation, BakedModel> m) { modeles = m; CUITS.clear(); BRUTS.clear(); Contenu.VUS.clear(); TuyauModele.vider(); }
+    static void recharger(Map<ModelResourceLocation, BakedModel> m) { modeles = m; CUITS.clear(); BRUTS.clear(); Contenu.VUS.clear(); Matrice.EnMain.VUS.clear(); TuyauModele.vider(); }
     static void vider() { CUITS.clear(); Contenu.VUS.clear(); }
     static ModelResourceLocation lieu(String id) { return ModelResourceLocation.standalone(Registre.id("block/" + id)); }
 
@@ -36,7 +36,7 @@ public class CadreModele extends BakedModelWrapper<BakedModel> implements IDynam
         if (vus == null) return List.of();
         List<BakedQuad> l = new ArrayList<>();
         var caches = caches(vus);
-        for (var v : vus) if (!caches.contains(v)) l.addAll(quads(v.pose(), v.on(), seule(v.pose(), vus), Pose.N));
+        for (var v : vus) if (!caches.contains(v)) { boolean s1 = seule(v.pose(), vus); l.addAll(quads(v.pose(), v.on(), s1, Pose.N)); if (v.on() && v.pose().bion().leds() > 0) l.addAll(placer(Matrice.leds(v.pose().bion().leds(), v.reglage()), v.pose(), s1, Pose.N)); }
         return l;
     }
     /** Un cubion fermé sur ses six côtés ne montre plus son intérieur : inutile de le dessiner. */
@@ -71,19 +71,22 @@ public class CadreModele extends BakedModelWrapper<BakedModel> implements IDynam
         return CUITS.computeIfAbsent(new Cle(p, on, seule, cases), k -> {
             List<BakedQuad> brut = bruts(p.id() + (on ? "_on" : ""));
             if (brut.isEmpty()) brut = bruts(p.id());
-            float e = Pose.CUBION / (float) cases, u = Pose.N / (float) cases;
-            Quaternionf q = Rot.q(p.rot()); var c = p.boite().getCenter();
-            Matrix4f m = new Matrix4f().translate((float) c.x * u, (float) c.y * u, (float) c.z * u).rotate(q).scale(e);
-            if (seule) m.translate(0, 0, (16 - p.bion().ep()) / 128f);
-            IQuadTransformer tr = QuadTransformers.applying(new Transformation(m));
-            List<BakedQuad> l = new ArrayList<>(brut.size());
-            for (BakedQuad o : brut) {
-                BakedQuad n = tr.process(o);
-                Vector3f v = q.transform(new Vector3f(o.getDirection().getStepX(), o.getDirection().getStepY(), o.getDirection().getStepZ()));
-                l.add(new BakedQuad(n.getVertices(), n.getTintIndex(), Direction.getNearest(v.x, v.y, v.z), n.getSprite(), n.isShade(), false));
-            }
-            return List.copyOf(l);
+            return placer(brut, p, seule, cases);
         });
+    }
+    private static List<BakedQuad> placer(List<BakedQuad> brut, Pose p, boolean seule, int cases) {
+        float e = Pose.CUBION / (float) cases, u = Pose.N / (float) cases;
+        Quaternionf q = Rot.q(p.rot()); var c = p.boite().getCenter();
+        Matrix4f m = new Matrix4f().translate((float) c.x * u, (float) c.y * u, (float) c.z * u).rotate(q).scale(e);
+        if (seule) m.translate(0, 0, (16 - p.bion().ep()) / 128f);
+        IQuadTransformer tr = QuadTransformers.applying(new Transformation(m));
+        List<BakedQuad> l = new ArrayList<>(brut.size());
+        for (BakedQuad o : brut) {
+            BakedQuad n = tr.process(o);
+            Vector3f v = q.transform(new Vector3f(o.getDirection().getStepX(), o.getDirection().getStepY(), o.getDirection().getStepZ()));
+            l.add(new BakedQuad(n.getVertices(), n.getTintIndex(), Direction.getNearest(v.x, v.y, v.z), n.getSprite(), n.isShade(), false));
+        }
+        return List.copyOf(l);
     }
     @Override public boolean useAmbientOcclusion() { return false; }
     @Override public TextureAtlasSprite getParticleIcon(ModelData d) { BakedModel m = modeles.get(lieu("cubion")); return m == null ? super.getParticleIcon(d) : m.getParticleIcon(ModelData.EMPTY); }
@@ -105,6 +108,7 @@ public class CadreModele extends BakedModelWrapper<BakedModel> implements IDynam
     }
     static class Garni extends BakedModelWrapper<BakedModel> {
         private final List<BakedQuad> plus = new ArrayList<>();
+        Garni(BakedModel b, List<BakedQuad> q) { super(b); plus.addAll(q); }
         Garni(BakedModel b, CustomData d) {
             super(b);
             // le modèle en main fait 0,62 bloc et son milieu est à 0,5

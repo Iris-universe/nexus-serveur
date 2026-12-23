@@ -50,6 +50,16 @@ def face(stl, couleur, retourne=False):
     if retourne: m.apply_transform(tour([1, 0, 0], 180)); m.apply_translation([0, 0, -m.bounds[1][2]])
     m = peint(m, couleur); m.apply_translation([0, 0, 64]); return devant(m)
 def plaque(e=3): return boite([-58.7, -58.7, -64], [58.7, 58.7, -64 + e])
+def matrice(nom, stl, n, pas):
+    """Une face en matrice LED, sa façade dehors. Devant les LED il n'y a que 0,2 mm de plastique : éteintes, on devine des ronds. Leur lumière est ajoutée par le jeu."""
+    r = trimesh.util.concatenate([peint(tube(2.6, 63.9, 64.02, 12, x=(i - (n - 1) / 2) * pas, y=(j - (n - 1) / 2) * pas), (206, 210, 222)) for i in range(n) for j in range(n)]); m = lire(P / "face-led" / stl); c = (m.bounds[1][0] - m.bounds[0][0]) / 2
+    # décor : 0,4 mm de moins autour, 0,2 mm devant, pour ne pas scintiller avec la frame où elle est clipsée
+    v = trimesh.util.concatenate([face(P / "face-led" / stl, BLANC, True), devant(r)]); piece(nom, v, boite([-c + .4, -c + .4, -64.2], [c - .4, c - .4, -53.1]), 128, None, 128, 3200)
+def dock():
+    """Le vrai dock plat, sur un socle simplifié (l'électronique) : le tout fait 16 mm, et ses dents entrent dans ce qu'on pose dessus."""
+    m = lire(P / "cubion-pieces/stl/06-dock-plat.stl"); m.apply_translation([0, 0, 54.6]); return devant(trimesh.util.concatenate([peint(m, COUVERCLE), peint(boite([-64.75, -64.75, 48], [64.75, 64.75, 54.6]), NOIR)]))
+def dock_simple():
+    d = trimesh.creation.annulus(21, 30, 2, sections=24); d.apply_translation([0, 0, 65]); return trimesh.util.concatenate([boite([-64.75, -64.75, -64], [64.75, 64.75, -48]), devant(d)])
 def tuyau_vrai(cadre=True):
     d = tempfile.mkdtemp() + "/m.off"; subprocess.run(["openscad", "-o", d, "-D", "TAILLE=128", "-D", 'MOTEUR="nema"', "-D", 'piece="montage"', P / "cubion-tuyau/vision/face-bague.scad"], check=True, capture_output=True)
     m = off(d); m.apply_translation([0, 0, 61]); return trimesh.util.concatenate([devant(m), *([peint(frame(), ARETE)] if cadre else [])])
@@ -149,6 +159,8 @@ def piece(nom, vrai, simple, t, etat, n=64, detail=1400, projete=True):
     if projete:
         for v in VUES:
             im = photo(vrai, v, t, n)
+            if etat is None:   # une plaque blanche : autour de la photo, du blanc aussi, sinon le bord sombre se voit
+                im[(im == np.array(CORPS) * .35).all(2)] = np.array(BLANC) * .92; image(im if v in "ns" else np.full_like(im, 1) * np.array(BLANC) * .92, f"{nom}_{v}"); continue
             for s, on in (("", 0), ("_on", 1)): image(temoin(im, ETAT[etat], on, t) if v == "n" else (im * .92 + np.array(ETAT[etat]) * .16 if on else im), f"{nom}_{v}{s}")
         a = ecrire(nom, simple, t, vue_de); b = ecrire(nom + "_main", allege(vrai, detail), t, vue_de)
     else: a = ecrire(nom, simple, t, par_couleur(nom)); b = ecrire(nom + "_main", allege(vrai, detail), t, par_couleur(nom))
@@ -180,6 +192,9 @@ A = {
  "bion_nfc": lambda n: piece(n, boitier(*en_bion("nfc", "xiao-s3", "pn532"), 64), cube(64), 64, "idee", 128),
  "bion_radio": lambda n: piece(n, boitier(L / "bion-radio-corps.stl", L / "bion-radio-couvercle.stl", 64), cube(64), 64, "essai", 128),
  "face_rgb": lambda n: piece(n, face(L.parent / "une-face-rgb/face-rgb-cube-face.stl", BLANC), plaque(), 128, "essai", 128),
+ "face_matrice": lambda n: matrice(n, "matrice-rgb-5mm-8x8.stl", 8, 7.75),
+ "face_matrice_16": lambda n: matrice(n, "matrice-5mm-16x16.stl", 16, 7.5),
+ "dock": lambda n: piece(n, dock(), dock_simple(), 128, "essai", 128, 2600),
  "face_batterie": lambda n: piece(n, deux_batteries(), trimesh.util.concatenate([plaque(), *[boite([x, -26, -61], [x + 32, 26, -52]) for x in (-34, 2)]]), 128, "idee", 128),
  "cubion": lambda n: piece(n, peint(frame(), ARETE), peint(cage(), ARETE), 128, "marche", detail=2600, projete=False),
  "face_tuyau_a": lambda n: piece(n, face_tuyau(tuyau_vrai(False), False), face_tuyau(tuyau_simple(False), False), 128, "essai", detail=4000, projete=False),

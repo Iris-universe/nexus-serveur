@@ -1,0 +1,18 @@
+{
+ "loader": "neoforge:obj",
+ "model": "nexus:models/obj/face_matrice.obj",
+ "flip_v": true,
+ "automatic_culling": false,
+ "shade_quads": true,
+ "emissive_ambient": true,
+ "render_type": "minecraft:cutout_mipped",
+ "textures": {
+  "d": "nexus:block/face_matrice_d",
+  "e": "nexus:block/face_matrice_e",
+  "n": "nexus:block/face_matrice_n",
+  "s": "nexus:block/face_matrice_s",
+  "u": "nexus:block/face_matrice_u",
+  "w": "nexus:block/face_matrice_w",
+  "particle": "nexus:block/face_matrice_d"
+ }
+}
