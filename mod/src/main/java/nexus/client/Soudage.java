@@ -81,7 +81,7 @@ public final class Soudage {
         private final List<Bouffee> fumee = new ArrayList<>(); private long derniere;
         /** Il choisit une recette ; sinon, sans ouvrage, on revient au tapis libre. */ private final boolean choisit;
         Ecran(Reseau.BrasageVu v) { this(v, false); }
-        Ecran(Reseau.BrasageVu v, boolean choisit) { super("Poste à braser", 0, 0); this.v = v; this.choisit = choisit; }
+        Ecran(Reseau.BrasageVu v, boolean choisit) { super("Poste à souder", 0, 0); this.v = v; this.choisit = choisit; }
         @Override protected void init() { larg = java.lang.Math.min(width - 8, 440); haut = java.lang.Math.min(height - 8, 290); super.init(); }
         void recevoir(Reseau.BrasageVu n) { if (!n.mot().isEmpty()) touches.clear(); v = n; for (int i = 0; i < v.liste().size(); i++) if (v.liste().get(i).cle().equals(cle)) choix = i; choix = java.lang.Math.clamp(choix, 0, java.lang.Math.max(0, v.liste().size() - 1)); }
         private void geste(int q, String c, int n) { PacketDistributor.sendToServer(new Reseau.BrasageGeste(v.pos(), v.fer(), q, c, n)); }
@@ -96,7 +96,7 @@ public final class Soudage {
 
         @Override void dessin(GuiGraphics g, int mx, int my) {
             long ici = System.currentTimeMillis(); float dt = java.lang.Math.min(100, ici - avant); avant = ici; touches.values().removeIf(x -> ici - x > 1500); CompoundTag o = ouvrage(); Electronique x = o == null ? null : Brasage.sur(o);
-            t(g, "Poste à braser", gx + 10, gy + 9, Ecrans.CLAIR); String e = v.etain() / 10 + "," + v.etain() % 10 + " g d'étain"; droite(g, v.manque().isEmpty() ? e : court(v.manque(), larg - 110), gx + larg - 10, gy + 9, v.manque().isEmpty() ? Ecrans.GRIS : Antennes.ROUGE);
+            t(g, "Poste à souder", gx + 10, gy + 9, Ecrans.CLAIR); String e = v.etain() / 10 + "," + v.etain() % 10 + " g d'étain"; droite(g, v.manque().isEmpty() ? e : court(v.manque(), larg - 110), gx + larg - 10, gy + 9, v.manque().isEmpty() ? Ecrans.GRIS : Antennes.ROUGE);
             if (x != null) { travail(g, mx, my, o, x, dt, ici); return; } cacher(false); vise = -1; appuie = false; touches.clear();
             // l'ouvrage vient de finir : on le regarde une seconde
             if (fini != null && ici - finiA < 1700) { float k = java.lang.Math.min(1, (ici - finiA) / 250f), s = 7 * (k + .15f * Mth.sin(k * Mth.PI)); g.pose().pushPose(); g.pose().translate(gx + larg / 2f, gy + haut / 2f, 0); g.pose().scale(s, s, s); g.pose().translate(-8, -8, 0); g.renderItem(CadreBE.objet(fini.carte != null ? fini.carte + "-brasee" : fini.id()), 0, 0); g.pose().popPose(); serre(g, Electronique.texte(fini.ids), gx + (larg - java.lang.Math.min(larg - 40, font.width(Electronique.texte(fini.ids)))) / 2, gy + haut - 34, larg - 40, Ecrans.VERT); return; }

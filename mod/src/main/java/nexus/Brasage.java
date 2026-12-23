@@ -143,7 +143,7 @@ public final class Brasage {
     private static void rendre(ServerPlayer j, Map<String, Integer> m) { m.forEach((k, n) -> { if (n > 0) Registre.donner(j, new ItemStack(Registre.PIECES.get(k).get(), n)); }); }
     /** Le fer touche ce point. null : c'est fait. */
     static String toucher(ServerPlayer j, Imprimante.Bloc h, int n) {
-        Posee f = h.posee(); CompoundTag b = f == null ? null : ouvrage(f); Electronique x = b == null ? null : sur(b); if (x == null || n < 0 || n >= x.points.size()) return "Rien à braser"; long t = h.monde().getGameTime(); boolean de = b.getBoolean("de"); if (brase(b, n) != de || x.verso(n) != retournee(b, x)) return ""; if (t - b.getLong("t") < (x.plat(n) ? 1 : RYTHME) && t >= b.getLong("t")) return "";
+        Posee f = h.posee(); CompoundTag b = f == null ? null : ouvrage(f); Electronique x = b == null ? null : sur(b); if (x == null || n < 0 || n >= x.points.size()) return "Rien à souder"; long t = h.monde().getGameTime(); boolean de = b.getBoolean("de"); if (brase(b, n) != de || x.verso(n) != retournee(b, x)) return ""; if (t - b.getLong("t") < (x.plat(n) ? 1 : RYTHME) && t >= b.getLong("t")) return "";
         String non = placer(h, b, x); if (non == null) non = courant(h, f); if (non != null) return non; 
         if (!de && !etainer(h)) return "Il n'y a plus d'étain";
         long[] l = b.getLongArray("fait").clone(); for (int q : x.ensemble(n)) if (brase(b, q) == de) l[q >> 6] ^= 1L << (q & 63); Vec3 v = point(b, x, n); b.putLongArray("fait", l); b.putInt("n", n); b.putLong("t", t); chauffer(h, f); h.monde().playSound(null, v.x, v.y, v.z, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, .12f, 1.9f + (float) j.getRandom().nextDouble() * .1f);

@@ -85,7 +85,7 @@ public final class Voyages {
             if (prix > 0) { t(g, "Tenir ouvert", gx + 200, gy + 156, Ecrans.GRIS); t(g, Electricite.watts(prix), gx + 200, gy + 167, p.ouvert() || prix <= p.libre() ? Ecrans.CLAIR : Electricite.Panneau.ROUGE); }
             // la réserve, un segment par bloc du cadre
             int N = p.crans(), k = p.ouvert() ? N : (int) ((long) N * p.energie() / Math.max(1, p.reserve())); for (int i = 0; i < N; i++) g.fill(gx + 8 + i * w / N, y, gx + 7 + (i + 1) * w / N, y + 7, p.faible() ? Electricite.Panneau.ROUGE : i < k ? 0xFF28B5C8 : Ecrans.CARTE);
-            String s = p.faible() ? "Le courant manque · se ferme dans " + p.tientIci() + " s" : p.ouvert() ? p.tientIci() < 0 ? "Ouvert" : "Ouvert · tient " + Electricite.duree(p.tientIci()) + " avec ce qu'il y a" : plein ? "Prêt" : p.prend() > 0 ? 100L * p.energie() / p.reserve() + " % · prêt dans " + Electricite.duree((p.reserve() - p.energie()) / (double) p.prend()) : 100L * p.energie() / p.reserve() + " % · rien en trop sur le réseau"; serre(g, s, gx + 8, y + 11, 280, Ecrans.GRIS);
+            String s = p.faible() ? "Le courant manque · se ferme dans " + p.tientIci() + " s" : p.ouvert() ? "Ouvert" : plein ? "Prêt" : p.prend() > 0 ? 100L * p.energie() / p.reserve() + " % · prêt dans " + Electricite.duree((p.reserve() - p.energie()) / (double) p.prend()) : 100L * p.energie() / p.reserve() + " % · rien en trop sur le réseau"; serre(g, s, gx + 8, y + 11, 280, Ecrans.GRIS);
         }
     }
 
