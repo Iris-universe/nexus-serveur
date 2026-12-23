@@ -20,8 +20,8 @@ public class EssaisSceau {
     private static final String CLE; static { byte[] x = AUTRE.getPublic().getEncoded(); CLE = HexFormat.of().formatHex(x, x.length - 32, x.length); }
     /** Un diamant venu de « loin ». */
     private static ItemStack venu(boolean vrai) {
-        try { String e = "0".repeat(32); Signature s = Signature.getInstance("Ed25519"); s.initSign(AUTRE.getPrivate()); s.update(("nexus/objet/1\nloin_12345678\n" + e).getBytes(StandardCharsets.UTF_8)); CompoundTag k = new CompoundTag(); k.putString("o", CLE); k.putString("u", vrai ? "loin_12345678" : "innocent"); k.putString("e", e); k.putString("s", HexFormat.of().formatHex(s.sign()));
-            ItemStack d = new ItemStack(Items.DIAMOND); d.set(Registre.CACHET.get(), CustomData.of(k)); return d; } catch (GeneralSecurityException e) { throw new IllegalStateException(e); }
+        try { String e = "0".repeat(32); Signature s = Signature.getInstance("Ed25519"); s.initSign(AUTRE.getPrivate()); s.update(Cachet.dit("loin_12345678", e, "", new long[]{5, 5})); Cachet k = new Cachet(CLE, vrai ? "loin_12345678" : "innocent", e, java.util.List.of(new Cachet.Lot(new long[]{5, 5}, "", s.sign(), new long[]{5, 5})), null, 0);
+            ItemStack d = new ItemStack(Items.DIAMOND); d.set(Registre.CACHET.get(), k); return d; } catch (GeneralSecurityException e) { throw new IllegalStateException(e); }
     }
     private static ItemStack n(String id) { return new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(Registre.id(id))); }
     private static ItemStack fabriquer(GameTestHelper h, ItemStack... l) { var g = CraftingInput.of(3, 3, java.util.stream.IntStream.range(0, 9).mapToObj(i -> i < l.length ? l[i] : ItemStack.EMPTY).toList()); return h.getLevel().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, g, h.getLevel()).map(r -> r.value().assemble(g, h.getLevel().registryAccess())).orElse(ItemStack.EMPTY); }

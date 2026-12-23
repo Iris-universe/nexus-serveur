@@ -73,11 +73,11 @@ public final class Voyage {
         CompoundTag t = passeport(l, e, porte); if (t == null) return;
         try {
             byte[] b = Voisins.octets(t); if (b.length > Voisins.CORPS_MAX) { JOURNAL.info("{} est trop chargé pour voyager : {} octets", e, b.length); return; }
-            String n = t.getString("numero"); Path p = dossier.resolve("partis/" + n + ".nbt"); ecrire(p, b);
+            String n = t.getString("numero"); Path p = dossier.resolve("partis/" + n + ".nbt"); ecrire(p, b); Sejour.partis(serveur, t.getCompound("donnees"));
             for (Entity x : e.getSelfAndPassengers().toList()) { Files.writeString(dossier.resolve("disparus/" + x.getUUID()), ""); DISPARUS.add(x.getUUID()); }
             e.getSelfAndPassengers().toList().forEach(Entity::discard);
             // celui qui vient de jeter l'objet ne doit pas le retrouver dans son sac si le serveur plante maintenant
-            serveur.getPlayerList().saveAll(); envoyer(p, 0, false);
+            serveur.getPlayerList().saveAll(); serveur.overworld().getDataStorage().save(); envoyer(p, 0, false);
         } catch (IOException x) { JOURNAL.error("Voyage impossible, rien n'est parti", x); }
     }
     private static CompoundTag passeport(ServerLevel l, Entity e, Porte porte) {
@@ -85,10 +85,11 @@ public final class Voyage {
         if (e instanceof ItemEntity o) {
             ItemStack s = o.getItem(); CustomData orig = s.get(Registre.ORIGINE.get()); id = Univers.idDe(s);
             // un souvenir repart avec ses données d'origine, intactes
-            if (orig != null) { brut = orig.copyTag(); brut.putInt("count", s.getCount()); } else brut = (CompoundTag) s.save(l.registryAccess(), new CompoundTag());
+            for (ItemStack x : Sejour.objet(serveur, s, "", Sejour.ICI)) { ItemEntity y = new ItemEntity(l, e.getX(), e.getY(), e.getZ(), x); y.setPortalCooldown(40); l.addFreshEntity(y); }
+            if (orig != null) { brut = Origine.souvenir(orig.copyTag(), s); brut.putInt("count", s.getCount()); } else brut = (CompoundTag) s.save(l.registryAccess(), new CompoundTag());
         } else {
             Corps c = e instanceof Corps k ? k : null;
-            if (c != null && c.origine() != null) { brut = c.origine().copy(); id = c.id(); } else { if (!e.save(brut)) return null; id = c != null ? c.id() : EntityType.getKey(e.getType()).toString(); }
+            if (c != null && c.origine() != null) { brut = c.origine().copy(); id = c.id(); } else { if (!e.save(brut)) return null; Sejour.bete(serveur, brut, "", Sejour.ICI); id = c != null ? c.id() : EntityType.getKey(e.getType()).toString(); }
         }
         CompoundTag defs = new CompoundTag(); Tag corps = emballer(brut, defs);
         t.putInt("v", 1); t.putString("numero", UUID.randomUUID().toString()); t.putString("genre", e instanceof ItemEntity ? "objet" : "mob"); t.putString("id", Univers.base(id)); t.putString("nom", nom); t.put("defs", defs);
@@ -118,7 +119,7 @@ public final class Voyage {
                 Voisins.Voisin v = Voisins.tous().stream().filter(x -> x.id.equals(a.univers())).findFirst().orElse(null);
                 if (v != null) {
                     var r = Voisins.demander(v, "/voyageur", b);
-                    if (r.code() == 200) { Files.delete(p); return; }
+                    if (r.code() == 200) { Sortis.livre(t.getCompound("donnees"), v.signe()); Files.delete(p); return; }
                     if (r.code() == 409) { rendre(p, t, r.texte()); return; }
                     d = true;
                 }
@@ -159,13 +160,15 @@ public final class Voyage {
         if (t.getInt("v") != 1) return new Voisins.Reponse(409, "version inconnue"); if (l == null) return new Voisins.Reponse(409, "cette dimension n'existe pas");
         if (!t.getBoolean("rendu") && !Acces.entrer(a.dimension(), t.getString("sorte"))) return new Voisins.Reponse(409, "cette porte n'entre pas ici");
         Voisins.Voisin loin = Voisins.voisin(de); boolean inconnu = loin != null && loin.cle != null; String trop = Voisins.trop(loin, a, false); if (trop != null) return new Voisins.Reponse(409, trop);
-        t.putString("par", de); t.putUUID("entite", UUID.randomUUID()); if (t.getCompound("defs").size() > 1024) return new Voisins.Reponse(409, "trop de pièces"); adopter(t);
+        t.putString("par", de); t.putUUID("entite", UUID.randomUUID()); if (t.getCompound("defs").size() > 1024) return new Voisins.Reponse(409, "trop de pièces"); adopter(t); String cle = loin == null ? "" : Objects.requireNonNullElse(loin.signe(), "");
         Entity e = creer(l, a, t); if (e == null) return new Voisins.Reponse(409, "impossible ici");
         // d'un univers qu'on n'a pas choisi : des objets et des bêtes, pas un wagon à commandes ni une charge allumée
         if (inconnu && !(e instanceof ItemEntity) && !e.getSelfAndPassengers().allMatch(x -> x instanceof Mob)) return new Voisins.Reponse(409, "seuls les objets et les mobs entrent ici");
         // ce serveur l'effacerait aussitôt : mieux vaut le renvoyer chez lui
         if (e instanceof net.minecraft.world.entity.animal.Animal && !serveur.isSpawningAnimals() || l.getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL && e.getType().getCategory() == MobCategory.MONSTER && !t.getBoolean("rendu")) return new Voisins.Reponse(409, "il ne survivrait pas ici");
-        ecrire(p, Voisins.octets(t)); apparaitre(l, e, n); return new Voisins.Reponse(200, "ok");
+        // seulement maintenant qu'il entre : ce qu'une bête porte est d'ici
+        if (!(e instanceof ItemEntity) && Numeros.contient(t.getCompound("donnees"))) { Sejour.bete(serveur, t.getCompound("donnees"), cle, Sejour.ARRIVE); e = creer(l, a, t); if (e == null) return new Voisins.Reponse(409, "impossible ici"); }
+        ecrire(p, Voisins.octets(t)); if (e instanceof ItemEntity o) accueillir(l, o, cle, Sejour.ARRIVE); apparaitre(l, e, n); return new Voisins.Reponse(200, "ok");
     }
     /** Fait connaître ses pièces à ce monde. Le même nom avec un autre dessin reste à part, sous « nom--empreinte ». */
     static void adopter(CompoundTag t) {
@@ -177,7 +180,7 @@ public final class Voyage {
     /** Un objet d'un mod absent ici devient un souvenir, avec ses données intactes. */
     static ItemStack objet(ServerLevel l, CompoundTag b, String id, String nom) {
         ItemStack s = ItemStack.parse(l.registryAccess(), b).orElse(ItemStack.EMPTY); if (!s.isEmpty() || b.isEmpty()) return s;
-        s = CadreBE.objet(Univers.souvenir(id, nom)); s.set(Registre.ORIGINE.get(), CustomData.of(b)); s.setCount(Math.clamp(b.getInt("count"), 1, 64)); return s;
+        s = CadreBE.objet(Univers.souvenir(id, nom)); s.set(Registre.ORIGINE.get(), CustomData.of(b)); Origine.devenir(b.copy(), s); s.setCount(Math.clamp(b.getInt("count"), 1, 64)); return s;
     }
     private static Entity creer(ServerLevel l, Adresse a, CompoundTag t) {
         Vec3 v = Porte.arrivee(l, a); CompoundTag b = t.getCompound("donnees"); String id = t.getString("id"), nom = t.getString("nom"); if (nom.length() > 64) nom = nom.substring(0, 64); Entity e;
@@ -193,6 +196,8 @@ public final class Voyage {
         }
         return e;
     }
+    /** Les exemplaires en trop tombent à côté, sans cachet. */
+    private static void accueillir(ServerLevel l, ItemEntity o, String de, int mode) { ItemStack s = o.getItem().copy(); for (ItemStack x : Sejour.objet(serveur, s, de, mode)) { ItemEntity y = new ItemEntity(l, o.getX(), o.getY(), o.getZ(), x, 0, .15, .1); y.setPickUpDelay(20); y.setPortalCooldown(40); l.addFreshEntity(y); } o.setItem(s); }
     private static void apparaitre(ServerLevel l, Entity e, String n) {
         for (Entity x : e.getSelfAndPassengers().toList()) if (DISPARUS.remove(x.getUUID())) try { Files.deleteIfExists(dossier.resolve("disparus/" + x.getUUID())); } catch (IOException z) { JOURNAL.warn("journal", z); }
         l.getChunk(e.blockPosition()); e.getSelfAndPassengers().forEach(x -> x.setPortalCooldown(40)); l.addFreshEntityWithPassengers(e); FRAIS.put(n + "|" + Acces.nom(l), new int[1]);
@@ -204,12 +209,12 @@ public final class Voyage {
     }
     private static final List<Object[]> ATTENTE = new ArrayList<>();
     static void tour() {
-        Passager.tour();
+        Numeros.tour(serveur); Sejour.tour(serveur); if (serveur.getTickCount() % 200 == 0) Sortis.tour(); Passager.tour();
         if (ATTENTE.isEmpty()) return;
         for (var it = ATTENTE.iterator(); it.hasNext(); ) {
             Object[] o = it.next(); if (serveur.getTickCount() < (int) o[0]) continue; it.remove(); ServerLevel l = (ServerLevel) o[1]; CompoundTag t = (CompoundTag) o[3]; String n = (String) o[4];
             if (l.getEntity(t.getUUID("entite")) != null) { FRAIS.put(n + "|" + Acces.nom(l), new int[1]); continue; }
-            Entity e = creer(l, (Adresse) o[2], t); if (e != null) { JOURNAL.info("{} avait disparu avec le plantage : il est refait", t.getString("nom")); apparaitre(l, e, n); }
+            Entity e = creer(l, (Adresse) o[2], t); if (e != null) { JOURNAL.info("{} avait disparu avec le plantage : il est refait", t.getString("nom")); if (e instanceof ItemEntity i) accueillir(l, i, "", Sejour.CORRIGE); apparaitre(l, e, n); }
         }
     }
     static void arreter() { ATTENTE.clear(); }

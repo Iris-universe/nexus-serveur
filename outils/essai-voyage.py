@@ -8,7 +8,8 @@ R = Path(__file__).resolve().parent.parent; NF = Path(os.environ.get("NF", "/tmp
 S = {"a": ("atelier", 26411 + 100 * N, 26401 + 100 * N, 26421 + 100 * N), "b": ("neant", 26412 + 100 * N, 26402 + 100 * N, 26422 + 100 * N)}; P = {}; FAUTES = []
 def rcon(q, *cmds):
     s = socket.create_connection(("127.0.0.1", S[q][2]), 20); s.settimeout(30); f = s.makefile("rb")
-    def env(t, x): b = struct.pack("<ii", 1, t) + x.encode() + b"\0\0"; s.sendall(struct.pack("<i", len(b)) + b); n = struct.unpack("<i", f.read(4))[0]; return f.read(n)[8:-2].decode()
+    def env(t, x): b = struct.pack("<ii", 1, t) + x.encode() + b"\0\0"; s.sendall(struct.pack("<i", len(b)) + b); return lire()
+    def lire(): t = f.read(struct.unpack("<i", f.read(4))[0])[8:-2].decode(); return t + lire() if len(t) >= 4096 else t # une longue réponse vient en plusieurs morceaux
     env(3, "essai"); r = [env(2, c) for c in cmds]; s.close(); return r if len(r) > 1 else r[0]
 def preparer():
     subprocess.run(["pkill", "-9", "-f", ESSAI[1:]])
@@ -27,7 +28,7 @@ def pret(q, t=100):
     while time.time() < f:
         try: rcon(q, "list"); return
         except OSError: time.sleep(1)
-        if P[q].poll() is not None: break
+        if q in P and P[q].poll() is not None: break
     print((D / q / "sortie.log").read_text()[-3000:]); sys.exit(f"✗ {q} pas parti")
 def attendre(f, t=30):
     x = time.time() + t
@@ -48,6 +49,16 @@ def propre():
 def objet(q, dim, x): rcon(q, f"execute in {dim} run summon item 8 81 8 {{Item:{x},NoGravity:1b,PickupDelay:40}}")
 def ferme(q): rcon(q, "kill @e[type=nexus:porte]")
 def item(q, x): return f"@e[type=item,nbt={{Item:{{id:\"{x}\"}}}}]"
+def cachets(r):
+    """Les cachets écrits dans une réponse de /data get, et le même texte sans eux."""
+    l, i = [], 0
+    while (i := r.find('"nexus:cachet": {', i)) >= 0:
+        j = i + 16; n = 0
+        while n or r[j] == "{":
+            n += {"{": 1, "}": -1}.get(r[j], 0); j += 1
+            if not n: break
+        l.append(r[i + 16:j]); r = r[:i] + r[j:]
+    return l, r
 if __name__ == "__main__":
     t0 = time.time(); preparer(); lancer("a"); lancer("b"); pret("a"); pret("b")
     for q in S: rcon(q, "gamerule doMobSpawning false", "gamerule doDaylightCycle false", "time set 18000", "forceload add 0 0 15 15", "execute in neant:neant run forceload add 0 0 15 15")

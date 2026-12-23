@@ -19,7 +19,7 @@ final class Sac {
     /** L'expérience se compte comme le reste, en points. */
     static final long XP = 0;
     /** Ce qui change sans que ce soit un autre objet : hors du compte. */
-    private static final Set<String> ETAT = Set.of("nexus:cachet", "nexus:donnees", "nexus:rot", "nexus:debut", "nexus:debut_n", "minecraft:damage", "minecraft:container", "minecraft:bundle_contents", "minecraft:charged_projectiles", "minecraft:enchantments", "minecraft:custom_name", "minecraft:repair_cost", "minecraft:lore", "minecraft:trim", "minecraft:dyed_color", "minecraft:writable_book_content");
+    static final Set<String> ETAT = Set.of("nexus:cachet", "nexus:donnees", "nexus:rot", "nexus:debut", "nexus:debut_n", "minecraft:damage", "minecraft:container", "minecraft:bundle_contents", "minecraft:charged_projectiles", "minecraft:enchantments", "minecraft:custom_name", "minecraft:repair_cost", "minecraft:lore", "minecraft:trim", "minecraft:dyed_color", "minecraft:writable_book_content");
     record Part(long t, String nom, Map<Long, Integer> n) {}
 
     /** Le passeport : joueur, nom, donnees (comme dans une sauvegarde), defs (les pièces d'univers citées) ; passage, s'il est en train de franchir une porte. */
@@ -47,8 +47,8 @@ final class Sac {
     // --- compter --------------------------------------------------------------------------------------------------------
     private static CompoundTag nu(CompoundTag c) { CompoundTag o = c.getCompound("components"); return o.contains("nexus:origine") ? o.getCompound("nexus:origine") : c; }
     static long cle(CompoundTag c) { c = nu(c); CompoundTag k = c.getCompound("components").copy(); ETAT.forEach(k::remove); long x = Long.parseUnsignedLong(Univers.empreinte((c.getString("id") + k).getBytes(StandardCharsets.UTF_8)).substring(0, 16), 16); return x == XP ? 1 : x; }
-    /** Tout ce que l'objet est, sauf d'où il vient et combien. */
-    private static String fin(CompoundTag c) { c = nu(c); CompoundTag k = c.getCompound("components").copy(); k.remove("nexus:cachet"); return c.getString("id") + k; }
+    /** Tout ce que l'objet est et de quel univers il vient, sauf combien et lesquels : on reprend plutôt ce qui est en trop que ce qui y ressemble. */
+    private static String fin(CompoundTag b) { CompoundTag c = nu(b), k = c.getCompound("components").copy(), o = b.getCompound("components").getCompound("nexus:cachet"); if (o.isEmpty()) o = k.getCompound("nexus:cachet"); String u = o.getString("o"); k.remove("nexus:cachet"); return c.getString("id") + k + (u.equals(Origine.publique()) ? "" : u); }
     /** Chaque chose, où qu'elle soit rangée, même dans une boîte. */
     static Map<Long, Integer> compter(CompoundTag d) { Map<Long, Integer> m = new HashMap<>(); Origine.corps(d, c -> m.merge(cle(c), c.getInt("count"), Integer::sum), 0); int x = points(d.getInt("XpLevel"), d.getFloat("XpP")); if (x > 0) m.put(XP, x); return m; }
     static Map<Long, Integer> plus(Map<Long, Integer> a, Map<Long, Integer> b, int signe) { Map<Long, Integer> m = new HashMap<>(a); b.forEach((k, n) -> { if (m.merge(k, signe * n, Integer::sum) == 0) m.remove(k); }); return m; }

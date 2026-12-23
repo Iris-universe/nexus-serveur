@@ -4,7 +4,7 @@
   "plugin": "nexus.mixin.Greffe",
   "compatibilityLevel": "JAVA_21",
   "minVersion": "0.8",
-  "mixins": ["JoueursMixin", "CourrierMixin", "RegistresMixin"],
+  "mixins": ["JoueursMixin", "CourrierMixin", "RegistresMixin", "PilesMixin", "ClicsMixin", "CasiersMixin", "CreatifMixin", "CopieObjetMixin", "CopieCaseMixin", "CopieButinMixin", "CopieDonneesMixin", "CopieNeufMixin", "CopieBlocMixin", "CopieCloneMixin", "CopieStructureMixin"],
   "client": ["LiaisonMixin", "AnnoncesMixin", "ReglagesMixin", "DonneesMixin", "JeuMixin", "PartieMixin", "CommunMixin", "RecettesMixin", "EtiquettesMixin", "DessinMixin", "EntreeMixin", "TamponsMixin", "DeplacementsMixin", "ArretMixin"],
   "injectors": {"defaultRequire": 1}
 }

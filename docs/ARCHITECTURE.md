@@ -253,12 +253,32 @@ Tic est un vrai petit programme qui voyage d'appareil en appareil, hors du jeu a
 - **Le casser, le débrancher ou le relâcher lève tout**, dans la seconde. Il compte même si son endroit n'est pas chargé (`Machines` le garde) ; au réveil du serveur, il compte tout de suite.
 - L'essai utilise le vrai réseau : il lui faut internet.
 
-## D'où vient un objet (`Origine`)
+## D'où vient un objet (`Origine`, `Cachet`, `Numeros`, `Sejour`, `Sortis`)
 
-Une information, jamais un refus. Un objet qui quitte son univers prend un **cachet** : la clé publique de l'origine, son nom, l'empreinte du contenu, une signature Ed25519. Le même contenu a le même cachet, donc les piles s'empilent toujours. Rentré chez lui, il redevient un objet ordinaire.
-- Personne ne peut écrire un cachet au nom d'un autre univers, ni le recopier sur un autre objet : l'empreinte ne va plus, il est retiré. L'usure et ce qu'une boîte contient n'en font pas partie (le contenu a ses propres cachets). Un objet transformé ailleurs (enchanté, renommé) devient un objet de là-bas.
-- **Pas de registre** : jusqu'à la 0.33, l'origine comptait qui en avait combien pour signaler les copies parfaites. Un univers ne garde plus le sac d'un joueur, donc il ne peut plus tenir ce compte. Une copie faite en mode créatif porte le même cachet que le vrai.
-- Essai : `outils/essai-origine.py`.
+Un univers ne peut ni fabriquer ni copier l'objet signé d'un autre. C'est une information, jamais un refus : ce qui n'est pas vrai passe quand même, sans signature. Chez soi on fait ce qu'on veut (`/give`, créatif) : ce qui en sort est signé par soi, comme le reste.
+
+**Le cachet.** Un objet qui quitte son univers prend un cachet : la clé publique de l'origine, son nom, l'empreinte du contenu, et **un numéro par exemplaire**, en plages (64 diamants sortis ensemble : une seule plage), avec une signature Ed25519 par lot. Deux piles de la même origine s'empilent toujours : les numéros ne comptent pas dans la comparaison et ne partent pas chez les joueurs.
+- Séparer, réunir, glisser, ranger partage et réunit les numéros (`Numeros`, `mixin/PilesMixin`, `ClicsMixin`, `CasiersMixin`). Une pile sans cachet ne coûte rien.
+- L'empreinte ne contient ni l'usure, ni les sorts, ni le nom, ni ce qu'une boîte contient (le contenu a ses propres cachets). Un outil usé, enchanté ou renommé ailleurs reste l'objet de son origine, « changé depuis ». Fabriqué ou amélioré en autre chose (table, netherite) : c'est un nouvel objet, d'ici.
+- Un cachet recopié sur un autre objet, retouché ou inventé : retiré à l'arrivée.
+- Le mod normal ne copie pas une signature : clic molette, paquet créatif, `/give`, `/item`, `/data`, `/loot`, `/summon`, `/clone`, `/setblock`, `/fill` et les structures donnent un objet sans cachet, l'original garde le sien. Déplacer un objet dans l'écran créatif ne le lui retire pas (le serveur se souvient de ce qui vient de quitter une case).
+
+**Un numéro est à un seul endroit.** L'origine tient le registre de ce qui est dehors (`Sortis`, `nexus/registre/UNIVERS/sortis.nbt`, hors du monde : un numéro donné ne se redonne jamais, même si le monde revient en arrière). Chaque univers tient la liste des numéros étrangers qu'il a vus et de qui les a (`Sejour`, avec le monde), et le dit à l'origine par `/numeros`.
+- Un univers dit « je les ai, reçus de tel autre ». L'origine demande à celui qui les avait s'il les a encore. Non : c'est noté. Oui : le nouveau venu est en trop. Personne n'en parle : une minute de patience, et seulement si tout le monde est joignable. Le premier servi garde la signature.
+- Une pile a plus d'objets que de numéros : la pile est séparée, le surplus n'est pas signé.
+- Un univers qui reçoit par une porte est noté tout de suite, même s'il ne dit rien.
+- L'origine, celui qui les avait ou celui qui les a donnés ne répond pas : « pas encore vérifié », et on redemande. Rien ne bloque.
+- Rentré chez lui, l'objet redevient ordinaire et son numéro est clos. Une copie qui rentre garde une ligne : « Copie d'un objet de … , pas signée ».
+- **Avec le sac** : dans le sac d'un même joueur, c'est le compte du sac qui dit combien il en a ; les numéros ne tranchent qu'entre deux porteurs. Un joueur garde les mêmes numéros tant que son sac n'est pas vraiment parti, donc une panne ou un deuxième ordinateur n'en consomment pas.
+- Un compte qui ne tombe pas juste (un mod qui fabrique ses piles autrement) ne fait jamais disparaître un objet : les numéros perdus sont gardés et repris par la pile à qui il en manque, sinon le surplus perd son cachet. `/nexus essai numeros` (essais seulement) compte ces cas : avec tout le modpack, zéro sur 891 objets passés par une chaîne d'entonnoirs et de distributeurs.
+- Taille : 10 000 objets sortis un par un puis dispersés entre trois univers pèsent environ 25 Ko, une pile sortie d'un coup quelques octets. Au-delà de 200 000 morceaux, les plus anciens sont oubliés, et ce qui est oublié n'est jamais refusé.
+
+**Ce qui reste impossible à garantir**
+- Laquelle de deux copies est la vraie : elles sont identiques. Un tricheur qui a l'original peut vendre la copie d'abord ; il y en aura toujours une seule de signée.
+- Un univers trafiqué peut faire ce qu'il veut des exemplaires qu'on lui a vraiment confiés : les changer, les casser, dire qu'il ne les a plus.
+- Tant que l'origine est éteinte, deux copies peuvent être « pas encore vérifiées » en même temps. Ça se règle quand elle revient ; si elle ne revient jamais, ça reste écrit.
+- Les objets sortis avant la 0.43 n'ont pas de numéro : leur infobulle dit « sans numéro ». Un univers resté en 0.42 ne lit pas les nouveaux cachets et les retire.
+- Essais : `EssaisNumeros` (clics au hasard, machines, créatif, commandes, registre), `outils/essai-origine.py honnete`, `tricheur` (trois univers, dont un au mod trafiqué) et `pack` (entonnoirs et distributeurs avec le modpack), `outils/essai-sac.py` (un vrai jeu, des pannes : aucune signature perdue).
 
 ## Le téléphone (`TelephoneItem`, `client/Telephone`, `client/Chromium`)
 

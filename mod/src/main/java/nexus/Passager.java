@@ -68,7 +68,7 @@ final class Passager {
     }
     /** Un souvenir repart avec ses données d'origine. */
     private static CompoundTag origine(CompoundTag s) {
-        CompoundTag c = s.getCompound("components"); if (!c.contains("nexus:origine")) return s; CompoundTag o = c.getCompound("nexus:origine").copy(); o.putInt("count", s.getInt("count")); o.putByte("Slot", s.getByte("Slot")); return o;
+        CompoundTag c = s.getCompound("components"); if (!c.contains("nexus:origine")) return s; CompoundTag o = c.getCompound("nexus:origine").copy(); if (c.contains("nexus:cachet")) { CompoundTag k = o.getCompound("components"); k.put("nexus:cachet", c.get("nexus:cachet").copy()); o.put("components", k); } o.putInt("count", s.getInt("count")); o.putByte("Slot", s.getByte("Slot")); return o;
     }
     /** Les cases d'un établi, d'une enclume, d'un marchand… : rien de tout ça n'est rangé dans le monde, c'est encore à lui. */
     private static List<Slot> prises(ServerPlayer j) {
@@ -77,6 +77,12 @@ final class Passager {
             for (Slot s : m.slots) if (!(s.container instanceof net.minecraft.world.entity.player.Inventory) && s.hasItem() && s.mayPlace(s.getItem())) l.add(s); return l;
     }
     private static ListTag mains(ServerPlayer j) { ListTag l = new ListTag(); ItemStack c = j.containerMenu.getCarried(); if (!c.isEmpty()) l.add(c.save(j.registryAccess())); for (Slot s : prises(j)) l.add(s.getItem().save(j.registryAccess())); return l; }
+    /** Tout ce qu'il a sur lui, piles vivantes. */
+    static List<ItemStack> piles(ServerPlayer j) { List<ItemStack> l = new ArrayList<>(); var a = j.getInventory(); var b = j.getEnderChestInventory(); for (int i = 0; i < a.getContainerSize(); i++) l.add(a.getItem(i)); for (int i = 0; i < b.getContainerSize(); i++) l.add(b.getItem(i)); l.add(j.containerMenu.getCarried()); for (Slot s : prises(j)) l.add(s.getItem()); l.removeIf(ItemStack::isEmpty); return l; }
+    /** Son sac est déjà en route vers un autre univers. */
+    static boolean parti(ServerPlayer j) { return note(j).contains("nexus_depart"); }
+    /** On en sait plus sur ses objets : son sac se redit. */
+    static void revoir(UUID u) { Tenu x = TENUS.get(u); if (x != null) x.vu = 0; }
     /** Change dès qu'un objet ou un point d'expérience bouge. */
     private static int empreinte(ServerPlayer j) {
         int h = 31 * j.experienceLevel + Float.floatToIntBits(j.experienceProgress); var a = j.getInventory(); var b = j.getEnderChestInventory(); for (int i = 0; i < a.getContainerSize(); i++) h = h * 31 + pile(a.getItem(i)); for (int i = 0; i < b.getContainerSize(); i++) h = h * 31 + pile(b.getItem(i));
@@ -87,7 +93,7 @@ final class Passager {
     // --- il est ici : son jeu garde l'état à jour --------------------------------------------------------------------------
     private static void garder(ServerPlayer j, boolean fin) {
         UUID u = j.getUUID(); Tenu x = TENUS.get(u); if (x == null || note(j).contains("nexus_depart")) return; int h = empreinte(j), e = Objects.hash((int) j.getHealth(), j.getFoodData().getFoodLevel(), j.getActiveEffects().size(), j.getInventory().selected); long m = System.currentTimeMillis();
-        if (h == x.vu && !fin && (e == x.etat || m - x.envoye < 10_000)) return; CompoundTag t = photo(j, mains(j)); if (!x.c.dette.isEmpty() && reprendre(j, x, t)) t = photo(j, mains(j));
+        if (h == x.vu && !fin && (e == x.etat || m - x.envoye < 10_000)) return; Sejour.regarder(j, "", Sejour.ICI); CompoundTag t = photo(j, mains(j)); if (!x.c.dette.isEmpty() && reprendre(j, x, t)) t = photo(j, mains(j));
         x.vu = empreinte(j); x.etat = e; x.envoye = m; x.c.dire(t, m, Univers.nom()); CompoundTag z = t; boolean lui = proprietaire(j);
         var f = FIL.submit(() -> { try { Origine.sceller(z); byte[] b = Sac.ecrire(z); if (lui) Sac.ranger(u, b); else if (j.connection.hasChannel(Reseau.Sacoche.T)) PacketDistributor.sendToPlayer(j, new Reseau.Sacoche(b)); } catch (IOException | RuntimeException y) { JOURNAL.error("Sac de {}", z.getString("nom"), y); } });
         if (fin) try { f.get(2, java.util.concurrent.TimeUnit.SECONDS); } catch (Exception y) { JOURNAL.warn("Sac de {} : dernier état pas envoyé", z.getString("nom")); }
@@ -133,7 +139,7 @@ final class Passager {
         Sac s = ATTENDUS.remove(u); if (s == null && proprietaire(j)) s = Sac.lire(Sac.poche(u), u); 
         CompoundTag autre = s == null ? new CompoundTag() : s.t; Map<Long, Integer> avant = Sac.plus(Sac.compter(d.getCompound("donnees")), x.c.dette, -1), cible = s == null ? null : x.c.fondre(d.getCompound("donnees"), s.parts, Origine.publique()); boolean neuf = cible != null; if (!neuf) cible = avant; TENUS.put(u, x);
         if (neuf) poser(j, x, autre, cible, d, true); else poserSi(j, x, d, cible, autre, note.contains("nexus_main") || note.contains("nexus_depart"));
-        note.remove("nexus_main"); note.remove("nexus_depart"); x.touche = empreinte(j); JOURNAL.info("Sac de {} : {}, {} objets", j.getScoreboardName(), neuf ? "le sien, de « " + s.parts.getOrDefault(s.par, new Sac.Part(0, "?", Map.of())).nom() + " »" : "celui d'ici", cible.entrySet().stream().filter(e -> e.getKey() != Sac.XP).mapToInt(Map.Entry::getValue).sum()); interroger(List.of(j));
+        note.remove("nexus_main"); note.remove("nexus_depart"); Sejour.regarder(j, neuf ? s.par : "", neuf ? Sejour.ARRIVE : Sejour.ICI); x.touche = empreinte(j); JOURNAL.info("Sac de {} : {}, {} objets", j.getScoreboardName(), neuf ? "le sien, de « " + s.parts.getOrDefault(s.par, new Sac.Part(0, "?", Map.of())).nom() + " »" : "celui d'ici", cible.entrySet().stream().filter(e -> e.getKey() != Sac.XP).mapToInt(Map.Entry::getValue).sum()); interroger(List.of(j));
     }
     /** Rien à changer ? Alors on ne touche à rien. */
     private static void poserSi(ServerPlayer j, Tenu x, CompoundTag t, Map<Long, Integer> cible, CompoundTag autre, boolean force) {
@@ -162,8 +168,8 @@ final class Passager {
     }
     private static void apprendre(Voisins.Voisin v, CompoundTag t) {
         UUID u = t.getUUID("joueur"); ServerPlayer j = serveur.getPlayerList().getPlayer(u); Tenu x = TENUS.get(u); if (j == null || x == null || note(j).contains("nexus_depart")) return; if (note(j).getString("nexus_ancien").endsWith("|" + v.id)) note(j).remove("nexus_ancien");
-        CompoundTag d = photo(j, mains(j)); Map<Long, Integer> avant = Sac.somme(x.c.autres), cible = x.c.fondre(d.getCompound("donnees"), Sac.parts(t.getCompound("parts")), Origine.publique()); if (cible == null) return; x.vu = 0;
-        if (avant.equals(Sac.somme(x.c.autres))) return; JOURNAL.info("Sac de {} : « {} » avait plus récent", j.getScoreboardName(), v.nom); if (Sac.Compte.juste(d.getCompound("donnees"), cible)) { x.c.devoir(d.getCompound("donnees"), cible); return; } if (j.containerMenu != j.inventoryMenu) j.closeContainer(); rendreMains(j); poser(j, x, photo(j, new ListTag()), cible, t, false);
+        String la = Objects.requireNonNullElse(v.signe(), ""); Sejour.temoin(j, t.getCompound("donnees"), la); CompoundTag d = photo(j, mains(j)); Map<Long, Integer> avant = Sac.somme(x.c.autres), cible = x.c.fondre(d.getCompound("donnees"), Sac.parts(t.getCompound("parts")), Origine.publique()); if (cible == null) return; x.vu = 0;
+        if (avant.equals(Sac.somme(x.c.autres))) return; JOURNAL.info("Sac de {} : « {} » avait plus récent", j.getScoreboardName(), v.nom); if (Sac.Compte.juste(d.getCompound("donnees"), cible)) { x.c.devoir(d.getCompound("donnees"), cible); return; } if (j.containerMenu != j.inventoryMenu) j.closeContainer(); rendreMains(j); poser(j, x, photo(j, new ListTag()), cible, t, false); Sejour.regarder(j, la, Sejour.CORRIGE);
     }
 
     // --- partir par une porte -----------------------------------------------------------------------------------------
@@ -171,7 +177,7 @@ final class Passager {
     /** Sans porte : renvoyé chez lui, il revient là d'où il était parti. */
     private static void partir(ServerPlayer j, Porte porte, Voisins.Voisin v) {
         UUID u = j.getUUID(); Tenu x = TENUS.get(u); if (v == null || !v.joueurs || v.entree.isEmpty()) { dire(j, "Là-bas n'accueille pas de joueurs, ou son mod est trop vieux"); return; } if (!j.isAlive() || x == null || note(j).contains("nexus_depart")) return;
-        long t0 = System.nanoTime(); j.stopRiding(); j.ejectPassengers(); if (j.containerMenu != j.inventoryMenu) j.closeContainer(); rendreMains(j); CompoundTag t = photo(j, new ListTag()), p = new CompoundTag(); Vec3 la = porte == null ? null : porte.decor(j), ou = la != null ? la : j.position();
+        long t0 = System.nanoTime(); j.stopRiding(); j.ejectPassengers(); if (j.containerMenu != j.inventoryMenu) j.closeContainer(); rendreMains(j); Sejour.regarder(j, "", Sejour.ICI); CompoundTag t = photo(j, new ListTag()), p = new CompoundTag(); Vec3 la = porte == null ? null : porte.decor(j), ou = la != null ? la : j.position();
         // ses mains sont vides le temps du passage : sa note garde le sac, et le rend si ça rate ou si le serveur tombe
         note(j).put("nexus_depart", t.copy()); if (porte != null) note(j).put("nexus_seuil", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, Adresse.ici((ServerLevel) porte.level(), Porte.devant(porte.position()))).getOrThrow());
         x.c.dire(t, System.currentTimeMillis(), Univers.nom());
