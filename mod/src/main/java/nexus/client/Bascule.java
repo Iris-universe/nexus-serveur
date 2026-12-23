@@ -20,6 +20,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.TagNetworkSerialization;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
@@ -41,7 +42,7 @@ public final class Bascule {
     private static final class Prete {
         final String adresse; final boolean chezMoi; volatile Connection c; volatile IPayloadContext seuil; volatile boolean retient = true, franchir, parti, branchee; final ArrayDeque<Packet<?>> file = new ArrayDeque<>();
         volatile long debut = maintenant(), vu = debut, pret, demande, entre; volatile int terrains; Vec3 base;
-        /** Ce qu'on construit ; où le serveur l'a mis, où il en est. */ Monde monde; Vec3 la, ou; int calme, tour, envois; boolean presse, bref; final List<Packet<?>> tard = new ArrayList<>(); long lu, echange; double pire; String morceau = "";
+        /** Ce qu'on construit ; où le serveur l'a mis, où il en est. */ Monde monde; Vec3 la, ou; int calme, tour, envois; boolean presse, bref; volatile Connection vieille; volatile int moi; final List<Packet<?>> tard = new ArrayList<>(); long lu, echange; double pire; String morceau = "";
         Prete(String a, boolean moi) { adresse = a; chezMoi = moi; }
     }
     private static volatile Prete p, suite; private static boolean enCours, rentre; private static LevelRenderer reserve; private static int larg, haut; private static final ArrayDeque<Runnable> ruines = new ArrayDeque<>(); private static long repos; private static int recettes;
@@ -49,6 +50,7 @@ public final class Bascule {
     private static long maintenant() { return System.nanoTime() / 1_000_000; }
 
     static void brancher(IEventBus jeu) {
+        jeu.addListener((ClientTickEvent.Pre e) -> touches(Minecraft.getInstance())); jeu.addListener((InputEvent.InteractionKeyMappingTriggered e) -> { if (enRoute()) e.setCanceled(true); });
         jeu.addListener((ClientTickEvent.Post e) -> tour()); jeu.addListener((RenderFrameEvent.Post e) -> { long a = System.nanoTime(); image(); travail = Math.max(travail, System.nanoTime() - a); });
         Runtime.getRuntime().addShutdownHook(new Thread(() -> { MinecraftServer s = Seuil.derriere; if (s != null) s.halt(true); }, "nexus-derriere"));
     }
@@ -76,15 +78,36 @@ public final class Bascule {
     }
     /** L'autre serveur a fini de se présenter : il attend sur le seuil. Une connexion ordinaire continue tout droit. */
     public static void attente(IPayloadContext x) {
-        Prete q = p; if (q == null || q.c != x.connection()) { x.reply(new Reseau.Franchir(Seuil.poche(moi()))); return; } q.seuil = x; q.pret = maintenant(); JOURNAL.info("Prêt à passer chez {} : {} ms de préparation", q.adresse, q.pret - q.debut); if (q.franchir) entrer(q);
+        Prete q = p; if (q == null || q.c != x.connection()) { x.reply(new Reseau.Franchir(Seuil.poche(moi()))); return; } q.seuil = x; q.pret = maintenant(); listes(x); JOURNAL.info("Prêt à passer chez {} : {} ms de préparation", q.adresse, q.pret - q.debut); if (q.franchir) entrer(q);
     }
+    /** Les listes de là-bas (biomes, sorts, dimensions…) : des centaines de fichiers à relire, que le jeu lisait d'un coup sur le fil du dessin une fois la porte passée. Ici, à côté, dès l'approche. */
+    private static final Map<RegistryDataCollector, java.util.concurrent.CompletableFuture<RegistryAccess>> LISTES = Collections.synchronizedMap(new WeakHashMap<>());
+    private static void listes(IPayloadContext x) {
+        if (!(x.listener() instanceof ClientConfigurationPacketListenerImpl l) || l.registryDataCollector.contentsCollector == null) return; var c = l.registryDataCollector; var f = new java.util.concurrent.CompletableFuture<RegistryAccess>(); LISTES.put(c, f);
+        Thread t = new Thread(() -> { long a = System.nanoTime(); try { f.complete(l.runWithResources(r -> c.contentsCollector.loadRegistries(r, ClientRegistryLayer.createRegistryAccess().getAccessForLoading(ClientRegistryLayer.REMOTE)))); if (ESSAI) JOURNAL.info("  listes lues à côté en {} ms", (System.nanoTime() - a) / 1_000_000); } catch (Throwable e) { f.completeExceptionally(e); } }, "nexus-listes"); t.setDaemon(true); t.setPriority(Thread.MIN_PRIORITY + 1); t.start();
+    }
+    /** mixin/ListesMixin. null : pas lues d'avance, ou mal ; le jeu les lit lui-même. */
+    public static RegistryAccess listes(RegistryDataCollector c) { var f = LISTES.remove(c); if (f == null) return null; try { return f.get(10, java.util.concurrent.TimeUnit.SECONDS); } catch (Exception e) { JOURNAL.warn("Listes à relire : {}", e.toString()); return null; } }
     private static UUID moi() { return Minecraft.getInstance().getUser().getProfileId(); }
     public static void sac(byte[] b) { Seuil.ranger(moi(), b); }
     /** Il a traversé : on y va, avec son sac. */
     public static void partir(Reseau.Partir m, Connection de) {
-        if (perime(de)) return; sac(m.sac()); Prete q = p; if (q == null || !q.adresse.equals(m.adresse())) { if (q != null) lacher(q, "ailleurs"); q = ouvrir(m.adresse()); } q.base = new Vec3(m.x(), m.y(), m.z()); q.franchir = true; q.demande = maintenant(); if (q.seuil != null) entrer(q);
+        if (perime(de)) return; sac(m.sac()); Prete q = p; if (q == null || !q.adresse.equals(m.adresse())) { if (q != null) lacher(q, "ailleurs"); q = ouvrir(m.adresse()); } q.base = new Vec3(m.x(), m.y(), m.z()); q.franchir = true; q.demande = maintenant(); partant(q, de); if (q.seuil != null) entrer(q);
     }
     private static void entrer(Prete q) { if (q.parti) return; q.parti = true; q.seuil.reply(new Reseau.Franchir(Seuil.poche(moi()))); }
+
+    // --- ses mains, pendant qu'il part --------------------------------------------------------------------------------------------
+    /** Son sac est déjà parti ; ce qu'il en voit encore ici n'est qu'une image, sans objet derrière. Il ne peut donc rien en faire, ni l'ouvrir. */
+    private static void partant(Prete q, Connection de) { Minecraft mc = Minecraft.getInstance(); q.moi = mc.player == null ? -1 : mc.player.getId(); q.vieille = de; if (mc.screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen) mc.player.closeContainer(); }
+    /** Entre le départ et l'échange. */
+    static boolean enRoute() { Prete q = p; return q != null && q.vieille != null; }
+    /** Sur le fil du réseau : le monde qu'il quitte dit que ses mains, son expérience et son armure sont vides. C'est vrai, mais ça ne se montre pas. */
+    public static boolean fantome(Connection c, Packet<?> x) {
+        Prete q = p; if (q == null || q.vieille != c) return false;
+        return x instanceof ClientboundContainerSetSlotPacket s && s.getContainerId() <= 0 || x instanceof ClientboundContainerSetContentPacket t && t.getContainerId() == 0 || x instanceof ClientboundSetExperiencePacket || x instanceof ClientboundUpdateAttributesPacket a && a.getEntityId() == q.moi;
+    }
+    private static int vues, vides; // pour les essais
+    private static void touches(Minecraft mc) { if (!enRoute()) return; while (mc.options.keyDrop.consumeClick()) { } while (mc.options.keyInventory.consumeClick()) { } while (mc.options.keySwapOffhand.consumeClick()) { } }
 
     /** Sur le fil du réseau : ce qui arrive avant la bascule attend, dans l'ordre. */
     public static boolean retenir(Connection c, Packet<?> x) {
@@ -113,12 +136,12 @@ public final class Bascule {
         Minecraft mc = Minecraft.getInstance(); if (q != null && q.parti && mc.getConnection() != null && mc.getConnection().getConnection() == c) { JOURNAL.info("Le monde quitté s'est coupé pendant le passage : on continue"); q.presse = true; Seuil.tombe = mc.singleplayerServer; return true; }
         // le serveur où il est s'éteint ou le renvoie, et son monde tourne toujours : il rentre
         if (Seuil.derriere == null || !Seuil.derriere.isRunning() || rentre || mc.player == null || mc.getConnection() == null || mc.getConnection().getConnection() != c) return false;
-        JOURNAL.info("Coupé ({}) : retour dans son monde", d.reason().getString()); mc.gui.getChat().addMessage(d.reason()); if (q != null) lacher(q, "coupé"); rentre = true; Prete r = ouvrir("lien:" + Multivers.publique()); r.franchir = true; r.demande = maintenant(); return true;
+        JOURNAL.info("Coupé ({}) : retour dans son monde", d.reason().getString()); mc.gui.getChat().addMessage(d.reason()); if (q != null) lacher(q, "coupé"); rentre = true; Prete r = ouvrir("lien:" + Multivers.publique()); r.franchir = true; r.demande = maintenant(); partant(r, c); return true;
     }
     private static void lacher(Prete q, String pourquoi) { if (p == q) p = null; if (q.c != null) { q.c.disconnect(Component.literal(pourquoi)); if (q.monde != null && q.c.getPacketListener() instanceof ClientPacketListener l) l.close(); } if (q.monde != null) { ruines.addAll(q.monde.ruines(d -> reserve = d)); q.monde = null; } }
     private static void rate(Prete q, String pourquoi) {
         JOURNAL.info("Passage chez {} raté : {}", q.adresse, pourquoi); lacher(q, pourquoi); repos = maintenant() + 3000; Minecraft mc = Minecraft.getInstance(); if (!q.franchir) return;
-        if (q.presse && !rentre && Seuil.derriere != null && Seuil.derriere.isRunning()) { rentre = true; Prete r = ouvrir("lien:" + Multivers.publique()); r.franchir = true; r.demande = maintenant(); return; }
+        if (q.presse && !rentre && Seuil.derriere != null && Seuil.derriere.isRunning()) { rentre = true; Prete r = ouvrir("lien:" + Multivers.publique()); r.franchir = true; r.demande = maintenant(); if (mc.getConnection() != null) partant(r, mc.getConnection().getConnection()); return; }
         if (rentre || q.presse) { rentre = false; mc.disconnect(new net.minecraft.client.gui.screens.DisconnectedScreen(new net.minecraft.client.gui.screens.TitleScreen(), Component.translatable("disconnect.lost"), Component.literal(pourquoi))); return; }
         if (mc.getConnection() != null) PacketDistributor.sendToServer(new Reseau.Rate()); if (mc.player != null) mc.player.displayClientMessage(Component.literal("Le passage n'a pas tenu : " + pourquoi), true);
     }
@@ -146,8 +169,9 @@ public final class Bascule {
 
     /** Une image vient d'être finie : le reste de son temps sert à l'autre monde. */
     private static void image() {
-        Minecraft mc = Minecraft.getInstance(); Prete q = p; long t = maintenant(); if (mc.level == null || mc.player == null) { Fluidite.rien(); suite = null; bilan = null; if (q == null && !ruines.isEmpty()) ruines.poll().run(); return; }
+        Minecraft mc = Minecraft.getInstance(); Prete q = p; long t = maintenant(); if (mc.level == null || mc.player == null) { Fluidite.rien(); Fondu.oublier(); suite = null; bilan = null; if (q == null && !ruines.isEmpty()) ruines.poll().run(); return; }
         boolean calme = q == null && suite == null && ruines.isEmpty() && bilan == null; float image = Fluidite.image(calme ? -1 : q == null || bilan != null && q.demande == 0 ? 2 : q.demande == 0 ? 0 : 1);
+        if (ESSAI) { if (enRoute()) { vues++; if (mc.player.getMainHandItem().isEmpty()) vides++; } else vues = vides = 0; }
         // le deuxième dessin se fabrique en entrant dans un monde, quand tout se charge : à la porte, il est déjà là
         if (calme) { oeil = eteindre(oeil); if (reserve == null) { reserve = dessin(mc); Tampons.davance(); } travail = 0; return; }
         if (bilan != null && t - fini > 2000 && ruines.isEmpty() || bilan != null && q != null && q.demande > 0) { JOURNAL.info("{}, au plus {} ms de travail dans une image | {}", bilan, travail / 1_000_000, Fluidite.bilan()); bilan = null; Fluidite.recommencer(); travail = 0; }
@@ -227,7 +251,7 @@ public final class Bascule {
     /** Entre deux images. Tout est déjà construit : il ne reste qu'à changer de mains. */
     private static void echanger(Minecraft mc, Prete q) {
         long t0 = System.nanoTime(); LocalPlayer j = mc.player; ClientPacketListener vieux = mc.getConnection(); Vec3 ici = j.position(), pas = ici.subtract(j.xo, j.yo, j.zo); Camera camera = mc.gameRenderer.mainCamera; Monde quitte = Monde.ici(); int n;
-        enCours = true;
+        ItemStack main = j.getMainHandItem(); Fondu.partir(); enCours = true;
         try {
             if (mc.screen != null && !(mc.screen instanceof net.minecraft.client.gui.screens.ChatScreen) && !(mc.screen instanceof net.minecraft.client.gui.screens.PauseScreen)) mc.setScreen(null); net.neoforged.neoforge.client.ClientHooks.firePlayerLogout(mc.gameMode, null); Monde.oublier();
             if (mc.singleplayerServer != null) { Catalogue.sortir(); Seuil.derriere = Seuil.tombe == mc.singleplayerServer ? null : mc.singleplayerServer; }
@@ -242,13 +266,16 @@ public final class Bascule {
         }
         q.monde = null; p = null; suite = q; enCours = false; rentre = false; ruines.addAll(quitte.ruines(d -> reserve = d)); mc.getMainRenderTarget().bindWrite(true); long t = maintenant(); sansToast = t + 3000; fini = t;
         bilan = "Passage chez " + q.adresse + " : préparé " + (q.pret > 0 && q.pret <= q.demande ? "d'avance" : (q.pret - q.demande) + " ms trop tard") + ", entré en " + (q.entre - q.demande) + " ms, construit à côté en " + (t - q.entre) + " ms (" + q.terrains + " terrains, " + q.lu + " messages), échange " + (System.nanoTime() - t0) / 1_000_000 + " ms (" + n + " messages), plus long morceau " + Math.round(q.pire) + " ms (" + q.morceau + ")";
-        JOURNAL.info("Échangé avec {} en {} ms", q.adresse, (System.nanoTime() - t0) / 1_000_000);
+        JOURNAL.info("Échangé avec {} en {} ms", q.adresse, (System.nanoTime() - t0) / 1_000_000); if (ESSAI) JOURNAL.info("En main : {} avant, {} après, vide pendant {} images sur {}", main, mc.player.getMainHandItem(), vides, vues);
     }
     /** Le même geste continue : place, élan, regard, balancement de la marche, bras. */
     private static void continuer(LocalPlayer j, LocalPlayer k, Vec3 v, Vec3 pas) {
         k.moveTo(v.x, v.y, v.z, j.getYRot(), j.getXRot()); k.xo = k.xOld = v.x - pas.x; k.yo = k.yOld = v.y - pas.y; k.zo = k.zOld = v.z - pas.z; k.yRotO = j.yRotO; k.xRotO = j.xRotO; k.yHeadRot = j.yHeadRot; k.yHeadRotO = j.yHeadRotO; k.yBodyRot = j.yBodyRot; k.yBodyRotO = j.yBodyRotO;
         k.setDeltaMovement(j.getDeltaMovement()); k.setSprinting(j.isSprinting()); k.setOnGround(j.onGround()); k.setPose(j.getPose()); k.bob = j.bob; k.oBob = j.oBob; k.walkDist = j.walkDist; k.walkDistO = j.walkDistO; k.xBob = j.xBob; k.xBobO = j.xBobO; k.yBob = j.yBob; k.yBobO = j.yBobO;
         k.swinging = j.swinging; k.swingTime = j.swingTime; k.attackAnim = j.attackAnim; k.oAttackAnim = j.oAttackAnim; k.swingingArm = j.swingingArm;
+        // le même objet en main, tenu pareil : il ne redescend pas pour remonter
+        k.getInventory().selected = j.getInventory().selected; k.attackStrengthTicker = j.attackStrengthTicker; k.lastItemInMainHand = k.getMainHandItem().copy(); var m = Minecraft.getInstance().gameRenderer.itemInHandRenderer;
+        if (ItemStack.isSameItem(m.mainHandItem, k.getMainHandItem())) m.mainHandItem = k.getMainHandItem(); if (ItemStack.isSameItem(m.offHandItem, k.getOffhandItem())) m.offHandItem = k.getOffhandItem();
     }
     /** Il y est. La suite des messages passe encore par la file, à petites doses, jusqu'à ce qu'elle soit vide. */
     private static void vider(Prete q, long fin) {

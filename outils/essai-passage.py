@@ -3,7 +3,7 @@
   essai-passage.py preparer      deux serveurs, le monde solo de Bob (1 min) ; ils restent allumés
   essai-passage.py relancer [complet] après une compilation : le serveur redémarre avec le nouveau mod (20 s)
   essai-passage.py jeu [complet] ouvre le monde solo de Bob dans un vrai jeu (complet : tout le modpack)
-  essai-passage.py aller | retour | porte_coupee | renvoye | solo_tombe | solo_tombe_pendant | porte_fermee | patienter | tuer | quitter | bilan | arreter      le joueur est « Bob » ; images dans /tmp/nexus-vue"""
+  essai-passage.py aller | retour | porte_coupee | renvoye | solo_tombe | solo_tombe_pendant | porte_fermee | patienter | tuer | quitter | mesurer | bilan | arreter      le joueur est « Bob » ; images dans /tmp/nexus-vue"""
 import importlib.util, os, re, shutil, subprocess, sys, time
 from pathlib import Path
 R = Path(__file__).resolve().parent; s = importlib.util.spec_from_file_location("m", R / "essai-multivers.py"); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); v = m.v; rcon, attendre, ok = v.rcon, v.attendre, v.ok
@@ -14,7 +14,7 @@ def solo(*c):
 def chez(q): return "Bob" in rcon(q, "list")
 def sac(): i = rcon("a", "data get entity Bob Inventory"); return i.count("diamond") == 1 and "count: 7" in i
 def journal(depuis=0): # DETAIL=1 : aussi où chaque image s'est arrêtée
-    return "\n".join(l[:900 if "images du passage" in l else 260] for l in lire(J)[depuis:].splitlines() if "Chunk loading failure" not in l and re.search(r" ms : |Passage chez|Échangé|Prêt à|Départ|raté|keep up|/ERROR|Exception" + ("|Où|fois :" if os.environ.get("DETAIL") else ""), l))
+    return "\n".join(l[:2200 if "images du passage" in l else 260] for l in lire(J)[depuis:].splitlines() if "Chunk loading failure" not in l and re.search(r" ms : |Passage chez|Échangé|Prêt à|Départ|raté|keep up|/ERROR|Exception" + ("|Où|fois :" if os.environ.get("DETAIL") else ""), l))
 def preparer():
     SALON.parent.mkdir(exist_ok=True); v.preparer(); SALON.write_text(m.SALON); subprocess.run(["pkill", "-KILL", "-f", f"gameDir {BOB}"]); shutil.rmtree(BOB, ignore_errors=True)
     for q in v.S: (v.D / q / "voisins.json").unlink(); shutil.rmtree(v.D / q / "univers"); f = v.D / q / "server.properties"; f.write_text(f.read_text() + "accepts-transfers=true\nallow-flight=true\nforce-gamemode=true\n")
@@ -32,7 +32,7 @@ def relancer(complet=False): # un mod recompilé, les mêmes mondes : bien plus 
     except OSError: pass
     [f.unlink() for f in (v.D / "a/mods").glob("nexus-*.jar")]; shutil.copy(max((R.parent / "mod/build/libs").glob("nexus-*.jar"), key=os.path.getmtime), v.D / "a/mods"); m.SALON = lire(SALON); mods(complet); m.lancer("a"); v.pret("a")
 def jeu(complet=False):
-    J.unlink(missing_ok=True); e = {**os.environ, "JEU": str(BOB), "JOURNAL": "bob", "NOM": "Bob", "MONDE": "bob", "FPS": "60", "RES": os.environ.get("RES", "640x360"), "MEMOIRE": f"-Dnexus.essai.voyage=1,-Dnexus.salon={lire(SALON)},-Dnexus.lien.sanslocal=true,-Xlog:gc:file=/tmp/nexus-vue/gc.log,-Xlog:safepoint:file=/tmp/nexus-vue/arrets.log,-Xmx3G"}; e.pop("SEUL", None); complet or e.update(SEUL="1")
+    J.unlink(missing_ok=True); e = {**os.environ, "JEU": str(BOB), "JOURNAL": "bob", "NOM": "Bob", "MONDE": "bob", "FPS": "60", "RES": os.environ.get("RES", "640x360"), "MEMOIRE": f"-Dnexus.essai.voyage=1,-Dnexus.salon={lire(SALON)},-Dnexus.lien.sanslocal=true,-Xlog:gc:file=/tmp/nexus-vue/gc.log,-Xlog:safepoint:file=/tmp/nexus-vue/arrets.log,-XX:+UnlockDiagnosticVMOptions,-XX:+SafepointTimeout,-XX:SafepointTimeoutDelay=100,-Xmx3G"}; e.pop("SEUL", None); complet or e.update(SEUL="1")
     subprocess.Popen([R / "vrai-client.sh"], env=e, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     def la():
         if "ouvert au multivers" in lire(J): return True
@@ -72,8 +72,25 @@ def tuer(complet=False): # le jeu tué net pendant le départ ; relancé, le sac
     ok("relancé, il a son sac ici", attendre(lambda: (solo("execute if entity @a[name=Bob,nbt={Inventory:[{id:\"minecraft:diamond\",count:7}]}] run say SAC BON"), time.sleep(1), "SAC BON" in lire(J)[d:])[-1], 40), lire(J)[-1500:])
 def quitter(): # depuis l'autre serveur, vers le menu : son monde se sauve et se ferme
     aller(); d = len(lire(J)); touche("key", "Escape"); time.sleep(1.5); subprocess.run([R / "vue.sh", "photo", "pause"]); touche("mousemove", *os.environ.get("QUITTER", "640 460").split(), "click", "1"); ok("son monde se ferme", attendre(lambda: "resté derrière se ferme" in lire(J)[d:] and "All dimensions are saved" in lire(J)[d:], 30), lire(J)[d:][-1500:]); ok("Alice ne l'a plus", attendre(lambda: not chez("a"), 10)); time.sleep(2); subprocess.run([R / "vue.sh", "photo", "quitte"])
+def mesurer(n=3): # n allers-retours de suite : où passe le temps des images longues ; FILM=1 garde des images du passage dans /tmp/nexus-vue/film
+    solo("time set midnight", "gamerule doDaylightCycle false", "gamerule doWeatherCycle false"); rcon("a", "time set noon", "gamerule doDaylightCycle false", "gamerule doWeatherCycle false"); L = []
+    for k in range(int(os.environ.get("TOURS", n))):
+        for sens in ("aller", "retour"):
+            d = len(lire(J))
+            if sens == "aller":
+                solo("gamemode survival Bob", "clear Bob", "give Bob diamond 7", "kill @e[type=nexus:porte]", "tp Bob 8 -60 1.5 0 8"); time.sleep(2)
+                attendre(lambda: (solo(f"execute in minecraft:overworld positioned 8 -60 8 rotated 0 0 run nexus porte paire {lire(V / 'ia')} minecraft:overworld 8 -60 8"), time.sleep(1), "Porte ouverte" in lire(J)[d:])[-1], 40)
+            else: rcon("a", "tp Bob 8 -60 13 180 8")
+            time.sleep(5); film = None
+            if os.environ.get("FILM"): f = V / "film"; f.mkdir(exist_ok=True); film = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", "-f", "x11grab", "-framerate", "10", "-video_size", "1280x720", "-i", ":93", "-t", "12", "-vf", "scale=640:-1", str(f / f"{sens}{k}-%03d.jpg")])
+            touche("keydown", "w"); r = attendre(lambda: "Échangé avec" in lire(J)[d:], 40); time.sleep(.4); touche("keyup", "w"); attendre(lambda: "images du passage" in lire(J)[d:], 12); film and film.wait(); t = lire(J)[d:]; L.append((k, sens, t))
+            ok(f"{sens} {k + 1}", r and (chez("a") and sac() if sens == "aller" else not chez("a")), journal(d))
+    for k, sens, t in L:
+        g = lambda e: (re.findall(e, t) or ["?"])[-1]; print(f"{sens} {k + 1} : {g(r'images du passage : (.*?) [|]')} | normal {g(r'juste avant : (.*?) [|]')} | {g(r'(construit à côté en [0-9]+ ms)')}, {g(r'plus long morceau .*?[)]')}, {g(r'au plus [0-9]+ ms de travail')} | {g(r'(aucun arrêt.*|arrêts : .*)')[:900]}\n    {g(r'(En main : .*)')}")
+        for x in re.findall(r"(Image arrêtée [0-9]+ ms\. Où :(?:\n .*)+)", t): print("   ", x[:900])
+    b = lire(V / "bob.log"); print("fils que Java attendait :", re.findall(r"SafepointSynchronize.*|Threads which did not reach.*\n.*\n?.*", b)[:8])
 def bilan(): print(journal())
 def arreter(): subprocess.run(["pkill", "-f", f"gameDir {BOB}"]); subprocess.run(["pkill", "-f", v.ESSAI[1:]])
 if __name__ == "__main__":
-    if len(sys.argv) < 2 or sys.argv[1] not in ("preparer", "relancer", "jeu", "aller", "retour", "porte_coupee", "renvoye", "solo_tombe", "solo_tombe_pendant", "porte_fermee", "patienter", "tuer", "quitter", "bilan", "arreter"): sys.exit(__doc__)
+    if len(sys.argv) < 2 or sys.argv[1] not in ("preparer", "relancer", "jeu", "aller", "retour", "porte_coupee", "renvoye", "solo_tombe", "solo_tombe_pendant", "porte_fermee", "patienter", "tuer", "quitter", "mesurer", "bilan", "arreter"): sys.exit(__doc__)
     t = time.time(); globals()[sys.argv[1]](*([True] if "complet" in sys.argv else [])); print(f"{len(v.FAUTES)} échec, {time.time() - t:.0f} s"); sys.exit(bool(v.FAUTES))

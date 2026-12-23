@@ -178,16 +178,16 @@ final class Passager {
     private static void partir(ServerPlayer j, Porte porte, Voisins.Voisin v) {
         UUID u = j.getUUID(); Tenu x = TENUS.get(u); if (v == null || !v.joueurs || v.entree.isEmpty()) { dire(j, "Là-bas n'accueille pas de joueurs, ou son mod est trop vieux"); return; } if (!j.isAlive() || x == null || note(j).contains("nexus_depart")) return;
         long t0 = System.nanoTime(); j.stopRiding(); j.ejectPassengers(); if (j.containerMenu != j.inventoryMenu) j.closeContainer(); rendreMains(j); Sejour.regarder(j, "", Sejour.ICI); CompoundTag t = photo(j, new ListTag()), p = new CompoundTag(); Vec3 la = porte == null ? null : porte.decor(j), ou = la != null ? la : j.position();
-        // ses mains sont vides le temps du passage : sa note garde le sac, et le rend si ça rate ou si le serveur tombe
+        // ici il n'a plus rien le temps du passage : sa note garde le sac, et le rend si ça rate ou si le serveur tombe. Son jeu, lui, n'est pas prévenu : il voit toujours ce qu'il avait, une image sans rien derrière
         note(j).put("nexus_depart", t.copy()); if (porte != null) note(j).put("nexus_seuil", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, Adresse.ici((ServerLevel) porte.level(), Porte.devant(porte.position()))).getOrThrow());
         x.c.dire(t, System.currentTimeMillis(), Univers.nom());
         if (porte != null) { Vec3 o = porte.ecart(j); p.putLong("heure", System.currentTimeMillis()); p.putString("sorte", porte.sorte()); p.put("vers", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, porte.vers()).getOrThrow()); p.putDouble("ox", o.x); p.putDouble("oy", o.y); p.putDouble("oz", o.z); p.putFloat("yaw", j.getYRot()); p.putFloat("pitch", j.getXRot()); } t.put("passage", p);
-        vider(j); ENTRE.put(u, ou); long t1 = System.nanoTime(); String nom = j.getScoreboardName();
+        vider(j); j.inventoryMenu.suppressRemoteUpdates(); j.lastSentExp = j.totalExperience; ENTRE.put(u, ou); long t1 = System.nanoTime(); String nom = j.getScoreboardName();
         FIL.execute(() -> { try { Origine.sceller(t); PacketDistributor.sendToPlayer(j, new Reseau.Partir(v.entree, ou.x, ou.y, ou.z, Sac.ecrire(t))); JOURNAL.info("Départ de {} vers {} : {} ms sur le fil du serveur, {} ms à côté", nom, v.nom, (t1 - t0) / 1_000_000, (System.nanoTime() - t1) / 1_000_000); } catch (IOException | RuntimeException e) { JOURNAL.error("Passage impossible", e); serveur.execute(() -> rate(j)); } });
     }
     /** Son jeu n'a pas pu entrer là-bas : il reste ici, avec son sac. */
     static void rate(ServerPlayer j) {
-        if (ENTRE.remove(j.getUUID()) == null) return; Renvoi e = RENVOIS.remove(j.getUUID()); if (e != null) { j.connection.disconnect(Component.literal(e.mot)); return; } CompoundTag t = note(j).getCompound("nexus_depart"); note(j).remove("nexus_depart"); Voyage.adopter(t); remplir(j, t.getCompound("donnees"), true); Tenu x = TENUS.get(j.getUUID()); if (x != null) x.vu = 0;
+        if (ENTRE.remove(j.getUUID()) == null) return; Renvoi e = RENVOIS.remove(j.getUUID()); if (e != null) { j.connection.disconnect(Component.literal(e.mot)); return; } CompoundTag t = note(j).getCompound("nexus_depart"); note(j).remove("nexus_depart"); Voyage.adopter(t); j.inventoryMenu.resumeRemoteUpdates(); remplir(j, t.getCompound("donnees"), true); Tenu x = TENUS.get(j.getUUID()); if (x != null) x.vu = 0;
         // il était déjà dans le décor : il revient devant la porte
         if (Miroir.cache(Acces.nom(j.level()))) Adresse.CODEC.parse(NbtOps.INSTANCE, note(j).getCompound("nexus_seuil")).result().ifPresent(a -> placer(j, a)); j.setDeltaMovement(Vec3.ZERO); j.hurtMarked = true; j.resetFallDistance();
     }
@@ -244,6 +244,10 @@ final class Passager {
         jeu.addListener((net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent.Pre e) -> { if (ENTRE.containsKey(e.getPlayer().getUUID())) e.setCanPickup(net.neoforged.neoforge.common.util.TriState.FALSE); });
         jeu.addListener((net.neoforged.neoforge.event.entity.player.PlayerXpEvent.PickupXp e) -> { if (ENTRE.containsKey(e.getEntity().getUUID())) e.setCanceled(true); });
         jeu.addListener((net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock e) -> { if (ENTRE.containsKey(e.getEntity().getUUID())) e.setCanceled(true); });
+        jeu.addListener((net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.LeftClickBlock e) -> { if (ENTRE.containsKey(e.getEntity().getUUID())) e.setCanceled(true); });
+        jeu.addListener((net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.EntityInteract e) -> { if (ENTRE.containsKey(e.getEntity().getUUID())) e.setCanceled(true); });
+        jeu.addListener((net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.EntityInteractSpecific e) -> { if (ENTRE.containsKey(e.getEntity().getUUID())) e.setCanceled(true); });
+        jeu.addListener((net.neoforged.neoforge.event.entity.player.AttackEntityEvent e) -> { if (ENTRE.containsKey(e.getEntity().getUUID())) e.setCanceled(true); });
         jeu.addListener((net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent e) -> { if (e.getEntity() instanceof ServerPlayer j && ENTRE.containsKey(j.getUUID())) e.setCanceled(true); });
         jeu.addListener((net.neoforged.neoforge.event.server.ServerStoppingEvent e) -> { Nid.partir(e.getServer()); fermer(e.getServer()); });
     }

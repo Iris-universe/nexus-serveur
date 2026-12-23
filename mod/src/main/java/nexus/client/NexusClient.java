@@ -41,7 +41,7 @@ public class NexusClient {
     private static boolean tenu;
 
     public NexusClient(IEventBus bus, net.neoforged.fml.ModContainer mod) {
-        mod.registerConfig(net.neoforged.fml.config.ModConfig.Type.CLIENT, Rendu.SPEC); mod.registerExtensionPoint(net.neoforged.neoforge.client.gui.IConfigScreenFactory.class, net.neoforged.neoforge.client.gui.ConfigurationScreen::new); Rendu.brancher(NeoForge.EVENT_BUS); Shaders.brancher(NeoForge.EVENT_BUS); NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.GameShuttingDownEvent e) -> Shaders.quitter());
+        mod.registerConfig(net.neoforged.fml.config.ModConfig.Type.CLIENT, Rendu.SPEC); mod.registerExtensionPoint(net.neoforged.neoforge.client.gui.IConfigScreenFactory.class, net.neoforged.neoforge.client.gui.ConfigurationScreen::new); Rendu.brancher(NeoForge.EVENT_BUS); Fondu.brancher(NeoForge.EVENT_BUS); Shaders.brancher(NeoForge.EVENT_BUS); NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.GameShuttingDownEvent e) -> Shaders.quitter());
         bus.addListener((ModelEvent.RegisterAdditional e) -> {
             for (var b : Catalogue.BIONS.values()) if (b.surGrille()) { e.register(CadreModele.lieu(b.id())); if (!b.id().equals("cubion") && b.leds() == 0) e.register(CadreModele.lieu(b.id() + "_on")); }
             for (String d : DECORS) e.register(CadreModele.lieu(d));
