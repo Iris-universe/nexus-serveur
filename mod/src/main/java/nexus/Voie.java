@@ -19,10 +19,10 @@ public final class Voie {
             Vec3 h = c.add(Vec3.atLowerCornerOf(d.getNormal()).scale(cote(q, d) / 2048.0)), l = Vec3.atLowerCornerOf(s.getNormal()).scale(cote(q, s) / 2048.0); return new Bande(p, q, h.subtract(l), h.add(l), s, d);
         }
         private static int cote(Pose q, Direction d) { return q.mmMax(d.getAxis()) - q.mm(d.getAxis()); }
-        double longueur() { return a.distanceTo(b); }
+        public double longueur() { return a.distanceTo(b); }
         /** Où on est le long de ce tapis, de 0 à 1. */ double le(Vec3 p) { return Math.clamp(p.subtract(a).dot(Vec3.atLowerCornerOf(sens.getNormal())) / longueur(), 0, 1); }
         Vec3 a(double k) { return a.lerp(b, k); }
-        AABB boite() { return new AABB(Convoi.coin(pos, pose, false), Convoi.coin(pos, pose, true)); }
+        public AABB boite() { return new AABB(Convoi.coin(pos, pose, false), Convoi.coin(pos, pose, true)); }
     }
     /** ecart : d'où il vient, à côté du milieu ; il glisse vers le milieu en quelques ticks. */
     public static final class Objet { ItemStack s; long n; final Vec3 ecart; final long venu; Objet(ItemStack s, long n, Vec3 e, long venu) { this.s = s; this.n = n; ecart = e; this.venu = venu; } public ItemStack objet() { return s; } }

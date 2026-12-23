@@ -1,0 +1,98 @@
+package nexus;
+
+import java.util.*;
+import net.minecraft.core.*;
+import net.minecraft.gametest.framework.*;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.*;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.entity.*;
+import net.minecraft.world.phys.*;
+import net.neoforged.neoforge.gametest.*;
+
+/** Les faces qui automatisent : ce qu'elles portent et ce qu'elles minent arrive, attend quand il le faut, et rien ne se perd ni ne se double. */
+@GameTestHolder("nexus")
+@PrefixGameTestTemplate(false)
+public class EssaisMachines {
+    private static final int NORD = Rot.de(Direction.NORTH);
+    static Pose cubion(int x, int y, int z) { return new Pose("cubion", x, y, z, NORD); }
+    /** Un tapis sur ce côté du cubion, qui va par là. */
+    static Pose tapis(Pose c, Direction dessus, Direction sens) { for (int i = 0; i < 4; i++) { Pose p = Grille.plaque(Catalogue.bion("essai:face-tapis"), c, dessus, i); if (Voie.Bande.de(BlockPos.ZERO, p).sens() == sens) return p; } throw new GameTestAssertException("aucun sens " + sens); }
+    private static Pose foreuse(Pose c, Direction d, String id) { return Grille.plaque(Catalogue.bion("essai:" + id), c, d, 0); }
+    private static CadreBE poser(GameTestHelper h, BlockPos p, Pose... l) { if (!(h.getBlockState(p).getBlock() instanceof CadreBlock)) h.setBlock(p, Registre.CADRE.get()); CadreBE b = h.getBlockEntity(p); for (Pose q : l) h.assertTrue(b.ajouter(q), "ne se pose pas : " + q); return b; }
+    private static void accus(GameTestHelper h, CadreBE b, int x, int y, int z) { CompoundTag t = new CompoundTag(), r = new CompoundTag(); r.putInt("J", 400_000); t.put("r", r); h.assertTrue(b.ajouter(new Pose("essai:batterie", x, y, z, NORD), CustomData.of(t)), "batterie"); }
+    /** Huit cubions en file vers le sud, un tapis sur chacun. */
+    private static CadreBE file(GameTestHelper h, BlockPos p, int x, int y) { CadreBE b = poser(h, p); for (int i = 0; i < 8; i++) { Pose c = cubion(x, y, 8 * i); poser(h, p, c, tapis(c, Direction.UP, Direction.SOUTH)); } return b; }
+    private static Vec3 en(GameTestHelper h, BlockPos p, double x, double y, double z) { return h.absoluteVec(Vec3.atLowerCornerOf(p).add(x / 64, y / 64, z / 64)); }
+    private static boolean mettre(GameTestHelper h, Vec3 v, ItemStack s) { Convoi c = Convoi.de(h.getLevel()); return c.poser(h.getLevel(), c.pres(v, .1), v, s, false); }
+    private static List<Voie> voies(GameTestHelper h) { AABB a = new AABB(h.absolutePos(BlockPos.ZERO)).expandTowards(4, 4, 4); return Convoi.de(h.getLevel()).voies().stream().filter(v -> a.contains(Vec3.atCenterOf(v.bandes.get(0).pos()))).toList(); }
+    private static int sur(GameTestHelper h) { return voies(h).stream().flatMap(v -> v.objets().stream()).mapToInt(o -> o.objet().getCount()).sum(); }
+    private static int dans(GameTestHelper h, BlockPos p) { var b = (BaseContainerBlockEntity) h.getBlockEntity(p); int n = 0; for (int i = 0; i < b.getContainerSize(); i++) n += b.getItem(i).getCount(); return n; }
+    private static int terre(GameTestHelper h) { int n = 0; for (var e : h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new AABB(h.absolutePos(BlockPos.ZERO)).expandTowards(4, 4, 4).inflate(1))) if (e.getItem().is(Items.COBBLESTONE)) n += e.getItem().getCount(); return n; }
+    private static ItemStack pierre(int n) { return new ItemStack(Items.COBBLESTONE, n); }
+    private static Courant.Noeud watts(GameTestHelper h, BlockPos p) { Courant c = Courant.de(h.getLevel()); return c.noeud(c.ici(h.absolutePos(p)).iterator().next()); }
+    private static int etat(CadreBE b) { return Foreuse.dans(b).get(0).reglage.getInt("fore"); }
+
+    @GameTest(template = "vide", batch = "machines1", timeoutTicks = 300) public static void un_tapis_porte_jusqu_au_coffre(GameTestHelper h) {
+        BlockPos A = new BlockPos(2, 1, 0), B = A.south(), C = B.south(); CadreBE a = file(h, A, 24, 0); file(h, B, 24, 0); accus(h, a, 32, 0, 0); h.setBlock(C, Blocks.CHEST); Vec3 debut = en(h, A, 28, 8, 1); Pose inter = new Pose("essai:interrupteur", 32, 0, 6, NORD); long[] fige = {0};
+        h.startSequence().thenExecuteAfter(4, () -> { var v = voies(h); h.assertTrue(v.size() == 1 && v.get(0).bandes.size() == 16 && v.get(0).longueur == 80, "voies : " + v.stream().map(x -> x.bandes.size() + "/" + x.longueur).toList()); h.assertTrue(v.get(0).depuis >= 0, "pas de courant"); h.assertTrue(mettre(h, debut, pierre(7)), "refuse"); h.assertFalse(mettre(h, debut, pierre(7)), "deux au même endroit"); })
+        .thenExecuteAfter(6, () -> h.assertTrue(mettre(h, debut, pierre(5)), "la place ne se libère pas"))
+        .thenExecuteAfter(30, () -> { h.assertTrue(dans(h, C) == 0 && sur(h) == 12, "trop tôt"); h.assertTrue(a.ajouter(inter), "interrupteur"); Machines.basculer(a, a.trouver(inter), true); })
+        .thenExecuteAfter(4, () -> { Voie v = voies(h).get(0); h.assertTrue(v.depuis < 0, "coupé, il roule encore"); fige[0] = v.base; })
+        .thenExecuteAfter(60, () -> { h.assertTrue(dans(h, C) == 0 && sur(h) == 12 && voies(h).get(0).heure(h.getLevel().getGameTime()) == fige[0], "il avance sans courant");
+            var r = h.getLevel().registryAccess(); Convoi c = Convoi.de(h.getLevel()); CompoundTag t = c.save(new CompoundTag(), r); h.assertTrue(Convoi.lire(t, r).save(new CompoundTag(), r).equals(t), "ne se relit pas pareil"); Machines.basculer(a, a.trouver(inter), false); })
+        .thenExecuteAfter(60, () -> { h.assertTrue(dans(h, C) == 12 && sur(h) == 0, "arrivés : " + dans(h, C) + ", restent " + sur(h)); h.succeed(); });
+    }
+    @GameTest(template = "vide", batch = "machines1", timeoutTicks = 300) public static void bout_plein_il_attend_et_casse_il_rend(GameTestHelper h) {
+        BlockPos A = new BlockPos(2, 1, 1), C = A.south(); CadreBE a = file(h, A, 24, 0); accus(h, a, 32, 0, 0); h.setBlock(C, Blocks.CHEST); var k = (ChestBlockEntity) h.getBlockEntity(C); for (int i = 0; i < 27; i++) k.setItem(i, new ItemStack(Items.DIRT, 64)); int[] n = {0};
+        var s = h.startSequence().thenIdle(4); for (int i = 0; i < 20; i++) s.thenExecuteAfter(4, () -> { if (mettre(h, en(h, A, 28, 8, 1), pierre(3))) n[0] += 3; });
+        s.thenExecuteAfter(40, () -> { h.assertTrue(sur(h) == n[0] && n[0] >= 36 && n[0] <= 45, "un bloc de tapis tient 14 piles : " + n[0] / 3 + ", dessus " + sur(h)); Voie v = voies(h).get(0); double[] p = v.places(v.heure(h.getLevel().getGameTime())); for (int i = 1; i < p.length; i++) h.assertTrue(p[i - 1] - p[i] > 2.99, "l'un dans l'autre"); k.setItem(0, ItemStack.EMPTY); })
+        .thenExecuteAfter(65, () -> { h.assertTrue(dans(h, C) == 26 * 64 + n[0], "le coffre reprend : " + dans(h, C)); int reste = sur(h); for (int i = 0; i < 6; i++) if (mettre(h, en(h, A, 28, 8, 1 + 8 * i), pierre(3))) reste += 3; n[0] = reste; h.assertTrue(reste > 3, "rien dessus"); a.retirerSeule(a.trouver(tapis(cubion(24, 0, 24), Direction.UP, Direction.SOUTH))); })
+        .thenExecuteAfter(3, () -> { int d = dans(h, C) - 26 * 64; h.assertTrue(voies(h).size() == 2, "coupé en deux : " + voies(h).size()); h.getLevel().destroyBlock(h.absolutePos(A), true); n[0] += 0; h.runAfterDelay(4, () -> { int e = dans(h, C) - 26 * 64 - d; h.assertTrue(terre(h) + e >= n[0] - 6 && terre(h) + e <= n[0] && terre(h) > 0 && voies(h).isEmpty(), "cassé : " + terre(h) + " par terre sur " + n[0]); }); })
+        .thenExecuteAfter(8, h::succeed);
+    }
+    @GameTest(template = "vide", batch = "machines1", timeoutTicks = 300) public static void il_tourne_monte_et_verse(GameTestHelper h) {
+        // vers le sud, puis contre un mur il monte, passe dessus et repart à l'est ; un autre, à côté, s'y verse au milieu
+        BlockPos A = new BlockPos(1, 1, 1), C = A.east(); CadreBE a = poser(h, A); for (int i = 0; i < 3; i++) { Pose c = cubion(24, 0, 8 * i); poser(h, A, c, tapis(c, Direction.UP, Direction.SOUTH)); }
+        Pose pied = cubion(24, 0, 24); poser(h, A, pied); for (int i = 1; i < 4; i++) { Pose c = cubion(24, 8 * i, 24); poser(h, A, c, tapis(c, Direction.NORTH, Direction.UP)); } Pose coin = cubion(24, 24, 24); poser(h, A, tapis(coin, Direction.UP, Direction.EAST)); for (int i = 4; i < 8; i++) { Pose c = cubion(8 * i, 24, 24); poser(h, A, c, tapis(c, Direction.UP, Direction.EAST)); }
+        Pose cote = cubion(48, 24, 16); poser(h, A, cote, tapis(cote, Direction.UP, Direction.SOUTH)); accus(h, a, 32, 0, 0); h.setBlock(C, Blocks.BARREL);
+        h.startSequence().thenExecuteAfter(4, () -> { var v = voies(h).stream().sorted(Comparator.comparing(x -> -x.bandes.size())).toList(); h.assertTrue(v.size() == 2 && v.get(0).bandes.size() == 11 && v.get(1).suite == v.get(0), "voies : " + v.stream().map(x -> x.bandes.size() + (x.suite == null ? "" : ">")).toList()); Voie w = v.get(0); Vec3 q = w.point(0); for (int i = 1; i <= w.longueur; i++) { Vec3 z = w.point(i); h.assertTrue(z.distanceTo(q) < .06, "il saute de " + z.distanceTo(q) + " à " + i); q = z; }
+            h.assertTrue(mettre(h, en(h, A, 28, 8, 1), pierre(9)) && mettre(h, en(h, A, 52, 32, 17), pierre(4)), "refusé"); })
+        .thenExecuteAfter(100, () -> { h.assertTrue(dans(h, C) == 13, "arrivés : " + dans(h, C) + ", restent " + sur(h)); h.succeed(); });
+    }
+    @GameTest(template = "vide", batch = "machines1", timeoutTicks = 300) public static void entonnoir_dessus_entonnoir_dessous(GameTestHelper h) {
+        BlockPos A = new BlockPos(2, 2, 1); CadreBE a = file(h, A, 24, 0); accus(h, a, 32, 0, 0); h.setBlock(A.above(), Blocks.HOPPER); h.setBlock(A.south(), Blocks.HOPPER); ((HopperBlockEntity) h.getBlockEntity(A.above())).setItem(0, pierre(6)); h.setBlock(A.south().below(), Blocks.BARREL);
+        h.startSequence().thenExecuteAfter(170, () -> { h.assertTrue(dans(h, A.south().below()) + dans(h, A.south()) == 6 && dans(h, A.above()) == 0, "au bout : " + dans(h, A.south().below()) + " " + dans(h, A.south()) + ", dessus " + sur(h) + " en haut " + dans(h, A.above())); h.assertTrue(terre(h) == 0, "par terre"); h.succeed(); });
+    }
+    @GameTest(template = "vide", batch = "machines3", timeoutTicks = 400) public static void une_foreuse_un_tapis_un_coffre(GameTestHelper h) {
+        // la petite mine : ce qu'elle casse part sur le tapis du même cubion, jusqu'au coffre
+        BlockPos A = new BlockPos(2, 1, 1), M = A.north(), C = A.south(); h.setBlock(M, Blocks.STONE); h.setBlock(C, Blocks.CHEST); CadreBE a = file(h, A, 24, 0); Pose f = foreuse(cubion(24, 0, 0), Direction.NORTH, "face-foreuse"); poser(h, A, f); accus(h, a, 32, 0, 0); Courant.Noeud[] n = {null};
+        h.startSequence().thenExecuteAfter(6, () -> { h.assertTrue(etat(a) == Foreuse.MINE, "elle ne mine pas : " + etat(a)); n[0] = watts(h, A); h.assertTrue(n[0].circuit.demande == 150 + 24, "watts : " + n[0].circuit.demande); h.assertBlockPresent(Blocks.STONE, M); })
+        .thenExecuteAfter(24, () -> { h.assertBlockPresent(Blocks.AIR, M); h.assertTrue(terre(h) == 0 && sur(h) == 1, "tombé à côté : " + terre(h) + " " + sur(h)); })
+        .thenExecuteAfter(44, () -> { h.assertTrue(dans(h, C) == 1 && etat(a) == Foreuse.VIDE, "au coffre : " + dans(h, C) + " " + etat(a)); h.setBlock(M, Blocks.OBSIDIAN); })
+        .thenExecuteAfter(5, () -> { h.assertTrue(etat(a) == Foreuse.DUR, "l'obsidienne : " + etat(a)); h.setBlock(M, Blocks.CHEST); }).thenExecuteAfter(5, () -> { h.assertTrue(etat(a) == Foreuse.DUR, "un coffre : " + etat(a)); Foreuse.interdites = Set.of(Acces.nom(h.getLevel())); h.setBlock(M, Blocks.STONE); })
+        .thenExecuteAfter(5, () -> { h.assertTrue(etat(a) == Foreuse.INTERDIT, "interdit : " + etat(a)); Foreuse.interdites = Set.of(); Foreuse.regler(a, Foreuse.dans(a).get(0), false); })
+        .thenExecuteAfter(5, () -> { h.assertTrue(etat(a) == Foreuse.ARRET && watts(h, A).circuit.demande == 24, "arrêtée : " + etat(a)); Foreuse.commander(a.relies(Foreuse.dans(a).get(0)), null); Foreuse.commander(a.relies(Foreuse.dans(a).get(0)), null); })
+        .thenExecuteAfter(40, () -> { h.assertBlockPresent(Blocks.AIR, M); h.succeed(); });
+    }
+    @GameTest(template = "vide", batch = "machines1", timeoutTicks = 500) public static void pleine_elle_s_arrete_et_garde_tout(GameTestHelper h) {
+        BlockPos A = new BlockPos(2, 1, 2), M = A.north(); Pose c = cubion(24, 0, 0), f = foreuse(c, Direction.NORTH, "face-foreuse-diamant"); CadreBE a = poser(h, A, c, f); accus(h, a, 32, 0, 0); ItemStack[] g = {null};
+        h.startSequence().thenExecuteAfter(3, () -> { Posee p = Foreuse.dans(a).get(0); p.reglage.put("soute", Ligne.objets(List.of(pierre(64), pierre(64), pierre(64)), h.getLevel().registryAccess())); h.setBlock(M, Blocks.STONE); })
+        .thenExecuteAfter(25, () -> { h.assertBlockPresent(Blocks.AIR, M); h.setBlock(M, Blocks.STONE); })
+        .thenExecuteAfter(45, () -> { h.assertBlockPresent(Blocks.STONE, M); Posee p = Foreuse.dans(a).get(0); h.assertTrue(etat(a) == Foreuse.PLEINE && Foreuse.soute(p).stream().mapToInt(ItemStack::getCount).sum() == 193, "pleine : " + etat(a) + Foreuse.soute(p)); g[0] = a.retirerSeule(p); h.assertTrue(terre(h) == 0, "elle les lâche"); h.assertTrue(a.ajouter(f, Paquet.de(g[0])), "reposée"); h.assertTrue(Foreuse.soute(Foreuse.dans(a).get(0)).stream().mapToInt(ItemStack::getCount).sum() == 193, "perdus en main"); h.setBlock(A.south(), Blocks.BARREL); })
+        .thenExecuteAfter(45, () -> { h.assertTrue(h.getBlockState(M).isAir(), "elle ne repart pas : " + etat(a) + " tonneau " + dans(h, A.south()) + " soute " + Foreuse.soute(Foreuse.dans(a).get(0)) + " courant " + Machines.sous(h.getLevel(), h.absolutePos(A), f) + " " + Foreuse.dans(a).get(0).reglage + " " + watts(h, A).circuit.capacite); h.assertTrue(dans(h, A.south()) == 194, "au tonneau : " + dans(h, A.south())); h.succeed(); });
+    }
+    @GameTest(template = "vide", batch = "machines1") public static void un_cubion_a_six_faces(GameTestHelper h) {
+        BlockPos P = new BlockPos(2, 1, 2); Pose c = cubion(24, 24, 24); CadreBE b = poser(h, P, c); for (Direction d : Direction.values()) h.assertTrue(b.ajouter(Grille.plaque(Catalogue.bion("face_rgb"), c, d, 0)), "face " + d); h.assertFalse(b.libre(Grille.plaque(Catalogue.bion("face_rgb"), c, Direction.UP, 1)), "deux au même côté"); h.assertTrue(b.relies(b.poses().get(0)).size() == 7, "pas reliées");
+        h.assertFalse(b.libre(Grille.plaque(Catalogue.bion("face_rgb"), cubion(24, 20, 24), Direction.UP, 0)), "une face en traverse une autre"); h.succeed();
+    }
+    @GameTest(template = "vide", batch = "machines2", timeoutTicks = 500) public static void deux_cents_tapis_vingt_foreuses(GameTestHelper h) {
+        ServerLevel l = h.getLevel(); BlockPos A = new BlockPos(1, 1, 1), F = new BlockPos(3, 1, 2), M = F.north(), G = new BlockPos(0, 1, 4); List<Vec3> debuts = new ArrayList<>(); h.setBlock(A.south(), Blocks.CHEST); CadreBE a = null;
+        for (int k = 0; k < 25; k++) { a = file(h, A, 8 * (k % 8), 16 * (k / 8)); debuts.add(en(h, A, 8 * (k % 8) + 4, 16 * (k / 8) + 8, 1)); } for (int y = 0; y < 4; y++) accus(h, a, 0, 16 * y + 8, 20); CadreBE f = poser(h, F); for (int i = 0; i < 20; i++) { Pose c = cubion(8 * (i % 8), 8 * (i / 8), 0); poser(h, F, c, foreuse(c, Direction.NORTH, "face-foreuse")); }
+        for (int i = 0; i < 10; i++) accus(h, f, 6 * i, 0, 8 + 0 * i); h.setBlock(F.south(), Blocks.CHEST); h.setBlock(M, Blocks.STONE); long[] t = new long[4]; int[] mis = {0}, casses = {0}, dessus = {0};
+        for (int i = 0; i < 200; i++) { int I = i; h.runAfterDelay(20 + i, () -> { for (Vec3 v : debuts) if (mettre(h, v, pierre(1))) mis[0]++; if (h.getBlockState(M).isAir()) { h.setBlock(M, Blocks.STONE); casses[0]++; } long x = System.nanoTime(); Convoi.tour(l); long y = System.nanoTime(); Foreuse.tour(l); long z = System.nanoTime(); if (I >= 100) { t[0] += y - x; t[1] = Math.max(t[1], y - x); t[2] += z - y; t[3] = Math.max(t[3], z - y); } if (I == 199) dessus[0] = voies(h).stream().mapToInt(v -> v.objets().size()).sum(); if (I % 60 == 0) ((ChestBlockEntity) h.getBlockEntity(A.south())).clearContent(); }); }
+        h.runAfterDelay(225, () -> { int n = dessus[0]; System.out.printf("[nexus] %d tapis, %d objets dessus, %d passés ; 20 foreuses, %d blocs : tapis %.3f ms par tick (pire %.2f), foreuses %.3f (pire %.2f)%n", voies(h).stream().mapToInt(v -> v.bandes.size()).sum(), n, mis[0], casses[0], t[0] / 100e6, t[1] / 1e6, t[2] / 100e6, t[3] / 1e6); h.assertTrue(n > 200 && casses[0] >= 4, "trop peu : " + n + " " + casses[0] + " " + etat(h.getBlockEntity(F))); h.assertTrue((t[0] + t[2]) / 100e6 < 3, "trop lourd"); h.succeed(); });
+    }
+}

@@ -55,7 +55,7 @@ def verrouiller(d):
                     for f in sorted(s.glob("data/**/*")):
                         if f.is_symlink(): stop(f"{i} : lien refusé dans data/")
                         if f.is_file(): r = f.relative_to(s); z = neuf / i / r; z.parent.mkdir(parents=True, exist_ok=True); z.write_bytes(f.read_bytes()); e[str(r)] = sha(f.read_bytes())
-                    ecrire(neuf / i / "univers.json", {k: v[k] for k in ("id", "nom", "licence", "acces", "dimensions", "arrivees") if k in v}); e["univers.json"] = sha((neuf / i / "univers.json").read_bytes())
+                    ecrire(neuf / i / "univers.json", {k: v[k] for k in ("id", "nom", "licence", "acces", "dimensions", "arrivees", "creuser") if k in v}); e["univers.json"] = sha((neuf / i / "univers.json").read_bytes())
                 verrou[i] = {"depot": x["depot"], "commit": c, "licence": v.get("licence", "?"), "fichiers": e}
         ecrire(neuf / "verrou.json", verrou); shutil.rmtree(d / "inclus", ignore_errors=True); neuf.rename(d / "inclus")
     finally: shutil.rmtree(neuf, ignore_errors=True)

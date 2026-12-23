@@ -5,7 +5,7 @@ import net.minecraft.world.phys.*;
 
 /** Les convoyeurs d'une ligne : par où passe un bion d'un poste à l'autre. Le même calcul sur le serveur (la durée) et chez le joueur (le dessin). */
 public final class Tapis {
-    /** Ticks par bloc sur un convoyeur ; quatre fois plus sans lui, porté à bout de bras. */ static final int LENT = 40;
+    /** Ticks par bloc sur un convoyeur ; quatre fois plus sans lui, porté à bout de bras. */ public static final int LENT = 40;
     private final List<AABB> l; private final Map<List<Vec3>, List<Vec3>> chemins = new HashMap<>();
     public Tapis(List<AABB> l) { this.l = l; }
     public boolean vide() { return l.isEmpty(); }

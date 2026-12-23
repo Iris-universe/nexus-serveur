@@ -8,7 +8,7 @@ from pathlib import Path
 if len(sys.argv) != 2: raise SystemExit(__doc__)
 U = Path(sys.argv[1]); F = U / "univers.json"; O = json.loads(F.read_text()); ID = O["id"]; NORD, SUD, OUEST, EST = 8, 12, 16, 20
 def p(id, x, y, z, rot=NORD, r=None, mm=False): return {"id": id if id in MOD else f"{ID}:{id}", "mm" if mm else "c": [x, y, z], "rot": rot, **({"r": r} if r else {})}
-MOD = {"face_batterie", "face_tuyau_a", "face_tuyau_b", "bion_interface", "bion_radio"}
+MOD = {"cubion", "face_batterie", "face_tuyau_a", "face_tuyau_b", "bion_interface", "bion_radio"}
 def bloc(x, y, z, *l): return {"o": [x, y, z], "pieces": list(l)}
 def tuyau(x, y, z): return {"o": [x, y, z], "genre": "tuyau"}
 def cadre(x, y, z): return {"o": [x, y, z], "genre": "anneau"}
@@ -17,6 +17,9 @@ FACE = "{J:26640}"; FACES = [p("face_tuyau_a", 0, 0, 0), p("face_tuyau_b", 0, 0,
 def pont(n):
     """Un tuyau sur deux pieds, long de n blocs."""
     return [tuyau(0, 0, 0), *(tuyau(x, 1, 0) for x in range(n)), tuyau(n - 1, 0, 0)]
+def tapis(x, y, z, cote=4):
+    """Un cubion et le tapis de son dessus. cote : 4 vers le sud, 5 l'ouest, 6 le nord, 7 l'est."""
+    return [p("cubion", x, y, z), p("face-tapis", x, y + 7, z, cote)]
 def machine(x, z, tete):
     """Un châssis de 384 mm garni : plateau, portique, et ce qui travaille dessous. Les pièces montées se placent au mm, sur leurs accroches."""
     a, b = 16 * x, 16 * z; return [p("chassis-384", x, 0, z), p("plateau-256", a + 64, 16, b + 64, mm=True), p("portique-352", a + 16, 336, b + 16, mm=True), p(tete, a + 160, 304, b + 160, mm=True)]
@@ -38,6 +41,8 @@ E = {
   "blocs": pont(5), "roulants": [{"o": [2, 1, 0], "vers": "est", "pieces": FACES}]},
  "coin-energie": {"nom": "Coin énergie", "effet": "Un moteur sur son foyer, un câble, une batterie et sa lampe. Remets du bois ou du charbon.", "mots": "électricité, courant, générateur, batterie, lampe, lumière, câble, charbon",
   "blocs": [bloc(0, 0, 0, p("foyer", 24, 0, 24, r="{J:2560000}"), p("moteur-stirling", 26, 16, 26), p("secteur", 40, 0, 30)), bloc(2, 0, 0, p("secteur", 28, 0, 28), batterie(32, 0, 28), p("lampe", 33, 4, 28))], "cables": [[0, 2, 1, 0]]},
+ "petite-mine": {"nom": "Petite mine", "effet": "Mets sa foreuse contre la roche, un coffre au bout du tapis : ce qu'elle casse s'y range.", "mots": "miner, foreuse, tapis roulant, automatique, pierre, minerai, coffre, usine",
+  "blocs": [bloc(0, 0, 0, *(q for i in range(8) for q in tapis(24, 0, 8 * i)), p("face-foreuse", 24, 0, 0), batterie(32, 0, 0), batterie(32, 0, 4))]},
 }
 D = U / "ensembles"; D.mkdir(exist_ok=True)
 for i, (k, e) in enumerate(E.items()): (D / f"{k}.json").write_text(json.dumps({"rang": i + 1, **e}, ensure_ascii=False, separators=(",", ":")).replace('{"o":', '\n {"o":').replace('],"roulants"', '],\n "roulants"') + "\n")

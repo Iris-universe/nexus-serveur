@@ -88,7 +88,7 @@ public final class Foreuse {
         if (s.isAir() || s.getBlock() instanceof LiquidBlock) return VIDE; if (interdites.contains(Acces.nom(l)) || Envoi.protege(l, c, main(l)) || Deplacement.verrou(l, c) || l.isOutsideBuildHeight(c) || !l.getWorldBorder().isWithinBounds(c)) return INTERDIT;
         if (s.getDestroySpeed(l, c) < 0 || s.hasBlockEntity() || s.getBlock() instanceof CadreBlock || s.getBlock() instanceof TuyauBlock || s.requiresCorrectToolForDrops() && !new ItemStack(f.outil).isCorrectToolForDrops(s)) return DUR; return 0;
     }
-    private static void montrer(CadreBE b, Posee p, int e) { if (p.reglage.getInt("fore") == e && p.reglage.contains("fore")) return; p.reglage.putInt("fore", e); b.rafraichir(); }
+    private static void montrer(CadreBE b, Posee p, int e) { if (p.reglage.getInt("fore") == e && p.reglage.contains("fore")) return; p.reglage.putInt("fore", e); if (e == MINE) p.reglage.putBoolean("bouge", true); else p.reglage.remove("bouge"); b.rafraichir(); }
 
     // --- ce qui tombe ------------------------------------------------------------------------------------------------------------------------------
     static List<ItemStack> soute(Posee p) { return p.reglage.contains("soute") ? new ArrayList<>(Ligne.objets(p.reglage.getList("soute", Tag.TAG_COMPOUND), Univers.serveur().registryAccess())) : new ArrayList<>(); }

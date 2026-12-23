@@ -1,0 +1,28 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "item": "nexus:nema17"
+  },
+  {
+   "item": "nexus:galet"
+  },
+  {
+   "item": "nexus:galet"
+  },
+  {
+   "item": "nexus:coque"
+  },
+  {
+   "item": "minecraft:leather"
+  }
+ ],
+ "result": {
+  "id": "nexus:piece",
+  "count": 4,
+  "components": {
+   "nexus:piece": "essai:face-tapis"
+  }
+ }
+}

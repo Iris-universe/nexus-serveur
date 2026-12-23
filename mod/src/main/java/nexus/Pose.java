@@ -70,11 +70,13 @@ static final StreamCodec<ByteBuf, Pose> C = StreamCodec.of((b, p) -> { ByteBufCo
     }
     /** Les deux prennent la même place (être rangé dans une cage ne compte pas). */
     public boolean gene(Pose o) {
-        if (!exacte && !o.exacte) return croise(o) && !contient(o) && !o.contient(this);
+        if (!exacte && !o.exacte) return croise(o) && !contient(o) && !o.contient(this) && !(arete(o) && o.arete(this));
         if (cage || o.cage) return cage && o.cage && au(o) ;
         // des pièces montées s'emboîtent (dents, biseaux) : elles se gênent si le milieu de l'une est dans l'autre
         return au(o) || o.au(this);
     }
+    /** Deux faces d'un même cubion se partagent leur arête : on peut garnir ses six côtés. Vrai si celle-ci est au bord de l'autre, de son côté à elle. */
+    private boolean arete(Pose o) { if (bion() == null || o.bion() == null || !bion().plaque() || !o.bion().plaque()) return false; Direction d = dir(); Direction.Axis a = d.getAxis(); return a != o.dir().getAxis() && (d.getAxisDirection() == Direction.AxisDirection.POSITIVE ? max(a) == o.max(a) : min(a) == o.min(a)); }
     private boolean au(Pose o) { for (Direction.Axis a : AXES) { int c = o.mm(a) + o.mmMax(a); if (c <= 2 * mm(a) || c >= 2 * mmMax(a)) return false; } return true; }
     /** Contact : l'un dans l'autre, ou face contre face. */
     public boolean colle(Pose o) {

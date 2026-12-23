@@ -155,7 +155,7 @@ public final class Convoi extends SavedData {
     @Override public CompoundTag save(CompoundTag t, HolderLookup.Provider r) {
         ListTag l = new ListTag(), p = new ListTag(); for (Voie v : voies.values()) l.add(v.ecrire(r, false)); perdus.forEach((k, s) -> { CompoundTag x = new CompoundTag(); x.putLong("p", k.asLong()); x.put("s", Ligne.objets(s, r)); p.add(x); }); t.put("voies", l); t.put("perdus", p); return t;
     }
-    private static Convoi lire(CompoundTag t, HolderLookup.Provider r) {
+    static Convoi lire(CompoundTag t, HolderLookup.Provider r) {
         Convoi c = new Convoi(); for (Tag g : t.getList("perdus", Tag.TAG_COMPOUND)) { CompoundTag x = (CompoundTag) g; c.perdus.put(BlockPos.of(x.getLong("p")), new ArrayList<>(Ligne.objets(x.getList("s", Tag.TAG_COMPOUND), r))); }
         for (Tag g : t.getList("voies", Tag.TAG_COMPOUND)) { Voie v = Voie.lire((CompoundTag) g, r, c.perdus); if (v == null) continue; for (Voie.Bande b : v.bandes) c.ici.computeIfAbsent(b.pos(), k -> new ArrayList<>()).add(b); c.mettre(v); } for (Voie v : c.voies.values()) c.verser(v); return c;
     }

@@ -65,8 +65,7 @@ public final class Lignes {
         if (un) buf.endBatch(RenderType.cutout());
     }
     private static void ligne(Minecraft mc, Vue w, double T, PoseStack ps, MultiBufferSource buf, boolean pres) {
-        VertexConsumer v = buf.getBuffer(RenderType.cutout()); boolean vif = w.etat == 1;
-        for (AABB b : w.convoyeurs) if (pres) { int l = LevelRenderer.getLightColor(mc.level, BlockPos.containing(b.getCenter()).above(0)); boolean x = b.getXsize() >= b.getZsize(); double n = x ? b.getXsize() : b.getZsize(), d = vif ? T / 40 % .064 : 0; for (double k = d; k < n - .01; k += .064) { double a = (x ? b.minX : b.minZ) + k, c = java.lang.Math.min(a + .012, x ? b.maxX : b.maxZ); ps.pushPose(); if (x) Impression.boite(v, move(ps, a, b.maxY, b.minZ + .016), 0, 0, 0, (float) (c - a), .0012f, (float) (b.getZsize() - .032), 0x4A5470, l); else Impression.boite(v, move(ps, b.minX + .016, b.maxY, a), 0, 0, 0, (float) (b.getXsize() - .032), .0012f, (float) (c - a), 0x4A5470, l); ps.popPose(); } }
+        VertexConsumer v = buf.getBuffer(RenderType.cutout());
         AABB r = w.pose.boite().move(w.pos); double pulse = w.etat == 1 ? 1 : .55 + .45 * java.lang.Math.sin(mc.level.getGameTime() / 6.0); int ec = ETATS[w.etat]; if (w.etat > 1) ec = CadreModele.melange(0xFFFFFF, sombre(ec, (float) pulse)); ps.pushPose(); Impression.boite(v, move(ps, r.minX + .006, r.maxY, r.minZ + .006), 0, 0, 0, (float) r.getXsize() - .012f, .003f, (float) r.getZsize() - .012f, ec, LightTexture.FULL_BRIGHT); ps.popPose();
         for (Poste p : w.postes) {
             int l = LevelRenderer.getLightColor(mc.level, BlockPos.containing(p.p.add(0, .05, 0))); float k = p.en == null ? 0 : (float) Mth.clamp((T - p.debut) / java.lang.Math.max(1, p.fin - p.debut), 0, 1); boolean fait = p.en != null && k < 1 && w.marche; Vec3 cible;

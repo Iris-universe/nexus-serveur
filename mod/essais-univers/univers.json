@@ -15,7 +15,10 @@
   "chaine@1",
   "connecteur@1",
   "courant@1",
-  "ensemble@1"
+  "ensemble@1",
+  "face@1",
+  "tapis@1",
+  "foreuse@1"
  ],
  "arrivees": {
   "minecraft:stick": {
