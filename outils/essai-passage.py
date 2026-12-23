@@ -30,7 +30,11 @@ def mods(complet): # les deux côtés doivent avoir les mêmes mods
 def relancer(complet=False): # un mod recompilé, les mêmes mondes : bien plus court que preparer
     try: rcon("a", "stop"); attendre(lambda: subprocess.run(["pgrep", "-f", v.ESSAI[1:]], capture_output=True).stdout == b"", 20)
     except OSError: pass
-    [f.unlink() for f in (v.D / "a/mods").glob("nexus-*.jar")]; shutil.copy(max((R.parent / "mod/build/libs").glob("nexus-*.jar"), key=os.path.getmtime), v.D / "a/mods"); m.SALON = lire(SALON); mods(complet); m.lancer("a"); v.pret("a")
+    [f.unlink() for f in (v.D / "a/mods").glob("nexus-*.jar")]; shutil.copy(max((R.parent / "mod/build/libs").glob("nexus-*.jar"), key=os.path.getmtime), v.D / "a/mods"); m.SALON = lire(SALON); mods(complet)
+    if os.environ.get("RENDU"): # Alice prend le ciel, le brouillard, la lumière et le shader du Néant
+        import json; n = R.parent.parent / "univers-neant"; u = json.loads((n / "univers.json").read_text()); w = v.D / "a/univers"; shutil.rmtree(w, ignore_errors=True); (w / "shaders").mkdir(parents=True); r = u["rendus"]["neant:neant"]; shutil.copy(n / f"shaders/{r['shader']}.glsl", w / "shaders")
+        (w / "univers.json").write_text(json.dumps({"id": lire(V / "ia").strip(), "nom": "Chez Alice", "contrat": 1, "rendus": {"minecraft:overworld": r}}))
+    m.lancer("a"); v.pret("a")
 def jeu(complet=False):
     J.unlink(missing_ok=True); e = {**os.environ, "JEU": str(BOB), "JOURNAL": "bob", "NOM": "Bob", "MONDE": "bob", "FPS": "60", "RES": os.environ.get("RES", "640x360"), "MEMOIRE": f"-Dnexus.essai.voyage=1,-Dnexus.salon={lire(SALON)},-Dnexus.lien.sanslocal=true,-Xlog:gc:file=/tmp/nexus-vue/gc.log,-Xlog:safepoint:file=/tmp/nexus-vue/arrets.log,-XX:+UnlockDiagnosticVMOptions,-XX:+SafepointTimeout,-XX:SafepointTimeoutDelay=100,{os.environ.get("PLUS", "-Dnexus.rien=1")},-Xmx3G"}; e.pop("SEUL", None); complet or e.update(SEUL="1")
     subprocess.Popen([R / "vrai-client.sh"], env=e, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -78,7 +82,7 @@ def tuer(complet=False): # le jeu tué net pendant le départ ; relancé, le sac
     time.sleep(5); touche("keydown", "w"); attendre(lambda: "Départ de Bob" in lire(J)[d:], 20); subprocess.run(["pkill", "-KILL", "-f", f"gameDir {BOB}"]); touche("keyup", "w"); print(journal(d)); time.sleep(2); jeu(complet); time.sleep(8); d = len(lire(J)); solo("say debut")
     ok("relancé, il a son sac ici", attendre(lambda: (solo("execute if entity @a[name=Bob,nbt={Inventory:[{id:\"minecraft:diamond\",count:7}]}] run say SAC BON"), time.sleep(1), "SAC BON" in lire(J)[d:])[-1], 40), lire(J)[-1500:])
 def quitter(): # depuis l'autre serveur, vers le menu : son monde se sauve et se ferme
-    aller(); d = len(lire(J)); touche("key", "Escape"); time.sleep(1.5); subprocess.run([R / "vue.sh", "photo", "pause"]); touche("mousemove", *os.environ.get("QUITTER", "640 460").split(), "click", "1"); ok("son monde se ferme", attendre(lambda: "resté derrière se ferme" in lire(J)[d:] and "All dimensions are saved" in lire(J)[d:], 30), lire(J)[d:][-1500:]); ok("Alice ne l'a plus", attendre(lambda: not chez("a"), 10)); time.sleep(2); subprocess.run([R / "vue.sh", "photo", "quitte"])
+    aller(); d = len(lire(J)); touche("key", "Escape"); time.sleep(1.5); subprocess.run([R / "vue.sh", "photo", "pause"]); touche("mousemove", *os.environ.get("QUITTER", "640 401").split(), "click", "1"); ok("son monde se ferme", attendre(lambda: "resté derrière se ferme" in lire(J)[d:] and "All dimensions are saved" in lire(J)[d:], 30), lire(J)[d:][-1500:]); ok("Alice ne l'a plus", attendre(lambda: not chez("a"), 10)); time.sleep(2); subprocess.run([R / "vue.sh", "photo", "quitte"])
 def mesurer(n=3): # n allers-retours de suite : où passe le temps des images longues ; FILM=1 garde des images du passage dans /tmp/nexus-vue/film
     solo("time set midnight", "gamerule doDaylightCycle false", "gamerule doWeatherCycle false"); rcon("a", "time set noon", "gamerule doDaylightCycle false", "gamerule doWeatherCycle false"); L = []
     for k in range(int(os.environ.get("TOURS", n))):
@@ -93,7 +97,7 @@ def mesurer(n=3): # n allers-retours de suite : où passe le temps des images lo
             touche("keydown", "w"); r = attendre(lambda: "Échangé avec" in lire(J)[d:], 40); time.sleep(.4); touche("keyup", "w"); attendre(lambda: "images du passage" in lire(J)[d:], 12); film and film.wait(); t = lire(J)[d:]; L.append((k, sens, t))
             ok(f"{sens} {k + 1}", r and (chez("a") and sac() if sens == "aller" else not chez("a")), journal(d))
     for k, sens, t in L:
-        g = lambda e: (re.findall(e, t) or ["?"])[-1]; print(f"{sens} {k + 1} : {g(r'images du passage : (.*?) [|]')} | normal {g(r'juste avant : (.*?) [|]')} | {g(r'(construit à côté en [0-9]+ ms)')}, {g(r'plus long morceau .*?[)]')}, {g(r'au plus [0-9]+ ms de travail')} | {g(r'(aucun arrêt.*|arrêts : .*)')[:900]}\n    {g(r'(En main : .*)')}")
+        g = lambda e: (re.findall(e, t) or ["?"])[-1]; print(f"{sens} {k + 1} : {g(r'images du passage : (.*?) [|]')} | normal {g(r'juste avant : (.*?) [|]')} | {g(r'(construit à côté en [0-9]+ ms)')}, {g(r'plus long morceau .*?[)]')}, {g(r'au plus [0-9]+ ms de travail')} | {g(r'(processeur : pire image.*?) [|]')} | {g(r'(aucun arrêt.*|arrêts : .*)')[:900]}\n    {g(r'(En main : .*)')}")
         for x in re.findall(r"(Image arrêtée [0-9]+ ms\. Où :(?:\n .*)+)", t): print("   ", x[:900])
     b = lire(V / "bob.log"); print("fils que Java attendait :", re.findall(r"SafepointSynchronize.*|Threads which did not reach.*\n.*\n?.*", b)[:8])
 def bilan(): print(journal())
