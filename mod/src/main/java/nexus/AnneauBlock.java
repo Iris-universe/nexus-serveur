@@ -31,7 +31,7 @@ public class AnneauBlock extends CadreBlock {
     @Override protected void neighborChanged(BlockState s, Level l, BlockPos p, Block de, BlockPos ou, boolean m) { if (l instanceof ServerLevel w && !(de instanceof CadreBlock)) Portail.redstone(w, p); }
     @Override protected ItemInteractionResult useItemOn(ItemStack m, BlockState s, Level l, BlockPos p, Player j, InteractionHand h, BlockHitResult r) {
         if (m.getItem() instanceof CableItem) { if (l instanceof ServerLevel w && l.getBlockEntity(p) instanceof CadreBE b) CableItem.tirer(w, (ServerPlayer) j, m, new Borne(p.immutable(), b.borneVers(Vec3.ZERO))); return ItemInteractionResult.sidedSuccess(l.isClientSide); }
-        return m.getItem() instanceof BionItem || m.is(asItem()) ? ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION : ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        return m.getItem() instanceof BionItem || m.getItem() instanceof EnsembleItem || m.getItem() instanceof CleItem || m.is(asItem()) ? ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION : ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
     }
     @Override protected InteractionResult useWithoutItem(BlockState s, Level l, BlockPos p, Player j, BlockHitResult h) { if (j instanceof ServerPlayer sj) Portail.montrer(sj, p, ""); return InteractionResult.sidedSuccess(l.isClientSide); }
     @Override protected void onPlace(BlockState s, Level l, BlockPos p, BlockState a, boolean m) { super.onPlace(s, l, p, a, m); if (!s.is(a.getBlock()) && l instanceof ServerLevel w) Portail.change(w, p); }

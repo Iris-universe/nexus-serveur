@@ -1,0 +1,2 @@
+{"rang":1,"nom":"Poste à souder","effet":"Un fer, son tapis, de l'étain et du courant : pose tes composants et soude.","mots":"souder, soudure, braser, fer à souder, étain, électronique","blocs":[
+ {"o":[0,0,0],"pieces":[{"id":"essai:tapis","c":[24,0,23],"rot":8},{"id":"essai:fer","c":[24,0,35],"rot":8},{"id":"essai:etain","c":[30,0,35],"rot":8},{"id":"essai:batterie","c":[32,0,35],"rot":8,"r":"{J:408000}"}]}]}

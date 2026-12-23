@@ -57,7 +57,7 @@ public class CadreBlock extends BaseEntityBlock {
             if (l.isClientSide) return ItemInteractionResult.SUCCESS; int k = !j.mayBuild() ? 0 : Machines.nourrir(b, v, f, j.isShiftKeyDown() ? m.getCount() : 1); if (k < 1) return ItemInteractionResult.CONSUME;
             ItemStack reste = m.getCraftingRemainingItem(); if (!j.hasInfiniteMaterials()) { m.shrink(k); if (!reste.isEmpty()) Registre.donner(j, reste.copyWithCount(k)); } l.playSound(null, p, SoundEvents.FIRECHARGE_USE, SoundSource.BLOCKS, .35f, 1.4f); return ItemInteractionResult.CONSUME;
         }
-        return m.getItem() instanceof BionItem ? ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION : super.useItemOn(m, s, l, p, j, h, r);
+        return m.getItem() instanceof BionItem || m.getItem() instanceof EnsembleItem || m.getItem() instanceof CleItem ? ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION : super.useItemOn(m, s, l, p, j, h, r);
     }
     /** Main vide : un bouton s'actionne, le reste se prend dans les mains. Accroupi : tout se prend. */
     @Override protected InteractionResult useWithoutItem(BlockState s, Level l, BlockPos p, Player j, BlockHitResult h) {

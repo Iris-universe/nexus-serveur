@@ -1,0 +1,10 @@
+{"rang":7,"nom":"Cubion sur tuyau","effet":"Il roule sur son tuyau et tourne autour. Clique dessus pour la télécommande.","mots":"rouler, train, robot, rail, télécommande, véhicule","blocs":[
+ {"o":[0,0,0],"genre":"tuyau"},
+ {"o":[0,1,0],"genre":"tuyau"},
+ {"o":[1,1,0],"genre":"tuyau"},
+ {"o":[2,1,0],"genre":"tuyau"},
+ {"o":[3,1,0],"genre":"tuyau"},
+ {"o":[4,1,0],"genre":"tuyau"},
+ {"o":[4,0,0],"genre":"tuyau"}],
+ "roulants":[
+ {"o":[2,1,0],"vers":"est","pieces":[{"id":"face_tuyau_a","c":[0,0,0],"rot":8},{"id":"face_tuyau_b","c":[0,0,7],"rot":12}]}]}

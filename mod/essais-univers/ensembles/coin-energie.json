@@ -1,0 +1,3 @@
+{"rang":8,"nom":"Coin énergie","effet":"Un moteur sur son foyer, un câble, une batterie et sa lampe. Remets du bois ou du charbon.","mots":"électricité, courant, générateur, batterie, lampe, lumière, câble, charbon","blocs":[
+ {"o":[0,0,0],"pieces":[{"id":"essai:foyer","c":[24,0,24],"rot":8,"r":"{J:2560000}"},{"id":"essai:moteur-stirling","c":[26,16,26],"rot":8},{"id":"essai:secteur","c":[40,0,30],"rot":8}]},
+ {"o":[2,0,0],"pieces":[{"id":"essai:secteur","c":[28,0,28],"rot":8},{"id":"essai:batterie","c":[32,0,28],"rot":8,"r":"{J:408000}"},{"id":"essai:lampe","c":[33,4,28],"rot":8}]}],"cables":[[0,2,1,0]]}

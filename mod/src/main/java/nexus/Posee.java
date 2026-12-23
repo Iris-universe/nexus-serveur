@@ -23,7 +23,7 @@ public final class Posee {
 
     Posee(Pose p) { pose = p; }
     Posee(Pose p, CompoundTag r) { pose = p; reglage = r.copy(); }
-    CompoundTag ecrire() {
+    public CompoundTag ecrire() {
         CompoundTag t = new CompoundTag();
         t.putString("id", pose.id()); if (pose.montee()) t.putIntArray("mm", new int[]{pose.mm(Direction.Axis.X), pose.mm(Direction.Axis.Y), pose.mm(Direction.Axis.Z), pose.rot()}); else t.putByteArray("c", new byte[]{(byte) pose.x(), (byte) pose.y(), (byte) pose.z(), (byte) pose.rot()});
         if (vue == 0 && Programme.de(pose.id()) != null) vue = 1; if (vue != 0) t.putByte("v", vue);

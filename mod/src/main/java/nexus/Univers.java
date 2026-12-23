@@ -25,7 +25,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 public final class Univers {
     /** Les mécaniques que ce mod sait faire. Une qui change en cassant prend le numéro suivant. */
-    public static final Set<String> CAPACITES = Set.of("piece@1", "effets@1", "signal@1", "tuyau@1", "magasin@1", "corps@1", "porte@1", "acces@1", "voyageur@1", "passager@1", "montage@1", "multivers@1", "envoi@1", "remise@1", "machine@1", "reseau@1", "internet@1", "nid@1", "plan@1", "imprimer@1", "braser@1", "pcb@1", "chaine@1", "connecteur@1", "courant@1");
+    public static final Set<String> CAPACITES = Set.of("piece@1", "effets@1", "signal@1", "tuyau@1", "magasin@1", "corps@1", "porte@1", "acces@1", "voyageur@1", "passager@1", "montage@1", "multivers@1", "envoi@1", "remise@1", "machine@1", "reseau@1", "internet@1", "nid@1", "plan@1", "imprimer@1", "braser@1", "pcb@1", "chaine@1", "connecteur@1", "courant@1", "ensemble@1");
     static final Pattern NOM = Pattern.compile("[a-z0-9][a-z0-9_-]{0,31}"), COMPLET = Pattern.compile("[a-z0-9][a-z0-9_-]{0,31}:[a-z0-9][a-z0-9_-]{0,63}");
     static final int BOITES_MAX = 256, APPARENCE_MAX = 24576, PIECES_MAX = 1000;
 
@@ -80,23 +80,23 @@ public final class Univers {
         serveur = s;
         CONNUES.clear(); registre = s.getWorldPath(LevelResource.ROOT).resolve("data/nexus_connues.json");
         if (Files.exists(registre)) for (var e : lire(registre).entrySet()) { Def d = def(e.getKey(), e.getValue().getAsJsonObject()); CONNUES.put(e.getKey(), d); }
-        Plans.demarrer(s, CONNUES); charger();
+        Ensembles.demarrer(s); Plans.demarrer(s, CONNUES); charger();
     }
     /** Relit le dossier. Tout est vérifié avant de remplacer quoi que ce soit. */
     static int charger() {
-        Path d = dossier(); Map<String, Def> l = new LinkedHashMap<>(); Map<String, Map<String, JsonObject>> regles = new HashMap<>(); Map<String, Acces.Regle> acces = new HashMap<>(); Map<String, String> dims = new HashMap<>(); List<Envoi.Garde> gardes = List.of(); String i = "", n = ""; Portail.Regle prix = Portail.Regle.BASE; Internet.Regle net = Internet.Regle.BASE; Plans.Regle plans = Plans.Regle.BASE;
+        Path d = dossier(); Map<String, JsonObject> ens = new LinkedHashMap<>(); Map<String, Def> l = new LinkedHashMap<>(); Map<String, Map<String, JsonObject>> regles = new HashMap<>(); Map<String, Acces.Regle> acces = new HashMap<>(); Map<String, String> dims = new HashMap<>(); List<Envoi.Garde> gardes = List.of(); String i = "", n = ""; Portail.Regle prix = Portail.Regle.BASE; Internet.Regle net = Internet.Regle.BASE; Plans.Regle plans = Plans.Regle.BASE;
         String[] soi = Multivers.identite(serveur); if (soi != null) { i = soi[0]; n = soi[1]; }
         if (Files.exists(d.resolve("univers.json"))) {
             JsonObject u = lire(d.resolve("univers.json")); i = texte(u, "id", ""); n = texte(u, "nom", i); prix = Portail.Regle.lire(u); gardes = Envoi.lireGardes(u); net = Internet.lire(u); plans = Plans.Regle.lire(u);
             exiger(NOM.matcher(i).matches() && !i.equals("nexus") && !i.equals("minecraft"), "univers.json : id refusé « " + i + " »");
             exiger(u.has("contrat") && u.get("contrat").getAsInt() == 1, "univers.json : ce mod parle le contrat 1");
             for (JsonElement c : liste(u, "requis")) exiger(CAPACITES.contains(c.getAsString()), "l'univers « " + i + " » a besoin de « " + c.getAsString() + " », que ce mod (" + Nexus.version() + ") n'a pas : mets-le à jour");
-            pieces(d.resolve("pieces"), i, l); pieces(d.resolve("mobs"), i, l); monde(u, i, regles, acces, dims);
+            pieces(d.resolve("pieces"), i, l); pieces(d.resolve("mobs"), i, l); Ensembles.lire(d.resolve("ensembles"), i, ens); monde(u, i, regles, acces, dims);
             // inclus/ID_UNIVERS/pieces : copiés par outils/univers.py, au commit noté dans inclus/verrou.json
-            if (Files.isDirectory(d.resolve("inclus"))) try (var s = Files.list(d.resolve("inclus"))) { for (Path p : s.filter(Files::isDirectory).sorted().toList()) { pieces(p.resolve("pieces"), p.getFileName().toString(), l); pieces(p.resolve("mobs"), p.getFileName().toString(), l); if (Files.exists(p.resolve("univers.json"))) monde(lire(p.resolve("univers.json")), p.getFileName().toString(), regles, acces, dims); } } catch (IOException e) { throw new UncheckedIOException(e); }
+            if (Files.isDirectory(d.resolve("inclus"))) try (var s = Files.list(d.resolve("inclus"))) { for (Path p : s.filter(Files::isDirectory).sorted().toList()) { pieces(p.resolve("pieces"), p.getFileName().toString(), l); pieces(p.resolve("mobs"), p.getFileName().toString(), l); Ensembles.lire(p.resolve("ensembles"), p.getFileName().toString(), ens); if (Files.exists(p.resolve("univers.json"))) monde(lire(p.resolve("univers.json")), p.getFileName().toString(), regles, acces, dims); } } catch (IOException e) { throw new UncheckedIOException(e); }
         }
         exiger(l.size() <= PIECES_MAX, "trop de pièces : " + l.size());
-        Portail.regle = prix; Plans.regle = plans; Envoi.gardes = gardes; Acces.poser(acces); dimensions = Map.copyOf(dims); id = i; nom = n; Nid.annoter(serveur, l); CONNUES.putAll(l); ICI.clear(); ICI.addAll(l.keySet()); Programme.oublier(); CONNUES.forEach((k, x) -> { if (Plans.est(x) || Trace.est(x)) activer(k, x); }); preparer(); Nid.oublierPuces(); ARRIVEES.clear(); ARRIVEES.putAll(regles); Internet.poser(net); publier(); retenir(); Machines.toutRevoir(serveur); Toile.changer();
+        Portail.regle = prix; Plans.regle = plans; Envoi.gardes = gardes; Acces.poser(acces); dimensions = Map.copyOf(dims); id = i; nom = n; Nid.annoter(serveur, l); CONNUES.putAll(l); ICI.clear(); ICI.addAll(l.keySet()); Programme.oublier(); CONNUES.forEach((k, x) -> { if (Plans.est(x) || Trace.est(x)) activer(k, x); }); preparer(); Nid.oublierPuces(); ARRIVEES.clear(); ARRIVEES.putAll(regles); Internet.poser(net); publier(); retenir(); Ensembles.poser(ens); Machines.toutRevoir(serveur); Toile.changer();
         return l.size();
     }
     /** Ce qu'un univers dit de ses dimensions : qui passe, leur nom, et ce que deviennent les voyageurs. */
@@ -214,7 +214,7 @@ public final class Univers {
     /** Ce que ce monde sait dessiner lui-même. */
     static Map<String, byte[]> apparences() { Map<String, byte[]> m = new LinkedHashMap<>(); for (Def d : CONNUES.values()) if (d.boites.length > 0) m.put(d.empreinte, d.boites); return m; }
     static byte[] apparence(String e) { for (Def d : CONNUES.values()) if (d.empreinte.equals(e)) return d.boites; return null; }
-    static void envoyer() { PacketDistributor.sendToAllPlayers(pourLeJeu()); }
+    static void envoyer() { PacketDistributor.sendToAllPlayers(pourLeJeu()); PacketDistributor.sendToAllPlayers(Ensembles.pourLeJeu()); }
 
     // --- les voyageurs --------------------------------------------------------------------------------------------------
     static Set<String> mobs() { Set<String> s = new TreeSet<>(); for (String k : ICI) if (CONNUES.get(k).brut.has("mob")) s.add(k); return s; }

@@ -17,6 +17,7 @@ final class Fabrication {
     /** La forme imprimée qui sert de coque à un bion du mod, et combien (réglage de la régie). */
     record Coque(String piece, int n) {}
 
+    /** Un ensemble : rien ne s'y fabrique, la ligne l'assemble. */ private Ensemble ensemble;
     final CompoundTag modele; final String nom, vu; /** Le bion inventé, sans circuit ni teinte choisie. */ private Plan plan; private String bion; private Coque moule;
     /** Un cubion : sa cage et ce qu'elle contient. */ private String cage; private final List<Posee> dedans = new ArrayList<>(); private int moities = 1;
     /** Ce qui sort de l'imprimante, par id, pour un cubion. */ private final Map<String, Integer> moules = new LinkedHashMap<>();
@@ -27,6 +28,7 @@ final class Fabrication {
     /** Lève une phrase si ça ne se fait pas à la chaîne. */
     Fabrication(CompoundTag m, Map<String, Coque> coques) {
         modele = m; Brasage.Fer fer = Univers.fer();
+        if (m.contains("ensemble")) { ensemble = Ensemble.lire(m.getCompound("ensemble")); nom = ensemble.nom(); vu = ""; reste.putAll(ensemble.materiaux()); return; }
         if (m.contains("plan")) {
             plan = Plan.deballer(m.getByteArray("plan")); if (plan == null) throw new IllegalStateException("Plan illisible"); String non = Plan.refus(plan); if (non != null) throw new IllegalStateException(non);
             nom = plan.nom; vu = Univers.connue(Plans.nom(plan)) != null ? Plans.nom(plan) : ""; grammes = (int) Math.ceil(plan.plastique()); this.coques = plan.coques(); Map<String, Integer> b = plan.besoin(); b.remove("coque"); reste.putAll(b);
@@ -79,9 +81,11 @@ final class Fabrication {
     /** Le filament à prendre : la couleur du bion s'il n'en a qu'une et qu'elle est là, sinon la bobine la plus pleine. -1 : pas assez. */
     int teinte(Map<Integer, Integer> f) { if (plan != null && plan.couleurs.length == 1 && f.getOrDefault(plan.couleurs[0], 0) >= grammes) return plan.couleurs[0]; int t = -1, g = grammes - 1; for (var e : f.entrySet()) if (e.getValue() > g) { g = e.getValue(); t = e.getKey(); } return t; }
     boolean cubion() { return cage != null; }
+    /** Il sort garni : l'objet entier est envoyé pour le dessin. */ boolean garni() { return cage != null || ensemble != null; }
     String idCoque(int teinte) { return plan != null ? Plans.inscrire(plan.coque(teinte), false) : moule != null ? moule.piece : moules.keySet().iterator().next(); }
     /** Le bion fini. teinte : celle de la coque imprimée, -1 sans ; pris : ce que l'assemblage a consommé. */
     ItemStack finir(int teinte, Map<String, List<ItemStack>> pris) {
+        if (ensemble != null) return ensemble.assembler(pris.values().stream().flatMap(List::stream).toList());
         if (bion != null) { ItemStack s = CadreBE.objet(bion); if (!circuit.isEmpty()) CarteRecette.noter(s, Circuit.finie(circuit)); return s; }
         if (plan != null) {
             Plan p = plan; if (teinte >= 0) p = plan.dans(plan.coque(teinte)); else for (ItemStack s : pris.getOrDefault(forme(), List.of())) if (Univers.connue(s.getOrDefault(Registre.ID_PIECE.get(), "")) instanceof Univers.Def d && Plans.est(d) && plan.dans(Plan.lire(d.brut().getAsJsonObject("plan"))) instanceof Plan q) p = q;
@@ -95,12 +99,12 @@ final class Fabrication {
         for (Posee p : dedans) { CompoundTag q = un.apply(p.pose.id()).copy(); if (p.reglage.contains("dessin")) q.put("dessin", p.reglage.get("dessin").copy()); l.add(new Posee(p.pose, q).ecrire()); } t.put("dedans", l); ItemStack s = CadreBE.objet(cage); s.set(Registre.DONNEES.get(), CustomData.of(t)); return s;
     }
     /** Pour l'écran et le dessin : ce qui sortira. */
-    ItemStack apercu() { if (bion != null) return CadreBE.objet(bion); if (plan != null) return Etabli.PlanItem.de(plan, modele.getByteArray("plan")); ItemStack s = CadreBE.objet(cage); CompoundTag t = new CompoundTag(); t.put("dedans", modele.getList("dedans", Tag.TAG_COMPOUND)); s.set(Registre.DONNEES.get(), CustomData.of(t)); return s; }
+    ItemStack apercu() { if (ensemble != null) return ensemble.objet(); if (bion != null) return CadreBE.objet(bion); if (plan != null) return Etabli.PlanItem.de(plan, modele.getByteArray("plan")); ItemStack s = CadreBE.objet(cage); CompoundTag t = new CompoundTag(); t.put("dedans", modele.getList("dedans", Tag.TAG_COMPOUND)); s.set(Registre.DONNEES.get(), CustomData.of(t)); return s; }
 
     // --- lire un objet ------------------------------------------------------------------------------------------------------------------------
     /** Le modèle que cet objet montre ; un texte : pourquoi non ; null : rien à voir. */
     static Object modele(ItemStack s) {
-        CompoundTag m = new CompoundTag(); byte[] z = Etabli.PlanItem.octets(s); if (z.length > 0) { if (!Chaine.connu(Plan.deballer(z))) return "Fabrique-le ou essaie-le d'abord une fois à l'établi"; m.putByteArray("plan", z); return m; }
+        CompoundTag m = new CompoundTag(); if (Ensemble.de(s) instanceof Ensemble e) { m.put("ensemble", e.nu().ecrire()); return m; } byte[] z = Etabli.PlanItem.octets(s); if (z.length > 0) { if (!Chaine.connu(Plan.deballer(z))) return "Fabrique-le ou essaie-le d'abord une fois à l'établi"; m.putByteArray("plan", z); return m; }
         if (!(s.getItem() instanceof BionItem i) || s.has(Registre.ORIGINE.get()) || i.bion(s) == null) return null; String k = i.id(s); var d = Univers.connue(k); CompoundTag t = Paquet.de(s).copyTag(); String c = t.getCompound("r").getString("circuit");
         if (d != null && Plans.est(d)) { if (!Univers.ici(k) || !t.getCompound("r").getString("coque").isEmpty()) return null; m.putByteArray("plan", Plan.lire(d.brut().getAsJsonObject("plan")).emballer()); }
         else if (!Paquet.contenu(Paquet.de(s)).isEmpty()) { m.putString("cubion", k); m.put("dedans", t.getList("dedans", Tag.TAG_COMPOUND)); if (s.has(net.minecraft.core.component.DataComponents.CUSTOM_NAME)) m.putString("nom", Plan.propre(s.getHoverName().getString(), 48)); }
@@ -119,5 +123,5 @@ final class Fabrication {
         if (k.equals(FILAMENT) || k.equals(ETAIN) || k.equals(CUIVRE)) { String p = Univers.avec(r -> k.equals(FILAMENT) ? r.bobine() > 0 : k.equals(ETAIN) ? r.etain() > 0 : r.cuivre()); return p == null ? ItemStack.EMPTY : CadreBE.objet(p); }
         return Catalogue.PIECES.containsKey(k) ? new ItemStack(Registre.PIECES.get(k).get()) : k.startsWith(FORME) ? new ItemStack(Registre.PIECES.get("coque").get()) : CadreBE.objet(k);
     }
-    static String nomDe(String k) { return k.equals(FILAMENT) ? "Filament" : k.equals(ETAIN) ? "Étain" : k.equals(CUIVRE) ? "Plaque de cuivre" : Catalogue.nom(k); }
+    static String nomDe(String k) { return k.equals(FILAMENT) ? "Filament" : k.equals(ETAIN) ? "Étain" : k.equals(CUIVRE) ? "Plaque de cuivre" : Ensemble.nomDe(k); }
 }

@@ -47,9 +47,12 @@ public class CubionTuyau extends Entity {
     @Override public void onRemovedFromLevel() { super.onRemovedFromLevel(); if (!level().isClientSide) Nid.roulant(this, false); }
 
     public CubionTuyau(EntityType<? extends CubionTuyau> t, Level l) { super(t, l); noPhysics = true; setNoGravity(true); blocksBuilding = true; }
-    void poserSur(BlockPos p) {
+    void poserSur(BlockPos p) { poserSur(p, null); }
+    BlockPos sur() { return ici; }
+    /** vers : son devant, si le tuyau continue par là. */
+    void poserSur(BlockPos p, Direction vers) {
         ici = p.immutable(); fait = 0.5;
-        for (Direction d : Direction.values()) if (relie(d)) { sortie = d; break; }
+        if (vers != null && relie(vers)) sortie = vers; else for (Direction d : Direction.values()) if (relie(d)) { sortie = d; break; }
         entree = relie(sortie.getOpposite()) ? sortie.getOpposite() : sortie; entityData.set(DEVANT, sortie); signal = level().hasNeighborSignal(ici); placer();
     }
     @Override protected void defineSynchedData(SynchedEntityData.Builder b) { b.define(ROULE, false); b.define(MARCHE, 0); b.define(TOURNE, 0); b.define(DEVANTURE, 0); b.define(ARRIERE, 0); b.define(ANGLE, 0f); b.define(CONTENU, new CompoundTag()); b.define(DEVANT, Direction.NORTH); }
@@ -69,7 +72,7 @@ public class CubionTuyau extends Entity {
     @Override public void onSyncedDataUpdated(EntityDataAccessor<?> k) { super.onSyncedDataUpdated(k); if (CONTENU.equals(k)) dedans = List.copyOf(Paquet.contenu(CustomData.of(entityData.get(CONTENU)))); if (ANGLE.equals(k)) angle = entityData.get(ANGLE); }
     void contenir(List<Posee> l) { ListTag t = new ListTag(); for (Posee p : l) t.add(p.ecrire()); CompoundTag c = new CompoundTag(); if (!t.isEmpty()) c.put("dedans", t); entityData.set(CONTENU, c); dedans = List.copyOf(l); }
     /** Le passage du tuyau dans la frame, en mm : rien ne doit y être. */
-    private static boolean gene(Pose p) { return p.mm(Direction.Axis.X) < 84 && p.mmMax(Direction.Axis.X) > 44 && p.mm(Direction.Axis.Y) < 84 && p.mmMax(Direction.Axis.Y) > 44; }
+    static boolean gene(Pose p) { return p.mm(Direction.Axis.X) < 84 && p.mmMax(Direction.Axis.X) > 44 && p.mm(Direction.Axis.Y) < 84 && p.mmMax(Direction.Axis.Y) > 44; }
     /** Une frame autour d'un tuyau déjà posé. Elle garde ce qu'elle contient, du côté qui laisse passer le tuyau. */
     static InteractionResult poser(Level l, BlockPos p, Player j, ItemStack s) {
         if (l.isClientSide) return InteractionResult.SUCCESS; if (!l.mayInteract(j, p) || !l.getEntitiesOfClass(CubionTuyau.class, new AABB(p).deflate(.4)).isEmpty()) return InteractionResult.FAIL;

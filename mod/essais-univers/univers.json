@@ -14,7 +14,8 @@
   "pcb@1",
   "chaine@1",
   "connecteur@1",
-  "courant@1"
+  "courant@1",
+  "ensemble@1"
  ],
  "arrivees": {
   "minecraft:stick": {

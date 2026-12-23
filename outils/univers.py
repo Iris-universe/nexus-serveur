@@ -6,11 +6,11 @@
   univers.py copier DOSSIER DEPOT ID NOM  copie une pièce d'un autre univers (branche principale) sous NOTRE nom, avec son origine et sa licence
   univers.py poser DOSSIER SERVEUR        met l'univers dans un serveur (puis en jeu : /nexus recharger)
 
-univers.json : "inclus": [{"univers": "atelier", "depot": "https://… ou un dossier", "commit": "40 caractères", "pieces": ["balise"], "mobs": [], "data": false}]
+univers.json : "inclus": [{"univers": "atelier", "depot": "https://… ou un dossier", "commit": "40 caractères", "pieces": ["balise"], "mobs": [], "ensembles": [], "data": false}]
 "data": true prend aussi ses dimensions, structures et recettes, avec ses règles d'accès et d'arrivée (elles ne valent que chez lui)."""
 import hashlib, json, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
-NOM = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}"); LIBRES = ("pieces", "mobs")
+NOM = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}"); LIBRES = ("pieces", "mobs", "ensembles")
 def stop(m): sys.exit("✗ " + m)
 def lire(p):
     try: return json.loads(Path(p).read_text())

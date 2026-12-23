@@ -1,0 +1,2 @@
+{"rang":3,"nom":"Graveuse de circuits","effet":"Une fraise sur portique, qui taille un circuit dans une plaque de cuivre.","mots":"graver, pcb, circuit imprimé, fraiseuse, cnc, cuivre","blocs":[
+ {"o":[0,0,0],"pieces":[{"id":"essai:chassis-384","c":[20,0,20],"rot":8},{"id":"essai:plateau-256","mm":[384,16,384],"rot":8},{"id":"essai:portique-352","mm":[336,336,336],"rot":8},{"id":"essai:fraise","mm":[480,304,480],"rot":8},{"id":"essai:plaque-cuivre","c":[29,2,29],"rot":8},{"id":"essai:batterie","c":[29,0,44],"rot":8,"r":"{J:408000}"}]}]}

@@ -25,7 +25,7 @@ public class CadreModele extends BakedModelWrapper<BakedModel> implements IDynam
     private static final Map<Cle, List<BakedQuad>> CUITS = new ConcurrentHashMap<>();
     private static final Map<String, List<BakedQuad>> BRUTS = new ConcurrentHashMap<>();
     static Map<ModelResourceLocation, BakedModel> modeles = Map.of();
-    static void recharger(Map<ModelResourceLocation, BakedModel> m) { modeles = m; CUITS.clear(); BRUTS.clear(); Contenu.VUS.clear(); Matrice.EnMain.VUS.clear(); TuyauModele.vider(); }
+    static void recharger(Map<ModelResourceLocation, BakedModel> m) { EnsembleVue.vider(); modeles = m; CUITS.clear(); BRUTS.clear(); Contenu.VUS.clear(); Matrice.EnMain.VUS.clear(); TuyauModele.vider(); }
     static void vider() { CUITS.clear(); Contenu.VUS.clear(); }
     static ModelResourceLocation lieu(String id) { return ModelResourceLocation.standalone(Registre.id("block/" + id)); }
 

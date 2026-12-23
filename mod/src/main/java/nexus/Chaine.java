@@ -126,7 +126,7 @@ public final class Chaine extends SavedData {
         @Override public ItemStack insertItem(int i, ItemStack s, boolean essai) { if (i != 0 || s.isEmpty()) return s; ItemStack r = x.mettre(s, essai); if (!essai && r.getCount() < s.getCount()) de(l).reveiller(x); return r; }
         @Override public ItemStack extractItem(int i, int n, boolean essai) { if (i < 1 || i > x.sortie.size() || n < 1) return ItemStack.EMPTY; ItemStack s = x.sortie.get(i - 1); int k = Math.min(n, s.getCount()); if (essai) return s.copyWithCount(k); ItemStack o = s.split(k); if (s.isEmpty()) x.sortie.remove(i - 1); de(l).reveiller(x); return o; }
         @Override public int getSlotLimit(int i) { return 64; }
-        @Override public boolean isItemValid(int i, ItemStack s) { String k = i == 0 ? Fabrication.cle(s) : null; return k != null && x.place(k) > 0; }
+        @Override public boolean isItemValid(int i, ItemStack s) { String k = i == 0 ? x.cle(s) : null; return k != null && x.place(k) > 0; }
     }
     static IItemHandler bac(CadreBE b) { if (!(b.getLevel() instanceof ServerLevel l)) return null; Ligne x = de(l).caisses.get(b.getBlockPos()); return x == null ? null : new Bac(l, x); }
 
@@ -155,7 +155,7 @@ public final class Chaine extends SavedData {
         if (g.quoi() != 0) { c.reveiller(x); c.avancer(l, x, l.getGameTime()); } montrer(j, x, mot, false);
     }
     String choisir(ServerPlayer j, ServerLevel l, Ligne x, ItemStack s) {
-        Object m = Fabrication.modele(s); if (m == null) return "Montre-lui un plan, un bion ou un cubion garni"; if (m instanceof String non) return non; if (Plans.regle.fabriquer().equals("personne") || Plans.regle.fabriquer().equals("admins") && !j.hasPermissions(2)) return "Cet univers ne laisse pas fabriquer";
+        Object m = Fabrication.modele(s); if (m == null) return "Montre-lui un plan, un bion, un cubion garni ou un ensemble"; if (m instanceof String non) return non; if (Plans.regle.fabriquer().equals("personne") || Plans.regle.fabriquer().equals("admins") && !j.hasPermissions(2)) return "Cet univers ne laisse pas fabriquer";
         CompoundTag t = (CompoundTag) m; if (t.contains("plan")) { Plan p = Plan.deballer(t.getByteArray("plan")); if (p == null) return "Plan illisible"; String non = Plans.plein(j, p); if (non != null) return non; }
         Map<String, Fabrication.Coque> q = coques(x); try { new Fabrication(t, q); } catch (IllegalStateException e) { return e.getMessage(); } poser(l, x, t); reveiller(x); return "";
     }

@@ -45,17 +45,17 @@ public final class Catalogue {
     private static volatile Map<String, Bion> ailleurs = Map.of(); private static volatile Map<String, Integer> ventesAilleurs = Map.of();
     private static boolean loin() { return Seuil.derriere != null && !net.neoforged.fml.util.thread.EffectiveSide.get().isServer(); }
     /** Il quitte son monde : il en garde la liste jusqu'à recevoir l'autre. */
-    public static void sortir() { ailleurs = venues; ventesAilleurs = ventes; }
+    public static void sortir() { Ensembles.sortir(); ailleurs = venues; ventesAilleurs = ventes; }
     public static Map<String, Bion> venues() { return loin() ? ailleurs : venues; }
     private static Map<String, Integer> ventes() { return loin() ? ventesAilleurs : ventes; }
     /** Les pièces d'univers que le magasin vend, et leur prix. */
     private static volatile Map<String, Integer> ventes = Map.of();
     static void prix(Map<String, Integer> m) { ventes = Collections.unmodifiableMap(new LinkedHashMap<>(m)); }
     /** 0 : pas à vendre. */
-    public static int prix(String id) { Piece p = PIECES.get(id); return p != null ? p.prix() : ventes().getOrDefault(id, 0); }
+    public static int prix(String id) { if (Ensembles.est(id)) return Ensembles.prix(id); Piece p = PIECES.get(id); return p != null ? p.prix() : ventes().getOrDefault(id, 0); }
     /** Tout ce que le magasin vend, composants d'abord. */
     public static List<String> articles() { List<String> l = new ArrayList<>(PIECES.keySet()); for (String k : ventes().keySet()) if (venues().containsKey(k)) l.add(k); return l; }
-    public static String nom(String id) { Piece p = PIECES.get(id); Bion b = p == null ? bion(id) : null; return p != null ? p.nom() : b != null ? b.nom() : id; }
+    public static String nom(String id) { if (Ensembles.est(id)) return Ensembles.nom(id); Piece p = PIECES.get(id); Bion b = p == null ? bion(id) : null; return p != null ? p.nom() : b != null ? b.nom() : id; }
     /** Reçu du serveur. En solo, le jeu et le serveur partagent déjà la même liste. */
     static void recevoir(List<Reseau.PieceVue> l) { Map<String, Bion> m = new LinkedHashMap<>(); Map<String, Integer> v = new TreeMap<>(); for (var p : l) { m.put(p.id(), de(p)); if (p.prix() > 0) v.put(p.id(), p.prix()); } if (loin()) { ailleurs = Collections.unmodifiableMap(m); ventesAilleurs = Collections.unmodifiableMap(v); return; } venues = Collections.unmodifiableMap(m); prix(v); }
     /** Une pièce de plus, sans rien changer aux autres : un bion qui vient d'être inventé. */

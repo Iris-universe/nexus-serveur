@@ -27,6 +27,7 @@ public final class Registre {
     static final DeferredRegister<CreativeModeTab> ONGLETS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, "nexus");
     static final DeferredRegister<net.minecraft.world.item.crafting.RecipeSerializer<?>> RECETTES = DeferredRegister.create(Registries.RECIPE_SERIALIZER, "nexus");
     static final Supplier<net.minecraft.world.item.crafting.RecipeSerializer<CarteRecette>> CARTE_RECETTE = RECETTES.register("circuit", () -> new net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer<>(CarteRecette::new));
+    static final Supplier<net.minecraft.world.item.crafting.RecipeSerializer<EnsembleRecette>> ENSEMBLE_RECETTE = RECETTES.register("ensemble", () -> new net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer<>(EnsembleRecette::new));
     static final DeferredRegister<com.mojang.serialization.MapCodec<? extends net.neoforged.neoforge.common.conditions.ICondition>> CONDITIONS = DeferredRegister.create(NeoForgeRegistries.Keys.CONDITION_CODECS, "nexus");
     static { CONDITIONS.register("sans_bions", () -> Univers.SansBions.CODEC); }
     static final DeferredRegister.DataComponents COMPOSANTS = DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, "nexus");
@@ -84,11 +85,14 @@ public final class Registre {
     static final DeferredItem<BlockItem> O_ETAL = OBJETS.registerSimpleBlockItem(ETAL), O_MAGASIN = OBJETS.registerSimpleBlockItem(MAGASIN), O_TUYAU = OBJETS.registerSimpleBlockItem(TUYAU);
     public static final DeferredItem<CleItem> CLE = OBJETS.register("cle_tuyau", () -> new CleItem(new Item.Properties().stacksTo(1)));
     public static final DeferredItem<Etabli.PlanItem> PLAN = OBJETS.register("plan", () -> new Etabli.PlanItem(new Item.Properties()));
+    /** Des pièces déjà à leur place, qui se posent d'un coup ; et la feuille qui dit comment en monter un (Ensemble). */
+    public static final DeferredItem<EnsembleItem> ENSEMBLE = OBJETS.register("ensemble", () -> new EnsembleItem(false, new Item.Properties())), PLAN_ENSEMBLE = OBJETS.register("plan_ensemble", () -> new EnsembleItem(true, new Item.Properties()));
     public static final DeferredItem<TelephoneItem> TELEPHONE = OBJETS.register("telephone", () -> new TelephoneItem(new Item.Properties().stacksTo(1)));
     public static final DeferredItem<TabletteItem> O_PORTE = OBJETS.register("porte", () -> new TabletteItem(Acces.SIMPLE, new Item.Properties())), TABLETTE = OBJETS.register("tablette", () -> new TabletteItem(Acces.TABLETTE, new Item.Properties().stacksTo(1).fireResistant()));
+    public static CreativeModeTab onglet() { return ONGLET.get(); }
     static final Supplier<CreativeModeTab> ONGLET = ONGLETS.register("nexus", () -> CreativeModeTab.builder().title(Component.literal("Nexus"))
         .icon(() -> new ItemStack(BIONS.get("bion_interface").get()))
-        .displayItems((p, o) -> { o.accept(O_MAGASIN); o.accept(O_ETAL); BIONS.forEach((k, v) -> { if (!k.equals("cubion_tuyau")) o.accept(v); }); for (String id : Catalogue.venues().keySet()) if (!Etabli.prototype(id)) o.accept(CadreBE.objet(id)); o.accept(O_TUYAU); o.accept(CLE); boolean bions = Catalogue.venues().values().stream().anyMatch(Catalogue.Bion::foyer); O_ELEC.forEach(x -> { if (!bions || x.get().getBlock() == ELEC.get(Courant.Genre.POTEAU).get()) o.accept(x); }); o.accept(O_ANNEAU); o.accept(CABLE); o.accept(TABLETTE); PIECES.values().forEach(o::accept); }).build());
+        .displayItems((p, o) -> { for (var e : Ensembles.tous().values()) o.accept(e.objet()); o.accept(O_MAGASIN); o.accept(O_ETAL); BIONS.forEach((k, v) -> { if (!k.equals("cubion_tuyau")) o.accept(v); }); for (String id : Catalogue.venues().keySet()) if (!Etabli.prototype(id)) o.accept(CadreBE.objet(id)); o.accept(O_TUYAU); o.accept(CLE); boolean bions = Catalogue.venues().values().stream().anyMatch(Catalogue.Bion::foyer); O_ELEC.forEach(x -> { if (!bions || x.get().getBlock() == ELEC.get(Courant.Genre.POTEAU).get()) o.accept(x); }); o.accept(O_ANNEAU); o.accept(CABLE); o.accept(TABLETTE); PIECES.values().forEach(o::accept); }).build());
 
     static void brancher(IEventBus bus) { for (var r : List.of(BLOCS, OBJETS, BES, ENTITES, ONGLETS, COMPOSANTS, RECETTES, CONDITIONS)) r.register(bus); bus.addListener((net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent e) -> e.put(CORPS.get(), Corps.attributs().build())); }
     public static ResourceLocation id(String s) { return ResourceLocation.fromNamespaceAndPath("nexus", s); }

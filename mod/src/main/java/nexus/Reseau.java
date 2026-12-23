@@ -347,11 +347,32 @@ public final class Reseau {
         @Override public Type<ChaineGeste> type() { return T; }
     }
 
+    /** Les ensembles que l'univers d'ici propose : au magasin, dans l'onglet, dans JEI. */
+    public record EnsemblesVus(List<Ensembles.Def> liste) implements CustomPacketPayload {
+        static final Type<EnsemblesVus> T = Reseau.type("ensembles"); private static final StreamCodec<ByteBuf, Ensembles.Def> D = StreamCodec.composite(COURT, Ensembles.Def::id, ByteBufCodecs.TRUSTED_COMPOUND_TAG, Ensembles.Def::nbt, ByteBufCodecs.VAR_INT, Ensembles.Def::rang, ByteBufCodecs.VAR_INT, Ensembles.Def::prix, Ensembles.Def::new);
+        static final StreamCodec<ByteBuf, EnsemblesVus> C = D.apply(ByteBufCodecs.list(Ensembles.MAX)).map(EnsemblesVus::new, EnsemblesVus::liste);
+        @Override public Type<EnsemblesVus> type() { return T; }
+    }
+    /** Ce que la clé a trouvé : « tout » ce qui se touche et « seul », ce bloc ; ou « nonTout », « nonSeul », la phrase qui dit pourquoi. */
+    public record EnsembleVu(BlockPos pos, net.minecraft.nbt.CompoundTag v) implements CustomPacketPayload {
+        static final Type<EnsembleVu> T = Reseau.type("ensemble");
+        static final StreamCodec<ByteBuf, EnsembleVu> C = StreamCodec.composite(BlockPos.STREAM_CODEC, EnsembleVu::pos, ByteBufCodecs.TRUSTED_COMPOUND_TAG, EnsembleVu::v, EnsembleVu::new);
+        @Override public Type<EnsembleVu> type() { return T; }
+    }
+    /** quoi : voir Ensembles.geste. */
+    public record EnsembleGeste(int quoi, BlockPos pos, int n, String nom) implements CustomPacketPayload {
+        static final Type<EnsembleGeste> T = Reseau.type("ensemble_geste");
+        static final StreamCodec<ByteBuf, EnsembleGeste> C = StreamCodec.composite(ByteBufCodecs.VAR_INT, EnsembleGeste::quoi, BlockPos.STREAM_CODEC, EnsembleGeste::pos, ByteBufCodecs.VAR_INT, EnsembleGeste::n, COURT, EnsembleGeste::nom, EnsembleGeste::new);
+        @Override public Type<EnsembleGeste> type() { return T; }
+    }
+
     /** Le langage entre le jeu et le serveur. Il ne change que si un message change en cassant : une petite version du mod reste compatible. */
-    static final String LANGAGE = "21";
+    static final String LANGAGE = "22";
     static void enregistrer(RegisterPayloadHandlersEvent e) {
         var r = e.registrar(LANGAGE);
         r.playToClient(Pieces.T, Pieces.C, (p, c) -> { if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) return; Catalogue.recevoir(p.liste); nexus.client.NexusClient.pieces(p); });
+        r.playToClient(EnsemblesVus.T, EnsemblesVus.C, (p, c) -> { if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) return; Ensembles.recevoir(p.liste); nexus.client.EnsembleVue.recus(); });
+        r.playToClient(EnsembleVu.T, EnsembleVu.C, (p, c) -> nexus.client.EnsembleEcran.capture(p)); r.playToServer(EnsembleGeste.T, EnsembleGeste.C, (p, c) -> { ServerPlayer j = (ServerPlayer) c.player(); Ensembles.geste(j, p, pres(j)); });
         r.playToClient(PieceNeuve.T, PieceNeuve.C, (p, c) -> { Catalogue.ajouter(p.piece); nexus.client.NexusClient.piece(p); }); r.playToClient(EtabliVu.T, EtabliVu.C, (p, c) -> nexus.client.EtabliEcran.vu(p)); r.playToServer(EtabliGeste.T, EtabliGeste.C, (p, c) -> Etabli.geste((ServerPlayer) c.player(), p));
         r.playToClient(ImprimanteVu.T, ImprimanteVu.C, (p, c) -> nexus.client.Impression.vu(p)); r.playToServer(ImprimanteGeste.T, ImprimanteGeste.C, (p, c) -> Imprimante.geste((ServerPlayer) c.player(), p));
         r.playToClient(ChaineVue.T, ChaineVue.C, (p, c) -> nexus.client.Lignes.vue(p)); r.playToServer(ChaineGeste.T, ChaineGeste.C, (p, c) -> Chaine.geste((ServerPlayer) c.player(), p));
@@ -387,7 +408,7 @@ public final class Reseau {
             else mot = "Refusé";
             ouvrirEtal(j, b, mot);
         });
-        r.playToServer(Tourner.T, Tourner.C, (p, c) -> { ItemStack s = c.player().getMainHandItem(); if (s.getItem() instanceof BionItem) s.set(Registre.ROT.get(), Math.floorMod(p.rot, 24)); });
+        r.playToServer(Tourner.T, Tourner.C, (p, c) -> { ItemStack s = c.player().getMainHandItem(); if (s.getItem() instanceof BionItem) s.set(Registre.ROT.get(), Math.floorMod(p.rot, 24)); else if (s.is(Registre.ENSEMBLE.get())) { if ((p.rot & 3) == 0) s.remove(Registre.ROT.get()); else s.set(Registre.ROT.get(), p.rot & 3); } });
         r.playToServer(Poser.T, Poser.C, (p, c) -> BionItem.poser((ServerPlayer) c.player(), p.pos, p.pose));
         r.playToServer(Dessiner.T, Dessiner.C, (p, c) -> Dessin.recevoir((ServerPlayer) c.player(), p));
         r.playToServer(Retirer.T, Retirer.C, (p, c) -> CadreBlock.decrocher((ServerPlayer) c.player(), p.pos, p.pose));

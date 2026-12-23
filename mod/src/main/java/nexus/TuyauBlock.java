@@ -39,6 +39,8 @@ public class TuyauBlock extends Block {
     public static Lien lien(BlockState s, Direction d) { return s.getBlock() instanceof TuyauBlock ? s.getValue(COTES.get(d)) : Lien.NON; }
     /** Une coupure est gardée des deux côtés : un tuyau reposé la retrouve. */
     private static Lien avec(BlockState voisin, Direction d) { return !(voisin.getBlock() instanceof TuyauBlock) ? Lien.NON : lien(voisin, d.getOpposite()) == Lien.COUPE ? Lien.COUPE : Lien.RELIE; }
+    /** Celui qu'on pose là, avec ces côtés coupés d'avance (un bit chacun). */
+    static BlockState etat(Level l, BlockPos p, int coupes) { BlockState s = Registre.TUYAU.get().defaultBlockState(); for (Direction d : Direction.values()) s = s.setValue(COTES.get(d), (coupes >> d.get3DDataValue() & 1) != 0 ? Lien.COUPE : avec(l.getBlockState(p.relative(d)), d)); return s; }
     @Override public BlockState getStateForPlacement(BlockPlaceContext c) {
         BlockState s = defaultBlockState();
         for (Direction d : Direction.values()) s = s.setValue(COTES.get(d), avec(c.getLevel().getBlockState(c.getClickedPos().relative(d)), d));

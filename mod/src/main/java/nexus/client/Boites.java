@@ -59,7 +59,7 @@ final class Boites {
         return b;
     }
     static void quitter() { DEMANDEES.clear(); if (!Bascule.enCours()) EMPREINTES.clear(); }
-    private static void vider() { CadreModele.vider(); EnMain.VUS.clear(); }
+    private static void vider() { EnsembleVue.vider(); CadreModele.vider(); EnMain.VUS.clear(); }
     private static void redessiner() { var r = Minecraft.getInstance().levelRenderer; if (Minecraft.getInstance().level != null) r.allChanged(); }
 
     /** Milieu à l'origine, 128 mm = 1, comme les vraies formes. null : pas encore arrivée. */
@@ -108,14 +108,14 @@ final class Boites {
             };
         }
     }
-    private static final class Forme extends BakedModelWrapper<BakedModel> {
-        private final List<BakedQuad> quads; private final boolean circuit;
+    static final class Forme extends BakedModelWrapper<BakedModel> {
+        private final List<BakedQuad> quads; private final boolean circuit; /** Vu de trois quarts, grossi d'autant dans une case d'inventaire ; 0 : comme les autres objets. */ float gui;
         Forme(BakedModel b, List<BakedQuad> q, boolean circuit) { super(b); quads = q; this.circuit = circuit; }
         @Override public List<BakedQuad> getQuads(BlockState s, Direction c, RandomSource r) { return c == null ? quads : List.of(); }
         @Override public List<BakedQuad> getQuads(BlockState s, Direction c, RandomSource r, ModelData d, RenderType t) { return getQuads(s, c, r); }
         @Override public BakedModel applyTransform(net.minecraft.world.item.ItemDisplayContext t, com.mojang.blaze3d.vertex.PoseStack ps, boolean g) {
             // une icône de circuit se regarde de dessus, pas par la tranche
-            if (circuit && t == net.minecraft.world.item.ItemDisplayContext.GUI) { ps.mulPose(new org.joml.Quaternionf().rotationX(1.1f).rotateY(-.35f)); ps.scale(1.35f, 1.35f, 1.35f); } else super.applyTransform(t, ps, g); return this; }
+            if (circuit && t == net.minecraft.world.item.ItemDisplayContext.GUI) { ps.mulPose(new org.joml.Quaternionf().rotationX(1.1f).rotateY(-.35f)); ps.scale(1.35f, 1.35f, 1.35f); } else if (gui > 0 && t == net.minecraft.world.item.ItemDisplayContext.GUI) { ps.mulPose(new org.joml.Quaternionf().rotationX((float) Math.PI / 6).rotateY((float) Math.PI * 1.25f)); ps.scale(gui, gui, gui); } else super.applyTransform(t, ps, g); return this; }
         @Override public List<BakedModel> getRenderPasses(ItemStack s, boolean f) { return List.of(this); }
         @Override public List<RenderType> getRenderTypes(ItemStack s, boolean f) { return originalModel.getRenderTypes(s, f); }
         @Override public TextureAtlasSprite getParticleIcon() { return NexusClient.image("blanc"); }

@@ -352,6 +352,18 @@ Capacité `chaine@1`. **Aucun bloc usine** : une ligne est tout ce qui se touche
 - **Le dessin** : le serveur n'envoie que les départs et les arrivées ; chaque jeu calcule les mouvements. Les pièces mobiles portent `bouge` et ne sont plus dans le décor.
 - **Quand le jeu triche** : bras, prise de test, régie, convoyeur et caisse sont à l'échelle mais sans plan réel (« idée ») ; un vrai bras de cette taille n'aurait pas la précision pour souder. Les durées sont raccourcies, comme pour l'imprimante.
 
+## Les ensembles (`Ensemble`, `Ensembles`, `EnsembleItem`, `EnsembleRecette`, `client/EnsembleVue`, `client/EnsembleEcran`, `client/Jei`, `outils/ensembles.py`)
+
+Capacité `ensemble@1`. **Une machine entière dans un seul objet, et rien de spécial une fois posée** : le mod sait la tenir, la poser, la reprendre en plan ; l'univers dit lesquelles existent.
+
+- **Le fichier** : `ensembles/<nom>.json` = `nom`, `effet`, `mots` (ce qu'on tape pour le trouver), `rang`, `blocs` (`o` sa place, `pieces` avec `id`, `c` en cases de 16 mm ou `mm` si elle est vissée, `rot`, `r` ses réglages ; ou `genre` : `tuyau`, `anneau`), `roulants` (un cubion sur son tuyau) et `cables` (`[bloc, pièce, bloc, pièce]`). Le bouton « Exporter » du plan l'écrit.
+- **L'objet porte tout** : son contenu est dans l'objet, pas seulement un nom. Il reste donc posable si l'univers le retire, et il voyage avec les définitions de ses pièces.
+- **Poser** : tout ou rien. Chaque bloc et chaque pièce est essayé avant le premier posé ; le fantôme fait le même calcul et montre ce qui gêne.
+- **Le prix** est la somme de ses pièces, jamais écrit à la main. Au magasin sa clé est `=univers:nom` ; un ensemble déjà vendu est retenu (`nexus_ensembles.json`), pour qu'une commande en route arrive même si l'univers change.
+- **Rien ne se gagne** : monter prend exactement les pièces que démonter rend. Un plan ne garde ni l'énergie ni les objets de ce qu'on a lu ; monté à la main, l'ensemble prend l'état des pièces fournies.
+- **Son plan** : la clé lit ce qui se tient (ou le bloc seul) ; il coûte un papier, se copie, et sert de modèle à une ligne de fabrication.
+- **L'onglet créatif et JEI** sont construits avant l'arrivée de l'univers. On refait l'onglet à la réception, deux fois avec un réglage différent, car ModernFix saute une reconstruction identique.
+
 ## Le connecteur (`Connecteur`, `Coque`, `client/Clips`, `outils/connecteur.py`, `outils/pieces-connecteurs.py`)
 
 Un seul connecteur, hermaphrodite, dans quatre sens. Le mod part du principe qu'il existe ; en vrai il est dessiné, jamais fabriqué ni essayé (« à l'essai » partout).

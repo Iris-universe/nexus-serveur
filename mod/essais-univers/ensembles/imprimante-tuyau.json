@@ -1,0 +1,9 @@
+{"rang":2,"nom":"Imprimante 3D sur tuyau","effet":"Un cubion qui roule sur son tuyau et imprime sur le plateau dessous.","mots":"imprimer, impression 3d, filament, plastique, bobine","blocs":[
+ {"o":[0,0,0],"genre":"tuyau"},
+ {"o":[0,1,0],"genre":"tuyau"},
+ {"o":[1,1,0],"genre":"tuyau"},
+ {"o":[2,1,0],"genre":"tuyau"},
+ {"o":[2,0,0],"genre":"tuyau"},
+ {"o":[1,0,0],"pieces":[{"id":"essai:plateau-256","c":[24,0,24],"rot":8}]}],
+ "roulants":[
+ {"o":[1,1,0],"vers":"est","pieces":[{"id":"essai:tete","c":[2,0,2],"rot":8},{"id":"essai:bobine","c":[6,1,1],"rot":20},{"id":"face_batterie","c":[0,0,0],"rot":16,"r":"{J:26640}"},{"id":"face_tuyau_a","c":[0,0,0],"rot":8},{"id":"face_tuyau_b","c":[0,0,7],"rot":12}]}]}

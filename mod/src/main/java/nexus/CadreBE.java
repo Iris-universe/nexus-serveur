@@ -51,7 +51,10 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
     }
     /** Pose un objet et ce qu'il contient, ou rien du tout. */
     public boolean ajouter(Pose p, CustomData d) {
-        List<Posee> l = Paquet.ouvrir(p, d);
+        return ajouter(Paquet.ouvrir(p, d));
+    }
+    /** Ces pièces d'un coup, ou aucune : à l'appelant de savoir qu'elles ne se gênent pas entre elles. */
+    boolean ajouter(List<Posee> l) {
         for (Posee q : l) if (!libre(q.pose)) return false;
         if (poses.size() + l.size() > POSES_MAX) return false;
         poses.addAll(l); alimenter(l); change();
@@ -101,7 +104,7 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
     }
     private List<Posee> dedans(Posee c) { return Montage.portees(poses, c); }
     public static ItemStack objet(String id) {
-        if (Etabli.prototype(id)) return ItemStack.EMPTY; if (id.indexOf(':') >= 0) { ItemStack s = new ItemStack(Registre.PIECE.get()); s.set(Registre.ID_PIECE.get(), id); return s; }
+        if (Ensembles.est(id)) return Ensembles.objet(id); if (Etabli.prototype(id)) return ItemStack.EMPTY; if (id.indexOf(':') >= 0) { ItemStack s = new ItemStack(Registre.PIECE.get()); s.set(Registre.ID_PIECE.get(), id); return s; }
         return new ItemStack(BuiltInRegistries.ITEM.get(Registre.id(id))); }
     public List<ItemStack> tout() {
         List<ItemStack> l = new ArrayList<>(); Set<Posee> faits = new HashSet<>(); if (level instanceof ServerLevel) for (Posee p : poses) Machines.noter(this, p);

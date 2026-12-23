@@ -47,6 +47,9 @@ final class Ligne {
     private boolean fait(int sorte) { return sert(sorte) && a(sorte); }
     void comprendre(Map<String, Fabrication.Coque> coques) { f = null; refus = ""; if (!modele.isEmpty()) try { f = new Fabrication(modele, coques); } catch (IllegalStateException e) { refus = e.getMessage(); } }
 
+    /** Pour un ensemble, une pièce est une pièce : la bobine reste une bobine, elle n'est pas dévidée. */
+    String cle(ItemStack s) { return modele.contains("ensemble") ? Ensemble.cle(s) : Fabrication.cle(s); }
+
     // --- le stock --------------------------------------------------------------------------------------------------------------------------------
     int n(String k) { if (k.equals(Fabrication.FILAMENT)) return filament.values().stream().mapToInt(i -> i).max().orElse(0); if (k.equals(Fabrication.ETAIN)) return etain; int n = 0; for (ItemStack s : stock.getOrDefault(k, List.of())) n += s.getCount(); return n; }
     Map<String, Integer> besoin() { return f == null ? Map.of() : f.besoin(a(IMPRIMER), a(GRAVER), a(BRASER)); }
@@ -57,7 +60,7 @@ final class Ligne {
     }
     /** Rend ce qui ne rentre pas. essai : rien ne change. */
     ItemStack mettre(ItemStack s, boolean essai) {
-        String k = Fabrication.cle(s); int n = k == null ? 0 : Math.min(s.getCount(), place(k)); if (n == 0) return s; ItemStack reste = s.copyWithCount(s.getCount() - n); if (essai) return reste;
+        String k = cle(s); int n = k == null ? 0 : Math.min(s.getCount(), place(k)); if (n == 0) return s; ItemStack reste = s.copyWithCount(s.getCount() - n); if (essai) return reste;
         if (k.equals(Fabrication.FILAMENT) || k.equals(Fabrication.ETAIN)) verser(s.copyWithCount(n), k); else ranger(stock.computeIfAbsent(k, x -> new ArrayList<>()), s.copyWithCount(n)); return reste;
     }
     private void verser(ItemStack s, String k) { var r = Univers.role(s.getOrDefault(Registre.ID_PIECE.get(), "")); CompoundTag t = Paquet.de(s).copyTag().getCompound("r"); if (k.equals(Fabrication.ETAIN)) etain += s.getCount() * (t.contains("etain") ? Math.clamp(t.getInt("etain"), 0, r.etain()) : r.etain()); else { int c = Imprimante.teinte(t); filament.merge(c < 0 ? Imprimante.BLANC : c, s.getCount() * (t.contains("g") ? Math.clamp(t.getInt("g"), 0, r.bobine()) : r.bobine()), Integer::sum); } }
@@ -68,7 +71,7 @@ final class Ligne {
 
     // --- rendre ------------------------------------------------------------------------------------------------------------------------------------
     /** Au stock si elle s'en sert, sinon dehors. */
-    private void remettre(ItemStack s) { String k = Fabrication.cle(s); if (k != null && !k.startsWith("#") && besoin().containsKey(k)) ranger(stock.computeIfAbsent(k, x -> new ArrayList<>()), s); else ranger(sortie, s); }
+    private void remettre(ItemStack s) { String k = cle(s); if (k != null && !k.startsWith("#") && besoin().containsKey(k)) ranger(stock.computeIfAbsent(k, x -> new ArrayList<>()), s); else ranger(sortie, s); }
     /** Ce poste s'en va, ou change de travail : ce qu'il avait pris revient entier. */
     void rendre(Poste p) {
         if (p.en != null) { if (p.grammes > 0) filament.merge(p.teinte, p.grammes, Integer::sum); etain += p.etain; p.pris.forEach(this::remettre); } for (Charge c : p.file) c.objets.forEach(this::remettre); p.en = null; p.pris.clear(); p.file.clear(); p.grammes = p.etain = 0;
@@ -122,7 +125,7 @@ final class Ligne {
 
     // --- ce que chaque jeu dessine ---------------------------------------------------------------------------------------------------------------------
     CompoundTag vue(long t, HolderLookup.Provider r) {
-        CompoundTag v = new CompoundTag(); v.putLong("h", heure(t)); v.putLong("t", t); v.putBoolean("m", depuis >= 0); v.putBoolean("f", f != null); v.putInt("etat", f == null ? 0 : mot.isEmpty() ? 1 : mot.equals("Sortie pleine") ? 3 : depuis < 0 ? 4 : 2); if (!manque.isEmpty()) v.put("manque", Fabrication.icone(manque).saveOptional(r)); point(v, "sort", sort); if (f != null && f.cubion()) v.put("fini", f.apercu().saveOptional(r));
+        CompoundTag v = new CompoundTag(); v.putLong("h", heure(t)); v.putLong("t", t); v.putBoolean("m", depuis >= 0); v.putBoolean("f", f != null); v.putInt("etat", f == null ? 0 : mot.isEmpty() ? 1 : mot.equals("Sortie pleine") ? 3 : depuis < 0 ? 4 : 2); if (!manque.isEmpty()) v.put("manque", Fabrication.icone(manque).saveOptional(r)); point(v, "sort", sort); if (f != null && f.garni()) v.put("fini", f.apercu().saveOptional(r));
         ListTag l = new ListTag(), c = new ListTag(), q = new ListTag(); for (AABB b : convoyeurs) { CompoundTag x = new CompoundTag(); point(x, "a", new Vec3(b.minX, b.minY, b.minZ)); point(x, "b", new Vec3(b.maxX, b.maxY, b.maxZ)); c.add(x); } v.put("tapis", c); for (Charge x : partis) q.add(x.vue()); v.put("partis", q);
         for (Poste p : postes) { CompoundTag x = new CompoundTag(); x.putInt("s", p.sorte); point(x, "p", p.p); ListTag k = new ListTag(), w = new ListTag(); k.addAll(p.corps); x.put("corps", k); for (Charge y : p.file) w.add(y.vue()); x.put("file", w); if (p.en != null) { x.put("en", p.en.vue()); x.putLong("d", p.debut); x.putLong("f", p.fin); if (p.sorte == GRAVER) x.putInt("v", p.vitesse); } l.add(x); } v.put("postes", l); return v;
     }
@@ -138,7 +141,7 @@ final class Ligne {
     /** null : sa régie n'existe plus dans le catalogue. */
     static Ligne lire(CompoundTag t, HolderLookup.Provider r) {
         Posee q = Posee.lire(t.getCompound("pose")); if (q == null) return null; Ligne x = new Ligne(BlockPos.of(t.getLong("pos")), q.pose); x.modele = t.getCompound("modele"); x.base = t.getLong("base"); x.depuis = t.getLong("depuis"); x.vu = t.getLong("vu"); x.prochain = t.getLong("prochain"); x.faits = t.getLong("faits"); x.etain = t.getInt("etain"); x.watts = t.getInt("w"); x.wattsFixes = t.getInt("wf"); x.nCaisses = t.getInt("nc"); x.sort = point(t, "sort"); for (long p : t.getLongArray("caisses")) x.caisses.add(BlockPos.of(p));
-        for (ItemStack s : objets(t.getList("stock", Tag.TAG_COMPOUND), r)) { String k = Fabrication.cle(s); ranger(k == null ? x.sortie : x.stock.computeIfAbsent(k, y -> new ArrayList<>()), s); } x.sortie.addAll(objets(t.getList("sortie", Tag.TAG_COMPOUND), r)); int[] g = t.getIntArray("filament"); for (int i = 0; i + 1 < g.length; i += 2) x.filament.put(g[i], g[i + 1]); x.convoyeurs = boites(t); x.tapis = new Tapis(x.convoyeurs);
+        for (ItemStack s : objets(t.getList("stock", Tag.TAG_COMPOUND), r)) { String k = x.cle(s); ranger(k == null ? x.sortie : x.stock.computeIfAbsent(k, y -> new ArrayList<>()), s); } x.sortie.addAll(objets(t.getList("sortie", Tag.TAG_COMPOUND), r)); int[] g = t.getIntArray("filament"); for (int i = 0; i + 1 < g.length; i += 2) x.filament.put(g[i], g[i + 1]); x.convoyeurs = boites(t); x.tapis = new Tapis(x.convoyeurs);
         for (Tag k : t.getList("postes", Tag.TAG_COMPOUND)) { CompoundTag y = (CompoundTag) k; List<CompoundTag> c = new ArrayList<>(); for (Tag z : y.getList("corps", Tag.TAG_COMPOUND)) c.add((CompoundTag) z); Poste p = new Poste(y.getInt("s"), y.getInt("v"), y.getInt("w"), point(y, "p"), c); for (Tag z : y.getList("file", Tag.TAG_COMPOUND)) p.file.add(Charge.lire((CompoundTag) z, r)); if (y.contains("en")) { p.en = Charge.lire(y.getCompound("en"), r); p.pris.addAll(objets(y.getList("pris", Tag.TAG_COMPOUND), r)); p.debut = y.getLong("d"); p.fin = y.getLong("f"); int[] v = y.getIntArray("g"); p.grammes = v[0]; p.teinte = v[1]; p.etain = v[2]; } x.postes.add(p); }
         return x;
     }

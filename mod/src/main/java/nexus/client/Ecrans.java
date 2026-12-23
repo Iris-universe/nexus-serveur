@@ -60,26 +60,30 @@ public final class Ecrans {
     }
 
     static class MagasinEcran extends Base {
-        Reseau.MagasinVu v; final Map<String, Integer> panier = new LinkedHashMap<>(); EditBox cx, cz; boolean vente; long recu; int haut0;
-        MagasinEcran(Reseau.MagasinVu v) { super("Magasin stellaire", 344, 222); this.v = v; recu = System.currentTimeMillis(); }
+        Reseau.MagasinVu v; final Map<String, Integer> panier = new LinkedHashMap<>(); EditBox cx, cz, cherche; /** 0 les ensembles, 1 les pièces, 2 vendre. */ int onglet; long recu; int haut0;
+        MagasinEcran(Reseau.MagasinVu v) { super("Magasin stellaire", 344, 222); this.v = v; recu = System.currentTimeMillis(); if (Ensembles.tous().isEmpty()) onglet = 1; }
         void recevoir(Reseau.MagasinVu n) { if (n.mot().equals("Commande partie")) panier.clear(); v = n; recu = System.currentTimeMillis(); }
         @Override protected void init() {
             String x = cx != null ? cx.getValue() : "" + minecraft.player.getBlockX(), z = cz != null ? cz.getValue() : "" + (minecraft.player.getBlockZ() + 3);
             super.init(); cx = champ(gx + 236, gy + 128, 46, x); cz = champ(gx + 290, gy + 128, 46, z);
+            String m = cherche == null ? "" : cherche.getValue(); cherche = new EditBox(font, gx + 8, gy + 26, 214, 14, Component.empty()); cherche.setMaxLength(40); cherche.setHint(Component.literal("Chercher : souder, imprimer, lumière…").withColor(0xFF4A5470)); cherche.setValue(m); cherche.setResponder(q -> haut0 = 0); addRenderableWidget(cherche);
         }
         @Override void dessin(GuiGraphics g, int mx, int my) {
-            t(g, "✦ Magasin stellaire", gx + 10, gy + 9, CLAIR); droite(g, v.solde() + " crédits", gx + larg - 10, gy + 9, VIF);
-            bouton(g, mx, my, gx + 124, gy + 5, 50, 15, "Acheter", true, !vente, () -> vente = false);
-            bouton(g, mx, my, gx + 176, gy + 5, 50, 15, "Vendre", true, vente, () -> vente = true);
+            t(g, "✦ Magasin", gx + 10, gy + 9, CLAIR); droite(g, v.solde() + " crédits", gx + larg - 10, gy + 9, VIF); cherche.visible = onglet < 2;
+            String[] noms = {"Ensembles", "Pièces", "Vendre"}; int[] l = {60, 46, 46}; for (int o = 0, bx = gx + 74; o < 3; bx += l[o++] + 2) { int k = o; bouton(g, mx, my, bx, gy + 5, l[o], 15, noms[o], true, onglet == o, () -> { onglet = k; haut0 = 0; }); }
             g.fill(gx + 228, gy + 26, gx + 229, gy + haut - 8, TRAIT);
-            ItemStack bulle = ItemStack.EMPTY;
-            int i = 0, rangs = (Catalogue.articles().size() + 1) / 2; haut0 = Math.clamp(haut0, 0, Math.max(0, rangs - RANGS));
-            if (!vente && rangs > RANGS) { int h = RANGS * 24 - 1, b = h * RANGS / rangs; g.fill(gx + 224, gy + 27, gx + 226, gy + 27 + h, CARTE); g.fill(gx + 224, gy + 27 + (h - b) * haut0 / (rangs - RANGS), gx + 226, gy + 27 + (h - b) * haut0 / (rangs - RANGS) + b, VIF); }
-            if (!vente) for (String p : Catalogue.articles()) {
-                int x = gx + 8 + i % 2 * 109, y = gy + 27 + (i / 2 - haut0) * 24, rang = i++ / 2 - haut0; if (rang < 0 || rang >= RANGS) continue;
+            ItemStack bulle = ItemStack.EMPTY; String q = cherche.getValue();
+            List<Ensembles.Def> ens = Ensembles.tous().values().stream().filter(e -> e.prix() > 0 && trouve(q, e.nbt().getString("nom") + " " + e.nbt().getString("mots") + " " + e.nbt().getString("effet"))).toList(); List<String> pieces = Catalogue.articles().stream().filter(p -> trouve(q, Catalogue.nom(p) + " " + (Catalogue.bion(p) == null ? "" : Catalogue.bion(p).effet()))).toList();
+            int i = 0, vus = onglet == 0 ? ENS : RANGS, rangs = onglet == 0 ? ens.size() : (pieces.size() + 1) / 2; haut0 = Math.clamp(haut0, 0, Math.max(0, rangs - vus));
+            if (onglet < 2 && rangs > vus) { int h = 171, b = h * vus / rangs; g.fill(gx + 224, gy + 44, gx + 226, gy + 44 + h, CARTE); g.fill(gx + 224, gy + 44 + (h - b) * haut0 / (rangs - vus), gx + 226, gy + 44 + (h - b) * haut0 / (rangs - vus) + b, VIF); }
+            // rien dans ce rayon, mais dans l'autre oui : un clic y mène
+            if (onglet < 2 && rangs == 0) { int n = onglet == 0 ? pieces.size() : ens.size(); if (n == 0) t(g, "Rien de ce nom", gx + 10, gy + 50, GRIS); else bouton(g, mx, my, gx + 8, gy + 46, 214, 17, n + " dans « " + noms[1 - onglet] + " »", true, false, () -> onglet = 1 - onglet); }
+            if (onglet == 0) for (Ensembles.Def d : ens) { int y = gy + 44 + (i++ - haut0) * 43; if (y < gy + 44 || y > gy + 180) continue; if (ensemble(g, mx, my, gx + 8, y, d)) bulle = d.objet(); }
+            else if (onglet == 1) for (String p : pieces) {
+                int x = gx + 8 + i % 2 * 109, y = gy + 44 + (i / 2 - haut0) * 24, rang = i++ / 2 - haut0; if (rang < 0 || rang >= RANGS) continue;
                 ItemStack s = CadreBE.objet(p);
                 if (carte(g, mx, my, x, y, s, Catalogue.nom(p), Catalogue.prix(p) + " cr", panier.getOrDefault(p, 0))) bulle = s;
-                zones.add(new Zone(x, y, 106, 23, () -> panier.merge(p, hasShiftDown() ? 8 : 1, (a, b) -> Math.min(Magasin.PAR_LIGNE, a + b))));
+                zones.add(new Zone(x, y, 106, 23, () -> ajouter(p)));
             }
             else for (var e : Magasin.RACHAT.entrySet()) {
                 int x = gx + 8 + i % 2 * 109, y = gy + 27 + i / 2 * 24; i++;
@@ -87,14 +91,14 @@ public final class Ecrans {
                 carte(g, mx, my, x, y, s, s.getHoverName().getString(), e.getValue() + " cr", minecraft.player.getInventory().countItem(s.getItem()));
                 zones.add(new Zone(x, y, 106, 23, () -> PacketDistributor.sendToServer(new Reseau.Vendre(e.getKey()))));
             }
-            if (vente) t(g, "Encore " + v.aVendre() + " cr aujourd'hui", gx + 10, gy + haut - 14, GRIS);
+            if (onglet == 2) t(g, "Encore " + v.aVendre() + " cr aujourd'hui", gx + 10, gy + haut - 14, GRIS);
             int x = gx + 236, y = gy + 28, n = 0;
             t(g, "Panier", x, y, GRIS);
             for (var e : List.copyOf(panier.entrySet())) {
                 if (n >= 7) { t(g, "… " + (panier.size() - 6) + " autres", x, y + 12 + n * 11, GRIS); break; }
                 int yy = y + 12 + n++ * 11; boolean s = mx >= x && mx < x + 100 && my >= yy && my < yy + 11;
                 t(g, court(e.getValue() + " " + Catalogue.nom(e.getKey()), 98), x, yy, s ? VIF : CLAIR);
-                zones.add(new Zone(x, yy, 100, 11, () -> panier.computeIfPresent(e.getKey(), (k, q) -> q > 1 && !hasShiftDown() ? q - 1 : null)));
+                zones.add(new Zone(x, yy, 100, 11, () -> panier.computeIfPresent(e.getKey(), (k, o) -> o > 1 && !hasShiftDown() ? o - 1 : null)));
             }
             if (panier.isEmpty()) t(g, "vide", x, y + 12, 0xFF4A5470);
             t(g, "Livrer en X", x, gy + 117, GRIS); t(g, "Z", gx + 298, gy + 117, GRIS);
@@ -105,7 +109,19 @@ public final class Ecrans {
             if (!v.mot().isEmpty() && System.currentTimeMillis() - recu < 4000) t(g, font.plainSubstrByWidth(v.mot(), 102), x, gy + haut - 12, VIF);
             if (!bulle.isEmpty()) g.renderTooltip(font, bulle, mx, my);
         }
-        private static final int RANGS = 8;
+        private static final int RANGS = 7, ENS = 4;
+        private void ajouter(String cle) { panier.merge(cle, hasShiftDown() ? 8 : 1, (a, b) -> Math.min(Magasin.PAR_LIGNE, a + b)); }
+        /** Sans accents ni majuscules, tous les mots tapés doivent y être. */
+        private static boolean trouve(String q, String ou) { String t = simple(ou); for (String m : simple(q).split("\\s+")) if (!t.contains(m)) return false; return true; }
+        private static String simple(String s) { return java.text.Normalizer.normalize(s.toLowerCase(Locale.ROOT), java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "").strip(); }
+        /** Son image, son nom, ce qu'il y a dedans, son prix. Avec toutes ses pièces dans le sac, on peut le monter sans payer. */
+        private boolean ensemble(GuiGraphics g, int mx, int my, int x, int y, Ensembles.Def d) {
+            Ensemble e = d.ensemble(); if (e == null) return false; String cle = "=" + d.id(); int n = panier.getOrDefault(cle, 0); boolean sur = mx >= x && mx < x + 214 && my >= y && my < y + 41, monte = e.manque(minecraft.player).isEmpty(), dans = monte && mx >= x + 168 && mx < x + 211 && my >= y + 26;
+            g.fill(x, y, x + 214, y + 41, sur && !dans ? SURVOL : CARTE); g.renderOutline(x, y, 214, 41, n > 0 ? VIF : TRAIT); g.fill(x + 2, y + 2, x + 39, y + 39, 0xFF4A5578); var ps = g.pose(); ps.pushPose(); ps.translate(x + 3, y + 3, 0); ps.scale(2.2f, 2.2f, 1); g.renderItem(d.objet(), 0, 0); ps.popPose();
+            t(g, court(e.nom(), 116), x + 42, y + 4, CLAIR); droite(g, d.prix() + " cr", x + 210, y + 4, VIF); StringJoiner l = new StringJoiner(", "); e.materiaux().forEach((k, q) -> l.add((q > 1 ? q + " " : "") + Ensemble.nomDe(k).replaceFirst("^Bion ", ""))); var t = font.split(Component.literal(l.toString()), monte ? 122 : 166);
+            for (int i = 0; i < Math.min(2, t.size()); i++) { g.drawString(font, t.get(i), x + 42, y + 16 + 11 * i, GRIS, false); if (i == 1 && t.size() > 2) t(g, "…", x + 44 + font.width(t.get(1)), y + 27, GRIS); }
+            if (monte) bouton(g, mx, my, x + 168, y + 25, 43, 13, "Monter", true, false, () -> PacketDistributor.sendToServer(new Reseau.EnsembleGeste(4, net.minecraft.core.BlockPos.ZERO, 0, d.id()))); if (n > 0) droite(g, "×" + n, x + 210, monte ? y + 15 : y + 28, VIF); zones.add(new Zone(x, y, 214, 41, () -> ajouter(cle))); return sur && !dans;
+        }
         @Override public boolean mouseScrolled(double x, double y, double dx, double dy) { haut0 -= (int) Math.signum(dy); return true; }
         boolean carte(GuiGraphics g, int mx, int my, int x, int y, ItemStack s, String nom, String prix, int n) {
             boolean sur = mx >= x && mx < x + 106 && my >= y && my < y + 23;
