@@ -10,11 +10,13 @@ import nexus.*;
 /** Ce qu'un capteur mesure, et à partir de quand il allume sa machine. */
 public final class Sonde {
     // --- sous le viseur ---------------------------------------------------------------------------------------------------------------
-    private static BlockPos ou; private static Pose qui; private static String dit = ""; private static long demande;
-    public static void lu(Reseau.Lu v) { if (v.pos().equals(ou) && v.pose().equals(qui)) dit = v.texte(); }
+    private static BlockPos ou; private static Pose qui; private static String dit = ""; private static boolean roule; private static long demande;
+    public static void lu(Reseau.Lu v) { if (v.pos().equals(ou) && v.pose().equals(qui)) { dit = v.texte(); roule = v.roule(); } }
+    /** La molette de la souris, sur un contrôle qui tourne ou qui glisse. */
+    static boolean rouler(boolean plus) { if (!roule || !(NexusClient.vu() instanceof BlockPos p) || !p.equals(ou)) return false; PacketDistributor.sendToServer(new Reseau.Rouler(ou, qui, plus ? 1 : -1)); demande = 0; return true; }
     /** La mesure de la pièce visée, relue deux fois par seconde tant qu'on la regarde ; vide : elle ne mesure rien. */
     static String lire(BlockPos p, Pose x) {
-        if (!x.bion().venue() || !x.bion().bouton()) return ""; long t = net.minecraft.Util.getMillis(); if (!p.equals(ou) || !x.equals(qui)) { ou = p; qui = x; dit = ""; demande = 0; }
+        if (!x.bion().venue() || !x.bion().bouton()) return ""; long t = net.minecraft.Util.getMillis(); if (!p.equals(ou) || !x.equals(qui)) { ou = p; qui = x; dit = ""; roule = false; demande = 0; }
         if (t - demande >= 500) { demande = t; PacketDistributor.sendToServer(new Reseau.Lire(p, x)); } return dit;
     }
 

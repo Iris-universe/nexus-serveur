@@ -465,6 +465,16 @@ Capacité `capteur@1`. `"mesure": {"genre": "distance", "portee": 4}` dans une p
 - **Comme en vrai** : le laser traverse le verre ; l'écho non, la laine l'avale et une surface rasante ne le renvoie pas ; le radar traverse les murs, pas le métal.
 - **Simplifié** : ils ne prennent pas de courant, comme les autres petits bions. Température, humidité et CO₂ sont calculés (climat du lieu, nuit, pluie, qui respire, feux), le jeu n'en a pas. Portées des vrais modules, sauf la caméra et la thermique (16 et 12 m).
 
+## Les contrôles (`Commandes`, `client/Clavier`, `outils/pieces-controles.py`)
+
+Capacité `controle@1`. `"commande": {"genre": "curseur"}` dans une pièce : `bouton`, `touche`, `clavier`, `trackpad`, `molette`, `joystick`, `curseur`, `tactile`. Une valeur réglée à la main circule comme celle d'un capteur (`Valeurs`) : matrice, comparateur, bions inventés.
+
+- **Où l'on touche compte** (`Commandes.ou`) : de 0 à 1 sur la façade, comme la pièce est tournée. Clic tenu = le jeu le répète tous les 4 tours ; sans nouvelle pendant 6, c'est lâché (`TENUS`).
+- **Doser** (`Valeurs.forcer`) : la lumière d'une lampe et ses watts suivent, de 0 à 100 %. À zéro, tout le cubion s'éteint.
+- **Piloter** (`Commandes.piloter`, `CubionTuyau.manette`) : à 4 blocs, ou à 128 si les deux ont un bion radio. Lâché, il s'arrête.
+- **Touches** : 0 à 25 les lettres, 26 à 35 les chiffres, puis espace, entrée, effacer, haut, droite, bas, gauche. « Quand la touche est tapée » les entend, le joystick donne ses flèches.
+- **La molette de la souris** ne change pas d'objet quand on vise un contrôle qui tourne : le serveur le dit (`Lu.roule`).
+
 ## Projeter sur les surfaces (`Projection`, `client/Projecteurs`, `shaders/core/projection`)
 
 Capacité `projection@1`. `"machine": {"watts": 10, "projecteur": {"ouverture": 40, "portee": 8, "lumens": 20}}` : la pièce éclaire droit devant elle (le nord de sa forme), tant qu'elle a du courant. Un clic ou un signal l'arrête et la relance ; sur un tuyau, il faut une face batterie dans le cubion.

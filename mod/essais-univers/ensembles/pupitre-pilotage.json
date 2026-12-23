@@ -1,0 +1,2 @@
+{"rang":16,"nom":"Pupitre de pilotage","effet":"Un joystick, sa radio et un écran. Il pilote les cubions sur tuyau qui ont une radio, à 128 blocs.","mots":"joystick, manette, piloter, télécommande, radio, cubion, tuyau","blocs":[
+ {"o":[0,0,0],"pieces":[{"id":"cubion","c":[28,0,28],"rot":8},{"id":"essai:bion-joystick","c":[30,2,26],"rot":8},{"id":"bion_radio","c":[36,2,30],"rot":8},{"id":"face_matrice","c":[30,7,30],"rot":4}]}]}

@@ -101,7 +101,7 @@ public class NexusClient {
     }
     /** Molette + accroupi, un bion en main : un quart de tour (une face tourne sur elle-même). */
     private static void molette(InputEvent.MouseScrollingEvent e) {
-        LocalPlayer j = Minecraft.getInstance().player;
+        LocalPlayer j = Minecraft.getInstance().player; if (j != null && Minecraft.getInstance().screen == null && !j.isShiftKeyDown() && Sonde.rouler(e.getScrollDeltaY() > 0)) { e.setCanceled(true); return; }
         if (j == null || !precis(j) || Minecraft.getInstance().screen != null) return;
         tourner(j, e.getScrollDeltaY() > 0); e.setCanceled(true);
     }
@@ -170,13 +170,14 @@ public class NexusClient {
     }
     private static Pose nomme; private static long nommeA;
     /** Le nom de ce qu'on vise ; de près, ce qu'il fait. */
-    private static void etiquette(GuiGraphics g) {
+    private static BlockPos nommeEn; /** Le bloc de la pièce qu'on regarde ; null : aucune. */ static BlockPos vu() { return nommeEn; }
+    private static void etiquette(GuiGraphics g) { nommeEn = null;
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen != null || mc.player == null || mc.level == null || mc.options.hideGui || CadreBlock.enMain(mc.player) || !(mc.hitResult instanceof BlockHitResult h)) return;
         Posee p = vise(h); if (p == null) { nomme = null; return; } var b = p.pose.bion(); boolean pres = zoom < .6f; long t = net.minecraft.Util.getMillis();
         // en passant, rien ; le regard posé dessus, son nom ; de près, ce qu'on en fait
         if (!p.pose.equals(nomme)) { nomme = p.pose; nommeA = t; } if (!pres && t - nommeA < 350) return;
-        String m = Sonde.lire(h.getBlockPos(), p.pose); g.drawCenteredString(mc.font, !m.isEmpty() ? b.nom() + " · " + m : pres ? b.nom() + " · " + b.mm() + " mm" : b.nom(), g.guiWidth() / 2, g.guiHeight() / 2 + 12, 0xFF000000 | b.couleur());
+        nommeEn = h.getBlockPos(); String m = Sonde.lire(h.getBlockPos(), p.pose); g.drawCenteredString(mc.font, !m.isEmpty() ? b.nom() + " · " + m : pres ? b.nom() + " · " + b.mm() + " mm" : b.nom(), g.guiWidth() / 2, g.guiHeight() / 2 + 12, 0xFF000000 | b.couleur());
         if (pres && !b.effet().isEmpty()) { int y = g.guiHeight() / 2 + 24; for (var l : mc.font.split(net.minecraft.network.chat.Component.literal(b.effet()), 220)) { g.drawCenteredString(mc.font, l, g.guiWidth() / 2, y, Ecrans.CLAIR); y += 10; } }
     }
 

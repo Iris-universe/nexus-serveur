@@ -181,8 +181,8 @@ public final class Capteurs {
         }
         ouvrir(j, g.pos(), x, false);
     }
-    /** Le nom d'une pièce qu'on regarde dit aussi ce qu'elle mesure. */
-    static void lire(ServerPlayer j, Reseau.Lire g) { var l = j.serverLevel(); if (!l.isLoaded(g.pos()) || !j.canInteractWithBlock(g.pos(), 16) || !(l.getBlockEntity(g.pos()) instanceof CadreBE b) || !(b.trouver(g.pose()) instanceof Posee x)) return; Regle r = Valeurs.capteur(x.pose.id()); if (r != null) PacketDistributor.sendToPlayer(j, new Reseau.Lu(g.pos(), g.pose(), texte(r, x))); }
+    /** Le nom d'une pièce qu'on regarde dit aussi ce qu'elle mesure, ou où elle en est. */
+    static void lire(ServerPlayer j, Reseau.Lire g) { var l = j.serverLevel(); if (!l.isLoaded(g.pos()) || !j.canInteractWithBlock(g.pos(), 16) || !(l.getBlockEntity(g.pos()) instanceof CadreBE b) || !(b.trouver(g.pose()) instanceof Posee x)) return; Regle r = Valeurs.capteur(x.pose.id()); var c = Commandes.genre(x.pose.id()); if (r != null || c != null) PacketDistributor.sendToPlayer(j, new Reseau.Lu(g.pos(), g.pose(), c != null ? Commandes.texte(x) : texte(r, x), c != null && c.roule())); }
 
     // --- dans un cubion sur tuyau ------------------------------------------------------------------------------------------------------------------------------
     /** Son seuil passe : il s'arrête. Il lâche : il repart comme avant. */

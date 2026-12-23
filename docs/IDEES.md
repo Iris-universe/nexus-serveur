@@ -22,3 +22,18 @@ D'où elle vient (**X** = catalogue du xerboxion, **I** = ses idées), et où el
 | Micro (INMP441) | X | déjà là, `bion_micro` ; la face micro du xerboxion fait la même chose |
 | Capteur de courant (SCT013) | I | déjà là : un clic sur un bion secteur montre les watts |
 | Flamme (KY-026) | I | 0.49.0, regroupé avec `bion-thermique` |
+
+## Contrôles
+
+| Idée | Source | État |
+| --- | --- | --- |
+| Bouton (poussoir 12 mm) | X | 0.50.0, `bion-bouton` |
+| Touche mécanique (Kailh Choc, Cherry MX) | X | 0.50.0, `bion-touche` : la molette choisit sa lettre |
+| Clavier (touches + MCP23017) | X | 0.50.0, `bion-clavier` |
+| Trackpad (Azoteq IQS5xx) | X | 0.50.0, `bion-trackpad` |
+| Molette, knob (EC11, KY-040) | X | 0.50.0, `bion-molette` : une seule pièce |
+| Joystick (2 axes + bouton), manette | X | 0.50.0, `bion-joystick` ; la manette = le « Pupitre de pilotage » |
+| Curseur (potentiomètre à glissière) | X | 0.50.0, `bion-curseur` |
+| Tactile (touch de l'ESP32) | X | 0.50.0, `bion-tactile` |
+| Choisir quelle lampe allumer | I | 0.50.0 : un contrôle ne commande que ce qui est clipsé avec lui |
+| Bion interface, clic qui allume | I | déjà là, `bion_interface` |

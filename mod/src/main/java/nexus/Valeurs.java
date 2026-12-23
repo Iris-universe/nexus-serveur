@@ -26,7 +26,7 @@ public final class Valeurs {
     private static Optional<Capteurs.Regle> chercher(String id) {
         if (!Univers.ici(id)) return Optional.empty(); var d = Univers.connue(id); if (d == null) return Optional.empty(); if (!d.brut().has("mesure")) return Optional.empty(); return Optional.of(Capteurs.Regle.lire(d.brut().getAsJsonObject("mesure")));
     }
-    static boolean source(Posee p) { return capteur(p.pose.id()) != null; }
+    static boolean source(Posee p) { return capteur(p.pose.id()) != null || Commandes.genre(p.pose.id()) != null; }
     private static boolean suit(Posee p) { return p.reglage.contains(NOIR) || p.reglage.contains(FORCE) || p.reglage.getByte("auto") == NOTRE; }
 
     // --- la dire ------------------------------------------------------------------------------------------------------------------------------------
@@ -52,6 +52,8 @@ public final class Valeurs {
         Set<CadreBE> relire = new LinkedHashSet<>(); for (var x : g) { var r = Univers.role(x.p().pose.id()); if (r == null) continue; if (r.lampe() > 0 && x.p().reglage.getBoolean(NOIR) == v) { if (v) x.p().reglage.remove(NOIR); else x.p().reglage.putBoolean(NOIR, true); relire.add(x.be()); } if (r.interrupteur()) Machines.basculer(x.be(), x.p(), !v); }
         boolean change = g.stream().anyMatch(x -> x.p().bascule != v && x.p().reglage.getByte("auto") == 0); if (change) { b.basculerVers(p, v); for (var x : g) if (x.p().reglage.getByte("auto") == NOTRE && !x.p().bascule) { x.p().bascule = true; relire.add(x.be()); } if (v) Radio.emettre((ServerLevel) b.getLevel(), g, 40); } for (CadreBE c : relire) { c.setChanged(); Machines.change(c); c.rafraichir(); } b.setChanged();
     }
+    /** Les lampes de sa machine, à tant de % : lumière et watts. */
+    static void forcer(CadreBE b, Posee p, int v) { Set<CadreBE> l = new LinkedHashSet<>(); for (var x : b.relies(p)) { var r = Univers.role(x.p().pose.id()); if (r == null || r.lampe() == 0 || part(x.p()) == v && x.p().reglage.contains(FORCE)) continue; x.p().reglage.putInt(FORCE, v); l.add(x.be()); } for (CadreBE c : l) { c.setChanged(); Machines.change(c); c.rafraichir(); } }
     /** Ce qui reste de courant à une lampe suivie, de 0 à 100. */
     static int part(Posee p) { return p.reglage.getBoolean(NOIR) ? 0 : p.reglage.contains(FORCE) ? Math.clamp(p.reglage.getInt(FORCE), 0, 100) : 100; }
     /** Une lampe éclaire et prend selon sa part ; le reste ne change pas. */
@@ -70,7 +72,7 @@ public final class Valeurs {
         var s = AREVOIR.get(l); if (s == null || s.isEmpty()) return; List<BlockPos> q = List.copyOf(s); s.clear(); Set<Posee> vus = Collections.newSetFromMap(new IdentityHashMap<>());
         for (BlockPos p : q) if (l.isLoaded(p) && l.getBlockEntity(p) instanceof CadreBE b) for (Posee x : List.copyOf(b.poses())) if ((source(x) || suit(x)) && !vus.contains(x)) {
             var g = b.relies(x); boolean la = false; for (var n : g) { vus.add(n.p()); la |= source(n.p()); }
-            if (la) { for (var n : g) if (source(n.p())) { n.p().reglage.remove(VAL); n.p().reglage.remove(VRAI); } continue; }   // relue au prochain tour de Capteurs, et redite à tous
+            if (la) { for (var n : g) if (Commandes.genre(n.p().pose.id()) != null) Commandes.redire(n.be(), n.p()); else if (source(n.p())) { n.p().reglage.remove(VAL); n.p().reglage.remove(VRAI); } continue; }   // relue au prochain tour de Capteurs, et redite à tous
             Set<CadreBE> voir = new LinkedHashSet<>(); for (var n : g) if (suit(n.p())) { CompoundTag r = n.p().reglage; r.remove(NOIR); r.remove(FORCE); if (r.getByte("auto") == NOTRE) { r.remove("auto"); r.remove("dessin"); } n.p().bascule = false; voir.add(n.be()); }
             for (CadreBE c : voir) { c.setChanged(); Machines.change(c); c.rafraichir(); }
         }
@@ -86,6 +88,13 @@ public final class Valeurs {
         byte[] d = new byte[t * t]; byte c = (byte) (t == Dessin.COULEURS ? pct >= 75 ? 0x34 : pct >= 40 ? 0x3C : 0x0C : 0x30), e = (byte) (t == Dessin.COULEURS ? 0x3F : 0x30); String s = "" + v; int l = s.length() * 4 - 1, haut = t == 8 ? 0 : 3; boolean tient = l <= t;
         if (tient) for (int i = 0; i < s.length(); i++) { int[] m = CHIFFRES[s.charAt(i) == '-' ? 10 : s.charAt(i) - '0']; for (int y = 0; y < 5; y++) for (int x = 0; x < 3; x++) if ((m[y] >> 2 - x & 1) != 0) d[(haut + y) * t + (t - l) / 2 + 4 * i + x] = e; }
         int n = Math.round(pct * t / 100f); for (int y = tient ? t == 8 ? 6 : 11 : 0; y < (t == 8 ? 8 : tient ? 14 : 16); y++) for (int x = 0; x < n; x++) d[y * t + x] = c; return d;
+    }
+    /** Lettres de 3 × 5, un chiffre octal par rang. */
+    private static final int[] LETTRES = {025755, 065656, 034443, 065556, 074647, 074644, 034553, 055755, 072227, 011152, 055655, 044447, 057755, 065555, 025552, 065644, 025563, 065655, 034216, 072222, 055557, 055552, 055775, 055255, 055222, 071247};
+    /** Des lettres : les deux dernières sur 8 × 8, les huit dernières en deux rangs sur 16 × 16. */
+    static byte[] ecrit(int t, String s) {
+        byte[] d = new byte[t * t]; int n = t / 4, rangs = t / 8; if (s.length() > n * rangs) s = s.substring(s.length() - n * rangs); byte c = (byte) (t == Dessin.COULEURS ? 0x0F : 0x30);
+        for (int i = 0; i < s.length(); i++) { char k = s.charAt(i); if (k == ' ') continue; int x0 = i % n * 4 + (s.length() == 1 ? (t - 3) / 2 : 0), y0 = i / n * 8 + 1; for (int y = 0; y < 5; y++) { int m = k <= '9' ? CHIFFRES[k - '0'][y] : LETTRES[k - 'A'] >> 3 * (4 - y) & 7; for (int x = 0; x < 3; x++) if ((m >> 2 - x & 1) != 0) d[(y0 + y) * t + x0 + x] = c; } } return d;
     }
     private Valeurs() {}
 }

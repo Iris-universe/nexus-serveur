@@ -380,9 +380,23 @@ public final class Reseau {
         static final Type<Lire> T = Reseau.type("lire"); static final StreamCodec<ByteBuf, Lire> C = StreamCodec.composite(BlockPos.STREAM_CODEC, Lire::pos, Pose.C, Lire::pose, Lire::new);
         @Override public Type<Lire> type() { return T; }
     }
-    public record Lu(BlockPos pos, Pose pose, String texte) implements CustomPacketPayload {
-        static final Type<Lu> T = Reseau.type("lu"); static final StreamCodec<ByteBuf, Lu> C = StreamCodec.composite(BlockPos.STREAM_CODEC, Lu::pos, Pose.C, Lu::pose, COURT, Lu::texte, Lu::new);
+    public record Lu(BlockPos pos, Pose pose, String texte, /** La molette de la souris agit dessus. */ boolean roule) implements CustomPacketPayload {
+        static final Type<Lu> T = Reseau.type("lu"); static final StreamCodec<ByteBuf, Lu> C = StreamCodec.composite(BlockPos.STREAM_CODEC, Lu::pos, Pose.C, Lu::pose, COURT, Lu::texte, ByteBufCodecs.BOOL, Lu::roule, Lu::new);
         @Override public Type<Lu> type() { return T; }
+    }
+
+    /** Un clavier s'ouvre, avec ce qui y est écrit ; puis une touche à la fois (Commandes.nom). */
+    public record ClavierVu(BlockPos pos, Pose pose, String mot) implements CustomPacketPayload {
+        static final Type<ClavierVu> T = Reseau.type("clavier"); static final StreamCodec<ByteBuf, ClavierVu> C = StreamCodec.composite(BlockPos.STREAM_CODEC, ClavierVu::pos, Pose.C, ClavierVu::pose, COURT, ClavierVu::mot, ClavierVu::new);
+        @Override public Type<ClavierVu> type() { return T; }
+    }
+    public record Taper(BlockPos pos, Pose pose, int touche) implements CustomPacketPayload {
+        static final Type<Taper> T = Reseau.type("taper"); static final StreamCodec<ByteBuf, Taper> C = StreamCodec.composite(BlockPos.STREAM_CODEC, Taper::pos, Pose.C, Taper::pose, ByteBufCodecs.VAR_INT, Taper::touche, Taper::new);
+        @Override public Type<Taper> type() { return T; }
+    }
+    public record Rouler(BlockPos pos, Pose pose, int sens) implements CustomPacketPayload {
+        static final Type<Rouler> T = Reseau.type("rouler"); static final StreamCodec<ByteBuf, Rouler> C = StreamCodec.composite(BlockPos.STREAM_CODEC, Rouler::pos, Pose.C, Rouler::pose, ByteBufCodecs.INT, Rouler::sens, Rouler::new);
+        @Override public Type<Rouler> type() { return T; }
     }
 
     /** Tic, là où il est : ou = 1 une pièce posée, 2 un cubion qui roule, 3 le téléphone du joueur ; genre = Nid (anneau, matrice, hologramme) ; x y z en millièmes. 0 : il n'est plus là. */
@@ -440,7 +454,7 @@ public final class Reseau {
     }
 
     /** Le langage entre le jeu et le serveur. Il ne change que si un message change en cassant : une petite version du mod reste compatible. */
-    static final String LANGAGE = "26";
+    static final String LANGAGE = "27";
     static void enregistrer(RegisterPayloadHandlersEvent e) {
         var r = e.registrar(LANGAGE);
         r.playToClient(Pieces.T, Pieces.C, (p, c) -> { if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) return; Catalogue.recevoir(p.liste); nexus.client.NexusClient.pieces(p); });
@@ -464,6 +478,7 @@ public final class Reseau {
         r.playToServer(NetGeste.T, NetGeste.C, (p, c) -> Toile.geste((ServerPlayer) c.player(), p)); r.playToServer(InfoRegle.T, InfoRegle.C, (p, c) -> Toile.regler((ServerPlayer) c.player(), p));
         r.playToClient(CapteurVu.T, CapteurVu.C, (p, c) -> nexus.client.Sonde.vu(p)); r.playToServer(CapteurGeste.T, CapteurGeste.C, (p, c) -> Capteurs.geste((ServerPlayer) c.player(), p));
         r.playToClient(Lu.T, Lu.C, (p, c) -> nexus.client.Sonde.lu(p)); r.playToServer(Lire.T, Lire.C, (p, c) -> Capteurs.lire((ServerPlayer) c.player(), p));
+        r.playToClient(ClavierVu.T, ClavierVu.C, (p, c) -> nexus.client.Clavier.vu(p)); r.playToServer(Taper.T, Taper.C, (p, c) -> Commandes.touches((ServerPlayer) c.player(), p)); r.playToServer(Rouler.T, Rouler.C, (p, c) -> Commandes.rouler((ServerPlayer) c.player(), p));
         r.playToClient(TicVu.T, TicVu.C, (p, c) -> nexus.client.Tic.recu(p));
         r.playToClient(Partir.T, Partir.C, (p, c) -> nexus.client.Bascule.partir(p, c.connection())); r.playToClient(Approche.T, Approche.C, (p, c) -> nexus.client.Bascule.approcher(p.adresse, c.connection())); r.playToServer(Rate.T, Rate.C, (p, c) -> Passager.rate((ServerPlayer) c.player()));
         r.configurationToClient(Attente.T, Attente.C, (p, c) -> nexus.client.Bascule.attente(c)); r.configurationToServer(Franchir.T, Franchir.C, (p, c) -> { String non = Passager.presenter(((net.minecraft.server.network.ServerCommonPacketListenerImpl) c.listener()).getOwner().getId(), p.sac); if (non != null) c.disconnect(net.minecraft.network.chat.Component.literal(non)); else c.finishCurrentTask(Porche.T); });

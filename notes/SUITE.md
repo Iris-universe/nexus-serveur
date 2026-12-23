@@ -1,3 +1,4 @@
-0.50.0 · Des boutons, un joystick et un clavier qui pilotent tes machines
-- 🔨 **Bouton, touche, clavier, trackpad, molette, joystick, curseur, tactile** : chacun commande vraiment ce qui est clipsé avec lui
-- 💡 **Après** : une télécommande qui apprend, une carte NFC, un cadenas, un compteur, un buzzer qui parle
+0.51.0 · Un cadenas, des cartes, une télécommande et un buzzer qui parle
+- 🔨 **Cadenas** sur un coffre ou une porte, ouvert par ta **carte NFC**
+- 🔨 **Télécommande** qui apprend quatre cubions, **clavier pilotable** qui refait ce que tu as tapé
+- 🔨 **Buzzer qui parle**, **compteur**, et **regard** : cliquer sans les mains

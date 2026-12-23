@@ -1,0 +1,2 @@
+{"rang":15,"nom":"Lampe et son curseur","effet":"Clique sur le curseur, ou roule la molette dessus : la lampe suit.","mots":"variateur, lumière, lampe, curseur, molette, potentiomètre, dimmer","blocs":[
+ {"o":[0,0,0],"pieces":[{"id":"essai:batterie","c":[22,2,30],"rot":8,"r":"{J:408000}"},{"id":"cubion","c":[28,0,28],"rot":8},{"id":"essai:bion-curseur","c":[29,3,26],"rot":8},{"id":"essai:lampe","c":[36,2,30],"rot":8}]}]}

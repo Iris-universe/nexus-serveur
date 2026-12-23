@@ -19,7 +19,7 @@ public final class Posee {
     /** Un bion inventé dit lui-même si sa lumière brille : 0 = pas un bion inventé (elle suit `on`), 1 = éteinte, 2 = allumée. */
     byte vue;
     /** Pour son programme (Programme) : il est en train d'émettre ; sourd jusque-là ; pas faits dans cette seconde ; prochaine note permise. */
-    boolean emet; long entendu, recu, seconde, note; int pas;
+    boolean emet; long entendu, recu, seconde, note; int pas; /** Un contrôle : quand on l'a touché en dernier. */ long presse;
     /** Ce qu'on voit briller. */
     public boolean brille() { return vue == 0 ? on && Programme.de(pose.id()) == null : vue == 2; }
 

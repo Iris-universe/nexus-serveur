@@ -80,6 +80,10 @@ E = {
   "blocs": [bloc(0, 0, 0, p("cubion", 28, 0, 28), p("face_matrice", 30, 2, 28), p("bion-camera", 30, 8, 30))]},
  "lampe-presence": {"nom": "Lampe qui te sent", "effet": "Elle s'allume quand quelqu'un est à 5 m, même derrière un mur.", "mots": "présence, détecteur, mouvement, radar, lampe, lumière, capteur, automatique",
   "blocs": [bloc(0, 0, 0, p("cubion", 28, 0, 28), p("face_rgb", 28, 0, 28), p("bion-radar", 30, 8, 30))]},
+ "lampe-variable": {"nom": "Lampe et son curseur", "effet": "Clique sur le curseur, ou roule la molette dessus : la lampe suit.", "mots": "variateur, lumière, lampe, curseur, molette, potentiomètre, dimmer",
+  "blocs": [bloc(0, 0, 0, batterie(22, 2, 30), p("cubion", 28, 0, 28), p("bion-curseur", 29, 3, 26), p("lampe", 36, 2, 30))]},
+ "pupitre-pilotage": {"nom": "Pupitre de pilotage", "effet": "Un joystick, sa radio et un écran. Il pilote les cubions sur tuyau qui ont une radio, à 128 blocs.", "mots": "joystick, manette, piloter, télécommande, radio, cubion, tuyau",
+  "blocs": [bloc(0, 0, 0, p("cubion", 28, 0, 28), p("bion-joystick", 30, 2, 26), p("bion_radio", 36, 2, 30), p("face_matrice", 30, 7, 30, 4))]},
  "usine": {"nom": "Usine complète", "effet": "Sa foreuse contre la roche, un coffre devant la pince du bout : elle mine, trie, fond, vend, achète et range des bions finis.", "mots": "usine, automatique, chaîne, production, miner, mine, minerai, trier, fondre, four, lingot, magasin, vendre, ligne, robot",
   "blocs": usine(), "roulants": [{"o": [0, 0, 0], "vers": "nord", "pieces": [p("face-foreuse", 0, 0, 0), *PILES, *FACES]}]},
 }

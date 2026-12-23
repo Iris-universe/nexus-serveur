@@ -117,6 +117,8 @@ public class CubionTuyau extends Entity {
     private Direction vers() { return sens > 0 ? devant() : devant().getOpposite(); }
     /** Un signal : il part comme la dernière fois, ou il s'arrête. */
     void basculer() { attend = false; main = tickCount + 200; finMarche = finTour = 0; if (marche() != 0 || tourne() != 0) stop(); else aller(dernier == 0 && dernierTour == 0 ? 1 : dernier, dernierTour); }
+    /** Un joystick ou des flèches le tiennent : ce sens-là, tant qu'on ne lâche pas. */
+    void manette(int m, int t) { attend = false; main = tickCount + 200; finMarche = finTour = 0; if (m == 0 && t == 0) stop(); else if (m != marche() || t != tourne()) aller(m, t); }
     void ordre(net.minecraft.server.level.ServerPlayer j, char q) {
         attend = false; main = tickCount + 200; finMarche = finTour = 0; switch (q) { case 'a' -> aller(marche() > 0 ? 0 : 1, tourne()); case 'r' -> aller(marche() < 0 ? 0 : -1, tourne()); case 'g' -> aller(marche(), tourne() < 0 ? 0 : -1); case 'd' -> aller(marche(), tourne() > 0 ? 0 : 1); case 's' -> stop(); case 'm' -> { if (!j.isPassenger()) j.startRiding(this); } default -> { } }
     }
