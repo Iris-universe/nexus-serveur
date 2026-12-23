@@ -21,7 +21,7 @@ public final class Fondu {
     private static long debut; private static boolean la;
     /** Ce qu'on a dessiné à la dernière image, puis ce qu'on avait à l'échange. */
     private static final float[] air = new float[5], vieilAir = new float[5]; private static final int[] lum = new int[256], vieilleLum = new int[256]; private static boolean aAir, aLum;
-    private static final TextureTarget[] faces = new TextureTarget[6]; private static int prises; private static boolean ciel; private static Rendu.Vu ancien;
+    private static final TextureTarget[] faces = new TextureTarget[6]; private static int prises; private static boolean ciel, repete; private static Rendu.Vu ancien;
 
     /** 1 à l'échange, 0 quand c'est fini. */
     static float reste() { if (!la) return 0; float t = (System.nanoTime() / 1_000_000 - debut) / (float) DUREE; if (t >= 1) { la = false; ciel = false; ancien = null; return 0; } return 1 - t * t * (3 - 2 * t); }
@@ -35,7 +35,10 @@ public final class Fondu {
     static void brancher(IEventBus jeu) {
         jeu.addListener(EventPriority.LOWEST, (ViewportEvent.ComputeFogColor e) -> { if (!ici()) return; float r = reste(); if (r > 0) { e.setRed(Mth.lerp(r, e.getRed(), vieilAir[0])); e.setGreen(Mth.lerp(r, e.getGreen(), vieilAir[1])); e.setBlue(Mth.lerp(r, e.getBlue(), vieilAir[2])); } air[0] = e.getRed(); air[1] = e.getGreen(); air[2] = e.getBlue(); });
         jeu.addListener(EventPriority.LOWEST, true, (ViewportEvent.RenderFog e) -> { if (e.getMode() != FogRenderer.FogMode.FOG_TERRAIN || !ici()) return; float r = reste(); if (r > 0) { e.setNearPlaneDistance(Mth.lerp(r, e.getNearPlaneDistance(), vieilAir[3])); e.setFarPlaneDistance(Mth.lerp(r, e.getFarPlaneDistance(), vieilAir[4])); e.setCanceled(true); } air[3] = e.getNearPlaneDistance(); air[4] = e.getFarPlaneDistance(); aAir = true; });
-        jeu.addListener((RenderLevelStageEvent e) -> { if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_SKY || !ici()) return; if (Bascule.enRoute() && prises != 63 && !Shaders.paquet()) photographier(e); float r = reste(); if (r > 0 && ciel) peindre(e, r); });
+        jeu.addListener((RenderLevelStageEvent e) -> { if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_SKY || !ici()) return; if (Shaders.paquet()) return;
+            // la première fois, la carte graphique prépare ses programmes : ça se fait en entrant dans un monde, quand tout se charge, pas à la première porte
+            if (!repete) { if (prises != 63) photographier(e); else { peindre(e, .004f); prises = 0; repete = true; } return; }
+            if (Bascule.enRoute() && prises != 63) photographier(e); float r = reste(); if (r > 0 && ciel) peindre(e, r); });
     }
     /** On dessine le monde où est le joueur, pas celui d'une porte. */
     private static boolean ici() { return Pochoir.la() == null && !Bascule.enCours(); }
