@@ -23,11 +23,14 @@ final class Clips {
         for (int n = 0; n < b.connecteurs().size(); n++) { Connecteur c = b.connecteurs().get(n); un(l, c, new float[]{c.x() - t[0] / 2f, c.y() - t[1] / 2f, b.plaque() ? c.z() - 8 : c.z() - t[2] / 2f}, MARQUE + n, on, fin); }
     }
     private static void un(List<BakedQuad> l, Connecteur c, float[] o, int marque, boolean on, boolean fin) {
-        boolean grand = c.taille() == Connecteur.GRAND; Face f = new Face(l, c.vers(), o, marque, grand ? "connecteur_64" : "connecteur_16", grand ? 32 : 8); float d = grand ? 31 : 7.8f;
+        boolean grand = c.taille() == Connecteur.GRAND; if (c.taille() == Connecteur.PLAT) { plaque(new Face(l, c.vers(), o, marque, "connecteur_28", 14)); if (on) new Face(l, c.vers(), o, marque, "connecteur_on", 8).plat(-6, -6, 6, 6, .7f, true); return; }
+        Face f = new Face(l, c.vers(), o, marque, grand ? "connecteur_64" : "connecteur_16", grand ? 32 : 8); float d = grand ? 31 : 7.8f;
         f.plat(-d, -d, d, d, .5f, false); if (on) new Face(l, c.vers(), o, marque, "connecteur_on", 8).plat(-6.5f, -6.5f, 6.5f, 6.5f, .7f, true);
         if (grand) for (int k = 0; k < 4; k++) dent(f, 22.5 + 90 * k, fin ? 4 : 1);
         else if (fin) for (int k = 0; k < 4; k++) { double a = k * Math.PI / 2; float[][] p = {{6.3f, 2.1f}, {7.35f, 2.1f}, {7.35f, 7.2f}, {4.85f, 4.75f}}; for (float[] q : p) { double x = q[0] * Math.cos(a) - q[1] * Math.sin(a), y = q[0] * Math.sin(a) + q[1] * Math.cos(a); q[0] = (float) x; q[1] = (float) y; } f.bloc(p, .4f, 1); }
     }
+    /** La plaque vissée : au ras de la face, ou visible sur ses côtés quand le corps est en retrait. */
+    private static void plaque(Face f) { float d = (float) (Connecteur.PLAT / 2.0), e = (float) -Connecteur.EP, h = .4f; f.plat(-d, -d, d, d, h, false); float[][] c = {{-d, -d}, {d, -d}, {d, d}, {-d, d}}; for (int i = 0; i < 4; i++) { float[] a = c[i], b = c[(i + 1) % 4]; f.quad(new float[]{a[0], a[1], e}, new float[]{b[0], b[1], e}, new float[]{b[0], b[1], h}, new float[]{a[0], a[1], h}); } }
     /** Une dent de la couronne : son dessus, ses deux flancs en rampe, ses deux parois. */
     private static void dent(Face f, double milieu, int n) {
         float r0 = Connecteur.R0 + Connecteur.JEU, r1 = Connecteur.R1, h = Connecteur.DENT + .3f, b = .4f; double s = Connecteur.SOMMET, p = Connecteur.PLAN;

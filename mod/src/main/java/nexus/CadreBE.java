@@ -91,7 +91,15 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
         if (level instanceof ServerLevel l && !Radio.concerne(this)) Radio.sortir(l, worldPosition); change(); return s;
     }
     /** Cette pièce en devient une autre, dans la même place : le circuit sort de sa plaque. */
-    boolean remplacer(Posee p, Pose q) { if (!poses.contains(p) || !q.valide()) return false; for (Posee o : poses) if (o != p && o.pose.gene(q)) return false; Posee n = new Posee(q); n.ancien = p.ancien; poses.set(poses.indexOf(p), n); change(); return true; }
+    boolean remplacer(Posee p, Pose q) { if (!poses.contains(p) || !q.valide()) return false; for (Posee o : poses) if (o != p && o.pose.gene(q)) return false; Posee n = new Posee(q); n.ancien = p.ancien; n.mixte = p.mixte; poses.set(poses.indexOf(p), n); change(); return true; }
+    /** Une pièce posée tourne d'un quart de tour, en gardant ce qu'elle fait : elle reste clipsée, et tout ce qu'elle relie est recalculé. */
+    boolean tourner(Posee p, Direction vise, boolean plus) {
+        if (!poses.contains(p) || portail() || p.pose.cage() || Etabli.prototype(p.pose.id()) || p.reglage.contains("imp") || p.reglage.contains("bra") || p.reglage.contains("bouge")) return false;
+        boolean vissee = p.pose.montee() && Montage.prevue(poses.stream().filter(o -> o != p).toList(), p.pose); Pose q = Connecteur.quart(this, p, vise, plus); if (q == null || !Borne.de(worldPosition, q).equals(Borne.de(worldPosition, p.pose))) return false;
+        for (Posee o : poses) if (o != p && (o.pose.gene(q) || Connecteur.mord(q, o.pose) && !Connecteur.mord(p.pose, o.pose))) return false; if (vissee && !Montage.prevue(poses.stream().filter(o -> o != p).toList(), q)) return false;
+        for (Posee o : poses) if (o != p && o.pose.cage() && o.pose.contient(p.pose) && !o.pose.contient(q)) return false;
+        var dock = surDock(p); Posee n = new Posee(q, p.reglage); n.on = p.on; n.jusqua = p.jusqua; n.vue = p.vue; n.ancien = p.ancien; n.mixte = p.mixte; poses.set(poses.indexOf(p), n); debrancher(dock); alimenter(List.of(n)); change(); return true;
+    }
     /** Deux demi-frames qui se touchent deviennent un cubion ; ce qui est monté dessus reste en place. */
     void fondre(Pose p) {
         Posee a = trouver(p); if (a == null) return;
@@ -267,14 +275,14 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
     @Override protected void saveAdditional(CompoundTag t, HolderLookup.Provider r) {
         super.saveAdditional(t, r);
         ListTag l = new ListTag(); for (Posee p : poses) l.add(p.ecrire());
-        t.put("poses", l); t.putByte("liens", (byte) 1);
+        t.put("poses", l); t.putByte("liens", (byte) 2);
     }
     @Override protected void loadAdditional(CompoundTag t, HolderLookup.Provider r) {
         super.loadAdditional(t, r);
-        List<Pose> avant = level != null && level.isClientSide ? poses.stream().map(p -> p.pose).toList() : null; boolean vieux = !t.contains("liens");   // sans ce mot : posé avant les connecteurs
+        List<Pose> avant = level != null && level.isClientSide ? poses.stream().map(p -> p.pose).toList() : null; byte age = t.getByte("liens");   // 0 : posé avant les connecteurs ; 1 : avant la plaque
         poses.clear(); vue = pleine = null; groupes = null; ecoute = -1; plein();
         if (t.getBoolean("coque")) poses.add(new Posee(new Pose("cubion", 28, 0, 28, Rot.de(Direction.NORTH))));
-        for (Tag x : t.getList("poses", Tag.TAG_COMPOUND)) { Posee p = Posee.lire((CompoundTag) x); if (p != null && libre(p.pose)) { p.ancien |= vieux; poses.add(p); } }
+        for (Tag x : t.getList("poses", Tag.TAG_COMPOUND)) { Posee p = Posee.lire((CompoundTag) x); if (p != null && libre(p.pose)) { p.ancien |= age == 0; p.mixte |= age < 2; poses.add(p); } }
         List<Cable> k = new ArrayList<>(); for (Tag x : t.getList("cables", Tag.TAG_COMPOUND)) { CompoundTag c = (CompoundTag) x; k.add(new Cable(c.getInt("de"), new ElecBE.Lien(BlockPos.of(c.getLong("p")), c.getInt("n"), Courant.Genre.CADRE))); } cables = k;
         if (level != null && level.isClientSide) { nexus.client.Convois.suivre(this); if (!cables.isEmpty()) nexus.client.Electricite.suivre(this); if (Imprimante.occupe(poses)) nexus.client.Impression.suivre(this); if (level.isClientSide && Brasage.occupe(poses)) nexus.client.Soudage.suivre(this); requestModelDataUpdate(); level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_ALL_IMMEDIATE); if (!avant.equals(poses.stream().map(p -> p.pose).toList())) voisins(); }
     }

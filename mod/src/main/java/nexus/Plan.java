@@ -199,12 +199,12 @@ public final class Plan {
         for (Compo c : composants) for (int k = 0; k < 3; k++) { a[k] = Math.max(0, Math.min(a[k], c.min(k))); b[k] = Math.min(mm, Math.max(b[k], c.max(k))); }
     }
     /**
-     * Les faces libres ont toutes un connecteur, sans que le joueur le demande : au milieu, le grand si la face est pleine sur 64 mm, sinon le petit.
+     * Les faces libres ont toutes un connecteur, sans que le joueur le demande : au milieu, la plaque si la face est pleine sur 28 mm, sinon le petit de 16.
      * Un écran, un micro, un bouton ou un trou à cet endroit : pas de connecteur. Places en mm dans le cube du plan.
      */
     public List<Connecteur> connecteurs() {
         int[] a = {mm, mm, mm}, b = {0, 0, 0}; bornes(a, b); List<Connecteur> l = new ArrayList<>(); if (b[0] <= a[0]) return l;
-        for (Direction d : Direction.values()) for (int t : new int[]{Connecteur.GRAND, Connecteur.PETIT}) if (carre(a, b, d, t) != null) { float[] p = new float[3]; for (int k = 0; k < 3; k++) p[k] = (a[k] + b[k]) / 2f; int k = d.getAxis().ordinal(); p[k] = d.getAxisDirection() == Direction.AxisDirection.POSITIVE ? b[k] : a[k]; l.add(new Connecteur(p[0], p[1], p[2], d, t)); break; }
+        for (Direction d : Direction.values()) for (int t : new int[]{Connecteur.PLAT, Connecteur.PETIT}) if (carre(a, b, d, t) != null) { float[] p = new float[3]; for (int k = 0; k < 3; k++) p[k] = (a[k] + b[k]) / 2f; int k = d.getAxis().ordinal(); p[k] = d.getAxisDirection() == Direction.AxisDirection.POSITIVE ? b[k] : a[k]; l.add(new Connecteur(p[0], p[1], p[2], d, t)); break; }
         return l;
     }
     /** Les cases de surface qu'il prendrait : étage, puis première et dernière dans les deux sens de la face ; null : elles ne sont pas toutes là. */
@@ -235,23 +235,26 @@ public final class Plan {
     /** Ce que ce bion éclaire quand sa lampe est allumée ; 0 si la lumière ne sort pas. */
     int eclat() { boolean[] air = air(); int m = 0; for (Compo c : composants) if (c.piece().eclat() > m && libre(c, air)) m = c.piece().eclat(); return m; }
 
-    /** La coque seule, en STL, avec le motif de ses connecteurs : de quoi l'imprimer pour de vrai. */
-    public byte[] stl() { return Coque.stl(this, connecteurs()); }
+    /** La coque seule, à l'imprimante : ses cases, le logement de chaque connecteur avec ses trous de vis, et la place de chaque composant. */
+    public Volume volume() {
+        Volume v = new Volume(); int c = v(); boolean[] pris = new boolean[CASES];
+        for (int y = 0; y < N; y++) for (int z = 0; z < N; z++) for (int x = 0; x < N; x++) { int t = forme[i(x, y, z)]; if (t == 0 || pris[i(x, y, z)]) continue; int[] b = {x, y, z, x + 1, y + 1, z + 1};
+            for (int a = 0; a < 3; a++) while (b[a + 3] < N && tranche(forme, pris, b, a, t)) b[a + 3]++; for (int Y = b[1]; Y < b[4]; Y++) for (int Z = b[2]; Z < b[5]; Z++) for (int X = b[0]; X < b[3]; X++) pris[i(X, Y, Z)] = true;
+            v.cases.add(Volume.Forme.boite(b[0] * c, b[1] * c, b[2] * c, b[3] * c, b[4] * c, b[5] * c, 0, t)); }
+        for (Connecteur k : connecteurs()) k.loger(v, v.cases, 1); for (Compo k : composants) if (!k.piece().fait().equals("contact")) v.trous.add(Volume.Forme.boite(k.x, k.y, k.z, k.max(0), k.max(1), k.max(2), 0, 0)); return v;
+    }
+    public byte[] stl() { return volume().peau(.5, 6_000_000).stl(); }
     /** Pour qui le fabrique en vrai : où sont les connecteurs, ce qu'il leur faut, comment les câbler, et ce qui n'est pas sûr. */
     public String connecteursTexte() {
-        var l = connecteurs(); if (l.isEmpty()) return "\nConnecteurs : aucun, toutes les faces sont prises.\n"; int n = l.size(); long g = l.stream().filter(c -> c.taille() == Connecteur.GRAND).count(), petits = n - g;
-        StringBuilder s = new StringBuilder("\nConnecteurs : " + n + ", à l'essai\nÀ L'ESSAI : la mécanique est dessinée, la partie électrique n'a jamais été fabriquée ni essayée. Fais-en deux avant d'en faire vingt.\n");
+        var l = connecteurs(); if (l.isEmpty()) return "\nConnecteurs : aucun, toutes les faces sont prises.\n"; long petits = l.stream().filter(c -> !c.plaque()).count(), n = l.size() - petits;
+        StringBuilder s = new StringBuilder("\nConnecteurs : " + l.size() + ", à l'essai\nÀ L'ESSAI : tout est dessiné, rien n'a été fabriqué ni essayé, ni la force ni le contact. Fais-en deux avant d'en faire vingt.\n");
         for (Connecteur c : l) { s.append("- ").append(c.cote()).append(" : ").append(c.taille()).append(" mm, milieu à ").append(Math.round(c.x())).append(", ").append(Math.round(c.y())).append(", ").append(Math.round(c.z())); String x = derriere(c); if (x != null) s.append(" ; trop près derrière : ").append(x); s.append("\n"); }
-        s.append("Pièces : ").append(n).append(" x disque contact-bion-v4-3 (Ø 12,9, épais de 1 mm), ").append(3 * n).append(" x picot à ressort C5221287, ").append(n).append(" x résistance 220 ohms"); if (g > 0) s.append(", ").append(8 * g).append(" x aimant Ø 6 x 3"); if (petits > 0) s.append(", ").append(8 * petits).append(" x aimant Ø 2 x 2");
-        s.append("\nAimants : une dent, le nord dehors ; un creux, le sud dehors. Le même partout, sinon deux bions se repoussent.\nCâblage de chaque disque, du centre vers le bord : +5V, DATA, GND. Tous les +5V ensemble, tous les GND ensemble, et chaque DATA vers la puce à travers sa résistance de 220 ohms.\nÀ percer dans la coque, au milieu de chaque motif : un trou de 9 mm pour les fils. Les dents dépassent de la coque : il faut des supports sous la face du bas.\n");
-        if (petits > 0) s.append("Un petit connecteur entouré de coque à plus de 21 mm de son centre bute, en vrai, sur les dents d'un connecteur de 64 : le jeu n'en tient pas compte.\n"); return s.toString();
+        if (n > 0) s.append(Connecteur.liste((int) n)); if (petits > 0) s.append("Pour les ").append(petits).append(" petits (16 mm) : ").append(petits).append(" x disque contact-bion-v4-3, ").append(3 * petits).append(" x picot C5221287, ").append(8 * petits).append(" x aimant Ø 2 x 2 (une clé, le nord dehors ; un creux, le sud). Ils ne vont que sur un autre petit.\n"); return s.toString();
     }
     private String derriere(Connecteur c) {
         int k = c.vers().getAxis().ordinal(); float[] m = {c.x(), c.y(), c.z()}; double f = Connecteur.fond(c.taille()), d = c.taille() / 2.0; boolean plus = c.vers().getAxisDirection() == Direction.AxisDirection.POSITIVE;
         for (Compo x : composants) { if (x.piece().fait().equals("contact")) continue; boolean la = true; for (int i = 0; i < 3; i++) { double a = i != k ? m[i] - d : plus ? m[i] - f : m[i], b = i != k ? m[i] + d : plus ? m[i] : m[i] + f; la &= x.min(i) < b && x.max(i) > a; } if (la) return x.piece().nom(); } return null;
     }
-    /** Pour Coque : les cases de surface sous ce connecteur. */
-    int[] carre(Connecteur c) { int[] a = {mm, mm, mm}, b = {0, 0, 0}; bornes(a, b); return carre(a, b, c.vers(), c.taille()); }
     /** Il y a un composant dans cette case. Des contacts posés là où vient un connecteur n'y comptent pas : ses trois anneaux les remplacent. */
     boolean prise(int x, int y, int z) { return en(false, x, y, z); }
     private boolean contacts(int[] c) { return en(true, c[0], c[1], c[2]) && !prise(c[0], c[1], c[2]); }

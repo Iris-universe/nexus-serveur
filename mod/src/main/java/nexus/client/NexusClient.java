@@ -33,7 +33,7 @@ import nexus.*;
 @Mod(value = "nexus", dist = Dist.CLIENT)
 public class NexusClient {
     static final List<String> DECORS = List.of("vaisseau", "cubion_tuyau");
-    static final KeyMapping ZOOM = new KeyMapping("key.nexus.zoom", InputConstants.KEY_C, "key.categories.nexus"), REGARDER = new KeyMapping("key.nexus.regarder", InputConstants.KEY_V, "key.categories.nexus");
+    static final KeyMapping ZOOM = new KeyMapping("key.nexus.zoom", InputConstants.KEY_C, "key.categories.nexus"), REGARDER = new KeyMapping("key.nexus.regarder", InputConstants.KEY_V, "key.categories.nexus"), QUART = new KeyMapping("key.nexus.quart", InputConstants.KEY_R, "key.categories.nexus");
     /** 1 = vue normale. */
     private static float zoom = 1; private static double finesse = 1;
     private static long image0; private static int attendre;
@@ -48,7 +48,7 @@ public class NexusClient {
         bus.addListener((ModelEvent.ModifyBakingResult e) -> e.getModels().replaceAll((k, m) -> k.id().equals(Registre.id("anneau")) && !k.variant().equals("inventory") ? new Passages.CadreVu(m) : k.id().equals(Registre.id("cadre")) ? new CadreModele(m)
             : k.id().equals(Registre.id("tuyau")) && !k.variant().equals("inventory") ? new TuyauModele(m) : k.id().equals(Registre.id("cubion")) && k.variant().equals("inventory") ? new CadreModele.Contenu(m) : k.id().equals(Registre.id("ensemble")) && k.variant().equals("inventory") ? new EnsembleVue.EnMain(m) : k.id().equals(Registre.id("piece")) && k.variant().equals("inventory") ? new Boites.EnMain(m) : k.variant().equals("inventory") && Catalogue.BIONS.containsKey(k.id().getPath()) && Catalogue.BIONS.get(k.id().getPath()).leds() > 0 ? new Matrice.EnMain(new Clips.EnMain(m, Catalogue.BIONS.get(k.id().getPath())), Catalogue.BIONS.get(k.id().getPath())) : k.variant().equals("inventory") && Catalogue.BIONS.containsKey(k.id().getPath()) && !Catalogue.BIONS.get(k.id().getPath()).connecteurs().isEmpty() ? new Clips.EnMain(m, Catalogue.BIONS.get(k.id().getPath())) : m));
         bus.addListener((ModelEvent.BakingCompleted e) -> CadreModele.recharger(e.getModels()));
-        bus.addListener((RegisterKeyMappingsEvent e) -> { e.register(ZOOM); e.register(REGARDER); });
+        bus.addListener((RegisterKeyMappingsEvent e) -> { e.register(ZOOM); e.register(REGARDER); e.register(QUART); });
         bus.addListener((RegisterGuiLayersEvent e) -> e.registerAbove(VanillaGuiLayers.CROSSHAIR, Registre.id("visee"), (g, t) -> etiquette(g))); bus.addListener((RegisterGuiLayersEvent e) -> e.registerAbove(VanillaGuiLayers.HOTBAR, Registre.id("barres"), (g, t) -> Telephone.barres(g)));
         bus.addListener((EntityRenderersEvent.RegisterRenderers e) -> {
             e.registerEntityRenderer(Registre.VAISSEAU.get(), VaisseauVu::new);
@@ -94,18 +94,23 @@ public class NexusClient {
         if (mc.player == null) return;
         ItemStack s = mc.player.getMainHandItem(); boolean bion = s.getItem() instanceof BionItem b && b.bion(s) != null;
         if (attendre > 0) { attendre--; if (bion && mc.screen == null) { attendre = 0; mc.setScreen(new GrosPlan(s)); } }
+        while (QUART.consumeClick()) if (mc.screen == null) { boolean plus = !mc.player.isShiftKeyDown(); if (bion && CadreBlock.enMain(mc.player)) tourner(mc.player, plus); else if (!(s.getItem() instanceof EnsembleItem) && mc.hitResult instanceof BlockHitResult h && h.getType() == HitResult.Type.BLOCK) { Posee v = vise(h); if (v != null) PacketDistributor.sendToServer(new Reseau.Quart(h.getBlockPos(), v.pose, h.getDirection().get3DDataValue(), plus)); } }
         while (REGARDER.consumeClick()) if (bion && mc.screen == null) mc.setScreen(new GrosPlan(s));
     }
     /** Molette + accroupi, un bion en main : un quart de tour (une face tourne sur elle-même). */
     private static void molette(InputEvent.MouseScrollingEvent e) {
         LocalPlayer j = Minecraft.getInstance().player;
         if (j == null || !precis(j) || Minecraft.getInstance().screen != null) return;
-        ItemStack s = j.getMainHandItem(); boolean plus = e.getScrollDeltaY() > 0; int r;
+        tourner(j, e.getScrollDeltaY() > 0); e.setCanceled(true);
+    }
+    /** Ce qu'on a en main, avant de le poser : un quart de tour autour du connecteur qu'on vise. */
+    private static void tourner(LocalPlayer j, boolean plus) {
+        ItemStack s = j.getMainHandItem(); int r;
         var vu = cible(); if (vu != null && vu.pose().montee() && !vu.clip()) { int k = s.getOrDefault(Registre.ROT.get(), 0); r = k & ~3 | (k + (plus ? 1 : 3)) & 3; }
         else if (vu != null && vu.clip() && !vu.pose().bion().plaque()) { var a = vu.sur(); r = Rot.proche(new org.joml.Quaternionf().rotationAxis((plus ? 1 : -1) * (float) Math.PI / 2, a.getStepX(), a.getStepY(), a.getStepZ()).mul(Rot.q(vu.pose().rot()))); }
         else if (((BionItem) s.getItem()).bion(s).plaque()) r = Math.floorMod(s.getOrDefault(Registre.ROT.get(), 0) + (plus ? 1 : 3), 4);
         else r = Rot.proche(new org.joml.Quaternionf().rotationY((plus ? 1 : -1) * (float) Math.PI / 2).mul(Rot.q(Grille.orientation(s, j))));
-        s.set(Registre.ROT.get(), r); PacketDistributor.sendToServer(new Reseau.Tourner(r)); e.setCanceled(true);
+        s.set(Registre.ROT.get(), r); PacketDistributor.sendToServer(new Reseau.Tourner(r));
     }
 
     // --- viser, poser, décrocher -----------------------------------------------------------------------------------------

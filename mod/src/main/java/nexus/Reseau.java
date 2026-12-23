@@ -60,6 +60,12 @@ public final class Reseau {
         static final StreamCodec<ByteBuf, Retirer> C = StreamCodec.composite(BlockPos.STREAM_CODEC, Retirer::pos, Pose.C, Retirer::pose, Retirer::new);
         @Override public Type<Retirer> type() { return T; }
     }
+    /** Tourner d'un quart de tour une pièce posée, autour du connecteur qui la tient. */
+    public record Quart(BlockPos pos, Pose pose, int vise, boolean plus) implements CustomPacketPayload {
+        static final Type<Quart> T = Reseau.type("quart");
+        static final StreamCodec<ByteBuf, Quart> C = StreamCodec.composite(BlockPos.STREAM_CODEC, Quart::pos, Pose.C, Quart::pose, ByteBufCodecs.VAR_INT, Quart::vise, ByteBufCodecs.BOOL, Quart::plus, Quart::new);
+        @Override public Type<Quart> type() { return T; }
+    }
     /** Le dessin d'une face en matrice LED, un octet par LED, et si elle doit être allumée. */
     public record Dessiner(BlockPos pos, Pose pose, byte[] dessin, boolean on) implements CustomPacketPayload {
         static final Type<Dessiner> T = Reseau.type("dessiner");
@@ -433,6 +439,7 @@ public final class Reseau {
         r.playToServer(Tourner.T, Tourner.C, (p, c) -> { ItemStack s = c.player().getMainHandItem(); if (s.getItem() instanceof BionItem) s.set(Registre.ROT.get(), Math.floorMod(p.rot, 24)); else if (s.is(Registre.ENSEMBLE.get())) { if ((p.rot & 3) == 0) s.remove(Registre.ROT.get()); else s.set(Registre.ROT.get(), p.rot & 3); } });
         r.playToServer(Poser.T, Poser.C, (p, c) -> BionItem.poser((ServerPlayer) c.player(), p.pos, p.pose));
         r.playToServer(Dessiner.T, Dessiner.C, (p, c) -> Dessin.recevoir((ServerPlayer) c.player(), p));
+        r.playToServer(Quart.T, Quart.C, (p, c) -> CadreBlock.tourner((ServerPlayer) c.player(), p.pos, p.pose, net.minecraft.core.Direction.from3DDataValue(Math.floorMod(p.vise, 6)), p.plus));
         r.playToServer(Retirer.T, Retirer.C, (p, c) -> CadreBlock.decrocher((ServerPlayer) c.player(), p.pos, p.pose));
     }
     private static String dire(String refus, String bien) { return refus == null ? bien : refus; }

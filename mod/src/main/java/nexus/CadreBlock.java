@@ -90,6 +90,11 @@ public class CadreBlock extends BaseEntityBlock {
         return InteractionResult.CONSUME;
     }
     private static void bruit(Level l, BlockPos p) { l.playSound(null, p, SoundEvents.COPPER_BREAK, SoundSource.BLOCKS, 0.6f, 1.5f); }
+    /** La touche « quart de tour » sur une pièce posée. */
+    static void tourner(ServerPlayer j, BlockPos p, Pose quoi, Direction vise, boolean plus) {
+        Level l = j.level(); if (!j.mayBuild() || j.isSpectator() || Deplacement.verrou(l, p) || !j.canInteractWithBlock(p, 1) || !l.isLoaded(p) || !l.mayInteract(j, p) || !(l.getBlockEntity(p) instanceof CadreBE b)) return; Posee v = b.trouver(quoi); if (v == null) return;
+        boolean ok = b.tourner(v, vise, plus); l.playSound(null, p, ok ? SoundEvents.COPPER_TRAPDOOR_CLOSE : SoundEvents.CHAIN_HIT, SoundSource.BLOCKS, .6f, ok ? 1.7f : .7f);
+    }
     /** Clic gauche : la pièce visée, seule. Même une frame garnie : le reste tient en place. */
     static void decrocher(ServerPlayer j, BlockPos p, Pose quoi) {
         Level l = j.level();

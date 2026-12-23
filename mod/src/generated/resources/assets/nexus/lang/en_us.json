@@ -28,5 +28,6 @@
  "entity.nexus.cubion_tuyau": "Pipe cubion",
  "key.categories.nexus": "Nexus",
  "key.nexus.zoom": "Zoom",
+ "key.nexus.quart": "Quarter turn (held or placed)",
  "key.nexus.regarder": "Inspect held bion"
 }

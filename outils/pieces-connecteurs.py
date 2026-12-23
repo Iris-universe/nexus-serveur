@@ -12,10 +12,10 @@ def cales(vers, couleur, e=2):
     b = {"nord": [24, 24, 0, 40, 40, e], "sud": [24, 24, 64 - e, 40, 40, 64], "est": [64 - e, 24, 24, 64, 40, 40], "ouest": [0, 24, 24, e, 40, 40], "haut": [24, 64 - e, 24, 40, 64, 40], "bas": [24, 0, 24, 40, e, 40]}; return [[*b[v], couleur] for v in vers]
 CORPS = "#5c647e"
 PIECES = {
-    # la couronne est dessinée par le mod : la pièce n'est plus que son corps, bien plus léger qu'avant
+    # le connecteur est dessiné par le mod : la pièce n'est plus que son corps. Un 16 là où la plaque tient devient une plaque de 28 (Connecteur.lire)
     "bion-64": dict(connecteurs=SIX, boites=[[0, 0, 0, 64, 64, 64, CORPS]]),
-    "dock-plat": dict(connecteurs=[c("haut", 65, 9.4, 65, 64)], boites=[[0, 0, 0, 130, 8, 130, "#4a5064"], [1, 8, 1, 129, 9.4, 129, CORPS]]),
-    "plaque-64": dict(connecteurs=[c("haut", 39, 6.6, 39, 64)], boites=[[0, 0, 0, 78, 3.5, 78, "#b9622a"], [4, 3.5, 4, 74, 6.6, 74, "#e07a2c"]]),
+    "dock-plat": dict(connecteurs=[c("haut", 65, 9.4, 65)], boites=[[0, 0, 0, 130, 8, 130, "#4a5064"], [1, 8, 1, 129, 9.4, 129, CORPS]]),
+    "plaque-64": dict(connecteurs=[c("haut", 39, 6.6, 39)], boites=[[0, 0, 0, 78, 3.5, 78, "#b9622a"], [4, 3.5, 4, 74, 6.6, 74, "#e07a2c"]]),
     "bion-origine": dict(connecteurs=petits(*SIX), cales=cales(["nord", "sud", "est", "ouest"], "#4a5064", 4)),
     "antenne": dict(connecteurs=petits("sud", "est", "ouest", "bas"), cales=cales(["sud", "est", "ouest", "bas"], "#3a3f52")),
     "secteur": dict(connecteurs=petits("sud", "est", "ouest", "bas"), cales=cales(["sud", "est", "ouest", "bas"], "#3a3f52")),

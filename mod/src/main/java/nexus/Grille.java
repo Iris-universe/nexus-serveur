@@ -72,6 +72,7 @@ public final class Grille {
         p = new Pose(b.id(), c[0], c[1], c[2], rot);
         // l'aimant a visé trop juste : la grille simple passe peut-être
         if (la != null && !la.libre(p)) { Pose q = new Pose(b.id(), g[0], g[1], g[2], rot); if (la.libre(q)) p = q; }
+        if (!fin && la != null) { var a = Connecteur.appeler(pos, la.poses(), p); if (a != null && possible(monde, a.pos(), a.pose(), j, s)) return new Cible(a.pos(), a.pose(), n, true, true); }
         return new Cible(pos, p, n, possible(monde, pos, p, j, s));
     }
     /** Un connecteur en face d'un connecteur : la pièce s'aligne seule. Elle garde le sens choisi parmi les quatre. */

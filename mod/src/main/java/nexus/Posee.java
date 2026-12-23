@@ -14,6 +14,8 @@ public final class Posee {
     int groupe;
     /** Posée avant les connecteurs : elle reste reliée à ses voisines du même temps, comme avant. */
     boolean ancien;
+    /** Posée avant la plaque : ses connecteurs s'accouplaient à tous ceux du même temps. */
+    boolean mixte;
     /** Un bion inventé dit lui-même si sa lumière brille : 0 = pas un bion inventé (elle suit `on`), 1 = éteinte, 2 = allumée. */
     byte vue;
     /** Pour son programme (Programme) : il est en train d'émettre ; sourd jusque-là ; pas faits dans cette seconde ; prochaine note permise. */
@@ -29,7 +31,7 @@ public final class Posee {
         if (vue == 0 && Programme.de(pose.id()) != null) vue = 1; if (vue != 0) t.putByte("v", vue);
         if (on) t.putBoolean("on", true);
         if (bascule) t.putBoolean("b", true);
-        if (ancien) t.putBoolean("a", true);
+        if (ancien) t.putBoolean("a", true); if (mixte) t.putBoolean("m", true);
         if (jusqua > 0) t.putLong("j", jusqua);
         if (!reglage.isEmpty()) t.put("r", reglage);
         return t;
@@ -45,7 +47,7 @@ public final class Posee {
         else if (v.length == 4) p = new Pose(id, v[0] + 28, v[1], v[2] + 28, Rot.de(Direction.from3DDataValue(v[3])));
         else return null;
         if (!p.valide()) return null;
-        Posee o = new Posee(p, t.getCompound("r")); o.vue = t.getByte("v"); o.ancien = t.getBoolean("a"); o.on = t.getBoolean("on"); o.bascule = t.getBoolean("b"); o.jusqua = t.getLong("j");
+        Posee o = new Posee(p, t.getCompound("r")); o.vue = t.getByte("v"); o.ancien = t.getBoolean("a"); o.mixte = t.getBoolean("m"); o.on = t.getBoolean("on"); o.bascule = t.getBoolean("b"); o.jusqua = t.getLong("j");
         return o;
     }
 }
