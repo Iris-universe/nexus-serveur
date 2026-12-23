@@ -5,15 +5,15 @@
 //!   vers CLE GENRE              une adresse locale qui mène chez CLE                                      → porte CLE GENRE PORT
 //!   cle CLE                     le secret commun avec CLE, calculé des deux côtés sans jamais voyager      → cle CLE SECRET
 //!   chemin CLE                  par où ça passe                                                            → chemin CLE direct|relais|rien MS
-//!   bloquer CLE / accepter CLE
 //!   annoncer SALON              se dire présent à tous, sans serveur : un tableau dans le réseau distribué de BitTorrent → annonce SALON, puis « vu CLE » à chaque univers trouvé
 //! Il s'arrête quand le jeu ferme son entrée.
+//! nexus-lien nid : le nid de Tic de cet univers (src/nid).
 use curve25519_dalek::{edwards::CompressedEdwardsY, scalar::{clamp_integer, Scalar}};
 use iroh::{endpoint::{presets, Connection, RecvStream, SendStream}, Endpoint, EndpointId, SecretKey, Watcher};
 use futures_util::StreamExt;
 use n0_mainline::{Dht, MutableItem, SigningKey};
 use sha2::{Digest, Sha256, Sha512};
-use std::{collections::{HashMap, HashSet}, net::SocketAddr, sync::Arc, time::Duration};
+use std::{collections::HashMap, net::SocketAddr, sync::Arc, time::Duration};
 use tokio::{io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader}, net::{TcpListener, TcpStream}, sync::Mutex, time::timeout};
 
 type Rien = Result<(), Box<dyn std::error::Error + Send + Sync>>;
@@ -57,9 +57,6 @@ struct Lien {
     servis: Mutex<HashMap<u8, SocketAddr>>,
     portes: Mutex<HashMap<(EndpointId, u8), u16>>,
     lignes: Mutex<HashMap<EndpointId, Connection>>,
-    /// Ceux qui nous ont appelés.
-    venus: Mutex<Vec<Connection>>,
-    bloques: Mutex<HashSet<EndpointId>>,
     tableau: Mutex<Option<tokio::task::JoinHandle<()>>>,
 }
 
@@ -108,9 +105,7 @@ impl Lien {
         tokio::spawn(async move { while let Ok((t, _)) = l.accept().await { let m = moi.clone(); tokio::spawn(async move { if let Err(e) = m.sortir(k, g, t).await { eprintln!("vers {k} : {e}"); } }); } }); Ok(n)
     }
     async fn accueillir(self: Arc<Self>, c: Connection) -> Rien {
-        let k = c.remote_id(); if self.bloques.lock().await.contains(&k) { c.close(1u32.into(), b"non"); return Ok(()); }
-        { let mut v = self.venus.lock().await; v.retain(|x| x.close_reason().is_none()); v.push(c.clone()); }
-        while let Ok((s, mut r)) = c.accept_bi().await {
+                while let Ok((s, mut r)) = c.accept_bi().await {
             let m = self.clone();
             tokio::spawn(async move { let Ok(g) = r.read_u8().await else { return }; let Some(a) = m.servis.lock().await.get(&g).copied() else { return }; if let Ok(Ok(t)) = timeout(Duration::from_secs(3), TcpStream::connect(a)).await { relier(t, s, r).await } });
         }
@@ -122,8 +117,6 @@ impl Lien {
             "servir" => { let g = genre(m.get(1)?)?; self.servis.lock().await.insert(g, m.get(2)?.parse().ok()?); format!("servi {}", m[1]) }
             "vers" => { let (k, g) = (k(1)?, genre(m.get(2)?)?); format!("porte {} {} {}", m[1], m[2], self.porte(k, g).await.ok()?) }
             "cle" => format!("cle {} {}", m[1], commun(&self.cle, &k(1)?)?),
-            "bloquer" => { let k = k(1)?; self.bloques.lock().await.insert(k); if let Some(c) = self.lignes.lock().await.remove(&k) { c.close(1u32.into(), b"non"); } for c in self.venus.lock().await.iter().filter(|c| c.remote_id() == k) { c.close(1u32.into(), b"non"); } format!("bloque {}", m[1]) }
-            "accepter" => { self.bloques.lock().await.remove(&k(1)?); format!("accepte {}", m[1]) }
             "annoncer" => { let s = m.get(1)?.to_string(); let mut t = self.tableau.lock().await; if let Some(h) = t.take() { h.abort(); } *t = Some(tokio::spawn(tableau(*self.ici.id().as_bytes(), s))); format!("annonce {}", m[1]) }
             "chemin" => { let c = self.ligne(k(1)?).await.ok(); let p = c.as_ref().and_then(|c| c.paths().iter().find(|p| p.is_selected()).map(|p| (p.is_ip(), p.stats().rtt.as_millis())));
                 match p { Some((ip, ms)) => format!("chemin {} {} {ms}", m[1], if ip { "direct" } else { "relais" }), None => format!("chemin {} rien 0", m[1]) } }
@@ -132,8 +125,11 @@ impl Lien {
     }
 }
 
+mod nid;
+
+fn main() -> Rien { if std::env::args().nth(1).as_deref() == Some("nid") { std::process::exit(nid::vivre()); } relier_les_univers() }
 #[tokio::main]
-async fn main() -> Rien {
+async fn relier_les_univers() -> Rien {
     let a: Vec<String> = std::env::args().skip(1).collect(); let Some(f) = a.iter().find(|x| !x.starts_with("--")) else { eprintln!("nexus-lien FICHIER_CLE [--relais-seul]"); std::process::exit(2) };
     let cle = charger(f)?; let relais = a.iter().any(|x| x == "--relais-seul");
     // trois façons de se trouver, chacune suffit : l'annuaire d'iroh, le réseau distribué de BitTorrent, le réseau de la maison
@@ -141,7 +137,7 @@ async fn main() -> Rien {
     if !a.iter().any(|x| x == "--sans-local") { b = b.address_lookup(iroh_mdns_address_lookup::MdnsAddressLookup::builder().service_name("nexus")); }
     if relais { b = b.clear_ip_transports(); }
     let ici = b.bind().await?; dire(format!("moi {}", ici.id()));
-    let m = Arc::new(Lien { ici: ici.clone(), cle, servis: Default::default(), portes: Default::default(), lignes: Default::default(), venus: Default::default(), bloques: Default::default(), tableau: Default::default() });
+    let m = Arc::new(Lien { ici: ici.clone(), cle, servis: Default::default(), portes: Default::default(), lignes: Default::default(), tableau: Default::default() });
     { let i = ici.clone(); tokio::spawn(async move { i.online().await; dire(format!("pret {}", i.watch_addr().get().ip_addrs().count())); }); }
     { let m = m.clone(); tokio::spawn(async move { while let Some(x) = m.ici.accept().await { let m = m.clone(); tokio::spawn(async move { if let Ok(c) = x.await { let _ = m.accueillir(c).await; } }); } }); }
     let mut l = BufReader::new(tokio::io::stdin()).lines();

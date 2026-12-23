@@ -15,6 +15,10 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-uti
 curve25519-dalek = "4"
 sha2 = "0.10"
 hex = "0.4"
+# le nid de Tic (src/nid)
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
+getrandom = "0.3"
 
 [profile.release]
 opt-level = "s"

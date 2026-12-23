@@ -19,7 +19,7 @@ public final class Lien {
         String s = System.getProperty("os.name", "").toLowerCase(Locale.ROOT), a = System.getProperty("os.arch", ""); boolean arm = a.equals("aarch64") || a.equals("arm64");
         return "/nexus-lien/" + (s.contains("win") ? "windows" : s.contains("mac") ? "mac" : "linux") + (arm ? "-arm64" : "-x64") + (s.contains("win") ? ".exe" : "");
     }
-    private static Path programme() throws IOException {
+    static Path programme() throws IOException {
         String choisi = System.getProperty("nexus.lien"); if (choisi != null) return Path.of(choisi); byte[] b; try (InputStream i = Lien.class.getResourceAsStream(nom())) { if (i == null) throw new IOException("pas encore de liaison pour ce système"); b = i.readAllBytes(); }
         Path f = Path.of("nexus", "nexus-lien-" + Univers.empreinte(b).substring(0, 12) + (nom().endsWith(".exe") ? ".exe" : "")).toAbsolutePath(); Files.createDirectories(f.getParent());
         if (!Files.exists(f) || Files.size(f) != b.length) { Path t = f.resolveSibling(f.getFileName() + "." + ProcessHandle.current().pid()); Files.write(t, b); t.toFile().setExecutable(true); try { Files.move(t, f, StandardCopyOption.REPLACE_EXISTING); } catch (IOException e) { Files.deleteIfExists(t); if (!Files.exists(f)) throw e; } } return f;

@@ -33,7 +33,7 @@ Java 1.21.1, NeoForge. Tout le code d'ici est libre (MIT).
 | **Vers le Néant** | un bâton (ce qu'il vise part, intact) et un bion d'origine (une zone redevient comme au premier jour, ce qui était bâti part en un morceau) ; un admin peut ramener la zone |
 | **Origine** | un objet venu d'un autre univers dit d'où il vient, signé ; une copie dit qu'elle en est une |
 | **Antennes** | bion antenne + bion secteur + câble : le réseau du jeu (textos, cubions à distance). Une parabole à 6 m de haut, à l'air libre : le vrai internet pour tout le réseau |
-| **Tic** | tout appareil à puce est un nid où il peut venir, par une grande antenne puis les antennes, les câbles et les portes de confiance ; en volume sur une face hologramme |
+| **Tic** | tout appareil à puce est un nid où il peut venir, par une grande antenne puis les antennes, les câbles et les portes, jusque dans les autres univers ; en volume sur une face hologramme |
 | **Téléphone** | clic droit : web, infos, textos, objets. Barres orange : réseau du jeu ; vertes : vrai internet. Ton compte reste sur ta machine |
 | **Bion info** | une vraie donnée (météo, heure…) et un seuil : quand c'est vrai, il allume son cubion |
 | **Établi à bions** | un tapis de coupe : dessine un bion, mets-y des composants à leur vraie taille, relie ce qu'il fait, essaie-le sur place, fabrique-le. Le plan se garde sur papier et s'exporte (STL, liste) |
@@ -67,7 +67,7 @@ Un signal qui traverse 1 600 cubions collés d'un coup : environ 2 ms (un tour d
 ```
 cd mod && ./gradlew build        # Java 21
 outils/essais.sh                 # vérifications sur un serveur sans écran
-outils/essai-voyage.py · essai-sac.py · essai-origine.py · essai-antennes.py · essai-nid.py · essai-multivers.py · essai-visite.py · essai-solo.py   # entre machines : deux serveurs, deux inconnus, un vrai jeu, un monde solo
+outils/essai-voyage.py · essai-sac.py · essai-origine.py · essai-antennes.py · essai-nid.py · essai-tic-dehors.py · essai-multivers.py · essai-visite.py · essai-solo.py   # entre machines : deux serveurs, deux inconnus, un vrai jeu, un monde solo
 outils/vue.sh demarrer           # vrai jeu sans écran + vitrine ; outils/photos.sh pour les captures
 outils/mailles.py                # refaire les formes depuis les plans
 # écrire notes/VERSION.md (patch note, posté sur Discord), puis :

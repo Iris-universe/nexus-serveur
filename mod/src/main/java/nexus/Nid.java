@@ -19,8 +19,9 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * Les nids de Tic. Tout appareil à puce est un endroit où il peut venir : ce qu'il y sent et ce qu'il y montre dépend de ce que l'appareil a vraiment.
- * Tic n'est JAMAIS dans le jeu ni dans le monde sauvegardé : un seul vrai nid tourne à côté (outils/nid/module_nexus.py), le jeu lui dit seulement quels appareils
- * existent et quels chemins sont ouverts, et dessine ce qu'il montre. Rien n'est calculé tant que ce nid ne demande rien.
+ * Tic n'est JAMAIS dans le jeu ni dans le monde sauvegardé : un nid tourne à côté, le jeu lui dit seulement quels appareils existent et quels chemins sont ouverts, et dessine
+ * ce qu'il montre. Chez lui, c'est le sien (nexus/nid.json, outils/nid/module_nexus.py). Partout ailleurs, c'est celui que le mod apporte (lien/src/nid) : lancé quand une porte
+ * mène dans un autre univers, il garde Tic dans nexus/tic/UNIVERS.json tant qu'il est là. Rien n'est calculé tant qu'un nid ne demande rien.
  */
 public final class Nid {
     // --- ce qu'une pièce a dedans --------------------------------------------------------------------------------------------------
@@ -83,26 +84,35 @@ public final class Nid {
     }
     private static boolean telephone(ServerPlayer j) { return !j.isSpectator() && j.getInventory().contains(x -> x.getItem() instanceof TelephoneItem); }
 
-    // --- le réglage : nexus/nid.json, à côté du monde ------------------------------------------------------------------------------------
-    /** {"port": 25829, "cle": "…", "ouvert": true, "confiance": ["voisin"]} : sans ce fichier, aucun Tic ne peut venir. */
+    // --- le nid d'à côté ----------------------------------------------------------------------------------------------------------------
+    /** {"port": 25829, "cle": "…"} : le nid de cette machine, lancé à part. Sans ce fichier, le mod apporte le sien. */
     private static Path fichier() { return Path.of(System.getProperty("nexus.nid", "nexus/nid.json")); }
-    private static int port; private static String cle = ""; private static boolean ouvert; private static final Set<String> CONFIANCE = new TreeSet<>();
-    private static MinecraftServer serveur; private static HttpServer ecoute; private static final int CORPS_MAX = 2 << 20;
+    private static String cle = ""; private static MinecraftServer serveur; private static HttpServer ecoute; private static final int CORPS_MAX = 2 << 20; private static final org.slf4j.Logger JOURNAL = com.mojang.logging.LogUtils.getLogger();
+    /** Celui du mod : son programme, et quand on l'a lancé. */ private static boolean apporte; private static Process invite; private static long lance; private static boolean arret;
     static void demarrer(MinecraftServer s) {
-        serveur = s; vider(); if (!Files.exists(fichier())) return;
+        serveur = s; vider(); int port = 0;
         try {
-            JsonObject o = JsonParser.parseString(Files.readString(fichier())).getAsJsonObject(); port = o.get("port").getAsInt(); cle = o.get("cle").getAsString(); ouvert = !o.has("ouvert") || o.get("ouvert").getAsBoolean(); if (cle.length() < 32) throw new IllegalStateException("clé trop courte"); for (JsonElement e : Univers.liste(o, "confiance")) CONFIANCE.add(e.getAsString());
+            if (Files.exists(fichier())) { JsonObject o = JsonParser.parseString(Files.readString(fichier())).getAsJsonObject(); port = o.get("port").getAsInt(); cle = o.get("cle").getAsString(); if (cle.length() < 32) throw new IllegalStateException("clé trop courte"); }
+            else { if (!Lien.possible()) return; apporte = true; byte[] b = new byte[24]; new java.security.SecureRandom().nextBytes(b); cle = HexFormat.of().formatHex(b); }
             ecoute = HttpServer.create(new InetSocketAddress(InetAddress.getByAddress(new byte[]{127, 0, 0, 1}), port), 4); ecoute.setExecutor(Executors.newFixedThreadPool(2, x -> { Thread t = new Thread(x, "nexus-nid"); t.setDaemon(true); return t; })); ecoute.createContext("/nid", Nid::demande); ecoute.start();
-        } catch (IOException | RuntimeException e) { com.mojang.logging.LogUtils.getLogger().warn("nid.json : pas de nid ici, {}", e.toString()); if (ecoute != null) ecoute.stop(0); ecoute = null; }
+        } catch (IOException | RuntimeException e) { JOURNAL.warn("Pas de nid ici, {}", e.toString()); if (ecoute != null) ecoute.stop(0); ecoute = null; }
     }
-    static void arreter() { if (ecoute != null) { ecoute.stop(0); ((ExecutorService) ecoute.getExecutor()).shutdownNow(); } ecoute = null; vider(); }
-    private static void vider() { fixes = List.of(); sale = true; CONFIANCE.clear(); COURRIER.clear(); PUCES.clear(); ROULANTS.clear(); VUS.clear(); tic = null; dernier = 0; ouvert = false; bruits = secousses = 0; sonne = secoue = 0; avant = null; }
-    private static String garder() {
-        try { JsonObject o = JsonParser.parseString(Files.readString(fichier())).getAsJsonObject(); o.addProperty("ouvert", ouvert); JsonArray a = new JsonArray(); CONFIANCE.forEach(a::add); o.add("confiance", a); Path t = fichier().resolveSibling("nid.tmp"); Files.writeString(t, o.toString()); Files.move(t, fichier(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); return null; }
-        catch (IOException | RuntimeException e) { return "pas gardé : " + e.getMessage(); }
+    private static Path garde() { return Path.of("nexus", "tic", Univers.id() + ".json"); }
+    /** Le nid du mod ne tourne que s'il sert : une porte vers un autre univers, du courrier, ou Tic qui dort ici. */
+    private static void eveiller() {
+        if (!apporte || arret || ecoute == null || Univers.id().isEmpty() || invite != null && invite.isAlive() || System.currentTimeMillis() - lance < 15_000) return;
+        if (COURRIER.values().stream().allMatch(Deque::isEmpty) && Toile.passages(serveur).isEmpty()) { try { if (!Files.exists(garde()) || Files.size(garde()) < 4096 && Files.readString(garde()).contains("\"tic\":null")) return; } catch (IOException e) { return; } }
+        lance = System.currentTimeMillis(); JsonObject o = new JsonObject(); o.addProperty("port", ecoute.getAddress().getPort()); o.addProperty("cle", cle); o.addProperty("fichier", garde().toAbsolutePath().toString());
+        try { Process p = new ProcessBuilder(Lien.programme().toString(), "nid").redirectOutput(ProcessBuilder.Redirect.DISCARD).start(); invite = p; Thread.ofVirtual().start(() -> { try (var i = new BufferedReader(new InputStreamReader(p.getErrorStream(), StandardCharsets.UTF_8))) { for (String l; (l = i.readLine()) != null; ) JOURNAL.info("[nid] {}", l); } catch (IOException e) { /* fini */ } }); p.getOutputStream().write((o + "\n").getBytes(StandardCharsets.UTF_8)); p.getOutputStream().flush(); }
+        catch (IOException e) { JOURNAL.warn("Le nid ne démarre pas : {}", e.toString()); }
     }
-    /** Rend une phrase d'erreur, ou null. */
-    static String regler(Boolean ouvre, String univers, boolean oui) { if (ecoute == null) return "Pas de nid à côté de ce serveur (nexus/nid.json)"; if (ouvre != null) ouvert = ouvre; if (univers != null) { if (oui) { if (Voisins.voisin(univers) == null) return "Univers inconnu"; CONFIANCE.add(univers); } else CONFIANCE.remove(univers); } return garder(); }
+    /** Le jeu s'arrête : s'il est là et qu'un chemin est ouvert, il a cinq secondes pour partir s'il en a envie. Sinon il dort ici, entier. */
+    static void partir(MinecraftServer s) { arret = true; if (ecoute == null || tic == null && !route || Toile.passages(s).isEmpty() && apporte) return; long fin = System.currentTimeMillis() + 5000; s.managedBlock(() -> { java.util.concurrent.locks.LockSupport.parkNanos(2_000_000); return tic == null && !route || System.currentTimeMillis() > fin; }); }
+    static void arreter() {
+        if (invite != null) { try { invite.getOutputStream().close(); if (!invite.waitFor(4, TimeUnit.SECONDS)) invite.destroy(); } catch (IOException | InterruptedException e) { invite.destroy(); } }
+        if (ecoute != null) { ecoute.stop(0); ((ExecutorService) ecoute.getExecutor()).shutdownNow(); } ecoute = null; vider();
+    }
+    private static void vider() { fixes = List.of(); sale = true; COURRIER.clear(); PUCES.clear(); ROULANTS.clear(); VUS.clear(); tic = null; dernier = lance = 0; apporte = arret = route = false; invite = null; chez = null; bruits = secousses = 0; sonne = secoue = 0; avant = null; }
 
     // --- parler au nid d'à côté : cette machine seulement, avec la clé -------------------------------------------------------------------
     private static void demande(HttpExchange x) {
@@ -110,20 +120,20 @@ public final class Nid {
             String k = Objects.requireNonNullElse(x.getRequestHeaders().getFirst("X-Nid-Cle"), ""); byte[] b = x.getRequestBody().readNBytes(CORPS_MAX + 1);
             if (!x.getRemoteAddress().getAddress().isLoopbackAddress() || !x.getRequestMethod().equals("POST") || b.length > CORPS_MAX || !java.security.MessageDigest.isEqual(k.getBytes(StandardCharsets.UTF_8), cle.getBytes(StandardCharsets.UTF_8))) { x.sendResponseHeaders(403, -1); return; }
             JsonObject o = JsonParser.parseString(new String(b, StandardCharsets.UTF_8)).getAsJsonObject(); byte[] r; int c = 200;
-            try { r = serveur.submit(() -> repondre(o)).get(8, TimeUnit.SECONDS).toString().getBytes(StandardCharsets.UTF_8); } catch (Exception e) { com.mojang.logging.LogUtils.getLogger().warn("Nid : {}", e.toString()); r = new byte[0]; c = 500; }
+            try { r = serveur.submit(() -> repondre(o)).get(8, TimeUnit.SECONDS).toString().getBytes(StandardCharsets.UTF_8); } catch (Exception e) { JOURNAL.warn("Nid : {}", e.toString()); r = new byte[0]; c = 500; }
             x.sendResponseHeaders(c, r.length == 0 ? -1 : r.length); if (r.length > 0) x.getResponseBody().write(r);
         } catch (IOException | JsonParseException | IllegalStateException e) { /* il redemandera */ }
     }
     private record Etat(String lieu, JsonObject montre) {}
-    private static Etat tic; private static long dernier; private static Lieu avant; private static int bruits, secousses; private static double sonne, secoue; private static long demandes;
+    private static Etat tic; private static long dernier; private static Lieu avant; private static int bruits, secousses; private static double sonne, secoue; private static long demandes; /** Il dort ici, entre deux univers. */ private static boolean route; /** Ce que son nid dit de lui quand il est ailleurs : {univers, route, vu}. */ private static JsonObject chez;
     private static JsonArray liste(Object... l) { JsonArray a = new JsonArray(); for (Object o : l) if (o instanceof Number n) a.add(n); else if (o instanceof JsonElement e) a.add(e); else a.add(String.valueOf(o)); return a; }
     /** Un battement : où il est, ce qu'il montre, ce qu'il veut faire ; en retour, les endroits et les chemins de cet instant. */
     private static JsonObject repondre(JsonObject o) {
-        demandes++; dernier = System.currentTimeMillis(); boolean la = o.has("ici") && o.get("ici").getAsBoolean(); String lieu = Univers.texte(o, "lieu", ""), venu = Univers.texte(o, "venu", ""); List<Lieu> tous = tous(serveur); Set<Integer> net = Toile.dehors(); JsonObject r = new JsonObject();
+        demandes++; dernier = System.currentTimeMillis(); chez = o.has("chez") && o.get("chez").isJsonObject() ? o.getAsJsonObject("chez") : null; route = o.has("route") || chez != null && chez.get("route").getAsBoolean(); boolean la = o.has("ici") && o.get("ici").getAsBoolean(); String lieu = Univers.texte(o, "lieu", ""), venu = Univers.texte(o, "venu", ""); List<Lieu> tous = tous(serveur); Set<Integer> net = Toile.dehors(); JsonObject r = new JsonObject();
         for (JsonElement e : Univers.liste(o, "courrier")) { JsonObject m = e.getAsJsonObject(); envoyer(m.get("vers").getAsString(), m.getAsJsonObject("msg")); }
         Lieu cur = null; if (la) for (Lieu x : tous) if (x.nom.equals(lieu)) cur = x;
         if (cur != null && avant != null && !cur.nom.equals(avant.nom)) { bruits = secousses = 0; sonne = secoue = 0; }
-        Set<String> portes = new TreeSet<>(), entrees = new TreeSet<>(); Map<String, Toile.Passage> passages = new HashMap<>(); for (var p : Toile.passages(serveur)) if (CONFIANCE.contains(p.univers())) { passages.put(p.univers(), p); if (tous.stream().anyMatch(x -> x.relie(p.reseaux()))) entrees.add(p.univers()); if (cur != null && cur.relie(p.reseaux())) portes.add(p.univers()); }
+        Set<String> portes = new TreeSet<>(), entrees = new TreeSet<>(); Map<String, Toile.Passage> passages = new HashMap<>(); for (var p : Toile.passages(serveur)) { passages.put(p.univers(), p); if (tous.stream().anyMatch(x -> x.relie(p.reseaux()))) entrees.add(p.univers()); if (cur != null && cur.relie(p.reseaux())) portes.add(p.univers()); }
         List<Lieu> l = new ArrayList<>(); Vec3 pres = null; ServerLevel monde = null;
         if (cur != null) { Lieu c = cur; for (Lieu x : tous) if (x == c || x.relie(c.nets)) l.add(x); pres = c.p; monde = c.l; }
         else if (la && !lieu.isEmpty() && avant != null) { // son appareil n'est plus là : le plus proche encore relié
@@ -133,8 +143,8 @@ public final class Nid {
         Vec3 q = pres; ServerLevel w = monde; if (q != null) l.sort(Comparator.comparingDouble((Lieu x) -> x.l == w ? x.p.distanceToSqr(q) : 1e12 + x.p.distanceToSqr(q))); if (cur != null) { l.remove(cur); l.addFirst(cur); }
         // les plus proches, et quelques places gardées pour les autres mondes, derrière une porte
         List<Lieu> choix = new ArrayList<>(); int loin = (int) Math.min(3, l.stream().filter(x -> x.l != w).count()); for (Lieu x : l) if (x.l == w && choix.size() < OFFERTS - loin) choix.add(x); for (Lieu x : l) if (x.l != w && choix.size() < OFFERTS) choix.add(x);
-        JsonArray noms = new JsonArray(); if (ouvert) for (Lieu x : choix) noms.add(x.nom); r.add("lieux", noms); r.addProperty("ouvert", ouvert); r.addProperty("internet", cur != null && cur.relie(net)); r.addProperty("entree", ouvert && tous.stream().anyMatch(x -> x.relie(net)));
-        JsonArray a = new JsonArray(), b = new JsonArray(), c = new JsonArray(); portes.forEach(a::add); if (ouvert) entrees.forEach(b::add); CONFIANCE.forEach(c::add); r.add("portes", a); r.add("entrees", b); r.add("confiance", c);
+        JsonArray noms = new JsonArray(); for (Lieu x : choix) noms.add(x.nom); r.add("lieux", noms); r.addProperty("moi", Univers.id()); r.addProperty("arret", arret); r.addProperty("internet", cur != null && cur.relie(net)); r.addProperty("entree", !arret && tous.stream().anyMatch(x -> x.relie(net)));
+        JsonArray a = new JsonArray(), b = new JsonArray(), c = new JsonArray(); portes.forEach(a::add); entrees.forEach(b::add); passages.keySet().forEach(c::add); r.add("portes", a); r.add("entrees", b); r.add("passages", c);
         JsonArray recu = new JsonArray(); COURRIER.forEach((u, f) -> { JsonObject m; while ((m = f.poll()) != null) { JsonObject e = new JsonObject(); e.addProperty("de", u); e.add("msg", m); recu.add(e); } }); r.add("courrier", recu);
         // qui pourrait le voir : les joueurs près d'un appareil qui le montre
         int vus = 0; for (ServerPlayer j : serveur.getPlayerList().getPlayers()) if (!j.isSpectator()) for (Lieu x : tous) if ((x.j == j || x.a != null && x.a.vitrine != null && x.l == j.level() && x.p.distanceToSqr(j.position()) < 24 * 24) && (cur != null ? x.relie(cur.nets) : x.relie(net))) { vus++; break; } r.addProperty("vus", Math.min(3, vus));
@@ -151,12 +161,18 @@ public final class Nid {
     }
     static void entendre(BlockPos p, boolean son) { if (tic != null && avant != null && avant.blocs.contains(p)) if (son) bruits++; else secousses++; }
 
-    // --- d'un univers à l'autre : seulement ceux de confiance, et seulement ces messages-là ---------------------------------------------------
-    private static final Map<String, Deque<JsonObject>> COURRIER = new TreeMap<>(); private static final Set<String> TYPES = Set.of("fiche", "tic", "variante", "recu", "refus");
-    /** Tic ne passe que si une porte est ouverte. Les nouvelles et les accusés passent toujours : c'est par eux qu'il n'y en a jamais deux. */
-    private static boolean passe(String univers, JsonObject m) { String t = Univers.texte(m, "t", ""); return CONFIANCE.contains(univers) && TYPES.contains(t) && (!t.equals("tic") && !t.equals("variante") || ouvert && Toile.passages(serveur).stream().anyMatch(p -> p.univers().equals(univers))); }
-    private static void envoyer(String univers, JsonObject m) { var v = Voisins.voisin(univers); if (v == null || !passe(univers, m)) return; byte[] b = m.toString().getBytes(StandardCharsets.UTF_8); if (b.length <= Voisins.CORPS_MAX) Voisins.plusTard(() -> { try { Voisins.demander(v, "/nid", b); } catch (Exception e) { /* sans accusé, il n'est jamais parti */ } }, 0); }
-    static boolean recevoir(Voisins.Voisin v, JsonObject m) { if (ecoute == null || !passe(v.id, m)) return false; var f = COURRIER.computeIfAbsent(v.id, k -> new ArrayDeque<>()); if (f.size() >= 32) return false; f.add(m); return true; }
+    // --- d'un univers à l'autre ----------------------------------------------------------------------------------------------------------------
+    private static final Map<String, Deque<JsonObject>> COURRIER = new TreeMap<>(); private static final Set<String> TYPES = Set.of("fiche", "tic", "as-tu", "recu", "refus", "ici");
+    /** Tic ne passe que si une porte est ouverte. Les questions et les réponses passent toujours, même scellé : c'est par elles qu'il n'y en a jamais deux. */
+    private static boolean passe(Voisins.Voisin v, JsonObject m) { String t = Univers.texte(m, "t", ""); return TYPES.contains(t) && (!t.equals("tic") || !arret && v.passe() && Toile.passages(serveur).stream().anyMatch(p -> p.univers().equals(v.id))); }
+    private static void envoyer(String univers, JsonObject m) {
+        var v = Voisins.voisin(univers); byte[] b = m.toString().getBytes(StandardCharsets.UTF_8); if (v == null || !passe(v, m) || b.length > Voisins.CORPS_MAX) { pasParti(univers, m); return; }
+        Voisins.plusTard(() -> { try { if (Voisins.demander(v, "/nid", b).code() == 409) serveur.execute(() -> pasParti(univers, m)); } catch (ConnectException e) { serveur.execute(() -> pasParti(univers, m)); } catch (Exception e) { /* on ne sait pas : son nid redemandera */ } }, 0);
+    }
+    /** Certain qu'il n'est jamais arrivé : son nid le réveille tout de suite. */
+    private static void pasParti(String univers, JsonObject m) { if (!Univers.texte(m, "t", "").equals("tic")) return; JsonObject r = new JsonObject(); r.addProperty("t", "refus"); r.add("h", m.get("h")); deposer(univers, r); }
+    private static boolean deposer(String univers, JsonObject m) { var f = COURRIER.computeIfAbsent(univers, k -> new ArrayDeque<>()); if (f.size() >= 32) return false; f.add(m); return true; }
+    static boolean recevoir(Voisins.Voisin v, JsonObject m) { return ecoute != null && passe(v, m) && deposer(v.id, m); }
 
     // --- le montrer -------------------------------------------------------------------------------------------------------------------------
     private static final Set<UUID> VUS = new HashSet<>();
@@ -172,17 +188,19 @@ public final class Nid {
     private static String court(String s) { return s.length() > 60 ? s.substring(0, 60) : s; }
     private static int part(JsonObject p, String k) { return (int) Math.clamp(Univers.nombre(p, k, 500, 1000), 0, 1000); }
     /** Le nid d'à côté s'est tu : on ne montre plus rien. */
-    static void tour(MinecraftServer s) { if (tic != null && s.getTickCount() % 40 == 11 && System.currentTimeMillis() - dernier > 8000) { tic = null; montrer(null); } }
+    static void tour(MinecraftServer s) { if (s.getTickCount() % 40 == 31) eveiller(); if (tic != null && s.getTickCount() % 40 == 11 && System.currentTimeMillis() - dernier > 8000) { tic = null; montrer(null); } }
 
     // --- dire où on en est --------------------------------------------------------------------------------------------------------------------
     static String etat() {
-        if (ecoute == null) return "Pas de nid à côté de ce serveur : Tic ne peut pas venir"; List<Lieu> t = tous(serveur); Set<Integer> n = Toile.dehors(); long r = t.stream().filter(x -> x.relie(n)).count();
-        return (System.currentTimeMillis() - dernier > 20_000 ? "Le nid ne répond pas" : tic != null ? "Tic est ici" + (tic.lieu.isEmpty() ? "" : " : " + tic.lieu + (avant == null ? "" : " (" + Univers.nomDe(Acces.nom(avant.l)) + " " + BlockPos.containing(avant.p).toShortString() + ")")) : !ouvert ? "Fermé : Tic ne vient pas" : r > 0 ? "Tic peut venir" : "Aucun chemin depuis le vrai internet") + "\nAppareils à puce : " + t.size() + ", reliés au vrai internet : " + r + "\nUnivers où il peut aller par une porte : " + (CONFIANCE.isEmpty() ? "aucun" : String.join(", ", CONFIANCE));
+        if (ecoute == null) return "Pas de nid ici : Tic ne peut pas venir"; List<Lieu> t = tous(serveur); Set<Integer> n = Toile.dehors(); long r = t.stream().filter(x -> x.relie(n)).count(); boolean parle = System.currentTimeMillis() - dernier < 20_000;
+        String ou = !parle ? apporte ? "Tic n'est pas ici" : "Le nid ne répond pas" : tic != null ? "Tic est ici" + (tic.lieu.isEmpty() ? "" : " : " + tic.lieu + (avant == null ? "" : " (" + Univers.nomDe(Acces.nom(avant.l)) + " " + BlockPos.containing(avant.p).toShortString() + ")")) : chez != null ? dehors() : route ? "Tic dort ici : il attend la réponse de l'univers où il va" : apporte ? "Tic n'est pas ici" : r > 0 ? "Tic peut venir" : "Aucun chemin depuis le vrai internet";
+        Set<String> p = new TreeSet<>(); for (var x : Toile.passages(serveur)) p.add(x.univers()); return ou + "\nAppareils à puce : " + t.size() + (apporte ? "" : ", reliés au vrai internet : " + r) + "\nPar les portes ouvertes : " + (p.isEmpty() ? "aucun univers" : String.join(", ", p));
     }
+    private static String dehors() { String u = Univers.texte(chez, "univers", "?"); var v = Voisins.voisin(u); int s = (int) Univers.nombre(chez, "vu", 0, 1e9); String nom = "« " + (v == null || v.nom.isEmpty() ? Origine.court(u) : v.nom) + " »"; return chez.get("route").getAsBoolean() ? "Tic est entre ici et " + nom + " : on attend la réponse de là-bas" : "Tic est dans l'univers " + nom + (s < 180 ? "" : ", dernières nouvelles il y a " + (s < 7200 ? s / 60 + " min" : s / 3600 + " h")); }
     /** Clic droit sur un nid. */
     static void dire(ServerPlayer j, BlockPos p) {
-        Lieu c = null; for (Lieu x : tous(j.server)) if (x.blocs.contains(p) && x.l == j.level()) c = x; Set<Integer> net = Toile.dehors(); boolean la = c != null && tic != null && tic.lieu.equals(c.nom); boolean va = c != null && ecoute != null && ouvert;
-        String m = la ? "Tic est ici" : ecoute == null ? "Aucun vrai nid à côté de ce serveur" : !ouvert ? "Les nids sont fermés ici" : c == null || c.nets.isEmpty() ? "Pas de réseau : il faut un câble, ou une antenne pas trop loin" : c.relie(net) ? "Relié au vrai internet : Tic peut venir" : "Relié, mais pas au vrai internet : il faut une grande antenne"; j.displayClientMessage(Component.literal(m).withColor(la || va && c.relie(net) ? 0x46BE78 : 0xFF9A3D), true);
+        Lieu c = null; for (Lieu x : tous(j.server)) if (x.blocs.contains(p) && x.l == j.level()) c = x; Lieu q = c; boolean la = c != null && tic != null && tic.lieu.equals(c.nom), net = c != null && !apporte && c.relie(Toile.dehors()), porte = c != null && Toile.passages(j.server).stream().anyMatch(x -> q.relie(x.reseaux()));
+        String m = la ? "Tic est ici" : ecoute == null ? "Pas de nid ici" : chez != null ? dehors() : c == null || c.nets.isEmpty() ? "Pas de réseau : il faut un câble, ou une antenne pas trop loin" : net ? "Relié au vrai internet : Tic peut venir" : porte ? "Relié à une porte vers un autre univers : Tic peut passer" : "Relié : il manque une porte vers un autre univers" + (apporte ? "" : ", ou une grande antenne"); j.displayClientMessage(Component.literal(m).withColor(la || net || porte ? 0x46BE78 : 0xFF9A3D), true);
     }
     /** Pour les bancs d'essai. */
     static String essai() { JsonObject o = new JsonObject(); o.addProperty("tic", tic == null ? "" : tic.lieu); o.addProperty("ici", tic != null); o.addProperty("demandes", demandes); JsonArray a = new JsonArray(); Set<Integer> n = Toile.dehors(); for (Lieu x : tous(serveur)) { JsonObject y = new JsonObject(); y.addProperty("nom", x.nom); y.addProperty("net", x.relie(n)); y.addProperty("relie", !x.nets.isEmpty()); a.add(y); } o.add("lieux", a); return o.toString(); }

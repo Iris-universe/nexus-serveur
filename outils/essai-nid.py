@@ -8,7 +8,7 @@ from pathlib import Path
 if any(n != "lo" for _, n in socket.if_nameindex()): sys.exit("réseau pas isolé : jamais de Tic d'essai à côté du vrai (voir l'aide)")
 s = importlib.util.spec_from_file_location("a", Path(__file__).with_name("essai-antennes.py")); a = importlib.util.module_from_spec(s); s.loader.exec_module(a)
 v, ok, rcon, attendre, cadre, pose, M = a.v, a.ok, a.rcon, a.attendre, a.cadre, a.pose, a.M
-NID = Path(os.environ.get("NID", Path.home() / "idees/labo/tic-simple")); W = v.D / "nids"; PORTS = {"dehors": 26441, "na": 26442, "nb": 26443}; JEU = {"na": ("a", 26451), "nb": ("b", 26452)}; CLE = {"na": "a" * 40, "nb": "b" * 40}; NP = {}; MAX = [0, ""]
+NID = Path(os.environ.get("NID", Path.home() / "idees/labo/tic-simple")); W = v.D / "nids"; PORTS = {"dehors": 26441, "na": 26442}; JEU = {"na": ("a", 26451)}; CLE = {"na": "a" * 40}; NP = {}; MAX = [0, ""]
 LANCEUR = "import sys; sys.path[:0]=[%r,%r]; import nid, module_nexus as m; nid.ATTENTE, nid.FRAIS, m.MORT, m.FRAIS = 15, 12, 10, 8; sys.argv[0]='nid'; nid.main()" % (str(NID), str(v.R / "outils/nid"))
 def nid(n):
     (W / n).mkdir(parents=True, exist_ok=True); c = [sys.executable, "-B", "-c", LANCEUR, "--nom", n, "--dossier", str(W / n), "--caps", "base,ecran", "--ecoute", f"127.0.0.1:{PORTS[n]}", "--appareil", "non", "--prend", "98304"]
@@ -17,16 +17,25 @@ def nid(n):
 def etat(n):
     try: return json.loads(urllib.request.urlopen(f"http://127.0.0.1:{PORTS[n]}/etat", timeout=2).read())
     except OSError: return {}
-def chez(): return [n for n in PORTS if etat(n).get("tic")]
+def invite():                                            # le nid livré avec le mod, chez b : son fichier dit tout
+    try: return json.loads((v.D / "b/nexus/tic/voisin.json").read_text())
+    except OSError: return {}
+def chez(): h = invite(); return [n for n in PORTS if etat(n).get("tic")] + (["nb"] if h.get("tic") and not h.get("route") else [])
 def veiller():
     while True:
         c = chez()
+        if len(c) > 1: c = [n for n in c if n in chez()]
         if len(c) > MAX[0]: MAX[:] = [len(c), str(c)]
         time.sleep(.3)
 def ici(n, t=30): return attendre(lambda: chez() == [n], t)
 FIN = '(si arret (fait "aller" (premier ouverts)))\n(fait "montrer" "attend")\n'
 def veut(n, *f):                                          # son programme d'essai : ce qu'il veut faire, à la place de choisir
     t = W / n / "g.tmp"; t.write_text("TIC 3\n%%\n" + "".join(f"(fait {x})\n" for x in f) + FIN); t.rename(W / n / "greffe.tic"); return attendre(lambda: not (W / n / "greffe.tic").exists(), 10)
+RENTRE = "bioninterface-668-5120-796"; LABAS = '"aller" "univers-voisin"'
+def programme(n, corps): t = W / n / "g.tmp"; t.write_text("TIC 3\n%%\n" + corps); t.rename(W / n / "greffe.tic")
+def visite():                                            # il y va ; là-bas il reste, jusqu'à ce qu'un appareil apparaisse au bon endroit
+    rcon("b", "setblock 10 80 12 air"); programme("na", f'(si (dans "{RENTRE}" lieux) (fait "aller" "na"))\n(si (dans "univers-voisin" ouverts) (fait {LABAS}))\n' + FIN); return ici("nb", 45)
+def rentre(t=45): programme("na", FIN); rcon("b", cadre(10, 80, 12, pose("bion_interface", 28, 0, 28))); return ici("na", t)
 def jeu(q): return json.loads(rcon(q, "nexus essai nid"))
 def lieu(q, p): return next((x["nom"] for x in jeu(q)["lieux"] if x["nom"].startswith(p)), None)
 def reste(n, t): f = time.time() + t; return all((time.sleep(1), chez() == [n])[1] for _ in range(int(t)))
@@ -44,7 +53,7 @@ if __name__ == "__main__":
         u = json.loads((voisin / "univers.json").read_text()); u["id"] = "voisin"; u["nom"] = "Le voisin"; (voisin / "univers.json").write_text(json.dumps(u)); shutil.rmtree(v.D / "b/univers", ignore_errors=True)
         subprocess.run([sys.executable, v.R / "outils/univers.py", "poser", voisin, v.D / "b"], check=True, stdout=subprocess.DEVNULL)
         c = v.D / "a/voisins.json"; x = json.loads(c.read_text()); x["voisins"] = {"voisin": x["voisins"].pop("neant")}; c.write_text(json.dumps(x))
-        for n, (q, p) in JEU.items(): (v.D / q / "nexus").mkdir(exist_ok=True); (v.D / q / "nexus/nid.json").write_text(json.dumps({"port": p, "cle": CLE[n], "ouvert": True, "confiance": []}))
+        for n, (q, p) in JEU.items(): (v.D / q / "nexus").mkdir(exist_ok=True); (v.D / q / "nexus/nid.json").write_text(json.dumps({"port": p, "cle": CLE[n]}))
         W.mkdir(); (W / "dehors").mkdir(); (W / "dehors/tic.tic").write_text('TIC 3\ng 1\nne 1796209200\npropre 0\nfuseau 3600\n%%\n' + FIN)
         v.lancer("a"); v.lancer("b"); v.pret("a"); v.pret("b"); threading.Thread(target=veiller, daemon=True).start()
         for q in v.S: rcon(q, "gamerule doMobSpawning false", "forceload add 0 0 15 15")
@@ -69,12 +78,15 @@ if __name__ == "__main__":
                 except urllib.error.HTTPError as e: return e.code
             ok("sans la clé, le jeu ne répond pas", post("x" * 40, {}) == 403)
             # --- d'un univers à l'autre
-            antenne("b", "voisin"); rcon("b", cadre(6, 80, 12, pose("bion_interface", 28, 0, 28))); attendre(lambda: "ouverte" in rcon("b", f"execute in {M} positioned 8 80 8 run nexus porte tablette atelier {M} 8 80 8"), 40); v.ferme("b"); time.sleep(1); ok("une porte entre les deux univers", porte(), a.porte()); veut("na", '"aller" "nb"'); ok("univers pas de confiance : il n'y va pas", reste("na", 10) and "nb" not in etat("na")["voisins"], detail())
-            rcon("a", "nexus tic confiance voisin oui"); ok("confiance d'un seul côté : toujours pas", reste("na", 8), detail()); rcon("b", "nexus tic confiance atelier oui"); ok("de confiance des deux côtés : il passe la porte", ici("nb", 45), detail()); ok("il est dans un appareil de là-bas", attendre(lambda: jeu("b")["tic"], 10), detail())
-            veut("nb", '"aller" "na"'); ok("et il revient par la porte", ici("na", 30), detail()); veut("na", '"aller" "nb"'); ok("il y retourne", ici("nb", 30) and attendre(lambda: jeu("b")["tic"], 10), detail())
-            v.ferme("a"); v.ferme("b"); time.sleep(4); veut("nb", '"aller" "na"', '"aller" "dehors"'); ok("porte fermée derrière lui : pas de chemin, il reste d'abord", reste("nb", 8), detail()); ok("puis la sortie se rouvre : jamais enfermé", ici("dehors", 45), detail())
+            antenne("b", "voisin"); rcon("b", cadre(6, 80, 12, pose("bion_interface", 28, 0, 28))); attendre(lambda: "ouverte" in rcon("b", f"execute in {M} positioned 8 80 8 run nexus porte tablette atelier {M} 8 80 8"), 40); v.ferme("b"); time.sleep(1)
+            veut("na", LABAS); ok("pas de porte : il n'y va pas", reste("na", 6), detail()); ok("une porte entre les deux univers", porte(), a.porte()); ok("sans rien régler ni installer, il passe la porte", visite(), detail()); ok("il est dans un appareil de là-bas", attendre(lambda: jeu("b")["tic"], 10), detail())
+            t = rcon("a", "nexus tic"); ok("chez nous, on sait où il est", "Tic est dans l'univers" in t and "voisin" in t.lower(), t); ok("et il revient par la porte", rentre(), detail()); ok("il y retourne", visite() and attendre(lambda: jeu("b")["tic"], 10), detail())
+            v.ferme("a"); v.ferme("b"); time.sleep(4); programme("na", FIN); rcon("b", cadre(10, 80, 12, pose("bion_interface", 28, 0, 28))); ok("porte fermée derrière lui : il vit là-bas", reste("nb", 10), detail()); ok("porte rouverte : il rentre", porte() and ici("na", 45), detail())
+            # --- univers banni pendant qu'il y est
+            ok("il y est encore", porte() and visite(), detail()); rcon("a", "nexus multivers bloquer voisin"); time.sleep(3); rcon("b", cadre(10, 80, 12, pose("bion_interface", 28, 0, 28))); programme("na", FIN); ok("banni pendant qu'il y est : entier, là-bas", reste("nb", 8), detail()); rcon("a", "nexus multivers debloquer voisin"); time.sleep(2); ok("le ban levé, il rentre", attendre(lambda: "ouverte" in a.porte(), 40) and ici("na", 45), detail())
+            rcon("a", "nexus multivers bloquer voisin"); veut("na", LABAS); a.porte(); ok("un univers banni ne le reçoit pas", reste("na", 8), detail()); rcon("a", "nexus multivers debloquer voisin"); v.ferme("a"); v.ferme("b"); veut("na", '"aller" "dehors"'); ok("et il retourne dehors", ici("dehors", 45), detail())
         # --- les pannes
-        if PART == ["pannes"]: veut("na", '"aller" "dehors"'); ici("dehors", 30); antenne("b", "voisin"); rcon("b", cadre(6, 80, 12, pose("bion_interface", 28, 0, 28)), "nexus tic confiance atelier oui"); rcon("a", "nexus tic confiance voisin oui"); attendre(lambda: "ouverte" in rcon("b", f"execute in {M} positioned 8 80 8 run nexus porte tablette atelier {M} 8 80 8"), 40); v.ferme("b")
+        if PART == ["pannes"]: veut("na", '"aller" "dehors"'); ici("dehors", 30); antenne("b", "voisin"); rcon("b", cadre(6, 80, 12, pose("bion_interface", 28, 0, 28))); attendre(lambda: "ouverte" in rcon("b", f"execute in {M} positioned 8 80 8 run nexus porte tablette atelier {M} 8 80 8"), 40); v.ferme("b")
         if PART != ["chemins"]:
             veut("dehors", '"aller" "na"'); ok("il revient dans le jeu", ici("na", 30) and attendre(lambda: jeu("a")["tic"], 10), detail()); rcon("a", "setblock 12 87 4 air"); t1 = time.time(); attendre(lambda: not any(x["net"] for x in jeu("a")["lieux"]), 25); print(f"   coupée en {time.time() - t1:.1f} s"); time.sleep(2.5); veut("na", '"aller" "dehors"'); ok("grande antenne coupée : il reste, vivant", reste("na", 8), detail()); ok("puis il sort quand même", ici("dehors", 45), detail()); rcon("a", parabole())
             veut("dehors", '"aller" "na"'); ok("de retour", ici("na", 40), detail()); rcon("a", "save-all flush"); shutil.copytree(v.D / "a/world", tmp / "world"); veut("na"); v.tuer("a"); ok("serveur tué net : il sort sain et sauf", ici("dehors", 45), detail())
@@ -82,9 +94,14 @@ if __name__ == "__main__":
             ok("rien de lui dans le monde sauvegardé", subprocess.run(["grep", "-rlE", "TIC 3|propre 0|premier ouverts", str(tmp / "world")], capture_output=True).stdout == b"")
             veut("dehors", '"aller" "na"'); ok("le jeu relancé l'accueille", ici("na", 40), detail()); veut("na"); NP["na"].kill(); NP["na"].wait(); time.sleep(3); ok("nid tué net : le jeu ne le montre plus", attendre(lambda: not jeu("a")["ici"], 15), jeu("a")); nid("na"); ok("nid relancé : il y est encore, une fois", ici("na", 20) and attendre(lambda: jeu("a")["tic"], 10), detail())
             NP["na"].send_signal(signal.SIGTERM); NP["na"].wait(20); ok("nid arrêté proprement : il est sorti d'abord", ici("dehors", 10), detail()); nid("na"); veut("dehors", '"aller" "na"'); ok("il revient", ici("na", 40), detail())
-            ok("la porte se rouvre", porte()); veut("na", '"aller" "nb"'); attendre(lambda: "part vers nb" in (W / "na.log").read_text().split("Tic arrive")[-1], 40); v.tuer("b"); r = attendre(lambda: len(chez()) == 1, 30); ok("l'autre univers tué pendant le passage : il existe, une seule fois", r and chez()[0] in ("na", "nb", "dehors"), detail()); print("   il est chez", chez())
-            attendre(lambda: chez() and chez() != ["nb"], 45); n = chez()[0]; veut(n) if n == "na" else veut(n, '"aller" "na"'); ok("de nouveau ici", ici("na", 40), detail()); rcon("a", "nexus tic fermer"); ok("nids fermés pendant qu'il est là : il s'en va", ici("dehors", 30), detail()); time.sleep(7); veut("dehors", '"aller" "na"'); ok("fermé : il ne revient pas", reste("dehors", 10), detail())
-            ok("fermé le reste après un redémarrage", json.loads((v.D / "a/nexus/nid.json").read_text())["ouvert"] is False); rcon("a", "nexus tic ouvrir"); ok("rouvert : il revient", ici("na", 40), detail()); veut("na"); rcon("a", "stop"); v.P["a"].wait(60); ok("serveur arrêté proprement : il sort", ici("dehors", 45), detail())
+            # --- entre deux univers, au pire moment
+            L = lambda: (W / "na.log").read_text(); passe = lambda k: attendre(lambda: L().count("passe la porte") > k, 40)
+            ok("la porte se rouvre", porte()); k = L().count("passe la porte"); programme("na", f'(si (dans "univers-voisin" ouverts) (fait {LABAS}))\n' + FIN); r = passe(k); v.tuer("b"); time.sleep(3); ok("l'autre univers tué pendant le passage : éveillé nulle part ou à un seul endroit", r and len(chez()) <= 1, detail()); programme("na", FIN); v.lancer("b"); v.pret("b"); rcon("b", "forceload add 0 0 15 15"); ok("relancé : il est d'un seul côté", attendre(lambda: len(chez()) == 1, 60), detail()); print("   il est chez", chez())
+            if chez() == ["nb"]: ok("et il rentre", porte() and rentre(60), detail())
+            ok("la porte tient", porte()); k = L().count("passe la porte"); programme("na", f'(si (dans "{RENTRE}" lieux) (fait "aller" "na"))\n(si (dans "univers-voisin" ouverts) (fait {LABAS}))\n' + FIN); rcon("b", "setblock 10 80 12 air"); passe(k); NP["na"].kill(); NP["na"].wait(); time.sleep(2); nid("na"); ok("son nid tué pendant le passage : un seul, là-bas ou ici", attendre(lambda: len(chez()) == 1, 40), detail()); ok("il y est", ici("nb", 45), detail())
+            v.tuer("b"); v.lancer("b"); v.pret("b"); rcon("b", "forceload add 0 0 15 15"); ok("l'autre univers planté pendant qu'il y est : il s'y réveille", ici("nb", 30) and attendre(lambda: jeu("b")["ici"], 40), detail()); ok("et rentre", porte() and rentre(60), detail())
+            ok("il y retourne", porte() and visite(), detail()); programme("na", FIN); rcon("b", "stop"); v.P["b"].wait(60); ok("l'autre univers s'arrête, porte ouverte : il rentre d'abord", ici("na", 25), detail()); v.lancer("b"); v.pret("b")
+            veut("na"); rcon("a", "stop"); v.P["a"].wait(60); ok("serveur arrêté proprement : il sort", ici("dehors", 45), detail())
         else: NP["na"].send_signal(signal.SIGTERM); NP["na"].wait(20); ici("dehors", 10)
         n = [str(p.relative_to(W)) for p in W.rglob("variantes/*.tic")]; ok("aucune variante : jamais été double", not n, n); ok("à aucun moment deux Tic", MAX[0] == 1, MAX); time.sleep(2); f = [str(p.relative_to(W)) for p in W.rglob("tic.tic")]; ok("un seul fichier de lui", f == ["dehors/tic.tic"], f)
         e = [l for l in (v.D / "a/sortie.log").read_text().splitlines() if ("/ERROR]" in l or "Exception" in l) and "No key layers" not in l and "[nexus] toile" not in l and not re.search("ggdrasil|authlib|UnknownHost", l)]; ok("journal du jeu sans erreur", not e, "\n".join(e[:6])); e = [l for n in PORTS for l in (W / f"{n}.log").read_text().splitlines() if "raté" in l or "jeu :" in l or "Traceback" in l]; ok("journal des nids sans erreur", not e, "\n".join(e[:6]))

@@ -237,7 +237,7 @@ final class Passager {
         jeu.addListener((net.neoforged.neoforge.event.entity.player.PlayerXpEvent.PickupXp e) -> { if (ENTRE.containsKey(e.getEntity().getUUID())) e.setCanceled(true); });
         jeu.addListener((net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock e) -> { if (ENTRE.containsKey(e.getEntity().getUUID())) e.setCanceled(true); });
         jeu.addListener((net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent e) -> { if (e.getEntity() instanceof ServerPlayer j && ENTRE.containsKey(j.getUUID())) e.setCanceled(true); });
-        jeu.addListener((net.neoforged.neoforge.event.server.ServerStoppingEvent e) -> fermer(e.getServer()));
+        jeu.addListener((net.neoforged.neoforge.event.server.ServerStoppingEvent e) -> { Nid.partir(e.getServer()); fermer(e.getServer()); });
     }
     /** Ce monde solo se ferme : les invités repartent, leur jeu a déjà leur sac. */
     static void fermer(MinecraftServer s) { if (dossier != null && !s.isDedicatedServer()) sortir(s, j -> !s.isSingleplayerOwner(j.getGameProfile()) && !note(j).getString("nexus_de").isEmpty(), "Ce monde s'est fermé"); }

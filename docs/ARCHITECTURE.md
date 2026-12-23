@@ -218,17 +218,21 @@ La prise pour le reste du mod : `Toile.chemin(monde, position)` → réseau, bar
 
 Essais : `outils/essais.sh` (adresses locales, redirections, taille, lenteur, antennes) et `outils/essai-antennes.py` (deux serveurs, vraie météo).
 
-## Les nids de Tic (`Nid`, `client/Tic`, `outils/nid/module_nexus.py`)
+## Les nids de Tic (`Nid`, `client/Tic`, `outils/nid/module_nexus.py`, `lien/src/nid`)
 
 Tic est un vrai petit programme qui voyage d'appareil en appareil, hors du jeu aussi. Il n'y en a qu'un, jamais copié.
-- **Il n'est jamais dans le jeu ni dans le monde sauvegardé.** Un seul vrai nid tourne à côté du serveur et garde son fichier. Le jeu lui dit quels appareils existent et quels chemins sont ouverts ; lui choisit. Un monde restauré ou un serveur tué ne peut donc ni le perdre ni le doubler.
+- **Il n'est jamais dans le jeu ni dans le monde sauvegardé.** Un nid tourne à côté du serveur et garde son fichier. Le jeu lui dit quels appareils existent et quels chemins sont ouverts ; lui choisit. Un monde restauré ou un serveur tué ne peut donc ni le perdre ni le doubler.
 - Un lieu = un groupe monté avec au moins une puce, un cubion sur tuyau garni, ou le téléphone d'un joueur. Une pièce d'univers le dit avec `"puce": "radio"`, `"fil"` ou `"non"` ; sinon sa recette le dit (XIAO, ESP32 : radio ; Pico : fil).
 - Ce qui le montre : `"montre"` (anneau, hologramme) ou une matrice `leds`. Ce qu'il sent : `"sens"` des composants (micro : son ; gyroscope : mouvement). Rien d'autre, et le jeu ne lui dicte aucun geste.
-- Chemins : la grande antenne ouvre le vrai internet ; antennes et câbles relient les appareils ; une porte ouverte mène à l'univers d'en face. Plus de chemin : il attend 10 min au plus, puis sa sortie se rouvre. Jeu muet 30 s, nids fermés, arrêt : il sort tout de suite.
-- Sécurité : le jeu n'écoute que sur 127.0.0.1, avec une clé, et ne porte que les cinq messages des nids, signés, entre univers de confiance (des deux côtés). Un univers de confiance pourrait le garder ou le copier : aucun ne l'est par défaut.
-- Réglage `nexus/nid.json` : `{"port", "cle", "ouvert", "confiance"}`. Sans ce fichier, rien ne tourne et Tic ne vient pas. `/nexus tic`, `ouvrir`, `fermer`, `confiance <univers> oui|non`.
+- Chemins : la grande antenne ouvre le vrai internet ; antennes et câbles relient les appareils ; une porte ouverte mène à l'univers d'en face. Plus de chemin : il attend 10 min au plus, puis sa sortie se rouvre. Jeu muet 30 s ou arrêté : il sort tout de suite.
+- **Deux sortes de nids.** Chez Tic : `nexus/nid.json` (`{"port", "cle"}`) et `module_nexus.py`, reliés à ses autres nids. Partout ailleurs, le mod apporte le sien : `nexus-lien nid`, lancé quand une porte mène dans un autre univers. Rien à installer ni à régler. Il garde Tic dans `nexus/tic/UNIVERS.json`, hors du monde, et s'arrête avec le jeu ; Tic y dort alors, entier.
+- **Tout univers ouvert, par les mêmes portes que le reste.** Il faut une porte ouverte, un appareil relié là-bas et un nid qui répond. Un univers scellé ne le reçoit pas ; s'il y était, il y reste et rentre quand le sceau tombe.
+- **Un passage finit d'un seul côté.** Celui qui l'envoie l'endort, l'écrit sur le disque, puis demande « as-tu tel numéro ? » jusqu'à un oui (il efface le sien) ou un non (il le réveille). Dire non, c'est refuser ce numéro pour toujours. Pas de délai : si l'autre ne répond plus, Tic dort jusqu'à ce qu'il réponde. Messages : `fiche tic as-tu recu refus ici`.
+- **Un univers étranger peut mentir.** Chez lui, on n'accepte qu'un seul retour, avec le numéro donné au départ, la même naissance, un rang et une taille possibles. Son état revient ; son programme reste celui d'ici, jamais celui qu'on nous rend. D'une fiche étrangère on ne croit que la place et l'odeur, bornées. Un menteur peut le garder ou le copier chez lui, pas le faire rentrer deux fois.
+- **Où il est** : `/nexus tic`, ou un clic droit sur un nid. Sans nouvelles pendant un jour, son nid le dit (`prevenir` dans son réglage) ; rien n'est restauré tout seul.
+- Le jeu n'écoute que sur 127.0.0.1, avec une clé.
 - Limites : le nid ne sait pas où regarde une personne. Un générateur et une batterie n'ont pas de puce, donc pas de nid ; le pupitre a un Pico, donc un nid par fil.
-- Essai : `outils/essai-nid.py`, avec un Tic d'essai dans un réseau coupé du monde.
+- Essais, avec un Tic d'essai dans un réseau coupé du monde : `outils/essai-tic-dehors.py` (les deux nids sans Minecraft : pannes au hasard, univers qui ment), `outils/essai-nid.py` (dans le jeu), et `cargo test` dans `lien/`.
 
 ## Le multivers sans serveur (`Lien`, `Multivers`, dossier `lien/`)
 
