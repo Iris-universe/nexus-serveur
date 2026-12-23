@@ -194,6 +194,14 @@ def piece(id):
     elif id == "ws2812": d.rectangle((2, 3, 13, 14), fill=(242, 244, 248)); [d.rectangle((x, y, x + 1, y + 1), fill=AR) for x in (1, 13) for y in (4, 11)]; d.ellipse((4, 5, 11, 12), fill=(239, 214, 130)); d.rectangle((7, 8, 8, 9), fill=(58, 63, 82)); d.point((5, 7), fill=(255, 250, 225))
     elif id == "condo": d.rectangle((2, 5, 13, 10), fill=(176, 138, 90)); d.rectangle((2, 5, 4, 10), fill=(223, 230, 242)); d.rectangle((11, 5, 13, 10), fill=(223, 230, 242)); d.line((5, 5, 10, 5), fill=(204, 168, 118))
     elif id in ("barrette_f", "barrette_m"): d.rectangle((0, 7, 15, 12), fill=(30, 33, 44)); [d.rectangle((x, 6, x + 2, 8), fill=(214, 220, 232)) for x in (0, 13)]; [d.rectangle((x, 7 if id.endswith("f") else 2, x + 1, 9 if id.endswith("f") else 7), fill=O) for x in (4, 7, 10)]; [d.line((x, 13, x, 14), fill=AR) for x in (4, 7, 10)]
+    elif id in ("resistance", "diode"): d.line((0, 8, 15, 8), fill=AR); d.rectangle((3, 5, 12, 10), fill=(217, 185, 138) if id == "resistance" else (30, 33, 44)); [d.line((x, 5, x, 10), fill=c) for x, c in (((5, (160, 58, 42)), (7, (160, 58, 42)), (9, (107, 67, 38)), (11, (216, 176, 64))) if id == "resistance" else ((10, (223, 228, 240)), (11, (223, 228, 240))))]
+    elif id == "led_5": d.line((6, 11, 6, 15), fill=AR); d.line((9, 11, 9, 14), fill=AR); d.ellipse((4, 1, 11, 9), fill=(255, 90, 78)); d.rectangle((4, 6, 11, 11), fill=(214, 58, 48)); d.point((6, 3), fill=(255, 255, 255))
+    elif id == "transistor": [d.line((x, 9, x, 15), fill=AR) for x in (5, 8, 11)]; d.pieslice((3, 0, 13, 14), 180, 360, fill=(38, 41, 54)); d.rectangle((3, 6, 13, 9), fill=(38, 41, 54)); d.line((5, 7, 10, 7), fill=(143, 152, 180))
+    elif id == "potentiometre": [d.line((x, 11, x, 15), fill=O) for x in (4, 8, 12)]; d.ellipse((1, 2, 14, 13), fill=(47, 95, 176)); d.ellipse((4, 4, 11, 11), fill=AR); d.line((8, 5, 8, 8), fill=(40, 44, 58))
+    elif id == "barrette": d.rectangle((0, 7, 15, 11), fill=(30, 33, 44)); [d.line((x, 1, x, 14), fill=O) for x in (2, 5, 8, 11, 14)]
+    elif id == "fil": d.arc((1, 2, 14, 13), 20, 330, fill=(226, 92, 62), width=2); d.arc((4, 5, 11, 10), 200, 90, fill=(180, 60, 40), width=2); d.line((13, 9, 15, 12), fill=CUIVRE)
+    elif id.startswith("plaque_"):
+        a, b = {"plaque_30x70": (5, 1), "plaque_50x70": (3, 1), "plaque_70x90": (1, 0)}[id]; d.rectangle((a, b, 15 - a, 15 - b), fill=V); [d.point((x, y), fill=O) for x in range(a + 1, 15 - a, 2) for y in range(b + 1, 15 - b, 2)]
     else: d.rectangle((3, 3, 12, 12), fill=AR)
     return im
 cle = Image.new("RGBA", (16, 16), (0, 0, 0, 0)); d = ImageDraw.Draw(cle); d.line((3, 13, 10, 6), fill=(226, 92, 62), width=3); d.line((3, 14, 9, 8), fill=(150, 52, 36)); d.arc((8, 1, 15, 8), 20, 290, fill=(190, 198, 214), width=2)

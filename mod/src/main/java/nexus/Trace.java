@@ -77,7 +77,7 @@ public final class Trace {
 
     // --- les pattes ----------------------------------------------------------------------------------------------------------------------------
     public List<Patte> pattes() { List<Patte> l = new ArrayList<>(); for (int i = 0; i < composants.size(); i++) l.addAll(pattes(composants.get(i), i)); return l; }
-    public static List<Patte> pattes(Circuit.Compo c, int i) { List<Patte> l = new ArrayList<>(); boolean q = c.angle() % 180 != 0; for (Empreinte e : EMPREINTES.getOrDefault(c.id(), List.of())) { float[] p = Circuit.tourner(c.angle(), e.x, e.z); l.add(new Patte(i, e.nom, c.x() + p[0], c.z() + p[1], q ? e.p : e.l, q ? e.l : e.p, e.trou, e.rond)); } return l; }
+    public static List<Patte> pattes(Circuit.Compo c, int i) { List<Patte> l = new ArrayList<>(); boolean q = c.angle() % 180 != 0; for (Empreinte e : EMPREINTES.getOrDefault(c.id(), List.of())) { float[] p = Circuit.tourner(c.angle(), e.x, e.z); if (c.dos()) p[0] = -p[0]; l.add(new Patte(i, e.nom, c.x() + p[0], c.z() + p[1], q ? e.p : e.l, q ? e.l : e.p, e.trou, e.rond)); } return l; }
     /** Ce que prend un composant sur la plaque : x0, z0, x1, z1. */
     public static float[] corps(Circuit.Compo c) { int[] m = Catalogue.PIECES.get(c.id()).mm(); boolean q = c.angle() % 180 != 0; float a = (q ? m[2] : m[0]) / 2f, b = (q ? m[0] : m[2]) / 2f; return new float[]{c.x() - a, c.z() - b, c.x() + a, c.z() + b}; }
 
@@ -96,11 +96,11 @@ public final class Trace {
     private static Forme rond(float x, float z, float r, int f) { return new Forme(new float[][]{{x, z}}, r, f); }
     static Forme forme(Patte p) { int f = p.trou > 0 ? 3 : 1; float a = p.l / 2, b = p.p / 2; return p.rond ? rond(p.x, p.z, a, f) : new Forme(new float[][]{{p.x - a, p.z - b}, {p.x + a, p.z - b}, {p.x + a, p.z + b}, {p.x - a, p.z + b}}, 0, f); }
     private static final int PASSIF = 0, V5 = 1, V3 = 2, GND = 3, SDA = 4, SCL = 5, SORTIE = 6, SIGNAL = 7;
-    private static int classe(String n) { return switch (n) { case "1", "2" -> PASSIF; case "5V" -> V5; case "3V3" -> V3; case "GND" -> GND; case "SDA" -> SDA; case "SCL" -> SCL; case "OUT", "DOUT" -> SORTIE; default -> SIGNAL; }; }
+    private static int classe(String n) { return switch (n) { case "1", "2", "3", "4", "5", "6", "+", "-", "A", "K", "C", "E" -> PASSIF; case "5V" -> V5; case "3V3" -> V3; case "GND" -> GND; case "SDA" -> SDA; case "SCL" -> SCL; case "OUT", "DOUT" -> SORTIE; default -> SIGNAL; }; }
     private static boolean courant(int c) { return c == V5 || c == V3; }
     private static boolean signal(int c) { return c >= SDA; }
     private boolean puce(int c) { return !Catalogue.PIECES.get(composants.get(c).id()).puce().isEmpty(); }
-    private boolean prise(int c) { String k = composants.get(c).id(); return k.startsWith("barrette_") || k.equals("pogo") || k.equals("batterie"); }
+    private boolean prise(int c) { String k = composants.get(c).id(); return k.startsWith("barrette") || k.equals("connecteur") || k.equals("pogo") || k.equals("batterie"); }
     private String qui(Patte p) { return Catalogue.PIECES.get(composants.get(p.compo).id()).nom() + (classe(p.nom) == PASSIF ? "" : " " + p.nom); }
     /** null : on peut le tailler. */
     public String refus() { return importe != null ? null : bilan().refus(); }
@@ -134,7 +134,17 @@ public final class Trace {
         }
         return new Bilan(List.copyOf(s), liens, rp, rt, rv, rc, r);
     }
-    private static int racine(int[] r, int i) { while (r[i] != i) { r[i] = r[r[i]]; i = r[i]; } return i; }
+    /** Le cuivre d'un circuit gravé : à quel fil tient chaque pastille. Un plan de masse n'est pas dessiné : il relie les pattes GND. */
+    static int[] reseaux(Circuit c, List<float[]> aplats) {
+        int P = c.pastilles.size(); int[] s = new int[P]; for (int i = 0; i < P; i++) s[i] = i; if (c.pistes.isEmpty() && c.vias.isEmpty() && aplats.isEmpty() && !c.plans[0] && !c.plans[1]) return s;
+        List<Forme> f = new ArrayList<>(); for (var p : c.pastilles) { int k = p.face() == 2 ? 3 : 1 << p.face(); float a = p.l() / 2, b = p.p() / 2; f.add(p.rond() ? rond(p.x(), p.z(), a, k) : new Forme(new float[][]{{p.x() - a, p.z() - b}, {p.x() + a, p.z() - b}, {p.x() + a, p.z() + b}, {p.x() - a, p.z() + b}}, 0, k)); }
+        for (var p : c.pistes) f.add(new Forme(new float[][]{{p.x0(), p.z0()}, {p.x1(), p.z1()}}, p.l() / 2, 1 << p.face())); for (var v : c.vias) if (v.d() > v.trou()) f.add(rond(v.x(), v.z(), v.d() / 2, 3)); for (float[] a : aplats) f.add(new Forme(new float[][]{{a[0], a[1]}, {a[2], a[1]}, {a[2], a[3]}, {a[0], a[3]}}, .01f, 1 << (int) a[4]));
+        int N = f.size(); int[] r = new int[N]; float[][] b = new float[N][]; for (int i = 0; i < N; i++) { r[i] = i; b[i] = f.get(i).boite(); }
+        for (int i = 0; i < N; i++) for (int k = 0; k < i; k++) if ((f.get(i).faces & f.get(k).faces) != 0 && b[i][0] <= b[k][2] && b[k][0] <= b[i][2] && b[i][1] <= b[k][3] && b[k][1] <= b[i][3] && racine(r, i) != racine(r, k) && f.get(i).ecart(f.get(k)) <= .001f) r[racine(r, i)] = racine(r, k);
+        if (c.plans[0] || c.plans[1]) { int m = -1; for (int i = 0; i < c.composants.size(); i++) for (Patte p : pattes(c.composants.get(i), i)) if (p.nom.equals("GND")) for (int k = 0; k < P; k++) { var q = c.pastilles.get(k); if (q.compo() != i || Math.hypot(q.x() - p.x, q.z() - p.z) > .8) continue; if (m < 0) m = racine(r, k); else r[racine(r, k)] = m = racine(r, m); } }
+        for (int i = 0; i < P; i++) s[i] = racine(r, i); return s;
+    }
+    static int racine(int[] r, int i) { while (r[i] != i) { r[i] = r[r[i]]; i = r[i]; } return i; }
     private static float loin(Patte a, Patte b) { return (float) Math.hypot(a.x - b.x, a.z - b.z); }
     /** Le plus proche, en préférant la même tension. */ private static float note(Patte a, Patte b) { return loin(a, b) + (a.nom.equals(b.nom) ? 0 : 1000); }
     private static void lien(List<float[]> l, Patte a, Patte b) { l.add(new float[]{a.x, a.z, b.x, b.z}); }

@@ -22,5 +22,9 @@ o["ws2812"] = [[-2.45, -1.65, 1.5, .9, 0, 0, "5V"], [-2.45, 1.65, 1.5, .9, 0, 0,
 o["condo"] = [[-.77, 0, .9, .95, 0, 0, "1"], [.77, 0, .9, .95, 0, 0, "2"]]
 o["barrette_m"] = [[-2.54, 0, 1.7, 1.7, 1, 0, "5V"], [0, 0, 1.7, 1.7, 1, 1, "DATA"], [2.54, 0, 1.7, 1.7, 1, 1, "GND"]]
 o["barrette_f"] = [[-2.54, 0, 1.7, 1.7, 1, 0, "GND"], [0, 0, 1.7, 1.7, 1, 1, "DATA"], [2.54, 0, 1.7, 1.7, 1, 1, "5V"]]
+# ce qui se pose à la main sur une carte (le tapis) : « pas » = 2,54 ; + et - d'une LED, A et K d'une diode, 2 = le curseur
+def rang(noms, x, z, ecart=2.54): return [[n(x + ecart * i), z, 1.7, 1.7, 1, int(i > 0), s] for i, s in enumerate(noms)]
+o["resistance"] = rang("12", -5.08, 0, 10.16); o["led_5"] = rang("+-", -1.27, 0); o["diode"] = rang("AK", -5.08, 0, 10.16); o["transistor"] = rang("CBE", -2.54, 0); o["potentiometre"] = rang("123", -5.08, -8, 5.08); o["barrette"] = rang("123456", -6.35, 0)
+o["connecteur"] = rang(["5V", "DATA", "GND"], -5.08, 0, 5.08)
 f = R / "mod/src/main/resources/empreintes.json"
 f.write_text("{\n" + ",\n".join(f' "{k}": {json.dumps({"kicad": KICAD.get(k, []), "pattes": v}, ensure_ascii=False)}' for k, v in o.items()) + "\n}\n"); print(f"✓ {f.relative_to(R)} : {len(o)} composants, {sum(map(len, o.values()))} pattes")

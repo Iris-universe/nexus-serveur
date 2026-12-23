@@ -8,7 +8,7 @@ import java.util.*;
  * En mm depuis le coin, vu du dessus : x vers l'est, z vers le sud. face : 0 dessus, 1 dessous, 2 les deux (une pastille percée).
  */
 public final class Circuit {
-    public static final float EP = 1.6f; public static final int COTE_MAX = 256, PISTES_MAX = 1500, PASTILLES_MAX = 512, COMPOSANTS_MAX = 128;
+    public static final float EP = 1.6f, /** Entre deux trous d'une plaque. */ PAS = 2.54f; public static final int COTE_MAX = 256, PISTES_MAX = 1500, PASTILLES_MAX = 512, COMPOSANTS_MAX = 128;
     static final String BRASEE = "-brasee";
     public record Piste(float x0, float z0, float x1, float z1, float l, int face) { float longueur() { return (float) Math.hypot(x1 - x0, z1 - z0); } }
     /** compo : le composant dont c'est une patte, ou -1 : elle reste nue, pour un fil. */
@@ -24,20 +24,26 @@ public final class Circuit {
 
     public final int[] mm = new int[2]; public final int vernis; public final boolean[] plans = new boolean[2]; final float[][] contour;
     public final List<Piste> pistes = new ArrayList<>(); public final List<Pastille> pastilles = new ArrayList<>(); public final List<Via> vias = new ArrayList<>(); public final List<Compo> composants = new ArrayList<>(); private final List<float[]> aplats = new ArrayList<>();
+    /** Le cuivre où l'étain a pris, quand ce n'est pas la patte d'un composant ; des fils et des gouttes en plus, en boîtes ; pas de plaque du tout. */ private final Set<Integer> etain = new HashSet<>(); private final List<float[]> plus = new ArrayList<>(); private final boolean sans;
+    /** Câblé à la main sur le tapis : d'où il vient ; null : un circuit gravé. */ public final Ouvrage libre;
     private final JsonObject json; /** Voir Electronique.carte. */ volatile Electronique ouvrage;
 
     // --- lire ---------------------------------------------------------------------------------------------------------------------------------
     private static void exiger(boolean b, String m) { if (!b) throw new IllegalStateException("pcb : " + m); }
     private Circuit(JsonObject o) {
-        json = o; JsonArray t = o.getAsJsonArray("mm"); for (int i = 0; i < 2; i++) { mm[i] = t.get(i).getAsInt(); exiger(mm[i] >= 5 && mm[i] <= COTE_MAX, "de 5 à " + COTE_MAX + " mm de côté"); }
+        libre = o.has("libre") ? Ouvrage.lire(o.getAsJsonObject("libre")) : null; if (libre != null) o = libre.pcb(); json = o; sans = o.has("sans"); boolean loin = o.has("loin"); JsonArray t = o.getAsJsonArray("mm"); for (int i = 0; i < 2; i++) { mm[i] = t.get(i).getAsInt(); exiger(mm[i] >= 5 && mm[i] <= COTE_MAX, "de 5 à " + COTE_MAX + " mm de côté"); }
         String c = Univers.texte(o, "vernis", "#1c5c46"); exiger(c.matches("#[0-9a-fA-F]{6}"), "vernis"); vernis = Integer.parseInt(c.substring(1), 16); JsonArray p = Univers.liste(o, "plans"); for (int i = 0; i < Math.min(2, p.size()); i++) plans[i] = p.get(i).getAsBoolean();
         for (float[] v : nombres(o, "pistes", 6, PISTES_MAX)) { point(v, 0); point(v, 2); exiger(v[4] > 0 && v[4] <= 20 && (v[5] == 0 || v[5] == 1), "piste"); pistes.add(new Piste(v[0], v[1], v[2], v[3], v[4], (int) v[5])); }
         for (float[] v : nombres(o, "aplats", 5, PISTES_MAX)) { point(v, 0); point(v, 2); exiger(v[0] < v[2] && v[1] < v[3] && (v[4] == 0 || v[4] == 1), "aplat"); aplats.add(v); }
         for (float[] v : nombres(o, "vias", 4, 512)) { point(v, 0); exiger(v[2] > 0 && v[2] <= 10 && v[3] > 0 && v[3] <= v[2], "via"); vias.add(new Via(v[0], v[1], v[2], v[3])); }
         for (float[] v : nombres(o, "trous", 3, 128)) { point(v, 0); exiger(v[2] > 0 && v[2] <= 50, "trou"); vias.add(new Via(v[0], v[1], v[2], v[2])); }
         JsonArray l = Univers.liste(o, "composants"); exiger(l.size() <= COMPOSANTS_MAX, COMPOSANTS_MAX + " composants au plus");
-        for (JsonElement e : l) { JsonArray a = e.getAsJsonArray(); String id = a.get(0).getAsString(); var q = Catalogue.PIECES.get(id); exiger(q != null && q.mm() != null, "composant inconnu « " + id + " »"); float[] v = {a.get(1).getAsFloat(), a.get(2).getAsFloat()}; point(v, 0); int r = a.get(3).getAsInt(); exiger(r >= 0 && r < 360 && r % 90 == 0, "angle : 0, 90, 180 ou 270"); composants.add(new Compo(id, v[0], v[1], r, a.get(4).getAsInt() == 1)); }
+        for (JsonElement e : l) { JsonArray a = e.getAsJsonArray(); String id = a.get(0).getAsString(); var q = Catalogue.PIECES.get(id); exiger(q != null && q.mm() != null, "composant inconnu « " + id + " »"); float[] v = {a.get(1).getAsFloat(), a.get(2).getAsFloat()}; if (!loin) point(v, 0); int r = a.get(3).getAsInt(); exiger(r >= 0 && r < 360 && r % 90 == 0, "angle : 0, 90, 180 ou 270"); composants.add(new Compo(id, v[0], v[1], r, a.get(4).getAsInt() == 1)); }
         for (float[] v : nombres(o, "pastilles", 8, PASTILLES_MAX)) { point(v, 0); exiger(v[2] > 0 && v[2] <= 30 && v[3] > 0 && v[3] <= 30 && v[4] >= 0 && v[4] <= 2 && v[5] >= 0 && v[5] <= Math.min(v[2], v[3]) && v[4] == 2 == v[5] > 0, "pastille"); exiger(v[7] >= -1 && v[7] < composants.size(), "pastille d'un composant absent"); pastilles.add(new Pastille(v[0], v[1], v[2], v[3], (int) v[4], v[5], v[6] == 1, (int) v[7])); }
+        // une plaque à trous : colonnes, rangées, et où est le premier trou
+        for (float[] v : nombres(o, "grille", 4, 1)) for (int z = 0; z < v[1]; z++) for (int x = 0; x < v[0]; x++) { float[] q = {v[2] + x * PAS, v[3] + z * PAS}; point(q, 0); pastilles.add(new Pastille(q[0], q[1], 1.9f, 1.9f, 2, 1, true, -1)); }
+        for (float[] v : nombres(o, "tenues", 2, 2048)) { int n = (int) v[0]; exiger(n >= 0 && n < pastilles.size() && v[1] >= 0 && v[1] < composants.size(), "patte sur rien"); Pastille q = pastilles.get(n); pastilles.set(n, new Pastille(q.x, q.z, q.l, q.p, q.face, q.trou, q.rond, (int) v[1])); }
+        for (JsonElement e : Univers.liste(o, "etain")) etain.add(e.getAsInt()); for (float[] v : nombres(o, "plus", 7, 1024)) plus.add(Arrays.copyOf(v, 8));
         List<float[]> b = nombres(o, "contour", 2, 128); for (float[] v : b) point(v, 0); exiger(b.isEmpty() || b.size() >= 3, "contour"); contour = b.isEmpty() ? new float[][]{{0, 0}, {mm[0], 0}, {mm[0], mm[1]}, {0, mm[1]}} : b.toArray(float[][]::new);
     }
     private void point(float[] v, int i) { exiger(v[i] >= 0 && v[i] <= mm[0] && v[i + 1] >= 0 && v[i + 1] <= mm[1], "quelque chose dépasse de la plaque"); }
@@ -55,23 +61,24 @@ public final class Circuit {
     static void oublier() { ICI.clear(); }
     /** Le circuit de cette pièce, nue ou brasée ; null : ce n'en est pas une. */
     public static Circuit de(String k) { Circuit c = ICI.get(k); return c != null ? c : recus.apply(k); }
-    public static boolean brasee(String k) { return k.endsWith(BRASEE); }
+    public static boolean brasee(String k) { return k.endsWith(BRASEE) || k.contains(Ouvrage.LIBRE); }
     /** Une fois brasée, elle porte ce nom. */ static String finie(String k) { return k + BRASEE; }
-    static String nue(String k) { return brasee(k) ? k.substring(0, k.length() - BRASEE.length()) : k; }
+    static String nue(String k) { return k.endsWith(BRASEE) ? k.substring(0, k.length() - BRASEE.length()) : k; }
     static boolean est(Univers.Def d) { return d.brut().has("pcb"); }
 
     // --- la pièce -----------------------------------------------------------------------------------------------------------------------------
     /** Le reste d'une pièce se déduit de son circuit : sa taille, sa plaque, et son nom une fois brasée. */
     static JsonObject piece(JsonObject brut) {
         JsonObject o = brut.deepCopy(); Circuit c = lire(o.getAsJsonObject("pcb")); boolean b = o.has("brasee"); int[] m = b ? c.montee().mm : new int[]{c.mm[0], 2, c.mm[1]}; JsonArray t = new JsonArray(), l = new JsonArray(); for (int v : m) t.add(v); o.add("mm", t); o.addProperty("puce", "non");
-        for (float[] q : b ? c.montee().planche : c.planche(0, 0, 0)) { JsonArray a = new JsonArray(); for (int i = 0; i < 6; i++) a.add(Math.round(Math.clamp(q[i], 0, m[i % 3]) * 100) / 100f); a.add(String.format("#%06x", (int) q[6])); l.add(a); } o.add("boites", l); return o;
+        List<float[]> vu = b ? c.montee().planche : c.planche(0, 0, 0); if (vu.isEmpty()) vu = List.of(c.montee().composants.get(0));
+        for (float[] q : vu) { JsonArray a = new JsonArray(); for (int i = 0; i < 6; i++) a.add(Math.round(Math.clamp(q[i], 0, m[i % 3]) * 100) / 100f); a.add(String.format("#%06x", (int) q[6])); l.add(a); } o.add("boites", l); return o;
     }
     static JsonObject brasee(JsonObject nue) {
         JsonObject o = new JsonObject(); o.addProperty("nom", Univers.texte(nue, "nom", "Circuit") + ", brasé"); o.addProperty("etat", Univers.texte(nue, "etat", "idee")); o.addProperty("effet", Univers.texte(nue, "donne", "Brasé. Avec sa coque, il devient un bion.")); JsonArray e = new JsonArray(); e.add("electronique"); o.add("etiquettes", e); o.addProperty("brasee", true); o.add("pcb", nue.get("pcb")); return o;
     }
     /** La plaque en boîtes, à cet endroit : une seule si elle est rectangle, des tranches de 1 mm sinon. */
     private List<float[]> planche(float x, float y, float z) {
-        List<float[]> l = new ArrayList<>(); int c = plans[0] || plans[1] ? melange(vernis, 0xFFFFFF, .06f) : vernis; if (contour.length == 4 && json.get("contour") == null) { l.add(new float[]{x, y, z, x + mm[0], y + EP, z + mm[1], c, 0}); return l; }
+        List<float[]> l = new ArrayList<>(); if (sans) return l; int c = plans[0] || plans[1] ? melange(vernis, 0xFFFFFF, .06f) : vernis; if (contour.length == 4 && json.get("contour") == null) { l.add(new float[]{x, y, z, x + mm[0], y + EP, z + mm[1], c, 0}); return l; }
         float pas = Math.max(1, mm[1] / 120f); for (float k = 0; k < mm[1]; k += pas) { float[] s = bornes(Math.min(k + pas / 2, mm[1] - .01f)); if (s != null && s[1] - s[0] > .1f) l.add(new float[]{x + s[0], y, z + k, x + s[1], y + EP, z + Math.min(mm[1], k + pas), c, 0}); } return l;
     }
     /** De quel x à quel x va la plaque, à cette hauteur. */
@@ -82,17 +89,21 @@ public final class Circuit {
     private Montee montee;
     public Montee montee() {
         if (montee != null) return montee; Montee m = new Montee(); float bas = 0, haut = EP, x0 = 0, z0 = 0, x1 = mm[0], z1 = mm[1]; for (Pastille p : pastilles) if (p.trou > 0 && p.compo >= 0) { if (composants.get(p.compo).dos) haut = Math.max(haut, EP + 1); else bas = Math.max(bas, 1); }
-        List<float[]> l = new ArrayList<>(); for (Compo c : composants) for (float[] b : boites(c)) { l.add(b); bas = Math.max(bas, -b[1]); haut = Math.max(haut, b[4]); x0 = Math.min(x0, b[0]); z0 = Math.min(z0, b[2]); x1 = Math.max(x1, b[3]); z1 = Math.max(z1, b[5]); }
+        List<float[]> l = new ArrayList<>(), tout = new ArrayList<>(plus); for (Compo c : composants) tout.addAll(boites(c)); if (sans) { x0 = z0 = 1e9f; x1 = z1 = -1e9f; haut = 1; } for (float[] b : tout) { l.add(b); bas = Math.max(bas, -b[1]); haut = Math.max(haut, b[4]); x0 = Math.min(x0, b[0]); z0 = Math.min(z0, b[2]); x1 = Math.max(x1, b[3]); z1 = Math.max(z1, b[5]); }
         m.mm[0] = (int) Math.ceil(x1 - x0 - .01); m.mm[1] = (int) Math.ceil(bas + haut - .01); m.mm[2] = (int) Math.ceil(z1 - z0 - .01); m.x = (m.mm[0] - x1 - x0) / 2; m.y = bas; m.z = (m.mm[2] - z1 - z0) / 2;
         for (float[] b : l) { float[] d = b.clone(); for (int i = 0; i < 6; i++) d[i] += i % 3 == 0 ? m.x : i % 3 == 1 ? m.y : m.z; m.composants.add(d); } m.planche = planche(m.x, m.y, m.z); return montee = m;
     }
     /** Les boîtes d'un composant, la face de la plaque à y = 0 (dessous) et EP (dessus). */
-    private static List<float[]> boites(Compo c) {
+    static List<float[]> boites(Compo c) {
         int[] m = c.piece().mm(); List<float[]> l = new ArrayList<>(), v = c.piece().vue().isEmpty() ? List.of(new float[]{0, 0, 0, m[0], m[1], m[2], 0x8F98B4, 0}) : c.piece().vue();
-        for (float[] b : v) { float[] p = tourner(c.angle, b[0] - m[0] / 2f, b[2] - m[2] / 2f), q = tourner(c.angle, b[3] - m[0] / 2f, b[5] - m[2] / 2f); l.add(new float[]{c.x + Math.min(p[0], q[0]), c.dos ? -b[4] : EP + b[1], c.z + Math.min(p[1], q[1]), c.x + Math.max(p[0], q[0]), c.dos ? -b[1] : EP + b[4], c.z + Math.max(p[1], q[1]), b[6], b[7]}); } return l;
+        for (float[] b : v) { float[] p = tourner(c.angle, b[0] - m[0] / 2f, b[2] - m[2] / 2f), q = tourner(c.angle, b[3] - m[0] / 2f, b[5] - m[2] / 2f); if (c.dos) { p[0] = -p[0]; q[0] = -q[0]; } l.add(new float[]{c.x + Math.min(p[0], q[0]), c.dos ? -b[4] : EP + b[1], c.z + Math.min(p[1], q[1]), c.x + Math.max(p[0], q[0]), c.dos ? -b[1] : EP + b[4], c.z + Math.max(p[1], q[1]), b[6], b[7]}); } return l;
     }
     /** Comme KiCad : vu du dessus, à l'envers des aiguilles d'une montre. */
     static float[] tourner(int a, float x, float z) { return switch (a) { case 90 -> new float[]{z, -x}; case 180 -> new float[]{-x, -z}; case 270 -> new float[]{-z, x}; default -> new float[]{x, z}; }; }
+
+    private int[] reseaux;
+    /** À quel cuivre tient chaque pastille : même numéro = même fil. */
+    public synchronized int[] reseaux() { if (reseaux == null) reseaux = Trace.reseaux(this, aplats); return reseaux; }
 
     // --- la fraise ------------------------------------------------------------------------------------------------------------------------------
     private List<Pas> chemin; private float[] passage;
@@ -121,8 +132,9 @@ public final class Circuit {
         if (plans[f] && fin) for (int i = 0; i < pistes.size(); i++) { Piste p = pistes.get(i); if (p.face == f) l.add(new Plaque(bande(p, p.l + .5f, f), f, .05f, creux, CREUX, passage[i])); }
         for (float[] a : aplats) if (a[4] == f) l.add(new Plaque(sens(new float[]{a[0], a[1], a[0], a[3], a[2], a[3], a[2], a[1]}, f), f, .1f, clair, CUIVRE, finPistes));
         for (int i = 0; i < pistes.size(); i++) { Piste p = pistes.get(i); if (p.face == f) l.add(new Plaque(bande(p, p.l, f), f, .15f, clair, CUIVRE, passage[i] < 0 ? finPistes : passage[i])); }
-        for (Pastille p : pastilles) {
-            if (p.face != 2 && p.face != f) continue; int c = brasee && p.compo >= 0 ? ETAIN : OR; if (p.rond) disque(l, p.x, p.z, p.l / 2, f, .25f, c, PASTILLE, finPistes); else l.add(new Plaque(rect(p.x, p.z, p.l / 2, p.p / 2, f), f, .25f, c, PASTILLE, finPistes)); if (p.trou > 0 && !(brasee && p.compo >= 0)) disque(l, p.x, p.z, p.trou / 2, f, .35f, FOND, TROU, trou(p.x, p.z));
+        boolean peu = pastilles.size() > 150;
+        for (int n = 0; n < pastilles.size(); n++) { Pastille p = pastilles.get(n);
+            if (p.face != 2 && p.face != f) continue; boolean pris = libre == null ? brasee && p.compo >= 0 : etain.contains(n); int c = pris ? ETAIN : OR; if (peu) { l.add(new Plaque(rect(p.x, p.z, p.l * .45f, p.p * .45f, f), f, .25f, c, PASTILLE, finPistes)); if (p.trou > 0 && !pris) l.add(new Plaque(rect(p.x, p.z, p.trou * .45f, p.trou * .45f, f), f, .35f, FOND, TROU, finPistes)); continue; } if (p.rond) disque(l, p.x, p.z, p.l / 2, f, .25f, c, PASTILLE, finPistes); else l.add(new Plaque(rect(p.x, p.z, p.l / 2, p.p / 2, f), f, .25f, c, PASTILLE, finPistes)); if (p.trou > 0 && !pris) disque(l, p.x, p.z, p.trou / 2, f, .35f, FOND, TROU, trou(p.x, p.z));
         }
         for (Via v : vias) {
             boolean nu = v.d == v.trou; if (!nu) { if (fin) disque(l, v.x, v.z, v.d / 2, f, .25f, clair, PASTILLE, finPistes); else l.add(new Plaque(rect(v.x, v.z, v.d * .44f, v.d * .44f, f), f, .25f, clair, PASTILLE, finPistes)); }
