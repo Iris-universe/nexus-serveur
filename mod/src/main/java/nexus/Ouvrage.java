@@ -124,7 +124,13 @@ public final class Ouvrage {
     /** Où est ce lieu sur le tapis ; dessus : vu d'en haut (les pastilles) ou à la hauteur où un fil y arrive. */
     public float[] point(int lieu) {
         if (lieu >= NU) return versTapis((lieu - NU) / 1000 * 1.27f, Circuit.EP, (lieu - NU) % 1000 * 1.27f); if (lieu < PATTE) { var p = socle().pastilles.get(lieu); return versTapis(p.x(), carte.dos ? 0 : Circuit.EP, p.z()); }
-        int i = (lieu - PATTE) / 64; Compo c = composants.get(i); var p = Trace.pattes(c.nu(), i).get((lieu - PATTE) % 64); return c.sur ? versTapis(p.x(), c.dos ? Circuit.EP + haut(c) : Circuit.EP + .6f, p.z()) : new float[]{p.x(), 1, p.z()};
+        int i = (lieu - PATTE) / 64; Compo c = composants.get(i); var p = Trace.pattes(c.nu(), i).get((lieu - PATTE) % 64); return c.sur ? versTapis(p.x(), c.dos ? Circuit.EP + haut(c) : Circuit.EP + .6f, p.z()) : enLair(c)[(lieu - PATTE) % 64].clone();
+    }
+    private static final Map<Compo, float[][]> AIR = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Sans carte, là où un fil prend chaque patte : dessus si le module est mince, sinon au bord du corps le plus proche. */
+    private static float[][] enLair(Compo c) {
+        if (AIR.size() > 2000) AIR.clear(); return AIR.computeIfAbsent(c, k -> { var l = Trace.pattes(k.nu(), 0); float[][] o = new float[l.size()][]; for (int i = 0; i < o.length; i++) { float x = l.get(i).x(), z = l.get(i).z(), y = 0; float[] m = null; for (float[] b : Circuit.boites(k.nu())) if (x > b[0] && x < b[3] && z > b[2] && z < b[5]) { y = Math.max(y, b[4] - Circuit.EP); if (m == null) m = b.clone(); else { m[0] = Math.min(m[0], b[0]); m[2] = Math.min(m[2], b[2]); m[3] = Math.max(m[3], b[3]); m[5] = Math.max(m[5], b[5]); } }
+            if (m == null) y = 1; else if (y > 3.5f) { float g = x - m[0], r = m[3] - x, h = m[5] - z, f = z - m[2], n = Math.min(Math.min(g, r), Math.min(h, f)); y = 1; if (n == h) z = m[5] + .8f; else if (n == r) x = m[3] + .8f; else if (n == g) x = m[0] - .8f; else z = m[2] - .8f; } o[i] = new float[]{x, y, z}; } return o; });
     }
     private static float haut(Compo c) { return Catalogue.PIECES.get(c.id).mm()[1]; }
     public boolean existe(int lieu) {

@@ -25,7 +25,7 @@ public final class Paillasse {
     public static int[] trous(ItemStack s) { var k = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.getItem()); int[] m = k.getNamespace().equals("nexus") ? Ouvrage.PLAQUES.get(k.getPath()) : null; if (m == null) return null; int[] c = Paquet.de(s).copyTag().getCompound("r").getIntArray("trous"); return c.length == 2 && c[0] >= 1 && c[1] >= 1 && c[0] <= m[0] && c[1] <= m[1] ? c : m.clone(); }
     static ItemStack plaque(String id, int c, int r) { ItemStack s = new ItemStack(Registre.PIECES.get(id).get()); int[] m = Ouvrage.PLAQUES.get(id); if (c != m[0] || r != m[1]) { CompoundTag t = new CompoundTag(), q = new CompoundTag(); q.putIntArray("trous", new int[]{c, r}); t.put("r", q); s.set(Registre.DONNEES.get(), CustomData.of(t)); } return s; }
     /** Cet objet comme carte, au milieu de ce tapis ; null : ce n'en est pas une. */
-    static Ouvrage.Carte carte(ItemStack s, int[] t) {
+    public static Ouvrage.Carte carte(ItemStack s, int[] t) {
         int[] c = trous(s); if (c != null) return c[0] < 2 || c[1] < 2 ? null : new Ouvrage.Carte(Ouvrage.TROUS, net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.getItem()).getPath(), c[0], c[1], null, t[0] / 2f, t[1] / 2f, 0, false);
         String k = s.is(Registre.PIECE.get()) && !s.has(Registre.ORIGINE.get()) ? s.getOrDefault(Registre.ID_PIECE.get(), "") : ""; if (k.isEmpty() || !Univers.ici(k)) return null; var r = Univers.role(k); if (r != null && r.cuivre()) { int[] m = Catalogue.bion(k).enMm(); return new Ouvrage.Carte(Ouvrage.CUIVRE, k, m[0], m[2], null, t[0] / 2f, t[1] / 2f, 0, false); }
         Circuit q = Circuit.brasee(k) ? null : Circuit.de(k); return q == null ? null : new Ouvrage.Carte(Ouvrage.PCB, k, q.mm[0], q.mm[1], q.json(), t[0] / 2f, t[1] / 2f, 0, false);
@@ -46,7 +46,7 @@ public final class Paillasse {
                 default -> { String n = changer(j, w, a[0], reste, c, neuf); yield n != null ? n : ecrire(j, h, f, b, w, c, neuf[0]); } };
         } catch (NumberFormatException | IndexOutOfBoundsException e) { return ""; } return non;
     }
-    private static float[] nombres(String s) { String[] p = s.isBlank() ? new String[0] : s.trim().split(" "); float[] v = new float[p.length]; for (int i = 0; i < v.length; i++) { v[i] = Float.parseFloat(p[i]); if (!Float.isFinite(v[i]) || Math.abs(v[i]) > 1e7f) throw new NumberFormatException(); } return v; }
+    private static float[] nombres(String s) { String[] p = s.isBlank() ? new String[0] : s.trim().split(" "); float[] v = new float[p.length]; for (int i = 0; i < v.length; i++) { v[i] = Float.parseFloat(p[i]); if (!Float.isFinite(v[i]) || Math.abs(v[i]) > 1.7e7f) throw new NumberFormatException(); } return v; }
     private static ItemStack pile(ServerPlayer j, String s) { return j.getInventory().items.get(Integer.parseInt(s.trim())); }
     private static int angle(float v) { return Math.floorMod(Math.round(v / 90) * 90, 360); }
     /** Les gestes qui ne demandent ni fer ni courant. neuf : les numéros ont changé. */

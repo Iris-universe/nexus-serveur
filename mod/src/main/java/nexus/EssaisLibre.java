@@ -32,7 +32,7 @@ public class EssaisLibre {
         int pose(String id, float x, float z, int angle, int v) { va("pose " + id + " " + x + " " + z + " " + angle + " 0 " + v); return w().composants.size() - 1; }
         int lieu(int compo, String nom) { var l = Trace.EMPREINTES.get(w().composants.get(compo).id()); for (int k = 0; k < l.size(); k++) if (l.get(k).nom().equals(nom)) return w().lieu(compo, k); throw new GameTestAssertException(nom); }
         void soude(int l) { if (!w().soudes.contains(l)) { if (!w().atteint(l)) va("retourne"); va("soude " + l); } }
-        void fil(int a, String x, int b, String y) { int p = lieu(a, x), q = lieu(b, y); va("fil " + p + " " + q + " 255"); soude(p); soude(q); }
+        void fil(int a, String x, int b, String y) { int p = lieu(a, x), q = lieu(b, y); va("fil " + p + " " + q + " " + Ouvrage.FILS[w().fils.size() % 8]); soude(p); soude(q); }
         Mesure m() { return new Mesure(w(), Set.of()); } Mesure.Etat etat(int i) { return m().etats.get(i); }
     }
     private static Poste poste(GameTestHelper h, String... sac) {

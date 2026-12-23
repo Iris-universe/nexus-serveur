@@ -357,6 +357,19 @@ Capacité `pcb@1`. Une pièce qui a `pcb` est un vrai PCB : `outils/pcb.py FICHI
 
 Ce que le jeu simplifie : le dessous est taillé sans retourner la plaque, les trous sont percés par le même outil et métallisés d'office, le vernis est déjà là, les plans de masse ne sont pas dessinés, les courbes du contour sont faites de petites marches et la fraise va bien plus vite qu'une vraie.
 
+## Le circuit libre, au tapis (`Ouvrage`, `Mesure`, `Paillasse`, `Dossier`, `client/Libre`)
+Clic droit sur le fer : le tapis est à soi. On y pose une plaque à trous, du cuivre vierge, un PCB nu, ou rien ; puis des composants, des fils, de l'étain. **Rien n'est interdit** : un montage faux se pose, se soude, et ne marche pas.
+
+- **`Ouvrage`** est la donnée : carte, composants, fils, soudures, ponts. Un « lieu » est une pastille (moins de 10 000), une patte qui n'est sur aucune pastille (10 000 et plus) ou un point du cuivre vierge (100 000 et plus). `caler` aimante, chez le joueur comme au serveur.
+- **`Mesure`** est le seul moteur électrique : les réseaux de cuivre de `Circuit.reseaux`, plus fils, ponts et soudures. Une patte non soudée ne touche rien. Elle dit pour chaque composant s'il marche et pourquoi, les tensions, le courant, le court-circuit, et ce que voit la puce.
+- **`Paillasse`** fait les gestes au serveur : objet dans le sac, place, atteinte (une soudure se fait du côté qu'on voit), limites (48 composants, 160 fils, 900 soudures, 200 ponts, 256 mm). L'ouvrage est en texte dans `reglage.bra.l` ; `r` change quand les numéros changent, et un geste d'une autre série est refusé. Un court-circuit coupe l'alimentation, ne détruit rien.
+- **Fini**, c'est une pièce `univers:libre-<empreinte>` : elle se pose, se rouvre au tapis, se monte dans un bion à l'établi (il faut ce circuit-là, pas ses composants), se donne à une ligne. `Programme` ne voit que les composants vraiment reliés à la puce ; sans puce, un bouton allume ce qu'il commande, sinon c'est toujours allumé.
+- **Chez le joueur** : `nexus-circuits/libres/NOM/` = `circuit.json` (à donner à un ami, à mettre dans le même dossier), `schema.svg`, `circuit.kicad_pcb`, `a-lire.txt`. Dans KiCad, les fils deviennent des liaisons à tracer.
+- **Modèles** : une recette guidée ou un ancien circuit se montre en transparence ; rien n'oblige à le suivre.
+- Ajouter un composant : catalogue, `empreintes.json`, et son rôle dans `Mesure`.
+
+Ce que le jeu simplifie : courant continu seulement ; pas la largeur des pistes, ni l'effet des condensateurs, ni la chaleur, ni la vitesse des signaux. Une résistance se choisit à sa valeur dans un seul objet. Les broches réservées de la puce ne sont pas toutes signalées. Une soudure ne rate jamais.
+
 ## Dessiner son circuit (`Trace`, `Kicad`, `client/Traceur`, `outils/empreintes.py`)
 Depuis l'écran de la fraise. Un dessin (`trace`) est une donnée comme un plan : composants, pistes, vias. **Les pastilles n'y sont pas** : le serveur les recalcule depuis `empreintes.json`, et son nom vient de son contenu (`univers:circuit-…`).
 
