@@ -83,7 +83,7 @@ public final class Bascule {
     /** Les listes de là-bas (biomes, sorts, dimensions…) : des centaines de fichiers à relire, que le jeu lisait d'un coup sur le fil du dessin une fois la porte passée. Ici, à côté, dès l'approche. */
     private static final Map<RegistryDataCollector, java.util.concurrent.CompletableFuture<RegistryAccess>> LISTES = Collections.synchronizedMap(new WeakHashMap<>());
     private static void listes(IPayloadContext x) {
-        if (!(x.listener() instanceof ClientConfigurationPacketListenerImpl l) || l.registryDataCollector.contentsCollector == null) return; var c = l.registryDataCollector; var f = new java.util.concurrent.CompletableFuture<RegistryAccess>(); LISTES.put(c, f);
+        if (Boolean.getBoolean("nexus.essai.sanslistes") || !(x.listener() instanceof ClientConfigurationPacketListenerImpl l) || l.registryDataCollector.contentsCollector == null) return; var c = l.registryDataCollector; var f = new java.util.concurrent.CompletableFuture<RegistryAccess>(); LISTES.put(c, f);
         Thread t = new Thread(() -> { long a = System.nanoTime(); try { f.complete(l.runWithResources(r -> c.contentsCollector.loadRegistries(r, ClientRegistryLayer.createRegistryAccess().getAccessForLoading(ClientRegistryLayer.REMOTE)))); if (ESSAI) JOURNAL.info("  listes lues à côté en {} ms", (System.nanoTime() - a) / 1_000_000); } catch (Throwable e) { f.completeExceptionally(e); } }, "nexus-listes"); t.setDaemon(true); t.setPriority(Thread.MIN_PRIORITY + 1); t.start();
     }
     /** mixin/ListesMixin. null : pas lues d'avance, ou mal ; le jeu les lit lui-même. */

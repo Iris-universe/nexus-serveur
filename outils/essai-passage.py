@@ -32,7 +32,7 @@ def relancer(complet=False): # un mod recompilé, les mêmes mondes : bien plus 
     except OSError: pass
     [f.unlink() for f in (v.D / "a/mods").glob("nexus-*.jar")]; shutil.copy(max((R.parent / "mod/build/libs").glob("nexus-*.jar"), key=os.path.getmtime), v.D / "a/mods"); m.SALON = lire(SALON); mods(complet); m.lancer("a"); v.pret("a")
 def jeu(complet=False):
-    J.unlink(missing_ok=True); e = {**os.environ, "JEU": str(BOB), "JOURNAL": "bob", "NOM": "Bob", "MONDE": "bob", "FPS": "60", "RES": os.environ.get("RES", "640x360"), "MEMOIRE": f"-Dnexus.essai.voyage=1,-Dnexus.salon={lire(SALON)},-Dnexus.lien.sanslocal=true,-Xlog:gc:file=/tmp/nexus-vue/gc.log,-Xlog:safepoint:file=/tmp/nexus-vue/arrets.log,-XX:+UnlockDiagnosticVMOptions,-XX:+SafepointTimeout,-XX:SafepointTimeoutDelay=100,-Xmx3G"}; e.pop("SEUL", None); complet or e.update(SEUL="1")
+    J.unlink(missing_ok=True); e = {**os.environ, "JEU": str(BOB), "JOURNAL": "bob", "NOM": "Bob", "MONDE": "bob", "FPS": "60", "RES": os.environ.get("RES", "640x360"), "MEMOIRE": f"-Dnexus.essai.voyage=1,-Dnexus.salon={lire(SALON)},-Dnexus.lien.sanslocal=true,-Xlog:gc:file=/tmp/nexus-vue/gc.log,-Xlog:safepoint:file=/tmp/nexus-vue/arrets.log,-XX:+UnlockDiagnosticVMOptions,-XX:+SafepointTimeout,-XX:SafepointTimeoutDelay=100,{os.environ.get("PLUS", "-Dnexus.rien=1")},-Xmx3G"}; e.pop("SEUL", None); complet or e.update(SEUL="1")
     subprocess.Popen([R / "vrai-client.sh"], env=e, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     def la():
         if "ouvert au multivers" in lire(J): return True
