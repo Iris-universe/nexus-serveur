@@ -15,7 +15,7 @@ public class CableItem extends Item {
     public CableItem(Properties p) { super(p); }
     static void tirer(ServerLevel l, ServerPlayer j, ItemStack s, BlockPos p) {
         GlobalPos d = s.get(Registre.DEBUT.get()); GlobalPos ici = GlobalPos.of(l.dimension(), p.immutable());
-        Courant c = Courant.de(l); c.poser(p, ((ElecBlock) l.getBlockState(p).getBlock()).genre);
+        Courant c = Courant.de(l); if (l.getBlockState(p).getBlock() instanceof ElecBlock e) c.poser(p, e.genre); else if (c.noeud(p) == null) return;
         if (d == null || d.dimension() != l.dimension() || c.noeud(d.pos()) == null) { s.set(Registre.DEBUT.get(), ici); son(l, p, 1.2f); return; }
         s.remove(Registre.DEBUT.get()); if (d.equals(ici)) return;
         if (c.couper(d.pos(), p)) { if (!j.hasInfiniteMaterials()) Registre.donner(j, new ItemStack(Registre.CABLE.get())); son(l, p, .8f); return; }

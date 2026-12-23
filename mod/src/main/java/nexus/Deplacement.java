@@ -109,7 +109,7 @@ final class Deplacement {
     private CompoundTag contenu(ServerLevel l, BlockPos p) { BlockEntity e = l.getBlockEntity(p); return e == null ? null : e.saveWithId(l.registryAccess()); }
     /** Une machine garde son énergie et ses câbles ; un câble coupé au bord tombe, en objet, chez celle qui reste. */
     private void machine(ServerLevel l, BlockPos p, BlockPos q, Set<BlockPos> partent, boolean versB) {
-        if (!(l.getBlockState(p).getBlock() instanceof ElecBlock)) return; Courant c = Courant.de(l); c.aJour(l); var m = c.noeud(p); if (m == null) return;
+        Courant c = Courant.de(l); c.aJour(l); var m = c.noeud(p); if (m == null) return;
         machines.add(new Machine(q, versB, m.genre.name(), Courant.maintenant(m, l.getGameTime()), m.coupe, m.signal, m.portail == null ? new CompoundTag() : m.portail.ecrire())); int coupes = 0;
         for (BlockPos v : m.cables) if (!partent.contains(v)) coupes++; else if (v.asLong() > p.asLong()) cables.add(new Cable(versB, q, v.offset(q.subtract(p))));
         if (coupes == 0) return; BlockPos chez = m.cables.stream().filter(v -> !partent.contains(v)).findFirst().orElseThrow(); ItemEntity o = new ItemEntity(l, chez.getX() + .5, chez.getY() + 1, chez.getZ() + .5, new ItemStack(Registre.CABLE.get(), coupes)); CompoundTag t = new CompoundTag(); if (o.save(t)) bouges.add(new Bouge(new UUID(0, 0), o.getUUID(), !versB, t));
@@ -142,7 +142,7 @@ final class Deplacement {
     private void calmer() { if (ba != null) { a.getBlockTicks().clearArea(plus(ba)); a.getFluidTicks().clearArea(plus(ba)); } if (bb != null) { b.getBlockTicks().clearArea(plus(bb)); b.getFluidTicks().clearArea(plus(bb)); } }
     private static BoundingBox plus(BoundingBox z) { return z.inflatedBy(1); }
     private static void poser(ServerLevel l, Ecrit e) {
-        if (l.getBlockState(e.p).getBlock() instanceof ElecBlock) Courant.de(l).enlever(e.p);   // ses câbles voyagent à part
+        Courant.de(l).enlever(e.p);   // ses câbles voyagent à part
         l.removeBlockEntity(e.p); l.setBlock(e.p, e.apres, POSER);
         if (e.apres.hasBlockEntity() && e.be != null) { BlockEntity n = BlockEntity.loadStatic(e.p, e.apres, e.be, l.registryAccess()); if (n != null) l.setBlockEntity(n); }
     }
@@ -150,7 +150,7 @@ final class Deplacement {
     Deplacement tout() { while (ia < ea.size()) poser(a, ea.get(ia++)); while (ib < eb.size()) poser(b, eb.get(ib++)); finir(); return this; }
     private void finir() {
         // les machines, leur énergie et leurs câbles
-        for (Machine m : machines) { ServerLevel l = m.enB ? b : a; if (!(l.getBlockState(m.p).getBlock() instanceof ElecBlock e) || !e.genre.name().equals(m.genre)) continue; Courant c = Courant.de(l); var k = c.poser(m.p, e.genre); k.energie = m.energie; k.coupe = m.coupe; k.signal = m.signal; if (k.portail != null) { k.portail.lire(m.portail); k.portail.paire = null; k.portail.pied = null; } c.toucher(k); }
+        for (Machine m : machines) { ServerLevel l = m.enB ? b : a; var bloc = l.getBlockState(m.p).getBlock(); Courant.Genre genre = bloc instanceof ElecBlock e ? e.genre : bloc instanceof CadreBlock ? Courant.Genre.CADRE : null; if (genre == null || !genre.name().equals(m.genre)) continue; Courant c = Courant.de(l); var k = c.poser(m.p, genre); k.energie = m.energie; k.coupe = m.coupe; k.signal = m.signal; if (k.portail != null) { k.portail.lire(m.portail); k.portail.paire = null; k.portail.pied = null; } c.toucher(k); }
         for (Cable k : cables) Courant.de(k.enB ? b : a).relier(k.p, k.q);
         for (Bouge g : bouges) { ServerLevel l = g.versB ? b : a, de = g.versB ? a : b; Entity vieux = de.getEntity(g.vieux); if (vieux != null) vieux.discard(); if (l.getEntity(g.neuf) != null) continue; Entity e = EntityType.loadEntityRecursive(g.nbt.copy(), l, z -> z); if (e == null || !l.addFreshEntity(e)) JOURNAL.error("« {} » : {} n'a pas pu être remis", titre, g.nbt); }
         // ce qui vient d'être posé se raccorde (barrières, vitres) ; rien ne tombe

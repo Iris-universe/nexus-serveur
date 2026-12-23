@@ -29,7 +29,11 @@ final class Radio {
             if (!p.closerThan(ant, PORTEE) || !l.isLoaded(p) || !(l.getBlockEntity(p) instanceof CadreBE r)) continue;
             for (Posee q : List.copyOf(r.poses())) if (q.pose.id().equals("bion_radio") && !faits.contains(q)) { var g = r.relies(q); for (var n : g) faits.add(n.p()); CadreBE.allumer(g, ticks); }
         }
+        // couverte par une antenne, elle parle aussi à toutes les radios de ce réseau, aussi loin qu'il aille
+        int reseau = Toile.chemin(l, Vec3.atCenterOf(ant)).reseau(); if (reseau < 0) return;
+        partout((w, r) -> { if (Toile.chemin(w, Vec3.atCenterOf(r.getBlockPos())).reseau() == reseau) for (Posee q : List.copyOf(r.poses())) if (q.pose.id().equals("bion_radio") && !faits.contains(q)) { var g = r.relies(q); for (var n : g) faits.add(n.p()); CadreBE.allumer(g, ticks); } }, l.getServer());
     }
+    static void partout(java.util.function.BiConsumer<ServerLevel, CadreBE> f, net.minecraft.server.MinecraftServer s) { for (var e : PAR_MONDE.entrySet()) { ServerLevel l = s.getLevel(e.getKey()); if (l != null) for (BlockPos p : List.copyOf(e.getValue())) if (l.isLoaded(p) && l.getBlockEntity(p) instanceof CadreBE b && b.a("bion_radio")) f.accept(l, b); } }
     static final int VUE = 16;
     private static Vec3 ou(CadreBE b, Posee p) { return p.pose.boite().getCenter().add(Vec3.atLowerCornerOf(b.getBlockPos())); }
     /** L'infrarouge part droit devant (35° de chaque côté) et s'arrête au premier mur. Il passe à travers le verre. */

@@ -14,7 +14,7 @@ for m in json.load(open(r + "/serveur/mods.lock.json")).values():
     if not os.path.exists(f): urllib.request.urlretrieve(m["url"], f)
 j = max(glob.glob(r + "/mod/build/libs/nexus-*.jar"), key=os.path.getmtime); shutil.copy(j, d); ok.add(os.path.basename(j))
 for f in os.listdir(d):
-    if f not in ok: os.remove(os.path.join(d, f))
+    if f not in ok and os.path.isfile(os.path.join(d, f)): os.remove(os.path.join(d, f))
 P
 [ -n "${SEUL:-}" ] || cp -r "$R/serveur/client/." "$J/"
 printf 'tutorialStep:none\nonboardAccessibility:false\nskipMultiplayerWarning:true\njoinedFirstServer:true\nmaxFps:20\nrenderDistance:5\ngraphicsMode:0\nguiScale:2\nsoundCategory_master:0.0\nlang:fr_fr\npauseOnLostFocus:false\nrenderClouds:"false"\n' > $J/options.txt

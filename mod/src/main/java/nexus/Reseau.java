@@ -73,11 +73,11 @@ public final class Reseau {
     }
 
     /** Les pièces des univers, sans leur apparence : le jeu demande celles qu'il n'a pas. */
-    public record PieceVue(String id, String nom, String etat, String effet, List<Integer> taille, boolean bouton, boolean outil, Montage montage, String empreinte) {
+    public record PieceVue(String id, String nom, String etat, String effet, List<Integer> taille, boolean bouton, boolean outil, boolean secteur, Montage montage, String empreinte) {
         static final StreamCodec<ByteBuf, PieceVue> C = StreamCodec.of((b, p) -> {
             for (String s : new String[]{p.id, p.nom, p.etat, p.effet, p.empreinte}) ByteBufCodecs.stringUtf8(256).encode(b, s);
-            for (int i = 0; i < 3; i++) b.writeShort(p.taille.get(i)); b.writeBoolean(p.bouton); b.writeBoolean(p.outil); p.montage.ecrire(b);
-        }, b -> { var c = ByteBufCodecs.stringUtf8(256); String i = c.decode(b), n = c.decode(b), e = c.decode(b), f = c.decode(b), h = c.decode(b); return new PieceVue(i, n, e, f, List.of(mm(b), mm(b), mm(b)), b.readBoolean(), b.readBoolean(), Montage.lire(b), h); });
+            for (int i = 0; i < 3; i++) b.writeShort(p.taille.get(i)); b.writeBoolean(p.bouton); b.writeBoolean(p.outil); b.writeBoolean(p.secteur); p.montage.ecrire(b);
+        }, b -> { var c = ByteBufCodecs.stringUtf8(256); String i = c.decode(b), n = c.decode(b), e = c.decode(b), f = c.decode(b), h = c.decode(b); return new PieceVue(i, n, e, f, List.of(mm(b), mm(b), mm(b)), b.readBoolean(), b.readBoolean(), b.readBoolean(), Montage.lire(b), h); });
         private static int mm(ByteBuf b) { return Math.clamp(b.readShort(), 1, 1024); }
     }
     public record Pieces(List<PieceVue> liste) implements CustomPacketPayload {
@@ -161,9 +161,9 @@ public final class Reseau {
     }
     static void ouvrirCourant(ServerPlayer j, BlockPos p) { Courant.de(j.serverLevel()).ciel(p); var v = Courant.de(j.serverLevel()).vue(j.serverLevel(), p); if (v != null) PacketDistributor.sendToPlayer(j, v); }
     private static void courant(ServerPlayer j, CourantGeste g) {
-        if (!j.level().isLoaded(g.pos) || !j.canInteractWithBlock(g.pos, 2) || !(j.level().getBlockState(g.pos).getBlock() instanceof ElecBlock b)) return;
+        if (!j.level().isLoaded(g.pos) || !j.canInteractWithBlock(g.pos, 2) || Courant.attache(j.level(), g.pos) == null) return; var b = j.level().getBlockState(g.pos).getBlock() instanceof ElecBlock e ? e : null;
         Courant c = Courant.de(j.serverLevel()); if (g.quoi == 1) c.rearmer(g.pos);
-        if (g.quoi == 2 && (b.genre == Courant.Genre.GENERATEUR || b.genre == Courant.Genre.INTERRUPTEUR) && c.noeud(g.pos) != null) c.basculer(g.pos, !c.noeud(g.pos).coupe);
+        if (g.quoi == 2 && b != null && (b.genre == Courant.Genre.GENERATEUR || b.genre == Courant.Genre.INTERRUPTEUR) && c.noeud(g.pos) != null) c.basculer(g.pos, !c.noeud(g.pos).coupe);
         ouvrirCourant(j, g.pos);
     }
 
@@ -199,8 +199,52 @@ public final class Reseau {
         @Override public Type<RemiseGeste> type() { return T; }
     }
 
+    /** Une vraie info. age en secondes, -1 = pas encore arrivée ; chiffre : on peut la comparer. */
+    public record DonneeVue(String id, String nom, String texte, double nombre, boolean chiffre, int age) {
+        static final StreamCodec<ByteBuf, DonneeVue> C = StreamCodec.composite(COURT, DonneeVue::id, COURT, DonneeVue::nom, COURT, DonneeVue::texte, ByteBufCodecs.DOUBLE, DonneeVue::nombre, ByteBufCodecs.BOOL, DonneeVue::chiffre, ByteBufCodecs.INT, DonneeVue::age, DonneeVue::new);
+    }
+    public record TextoVu(long n, String de, String texte, int age, boolean aMoi) {
+        static final StreamCodec<ByteBuf, TextoVu> C = StreamCodec.composite(ByteBufCodecs.VAR_LONG, TextoVu::n, COURT, TextoVu::de, ByteBufCodecs.stringUtf8(256), TextoVu::texte, ByteBufCodecs.VAR_INT, TextoVu::age, ByteBufCodecs.BOOL, TextoVu::aMoi, TextoVu::new);
+    }
+    public record AppareilVu(net.minecraft.core.GlobalPos ou, String monde, boolean on) {
+        static final StreamCodec<ByteBuf, AppareilVu> C = StreamCodec.composite(net.minecraft.core.GlobalPos.STREAM_CODEC, AppareilVu::ou, COURT, AppareilVu::monde, ByteBufCodecs.BOOL, AppareilVu::on, AppareilVu::new);
+    }
+    /** Ce que capte un téléphone. tout : avec les infos, les messages et les appareils. */
+    public record NetVu(boolean tout, int barres, boolean internet, boolean partout, String univers, String pageNom, String page, List<DonneeVue> donnees, List<TextoVu> textos, List<AppareilVu> appareils) implements CustomPacketPayload {
+        static final Type<NetVu> T = Reseau.type("net");
+        static final StreamCodec<RegistryFriendlyByteBuf, NetVu> C = StreamCodec.of((b, v) -> { b.writeBoolean(v.tout); b.writeByte(v.barres); b.writeBoolean(v.internet); b.writeBoolean(v.partout); b.writeUtf(v.univers, 128); b.writeUtf(v.pageNom, 64); b.writeUtf(v.page, 256); b.writeCollection(v.donnees, DonneeVue.C::encode); b.writeCollection(v.textos, TextoVu.C::encode); b.writeCollection(v.appareils, AppareilVu.C::encode); },
+            b -> new NetVu(b.readBoolean(), b.readByte(), b.readBoolean(), b.readBoolean(), b.readUtf(128), b.readUtf(64), b.readUtf(256), b.readList(DonneeVue.C::decode), b.readList(TextoVu.C::decode), b.readList(AppareilVu.C::decode)));
+        @Override public Type<NetVu> type() { return T; }
+    }
+    /** quoi : 0 = les barres, 1 = tout, 2 = écrire un message, 3 = allumer ou éteindre un appareil. */
+    public record NetGeste(int quoi, String texte, net.minecraft.core.GlobalPos ou) implements CustomPacketPayload {
+        static final Type<NetGeste> T = Reseau.type("net_geste");
+        static final StreamCodec<ByteBuf, NetGeste> C = StreamCodec.composite(ByteBufCodecs.VAR_INT, NetGeste::quoi, ByteBufCodecs.stringUtf8(256), NetGeste::texte, net.minecraft.core.GlobalPos.STREAM_CODEC, NetGeste::ou, NetGeste::new);
+        @Override public Type<NetGeste> type() { return T; }
+    }
+    /** etat : 0 = marche, 1 = pas de bion secteur, 2 = pas de courant. hauteur en dixièmes de mètre. */
+    public record AntenneVu(BlockPos pos, boolean passerelle, int etat, int watts, int portee, int hauteur, int besoin, boolean ciel, int reliees, boolean internet) implements CustomPacketPayload {
+        static final Type<AntenneVu> T = Reseau.type("antenne");
+        static final StreamCodec<RegistryFriendlyByteBuf, AntenneVu> C = StreamCodec.of((b, v) -> { b.writeBlockPos(v.pos); b.writeBoolean(v.passerelle); for (int i : new int[]{v.etat, v.watts, v.portee, v.hauteur, v.besoin}) b.writeVarInt(i); b.writeBoolean(v.ciel); b.writeVarInt(v.reliees); b.writeBoolean(v.internet); },
+            b -> new AntenneVu(b.readBlockPos(), b.readBoolean(), b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readBoolean(), b.readVarInt(), b.readBoolean()));
+        @Override public Type<AntenneVu> type() { return T; }
+    }
+    /** ouvre : il vient de cliquer dessus ; sinon c'est une mise à jour, qui ne rouvre pas un écran fermé. */
+    public record InfoVu(boolean ouvre, BlockPos pos, Pose pose, List<DonneeVue> donnees, String choix, int sens, double seuil, int barres, boolean internet, boolean vrai) implements CustomPacketPayload {
+        static final Type<InfoVu> T = Reseau.type("info");
+        static final StreamCodec<RegistryFriendlyByteBuf, InfoVu> C = StreamCodec.of((b, v) -> { b.writeBoolean(v.ouvre); b.writeBlockPos(v.pos); Pose.C.encode(b, v.pose); b.writeCollection(v.donnees, DonneeVue.C::encode); b.writeUtf(v.choix, 128); b.writeVarInt(v.sens); b.writeDouble(v.seuil); b.writeByte(v.barres); b.writeBoolean(v.internet); b.writeBoolean(v.vrai); },
+            b -> new InfoVu(b.readBoolean(), b.readBlockPos(), Pose.C.decode(b), b.readList(DonneeVue.C::decode), b.readUtf(128), b.readVarInt(), b.readDouble(), b.readByte(), b.readBoolean(), b.readBoolean()));
+        @Override public Type<InfoVu> type() { return T; }
+    }
+    /** sens -1 = seulement relire. */
+    public record InfoRegle(BlockPos pos, Pose pose, String donnee, int sens, double seuil) implements CustomPacketPayload {
+        static final Type<InfoRegle> T = Reseau.type("info_regle");
+        static final StreamCodec<ByteBuf, InfoRegle> C = StreamCodec.composite(BlockPos.STREAM_CODEC, InfoRegle::pos, Pose.C, InfoRegle::pose, COURT, InfoRegle::donnee, ByteBufCodecs.INT, InfoRegle::sens, ByteBufCodecs.DOUBLE, InfoRegle::seuil, InfoRegle::new);
+        @Override public Type<InfoRegle> type() { return T; }
+    }
+
     /** Le langage entre le jeu et le serveur. Il ne change que si un message change en cassant : une petite version du mod reste compatible. */
-    static final String LANGAGE = "11";
+    static final String LANGAGE = "12";
     static void enregistrer(RegisterPayloadHandlersEvent e) {
         var r = e.registrar(LANGAGE);
         r.playToClient(Pieces.T, Pieces.C, (p, c) -> { if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) return; Catalogue.recevoir(p.liste); nexus.client.NexusClient.pieces(p); });
@@ -212,6 +256,8 @@ public final class Reseau {
         r.playToServer(Demander.T, Demander.C, (p, c) -> { byte[] b = Univers.apparence(p.empreinte); if (b != null) PacketDistributor.sendToPlayer((ServerPlayer) c.player(), new Apparence(p.empreinte, b)); });
         r.playToClient(Dissoudre.T, Dissoudre.C, (p, c) -> nexus.client.Ondes.dissoudre(p)); r.playToClient(Bulle.T, Bulle.C, (p, c) -> nexus.client.Ondes.bulle(p)); r.playToClient(RemiseVu.T, RemiseVu.C, (p, c) -> nexus.client.Ondes.ecran(p));
         r.playToServer(RemiseGeste.T, RemiseGeste.C, (p, c) -> Remise.geste((ServerPlayer) c.player(), p));
+        r.playToClient(NetVu.T, NetVu.C, (p, c) -> nexus.client.Telephone.recu(p)); r.playToClient(AntenneVu.T, AntenneVu.C, (p, c) -> nexus.client.Antennes.antenne(p)); r.playToClient(InfoVu.T, InfoVu.C, (p, c) -> nexus.client.Antennes.info(p));
+        r.playToServer(NetGeste.T, NetGeste.C, (p, c) -> Toile.geste((ServerPlayer) c.player(), p)); r.playToServer(InfoRegle.T, InfoRegle.C, (p, c) -> Toile.regler((ServerPlayer) c.player(), p));
         r.playToClient(Partir.T, Partir.C, (p, c) -> nexus.client.Maison.partir(p.adresse));
         r.playToClient(CourantVu.T, CourantVu.C, (p, c) -> nexus.client.Electricite.vu(p));
         r.playToServer(CourantGeste.T, CourantGeste.C, (p, c) -> courant((ServerPlayer) c.player(), p));

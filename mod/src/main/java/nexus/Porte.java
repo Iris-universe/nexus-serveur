@@ -117,6 +117,9 @@ public class Porte extends Entity {
     static boolean peuEncore(net.minecraft.server.MinecraftServer s, String univers, UUID paire) { if (paire != null && BAUX.containsKey(paire)) return true; int n = 0; for (ServerLevel l : s.getAllLevels()) for (Entity e : l.getAllEntities()) if (e instanceof Porte p && p.vers != null && p.vers.univers().equals(univers)) n++; return n < 4; }
     /** Une porte ouverte vers cet univers, tout près de là. */
     static boolean pres(ServerLevel l, Adresse a, String univers) { return !l.getEntitiesOfClass(Porte.class, AABB.ofSize(new Vec3(a.x(), a.y(), a.z()), 16, 16, 16), p -> p.vers != null && p.vers.univers().equals(univers)).isEmpty(); }
+    /** Une porte entre cet univers et nous existe-t-elle vraiment là ? */
+    static boolean tenue(UUID paire, ServerLevel l, Adresse a, String univers) { return BAUX.getOrDefault(paire, 0L) > System.currentTimeMillis() || l.hasChunkAt(BlockPos.containing(a.x(), 0, a.z())) && pres(l, new Adresse("", a.dimension(), a.x(), arrivee(l, a).y, a.z(), ""), univers); }
+    UUID paire() { return paire; }
     static Vec3 devant(Vec3 v) { return v.add(0, 0, 1.2); }
     /** Vers où regarde la porte. */
     private Vec3 normale() { return Vec3.directionFromRotation(0, getYRot()); }
@@ -136,6 +139,7 @@ public class Porte extends Entity {
         Fermee dit = paire == null ? null : FERMEES.get(paire); if (vers == null || fin > 0 && System.currentTimeMillis() >= fin || dit != null && (dit.de.isEmpty() || dit.de.equals(vers.univers())) || pupitre != null && finie(l)) { eteindre(); return; }
         if (pupitre == null && !libre && sorte().equals(Acces.SIMPLE)) { spawnAtLocation(new ItemStack(Registre.O_PORTE.get())); eteindre(); return; }   // une porte simple d'avant la 0.12 : rendue, à déballer
         if (pupitre != null && tickCount % 5 == 0) { boolean f = origine ? Portail.faiblit(l, pupitre) : vers.ici() && Portail.faiblit(l.getServer().getLevel(vers.cle()), pupitre); if (f != faible()) entityData.set(FAIBLE, f); }
+        if (pupitre == null && tickCount == 2) Toile.porte(this);
         // redite par le voisin après un redémarrage : une seule reste
         if (pupitre != null && !origine && tickCount % 20 == 3 && l.getEntitiesOfClass(Porte.class, getBoundingBox(), x -> x != this && paire.equals(x.paire) && !x.origine && x.getId() < getId()).size() > 0) { discard(); return; }
         if (tickCount % 40 == 1) { boolean o = refus(l, sorte(), vers) == null; if (o != ouverte()) entityData.set(OUVERTE, o); }
@@ -160,7 +164,7 @@ public class Porte extends Entity {
         if (pres && !la) { Fenetre.fermer(fenetres); ServerLevel w = vers.ici() ? l.getServer().getLevel(vers.cle()) : miroir != null ? miroir.monde() : null; fenetres = w == null ? List.of() : Fenetre.ouvrir(l, this, w, vers.ici() ? arrivee(w, vers) : miroir.arrivee()); entityData.set(VOIT, !fenetres.isEmpty()); }
         else if (!pres && !fenetres.isEmpty()) { Fenetre.fermer(fenetres); fenetres = List.of(); entityData.set(VOIT, false); }
     }
-    @Override public void remove(RemovalReason r) { super.remove(r); if (miroir != null) { miroir.fermer(); miroir = null; } Fenetre.fermer(fenetres); fenetres = List.of(); }
+    @Override public void remove(RemovalReason r) { super.remove(r); if (!level().isClientSide && pupitre == null) Toile.changer(); if (miroir != null) { miroir.fermer(); miroir = null; } Fenetre.fermer(fenetres); fenetres = List.of(); }
     private void passer(ServerLevel l, Entity e) {
         e.setPortalCooldown(40); bruit(l, position());
         if (!vers.ici()) { Voyage.partir(l, e, this); return; }

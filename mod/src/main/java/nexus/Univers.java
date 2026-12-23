@@ -25,7 +25,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 public final class Univers {
     /** Les mécaniques que ce mod sait faire. Une qui change en cassant prend le numéro suivant. */
-    public static final Set<String> CAPACITES = Set.of("piece@1", "effets@1", "signal@1", "tuyau@1", "magasin@1", "corps@1", "porte@1", "acces@1", "voyageur@1", "passager@1", "montage@1", "multivers@1", "envoi@1", "remise@1");
+    public static final Set<String> CAPACITES = Set.of("piece@1", "effets@1", "signal@1", "tuyau@1", "magasin@1", "corps@1", "porte@1", "acces@1", "voyageur@1", "passager@1", "montage@1", "multivers@1", "envoi@1", "remise@1", "machine@1", "reseau@1", "internet@1");
     static final Pattern NOM = Pattern.compile("[a-z0-9][a-z0-9_-]{0,31}"), COMPLET = Pattern.compile("[a-z0-9][a-z0-9_-]{0,31}:[a-z0-9][a-z0-9_-]{0,63}");
     static final int BOITES_MAX = 256, APPARENCE_MAX = 24576, PIECES_MAX = 1000;
 
@@ -72,10 +72,10 @@ public final class Univers {
     }
     /** Relit le dossier. Tout est vérifié avant de remplacer quoi que ce soit. */
     static int charger() {
-        Path d = dossier(); Map<String, Def> l = new LinkedHashMap<>(); Map<String, Map<String, JsonObject>> regles = new HashMap<>(); Map<String, Acces.Regle> acces = new HashMap<>(); Map<String, String> dims = new HashMap<>(); List<Envoi.Garde> gardes = List.of(); String i = "", n = ""; Portail.Regle prix = Portail.Regle.BASE;
+        Path d = dossier(); Map<String, Def> l = new LinkedHashMap<>(); Map<String, Map<String, JsonObject>> regles = new HashMap<>(); Map<String, Acces.Regle> acces = new HashMap<>(); Map<String, String> dims = new HashMap<>(); List<Envoi.Garde> gardes = List.of(); String i = "", n = ""; Portail.Regle prix = Portail.Regle.BASE; Internet.Regle net = Internet.Regle.BASE;
         String[] soi = Multivers.identite(serveur); if (soi != null) { i = soi[0]; n = soi[1]; }
         if (Files.exists(d.resolve("univers.json"))) {
-            JsonObject u = lire(d.resolve("univers.json")); i = texte(u, "id", ""); n = texte(u, "nom", i); prix = Portail.Regle.lire(u); gardes = Envoi.lireGardes(u);
+            JsonObject u = lire(d.resolve("univers.json")); i = texte(u, "id", ""); n = texte(u, "nom", i); prix = Portail.Regle.lire(u); gardes = Envoi.lireGardes(u); net = Internet.lire(u);
             exiger(NOM.matcher(i).matches() && !i.equals("nexus") && !i.equals("minecraft"), "univers.json : id refusé « " + i + " »");
             exiger(u.has("contrat") && u.get("contrat").getAsInt() == 1, "univers.json : ce mod parle le contrat 1");
             for (JsonElement c : liste(u, "requis")) exiger(CAPACITES.contains(c.getAsString()), "l'univers « " + i + " » a besoin de « " + c.getAsString() + " », que ce mod (" + Nexus.version() + ") n'a pas : mets-le à jour");
@@ -84,7 +84,7 @@ public final class Univers {
             if (Files.isDirectory(d.resolve("inclus"))) try (var s = Files.list(d.resolve("inclus"))) { for (Path p : s.filter(Files::isDirectory).sorted().toList()) { pieces(p.resolve("pieces"), p.getFileName().toString(), l); pieces(p.resolve("mobs"), p.getFileName().toString(), l); if (Files.exists(p.resolve("univers.json"))) monde(lire(p.resolve("univers.json")), p.getFileName().toString(), regles, acces, dims); } } catch (IOException e) { throw new UncheckedIOException(e); }
         }
         exiger(l.size() <= PIECES_MAX, "trop de pièces : " + l.size());
-        Portail.regle = prix; Envoi.gardes = gardes; Acces.poser(acces); dimensions = Map.copyOf(dims); id = i; nom = n; CONNUES.putAll(l); ICI.clear(); ICI.addAll(l.keySet()); ARRIVEES.clear(); ARRIVEES.putAll(regles); publier(); retenir();
+        Portail.regle = prix; Envoi.gardes = gardes; Acces.poser(acces); dimensions = Map.copyOf(dims); id = i; nom = n; CONNUES.putAll(l); ICI.clear(); ICI.addAll(l.keySet()); ARRIVEES.clear(); ARRIVEES.putAll(regles); Internet.poser(net); publier(); retenir(); Machines.toutRevoir(serveur); Toile.changer();
         return l.size();
     }
     /** Ce qu'un univers dit de ses dimensions : qui passe, leur nom, et ce que deviennent les voyageurs. */
@@ -111,9 +111,9 @@ public final class Univers {
             for (JsonElement e : b) net.add(boite(e.getAsJsonArray(), t));
             JsonArray fin = liste(o, "detail"); if (!fin.isEmpty()) { exiger(fin.size() <= BOITES_MAX, "detail : " + BOITES_MAX + " boîtes au plus"); JsonArray d = new JsonArray(); for (JsonElement e : fin) d.add(boite(e.getAsJsonArray(), t)); JsonArray deux = new JsonArray(); deux.add(net); deux.add(d); net = deux; }
             byte[] brut = net.toString().getBytes(StandardCharsets.UTF_8); exiger(brut.length <= APPARENCE_MAX, "apparence trop lourde : " + brut.length + " octets");
-            effets(k, o); comportements(k, o); String etat = texte(o, "etat", "idee"); exiger(Set.of("marche", "essai", "idee").contains(etat), "etat : marche, essai ou idee");
+            if (o.has("machine")) Machines.Role.lire(o.getAsJsonObject("machine")); effets(k, o); comportements(k, o); String etat = texte(o, "etat", "idee"); exiger(Set.of("marche", "essai", "idee").contains(etat), "etat : marche, essai ou idee");
             List<String> tags = new ArrayList<>(); for (JsonElement e : liste(o, "etiquettes")) tags.add(e.getAsString());
-            var bion = new Catalogue.Bion(k, couper(texte(o, "nom", k), 48), etat, Collections.max(t), 0, couper(texte(o, "effet", ""), 160), Map.of(), List.copyOf(t), false, Montage.lire(o, t), 0, o.has("outil") && o.get("outil").getAsBoolean());
+            var bion = new Catalogue.Bion(k, couper(texte(o, "nom", k), 48), etat, Collections.max(t), 0, couper(texte(o, "effet", ""), 160), Map.of(), List.copyOf(t), false, Montage.lire(o, t), 0, o.has("outil") && o.get("outil").getAsBoolean(), false);
             return new Def(bion, List.copyOf(tags), brut, empreinte(brut), o);
         } catch (IllegalStateException | NullPointerException | NumberFormatException | UnsupportedOperationException | ClassCastException e) { throw new IllegalStateException("pièce « " + k + " » : " + e.getMessage(), e); }
     }
@@ -149,14 +149,18 @@ public final class Univers {
             Files.createDirectories(registre.getParent()); Path t = registre.resolveSibling("nexus_connues.tmp"); Files.write(t, b); Files.move(t, registre, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         } catch (IOException e) { throw new UncheckedIOException(e); }
     }
+    /** Ce que cette pièce apporte à une machine, ici ; null : rien. Une pièce venue d'ailleurs n'est qu'un décor. */
+    static Machines.Role role(String k) { return roles.get(k); }
+    private static volatile Map<String, Machines.Role> roles = Map.of();
     private static void publier() {
         Map<String, Catalogue.Bion> m = new LinkedHashMap<>();
-        CONNUES.forEach((k, d) -> { var b = d.bion; m.put(k, new Catalogue.Bion(k, b.nom(), b.etat(), b.mm(), 0, b.effet(), Map.of(), b.taille(), bouton(k), b.montage(), 0, b.outil())); });
+        Map<String, Machines.Role> r = new HashMap<>(); for (String k : ICI) if (CONNUES.get(k).brut.has("machine")) r.put(k, Machines.Role.lire(CONNUES.get(k).brut.getAsJsonObject("machine"))); roles = Map.copyOf(r);
+        CONNUES.forEach((k, d) -> { var b = d.bion; var x = roles.get(k); m.put(k, new Catalogue.Bion(k, b.nom(), b.etat(), b.mm(), 0, b.effet(), Map.of(), b.taille(), bouton(k) || x != null && x.bouton(), b.montage(), 0, b.outil(), x != null && x.secteur())); });
         Catalogue.venues = Collections.unmodifiableMap(m);
     }
 
     // --- vers le jeu --------------------------------------------------------------------------------------------------
-    static Reseau.Pieces pourLeJeu() { return new Reseau.Pieces(Catalogue.venues.values().stream().map(b -> new Reseau.PieceVue(b.id(), b.nom(), b.etat(), b.effet(), b.taille(), b.bouton(), b.outil(), b.montage(), CONNUES.get(b.id()).empreinte)).toList()); }
+    static Reseau.Pieces pourLeJeu() { return new Reseau.Pieces(Catalogue.venues.values().stream().map(b -> new Reseau.PieceVue(b.id(), b.nom(), b.etat(), b.effet(), b.taille(), b.bouton(), b.outil(), b.secteur(), b.montage(), CONNUES.get(b.id()).empreinte)).toList()); }
     /** Ce que ce monde sait dessiner lui-même. */
     static Map<String, byte[]> apparences() { Map<String, byte[]> m = new LinkedHashMap<>(); for (Def d : CONNUES.values()) if (d.boites.length > 0) m.put(d.empreinte, d.boites); return m; }
     static byte[] apparence(String e) { for (Def d : CONNUES.values()) if (d.empreinte.equals(e)) return d.boites; return null; }

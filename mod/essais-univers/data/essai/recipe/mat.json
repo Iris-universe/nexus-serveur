@@ -1,0 +1,28 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "item": "minecraft:iron_ingot"
+  },
+  {
+   "item": "minecraft:iron_ingot"
+  },
+  {
+   "item": "minecraft:iron_ingot"
+  },
+  {
+   "item": "minecraft:iron_bars"
+  },
+  {
+   "item": "minecraft:iron_bars"
+  }
+ ],
+ "result": {
+  "id": "nexus:piece",
+  "count": 2,
+  "components": {
+   "nexus:piece": "essai:mat"
+  }
+ }
+}

@@ -49,6 +49,7 @@ public class CadreBlock extends BaseEntityBlock {
     }
     /** Un bion en main se pose, il n'appuie pas sur ce qu'il touche. */
     @Override protected ItemInteractionResult useItemOn(ItemStack m, BlockState s, Level l, BlockPos p, Player j, InteractionHand h, BlockHitResult r) {
+        if (m.getItem() instanceof CableItem && l.getBlockEntity(p) instanceof CadreBE b && b.borne() != null) { if (l instanceof ServerLevel s2) CableItem.tirer(s2, (ServerPlayer) j, m, p); return ItemInteractionResult.sidedSuccess(l.isClientSide); }
         return m.getItem() instanceof BionItem ? ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION : super.useItemOn(m, s, l, p, j, h, r);
     }
     /** Main vide : un bouton s'actionne, le reste se prend dans les mains. Accroupi : tout se prend. */
@@ -59,6 +60,10 @@ public class CadreBlock extends BaseEntityBlock {
         if (!j.isShiftKeyDown() && v.pose.bion().leds() > 0) { if (l.isClientSide) nexus.client.NexusClient.dessiner(p, v); return InteractionResult.sidedSuccess(l.isClientSide); }
         boolean bouton = !j.isShiftKeyDown() && v.pose.bion().bouton(), prend = !bouton && j.getMainHandItem().isEmpty();
         if (l.isClientSide) { if (bouton) nexus.client.Ondes.rouvrir(); if (prend) nexus.client.NexusClient.prendre(); return InteractionResult.SUCCESS; }
+        var role = bouton ? Univers.role(v.pose.id()) : null;
+        if (role != null && role.bouton()) {
+            ServerPlayer sj = (ServerPlayer) j; if (role.relais()) { Machines.de((ServerLevel) l).revoir(p); Toile.montrerAntenne(sj, p, role.passerelle()); } else if (role.donnee()) Toile.montrerInfo(sj, p, v, true); else Reseau.ouvrirCourant(sj, p); return InteractionResult.CONSUME;
+        }
         if (bouton) { if (v.pose.bion().venue()) { Univers.faire("utiliser", v.pose.id(), (ServerLevel) l, h.getLocation(), j, b, v); return InteractionResult.CONSUME; } if ((v.pose.id().equals("bion_interface") || v.pose.id().equals("dock") || v.pose.id().equals("bion_lumiere"))) b.basculer(v); else b.impulsion(v, 40); l.playSound(null, p, SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.BLOCKS, 0.4f, 1.6f); }
         else if (prend) { if (!j.mayBuild() || !l.mayInteract(j, p)) return InteractionResult.FAIL; int r = v.pose.rot(); ItemStack o = b.retirer(v); o.set(Registre.ROT.get(), v.pose.bion().plaque() ? 0 : r); j.setItemInHand(InteractionHand.MAIN_HAND, o); bruit(l, p); }
         else j.displayClientMessage(Component.literal(v.pose.bion().nom()).withColor(v.pose.bion().couleur()).append(Component.literal(" · " + v.pose.bion().etatEnClair()).withStyle(ChatFormatting.GRAY)), true);
@@ -77,6 +82,7 @@ public class CadreBlock extends BaseEntityBlock {
         bruit(l, p);
         if (!j.hasInfiniteMaterials()) Registre.donner(j, o);
     }
+    @Override protected void onRemove(BlockState s, Level l, BlockPos p, BlockState n, boolean m) { super.onRemove(s, l, p, n, m); if (!s.is(n.getBlock()) && l instanceof ServerLevel sl) Machines.parti(sl, p); }
     @Override protected List<ItemStack> getDrops(BlockState s, LootParams.Builder c) {
         return c.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof CadreBE b ? b.tout() : List.of();
     }

@@ -35,7 +35,7 @@ final class Chromium implements Telephone.Page {
     private void regler() { niveau = Math.log(zoom) / Math.log(1.2); if (b != null) { b.resize(l, h); b.setZoomLevel(niveau); } }
     @Override public String panne() { return panne; }
     @Override public void taille(int l, int h, double z) { this.l = Math.max(1, l); this.h = Math.max(1, h); zoom = z; regler(); }
-    @Override public void aller(String u) { panne = null; b.loadURL(u); }
+    @Override public void aller(String u) { panne = null; if (b != null) b.loadURL(u); else adresse = u; }
     @Override public void retour() { panne = null; if (b.canGoBack()) b.goBack(); }
     @Override public void recharger() { if (panne != null) aller(adresse); else b.reload(); }
     @Override public void souris(int x, int y) { b.sendMouseMove(x, y); }

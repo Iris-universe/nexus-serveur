@@ -39,7 +39,7 @@ public final class Electricite {
     static class Cables implements BlockEntityRenderer<ElecBE> {
         @Override public void render(ElecBE e, float p, PoseStack ps, MultiBufferSource b, int l, int o) {
             if (e.liens.isEmpty() || e.getLevel() == null) return; Vec3 a = e.genre().attache(e.getBlockPos()), z = Vec3.atLowerCornerOf(e.getBlockPos()); VertexConsumer v = b.getBuffer(matiere());
-            for (var x : e.liens) cable(ps, v, e.getLevel(), z, a, x.genre().attache(x.pos()), .5, 0x23262F);
+            for (var x : e.liens) { boolean monte = x.genre() == Courant.Genre.CADRE; Vec3 la = monte ? Courant.attache(e.getLevel(), x.pos()) : null; cable(ps, v, e.getLevel(), z, a, la != null ? la : x.genre().attache(x.pos()), monte ? 1 : .5, 0x23262F); }   // un bion secteur ne dessine rien : le câble entier vient d'ici
         }
         @Override public int getViewDistance() { return 128; }
         @Override public AABB getRenderBoundingBox(ElecBE e) { AABB r = new AABB(e.getBlockPos()).expandTowards(0, 1, 0); for (var x : e.liens) r = r.minmax(new AABB(x.pos()).expandTowards(0, 1, 0)); return r.expandTowards(0, -2, 0); }
@@ -48,9 +48,9 @@ public final class Electricite {
     static void bout(RenderLevelStageEvent e) {
         if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) return; Minecraft mc = Minecraft.getInstance(); if (mc.player == null || mc.level == null) return;
         ItemStack s = mc.player.getMainHandItem().getItem() instanceof CableItem ? mc.player.getMainHandItem() : mc.player.getOffhandItem(); GlobalPos d = s.get(Registre.DEBUT.get());
-        if (d == null || d.dimension() != mc.level.dimension() || !(mc.level.getBlockState(d.pos()).getBlock() instanceof ElecBlock k)) return;
-        float t = e.getPartialTick().getGameTimeDeltaPartialTick(false); Vec3 a = k.genre.attache(d.pos()), cam = e.getCamera().getPosition(), b;
-        if (mc.hitResult instanceof BlockHitResult h && h.getType() == HitResult.Type.BLOCK && mc.level.getBlockState(PoteauHaut.pied(mc.level, h.getBlockPos())).getBlock() instanceof ElecBlock x && !PoteauHaut.pied(mc.level, h.getBlockPos()).equals(d.pos())) b = x.genre.attache(PoteauHaut.pied(mc.level, h.getBlockPos()));
+        if (d == null || d.dimension() != mc.level.dimension() ) return; Vec3 de = Courant.attache(mc.level, d.pos()); if (de == null) return;
+        float t = e.getPartialTick().getGameTimeDeltaPartialTick(false); Vec3 a = de, cam = e.getCamera().getPosition(), b;
+        if (mc.hitResult instanceof BlockHitResult h && h.getType() == HitResult.Type.BLOCK && Courant.attache(mc.level, PoteauHaut.pied(mc.level, h.getBlockPos())) != null && !PoteauHaut.pied(mc.level, h.getBlockPos()).equals(d.pos())) b = Courant.attache(mc.level, PoteauHaut.pied(mc.level, h.getBlockPos()));
         else b = mc.player.getEyePosition(t).add(mc.player.getViewVector(t).scale(.9)).add(0, -.35, 0);
         if (a.distanceTo(b) < .05) return; var buf = mc.renderBuffers().bufferSource();
         cable(e.getPoseStack(), buf.getBuffer(matiere()), mc.level, cam, a, b, 1, a.distanceTo(b) > Courant.LONG ? 0xFF4040 : 0xFF9A3D); buf.endBatch(matiere());

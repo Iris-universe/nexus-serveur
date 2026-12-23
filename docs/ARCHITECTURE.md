@@ -140,6 +140,25 @@ Les bêtes et les joueurs restent. Là-bas, la zone est posée sur un sol vierge
 - Les blocs changent d'état au tick suivant, jamais pendant le calcul : une prise peut commander son propre interrupteur sans boucle.
 - Une machine de plus = une ligne dans `Genre`, une forme dans `outils/ressources.py`.
 
+## Les machines montées, les antennes et le vrai internet (`Machines`, `Toile`, `Internet`)
+Trois capacités : `machine@1`, `reseau@1`, `internet@1`. Le mod sait faire ; l'univers dit avec quelles pièces et quelles sources.
+
+**Machines.** Pas de bloc « antenne » : c'est ce qui est monté ensemble. Une pièce porte `"machine"` : `{"secteur":true}` (prend le câble), `{"watts":15,"antenne":{"portee":48,"par-metre":8,"max":160}}`, `{"watts":400,"passerelle":{"hauteur":6}}`, `{"donnee":true}`. Relu quand une pièce change, gardé dans la sauvegarde : ça vit même là où rien n'est chargé. Pour le courant, c'est un nœud `CADRE` ; deux machines ne se câblent pas entre elles, il faut un poteau ou une machine électrique.
+
+**Toile.** Les antennes alimentées se relient à vue (portées additionnées, rien d'opaque), par le même circuit électrique, ou par une porte ouverte. Refaite seulement quand quelque chose change. La vue entre deux antennes est regardée une fois : un mur bâti ensuite compte quand on touche une des deux antennes ou qu'on clique dessus.
+La prise pour le reste du mod : `Toile.chemin(monde, position)` → réseau, barres (0 à 4), vrai internet ou non. Le numéro de réseau change avec la toile : ne pas le garder.
+
+**Entre machines.** `/toile`, signé comme le reste, toutes les 5 s, par une porte ouverte des deux côtés et couverte par une antenne : vrai internet ou non, et les textos récents. Un seul saut : un univers ne redonne pas le vrai internet qu'il tient d'un troisième. Les textos restent en mémoire (60, 120 caractères) et se perdent au redémarrage.
+
+**Vrai internet, côté serveur.** Le serveur ne lit que les `sources` de son `univers.json` ; aucun joueur ne donne d'adresse. https, port 443, nom de domaine, jamais d'identifiants ; toutes les adresses du nom doivent être publiques et ne pas être celles de cette machine ; la connexion va à l'adresse vérifiée (pas de deuxième résolution) ; pareil à chaque redirection (3 au plus, vers `hotes`). 64 Ko, 8 s, 20 demandes par minute, cache partagé (60 s au moins), et rien si aucune antenne ne l'utilise.
+```json
+"internet": {"fuseau": "Europe/Zurich", "telephone": "antenne", "page": {"nom": "…", "url": "https://…"},
+  "sources": {"meteo": {"nom": "Météo", "url": "https://…", "secondes": 600, "hotes": [], "donnees": {"pluie": {"nom": "Pluie", "ou": "current.precipitation", "unite": "mm"}}}}}
+```
+`telephone: "partout"` : le web sans antenne. **Une page web** s'ouvre dans le jeu du joueur, jamais par le serveur ; celle d'un univers demande d'abord son accord, gardé chez lui.
+
+Essais : `outils/essais.sh` (adresses locales, redirections, taille, lenteur, antennes) et `outils/essai-antennes.py` (deux serveurs, vraie météo).
+
 ## Le multivers sans serveur (`Lien`, `Multivers`, dossier `lien/`)
 
 - **Un univers est sa clé publique.** La clé privée reste dans `nexus/cles/` sur la machine, jamais dans le monde ni dans git : donner son monde ne donne pas son identité. L'`id` finit par 8 caractères de la clé. Le premier vu avec un nom le garde.
@@ -168,7 +187,7 @@ Un objet qui quitte son univers prend un **cachet** : la clé publique de l'orig
 ## Le téléphone (`TelephoneItem`, `client/Telephone`, `client/Chromium`)
 
 La vraie page de xerboxion.org, dans un navigateur du jeu ([MCEF](https://github.com/CinemaMod/mcef), LGPL, du côté du joueur seulement).
-- Tout se passe sur la machine du joueur : la page, le compte, ses cookies. Le serveur sait seulement que quelqu'un tient un téléphone ; il ne choisit pas la page.
+- Tout se passe sur la machine du joueur : la page, le compte, ses cookies. Le serveur sait seulement que quelqu'un tient un téléphone ; il ne choisit pas la page (un univers peut en proposer une, le joueur accepte ou non).
 - `Chromium` est la seule classe qui connaît MCEF. Sans lui, le mod marche et le téléphone propose le navigateur de l'ordinateur.
 - Que des pages `https`. Un lien qui veut ouvrir une fenêtre s'ouvre dans le téléphone.
 - Essais : `-Dnexus.telephone=https://…` change la page d'accueil.

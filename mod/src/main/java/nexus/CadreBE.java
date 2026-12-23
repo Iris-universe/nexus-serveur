@@ -102,7 +102,7 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
     }
     void change() {
         vue = pleine = null; groupes = null; setChanged();
-        if (level != null && !level.isClientSide) { if (vide()) level.removeBlock(worldPosition, false); else rafraichir(); }
+        if (level != null && !level.isClientSide) { Machines.change(this); if (vide()) level.removeBlock(worldPosition, false); else rafraichir(); }
     }
 
     // --- le signal : il suit les contacts, d'un bion à l'autre et d'un bloc à l'autre --------------------------
@@ -225,7 +225,9 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
         }
         return f;
     }
-    @Override public void onLoad() { super.onLoad(); if (level instanceof ServerLevel s && Radio.concerne(this)) Radio.entrer(s, worldPosition); }
+    @Override public void onLoad() { super.onLoad(); if (level instanceof ServerLevel s && Radio.concerne(this)) Radio.entrer(s, worldPosition); if (level != null && !level.isClientSide) Machines.charge(this); }
+    /** Le bion où se branche un câble : le haut de sa forme ; null s'il n'y en a pas. */
+    public Vec3 borne() { for (Posee p : poses) if (p.pose.bion() != null && p.pose.bion().secteur()) { AABB b = p.pose.boite(); return new Vec3(worldPosition.getX() + (b.minX + b.maxX) / 2, worldPosition.getY() + b.maxY, worldPosition.getZ() + (b.minZ + b.maxZ) / 2); } return null; }
     @Override public void setRemoved() { if (level instanceof ServerLevel s) Radio.sortir(s, worldPosition); super.setRemoved(); }
     @Override protected void saveAdditional(CompoundTag t, HolderLookup.Provider r) {
         super.saveAdditional(t, r);

@@ -6,7 +6,7 @@ import net.minecraft.gametest.framework.*;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
-import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
@@ -442,5 +442,99 @@ public class Essais {
         BlockState air = Blocks.AIR.defaultBlockState(), pierre = Blocks.STONE.defaultBlockState(); java.util.function.Function<Block, BlockState> b = Block::defaultBlockState;
         h.assertTrue(Remise.juger(b.apply(Blocks.OAK_PLANKS), air) == 2 && Remise.juger(b.apply(Blocks.CHEST), pierre) == 2 && Remise.juger(b.apply(Blocks.COBBLESTONE), pierre) == 2 && Remise.juger(pierre, air) == 2, "une construction part");
         h.assertTrue(Remise.juger(air, pierre) == 1, "un trou se rebouche"); h.assertTrue(Remise.juger(b.apply(Blocks.DEEPSLATE), pierre) == 0 && Remise.juger(b.apply(Blocks.COAL_ORE), pierre) == 0 && Remise.juger(b.apply(Blocks.SNOW), air) == 0 && Remise.juger(b.apply(Blocks.WATER), b.apply(Blocks.ICE)) == 0, "un filon, la neige, la glace fondue restent"); h.succeed();
+    }
+
+    // --- le vrai internet : ce qu'on refuse ------------------------------------------------------------------------------
+    /** Un faux dehors : des noms, leurs adresses, et ce que chaque page répond. Il note où on s'est branché. */
+    private static final class Dehors implements Internet.Reseau {
+        final Map<String, String[]> noms = new HashMap<>(); final Map<String, byte[]> pages = new HashMap<>(); final List<String> branches = new ArrayList<>(); int lenteur;
+        Dehors nom(String n, String... a) { noms.put(n, a); return this; }
+        Dehors page(String n, String r) { pages.put(n, r.getBytes(java.nio.charset.StandardCharsets.UTF_8)); return this; }
+        @Override public java.net.InetAddress[] resoudre(String h) throws java.io.IOException { String[] a = noms.get(h); if (a == null) throw new java.net.UnknownHostException(h); var r = new java.net.InetAddress[a.length]; for (int i = 0; i < r.length; i++) r[i] = java.net.InetAddress.getByName(a[i]); return r; }
+        @Override public java.net.Socket brancher(java.net.InetAddress a, String h, int ms) {
+            branches.add(a.getHostAddress()); byte[] b = pages.get(h); return new java.net.Socket() {
+                @Override public java.io.InputStream getInputStream() { var i = new java.io.ByteArrayInputStream(b); return lenteur == 0 ? i : new java.io.InputStream() { @Override public int read() { try { Thread.sleep(lenteur); } catch (InterruptedException e) { /* essai */ } return i.read(); } @Override public int read(byte[] c, int o, int n) { int x = read(); if (x < 0) return -1; c[o] = (byte) x; return 1; } }; }
+                @Override public java.io.OutputStream getOutputStream() { return new java.io.ByteArrayOutputStream(); } @Override public void setSoTimeout(int t) {} @Override public void close() {}
+            };
+        }
+    }
+    private static String ok(String corps) { return "HTTP/1.1 200 OK\r\nContent-Length: " + corps.length() + "\r\n\r\n" + corps; }
+    private static String vers(String u) { return "HTTP/1.1 302 Found\r\nLocation: " + u + "\r\nContent-Length: 0\r\n\r\n"; }
+    private static Internet.Source source() { return Internet.regle.sources().get("essai"); }
+    private static String erreur(Dehors d) { try { Internet.demander(source(), d); return ""; } catch (java.io.IOException e) { return e.getMessage() == null ? "?" : e.getMessage(); } }
+    @GameTest(template = "vide") public static void internet_refuse_les_adresses_d_ici(GameTestHelper h) throws Exception {
+        for (String s : new String[]{"http://exemple.org/", "file:///etc/passwd", "https://127.0.0.1/", "https://[::1]/", "https://localhost/", "https://2130706433/", "https://0x7f.1/", "https://0177.0.0.1/", "https://moi:secret@exemple.org/", "https://exemple.org:8443/", "https://exemple.org:22/", "https://box.local/", "https://a.internal/", "https://x.localhost/", "https://exemple.org\\@127.0.0.1/", "https:exemple.org", "ftp://exemple.org/", "https:///x"}) h.assertFalse(Internet.accepte(s), "accepté : " + s);
+        for (String s : new String[]{"https://exemple.org", "https://exemple.org:443/a?b=c", "https://api.a-b.exemple.org/v1"}) h.assertTrue(Internet.accepte(s), "refusé : " + s);
+        for (String s : new String[]{"127.0.0.1", "127.9.9.9", "0.0.0.0", "10.1.2.3", "172.16.0.1", "172.31.255.255", "192.168.1.1", "169.254.169.254", "100.64.0.1", "192.0.0.1", "192.0.2.1", "198.18.0.1", "198.51.100.1", "203.0.113.9", "224.0.0.1", "240.0.0.1", "255.255.255.255", "::1", "::", "fe80::1", "fc00::1", "fd12::1", "ff02::1", "::ffff:127.0.0.1", "::ffff:10.0.0.1", "::127.0.0.1", "64:ff9b::7f00:1", "2002:7f00:1::1", "2001::1", "2001:db8::1", "fec0::1"}) h.assertFalse(Internet.publique(java.net.InetAddress.getByName(s)), "publique ? " + s);
+        for (String s : new String[]{"1.1.1.1", "172.32.0.1", "100.128.0.1", "9.9.9.9", "2606:4700:4700::1111"}) h.assertTrue(Internet.publique(java.net.InetAddress.getByName(s)), "refusée : " + s);
+        // et aucune des adresses de cette machine, même publiques
+        for (var n : java.net.NetworkInterface.networkInterfaces().toList()) for (var a : n.inetAddresses().toList()) h.assertFalse(Internet.publique(a), "une adresse de cette machine est acceptée"); h.succeed();
+    }
+    @GameTest(template = "vide") public static void internet_suit_les_redirections_avec_prudence(GameTestHelper h) throws Exception {
+        String S = "source.exemple.org", A = "autre.exemple.org"; var d = new Dehors().nom(S, "1.1.1.1").nom(A, "9.9.9.9").page(S, ok("{\"current\":{\"rain\":1.5}}")).page(A, ok("{\"current\":{\"rain\":2}}"));
+        h.assertTrue(Internet.demander(source(), d).contains("1.5") && d.branches.equals(List.of("1.1.1.1")), "une source ordinaire"); d.page(S, vers("https://" + A + "/v2")); h.assertTrue(Internet.demander(source(), d).contains("2"), "redirigée vers un hôte autorisé");
+        // tout le reste s'arrête là, sans jamais se brancher
+        for (String u : new String[]{"https://127.0.0.1/", "http://" + S + "/", "https://localhost/", "https://[::1]/", "https://169.254.169.254/latest", "https://" + S + ":8080/", "file:///etc/passwd", "https://ailleurs.exemple.org/", "//192.168.1.1/x"}) { d.branches.clear(); d.page(S, vers(u)); h.assertFalse(erreur(d).isEmpty(), "suivie : " + u); h.assertTrue(d.branches.equals(List.of("1.1.1.1")), "branché après la redirection vers " + u + " : " + d.branches); }
+        // un nom autorisé qui mène chez nous, d'emblée ou après une redirection ; une seule mauvaise adresse suffit à tout refuser
+        d.page(S, vers("https://" + A + "/")).nom(A, "127.0.0.1"); d.branches.clear(); h.assertTrue(erreur(d).contains("privée") && d.branches.equals(List.of("1.1.1.1")), "redirection vers un nom qui mène ici");
+        for (String[] a : new String[][]{{"10.0.0.1"}, {"1.1.1.1", "192.168.0.1"}, {"::ffff:127.0.0.1"}}) { d.nom(S, a); d.branches.clear(); h.assertTrue(erreur(d).contains("privée") && d.branches.isEmpty(), "branché sur " + String.join(", ", a)); }
+        d.nom(S, "1.1.1.1").page(S, vers("https://" + S + "/v1")); h.assertTrue(erreur(d).contains("trop de redirections"), "un rond sans fin"); h.succeed();
+    }
+    @GameTest(template = "vide") public static void internet_borne_ce_qu_il_lit(GameTestHelper h) throws Exception {
+        String S = "source.exemple.org", gros = "x".repeat(70_000); var d = new Dehors().nom(S, "1.1.1.1");
+        for (String r : new String[]{ok(gros), "HTTP/1.1 200 OK\r\n\r\n" + gros, "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n11170\r\n" + gros + "\r\n0\r\n\r\n"}) { d.page(S, r); h.assertTrue(erreur(d).contains("trop grosse"), "trop gros accepté : " + erreur(d)); }
+        d.page(S, "HTTP/1.1 200 OK\r\nX: " + gros + "\r\n\r\n{}"); h.assertTrue(erreur(d).contains("en-tête"), "en-tête sans fin"); d.page(S, "HTTP/1.1 200 OK\r\nContent-Length: 50\r\n\r\n{}"); h.assertTrue(erreur(d).contains("coupée"), "réponse coupée"); d.page(S, "HTTP/1.1 500 Non\r\n\r\n"); h.assertTrue(erreur(d).contains("500"), "erreur du site");
+        d.page(S, "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\n{\"a\r\n5;x=1\r\n\":12}\r\n0\r\n\r\n"); h.assertTrue(Internet.demander(source(), d).equals("{\"a\":12}"), "en morceaux");
+        long n = Internet.DELAI; Internet.DELAI = 300; d.lenteur = 20; d.page(S, ok("{\"a\":\"" + "y".repeat(500) + "\"}")); long t = System.nanoTime(); String e = erreur(d); Internet.DELAI = n; h.assertTrue(e.contains("trop long") && System.nanoTime() - t < 1_500_000_000L, "au compte-gouttes : " + e);
+        var j = com.google.gson.JsonParser.parseString("{\"a\":[{\"t\":\"§4Bon\\njour\\u202e\"}],\"n\":-2.5,\"o\":true,\"l\":{}}"); java.util.function.Function<String, Internet.Valeur> v = k -> Internet.valeur(j, new Internet.Donnee("x", k, ""), 0);
+        h.assertTrue(v.apply("a.0.t").texte().equals("4Bonjour") && v.apply("n").nombre() == -2.5 && v.apply("o").nombre() == 1 && v.apply("l") == null && v.apply("a.9.t") == null && v.apply("n.x") == null, "valeurs lues"); h.succeed();
+    }
+    // --- les antennes ------------------------------------------------------------------------------------------------------
+    private static CadreBE bloc(GameTestHelper h, BlockPos p, Object... poses) { h.setBlock(p, Registre.CADRE.get()); CadreBE b = h.getBlockEntity(p); for (Object o : poses) h.assertTrue(b.ajouter((Pose) o), "ça n'entre pas : " + o); return b; }
+    // faites à la demande : avant la lecture de l'univers, une pose n'a pas encore de taille
+    private static Pose mat() { return new Pose("essai:mat", 28, 0, 28, NORD); }
+    private static Pose secteur() { return new Pose("essai:secteur", 24, 0, 30, NORD); }
+    private static Pose dessus() { return new Pose("essai:antenne", 30, 0, 30, NORD); }
+    private static Pose cote() { return new Pose("essai:antenne", 36, 40, 30, NORD); }
+    private static Pose coupe() { return new Pose("essai:parabole", 7, 0, 7, NORD); }
+    private static Toile.Chemin ici(GameTestHelper h, BlockPos p) { return Toile.chemin(h.getLevel(), Vec3.atCenterOf(h.absolutePos(p))); }
+    /** Plus rien ne doit capter chez les essais suivants. */
+    private static void ranger(GameTestHelper h) { for (int x = 0; x < 5; x++) for (int z = 0; z < 5; z++) for (int y = 1; y < 12; y++) if (!h.getBlockState(new BlockPos(x, y, z)).isAir()) h.setBlock(new BlockPos(x, y, z), Blocks.AIR); }
+    @GameTest(template = "vide", batch = "toile1", timeoutTicks = 200) public static void deux_antennes_se_relient(GameTestHelper h) {
+        var l = h.getLevel(); Courant c = Courant.de(l); BlockPos A = new BlockPos(0, 1, 2), B = new BlockPos(4, 1, 2), M = new BlockPos(2, 1, 2); BlockPos g = elec(h, Courant.Genre.GENERATEUR, 0, 0), g2 = elec(h, Courant.Genre.GENERATEUR, 4, 0), a = h.absolutePos(A), b = h.absolutePos(B);
+        Pose s = new Pose("essai:secteur", 26, 0, 30, NORD); bloc(h, A, dessus(), s); bloc(h, B, dessus(), s); c.remplir(l, g, 400_000); c.remplir(l, g2, 400_000);
+        h.startSequence().thenExecuteAfter(12, () -> { h.assertTrue(ici(h, M).barres() == 0, "sans courant, elle capte"); relier(h, g, a); relier(h, g2, b); })
+        .thenExecuteAfter(14, () -> { h.assertTrue(c.noeud(a).demande() == 15 && c.noeud(a).circuit.courant, "watts : " + c.noeud(a).demande()); var x = ici(h, A); h.assertTrue(x.barres() == 4 && !x.internet(), "couvert : " + x); h.assertTrue(x.reseau() == ici(h, B).reseau(), "à vue, mais pas reliées"); h.setBlock(M, Blocks.STONE); Machines.de(l).revoir(a); })
+        .thenExecuteAfter(14, () -> { h.assertTrue(ici(h, A).reseau() >= 0 && ici(h, A.west()).barres() == 4 && relais(h, a) != relais(h, b), "à travers la pierre"); h.setBlock(M, Blocks.GLASS); Machines.de(l).revoir(a); })
+        .thenExecuteAfter(14, () -> { h.assertTrue(relais(h, a) == relais(h, b), "le verre l'arrête"); h.setBlock(M, Blocks.STONE); Machines.de(l).revoir(a); })
+        .thenExecuteAfter(14, () -> { h.assertTrue(relais(h, a) != relais(h, b), "la pierre remise"); relier(h, g, g2); })
+        .thenExecuteAfter(14, () -> { h.assertTrue(relais(h, a) == relais(h, b), "le même câble ne les relie pas"); int calculs = c.noeud(a).circuit.calculs; ((CadreBE) h.getBlockEntity(A)).retirerSeule(((CadreBE) h.getBlockEntity(A)).trouver(s)); h.assertTrue(calculs > 0, "?"); })
+        .thenExecuteAfter(14, () -> { h.assertTrue(c.noeud(a) == null && relais(h, a) < 0 && relais(h, b) >= 0, "sans son bion secteur, elle marche encore"); h.assertItemEntityCountIs(Registre.CABLE.get(), A, 3, 1); ranger(h); })
+        .thenExecuteAfter(14, () -> { h.assertTrue(ici(h, M).barres() == 0 && c.noeud(b) == null, "tout enlevé, et ça capte"); h.succeed(); });
+    }
+    private static int relais(GameTestHelper h, BlockPos p) { return Toile.reseau(h.getLevel(), p); }
+    @GameTest(template = "vide", batch = "toile2", timeoutTicks = 400, skyAccess = true) public static void une_grande_antenne_ouvre_le_vrai_internet(GameTestHelper h) {
+        var l = h.getLevel(); Courant c = Courant.de(l); BlockPos g = elec(h, Courant.Genre.GENERATEUR, 0, 0), g2 = elec(h, Courant.Genre.GENERATEUR, 0, 1), base = new BlockPos(2, 1, 2), I = new BlockPos(4, 1, 4); c.remplir(l, g, 2_000_000); c.remplir(l, g2, 2_000_000);
+        bloc(h, base, mat(), secteur()); for (int y = 1; y < 5; y++) bloc(h, base.above(y), mat()); ((CadreBE) h.getBlockEntity(base.above(4))).ajouter(cote()); bloc(h, base.above(5), coupe());
+        Pose info = new Pose("essai:info", 30, 0, 30, NORD), rgb = new Pose("bion_lumiere", 34, 0, 30, NORD); CadreBE b = bloc(h, I, info, rgb); var r = b.trouver(info).reglage; r.putString("donnee", "essai.pluie"); r.putInt("sens", 0); r.putDouble("seuil", 1);
+        var d = new Dehors().nom("source.exemple.org", "1.1.1.1").page("source.exemple.org", ok("{\"current\":{\"rain\":1.5}}")); Internet.reseau = d;
+        h.startSequence().thenExecuteAfter(12, () -> relier(h, g, g2, h.absolutePos(base)))
+        .thenExecuteAfter(40, () -> { h.assertTrue(c.noeud(h.absolutePos(base)).demande() == 415, "watts : " + c.noeud(h.absolutePos(base)).demande()); var x = ici(h, I); h.assertTrue(x.barres() > 0 && !x.internet(), "5 m ne suffisent pas : " + x); h.assertTrue(d.branches.isEmpty() && !b.trouver(rgb).on, "demandé sans antenne"); h.setBlock(base.above(5), Blocks.AIR); bloc(h, base.above(5), mat()); bloc(h, base.above(6), coupe()); })
+        .thenExecuteAfter(60, () -> { h.assertTrue(ici(h, I).internet(), "la grande antenne ne donne rien"); h.assertTrue(d.branches.size() == 1, "une seule demande, partagée : " + d.branches.size()); h.assertTrue(b.trouver(rgb).on, "il pleut, et la lampe est éteinte"); r.putDouble("seuil", 3); Toile.evaluer(l.getServer()); h.assertFalse(b.trouver(rgb).on, "1,5 n'est pas 3"); r.putDouble("seuil", 1); Toile.evaluer(l.getServer()); h.assertTrue(b.trouver(rgb).on, "remis");
+            Machines m = Machines.de(l); var t = m.save(new net.minecraft.nbt.CompoundTag(), l.registryAccess()); h.assertTrue(t.getList("machines", 10).size() == m.machines.size() && !m.machines.isEmpty(), "sauvegarde"); h.setBlock(base.above(8), Blocks.STONE); m.revoir(h.absolutePos(base.above(6))); })
+        .thenExecuteAfter(14, () -> { h.assertFalse(ici(h, I).internet(), "le ciel est bouché"); h.setBlock(base.above(8), Blocks.AIR); Machines.de(l).revoir(h.absolutePos(base.above(6))); })
+        .thenExecuteAfter(14, () -> { h.assertTrue(ici(h, I).internet(), "ciel rouvert"); c.basculer(g, true); c.basculer(g2, true); })
+        .thenExecuteAfter(14, () -> { h.assertTrue(ici(h, I).barres() == 0 && !b.trouver(rgb).on, "plus de courant, et ça marche encore"); c.basculer(g, false); c.basculer(g2, false); })
+        .thenExecuteAfter(14, () -> { h.assertTrue(ici(h, I).internet(), "le courant revient"); h.setBlock(base.above(2), Blocks.AIR); })
+        .thenExecuteAfter(14, () -> { h.assertTrue(ici(h, I).barres() == 0, "le mât coupé, le haut n'a plus de courant"); h.assertTrue(d.branches.size() == 1, "redemandé trop tôt : " + d.branches.size()); Internet.reseau = Internet.VRAI; ranger(h); h.succeed(); });
+    }
+    @GameTest(template = "vide", batch = "toile3", timeoutTicks = 200) public static void une_porte_relie_deux_mondes(GameTestHelper h) {
+        var l = h.getLevel(); var n = l.getServer().getLevel(Level.NETHER); BlockPos A = new BlockPos(2, 1, 2), a = h.absolutePos(A), g = elec(h, Courant.Genre.GENERATEUR, 0, 0), q = new BlockPos(8, 100, 8); bloc(h, A, dessus(), new Pose("essai:secteur", 26, 0, 30, NORD)); Courant.de(l).remplir(l, g, 400_000); n.setChunkForced(0, 0, true); n.getChunk(q);
+        for (BlockPos r : new BlockPos[]{q, q.east(2)}) { n.setBlock(r, Blocks.AIR.defaultBlockState(), 3); Courant.de(n).enlever(r); } // le monde d'essai garde ce qu'un échec y a laissé
+        n.setBlock(q, Registre.CADRE.get().defaultBlockState(), 3); n.setBlock(q.east(2), Registre.ELEC.get(Courant.Genre.GENERATEUR).get().defaultBlockState(), 3); CadreBE b = (CadreBE) n.getBlockEntity(q); b.ajouter(dessus()); b.ajouter(new Pose("essai:secteur", 26, 0, 30, NORD)); Courant k = Courant.de(n); k.poser(q.east(2), Courant.Genre.GENERATEUR); k.remplir(n, q.east(2), 400_000); Porte[] p = {null};
+        h.startSequence().thenExecuteAfter(12, () -> { relier(h, g, a); String non = k.relier(q.east(2), q); h.assertTrue(non == null, "câble : " + non + " " + n.getBlockState(q) + " " + n.isLoaded(q)); })
+        .thenExecuteAfter(16, () -> { h.assertTrue(relais(h, a) >= 0 && Toile.reseau(n, q) >= 0 && relais(h, a) != Toile.reseau(n, q), "deux mondes, sans porte"); p[0] = Porte.ouvrir(l, Vec3.atBottomCenterOf(a.above(2)), 0, Acces.TABLETTE, Adresse.ici(n, Vec3.atBottomCenterOf(q.above(2)))); h.assertTrue(p[0] != null, "la porte"); })
+        .thenExecuteAfter(16, () -> { h.assertTrue(relais(h, a) == Toile.reseau(n, q), "la porte ouverte ne les relie pas"); p[0].discard(); })
+        .thenExecuteAfter(16, () -> { h.assertTrue(relais(h, a) != Toile.reseau(n, q), "la porte fermée les relie encore"); n.setBlock(q, Blocks.AIR.defaultBlockState(), 3); n.setBlock(q.east(2), Blocks.AIR.defaultBlockState(), 3); n.setChunkForced(0, 0, false); ranger(h); h.succeed(); });
     }
 }
