@@ -87,10 +87,12 @@ public class CadreBlock extends BaseEntityBlock {
         if (bouton) { if (v.pose.bion().venue()) { Univers.faire("utiliser", v.pose.id(), (ServerLevel) l, h.getLocation(), j, b, v); return InteractionResult.CONSUME; } if ((v.pose.id().equals("bion_interface") || v.pose.id().equals("dock") || v.pose.id().equals("bion_lumiere"))) b.basculer(v); else b.impulsion(v, 40); l.playSound(null, p, SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.BLOCKS, 0.4f, 1.6f); }
         else if (prend && Etabli.prototype(v.pose.id())) { b.retirer(v); bruit(l, p); }
         else if (prend && v.pose.cage() && Imprimante.occupe(Montage.portees(b.poses(), v))) Imprimante.ouvrir((ServerPlayer) j, b, v);   // elle travaille : on ne l'emporte pas
+        else if (prend && !j.isShiftKeyDown() && plateau(v) && Imprimante.dessus((ServerPlayer) j, b, v)) return InteractionResult.CONSUME;
         else if (prend) { if (!j.mayBuild() || !l.mayInteract(j, p)) return InteractionResult.FAIL; int r = v.pose.rot(); ItemStack o = b.retirer(v); o.set(Registre.ROT.get(), v.pose.bion().plaque() ? 0 : r); j.setItemInHand(InteractionHand.MAIN_HAND, o); bruit(l, p); }
         else j.displayClientMessage(Component.literal(v.pose.bion().nom()).withColor(v.pose.bion().couleur()).append(Component.literal(" · " + v.pose.bion().etatEnClair()).withStyle(ChatFormatting.GRAY)), true);
         return InteractionResult.CONSUME;
     }
+    private static boolean plateau(Posee v) { var r = Univers.role(v.pose.id()); return r != null && r.plateau(); }
     private static void bruit(Level l, BlockPos p) { l.playSound(null, p, SoundEvents.COPPER_BREAK, SoundSource.BLOCKS, 0.6f, 1.5f); }
     /** La touche « quart de tour » sur une pièce posée. */
     static void tourner(ServerPlayer j, BlockPos p, Pose quoi, Direction vise, boolean plus) {

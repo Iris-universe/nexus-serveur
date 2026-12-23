@@ -51,8 +51,9 @@ public final class Ecrans {
         /** En entier : un nom trop long s'écrit plus petit, et n'est coupé qu'en dernier. */
         void serre(GuiGraphics g, String s, int x, int y, int l, int c) { float k = Math.min(1, l / (float) Math.max(1, font.width(s))); if (k == 1) { t(g, s, x, y, c); return; } k = Math.max(.7f, k); var p = g.pose(); p.pushPose(); p.translate(x, y + 4 * (1 - k), 0); p.scale(k, k, 1); serre(g, s, 0, 0, (int) (l / k), c); p.popPose(); }
         void droite(GuiGraphics g, String s, int x, int y, int c) { t(g, s, x - font.width(s), y, c); }
+        /** Le clic en cours : le droit enlève là où le gauche ajoute. */ static boolean droit;
         @Override public boolean mouseClicked(double x, double y, int b) {
-            for (Zone z : List.copyOf(zones)) if (z.dans(x, y)) { minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.2f)); z.r.run(); return true; }
+            droit = b == 1; for (Zone z : List.copyOf(zones)) if (z.dans(x, y)) { minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.2f)); z.r.run(); return true; }
             return super.mouseClicked(x, y, b);
         }
         EditBox champ(int x, int y, int l, String v) {
@@ -86,7 +87,7 @@ public final class Ecrans {
             else if (onglet == 1) for (Kit k : bions) {
                 int x = gx + 8 + i % 2 * 109, y = gy + 44 + (i / 2 - haut0) * 24, rang = i++ / 2 - haut0; if (rang < 0 || rang >= RANGS) continue;
                 if (carte(g, mx, my, x, y, k.objet, k.nom(), k.prix + " cr", 0)) kit = k;
-                zones.add(new Zone(x, y, 106, 23, () -> k.achat.forEach((id, n) -> panier.merge(id, n * (hasShiftDown() ? 8 : 1), (a, b) -> Math.min(Magasin.PAR_LIGNE, a + b)))));
+                zones.add(new Zone(x, y, 106, 23, () -> k.achat.forEach(this::mettre)));
             }
             else if (onglet == 2) for (String p : pieces) {
                 int x = gx + 8 + i % 2 * 109, y = gy + 44 + (i / 2 - haut0) * 24, rang = i++ / 2 - haut0; if (rang < 0 || rang >= RANGS) continue;
@@ -138,7 +139,9 @@ public final class Ecrans {
             List<Kit> l = new ArrayList<>(m.values()); l.sort(Comparator.comparing((Kit k) -> !k.reste.isEmpty()).thenComparing(k -> !k.nom().startsWith("Bion")).thenComparingLong(Kit::prix)); return l;
         }
         private static final int RANGS = 7, ENS = 4;
-        private void ajouter(String cle) { panier.merge(cle, hasShiftDown() ? 8 : 1, (a, b) -> Math.min(Magasin.PAR_LIGNE, a + b)); }
+        private void ajouter(String cle) { mettre(cle, 1); }
+        /** Clic : n de plus ; clic droit : n de moins ; Maj : huit fois. */
+        private void mettre(String cle, int n) { int k = Math.min(Magasin.PAR_LIGNE, panier.getOrDefault(cle, 0) + (droit ? -n : n) * (hasShiftDown() ? 8 : 1)); if (k > 0) panier.put(cle, k); else panier.remove(cle); }
         /** Sans accents ni majuscules, tous les mots tapés doivent y être. */
         private static boolean trouve(String q, String ou) { String t = simple(ou); for (String m : simple(q).split("\\s+")) if (!t.contains(m)) return false; return true; }
         private static String simple(String s) { return java.text.Normalizer.normalize(s.toLowerCase(Locale.ROOT), java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "").strip(); }
@@ -146,7 +149,7 @@ public final class Ecrans {
         private boolean ensemble(GuiGraphics g, int mx, int my, int x, int y, Ensembles.Def d) {
             Ensemble e = d.ensemble(); if (e == null) return false; String cle = "=" + d.id(); int n = panier.getOrDefault(cle, 0); boolean sur = mx >= x && mx < x + 214 && my >= y && my < y + 41, monte = e.manque(minecraft.player).isEmpty(), dans = monte && mx >= x + 168 && mx < x + 211 && my >= y + 26;
             g.fill(x, y, x + 214, y + 41, sur && !dans ? SURVOL : CARTE); g.renderOutline(x, y, 214, 41, n > 0 ? VIF : TRAIT); g.fill(x + 2, y + 2, x + 39, y + 39, 0xFF4A5578); var ps = g.pose(); ps.pushPose(); ps.translate(x + 3, y + 3, 0); ps.scale(2.2f, 2.2f, 1); g.renderItem(d.objet(), 0, 0); ps.popPose();
-            serre(g, e.nom(), x + 42, y + 4, 164 - font.width(d.prix() + " cr"), CLAIR); droite(g, d.prix() + " cr", x + 210, y + 4, VIF); StringJoiner l = new StringJoiner(", "); e.materiaux().forEach((k, q) -> { String z = Ensemble.nomDe(k).replaceFirst("^Bion ", ""); l.add((q > 1 ? q + " × " : "") + (l.length() == 0 ? z.substring(0, 1).toUpperCase(Locale.ROOT) : z.substring(0, 1).toLowerCase(Locale.ROOT)) + z.substring(1)); }); var t = font.split(Component.literal(l.toString()), monte ? 122 : 166);
+            serre(g, e.nom(), x + 42, y + 4, 164 - font.width(d.prix() + " cr"), CLAIR); droite(g, d.prix() + " cr", x + 210, y + 4, VIF); StringJoiner l = new StringJoiner(", "); e.materiaux().forEach((k, q) -> { String z = Ensemble.nomDe(k).replaceFirst("^Bion ", ""); l.add((q > 1 ? q + " × " : "") + (l.length() == 0 ? z.substring(0, 1).toUpperCase(Locale.ROOT) : z.substring(0, 1).toLowerCase(Locale.ROOT)) + z.substring(1)); }); var t = font.split(Component.literal(l.toString()), monte ? 122 : n > 0 ? 146 : 166);
             for (int i = 0; i < Math.min(2, t.size()); i++) { g.drawString(font, t.get(i), x + 42, y + 16 + 11 * i, GRIS, false); if (i == 1 && t.size() > 2) t(g, "…", x + 44 + font.width(t.get(1)), y + 27, GRIS); }
             if (monte) bouton(g, mx, my, x + 168, y + 25, 43, 13, "Monter", true, false, () -> PacketDistributor.sendToServer(new Reseau.EnsembleGeste(4, net.minecraft.core.BlockPos.ZERO, 0, d.id()))); if (n > 0) droite(g, "×" + n, x + 210, monte ? y + 15 : y + 28, VIF); zones.add(new Zone(x, y, 214, 41, () -> ajouter(cle))); return sur && !dans;
         }

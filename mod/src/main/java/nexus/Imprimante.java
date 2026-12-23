@@ -214,6 +214,12 @@ public final class Imprimante {
     }
     /** Faux : rien ici n'imprime. */
     static boolean ouvrir(ServerPlayer j, CadreBE b, Posee v) { Hote h = trouver(b, v); if (h == null) return false; montrer(j, h, "", true); return true; }
+    /** Un clic sur le plateau, c'est vouloir imprimer : l'écran de la machine qui travaille au-dessus. Faux : ce plateau n'est à aucune. */
+    static boolean dessus(ServerPlayer j, CadreBE b, Posee v) {
+        if (ouvrir(j, b, v)) return true; AABB a = v.pose.boite().move(b.getBlockPos()); CubionTuyau m = null; Posee tete = null;
+        for (CubionTuyau e : b.getLevel().getEntitiesOfClass(CubionTuyau.class, a.expandTowards(0, 3, 0).inflate(1, 0, 1))) for (Posee p : e.contenu()) { var r = Univers.role(p.pose.id()); if (r != null && r.tete() != null && (m == null || e.distanceToSqr(a.getCenter()) < m.distanceToSqr(a.getCenter()))) { m = e; tete = p; } }
+        if (m == null) return false; montrer(j, new Roulant(m, tete.pose), "", true); return true;
+    }
     private static void montrer(ServerPlayer j, Hote h, String mot, boolean ouvre) {
         Posee t = h.posee(); if (t == null || !j.connection.hasChannel(Reseau.ImprimanteVu.T)) return; int[] tete = Univers.role(t.pose.id()).tete(); CompoundTag i = t.reglage.getCompound("imp"); boolean on = !i.isEmpty(); List<Integer> b = new ArrayList<>(); for (Posee p : bobines(h)) { b.add(couleur(p)); b.add(reste(p)); }
         boolean fraise = tete[3] == 1; String manque = on ? i.getString("mot") : fraise ? !(h instanceof Bloc k) ? "Une fraise veut un portique bien rigide" : plaque(k) instanceof String s ? s : Objects.requireNonNullElse(h.courant(watts(h)), "") : h.portee() == null ? h instanceof Roulant ? "Il lui faut ses deux faces tuyau, A et B" : "Rien ne la déplace : monte-la sous un portique" : b.isEmpty() ? "Il lui faut une bobine" : Objects.requireNonNullElse(h.courant(watts(h)), "");

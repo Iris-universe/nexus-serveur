@@ -69,6 +69,7 @@ Un signal qui traverse 1 600 cubions collés d'un coup : environ 2 ms (un tour d
 cd mod && ./gradlew build        # Java 21
 outils/essais.sh                 # vérifications sur un serveur sans écran
 outils/essai-voyage.py · essai-sac.py · essai-origine.py · essai-antennes.py · essai-nid.py · essai-tic-dehors.py · essai-multivers.py · essai-visite.py · essai-solo.py   # entre machines : deux serveurs, deux inconnus, un vrai jeu, un monde solo
+outils/essai-survie.sh [neuf]   # jouer pour de vrai : survie, modpack complet, sans écran
 outils/vue.sh demarrer           # vrai jeu sans écran + vitrine ; outils/photos.sh pour les captures
 outils/mailles.py                # refaire les formes depuis les plans
 # écrire notes/VERSION.md (patch note, posté sur Discord), puis :

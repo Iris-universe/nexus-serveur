@@ -517,6 +517,15 @@ Un univers décide de quoi il a l'air, sans mod : des données, envoyées à l'e
 - **F9** : tout, sans shaders, rien du tout. Pareil dans Mods → Nexus → Config. Revenir à « tout » redonne une chance à ceux qui étaient coupés.
 - **Pas garanti** : le pilote de la carte compile et exécute le reste. Un pilote qui a un défaut peut encore figer l'écran ou fermer le jeu, une fois. Un clignotement gênant n'est pas reconnu : F9.
 
+## Le chemin d'un joueur (`Progres`, `data/nexus/advancement`, `outils/essai-survie.sh`)
+
+- **Le premier fil, ce sont les progrès de Minecraft** (touche L). Critère unique `nexus:fait` `{"quoi": "souder"}`, déclenché par `Progres.fait(joueur, quoi)` là où le geste réussit : commander, aimanter, cubion, inventer, monter, souder, imprimer, cabler, ensemble, ouvrir, sceller. Le mod livre les premiers pas ; la suite est dans l'univers (`data/<univers>/advancement`), qui peut accrocher les siens. Leurs `rewards.recipes` remplissent le livre de recettes.
+- **Rayon Bions du magasin** : calculé depuis les recettes du jeu, rien à tenir à jour. Un clic met toutes les pièces au panier, clic droit les enlève, la bulle dit ce qu'il reste à apporter.
+- **Dans l'éditeur**, un composant lâché sur des vis ou sur un autre va à la place libre la plus proche (`Croquis.ecarter`) ; Maj le laisse là.
+- **Un clic sur un plateau ou sa plaque** ouvre la machine au-dessus (`Imprimante.dessus`) ; accroupi, il se prend.
+- **Les textes** : `Ecrans.serre` rétrécit jusqu'à 70 % avant de couper. `BionItem.lignes` coupe les infobulles à 44 caractères.
+- **Rejouer** : `UNIVERS=… outils/essai-survie.sh [neuf]`, une vraie partie en survie dans /tmp/survie, gardée d'une fois à l'autre.
+
 ## Au final, tout est un bion
 
 Le but : des composants (imprimés, gravés, brasés) font un bion, des bions font un cubion, et une machine **est** un cubion. Le jeu sert à concevoir de vraies machines, puis à en sortir les plans.
