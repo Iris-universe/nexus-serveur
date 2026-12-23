@@ -404,6 +404,7 @@ Un seul connecteur, hermaphrodite, dans quatre sens. En vrai il est dessiné, ja
 - **Le quart de tour** (`Connecteur.quart`, paquet `Quart`, touche R) tourne autour du connecteur qui tient la pièce, et refuse si ça ne tombe pas juste.
 - **Les anciennes constructions** : un cadre sauvé sans `liens` date d'avant les connecteurs (`a` : relié au simple contact) ; `liens` 1, d'avant la plaque (`m` : ses connecteurs s'accouplent tous entre eux). Une pièce reprise puis reposée perd la marque.
 - **La forme** : `Connecteur.loger` creuse le logement, l'appui, les avant-trous et le passage des fils dans une coque ; `Connecteur.corps` est la plaque à imprimer. `outils/connecteur.py` a les mêmes cotes pour les images. Un connecteur couvert n'est pas dessiné.
+- **Le monter** (`Monture`, touche V) : l'état est dans la pièce, `mon`, 12 bits par connecteur (plaque, 4 aimants, 4 vis, 3 fils) ; absent = tout est monté, donc rien ne change pour l'existant. Plaque et moins de 4 manques : il tient ; 1 à 3 manques : il est mou, une secousse le fait tomber s'il n'a rien dessous. Sans ses trois fils, il tient mais ne relie rien.
 - **Les plans** en reçoivent d'office (`Plan.connecteurs`) sur chaque face dont le milieu est plein.
 - **`Volume`** : des formes pleines, creusées et arrondies → une peau toujours fermée, simplifiée, en STL. Quelques secondes de calcul : jamais sur le fil du jeu.
 - `outils/pieces-connecteurs.py` se relance après les autres `pieces-*.py`, qui réécrivent les pièces.
