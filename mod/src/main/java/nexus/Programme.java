@@ -24,7 +24,8 @@ public final class Programme {
         LUMIERE(false, "Allumer sa lumière", "lumiere", 0, 6000, 20), ETEINDRE(false, "Éteindre sa lumière", "lumiere", 0, 0, 0), SIGNAL(false, "Allumer le cubion", "contact", 5, 6000, 20), EMETTRE(false, "Envoyer par radio", "emission", 1, 99, 1), NOTE(false, "Jouer une note", "note", 0, 24, 12),
         // le portail à ses connecteurs (Portail) ; à la suite, pour ne pas déranger les autres : `partie` dit où chacun se range
         PORTAIL_OUVERT(true, "Quand le portail s'ouvre", "contact", 0, 0, 0), PORTAIL_FERME(true, "Quand le portail se ferme", "contact", 0, 0, 0), PORTAIL_PASSE(true, "Quand on y passe", "contact", 0, 0, 0), PORTAIL_PRET(true, "Quand il est chargé", "contact", 0, 0, 0),
-        SI_PORTAIL(false, "Seulement si le portail", "contact", 0, 5, 1), PORTAIL(false, "Commander le portail", "contact", 0, 2, 2);
+        SI_PORTAIL(false, "Seulement si le portail", "contact", 0, 5, 1), PORTAIL(false, "Commander le portail", "contact", 0, 2, 2),
+        MACHINE(false, "Commander les machines", "contact", 0, 2, 2);
         public final boolean quand; public final String nom, besoin; public final int min, max, defaut;
         Sorte(boolean q, String n, String b, int min, int max, int d) { quand = q; nom = n; besoin = b; this.min = min; this.max = max; defaut = d; }
         /** 0 : un départ, 1 : entre les deux, 2 : ce qu'il fait. */ public int partie() { return quand ? 0 : this == ATTENDRE || this == COMPTER || this == SI || this == SI_PORTAIL ? 1 : 2; }
@@ -32,7 +33,7 @@ public final class Programme {
         static Sorte de(String s) { for (Sorte x : values()) if (x.id().equals(s)) return x; return null; }
         public boolean duree() { return this == ATTENDRE || this == LUMIERE || this == SIGNAL; }
         /** Sa valeur, comme on la lit ; vide : il n'en a pas. */
-        public String valeur(int p) { return switch (this) { case ATTENDRE, SIGNAL -> secondes(p); case LUMIERE -> p == 0 ? "sans fin" : secondes(p); case COMPTER -> "" + p; case SI -> p == 1 ? "allumée" : "éteinte"; case SI_PORTAIL -> List.of("est fermé", "est ouvert", "est chargé", "mène ici", "mène à un monde", "mène ailleurs").get(p); case PORTAIL -> List.of("fermer", "ouvrir", "l'inverse").get(p); case RECOIT, EMETTRE -> "canal " + p; case NOTE -> List.of("fa♯", "sol", "sol♯", "la", "la♯", "si", "do", "do♯", "ré", "ré♯", "mi", "fa").get(p % 12) + (p >= 12 ? " aigu" : " grave"); default -> ""; }; }
+        public String valeur(int p) { return switch (this) { case ATTENDRE, SIGNAL -> secondes(p); case LUMIERE -> p == 0 ? "sans fin" : secondes(p); case COMPTER -> "" + p; case SI -> p == 1 ? "allumée" : "éteinte"; case SI_PORTAIL -> List.of("est fermé", "est ouvert", "est chargé", "mène ici", "mène à un monde", "mène ailleurs").get(p); case PORTAIL -> List.of("fermer", "ouvrir", "l'inverse").get(p); case MACHINE -> List.of("arrêter", "en marche", "l'inverse").get(p); case RECOIT, EMETTRE -> "canal " + p; case NOTE -> List.of("fa♯", "sol", "sol♯", "la", "la♯", "si", "do", "do♯", "ré", "ré♯", "mi", "fa").get(p % 12) + (p >= 12 ? " aigu" : " grave"); default -> ""; }; }
         private static String secondes(int p) { return p >= 600 && p % 600 == 0 ? p / 600 + " min" : p % 10 == 0 ? p / 10 + " s" : p / 10 + "," + p % 10 + " s"; }
         String dire(int p) { String v = valeur(p); return v.isEmpty() ? nom : nom + " " + v; }
     }
@@ -101,6 +102,7 @@ public final class Programme {
                 case SIGNAL -> { x.emet = true; try { b.impulsion(x, 2 * c.p()); } finally { x.emet = false; } }
                 case SI_PORTAIL -> { var g = Portail.de(b, x); suite = g != null && g.portail.etat(r.l, g, c.p()); }
                 case PORTAIL -> { var g = Portail.de(b, x); if (g != null) g.portail.presser(r.l, g, c.p() == 2 ? null : (Boolean) (c.p() == 1)); }
+                case MACHINE -> Foreuse.commander(b.relies(x), c.p() == 2 ? null : (Boolean) (c.p() == 1));
                 case EMETTRE -> Radio.canal(r.l, r.pos, x, c.p());
                 case NOTE -> { if (t >= x.note) { x.note = t + 2; Vec3 v = x.pose.boite().getCenter().add(Vec3.atLowerCornerOf(r.pos)); r.l.playSound(null, v.x, v.y, v.z, SoundEvents.NOTE_BLOCK_BIT.value(), SoundSource.BLOCKS, .5f, (float) Math.pow(2, (c.p() - 12) / 12.0)); r.l.gameEvent(null, GameEvent.NOTE_BLOCK_PLAY, v); } }
                 default -> {}

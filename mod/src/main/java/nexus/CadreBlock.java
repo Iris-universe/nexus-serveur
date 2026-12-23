@@ -45,10 +45,12 @@ public class CadreBlock extends BaseEntityBlock {
     @Override protected void tick(BlockState s, ServerLevel l, BlockPos p, RandomSource r) { if (l.getBlockEntity(p) instanceof CadreBE b) b.rendezVous(); }
     /** De la redstone (pas un autre cubion : eux se parlent par leurs contacts) allume le cubion. */
     @Override protected void neighborChanged(BlockState s, Level l, BlockPos p, Block de, BlockPos ou, boolean m) {
-        if (!l.isClientSide && l.getBlockEntity(p) instanceof CadreBE k) Machines.redstone(k);
+        if (l instanceof ServerLevel sl && l.getBlockEntity(p) instanceof CadreBE k) { Machines.redstone(k); Foreuse.reveiller(k); Convoi.reveiller(sl, List.of(p)); }
         if (!l.isClientSide && !(de instanceof CadreBlock) && !(l.getBlockState(ou).getBlock() instanceof CadreBlock)
-            && l.getSignal(ou, Direction.getNearest(Vec3.atLowerCornerOf(ou.subtract(p)))) > 0 && l.getBlockEntity(p) instanceof CadreBE b && !b.actif()) b.impulsion(x -> true, 40);
+            && l.getSignal(ou, Direction.getNearest(Vec3.atLowerCornerOf(ou.subtract(p)))) > 0 && l.getBlockEntity(p) instanceof CadreBE b && !b.actif()) { Foreuse.sourde = true; try { b.impulsion(x -> true, 40); } finally { Foreuse.sourde = false; } }
     }
+    @Override protected void entityInside(BlockState s, Level l, BlockPos p, net.minecraft.world.entity.Entity e) { if (l instanceof ServerLevel sl && e instanceof net.minecraft.world.entity.item.ItemEntity i) Convoi.ramasser(sl, i); }
+    @Override public void stepOn(Level l, BlockPos p, BlockState s, net.minecraft.world.entity.Entity e) { if (l instanceof ServerLevel sl && e instanceof net.minecraft.world.entity.item.ItemEntity i) Convoi.ramasser(sl, i); super.stepOn(l, p, s, e); }
     /** Un bion en main se pose, il n'appuie pas sur ce qu'il touche. */
     @Override protected ItemInteractionResult useItemOn(ItemStack m, BlockState s, Level l, BlockPos p, Player j, InteractionHand h, BlockHitResult r) {
         if (m.getItem() instanceof CableItem && l.getBlockEntity(p) instanceof CadreBE b && b.borne(0) != null) { if (l instanceof ServerLevel s2) CableItem.tirer(s2, (ServerPlayer) j, m, new Borne(p.immutable(), b.borneVers(r.getLocation().subtract(Vec3.atLowerCornerOf(p))))); return ItemInteractionResult.sidedSuccess(l.isClientSide); }
@@ -56,6 +58,10 @@ public class CadreBlock extends BaseEntityBlock {
         int f = m.getItem() instanceof BionItem ? 0 : m.getBurnTime(null); if (f > 0 && l.getBlockEntity(p) instanceof CadreBE b && b.vise(r.getLocation().subtract(Vec3.atLowerCornerOf(p)), false) instanceof Posee v && v.pose.bion().foyer()) {
             if (l.isClientSide) return ItemInteractionResult.SUCCESS; int k = !j.mayBuild() ? 0 : Machines.nourrir(b, v, f, j.isShiftKeyDown() ? m.getCount() : 1); if (k < 1) return ItemInteractionResult.CONSUME;
             ItemStack reste = m.getCraftingRemainingItem(); if (!j.hasInfiniteMaterials()) { m.shrink(k); if (!reste.isEmpty()) Registre.donner(j, reste.copyWithCount(k)); } l.playSound(null, p, SoundEvents.FIRECHARGE_USE, SoundSource.BLOCKS, .35f, 1.4f); return ItemInteractionResult.CONSUME;
+        }
+        // sur un tapis : on y pose ce qu'on tient. Accroupi, l'objet s'utilise comme ailleurs
+        if (!(m.getItem() instanceof BionItem || m.getItem() instanceof EnsembleItem || m.getItem() instanceof CleItem) && h == InteractionHand.MAIN_HAND && l.getBlockEntity(p) instanceof CadreBE b && b.vise(r.getLocation().subtract(Vec3.atLowerCornerOf(p)), false) instanceof Posee v && v.pose.bion().tapis()) {
+            if (!(l instanceof ServerLevel sl) || !j.mayBuild()) return ItemInteractionResult.sidedSuccess(l.isClientSide); Convoi c = Convoi.de(sl); if (c.poser(sl, c.bande(p, v.pose), r.getLocation(), m.copy(), false)) { if (!j.hasInfiniteMaterials()) m.setCount(0); l.playSound(null, p, SoundEvents.ITEM_FRAME_ADD_ITEM, SoundSource.BLOCKS, .5f, 1.3f); } return ItemInteractionResult.CONSUME;
         }
         return m.getItem() instanceof BionItem || m.getItem() instanceof EnsembleItem || m.getItem() instanceof CleItem ? ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION : super.useItemOn(m, s, l, p, j, h, r);
     }
@@ -67,7 +73,9 @@ public class CadreBlock extends BaseEntityBlock {
         if (!j.isShiftKeyDown() && v.pose.bion().leds() > 0) { if (l.isClientSide) nexus.client.NexusClient.dessiner(p, v); return InteractionResult.sidedSuccess(l.isClientSide); }
         boolean bouton = !j.isShiftKeyDown() && v.pose.bion().bouton(); boolean prend = !bouton && j.getMainHandItem().isEmpty();
         if (l.isClientSide) { if (bouton) nexus.client.Ondes.rouvrir(); if (prend) nexus.client.NexusClient.prendre(); return InteractionResult.SUCCESS; }
-        var role = bouton ? Univers.role(v.pose.id()) : null; if (role != null && role.bout() != null) { if (Chaine.ouvrir((ServerPlayer) j, b, v)) return InteractionResult.CONSUME; role = null; bouton = false; prend = j.getMainHandItem().isEmpty(); } if (role != null && (role.imprime() || role.fer() != null)) { if (role.imprime() && Imprimante.ouvrir((ServerPlayer) j, b, v) || Brasage.ouvrir((ServerPlayer) j, b, v)) return InteractionResult.CONSUME; role = null; bouton = false; prend = j.getMainHandItem().isEmpty(); }
+        // main vide sur un tapis : l'objet visé d'abord, la pièce ensuite
+        if (v.pose.bion().tapis() && j.getMainHandItem().isEmpty() && !j.isShiftKeyDown() && j.mayBuild()) { Convoi c = Convoi.de((ServerLevel) l); ItemStack o = c.prendre((ServerLevel) l, c.bande(p, v.pose), h.getLocation()); if (!o.isEmpty()) { j.setItemInHand(InteractionHand.MAIN_HAND, o); l.playSound(null, p, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, .3f, 1.4f); return InteractionResult.CONSUME; } }
+        var role = bouton ? Univers.role(v.pose.id()) : null; if (role != null && role.foreuse() != null) { if (j.mayBuild() && l.mayInteract(j, p)) Foreuse.regler(b, v, Foreuse.arretee(v)); return InteractionResult.CONSUME; } if (role != null && role.bout() != null) { if (Chaine.ouvrir((ServerPlayer) j, b, v)) return InteractionResult.CONSUME; role = null; bouton = false; prend = j.getMainHandItem().isEmpty(); } if (role != null && (role.imprime() || role.fer() != null)) { if (role.imprime() && Imprimante.ouvrir((ServerPlayer) j, b, v) || Brasage.ouvrir((ServerPlayer) j, b, v)) return InteractionResult.CONSUME; role = null; bouton = false; prend = j.getMainHandItem().isEmpty(); }
         if (role != null && role.bouton()) {
             ServerPlayer sj = (ServerPlayer) j; if (role.etabli() != null) Etabli.ouvrir(sj, b, v); else if (role.relais()) { Machines.de((ServerLevel) l).revoir(p); Toile.montrerAntenne(sj, p, role.passerelle()); } else if (role.donnee()) Toile.montrerInfo(sj, p, v, true); else if (role.interrupteur()) { if (j.mayBuild()) Machines.basculer(b, v, !v.reglage.getBoolean("ouvert")); } else if (role.portail() && Courant.de((ServerLevel) l).noeud(Borne.de(p, v.pose)) != null) Portail.montrer(sj, p, "");
             else { var n = Machines.noeud((ServerLevel) l, p, v); if (n != null) Reseau.ouvrirCourant(sj, n); else j.displayClientMessage(Component.literal(role.portail() ? "Un seul pupitre par bloc" : "Pas de courant : monte-le avec un bion secteur, une batterie…"), true); } return InteractionResult.CONSUME;

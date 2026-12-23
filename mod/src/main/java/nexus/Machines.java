@@ -20,23 +20,24 @@ public final class Machines extends SavedData {
     /** Ce qu'une pièce apporte, écrit par l'univers : `machine` dans son fichier. Watts pris ; portée d'une antenne en blocs, ce qu'elle gagne par mètre de haut, et son maximum ; hauteur qu'il faut à une passerelle. */
     record Role(boolean secteur, int watts, int portee, int parMetre, int max, boolean passerelle, int hauteur, boolean donnee, /** On y conçoit des bions ; ce que l'univers y met (Etabli). null : non. */ JsonObject etabli,
                 /** Elle imprime (Imprimante) : descente seule en mm, travers en mm, ms par gramme. null : non. */ int[] tete, /** Un portique : largeur, profondeur, hauteur parcourues, en mm. */ int[] axes, boolean plateau, /** Grammes de filament au plus. */ int bobine, /** Un fer à souder (Brasage). null : non. */ Brasage.Fer fer, /** Dixièmes de gramme d'étain au plus. */ int etain, /** Une plaque de cuivre : une fraise y taille un circuit. */ boolean cuivre, /** Un bout de ligne de fabrication (Chaine). null : non. */ Chaine.Bout bout,
-                /** Watts qu'elle peut donner : au soleil, ou d'un foyer allumé monté avec elle. */ int produit, boolean soleil, /** Un foyer : joules de combustible au plus. */ int combustible, /** Des accus : joules, watts donnés au plus, watts repris au plus. null : non. */ int[] reserve, /** Lumière sous tension, de 0 à 15. */ int lampe, boolean interrupteur, /** Sous tension, un signal de redstone. */ boolean redstone, /** Le pupitre d'un portail : il commande le cadre à côté. */ boolean portail) {
+                /** Watts qu'elle peut donner : au soleil, ou d'un foyer allumé monté avec elle. */ int produit, boolean soleil, /** Un foyer : joules de combustible au plus. */ int combustible, /** Des accus : joules, watts donnés au plus, watts repris au plus. null : non. */ int[] reserve, /** Lumière sous tension, de 0 à 15. */ int lampe, boolean interrupteur, /** Sous tension, un signal de redstone. */ boolean redstone, /** Le pupitre d'un portail : il commande le cadre à côté. */ boolean portail, /** Un tapis roulant (Convoi). null : non. */ Convoi.Sens tapis, /** Une foreuse (Foreuse). null : non. */ Foreuse.Foret foreuse) {
         static Role lire(JsonObject o) {
             JsonObject a = o.has("antenne") ? o.getAsJsonObject("antenne") : null, p = o.has("passerelle") ? o.getAsJsonObject("passerelle") : null; JsonObject t = o.has("tete") ? o.getAsJsonObject("tete") : null, x = o.has("portique") ? o.getAsJsonObject("portique") : null; int portee = a == null ? 0 : n(a, "portee", 48, 1, 512);
             return new Role(vrai(o, "secteur"), n(o, "watts", 0, 0, 1_000_000), portee, a == null ? 0 : n(a, "par-metre", 0, 0, 64), a == null ? 0 : n(a, "max", portee, portee, 512), p != null, p == null ? 0 : n(p, "hauteur", 0, 0, 256), vrai(o, "donnee"), o.has("etabli") ? Etabli.verifier(o.getAsJsonObject("etabli")) : null,
                 t == null ? null : new int[]{n(t, "course", 256, 16, 2048), n(t, "travers", 128, 16, 1024), t.has("ms-par-mm") ? n(t, "ms-par-mm", 50, 1, 10_000) : n(t, "ms-par-gramme", 500, 10, 10_000), t.has("ms-par-mm") ? 1 : 0}, x == null ? null : new int[]{n(x, "largeur", 256, 16, 1024), n(x, "profondeur", 256, 16, 1024), n(x, "hauteur", 256, 16, 1024)}, vrai(o, "plateau"), n(o, "bobine", 0, 0, 10_000), o.has("fer") ? Brasage.Fer.lire(o.getAsJsonObject("fer")) : null, n(o, "etain", 0, 0, 100_000), vrai(o, "cuivre"), Chaine.Bout.lire(o),
-                n(o, "produit", 0, 0, 1_000_000), vrai(o, "soleil"), n(o, "combustible", 0, 0, 1_000_000_000), o.has("reserve") ? accus(o.getAsJsonObject("reserve")) : null, n(o, "lampe", 0, 0, 15), vrai(o, "interrupteur"), vrai(o, "redstone"), vrai(o, "portail")).verifier();
+                n(o, "produit", 0, 0, 1_000_000), vrai(o, "soleil"), n(o, "combustible", 0, 0, 1_000_000_000), o.has("reserve") ? accus(o.getAsJsonObject("reserve")) : null, n(o, "lampe", 0, 0, 15), vrai(o, "interrupteur"), vrai(o, "redstone"), vrai(o, "portail"), Convoi.Sens.lire(o), Foreuse.Foret.lire(o)).verifier();
         }
         private static int[] accus(JsonObject o) { return new int[]{n(o, "joules", 0, 1, 1_000_000_000), n(o, "sort", 0, 1, 1_000_000), n(o, "entre", 0, 1, 1_000_000)}; }
         private Role verifier() { int k = 0; for (boolean b : new boolean[]{secteur, soleil, combustible > 0, reserve != null, portail}) if (b) k++; if (k > 1) throw new IllegalStateException("machine : secteur, soleil, combustible, reserve ou portail, un seul par pièce"); if (soleil && produit == 0) throw new IllegalStateException("machine : soleil sans produit"); return this; }
         /** Le nœud qu'elle a dans le réseau ; null : elle ne fait que prendre, ou agir. */
         Courant.Genre genre() { return secteur ? Courant.Genre.CADRE : soleil ? Courant.Genre.PANNEAU : combustible > 0 ? Courant.Genre.GENERATEUR : reserve != null ? Courant.Genre.BATTERIE : portail ? Courant.Genre.PORTAIL : null; }
         /** Elle garde de l'énergie : reprise en main, elle part avec. */ boolean garde() { return combustible > 0 || reserve != null; }
-        /** Le courant se voit sur elle : elle s'allume avec lui, et pas avec un signal. */ boolean voyant() { return produit > 0 || combustible > 0 || reserve != null || lampe > 0 || interrupteur || redstone || portail; }
+        /** Le courant se voit sur elle : elle s'allume avec lui, et pas avec un signal. */ boolean voyant() { return produit > 0 || combustible > 0 || reserve != null || lampe > 0 || interrupteur || redstone || portail || automate(); }
+        /** Une face qui fait un travail toute seule. */ boolean automate() { return tapis != null || foreuse != null; }
         private static boolean vrai(JsonObject o, String k) { return o.has(k) && o.get(k).getAsBoolean(); }
         private static int n(JsonObject o, String k, int d, int min, int max) { int v = o.has(k) ? o.get(k).getAsInt() : d; if (v < min || v > max) throw new IllegalStateException("machine : " + k + " de " + min + " à " + max); return v; }
         boolean relais() { return portee > 0 || passerelle; }
-        boolean bouton() { return secteur || voyant() || relais() || donnee || etabli != null || imprime() || fer != null || bout != null && (regie() || bout.quoi().equals("caisse")); }
+        boolean bouton() { return tapis == null && (secteur || voyant() || relais() || donnee || etabli != null || imprime() || fer != null || bout != null && (regie() || bout.quoi().equals("caisse"))); }
         boolean regie() { return bout != null && bout.regie(); }
         /** Un bout d'imprimante. */ boolean imprime() { return tete != null || axes != null || plateau || cuivre; }
         /** Sa tête porte une fraise : elle taille au lieu d'imprimer. */ boolean fraise() { return tete != null && tete[3] == 1; }
@@ -104,10 +105,10 @@ public final class Machines extends SavedData {
             graines.add(p); for (Machine m : ici) { vieilles.add(m); graines.addAll(m.blocs); }
         }
         if (graines.isEmpty()) return; Set<Borne> avant = new LinkedHashSet<>(); List<Machine> neuves = new ArrayList<>(); boolean reseau = false; for (Machine m : vieilles) { avant.addAll(m.noeuds); reseau |= !m.stations.isEmpty(); oublier(m); }
-        Set<Posee> vus = Collections.newSetFromMap(new IdentityHashMap<>());
+        Set<Posee> vus = Collections.newSetFromMap(new IdentityHashMap<>()); List<List<CadreBE.Noeud>> groupes = new ArrayList<>();
         for (BlockPos p : graines) {
             infos.remove(p); if (!(l.getBlockEntity(p) instanceof CadreBE b)) continue; if (infosDans(b)) infos.add(p);
-            for (Posee x : b.poses()) { Role r = Univers.role(x.pose.id()); if ((r == null || !r.secteur && !r.voyant() && !r.relais() && !r.regie()) && !Nid.puce(x.pose.id()).puce() || vus.contains(x)) continue; List<CadreBE.Noeud> g = b.relies(x); for (var n : g) vus.add(n.p()); Machine m = monter(l, g); String k = Chaine.lire(l, g); if (k != null) { m.ligne = k; m.watts += Chaine.watts(l, k); } retenir(m); neuves.add(m); reseau |= !m.stations.isEmpty(); }
+            for (Posee x : b.poses()) { Role r = Univers.role(x.pose.id()); if ((r == null || !r.secteur && !r.voyant() && !r.relais() && !r.regie()) && !Nid.puce(x.pose.id()).puce() || vus.contains(x)) continue; List<CadreBE.Noeud> g = b.relies(x); for (var n : g) vus.add(n.p()); Machine m = monter(l, g); String k = Chaine.lire(l, g); if (k != null) { m.ligne = k; m.watts += Chaine.watts(l, k); } else for (var n : g) if (Univers.role(n.p().pose.id()) instanceof Role q && q.tapis != null && q.bout != null) m.watts += q.watts; groupes.add(g); retenir(m); neuves.add(m); reseau |= !m.stations.isEmpty(); }
         }
         // le courant suit : un nœud par bion qui en donne, en garde ou reçoit un câble ; ce qu'ils prennent tous est porté par le premier
         Courant c = Courant.de(l); Set<Borne> la = new HashSet<>(); for (Machine m : neuves) la.addAll(m.noeuds); for (BlockPos p : graines) for (Machine m : parBloc.getOrDefault(p, Set.of())) la.addAll(m.noeuds);
@@ -124,7 +125,7 @@ public final class Machines extends SavedData {
         // avant la 0.30, un bloc n'avait qu'une borne pour tous ses bions secteur : ses câbles vont au premier, et un bout de câble le relie aux autres
         for (BlockPos p : graines) { var v = c.noeud(Borne.de(p)); if (v == null || v.genre != Courant.Genre.CADRE) continue; Borne un = null; for (Borne b : List.copyOf(c.ici(p))) if (b.bion() && c.noeud(b).genre == Courant.Genre.CADRE) { if (un == null) { un = b; c.reprendre(v.lieu, b); } else if (!memeMachine(p, un, b)) c.relierDOffice(un, b); } if (un == null) tomber(l, p, c.enlever(v.lieu)); }
         for (BlockPos p : graines) if (l.getBlockEntity(p) instanceof CadreBE b) b.courant();
-        Chaine.verifier(l, graines); setDirty(); Nid.changer(); if (reseau || !la.isEmpty() || !avant.isEmpty()) Toile.changer();
+        Chaine.verifier(l, graines); Convoi.relire(l, graines, groupes); for (BlockPos p : graines) if (l.getBlockEntity(p) instanceof CadreBE b) Foreuse.reveiller(b); setDirty(); Nid.changer(); if (reseau || !la.isEmpty() || !avant.isEmpty()) Toile.changer();
     }
     private boolean memeMachine(BlockPos p, Borne a, Borne b) { for (Machine m : parBloc.getOrDefault(p, Set.of())) if (m.noeuds.contains(a)) return m.noeuds.contains(b); return false; }
     private void retenir(Machine m) { machines.add(m); for (BlockPos p : m.blocs) parBloc.computeIfAbsent(p, k -> Collections.newSetFromMap(new IdentityHashMap<>())).add(m); }
@@ -134,7 +135,7 @@ public final class Machines extends SavedData {
         boolean imprime = g.stream().anyMatch(n -> n.p().reglage.contains("imp"));   // une imprimante au repos ne prend rien
         Map<BlockPos, Station> antennes = new LinkedHashMap<>(), portes = new LinkedHashMap<>();
         for (var n : g) {
-            Role r = Univers.role(n.p().pose.id()); if (r == null) continue; BlockPos p = n.be().getBlockPos().immutable(); if (r.voyant()) m.voyants.add(Borne.de(n)); m.coupe |= r.interrupteur && n.p().reglage.getBoolean("ouvert"); if (r.genre() != null || r.produit > 0) bouts.add(n); m.watts = Math.min(100_000_000, m.watts + (r.bout != null || r.imprime() && !imprime || r.fer != null && !n.p().reglage.getBoolean("chaud") ? 0 : r.watts)); if (!r.relais()) continue;
+            Role r = Univers.role(n.p().pose.id()); if (r == null) continue; BlockPos p = n.be().getBlockPos().immutable(); if (r.voyant()) m.voyants.add(Borne.de(n)); m.coupe |= r.interrupteur && n.p().reglage.getBoolean("ouvert"); if (r.genre() != null || r.produit > 0) bouts.add(n); m.watts = Math.min(100_000_000, m.watts + (r.bout != null || r.foreuse != null && Foreuse.arretee(n.p()) || r.imprime() && !imprime || r.fer != null && !n.p().reglage.getBoolean("chaud") ? 0 : r.watts)); if (!r.relais()) continue;
             Vec3 v = n.p().pose.boite().getCenter().add(Vec3.atLowerCornerOf(p)); double h = v.y - bas; boolean ciel = ciel(l, p); Map<BlockPos, Station> ou = r.passerelle ? portes : antennes;
             Station s = new Station(p, v, r.passerelle ? 0 : (int) Math.min(r.max, r.portee + r.parMetre * Math.floor(h)), r.passerelle, h, r.hauteur, ciel), la = ou.get(p); if (la == null || s.portee > la.portee) ou.put(p, s);
         }
@@ -167,8 +168,8 @@ public final class Machines extends SavedData {
     /** La redstone a pu changer autour de ce bloc : l'interrupteur la suit, le pupitre ouvre ou ferme. Un autre bloc de pièces ne compte pas. */
     static void redstone(CadreBE b) {
         ServerLevel l = null; boolean s = false; for (Posee p : List.copyOf(b.poses())) {
-            Role r = Univers.role(p.pose.id()); if (r == null || !r.interrupteur && !r.portail) continue; if (l == null) { l = (ServerLevel) b.getLevel(); for (Direction d : Direction.values()) { BlockPos q = b.getBlockPos().relative(d); s |= !(l.getBlockState(q).getBlock() instanceof CadreBlock) && l.getSignal(q, d) > 0; } }
-            if (p.reglage.getBoolean("signal") == s) continue; if (s) p.reglage.putBoolean("signal", true); else p.reglage.remove("signal"); b.setChanged(); if (r.interrupteur) basculer(b, p, !s); else if (Courant.de(l).noeud(Borne.de(b.getBlockPos(), p.pose)) != null) Portail.signal(l, b.getBlockPos(), s);
+            Role r = Univers.role(p.pose.id()); if (r == null || !r.interrupteur && !r.portail && r.foreuse == null) continue; if (l == null) { l = (ServerLevel) b.getLevel(); for (Direction d : Direction.values()) { BlockPos q = b.getBlockPos().relative(d); s |= !(l.getBlockState(q).getBlock() instanceof CadreBlock) && l.getSignal(q, d) > 0; } }
+            if (p.reglage.getBoolean("signal") == s) continue; if (s) p.reglage.putBoolean("signal", true); else p.reglage.remove("signal"); b.setChanged(); if (r.foreuse != null) Foreuse.regler(b, p, s); else if (r.interrupteur) basculer(b, p, !s); else if (Courant.de(l).noeud(Borne.de(b.getBlockPos(), p.pose)) != null) Portail.signal(l, b.getBlockPos(), s);
         }
     }
     /** On met ce combustible dans un foyer. Rend combien d'objets sont partis. */
@@ -187,6 +188,10 @@ public final class Machines extends SavedData {
     /** Les lignes de fabrication qui passent par là. */
     List<String> lignes(BlockPos p) { List<String> r = new ArrayList<>(); for (Machine m : parBloc.getOrDefault(p, Set.of())) if (!m.ligne.isEmpty()) r.add(m.ligne); return r; }
     static boolean alimentee(ServerLevel l, BlockPos p, String ligne) { Machine m = de(l).ligne(p, ligne); return m != null && circuit(Courant.de(l), m) != null; }
+    /** Cette pièce a-t-elle du courant ? Marche aussi là où rien n'est chargé. */
+    static boolean sous(ServerLevel l, BlockPos p, Pose q) { Machine m = de(l).de(Borne.de(p, q)); return m != null && circuit(Courant.de(l), m) != null; }
+    /** Les blocs des machines qui passent par là. */
+    Set<BlockPos> voisinage(BlockPos p) { Set<BlockPos> s = new LinkedHashSet<>(); for (Machine m : parBloc.getOrDefault(p, Set.of())) s.addAll(m.blocs); return s; }
     /** Une ligne se met au travail ou se repose : tant de watts en plus ou en moins. */
     static void demander(ServerLevel l, BlockPos p, String ligne, int plus) { Machines o = de(l); Machine m = o.ligne(p, ligne); if (m == null) return; m.watts += plus; Courant c = Courant.de(l); var n = m.noeuds.isEmpty() ? null : c.noeud(m.noeuds.get(0)); if (n != null) { n.watts = Math.max(0, n.watts + plus); c.toucher(n); } o.setDirty(); }
     /** Le circuit qui la nourrit en ce moment, ou null : pas de prise, pas de courant, ou disjoncté. */

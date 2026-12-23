@@ -235,7 +235,7 @@ public class Courant extends SavedData {
         return switch (n.genre) { case INTERRUPTEUR -> !n.coupe; case GENERATEUR, PANNEAU -> n.flux > 0; case BATTERIE -> !n.circuit.saute && n.energie >= PEU; case PORTAIL -> n.circuit.courant && n.passage != null; default -> n.circuit.courant; };
     }
     private void montrer(ServerLevel l, Borne q, Set<BlockPos> cadres) {
-        Noeud n = noeuds.get(q); if (n == null) return; BlockPos p = q.pos(); if (n.genre == Genre.PASSAGE) { Toile.changer(); n.portail.montrer(l, n); return; } if (n.monte() || n.portail != null) Toile.changer(); if (n.monte()) Chaine.courant(l, p);   // une antenne a du courant ou n'en a plus, un portail s'ouvre ou se ferme
+        Noeud n = noeuds.get(q); if (n == null) return; BlockPos p = q.pos(); if (n.genre == Genre.PASSAGE) { Toile.changer(); n.portail.montrer(l, n); return; } if (n.monte() || n.portail != null) Toile.changer(); if (n.monte()) { Chaine.courant(l, p); Convoi.reveiller(l, Machines.de(l).voisinage(p)); }   // une antenne a du courant ou n'en a plus, un portail s'ouvre ou se ferme
         if (n.monte()) { cadres.add(p); cadres.addAll(Machines.de(l).voyants(q)); }
         if (!l.isLoaded(p)) return; if (n.monte()) { if (!(l.getBlockState(p).getBlock() instanceof CadreBlock)) enlever(q); return; }
         BlockState s = l.getBlockState(p); if (!(s.getBlock() instanceof ElecBlock b) || b.genre != n.genre) { enlever(q); return; }

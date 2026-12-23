@@ -73,11 +73,11 @@ public final class Reseau {
     }
 
     /** Les pièces des univers, sans leur apparence : le jeu demande celles qu'il n'a pas. */
-    public record PieceVue(String id, String nom, String etat, String effet, List<Integer> taille, boolean bouton, boolean outil, boolean secteur, Montage montage, String empreinte, /** Au magasin ; 0 : pas à vendre. */ int prix, List<Connecteur> connecteurs, boolean ossature, boolean foyer) {
+    public record PieceVue(String id, String nom, String etat, String effet, List<Integer> taille, boolean bouton, boolean outil, boolean secteur, Montage montage, String empreinte, /** Au magasin ; 0 : pas à vendre. */ int prix, List<Connecteur> connecteurs, boolean ossature, boolean foyer, /** Une face de cubion : son épaisseur ; 0 : non. */ int ep, boolean tapis) {
         static final StreamCodec<ByteBuf, PieceVue> C = StreamCodec.of((b, p) -> {
             for (String s : new String[]{p.id, p.nom, p.etat, p.effet, p.empreinte}) ByteBufCodecs.stringUtf8(256).encode(b, s);
-            for (int i = 0; i < 3; i++) b.writeShort(p.taille.get(i)); b.writeBoolean(p.bouton); b.writeBoolean(p.outil); b.writeBoolean(p.secteur); p.montage.ecrire(b); ByteBufCodecs.VAR_INT.encode(b, p.prix); Connecteur.ecrire(b, p.connecteurs); b.writeBoolean(p.ossature); b.writeBoolean(p.foyer);
-        }, b -> { var c = ByteBufCodecs.stringUtf8(256); String i = c.decode(b), n = c.decode(b), e = c.decode(b), f = c.decode(b), h = c.decode(b); return new PieceVue(i, n, e, f, List.of(mm(b), mm(b), mm(b)), b.readBoolean(), b.readBoolean(), b.readBoolean(), Montage.lire(b), h, ByteBufCodecs.VAR_INT.decode(b), Connecteur.lire(b), b.readBoolean(), b.readBoolean()); });
+            for (int i = 0; i < 3; i++) b.writeShort(p.taille.get(i)); b.writeBoolean(p.bouton); b.writeBoolean(p.outil); b.writeBoolean(p.secteur); p.montage.ecrire(b); ByteBufCodecs.VAR_INT.encode(b, p.prix); Connecteur.ecrire(b, p.connecteurs); b.writeBoolean(p.ossature); b.writeBoolean(p.foyer); b.writeByte(p.ep); b.writeBoolean(p.tapis);
+        }, b -> { var c = ByteBufCodecs.stringUtf8(256); String i = c.decode(b), n = c.decode(b), e = c.decode(b), f = c.decode(b), h = c.decode(b); return new PieceVue(i, n, e, f, List.of(mm(b), mm(b), mm(b)), b.readBoolean(), b.readBoolean(), b.readBoolean(), Montage.lire(b), h, ByteBufCodecs.VAR_INT.decode(b), Connecteur.lire(b), b.readBoolean(), b.readBoolean(), Math.clamp(b.readByte(), 0, 16), b.readBoolean()); });
         private static int mm(ByteBuf b) { return Math.clamp(b.readShort(), 1, 1024); }
     }
     public record Pieces(List<PieceVue> liste) implements CustomPacketPayload {
@@ -353,6 +353,20 @@ public final class Reseau {
         @Override public Type<ChaineGeste> type() { return T; }
     }
 
+    /** Une voie de tapis (Convoi), entière ; vide : elle n'existe plus. */
+    public record VoieVue(int id, net.minecraft.nbt.CompoundTag v) implements CustomPacketPayload {
+        static final Type<VoieVue> T = Reseau.type("voie");
+        static final StreamCodec<ByteBuf, VoieVue> C = StreamCodec.composite(ByteBufCodecs.VAR_INT, VoieVue::id, ByteBufCodecs.TRUSTED_COMPOUND_TAG, VoieVue::v, VoieVue::new);
+        @Override public Type<VoieVue> type() { return T; }
+    }
+    /** Ce qui y est entré et sorti pendant ce tick. */
+    public record VoieGestes(int id, List<Voie.Geste> l) implements CustomPacketPayload {
+        static final Type<VoieGestes> T = Reseau.type("voie_gestes");
+        private static final StreamCodec<RegistryFriendlyByteBuf, Voie.Geste> G = StreamCodec.of((b, g) -> { b.writeByte(g.quoi()); b.writeVarLong(g.h()); b.writeVarLong(g.n()); if (g.quoi() == 1) { ItemStack.STREAM_CODEC.encode(b, g.s()); b.writeVec3(g.e()); } }, b -> { int q = b.readByte(); long h = b.readVarLong(), n = b.readVarLong(); return q == 1 ? new Voie.Geste(q, h, n, ItemStack.STREAM_CODEC.decode(b), b.readVec3()) : new Voie.Geste(q, h, n, ItemStack.EMPTY, net.minecraft.world.phys.Vec3.ZERO); });
+        static final StreamCodec<RegistryFriendlyByteBuf, VoieGestes> C = StreamCodec.composite(ByteBufCodecs.VAR_INT, VoieGestes::id, G.apply(ByteBufCodecs.list()), VoieGestes::l, VoieGestes::new);
+        @Override public Type<VoieGestes> type() { return T; }
+    }
+
     /** Les ensembles que l'univers d'ici propose : au magasin, dans l'onglet, dans JEI. */
     public record EnsemblesVus(List<Ensembles.Def> liste) implements CustomPacketPayload {
         static final Type<EnsemblesVus> T = Reseau.type("ensembles"); private static final StreamCodec<ByteBuf, Ensembles.Def> D = StreamCodec.composite(COURT, Ensembles.Def::id, ByteBufCodecs.TRUSTED_COMPOUND_TAG, Ensembles.Def::nbt, ByteBufCodecs.VAR_INT, Ensembles.Def::rang, ByteBufCodecs.VAR_INT, Ensembles.Def::prix, Ensembles.Def::new);
@@ -382,6 +396,7 @@ public final class Reseau {
         r.playToClient(PieceNeuve.T, PieceNeuve.C, (p, c) -> { Catalogue.ajouter(p.piece); nexus.client.NexusClient.piece(p); }); r.playToClient(EtabliVu.T, EtabliVu.C, (p, c) -> nexus.client.EtabliEcran.vu(p)); r.playToServer(EtabliGeste.T, EtabliGeste.C, (p, c) -> Etabli.geste((ServerPlayer) c.player(), p));
         r.playToClient(ImprimanteVu.T, ImprimanteVu.C, (p, c) -> nexus.client.Impression.vu(p)); r.playToServer(ImprimanteGeste.T, ImprimanteGeste.C, (p, c) -> Imprimante.geste((ServerPlayer) c.player(), p));
         r.playToClient(ChaineVue.T, ChaineVue.C, (p, c) -> nexus.client.Lignes.vue(p)); r.playToServer(ChaineGeste.T, ChaineGeste.C, (p, c) -> Chaine.geste((ServerPlayer) c.player(), p));
+        r.playToClient(VoieVue.T, VoieVue.C, (p, c) -> nexus.client.Convois.vue(p)); r.playToClient(VoieGestes.T, VoieGestes.C, (p, c) -> nexus.client.Convois.gestes(p));
         r.playToClient(BrasageVu.T, BrasageVu.C, (p, c) -> nexus.client.Soudage.vu(p)); r.playToServer(BrasageGeste.T, BrasageGeste.C, (p, c) -> Brasage.geste((ServerPlayer) c.player(), p));
         r.playToClient(Preparer.T, Preparer.C, (p, c) -> nexus.client.NexusClient.preparer(p));
         r.playToClient(Apparence.T, Apparence.C, (p, c) -> nexus.client.NexusClient.apparence(p));

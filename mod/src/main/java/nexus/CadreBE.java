@@ -158,7 +158,7 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
     public List<Cable> cables = List.of();
     /** Le courant a pu changer : ce qui s'allume avec lui, et les câbles. */
     void courant() {
-        if (!(level instanceof ServerLevel l)) return; List<Cable> k = new ArrayList<>(); Courant c = Courant.de(l); for (Borne b : c.ici(worldPosition)) { var n = c.noeud(b); if (n.genre == Courant.Genre.CADRE) for (var v : c.liens(n)) if (v.genre() == Courant.Genre.CADRE) k.add(new Cable(b.n(), v)); }
+        if (!(level instanceof ServerLevel l)) return; Foreuse.reveiller(this); List<Cable> k = new ArrayList<>(); Courant c = Courant.de(l); for (Borne b : c.ici(worldPosition)) { var n = c.noeud(b); if (n.genre == Courant.Genre.CADRE) for (var v : c.liens(n)) if (v.genre() == Courant.Genre.CADRE) k.add(new Cable(b.n(), v)); }
         boolean un = !k.equals(cables); cables = List.copyOf(k); if (!un) for (Posee p : poses) { var r = Univers.role(p.pose.id()); if (r != null && r.voyant() && Machines.vif(this, p, r) != p.on) { un = true; break; } } if (un) rafraichir();
     }
     /** Allume cette pose et tout ce qui la touche pendant `ticks`. */
@@ -170,7 +170,7 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
     public void basculer(Posee de) { basculerVers(de, !de.bascule); }
     void basculerVers(Posee de, boolean v) {
         var l = relies(de);
-        for (Noeud n : l) { n.p.bascule = v; n.p.jusqua = 0; } if (!de.pose.id().equals("dock") && !de.pose.id().equals("bion_lumiere") && de.pose.bion().leds() == 0) Portail.commande(l, v, 0);
+        for (Noeud n : l) { n.p.bascule = v; n.p.jusqua = 0; } if (!de.pose.id().equals("dock") && !de.pose.id().equals("bion_lumiere") && de.pose.bion().leds() == 0) { Portail.commande(l, v, 0); Foreuse.commander(l, v); }
         rafraichir(l);
     }
     /** Posé sur un dock allumé : le courant arrive tout de suite. */
@@ -194,7 +194,7 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
     }
     static void allumer(List<Noeud> l, int ticks) {
         if (l.isEmpty()) return;
-        Portail.commande(l, null, ticks); long fin = l.get(0).be.level.getGameTime() + ticks + (contient(l, "face_batterie") ? 600 : 0);
+        Portail.commande(l, null, ticks); Foreuse.commander(l, null); long fin = l.get(0).be.level.getGameTime() + ticks + (contient(l, "face_batterie") ? 600 : 0);
         for (Noeud n : l) n.p.jusqua = Math.max(n.p.jusqua, fin);
         rafraichir(l);
     }
@@ -250,7 +250,7 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
         }
         return f;
     }
-    @Override public void onLoad() { super.onLoad(); if (level != null && level.isClientSide && !cables.isEmpty()) nexus.client.Electricite.suivre(this); if (level != null && level.isClientSide && Imprimante.occupe(poses)) nexus.client.Impression.suivre(this); if (level != null && level.isClientSide && Brasage.occupe(poses)) nexus.client.Soudage.suivre(this); if (level instanceof ServerLevel s && Radio.concerne(this)) Radio.entrer(s, worldPosition); if (level != null && !level.isClientSide) { Machines.charge(this); Programme.charge(this); Imprimante.charge(this); Brasage.charge(this); if (vide()) level.scheduleTick(worldPosition, getBlockState().getBlock(), 1); } }
+    @Override public void onLoad() { super.onLoad(); if (level != null && level.isClientSide && !cables.isEmpty()) nexus.client.Electricite.suivre(this); if (level != null && level.isClientSide) nexus.client.Convois.suivre(this); if (level != null && level.isClientSide && Imprimante.occupe(poses)) nexus.client.Impression.suivre(this); if (level != null && level.isClientSide && Brasage.occupe(poses)) nexus.client.Soudage.suivre(this); if (level instanceof ServerLevel s && Radio.concerne(this)) Radio.entrer(s, worldPosition); if (level != null && !level.isClientSide) { Machines.charge(this); Foreuse.reveiller(this); Programme.charge(this); Imprimante.charge(this); Brasage.charge(this); if (vide()) level.scheduleTick(worldPosition, getBlockState().getBlock(), 1); } }
     /** Le bion où se branche un câble : le haut de sa forme ; null s'il n'y en a pas. */
     public Vec3 borne(int n) { if (portail()) return accroche(); for (Posee p : poses) if (p.pose.bion() != null && p.pose.bion().secteur() && (n == 0 || Borne.de(worldPosition, p.pose).n() == n)) { AABB b = p.pose.boite(); return new Vec3(worldPosition.getX() + (b.minX + b.maxX) / 2, worldPosition.getY() + b.maxY, worldPosition.getZ() + (b.minZ + b.maxZ) / 2); } return null; }
     /** Le câble tient au connecteur d'une face libre du cadre : devant ou derrière d'abord, jamais dans le passage si on peut. */
@@ -276,7 +276,7 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
         if (t.getBoolean("coque")) poses.add(new Posee(new Pose("cubion", 28, 0, 28, Rot.de(Direction.NORTH))));
         for (Tag x : t.getList("poses", Tag.TAG_COMPOUND)) { Posee p = Posee.lire((CompoundTag) x); if (p != null && libre(p.pose)) { p.ancien |= vieux; poses.add(p); } }
         List<Cable> k = new ArrayList<>(); for (Tag x : t.getList("cables", Tag.TAG_COMPOUND)) { CompoundTag c = (CompoundTag) x; k.add(new Cable(c.getInt("de"), new ElecBE.Lien(BlockPos.of(c.getLong("p")), c.getInt("n"), Courant.Genre.CADRE))); } cables = k;
-        if (level != null && level.isClientSide) { if (!cables.isEmpty()) nexus.client.Electricite.suivre(this); if (Imprimante.occupe(poses)) nexus.client.Impression.suivre(this); if (level.isClientSide && Brasage.occupe(poses)) nexus.client.Soudage.suivre(this); requestModelDataUpdate(); level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_ALL_IMMEDIATE); if (!avant.equals(poses.stream().map(p -> p.pose).toList())) voisins(); }
+        if (level != null && level.isClientSide) { nexus.client.Convois.suivre(this); if (!cables.isEmpty()) nexus.client.Electricite.suivre(this); if (Imprimante.occupe(poses)) nexus.client.Impression.suivre(this); if (level.isClientSide && Brasage.occupe(poses)) nexus.client.Soudage.suivre(this); requestModelDataUpdate(); level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_ALL_IMMEDIATE); if (!avant.equals(poses.stream().map(p -> p.pose).toList())) voisins(); }
     }
     @Override public CompoundTag getUpdateTag(HolderLookup.Provider r) {
         CompoundTag t = saveCustomOnly(r); if (!cables.isEmpty()) { ListTag l = new ListTag(); for (Cable c : cables) { CompoundTag x = new CompoundTag(); x.putInt("de", c.de); x.putLong("p", c.vers.pos().asLong()); x.putInt("n", c.vers.n()); l.add(x); } t.put("cables", l); } return t;
