@@ -104,7 +104,7 @@ public final class Brasage {
     /** Un circuit nu de ce sac, prêt à être garni. */
     private static Electronique nue(ItemStack s) { String k = s.is(Registre.PIECE.get()) ? s.getOrDefault(Registre.ID_PIECE.get(), "") : ""; return k.isEmpty() || Circuit.brasee(k) || s.has(Registre.ORIGINE.get()) || !Univers.ici(k) ? null : Electronique.carte(k); }
     /** L'ouvrage d'un circuit déjà brasé. */
-    private static Electronique brasee(ItemStack s) { String k = s.is(Registre.PIECE.get()) ? s.getOrDefault(Registre.ID_PIECE.get(), "") : ""; return Circuit.brasee(k) && Univers.ici(k) ? Electronique.carte(Circuit.nue(k)) : null; }
+    private static Electronique brasee(ItemStack s) { String k = s.is(Registre.PIECE.get()) ? s.getOrDefault(Registre.ID_PIECE.get(), "") : ""; if (!Circuit.brasee(k)) k = Paquet.de(s).copyTag().getCompound("r").getString("circuit"); return Circuit.brasee(k) && Univers.ici(k) ? Electronique.carte(Circuit.nue(k)) : null; }
     /** « condo*30,ws2812*64 » */
     private static String compte(List<String> ids) { Map<String, Integer> m = new LinkedHashMap<>(); for (String k : ids) m.merge(k, 1, Integer::sum); StringJoiner j = new StringJoiner(","); m.forEach((k, n) -> j.add(n > 1 ? k + "*" + n : k)); return j.toString(); }
 

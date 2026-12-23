@@ -127,10 +127,10 @@ public final class Reseau {
         @Override public Type<ImprimanteVu> type() { return T; }
     }
     /** quoi : voir Imprimante.geste. modele : la forme d'un fichier du joueur, sinon null. */
-    public record ImprimanteGeste(int entite, BlockPos pos, Pose tete, int quoi, String cle, int bobine, Modele modele) implements CustomPacketPayload {
+    public record ImprimanteGeste(int entite, BlockPos pos, Pose tete, int quoi, String cle, int bobine, Modele modele, byte[] trace) implements CustomPacketPayload {
         static final Type<ImprimanteGeste> T = Reseau.type("imprimante_geste");
-        static final StreamCodec<RegistryFriendlyByteBuf, ImprimanteGeste> C = StreamCodec.of((b, v) -> { b.writeInt(v.entite); b.writeBlockPos(v.pos); Pose.C.encode(b, v.tete); b.writeVarInt(v.quoi); b.writeUtf(v.cle, 128); b.writeVarInt(v.bobine); b.writeBoolean(v.modele != null); if (v.modele != null) { b.writeUtf(v.modele.nom(), 32); for (int k = 0; k < 3; k++) { b.writeVarInt(v.modele.mm()[k]); b.writeVarInt(v.modele.n()[k]); } b.writeByteArray(v.modele.boites()); } },
-            b -> { int e = b.readInt(); BlockPos p = b.readBlockPos(); Pose t = Pose.C.decode(b); int q = b.readVarInt(); String c = b.readUtf(128); int f = b.readVarInt(); Modele m = null; if (b.readBoolean()) { String n = b.readUtf(32); int[] x = new int[3], y = new int[3]; for (int k = 0; k < 3; k++) { x[k] = b.readVarInt(); y[k] = b.readVarInt(); } m = new Modele(Plan.propre(n, 32), x, y, b.readByteArray(Modele.OCTETS_MAX)); } return new ImprimanteGeste(e, p, t, q, c, f, m); });
+        static final StreamCodec<RegistryFriendlyByteBuf, ImprimanteGeste> C = StreamCodec.of((b, v) -> { b.writeInt(v.entite); b.writeBlockPos(v.pos); Pose.C.encode(b, v.tete); b.writeVarInt(v.quoi); b.writeUtf(v.cle, 128); b.writeVarInt(v.bobine); b.writeBoolean(v.modele != null); if (v.modele != null) { b.writeUtf(v.modele.nom(), 32); for (int k = 0; k < 3; k++) { b.writeVarInt(v.modele.mm()[k]); b.writeVarInt(v.modele.n()[k]); } b.writeByteArray(v.modele.boites()); } b.writeByteArray(v.trace); },
+            b -> { int e = b.readInt(); BlockPos p = b.readBlockPos(); Pose t = Pose.C.decode(b); int q = b.readVarInt(); String c = b.readUtf(128); int f = b.readVarInt(); Modele m = null; if (b.readBoolean()) { String n = b.readUtf(32); int[] x = new int[3], y = new int[3]; for (int k = 0; k < 3; k++) { x[k] = b.readVarInt(); y[k] = b.readVarInt(); } m = new Modele(Plan.propre(n, 32), x, y, b.readByteArray(Modele.OCTETS_MAX)); } return new ImprimanteGeste(e, p, t, q, c, f, m, b.readByteArray(Trace.OCTETS_MAX)); });
         @Override public Type<ImprimanteGeste> type() { return T; }
     }
 

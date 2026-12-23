@@ -85,7 +85,7 @@ public final class Univers {
             if (Files.isDirectory(d.resolve("inclus"))) try (var s = Files.list(d.resolve("inclus"))) { for (Path p : s.filter(Files::isDirectory).sorted().toList()) { pieces(p.resolve("pieces"), p.getFileName().toString(), l); pieces(p.resolve("mobs"), p.getFileName().toString(), l); if (Files.exists(p.resolve("univers.json"))) monde(lire(p.resolve("univers.json")), p.getFileName().toString(), regles, acces, dims); } } catch (IOException e) { throw new UncheckedIOException(e); }
         }
         exiger(l.size() <= PIECES_MAX, "trop de pièces : " + l.size());
-        Portail.regle = prix; Plans.regle = plans; Envoi.gardes = gardes; Acces.poser(acces); dimensions = Map.copyOf(dims); id = i; nom = n; Nid.annoter(serveur, l); CONNUES.putAll(l); ICI.clear(); ICI.addAll(l.keySet()); Programme.oublier(); CONNUES.forEach((k, x) -> { if (Plans.est(x)) activer(k, x); }); preparer(); Nid.oublierPuces(); ARRIVEES.clear(); ARRIVEES.putAll(regles); Internet.poser(net); publier(); retenir(); Machines.toutRevoir(serveur); Toile.changer();
+        Portail.regle = prix; Plans.regle = plans; Envoi.gardes = gardes; Acces.poser(acces); dimensions = Map.copyOf(dims); id = i; nom = n; Nid.annoter(serveur, l); CONNUES.putAll(l); ICI.clear(); ICI.addAll(l.keySet()); Programme.oublier(); CONNUES.forEach((k, x) -> { if (Plans.est(x) || Trace.est(x)) activer(k, x); }); preparer(); Nid.oublierPuces(); ARRIVEES.clear(); ARRIVEES.putAll(regles); Internet.poser(net); publier(); retenir(); Machines.toutRevoir(serveur); Toile.changer();
         return l.size();
     }
     /** Ce qu'un univers dit de ses dimensions : qui passe, leur nom, et ce que deviennent les voyageurs. */
@@ -107,7 +107,7 @@ public final class Univers {
             exiger(COMPLET.matcher(k).matches(), "nom refusé");
             // un plan : tout le reste s'en déduit, et ce qu'on nous dit d'autre est oublié
             if (o.has("plan")) { Plan p = Plan.lire(o.getAsJsonObject("plan")); String non = Plan.refus(p); exiger(non == null, "" + non); o = p.piece(); }
-            else if (o.has("modele")) o = Modele.piece(o.getAsJsonObject("modele")); else if (o.has("electronique")) o = Electronique.piece(o.getAsJsonObject("electronique")); else if (o.has("pcb")) o = Circuit.piece(o);
+            else if (o.has("trace")) o = Trace.piece(o); else if (o.has("modele")) o = Modele.piece(o.getAsJsonObject("modele")); else if (o.has("electronique")) o = Electronique.piece(o.getAsJsonObject("electronique")); else if (o.has("pcb")) o = Circuit.piece(o);
             List<Integer> t = new ArrayList<>();
             if (o.get("mm").isJsonArray()) for (JsonElement e : o.getAsJsonArray("mm")) t.add(e.getAsInt()); else for (int i = 0; i < 3; i++) t.add(o.get("mm").getAsInt());
             exiger(t.size() == 3 && t.stream().allMatch(v -> v >= 1 && v <= 1024), "mm : un nombre, ou [largeur, hauteur, profondeur], de 1 à 1024");
@@ -149,7 +149,7 @@ public final class Univers {
     /** Une pièce posée ne disparaît jamais parce que son fichier a disparu : le monde garde la description de tout ce qu'il a connu. */
     private static void retenir() {
         if (registre == null) return;
-        JsonObject o = new JsonObject(); CONNUES.forEach((k, d) -> { if (!Plans.est(d) && !Modele.est(d) && !Electronique.est(d) || ICI.contains(k) && !k.contains(":plan-") && !Modele.est(d) && !Etabli.prototype(k)) o.add(k, d.brut); }); byte[] b = o.toString().getBytes(StandardCharsets.UTF_8);
+        JsonObject o = new JsonObject(); CONNUES.forEach((k, d) -> { if (!Plans.est(d) && !Modele.est(d) && !Electronique.est(d) && !Trace.est(d) || ICI.contains(k) && !k.contains(":plan-") && !k.contains(":circuit-") && !Modele.est(d) && !Etabli.prototype(k)) o.add(k, d.brut); }); byte[] b = o.toString().getBytes(StandardCharsets.UTF_8);
         try {
             if (Files.exists(registre) && Arrays.equals(Files.readAllBytes(registre), b)) return;
             Files.createDirectories(registre.getParent()); Path t = registre.resolveSibling("nexus_connues.tmp"); Files.write(t, b); Files.move(t, registre, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
@@ -168,22 +168,26 @@ public final class Univers {
     /** Ce que le magasin vend en plus des composants : `prix` dans le fichier d'une pièce d'ici. */
     private static Map<String, Integer> ventes() { Map<String, Integer> m = new TreeMap<>(); for (String k : ICI) if (CONNUES.get(k).brut.has("prix")) m.put(k, CONNUES.get(k).brut.get("prix").getAsInt()); return m; }
     /** Les circuits d'ici, nus : ce qu'une fraise sait tailler. */
-    static List<String> circuits() { return ICI.stream().filter(k -> Circuit.est(CONNUES.get(k)) && !Circuit.brasee(k)).sorted().toList(); }
+    static List<String> circuits() { return ICI.stream().filter(k -> Circuit.est(CONNUES.get(k)) && !Circuit.brasee(k) && !k.contains(":circuit-")).sorted().toList(); }
     static boolean ici(String k) { return ICI.contains(k); }
 
     /** Les pièces d'ici qu'on peut imprimer. */
     static List<String> imprimables() { return ICI.stream().filter(k -> CONNUES.get(k).brut.has("imprime")).sorted().toList(); }
     private static Catalogue.Bion publique(String k, Def d) { var b = d.bion; var x = roles.get(k); return new Catalogue.Bion(k, b.nom(), b.etat(), b.mm(), 0, b.effet(), Map.of(), b.taille(), bouton(k) || Programme.cliquable(k) || x != null && x.bouton(), b.montage(), 0, b.outil(), x != null && x.secteur()); }
     /** Un bion inventé marche-t-il ici ? Alors son comportement est prêt. */
-    private static void activer(String k, Def d) { if (!Plans.ici(k) && !ICI.contains(k)) return; ICI.add(k); Programme.inscrire(k, Plan.lire(d.brut.getAsJsonObject("plan"))); }
+    private static void activer(String k, Def d) { if (!Plans.ici(k) && !ICI.contains(k)) return; ICI.add(k); if (Plans.est(d)) Programme.inscrire(k, Plan.lire(d.brut.getAsJsonObject("plan"))); }
+    /** Un circuit dessiné : nu et brasé, prêts tous les deux, et retenus. dire : les jeux connectés l'apprennent. */
+    static void tracer(String k, JsonObject trace, boolean dire) {
+        JsonObject o = new JsonObject(); o.add("trace", trace); for (boolean fini : new boolean[]{false, true}) { String q = fini ? Circuit.finie(k) : k; if (CONNUES.containsKey(q) && ICI.contains(q)) continue; if (fini) o.addProperty("brasee", true); Def d = def(q, o); apprendre(q, d); if (Circuit.est(d)) Circuit.connaitre(q, Circuit.lire(d.brut.getAsJsonObject("pcb"))); if (!fini) Plans.ecrire(q, d); if (dire) Plans.dire(q, d); }
+    }
     /** Les électroniques des recettes du fer existent dès le départ : la table de travail et JEI les montrent. */
     private static void preparer() {
-        for (String k : List.copyOf(ICI)) { Def d = CONNUES.get(k); if (!Circuit.est(d) || Circuit.brasee(k)) continue; String b = Circuit.finie(k); exiger(COMPLET.matcher(b).matches(), "nom de circuit trop long : " + k); CONNUES.put(b, def(b, Circuit.brasee(d.brut))); ICI.add(b); }
+        for (String k : List.copyOf(ICI)) { Def d = CONNUES.get(k); if (!Circuit.est(d) || Circuit.brasee(k)) continue; String b = Circuit.finie(k); exiger(COMPLET.matcher(b).matches(), "nom de circuit trop long : " + k); CONNUES.put(b, def(b, Trace.est(d) ? Trace.brasee(d.brut) : Circuit.brasee(d.brut))); ICI.add(b); }
         for (String k : List.copyOf(ICI)) { JsonObject b = CONNUES.get(k).brut; if (!b.has("machine") || !b.getAsJsonObject("machine").has("fer")) continue; var f = Machines.Role.lire(b.getAsJsonObject("machine")).fer();
             for (var l : f.recettes().values()) { var x = Electronique.de(l, f.broches()); if (CONNUES.containsKey(x.id())) continue; JsonObject o = new JsonObject(); o.add("electronique", x.json()); Def d = def(x.id(), o); CONNUES.put(x.id(), d); Plans.ecrire(x.id(), d); } }
     }
     /** Une pièce de plus, sans relire ni renvoyer les autres. */
-    static void apprendre(String k, Def d) { CONNUES.put(k, d); if (Plans.est(d)) activer(k, d); Nid.oublierPuces(); Map<String, Catalogue.Bion> m = new LinkedHashMap<>(Catalogue.venues); m.put(k, publique(k, d)); Catalogue.venues = Collections.unmodifiableMap(m); }
+    static void apprendre(String k, Def d) { CONNUES.put(k, d); if (Plans.est(d) || Trace.est(d)) activer(k, d); Nid.oublierPuces(); Map<String, Catalogue.Bion> m = new LinkedHashMap<>(Catalogue.venues); m.put(k, publique(k, d)); Catalogue.venues = Collections.unmodifiableMap(m); }
     /** Un prototype rangé. */
     static void oublier(String k) { CONNUES.remove(k); ICI.remove(k); Programme.oublier(k); Nid.oublierPuces(); Map<String, Catalogue.Bion> m = new LinkedHashMap<>(Catalogue.venues); m.remove(k); Catalogue.venues = Collections.unmodifiableMap(m); }
     static Map<String, Def> connues() { return CONNUES; }
@@ -209,7 +213,8 @@ public final class Univers {
     /** Retient une pièce venue d'ailleurs. Rend le nom sous lequel ce monde la connaît. */
     static String adopter(String k, JsonObject o) {
         exiger(CONNUES.size() < 4000, "ce monde connaît déjà trop de pièces"); Def d = def(k, o), la = CONNUES.get(k); if (la != null && la.empreinte.equals(d.empreinte)) return k;
-        Nid.oublierPuces(); boolean plan = Plans.est(d), modele = Modele.est(d), elec = Electronique.est(d), fichier = plan || modele || elec;
+        Nid.oublierPuces(); if (Trace.est(d)) { String n = Circuit.nue(k); if (n.startsWith(id + ":") ? n.equals(Trace.id(Trace.lire(d.brut.getAsJsonObject("trace")))) : n.contains(":circuit-") && la == null) { tracer(n, d.brut.getAsJsonObject("trace"), false); return k; } }
+        boolean plan = Plans.est(d), modele = Modele.est(d), elec = Electronique.est(d), fichier = plan || modele || elec;
         // un plan de chez nous qui revient après l'avoir perdu : son nom dit son contenu, donc on sait que c'est lui
         if (la == null && (elec ? k.equals(Electronique.lire(d.brut.getAsJsonObject("electronique")).id()) : !k.startsWith(id + ":") || plan && k.equals(Plans.nom(Plan.lire(d.brut.getAsJsonObject("plan")))) || modele && k.equals(Modele.id(Modele.lire(d.brut.getAsJsonObject("modele")))))) { CONNUES.put(k, d); if (fichier) Plans.ecrire(k, d); if (plan) activer(k, d); return k; }
         String autre = k + "--" + d.empreinte.substring(0, 8); if (!CONNUES.containsKey(autre)) { Def v = def(autre, o); CONNUES.put(autre, v); if (fichier) Plans.ecrire(autre, v); if (plan) activer(autre, v); } return autre;

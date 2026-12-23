@@ -287,6 +287,17 @@ Capacité `pcb@1`. Une pièce qui a `pcb` est un vrai PCB : `outils/pcb.py FICHI
 
 Ce que le jeu simplifie : le dessous est taillé sans retourner la plaque, les trous sont percés par le même outil et métallisés d'office, le vernis est déjà là, les plans de masse ne sont pas dessinés, les courbes du contour sont faites de petites marches et la fraise va bien plus vite qu'une vraie.
 
+## Dessiner son circuit (`Trace`, `Kicad`, `client/Traceur`, `outils/empreintes.py`)
+Depuis l'écran de la fraise. Un dessin (`trace`) est une donnée comme un plan : composants, pistes, vias. **Les pastilles n'y sont pas** : le serveur les recalcule depuis `empreintes.json`, et son nom vient de son contenu (`univers:circuit-…`).
+
+- Le dessin reste sur la machine du joueur, dans `nexus-circuits/`. Il ne part au serveur (24 Ko compressé au plus) que quand on le taille ; il est alors gardé dans `data/nexus_plans/`, nu et brasé. Les règles `plans` de l'univers valent aussi pour lui.
+- `Trace.bilan` : tout cuivre qui se touche est un seul fil. Rouge = refusé, aussi par le serveur : court-circuit, moins de 0,2 mm entre deux fils, cuivre au bord, composants empilés, masse, courant ou signal non relié. Jaune = permis (une patte 3V3 sur du 5V).
+- `CarteRecette` : un circuit brasé remplace l'électronique du catalogue faite des mêmes composants, dans les recettes de montage. L'établi le prend aussi. Le bion garde son nom (`r.circuit`) : le dessouder rend le circuit.
+- **KiCad** : `Kicad.lire` prend un `.kicad_pcb` (KiCad 6 ou plus, deux couches). Pistes, arcs, zones, contour et trous sont repris ; un composant connu du jeu se brase, les autres pastilles restent nues. Un fichier sorti du jeu se redessine, un autre se taille tel quel et n'est pas contrôlé ici. `Kicad.ecrire` rend un fichier que `kicad-cli pcb drc` accepte sans erreur, prêt pour les Gerbers.
+- Ajouter un composant : ses broches dans `pieces-braser.py`, puis `outils/empreintes.py`.
+
+Ce que le jeu simplifie : le contrôle ne regarde que ce qui se touche, pas l'épaisseur d'une piste pour son courant, ni les résistances d'une LED, ni les pattes réservées d'une puce ; seulement les pattes utiles des modules sont là. Avant de commander une vraie carte, relis-la dans KiCad.
+
 ## Au final, tout est un bion
 
 Le but : des composants (imprimés, gravés, brasés) font un bion, des bions font un cubion, et une machine **est** un cubion. Le jeu sert à concevoir de vraies machines, puis à en sortir les plans.

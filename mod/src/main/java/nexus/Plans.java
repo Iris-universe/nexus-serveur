@@ -35,7 +35,7 @@ final class Plans {
     }
     static Path fichier(String k) { return dossier.resolve(k.replace(':', '.') + ".json"); }
     static void ecrire(String k, Univers.Def d) {
-        if (dossier == null) return; JsonObject o = new JsonObject(); o.addProperty("id", k); String q = est(d) ? "plan" : Electronique.est(d) ? "electronique" : "modele"; o.add(q, d.brut().get(q));
+        if (dossier == null) return; JsonObject o = new JsonObject(); o.addProperty("id", k); String q = est(d) ? "plan" : Electronique.est(d) ? "electronique" : Trace.est(d) ? "trace" : "modele"; o.add(q, d.brut().get(q));
         try { Files.createDirectories(dossier); Path p = fichier(k), t = dossier.resolve("ecriture.tmp"); if (Files.exists(p)) return; Files.write(t, o.toString().getBytes(StandardCharsets.UTF_8)); Files.move(t, p, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); } catch (IOException e) { throw new UncheckedIOException(e); }
     }
     /** Marche-t-il ici ? Ceux d'ici toujours, ceux d'ailleurs si l'univers le veut. */

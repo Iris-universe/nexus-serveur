@@ -104,6 +104,7 @@ js(A / "blockstates/tuyau.json", {"variants": {"": {"model": "nexus:block/tuyau"
 maille("tuyau_main", "tuyau_droit", 1 / 160, (.5, .5, .5), modele="item/tuyau", display=en_main(False))
 t = (A / "models/obj/tuyau_main.obj"); t.write_text("\n".join(("v %s %s %.5f" % (*x.split()[1:3], (float(x.split()[3]) - .5) * .12 + .5)) if x.startswith("v ") else x for x in t.read_text().split("\n")))
 def rec(nom, ing, res, n=1): js(D / f"recipe/{nom}.json", {"type": "minecraft:crafting_shapeless", "category": "misc", "ingredients": [{"item": i} for i in ing], "result": {"id": res, "count": n}})
+js(D / "recipe/circuit.json", {"type": "nexus:circuit", "category": "misc"})  # un circuit dessiné et brasé vaut l’électronique du catalogue (CarteRecette)
 # électricité : une forme simple par machine, l'avant au nord, et sa version allumée
 vit = Image.new("RGBA", (16, 16), (22, 38, 84, 255)); d = ImageDraw.Draw(vit); [d.line((x, 0, x, 16), fill=(150, 172, 214)) for x in (0, 5, 10, 15)]; [d.line((0, x, 16, x), fill=(74, 98, 156)) for x in (0, 5, 10, 15)]; sauver(vit, "solaire")
 pil = coque(16, (46, 50, 66)); d = ImageDraw.Draw(pil); d.rectangle((0, 2, 15, 3), fill=(240, 200, 80)); d.rectangle((0, 13, 15, 13), fill=(90, 96, 120)); sauver(pil, "pile")

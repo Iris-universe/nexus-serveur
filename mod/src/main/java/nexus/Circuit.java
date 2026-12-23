@@ -92,7 +92,7 @@ public final class Circuit {
         for (float[] b : v) { float[] p = tourner(c.angle, b[0] - m[0] / 2f, b[2] - m[2] / 2f), q = tourner(c.angle, b[3] - m[0] / 2f, b[5] - m[2] / 2f); l.add(new float[]{c.x + Math.min(p[0], q[0]), c.dos ? -b[4] : EP + b[1], c.z + Math.min(p[1], q[1]), c.x + Math.max(p[0], q[0]), c.dos ? -b[1] : EP + b[4], c.z + Math.max(p[1], q[1]), b[6], b[7]}); } return l;
     }
     /** Comme KiCad : vu du dessus, à l'envers des aiguilles d'une montre. */
-    private static float[] tourner(int a, float x, float z) { return switch (a) { case 90 -> new float[]{z, -x}; case 180 -> new float[]{-x, -z}; case 270 -> new float[]{-z, x}; default -> new float[]{x, z}; }; }
+    static float[] tourner(int a, float x, float z) { return switch (a) { case 90 -> new float[]{z, -x}; case 180 -> new float[]{-x, -z}; case 270 -> new float[]{-z, x}; default -> new float[]{x, z}; }; }
 
     // --- la fraise ------------------------------------------------------------------------------------------------------------------------------
     private List<Pas> chemin; private float[] passage;

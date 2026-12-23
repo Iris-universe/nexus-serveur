@@ -25,6 +25,8 @@ public final class Registre {
     static final DeferredRegister<BlockEntityType<?>> BES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, "nexus");
     static final DeferredRegister<EntityType<?>> ENTITES = DeferredRegister.create(Registries.ENTITY_TYPE, "nexus");
     static final DeferredRegister<CreativeModeTab> ONGLETS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, "nexus");
+    static final DeferredRegister<net.minecraft.world.item.crafting.RecipeSerializer<?>> RECETTES = DeferredRegister.create(Registries.RECIPE_SERIALIZER, "nexus");
+    static final Supplier<net.minecraft.world.item.crafting.RecipeSerializer<CarteRecette>> CARTE_RECETTE = RECETTES.register("circuit", () -> new net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer<>(CarteRecette::new));
     static final DeferredRegister.DataComponents COMPOSANTS = DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, "nexus");
 
     public static final Supplier<DataComponentType<Integer>> ROT = COMPOSANTS.registerComponentType("rot", b -> b.persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT));
@@ -84,7 +86,7 @@ public final class Registre {
         .icon(() -> new ItemStack(BIONS.get("bion_interface").get()))
         .displayItems((p, o) -> { o.accept(O_MAGASIN); o.accept(O_ETAL); BIONS.forEach((k, v) -> { if (!k.equals("cubion_tuyau")) o.accept(v); }); for (String id : Catalogue.venues().keySet()) if (!Etabli.prototype(id)) o.accept(CadreBE.objet(id)); o.accept(O_TUYAU); o.accept(CLE); O_ELEC.forEach(o::accept); o.accept(O_ANNEAU); o.accept(CABLE); o.accept(TABLETTE); PIECES.values().forEach(o::accept); }).build());
 
-    static void brancher(IEventBus bus) { for (var r : List.of(BLOCS, OBJETS, BES, ENTITES, ONGLETS, COMPOSANTS)) r.register(bus); bus.addListener((net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent e) -> e.put(CORPS.get(), Corps.attributs().build())); }
+    static void brancher(IEventBus bus) { for (var r : List.of(BLOCS, OBJETS, BES, ENTITES, ONGLETS, COMPOSANTS, RECETTES)) r.register(bus); bus.addListener((net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent e) -> e.put(CORPS.get(), Corps.attributs().build())); }
     public static ResourceLocation id(String s) { return ResourceLocation.fromNamespaceAndPath("nexus", s); }
     static void donner(Player j, ItemStack s) { if (!s.isEmpty() && !j.getInventory().add(s)) j.drop(s, false); }
     private Registre() {}
