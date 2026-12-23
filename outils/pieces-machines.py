@@ -31,16 +31,36 @@ def foreuse(nom, effet, dent, corps, outil, vitesse, watts):
             for i in range(n): a = 2 * math.pi * i / n + r; l.append(b(64 + r * math.cos(a) - t / 2, 64 + r * math.sin(a) - t / 2, 0 if r != 46 else 2, t, t, 1.5 if r == 9 else 3.5 if r == 30 else 4, dent, 3))
         return {"nom": nom, "etat": "idee", "face": True, "mm": [128, 128, 16], "effet": effet, "connecteurs": [{"vers": "sud", "ou": [64, 64, 16], "taille": 64}], "machine": {"watts": watts, "foreuse": {"outil": outil, "vitesse": vitesse}}, "boites": l}
     return f
+def coins(ep, c): return [b(x, y, 0, 26, 26, ep, BORD) for x in (0, 102) for y in (0, 102)] + [b(x, y, 0, 26, 1.6, .6, c) for x in (0, 102) for y in (26, 100.4)]
+def trieuse():
+    """Une table à galets orientables : l'œil lit, les galets tournent, l'objet part tout droit ou de côté. Aux coins, ce qu'on lui a montré."""
+    l = [b(0, 26, 4, 128, 76, 8, NUIT), b(26, 0, 4, 76, 26, 8, NUIT), b(26, 102, 4, 76, 26, 8, NUIT)] + coins(12, CYAN)
+    l += [b(33 + 13 * i, 33 + 13 * j, 1, 9, 9, 3, GRIS) for i in range(5) for j in range(5) if (i, j) != (2, 2)] + [b(58, 58, 1.5, 12, 12, 2.5, "#0b1a22"), b(61, 61, 1, 6, 6, .6, CYAN, 1)]
+    for i in range(4): l += [b(64 - 5 * (i + 1), 118 - 4 * i, 3, 5, 5, 1, ORANGE), b(64 + 5 * i, 118 - 4 * i, 3, 5, 5, 1, ORANGE)] + [b(x, y, 3, 5, 5, 1, CYAN) for x in (5 + 4 * i, 118 - 4 * i) for y in (64 - 5 * (i + 1), 64 + 5 * i)]
+    return {"nom": "Face trieuse", "etat": "idee", "face": True, "mm": [128, 128, 12], "effet": "520 g, 8 W. Montre-lui un objet, clic droit : il partira de côté, le reste va tout droit. Un signal à chaque fois ; sans rien à trier, elle compte tout ce qui passe.", "connecteurs": DOS, "machine": {"watts": 8, "tapis": {"dessus": "nord", "sens": "haut", "tri": True}}, "boites": l}
+def pince():
+    """Une tourelle au ras de la face. Le bras, qui bouge, est dessiné par le jeu."""
+    l = [b(0, 0, 10, 128, 128, 6, NUIT)] + coins(10, ORANGE) + disque(40, 5, 5, GRIS, 9) + disque(30, 2, 3, CLAIR, 7) + disque(14, 0, 2, BORD, 3) + [b(44, 2, 6, 40, 8, 4, BORD)]
+    for i in range(4): l += [b(64 - 4 * (i + 1), 118 - 3 * i, 9, 4, 5, 1, ORANGE), b(64 + 4 * i, 118 - 3 * i, 9, 4, 5, 1, ORANGE)]
+    return {"nom": "Face pince", "etat": "idee", "face": True, "mm": [128, 128, 16], "effet": "900 g, 30 W. Prend derrière, pose devant, dans le sens de sa flèche : tapis, coffre, caisse. Montre-lui un objet et elle ne prend que lui.", "connecteurs": [{"vers": "sud", "ou": [64, 64, 16], "taille": 64}], "machine": {"watts": 30, "pince": True}, "boites": l}
+def poseuse():
+    """Une bouche carrée, quatre rouleaux qui poussent le bloc dehors."""
+    l = [b(0, 0, 12, 128, 128, 4, NUIT)] + [b(0, y, 0, 128, 14, 12, BORD) for y in (0, 114)] + [b(x, 14, 0, 14, 100, 12, BORD) for x in (0, 114)] + [b(18, y, 3, 92, 7, 7, GRIS) for y in (18, 103)] + [b(x, 28, 3, 7, 72, 7, GRIS) for x in (18, 103)]
+    l += [b(x, y, 2.4, 3, 8, .6, ORANGE) for x in (24, 60, 101) for y in (17.5, 102.5)] + [b(28, 28, 11, 72, 72, 1, "#0b1a22")]
+    return {"nom": "Face poseuse", "etat": "idee", "face": True, "mm": [128, 128, 16], "effet": "1,4 kg, 40 W. Pose un bloc devant elle dès que la place est libre. Se sert sur le tapis ou dans le coffre d'à côté.", "connecteurs": [{"vers": "sud", "ou": [64, 64, 16], "taille": 64}], "machine": {"watts": 40, "poseuse": True}, "boites": l}
 PIECES = {
   "face-tapis": (tapis, [N + "nema17", N + "galet", N + "galet", N + "coque", M + "leather"], 4),
   "face-foreuse": (foreuse("Face foreuse", "1,9 kg, 150 W. Mine le bloc devant elle comme une pioche en fer, et pose ce qui tombe sur le tapis ou dans le coffre d'à côté.", CLAIR, ORANGE, M + "iron_pickaxe", 2, 150), [N + "nema17", N + "nema17", N + "coque", M + "iron_pickaxe", M + "iron_ingot", M + "iron_ingot"], 1),
   "face-foreuse-diamant": (foreuse("Face foreuse diamant", "2 kg, 300 W. Deux fois plus vite, et l'obsidienne ne l'arrête pas.", "#6fe6dc", CUIVRE, M + "diamond_pickaxe", 4, 300), [N + "nema17", N + "nema17", N + "coque", M + "diamond_pickaxe", M + "iron_ingot", M + "iron_ingot"], 1),
+  "face-trieuse": (trieuse, [N + "nema17", N + "xiao_s3", N + "galet", N + "galet", N + "coque", M + "comparator"], 1),
+  "face-pince": (pince, [N + "nema17", N + "nema17", N + "xiao_s3", N + "coque", M + "iron_ingot"], 1),
+  "face-poseuse": (poseuse, [N + "nema17", N + "galet", N + "galet", N + "coque", M + "dispenser"], 1),
 }
 for nom, (f, r, n) in PIECES.items():
     d = f(); t = d["mm"]
     for x in d["boites"]: assert all(0 <= x[i] < x[i + 3] <= t[i] for i in range(3)), (nom, x)
     assert len(d["boites"]) <= 256; (U / f"pieces/{nom}.json").write_text(json.dumps({"etiquettes": [], **d}, ensure_ascii=False) + "\n"); assert all(i[len(N):] in CAT["composants"] for i in r if i.startswith(N)), r
     q = U / f"data/{ID}/recipe/{nom}.json"; q.parent.mkdir(parents=True, exist_ok=True); q.write_text(json.dumps({"type": M + "crafting_shapeless", "category": "misc", "ingredients": [{"item": i} for i in r], "result": {"id": N + "piece", "count": n, "components": {N + "piece": f"{ID}:{nom}"}}}, indent=1) + "\n"); print(f"✓ {nom} : {len(d['boites'])} boîtes")
-u = json.loads((U / "univers.json").read_text()); neuf = [c for c in ("chaine@1", "face@1", "tapis@1", "foreuse@1") if c not in u["requis"]]; u["requis"] += neuf
+u = json.loads((U / "univers.json").read_text()); neuf = [c for c in ("chaine@1", "face@1", "tapis@1", "foreuse@1", "tri@1", "pince@1", "poseuse@1") if c not in u["requis"]]; u["requis"] += neuf
 if any(i["univers"] == "neant" for i in u.get("inclus", [])): u["creuser"] = {**u.get("creuser", {}), "neant:neant": False}
 (U / "univers.json").write_text(json.dumps(u, ensure_ascii=False, indent=1) + "\n")

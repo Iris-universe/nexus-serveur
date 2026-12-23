@@ -1,0 +1,28 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "item": "nexus:nema17"
+  },
+  {
+   "item": "nexus:nema17"
+  },
+  {
+   "item": "nexus:xiao_s3"
+  },
+  {
+   "item": "nexus:coque"
+  },
+  {
+   "item": "minecraft:iron_ingot"
+  }
+ ],
+ "result": {
+  "id": "nexus:piece",
+  "count": 1,
+  "components": {
+   "nexus:piece": "essai:face-pince"
+  }
+ }
+}

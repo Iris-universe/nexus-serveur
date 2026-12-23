@@ -54,6 +54,6 @@ public final class Rot {
     }
     /** Un point ou une direction (mm) tourné. */
     public static double[] tourner(int r, double x, double y, double z) { double[] o = new double[3]; for (int i = 0; i < 3; i++) o[i] = M[r][i * 3] * x + M[r][i * 3 + 1] * y + M[r][i * 3 + 2] * z; return o; }
-    static Direction tourner(int r, Direction d) { double[] v = tourner(r, d.getStepX(), d.getStepY(), d.getStepZ()); return Direction.getNearest(v[0], v[1], v[2]); }
+    public static Direction tourner(int r, Direction d) { double[] v = tourner(r, d.getStepX(), d.getStepY(), d.getStepZ()); return Direction.getNearest(v[0], v[1], v[2]); }
     private Rot() {}
 }

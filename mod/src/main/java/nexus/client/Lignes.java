@@ -47,8 +47,8 @@ public final class Lignes {
     }
     private static void quads(VertexConsumer v, PoseStack ps, List<net.minecraft.client.renderer.block.model.BakedQuad> q, int l) { float[] o = {.55f, 1, .85f, .85f, .7f, .7f}; for (var k : q) { float f = o[k.getDirection().ordinal()]; v.putBulkData(ps.last(), k, f, f, f, 1, l, OverlayTexture.NO_OVERLAY); } }
     /** Une barre de a à b. */
-    private static void barre(VertexConsumer v, PoseStack ps, Vec3 a, Vec3 b, float e, int c, int l) { Vector3f d = b.subtract(a).toVector3f(); float n = d.length(); if (n < 1e-4) return; ps.pushPose(); ps.translate(a.x, a.y, a.z); ps.mulPose(new Quaternionf().rotationTo(new Vector3f(0, 1, 0), d.div(n))); Impression.boite(v, ps.last(), -e, 0, -e, e, n, e, c, l); ps.popPose(); }
-    private static void cube(VertexConsumer v, PoseStack ps, Vec3 p, float r, int c, int l) { ps.pushPose(); ps.translate(p.x, p.y, p.z); Impression.boite(v, ps.last(), -r, -r, -r, r, r, r, c, l); ps.popPose(); }
+    static void barre(VertexConsumer v, PoseStack ps, Vec3 a, Vec3 b, float e, int c, int l) { Vector3f d = b.subtract(a).toVector3f(); float n = d.length(); if (n < 1e-4) return; ps.pushPose(); ps.translate(a.x, a.y, a.z); ps.mulPose(new Quaternionf().rotationTo(new Vector3f(0, 1, 0), d.div(n))); Impression.boite(v, ps.last(), -e, 0, -e, e, n, e, c, l); ps.popPose(); }
+    static void cube(VertexConsumer v, PoseStack ps, Vec3 p, float r, int c, int l) { ps.pushPose(); ps.translate(p.x, p.y, p.z); Impression.boite(v, ps.last(), -r, -r, -r, r, r, r, c, l); ps.popPose(); }
     private static void machine(VertexConsumer v, PoseStack ps, Corps c, Vec3 d, boolean mobile, int l) { Vec3 m = c.milieu().add(d); ps.pushPose(); ps.translate(m.x, m.y, m.z); ps.mulPose(Rot.q(c.pose.rot())); Impression.piece(v, ps.last(), c.pose.id(), -1, mobile, l); ps.popPose(); }
 
     /** Le bras : une épaule sur son socle, un coude, et l'outil au bout. */

@@ -91,11 +91,11 @@ public final class Reseau {
     }
 
     /** Les pièces des univers, sans leur apparence : le jeu demande celles qu'il n'a pas. */
-    public record PieceVue(String id, String nom, String etat, String effet, List<Integer> taille, boolean bouton, boolean outil, boolean secteur, Montage montage, String empreinte, /** Au magasin ; 0 : pas à vendre. */ int prix, List<Connecteur> connecteurs, boolean ossature, boolean foyer, /** Une face de cubion : son épaisseur ; 0 : non. */ int ep, boolean tapis) {
+    public record PieceVue(String id, String nom, String etat, String effet, List<Integer> taille, boolean bouton, boolean outil, boolean secteur, Montage montage, String empreinte, /** Au magasin ; 0 : pas à vendre. */ int prix, List<Connecteur> connecteurs, boolean ossature, boolean foyer, /** Une face de cubion : son épaisseur ; 0 : non. */ int ep, int accueil) {
         static final StreamCodec<ByteBuf, PieceVue> C = StreamCodec.of((b, p) -> {
             for (String s : new String[]{p.id, p.nom, p.etat, p.effet, p.empreinte}) ByteBufCodecs.stringUtf8(256).encode(b, s);
-            for (int i = 0; i < 3; i++) b.writeShort(p.taille.get(i)); b.writeBoolean(p.bouton); b.writeBoolean(p.outil); b.writeBoolean(p.secteur); p.montage.ecrire(b); ByteBufCodecs.VAR_INT.encode(b, p.prix); Connecteur.ecrire(b, p.connecteurs); b.writeBoolean(p.ossature); b.writeBoolean(p.foyer); b.writeByte(p.ep); b.writeBoolean(p.tapis);
-        }, b -> { var c = ByteBufCodecs.stringUtf8(256); String i = c.decode(b), n = c.decode(b), e = c.decode(b), f = c.decode(b), h = c.decode(b); return new PieceVue(i, n, e, f, List.of(mm(b), mm(b), mm(b)), b.readBoolean(), b.readBoolean(), b.readBoolean(), Montage.lire(b), h, ByteBufCodecs.VAR_INT.decode(b), Connecteur.lire(b), b.readBoolean(), b.readBoolean(), Math.clamp(b.readByte(), 0, 16), b.readBoolean()); });
+            for (int i = 0; i < 3; i++) b.writeShort(p.taille.get(i)); b.writeBoolean(p.bouton); b.writeBoolean(p.outil); b.writeBoolean(p.secteur); p.montage.ecrire(b); ByteBufCodecs.VAR_INT.encode(b, p.prix); Connecteur.ecrire(b, p.connecteurs); b.writeBoolean(p.ossature); b.writeBoolean(p.foyer); b.writeByte(p.ep); b.writeByte(p.accueil);
+        }, b -> { var c = ByteBufCodecs.stringUtf8(256); String i = c.decode(b), n = c.decode(b), e = c.decode(b), f = c.decode(b), h = c.decode(b); return new PieceVue(i, n, e, f, List.of(mm(b), mm(b), mm(b)), b.readBoolean(), b.readBoolean(), b.readBoolean(), Montage.lire(b), h, ByteBufCodecs.VAR_INT.decode(b), Connecteur.lire(b), b.readBoolean(), b.readBoolean(), Math.clamp(b.readByte(), 0, 16), b.readByte()); });
         private static int mm(ByteBuf b) { return Math.clamp(b.readShort(), 1, 1024); }
     }
     public record Pieces(List<PieceVue> liste) implements CustomPacketPayload {
@@ -405,7 +405,7 @@ public final class Reseau {
     }
 
     /** Le langage entre le jeu et le serveur. Il ne change que si un message change en cassant : une petite version du mod reste compatible. */
-    static final String LANGAGE = "23";
+    static final String LANGAGE = "24";
     static void enregistrer(RegisterPayloadHandlersEvent e) {
         var r = e.registrar(LANGAGE);
         r.playToClient(Pieces.T, Pieces.C, (p, c) -> { if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) return; Catalogue.recevoir(p.liste); nexus.client.NexusClient.pieces(p); });

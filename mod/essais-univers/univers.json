@@ -18,7 +18,10 @@
   "ensemble@1",
   "face@1",
   "tapis@1",
-  "foreuse@1"
+  "foreuse@1",
+  "tri@1",
+  "pince@1",
+  "poseuse@1"
  ],
  "arrivees": {
   "minecraft:stick": {

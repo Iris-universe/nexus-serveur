@@ -25,7 +25,8 @@ public final class Programme {
         // le portail à ses connecteurs (Portail) ; à la suite, pour ne pas déranger les autres : `partie` dit où chacun se range
         PORTAIL_OUVERT(true, "Quand le portail s'ouvre", "contact", 0, 0, 0), PORTAIL_FERME(true, "Quand le portail se ferme", "contact", 0, 0, 0), PORTAIL_PASSE(true, "Quand on y passe", "contact", 0, 0, 0), PORTAIL_PRET(true, "Quand il est chargé", "contact", 0, 0, 0),
         SI_PORTAIL(false, "Seulement si le portail", "contact", 0, 5, 1), PORTAIL(false, "Commander le portail", "contact", 0, 2, 2),
-        MACHINE(false, "Commander les machines", "contact", 0, 2, 2);
+        MACHINE(false, "Commander les machines", "contact", 0, 2, 2),
+        OBJET(true, "Quand un objet passe", "contact", 0, 0, 0);
         public final boolean quand; public final String nom, besoin; public final int min, max, defaut;
         Sorte(boolean q, String n, String b, int min, int max, int d) { quand = q; nom = n; besoin = b; this.min = min; this.max = max; defaut = d; }
         /** 0 : un départ, 1 : entre les deux, 2 : ce qu'il fait. */ public int partie() { return quand ? 0 : this == ATTENDRE || this == COMPTER || this == SI || this == SI_PORTAIL ? 1 : 2; }
@@ -48,6 +49,8 @@ public final class Programme {
     static void oublier(String id) { BIONS.remove(id); }
     /** null : pas un bion inventé, ou un que cet univers ne fait pas marcher. */
     static Bion de(String id) { return id.indexOf(':') < 0 ? null : BIONS.get(id); }
+    /** Un plan d'ici attend-il ça ? */
+    static boolean ecoute(Sorte s) { for (Bion b : BIONS.values()) if (b.a(s)) return true; return false; }
     static boolean cliquable(String id) { Bion b = de(id); return b != null && (b.a(Sorte.BOUTON) || b.a(Sorte.BADGE)); }
     /** Un tour sans attente bloquerait tout : le numéro d'un de ses blocs, ou -1. */
     static int boucle(Plan p) {
@@ -102,7 +105,7 @@ public final class Programme {
                 case SIGNAL -> { x.emet = true; try { b.impulsion(x, 2 * c.p()); } finally { x.emet = false; } }
                 case SI_PORTAIL -> { var g = Portail.de(b, x); suite = g != null && g.portail.etat(r.l, g, c.p()); }
                 case PORTAIL -> { var g = Portail.de(b, x); if (g != null) g.portail.presser(r.l, g, c.p() == 2 ? null : (Boolean) (c.p() == 1)); }
-                case MACHINE -> Foreuse.commander(b.relies(x), c.p() == 2 ? null : (Boolean) (c.p() == 1));
+                case MACHINE -> Automate.commander(b.relies(x), c.p() == 2 ? null : (Boolean) (c.p() == 1));
                 case EMETTRE -> Radio.canal(r.l, r.pos, x, c.p());
                 case NOTE -> { if (t >= x.note) { x.note = t + 2; Vec3 v = x.pose.boite().getCenter().add(Vec3.atLowerCornerOf(r.pos)); r.l.playSound(null, v.x, v.y, v.z, SoundEvents.NOTE_BLOCK_BIT.value(), SoundSource.BLOCKS, .5f, (float) Math.pow(2, (c.p() - 12) / 12.0)); r.l.gameEvent(null, GameEvent.NOTE_BLOCK_PLAY, v); } }
                 default -> {}

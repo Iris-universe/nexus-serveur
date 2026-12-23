@@ -21,7 +21,7 @@ public final class Convois {
     static void quitter() { VOIES.clear(); FOREUSES.removeIf(Bascule::reste); }
     public static void vue(Reseau.VoieVue m) { var l = Minecraft.getInstance().level; if (l == null) return; var v = VOIES.computeIfAbsent(l, k -> new HashMap<>()); Voie x = m.v().isEmpty() ? null : Voie.lire(m.v(), l.registryAccess(), null); if (x == null) v.remove(m.id()); else v.put(m.id(), x); }
     public static void gestes(Reseau.VoieGestes m) { var l = Minecraft.getInstance().level; Voie v = l == null ? null : VOIES.getOrDefault(l, Map.of()).get(m.id()); if (v != null) m.l().forEach(v::rejouer); }
-    public static void suivre(CadreBE b) { for (Posee p : b.poses()) if (p.reglage.contains("fore")) { FOREUSES.add(b); return; } FOREUSES.remove(b); }
+    public static void suivre(CadreBE b) { for (Posee p : b.poses()) if (p.reglage.contains("fore") || p.reglage.contains("tri")) { FOREUSES.add(b); return; } FOREUSES.remove(b); }
 
     /** Jusqu'où on voit les objets, en blocs. */ private static final double LOIN = 40;
     static void dessin(RenderLevelStageEvent e) {
@@ -32,7 +32,7 @@ public final class Convois {
             for (Voie.Bande b : v.bandes) { AABB a = b.boite(); if (a.distanceToSqr(cam) > LOIN * LOIN || !f.isVisible(a.inflate(.15)) || !mc.level.isLoaded(b.pos())) continue; int l = lumiere(mc, a.getCenter(), b.dessus()); vues.put(b, l); un = true; if (a.distanceToSqr(cam) < 24 * 24) taquets(c, ps, b, h, l); }
             if (vues.isEmpty() || v.objets().isEmpty()) continue; double[] p = v.places(h); for (int i = 0; i < p.length; i++) { Voie.Bande b = v.sur(p[i]); Integer l = vues.get(b); if (l != null) objet(mc, ps, buf, v.objets().get(i).objet(), v.ou(i, p[i], h), b, l); }
         }
-        for (var i = FOREUSES.iterator(); i.hasNext(); ) { CadreBE b = i.next(); if (b.isRemoved()) { i.remove(); continue; } if (b.getLevel() != mc.level || Vec3.atCenterOf(b.getBlockPos()).distanceToSqr(cam) > 48 * 48) continue; for (Posee p : b.poses()) if (p.reglage.contains("fore") && p.pose.bion() != null) { un = true; foreuse(mc, ps, buf.getBuffer(RenderType.cutout()), b, p, t, partiel); } }
+        for (var i = FOREUSES.iterator(); i.hasNext(); ) { CadreBE b = i.next(); if (b.isRemoved()) { i.remove(); continue; } if (b.getLevel() != mc.level || Vec3.atCenterOf(b.getBlockPos()).distanceToSqr(cam) > 48 * 48) continue; for (Posee p : b.poses()) if (p.pose.bion() != null) { if (p.reglage.contains("fore")) { un = true; automate(mc, ps, buf, b, p, t, partiel); } if (p.reglage.contains("tri")) { un = true; modeles(mc, ps, buf, b, p); } } }
         ps.popPose(); if (un) buf.endBatch(RenderType.cutout());
     }
     private static int lumiere(Minecraft mc, Vec3 m, Direction d) { return LevelRenderer.getLightColor(mc.level, BlockPos.containing(m.add(Vec3.atLowerCornerOf(d.getNormal()).scale(.03)))); }
@@ -50,13 +50,29 @@ public final class Convois {
     }
     private static final int[] VOYANT = {0x4A5470, 0x46BE78, 0x3C9AE0, 0xEBA03C, 0xE25C3E, 0xE25C3E};
     /** Au travail : la couronne tourne, avance dans le bloc et fait des miettes. Toujours : un trait de couleur dit où elle en est. */
-    private static void foreuse(Minecraft mc, PoseStack ps, VertexConsumer c, CadreBE b, Posee p, long t, float partiel) {
-        int e = java.lang.Math.clamp(p.reglage.getInt("fore"), 0, VOYANT.length - 1); Vec3 m = p.pose.boite().getCenter().add(Vec3.atLowerCornerOf(b.getBlockPos())); Direction d = p.pose.dir(); int l = LevelRenderer.getLightColor(mc.level, b.getBlockPos()); int[] mm = p.pose.bion().enMm(); boolean mine = e == Foreuse.MINE;
+    private static void automate(Minecraft mc, PoseStack ps, MultiBufferSource buf, CadreBE b, Posee p, long t, float partiel) {
+        int e = java.lang.Math.clamp(p.reglage.getInt("fore"), 0, VOYANT.length - 1); Vec3 m = p.pose.boite().getCenter().add(Vec3.atLowerCornerOf(b.getBlockPos())); Direction d = p.pose.dir(); int l = LevelRenderer.getLightColor(mc.level, b.getBlockPos()); int[] mm = p.pose.bion().enMm(); boolean mine = p.reglage.getBoolean("bouge"); VertexConsumer c = buf.getBuffer(RenderType.cutout());
         ps.pushPose(); ps.translate(m.x, m.y, m.z); ps.mulPose(Rot.q(p.pose.rot())); float z = -mm[2] / 2048f; int teinte = e < 2 || t / 10 % 2 == 0 ? VOYANT[e] : 0x2A2E3C; Impression.boite(c, ps.last(), -.018f, .0035f - mm[1] / 2048f, z - .0002f, .018f, .0085f - mm[1] / 2048f, z + .001f, teinte, LightTexture.FULL_BRIGHT);
         if (mine) { Impression.piece(c, ps.last(), p.pose.id(), -1, false, l); ps.translate(0, 0, -.004 - .003 * java.lang.Math.sin((t + partiel) * .9)); ps.mulPose(com.mojang.math.Axis.ZP.rotationDegrees((t % 360 + partiel) * 19)); Impression.piece(c, ps.last(), p.pose.id(), -1, true, l); }
         ps.popPose();
+        if (p.pose.bion().accueil() == 2) bras(mc, ps, buf, p, m, t, partiel, l);
+        else if (!mine && p.reglage.contains("soute")) { var s = ItemStack.parseOptional(mc.level.registryAccess(), p.reglage.getList("soute", 10).getCompound(0)); if (!s.isEmpty() && p.pose.bion().accueil() == 3) petit(mc, ps, buf, s, m.add(Vec3.atLowerCornerOf(d.getNormal()).scale(.002)), d, Rot.tourner(p.pose.rot(), Direction.UP), .1f, l); }
         // la face du bloc qu'elle creuse, juste devant elle
         if (mine && !mc.isPaused() && mc.level.random.nextInt(6) == 0) { var s = mc.level.getBlockState(b.getBlockPos().relative(d)); if (!s.isAir()) { Vec3 n = Vec3.atLowerCornerOf(d.getNormal()), o = m.add(n.scale(mm[2] / 2048.0 + .02)); var r = mc.level.random; mc.level.addParticle(new BlockParticleOption(ParticleTypes.BLOCK, s), o.x + (r.nextDouble() - .5) * .1 * (1 - java.lang.Math.abs(n.x)), o.y + (r.nextDouble() - .5) * .1, o.z + (r.nextDouble() - .5) * .1 * (1 - java.lang.Math.abs(n.z)), -n.x * .05, .02, -n.z * .05); } }
+    }
+    private static void petit(Minecraft mc, PoseStack ps, MultiBufferSource buf, ItemStack s, Vec3 p, Direction d, Direction haut, float g, int l) { boolean bloc = mc.getItemRenderer().getModel(s, mc.level, null, 0).isGui3d(); Vector3f z = v(d), y = v(haut); ps.pushPose(); ps.translate(p.x, p.y, p.z); ps.mulPose(new Quaternionf().setFromNormalized(new Matrix3f(new Vector3f(y).cross(z), y, z))); ps.scale(bloc ? g * 1.6f : g, bloc ? g * 1.6f : g, bloc ? g * .3f : g); mc.getItemRenderer().renderStatic(s, ItemDisplayContext.FIXED, l, OverlayTexture.NO_OVERLAY, ps, buf, mc.level, 0); ps.popPose(); }
+    /** Ce qu'on a montré à une trieuse ou à une pince : aux quatre coins de sa face. */
+    private static void modeles(Minecraft mc, PoseStack ps, MultiBufferSource buf, CadreBE b, Posee p) {
+        Vec3 m = p.pose.boite().getCenter().add(Vec3.atLowerCornerOf(b.getBlockPos())); Direction d = p.pose.dir(), h = Rot.tourner(p.pose.rot(), Direction.UP); Vec3 n = Vec3.atLowerCornerOf(d.getNormal()), y = Vec3.atLowerCornerOf(h.getNormal()), x = y.cross(n); int[] mm = p.pose.bion().enMm(); int l = lumiere(mc, m, d), i = 0;
+        for (String k : Convoi.filtre(p)) { ItemStack s = Convoi.objet(k); double a = (i % 2 == 0 ? -1 : 1) * 51 / 1024.0, c = (i < 2 ? 1 : -1) * 51 / 1024.0; i++; if (!s.isEmpty()) petit(mc, ps, buf, s, m.add(n.scale(mm[2] / 2048.0 + .002)).add(x.scale(a)).add(y.scale(c)), d, h, .022f, l); }
+    }
+    /** Le bras d'une pince : une épaule sur sa face, un coude, deux doigts. Il va d'un bord à l'autre en passant par-dessus. */
+    private static void bras(Minecraft mc, PoseStack ps, MultiBufferSource buf, Posee p, Vec3 m, long t, float partiel, int l) {
+        Vec3 n = Vec3.atLowerCornerOf(p.pose.dir().getNormal()), s = Vec3.atLowerCornerOf(Pince.sens(p.pose).getNormal()), x = s.cross(n), e = m.add(n.scale(p.pose.bion().enMm()[2] / 2048.0 + .008)); var o = p.reglage.contains("soute") ? ItemStack.parseOptional(mc.level.registryAccess(), p.reglage.getList("soute", 10).getCompound(0)) : ItemStack.EMPTY;
+        double f = p.reglage.contains("t0") ? java.lang.Math.clamp((t - p.reglage.getLong("t0") + partiel) / Pince.TOUR, 0, 1) : 1; f = f * f * (3 - 2 * f); double a = java.lang.Math.PI * (o.isEmpty() ? 1 - f : f); Vec3 main = e.add(s.scale(-java.lang.Math.cos(a) * Pince.PORTEE)).add(n.scale(.055 + .07 * java.lang.Math.sin(a)));
+        Vec3 w = main.subtract(e); double k = w.length(), L = .11, h = java.lang.Math.sqrt(java.lang.Math.max(0, L * L - k * k / 4)); Vec3 u = w.scale(1 / k), plat = n.subtract(u.scale(u.dot(n))); if (plat.lengthSqr() < 1e-5) plat = s; Vec3 coude = e.add(w.scale(.5)).add(plat.normalize().scale(h)); VertexConsumer c = buf.getBuffer(RenderType.cutout());
+        Lignes.cube(c, ps, e, .014f, 0x3A3F52, l); Lignes.barre(c, ps, e, coude, .008f, 0xDFE4F0, l); Lignes.cube(c, ps, coude, .011f, 0xE07A2C, l); Lignes.barre(c, ps, coude, main, .0065f, 0xDFE4F0, l); Lignes.cube(c, ps, main, .009f, 0x3A3F52, l); double g = o.isEmpty() ? .022 : .017; for (int i = -1; i < 2; i += 2) Lignes.barre(c, ps, main.add(x.scale(i * g)), main.add(x.scale(i * g)).subtract(n.scale(.03)), .003f, 0x8F98B4, l);
+        if (!o.isEmpty()) petit(mc, ps, buf, o, main.subtract(n.scale(.028)), p.pose.dir(), Pince.sens(p.pose), .075f, l);
     }
     private Convois() {}
 }
