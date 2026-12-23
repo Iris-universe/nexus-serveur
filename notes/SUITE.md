@@ -1,6 +1,6 @@
-0.38.0 · Dessiner son bion en 3D
-- 🧊 Tire des faces, ajoute, creuse : la coque et son couvercle se font seuls
-- 🧲 Glisse un connecteur, un port USB, un bouton ou ton circuit sur une face : il fait ses trous
+0.39.0 · Dessiner pixel par pixel
+- 🧱 Un clic ajoute un pixel, l'autre clic l'enlève, comme poser et casser un bloc
+- 🖌️ Pinceau de 1 à 8 mm, lignes, zones, et les trous des connecteurs restent ronds
 **Ensuite, dans l'ordre**
 - ✨ Un rendu propre à chaque univers (shaders)
 - 📽️ La face projecteur

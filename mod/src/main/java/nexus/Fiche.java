@@ -17,8 +17,8 @@ public final class Fiche {
     /** Les vis, aimants et pieds, avec leur nombre : ce qu'on achète ou qu'on sort du tiroir. */
     public static Map<String, Integer> quincaillerie(Plan p) {
         Map<String, Integer> m = new LinkedHashMap<>(); int plaques = 0, petits = 0; for (Connecteur c : p.connecteurs()) if (c.plaque()) plaques++; else petits++;
-        if (plaques > 0) { m.put("vis M2 x 6 à tête fraisée, en acier (connecteurs)", 4 * plaques); m.put("aimant Ø 5 x 2", 4 * plaques); } if (petits > 0) m.put("aimant Ø 2 x 2", 8 * petits);
-        if (p.dessin != null) { if (p.dessin.carte != null) for (float[] t : p.dessin.carte.trous()) m.merge("vis " + Croquis.vis(t[2]) + " x 6 (circuit)", 1, Integer::sum); int n = 0; var z = new Croquis.Masse(p); for (var a : p.dessin.surFaces(p.mm)) if (a.genre().equals(Croquis.PIEDS)) n += Croquis.pieds(z, a.face()).size(); if (n > 0) m.put("pied autocollant Ø 8", n); } return m;
+        if (plaques > 0) { m.put("vis M2 x 6 à tête fraisée, en acier (connecteurs)", 4 * plaques); m.put("aimants Ø 5 x 2", 4 * plaques); } if (petits > 0) m.put("aimants Ø 2 x 2", 8 * petits);
+        if (p.dessin != null) { if (p.dessin.carte != null) for (float[] t : p.dessin.carte.trous()) m.merge("vis " + Croquis.vis(t[2]) + " x 6 (circuit)", 1, Integer::sum); int n = 0; var z = new Croquis.Masse(p); for (var a : p.dessin.surFaces(p.mm)) if (a.genre().equals(Croquis.PIEDS)) n += Croquis.pieds(z, a.face()).size(); if (n > 0) m.put("pieds autocollants Ø 8", n); } return m;
     }
     static String texte(Plan p, boolean circuit) {
         Croquis d = p.dessin; boolean ouvre = p.ouvre(), clips = !p.connecteurs().isEmpty(); StringBuilder s = new StringBuilder(p.nom + "\n" + p.mm + " mm, version " + p.version + ", " + String.join(", puis ", p.auteurs) + "\n\nÀ imprimer (en mm, PLA)\n");
