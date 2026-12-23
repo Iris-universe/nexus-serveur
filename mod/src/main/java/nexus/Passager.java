@@ -124,7 +124,7 @@ final class Passager {
     private static void entrer(ServerPlayer j) {
         CompoundTag porte = PORTES.remove(j.getUUID()); ENTRE.remove(j.getUUID());
         // par la liaison, on n'entre dans un monde solo que par une porte ; un serveur dédié garde aussi son adresse à lui
-        if (porte == null && Multivers.ouvert() && (serveur.isDedicatedServer() ? !Multivers.accueil().equals("tous") && j.connection.getRemoteAddress() instanceof java.net.InetSocketAddress i && i.getAddress().isLoopbackAddress() : !proprietaire(j))) { j.connection.disconnect(Component.literal("On entre dans cet univers par une porte")); return; }
+        if (porte == null && Multivers.ouvert() && !serveur.isDedicatedServer() && !proprietaire(j)) { j.connection.disconnect(Component.literal("On entre dans cet univers par une porte")); return; }
         if (porte != null) { j.setPortalCooldown(40); if (porte.contains("de")) note(j).putString("nexus_de", porte.getString("de")); } if (actif()) tenir(j);
     }
     /** Ce qu'il apporte, plus ce qui s'est passé ici depuis : il l'a tout de suite. */
@@ -241,8 +241,8 @@ final class Passager {
     }
     /** Ce monde solo se ferme : les invités repartent, leur jeu a déjà leur sac. */
     static void fermer(MinecraftServer s) { if (dossier != null && !s.isDedicatedServer()) sortir(s, j -> !s.isSingleplayerOwner(j.getGameProfile()) && !note(j).getString("nexus_de").isEmpty(), "Ce monde s'est fermé"); }
-    /** Hors du fil du serveur : ceux de cet univers s'en vont. */
-    static void renvoyer(String univers) { try { serveur.submit(() -> sortir(serveur, j -> note(j).getString("nexus_de").equals(univers), "Cet univers s'est fermé au tien")).get(10, java.util.concurrent.TimeUnit.SECONDS); } catch (Exception e) { JOURNAL.warn("Renvoyer {}", univers, e); } }
+    /** Ceux venus de cet univers rentrent chez eux ; leur jeu a déjà leur sac. */
+    static void renvoyer(String univers, String mot) { if (serveur != null) sortir(serveur, j -> note(j).getString("nexus_de").equals(univers), mot); }
     private static void sortir(MinecraftServer s, java.util.function.Predicate<ServerPlayer> qui, String mot) { for (ServerPlayer j : List.copyOf(s.getPlayerList().getPlayers())) if (qui.test(j)) j.connection.disconnect(Component.literal(mot)); }
     private Passager() {}
 }

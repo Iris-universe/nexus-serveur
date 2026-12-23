@@ -32,7 +32,7 @@ public final class Lien {
     }
     private void recu(String l) {
         String[] m = l.split(" "); switch (m[0]) { case "moi" -> moi.complete(m[1]); case "vu" -> trouve.accept(m[1]); case "pret" -> JOURNAL.info("Liaison prête"); case "non" -> { var f = attentes.remove(l.substring(4)); if (f != null) f.completeExceptionally(new IOException("refusé : " + l)); }
-            default -> { for (String k : attentes.keySet()) { String[] q = k.split(" "); if (switch (q[0]) { case "servir" -> m[0].equals("servi") && q[1].equals(m[1]); case "vers" -> m[0].equals("porte") && q[1].equals(m[1]) && q[2].equals(m[2]); case "bloquer" -> m[0].equals("bloque") && q[1].equals(m[1]); case "accepter" -> m[0].equals("accepte") && q[1].equals(m[1]); case "annoncer" -> m[0].equals("annonce"); default -> m[0].equals(q[0]) && q[1].equals(m[1]); }) { var f = attentes.remove(k); if (f != null) f.complete(m); return; } } } }
+            default -> { for (String k : attentes.keySet()) { String[] q = k.split(" "); if (switch (q[0]) { case "servir" -> m[0].equals("servi") && q[1].equals(m[1]); case "vers" -> m[0].equals("porte") && q[1].equals(m[1]) && q[2].equals(m[2]); case "annoncer" -> m[0].equals("annonce"); default -> m[0].equals(q[0]) && q[1].equals(m[1]); }) { var f = attentes.remove(k); if (f != null) f.complete(m); return; } } } }
     }
     private String[] ordre(String s) throws IOException {
         if (fini) throw new IOException("la liaison s'est arrêtée"); var f = attentes.computeIfAbsent(s, k -> new CompletableFuture<>()); synchronized (o) { o.write(s + "\n"); o.flush(); }
@@ -44,7 +44,6 @@ public final class Lien {
     public int vers(String cle, String genre) throws IOException { return Integer.parseInt(ordre("vers " + cle + " " + genre)[3]); }
     String commun(String cle) throws IOException { return ordre("cle " + cle)[2]; }
     void annoncer(String salon) throws IOException { ordre("annoncer " + salon); }
-    void bloquer(String cle, boolean oui) throws IOException { ordre((oui ? "bloquer " : "accepter ") + cle); }
     public boolean vivant() { return !fini; }
     public void fermer() { fini = true; try { o.close(); } catch (IOException e) { /* déjà */ } if (p.isAlive()) p.onExit().orTimeout(5, TimeUnit.SECONDS).exceptionally(e -> { p.destroyForcibly(); return p; }); }
 }

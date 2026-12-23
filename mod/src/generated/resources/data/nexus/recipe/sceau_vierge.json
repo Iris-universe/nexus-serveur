@@ -1,0 +1,31 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "item": "nexus:pico"
+  },
+  {
+   "item": "nexus:coque"
+  },
+  {
+   "item": "nexus:pogo"
+  },
+  {
+   "item": "minecraft:amethyst_shard"
+  },
+  {
+   "item": "minecraft:crying_obsidian"
+  },
+  {
+   "item": "minecraft:gold_ingot"
+  }
+ ],
+ "result": {
+  "id": "nexus:piece",
+  "count": 1,
+  "components": {
+   "nexus:piece": "nexus:sceau"
+  }
+ }
+}

@@ -85,7 +85,9 @@ public final class Origine {
     // --- ce qu'on en lit ------------------------------------------------------------------------------------------------
     /** Le cachet d'un objet, même devenu souvenir. */
     static CompoundTag de(ItemStack s) { CustomData d = s.get(Registre.CACHET.get()); if (d != null) return d.copyTag(); d = s.get(Registre.ORIGINE.get()); return d == null ? new CompoundTag() : cachet(d.copyTag()); }
-    private static String court(String u) { return u.replaceFirst("_[0-9a-f]{8}$", "").replace('_', ' '); }
+    static String court(String u) { return u.replaceFirst("_[0-9a-f]{8}$", "").replace('_', ' '); }
+    /** De quel autre univers il vient, si sa signature est vraie ; null : d'ici, ou on ne sait pas. */
+    static Sceau.Cible source(ItemStack s) { CompoundTag k = de(s); String o = k.getString("o"), u = k.getString("u"); return !o.isEmpty() && !o.equals(moi) && u.length() <= 40 && verifie(o, dit(u, k.getString("e")), k.getString("s")) ? new Sceau.Cible(o, u) : null; }
     /** Une ligne sous le nom, ou null pour un objet d'ici : {texte, couleur}. */
     public static Object[] ligne(ItemStack s) { CompoundTag k = de(s); return k.isEmpty() ? null : new Object[]{"✦ De « " + court(k.getString("u")) + " »", 0xB7A6FF}; }
     private Origine() {}

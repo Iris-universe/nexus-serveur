@@ -28,6 +28,7 @@ public final class Registre {
     static final DeferredRegister<net.minecraft.world.item.crafting.RecipeSerializer<?>> RECETTES = DeferredRegister.create(Registries.RECIPE_SERIALIZER, "nexus");
     static final Supplier<net.minecraft.world.item.crafting.RecipeSerializer<CarteRecette>> CARTE_RECETTE = RECETTES.register("circuit", () -> new net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer<>(CarteRecette::new));
     static final Supplier<net.minecraft.world.item.crafting.RecipeSerializer<EnsembleRecette>> ENSEMBLE_RECETTE = RECETTES.register("ensemble", () -> new net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer<>(EnsembleRecette::new));
+    static final Supplier<net.minecraft.world.item.crafting.RecipeSerializer<Sceau.Recette>> SCEAU_RECETTE = RECETTES.register("sceau", () -> new net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer<>(Sceau.Recette::new));
     static final DeferredRegister<com.mojang.serialization.MapCodec<? extends net.neoforged.neoforge.common.conditions.ICondition>> CONDITIONS = DeferredRegister.create(NeoForgeRegistries.Keys.CONDITION_CODECS, "nexus");
     static { CONDITIONS.register("sans_bions", () -> Univers.SansBions.CODEC); }
     static final DeferredRegister.DataComponents COMPOSANTS = DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, "nexus");

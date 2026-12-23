@@ -44,7 +44,7 @@ public final class Toile {
     static int parCable(Courant.Circuit c) { return CABLES.getOrDefault(c, -1); }
     static Set<Integer> dehors() { return NET_ICI.keySet(); }
     record Passage(String univers, Set<Integer> reseaux, ResourceKey<Level> monde, Vec3 ici) {}
-    static List<Passage> passages(MinecraftServer s) { long t = System.currentTimeMillis(); List<Passage> l = new ArrayList<>(); for (var e : LOIN.entrySet()) { Loin x = e.getValue(); if (x.fin <= t || x.vu < 0 || sorties.stream().noneMatch(y -> y.paire.equals(e.getKey()))) continue; var r = reseaux(s.getLevel(x.monde), x.ici); if (!r.isEmpty()) l.add(new Passage(x.univers, r, x.monde, x.ici)); } return l; }
+    static List<Passage> passages(MinecraftServer s) { long t = System.currentTimeMillis(); List<Passage> l = new ArrayList<>(); for (var e : LOIN.entrySet()) { Loin x = e.getValue(); if (x.fin <= t || x.vu < 0 || sorties.stream().noneMatch(y -> y.paire.equals(e.getKey()))) continue; var v = Voisins.voisin(x.univers); if (v == null || !v.passe()) continue; var r = reseaux(s.getLevel(x.monde), x.ici); if (!r.isEmpty()) l.add(new Passage(x.univers, r, x.monde, x.ici)); } return l; }
 
     // --- la toile ------------------------------------------------------------------------------------------------------------------
     private static int tete(int[] u, int i) { while (u[i] != i) i = u[i] = u[u[i]]; return i; }
@@ -168,7 +168,7 @@ public final class Toile {
     /** Deux portes entre les deux mêmes univers : le même message arrive par les deux, on ne le garde qu'une fois. */
     private static boolean deja(MinecraftServer s, String cle, Loin x) { ServerLevel l = s.getLevel(x.monde); int r = l == null ? -1 : chemin(l, x.ici).reseau; for (Texto m : TEXTOS) if (m.origine.equals(cle) && lu(s, m, r)) return true; return false; }
     private static void parler(MinecraftServer s, Sortie p) {
-        Voisins.Voisin v = Voisins.voisin(p.vers.univers()); if (v == null || LOIN.size() >= PORTES_MAX && !LOIN.containsKey(p.paire)) return; Loin x = LOIN.computeIfAbsent(p.paire, k -> new Loin(v.id, p.l.dimension(), p.ici));
+        Voisins.Voisin v = Voisins.voisin(p.vers.univers()); if (v == null || !v.passe() || LOIN.size() >= PORTES_MAX && !LOIN.containsKey(p.paire)) return; Loin x = LOIN.computeIfAbsent(p.paire, k -> new Loin(v.id, p.l.dimension(), p.ici));
         JsonObject o = moitie(s, p.l, p.ici, x); o.addProperty("paire", p.paire.toString()); o.add("ou", Adresse.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE, p.vers).getOrThrow());
         Voisins.plusTard(() -> { try { var r = Voisins.demander(v, "/toile", o.toString().getBytes(StandardCharsets.UTF_8)); if (r.code() != 200) { dire(r.code() + " " + r.texte()); return; } JsonObject q = JsonParser.parseString(r.texte()).getAsJsonObject(); s.execute(() -> ecouter(s, x, q, v.nom)); } catch (Exception e) { dire(e.toString()); /* il est éteint : son bail finit tout seul */ } }, 0);
     }
@@ -176,7 +176,7 @@ public final class Toile {
     /** L'autre nous parle : seulement par une porte vraiment ouverte entre nous. Sur le fil du serveur. */
     static JsonObject repondre(MinecraftServer s, Voisins.Voisin v, JsonObject o) {
         Adresse a = Adresse.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE, o.get("ou")).getOrThrow(); UUID u = UUID.fromString(o.get("paire").getAsString()); ServerLevel l = a.bonne() ? s.getLevel(a.cle()) : null;
-        if (l == null || Miroir.cache(a.dimension()) || !Porte.tenue(u, l, a, v.id) || LOIN.size() >= PORTES_MAX && !LOIN.containsKey(u)) return null;
+        if (l == null || !v.passe() || Miroir.cache(a.dimension()) || !Porte.tenue(u, l, a, v.id) || LOIN.size() >= PORTES_MAX && !LOIN.containsKey(u)) return null;
         Vec3 ici = a.y() > Adresse.SURFACE + 1 ? new Vec3(a.x(), a.y(), a.z()) : l.hasChunkAt(BlockPos.containing(a.x(), 0, a.z())) ? Porte.surface(l, a.x(), a.z()) : new Vec3(a.x(), l.getSeaLevel(), a.z());
         Loin x = LOIN.computeIfAbsent(u, k -> new Loin(v.id, l.dimension(), ici)); ecouter(s, x, o, v.nom); if (sale) refaire(s); return moitie(s, l, ici, x);
     }

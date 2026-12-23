@@ -27,5 +27,10 @@ X=lambda *c:subprocess.run(["xdotool",*map(str,c)],env={**os.environ,"DISPLAY":"
 i=rcon("b","data get entity Essai Inventory"); ok("avec son sac","diamond" in i,i); p=rcon("b","data get entity Essai Pos"); print("  ",p); bilan(1); rcon("b","give Essai apple 3")
 passer("b",ia,12); ok("il revient chez Alice",attendre(lambda:la("a"),60)); time.sleep(2); i=rcon("a","data get entity Essai Inventory"); ok("avec son sac et la pomme de là-bas","diamond" in i and "apple" in i,i); bilan(2)
 passer("a",ib,16); ok("il y retourne",attendre(lambda:la("b"),60)); bilan(3)
+# --- le bannissement : quel que soit celui des deux qui scelle, il rentre chez lui avec son sac
+sac=lambda q:sorted(re.findall(r'id: "minecraft:(diamond|apple)"|count: (\d+)',rcon(q,"data get entity Essai Inventory"))); s0=sac("b")
+rcon("b",f"nexus multivers bloquer {ia}"); ok("Bob scelle : le joueur rentre chez Alice",attendre(lambda:la("a"),60) and attendre(lambda:not la("b"),15)); time.sleep(2); ok("avec tout son sac",sac("a")==s0,(s0,sac("a")))
+rcon("b",f"nexus multivers debloquer {ia}"); attendre(lambda:"scellé" not in liste("a")+liste("b"),40); passer("a",ib,20); ok("levé : il y retourne",attendre(lambda:la("b"),60)); time.sleep(2)
+rcon("a",f"nexus multivers bloquer {ib}"); ok("Alice scelle pendant qu'il est chez Bob : il rentre quand même",attendre(lambda:la("a"),60) and attendre(lambda:not la("b"),15)); time.sleep(2); ok("avec tout son sac, encore",sac("a")==s0,(s0,sac("a")))
 subprocess.run(["pkill", "-f", "gameDir .*nexus-client/"+DOS]); [rcon(q, "stop") for q in v.S]; [v.P[q].wait(60) for q in v.S]
 print(f"{len(v.FAUTES)} échec(s), {time.time() - t0:.0f} s"); sys.exit(bool(v.FAUTES))

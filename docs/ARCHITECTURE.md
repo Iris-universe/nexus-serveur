@@ -117,7 +117,7 @@ Inventaire, coffre de l'Ender, expérience, vie, faim, effets. **Il est au joueu
 
 ## 7. Entre deux serveurs ✅ (objets et mobs)
 - HTTP signé (HMAC-SHA256, heure et numéro unique) avec une clé par paire de serveurs, gardée hors de git. Messages bornés à 256 Ko.
-- Les dimensions se font confiance : c'est un choix. Un voisin ajouté à la liste peut faire entrer ce qu'il veut ; on n'ajoute que des gens de confiance.
+- Un voisin ajouté à la liste est ouvert comme les autres : objets, mobs et joueurs passent. Un sceau le tient dehors comme les autres.
 - Joueurs et inventaire : le sac est au joueur (§5), il ne passe pas par ce courrier. `/sac` ne sert qu'à dire ce qu'on a vu de plus récent.
 - **Voir à travers une porte vers une autre machine** (`Miroir`) : l'autre serveur envoie les blocs autour de l'arrivée (57 × 57 × 37), recopiés dans une dimension cachée où personne n'entre ; la fenêtre donne dessus. Rafraîchi toutes les 10 s, seuls les blocs changés bougent. Le terrain demandé est chargé en tâche de fond des deux côtés : la vue attend, jamais les joueurs. Ni joueurs, ni mobs, ni pièces d'univers : c'est un décor.
 
@@ -236,11 +236,17 @@ Tic est un vrai petit programme qui voyage d'appareil en appareil, hors du jeu a
 - **`nexus-lien`** (Rust, [iroh](https://github.com/n0-computer/iroh)) tourne à côté du jeu et lui donne des ports locaux qui mènent chez les autres. Connexion directe et chiffrée, à travers les box ; si elle ne passe pas, un relais d'iroh fait suivre sans pouvoir lire.
 - **Se trouver** : un tableau de 8 cases dans le réseau distribué de BitTorrent (BEP 44), que tout le monde lit et réécrit, puis de proche en proche (`/connus`). Une ligne du tableau ne prouve rien : c'est la clé qui répond, ou personne. Quelqu'un de malveillant peut vider ou remplir le tableau ; ceux qui se sont déjà rencontrés (`nexus/connus.json`) se retrouvent sans lui.
 - **Le courrier** est le même qu'avec `voisins.json`, signé avec un secret que les deux clés calculent chacune de leur côté.
-- **Ouvert, c'est ouvert** : on vient et on repart avec son sac, ses objets et ses bêtes, par le même journal qu'entre deux serveurs de `voisins.json`. `personne` = rien n'entre, sauf un joueur parti d'ici qui rentre chez lui. Bloquer un univers renvoie d'abord ses joueurs.
+- **Ouvert, c'est ouvert** : on vient et on repart avec son sac, ses objets et ses bêtes, par le même journal qu'entre deux serveurs de `voisins.json`. Pas de liste, pas de réglage : un univers est ouvert ou fermé. Restent des bornes techniques (`Voisins.trop`) : données valides, tailles, 120 envois par minute, à moins de 512 blocs du départ ou d'une porte.
 - Ce qui reste limité pour un univers venu par la liaison : arriver, regarder et ouvrir une porte à 512 blocs du point de départ (ou près d'une porte déjà ouverte vers lui), 4 portes, 120 arrivées par minute, et seulement des objets et des mobs (pas de wagon à commandes). Le compte Minecraft est toujours vérifié.
 - **Un monde solo s'éteint** : ses invités repartent, leur jeu a déjà leur sac.
-- **Ce que ça n'empêche pas** : le maître d'un univers peut fabriquer ce qu'il veut chez lui, et vider ou remplir le sac d'un joueur venu chez lui. C'est la confiance choisie en ouvrant ; `connus` et `bloquer` sont là pour ça.
-- Commandes : `/nexus multivers ouvrir NOM`, `accueil tous|connus|personne`, `fermer`, `liste`, `bloquer|accepter UNIVERS`. Essai : `outils/essai-multivers.py`.
+- **Ce que ça n'empêche pas** : le maître d'un univers peut fabriquer ce qu'il veut chez lui, et vider ou remplir le sac d'un joueur venu chez lui. Si ça dérange : le sceau.
+- Commandes : `/nexus multivers ouvrir NOM`, `fermer`, `liste`, et en secours `bloquer|debloquer UNIVERS` (le même effet qu'un sceau, sans l'objet). Essais : `outils/essai-multivers.py`, `outils/essai-visite.py`.
+
+### Le sceau (`Sceau`, `outils/piece-sceau.py`, capacité `sceau@1`)
+- **Tenir un univers dehors se fabrique.** Le bion sceau (`nexus:sceau`) est livré par le mod, il existe donc partout. À l'établi, un sceau vierge et **un objet venu de l'univers visé** donnent un sceau à son nom : la signature de l'objet (`Origine.source`) dit la cible. L'objet y reste.
+- **Posé, engagé, sous tension** (15 W, par un câble ou une batterie clipsée). Clic droit d'un admin (le propriétaire, chez soi) : engagé ou relâché. Il retient l'endroit où on l'a engagé (`r.sceau.la`) : repris, déplacé ou recopié, il faut le réengager.
+- **Ce qu'il fait** : plus aucune porte, vue, antenne ni objet entre les deux univers, dans les deux sens. L'autre l'apprend par son `/etat` (`ferme`), ferme ses portes et le dit. **Nos joueurs rentrent toujours**, les leurs repartent avec leur sac. Un objet pris dans la fermeture revient d'où il vient.
+- **Le casser, le débrancher ou le relâcher lève tout**, dans la seconde. Il compte même si son endroit n'est pas chargé (`Machines` le garde) ; au réveil du serveur, il compte tout de suite.
 - L'essai utilise le vrai réseau : il lui faut internet.
 
 ## D'où vient un objet (`Origine`)

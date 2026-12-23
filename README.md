@@ -80,6 +80,9 @@ serveur/installer.sh             # installer ou mettre à jour le serveur (Linux
 La **tablette** ouvre une porte de 60 s vers n'importe quelle dimension ; le **portail électrique** reste ouvert tant que le réseau le nourrit, mais ne mène pas au Néant. Ce qu'il coûte se règle dans `univers.json` : `"portail": {"reserve": 100000, "charge": 1000, "ici": 150, "ailleurs": 400}` (joules, puis watts). Une dimension peut être sur une autre
 machine : `voisins.json` à côté du monde (format en tête de `Voisins.java`, jamais dans git), une clé par paire. Les objets, les mobs et les joueurs
 passent, sac compris. Pour accueillir des joueurs : `accepts-transfers=true` dans `server.properties` et `"public": "adresse:port"` dans `voisins.json`.
+
+Sans serveur ni adresse, `/nexus multivers ouvrir NOM` (ou le menu d'un monde solo) ouvre son univers à tous ceux du multivers : ouvert, tout passe ; fermé, rien. Pour en tenir **un** dehors, on fabrique un **sceau** : un sceau vierge et un objet venu de cet univers, à l'établi ; posé, engagé par un admin et sous tension, il ferme la route. Le casser la rouvre.
+
 `outils/essai-voyage.py` et `outils/essai-sac.py` rejouent tout avec deux serveurs, un vrai jeu et des pannes.
 
 ## Licences

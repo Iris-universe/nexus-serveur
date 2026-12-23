@@ -28,7 +28,7 @@ public final class Voisins {
     private static final Logger JOURNAL = com.mojang.logging.LogUtils.getLogger();
     static final int CORPS_MAX = 262144;
     record Dim(String id, String nom, Set<String> entrer) {}
-    static final class Voisin { final String id, url; final byte[] secret; /** Sa clé publique, s'il vient du multivers. */ final String cle; volatile String nom; volatile List<Dim> dims; volatile boolean joueurs; /** Où un joueur s'y connecte. */ volatile String entree = ""; int rate; /** Ses derniers envois : 120 par minute au plus. */ long minute; int recus; /** La clé qui signe ses objets, dite par lui. */ private volatile String signe; String signe() { return cle != null ? cle : signe; } Voisin(String i, String u, byte[] c, String k) { id = i; url = u; secret = c; cle = k; nom = i; } }
+    static final class Voisin { final String id, url; final byte[] secret; /** Sa clé publique, s'il vient du multivers. */ final String cle; volatile String nom; volatile List<Dim> dims; volatile boolean joueurs; /** Il a scellé ses portes à notre univers : il le dit lui-même. */ volatile boolean ferme; /** Où un joueur s'y connecte. */ volatile String entree = ""; int rate; /** Ses derniers envois : 120 par minute au plus. */ long minute; int recus; /** La clé qui signe ses objets, dite par lui. */ private volatile String signe; String signe() { return cle != null ? cle : signe; } /** Des portes peuvent s'ouvrir entre nous. */ boolean passe() { return !ferme && !Sceau.banni(this); } Voisin(String i, String u, byte[] c, String k) { id = i; url = u; secret = c; cle = k; nom = i; } }
     private static final Map<String, Voisin> voisins = new ConcurrentHashMap<>();
     private static String publique = "";
     private static MinecraftServer serveur; private static HttpServer ecoute; private static HttpClient client; private static ScheduledExecutorService fil;
@@ -71,7 +71,7 @@ public final class Voisins {
         Voisin v = voisins.get(a.univers()); if (v != null && v.dims != null) for (Dim d : v.dims) if (d.id.equals(a.dimension())) return d.nom; return a.dimension();
     }
     static String refus(Adresse a, String sorte) {
-        Voisin v = voisins.get(a.univers()); if (v == null) return "Univers inconnu"; List<Dim> l = v.dims; if (l == null) return v.nom + " ne répond pas";
+        Voisin v = voisins.get(a.univers()); if (v == null) return "Univers inconnu"; List<Dim> l = v.dims; if (l == null) return v.nom + " ne répond pas"; if (!v.passe()) return v.ferme ? v.nom + " a scellé ses portes" : "Un sceau ferme la route vers " + v.nom;
         for (Dim d : l) if (d.id.equals(a.dimension())) return d.entrer.contains(sorte) ? null : "Seule la tablette mène là-bas"; return "Cette dimension n'existe pas";
     }
     static void regarder(Voisin v) {
@@ -80,7 +80,7 @@ public final class Voisins {
             JsonObject o = JsonParser.parseString(r.texte).getAsJsonObject(); List<Dim> l = new ArrayList<>(); Set<String> c = new HashSet<>(); o.getAsJsonArray("capacites").forEach(x -> c.add(x.getAsString()));
             if (!c.contains("voyageur@1")) { v.dims = null; return; }
             for (JsonElement e : o.getAsJsonArray("dimensions")) { if (l.size() >= 64) break; JsonObject d = e.getAsJsonObject(); Set<String> s = new HashSet<>(); d.getAsJsonArray("entrer").forEach(x -> s.add(x.getAsString())); l.add(new Dim(d.get("id").getAsString(), Multivers.propre(d.get("nom").getAsString(), "?"), s)); }
-            v.nom = Multivers.propre(o.get("nom").getAsString(), v.id); if (o.has("cle") && Lien.cleBonne(o.get("cle").getAsString())) v.signe = o.get("cle").getAsString(); v.joueurs = c.contains("sac@1") && o.has("joueurs") && o.get("joueurs").getAsBoolean(); v.entree = o.has("entree") && o.get("entree").getAsString().length() <= 100 ? o.get("entree").getAsString() : ""; v.dims = List.copyOf(l); if (v.cle != null) Multivers.nommer(v.cle, v.nom);
+            v.nom = Multivers.propre(o.get("nom").getAsString(), v.id); if (o.has("cle") && Lien.cleBonne(o.get("cle").getAsString())) v.signe = o.get("cle").getAsString(); v.joueurs = c.contains("sac@1") && o.has("joueurs") && o.get("joueurs").getAsBoolean(); v.entree = o.has("entree") && o.get("entree").getAsString().length() <= 100 ? o.get("entree").getAsString() : ""; boolean f = o.has("ferme") && o.get("ferme").getAsBoolean(), neuf = f != v.ferme; v.ferme = f; v.dims = List.copyOf(l); if (neuf) { Toile.changer(); if (f) serveur.execute(() -> Passager.renvoyer(v.id, "Ton univers a scellé ses portes à celui-ci")); } if (v.cle != null) Multivers.nommer(v.cle, v.nom);
         } catch (Exception e) { v.dims = null; }
     }
 
@@ -111,14 +111,14 @@ public final class Voisins {
             if (!bon || VUS.putIfAbsent(n, ici) != null) { x.sendResponseHeaders(403, -1); return; }
             if (v.dims == null && chemin.equals("/etat")) { Voisin lui = v; Thread.ofVirtual().start(() -> regarder(lui)); } // il se rallume : on n'attend pas notre tour
             Reponse r;
-            try { r = switch (chemin) { case "/etat" -> new Reponse(200, etat()); case "/connus" -> Multivers.connus(b); case "/voyageur" -> Voyage.recevoir(serveur, v, b); case "/porte" -> porte(b, v); case "/fermer" -> { Porte.fermerPaire(UUID.fromString(new String(b, StandardCharsets.UTF_8)), de); yield new Reponse(200, "ok"); } case "/vue" -> vue(b, v); case "/toile" -> toile(b, v); case "/nid" -> nid(b, v); case "/sac" -> Passager.dit(b); case "/apparences" -> apparences(b); default -> new Reponse(404, "?"); }; }
+            try { r = switch (chemin) { case "/etat" -> new Reponse(200, etat(v)); case "/connus" -> Multivers.connus(b); case "/voyageur" -> Voyage.recevoir(serveur, v, b); case "/porte" -> porte(b, v); case "/fermer" -> { Porte.fermerPaire(UUID.fromString(new String(b, StandardCharsets.UTF_8)), de); yield new Reponse(200, "ok"); } case "/vue" -> vue(b, v); case "/toile" -> toile(b, v); case "/nid" -> nid(b, v); case "/sac" -> Passager.dit(b); case "/apparences" -> apparences(b); default -> new Reponse(404, "?"); }; }
             catch (Exception e) { JOURNAL.warn("Voisin {} : {} en échec", de, chemin, e); r = new Reponse(500, "erreur"); }
             if (perdreReponse && (chemin.equals("/voyageur") || chemin.equals("/sac"))) return;
             byte[] o = r.texte.getBytes(StandardCharsets.UTF_8); x.getResponseHeaders().set("X-Nexus-Signe", signer(v.secret, "reponse", Integer.toString(r.code), n, nous, de, o)); x.sendResponseHeaders(r.code, o.length == 0 ? -1 : o.length); if (o.length > 0) x.getResponseBody().write(o);
         } catch (IOException e) { JOURNAL.debug("Voisin parti", e); }
     }
-    private static String etat() {
-        JsonObject o = new JsonObject(); o.addProperty("id", Univers.id()); o.addProperty("nom", Univers.nom()); JsonArray c = new JsonArray(); Univers.CAPACITES.forEach(c::add); o.add("capacites", c); o.addProperty("joueurs", !adresse().isEmpty()); o.addProperty("entree", adresse()); if (!Origine.publique().isEmpty()) o.addProperty("cle", Origine.publique()); JsonArray l = new JsonArray();
+    private static String etat(Voisin v) {
+        JsonObject o = new JsonObject(); o.addProperty("id", Univers.id()); o.addProperty("nom", Univers.nom()); JsonArray c = new JsonArray(); Univers.CAPACITES.forEach(c::add); o.add("capacites", c); o.addProperty("joueurs", !adresse().isEmpty()); o.addProperty("entree", adresse()); if (Sceau.banni(v)) o.addProperty("ferme", true); if (!Origine.publique().isEmpty()) o.addProperty("cle", Origine.publique()); JsonArray l = new JsonArray();
         for (ServerLevel w : serveur.getAllLevels()) { if (Miroir.cache(Acces.nom(w))) continue; JsonObject d = new JsonObject(); String i = Acces.nom(w); d.addProperty("id", i); d.addProperty("nom", Univers.nomDe(i)); JsonArray s = new JsonArray(); for (String k : List.of(Acces.SIMPLE, Acces.TABLETTE)) if (Acces.entrer(i, k)) s.add(k); d.add("entrer", s); l.add(d); }
         o.add("dimensions", l); return o.toString();
     }
@@ -143,22 +143,22 @@ public final class Voisins {
     }
     private static Reponse vue(byte[] b, Voisin v) throws Exception {
         Adresse a = Adresse.CODEC.parse(NbtOps.INSTANCE, lire(b)).getOrThrow();
-        byte[] o = serveur.submit(() -> { ServerLevel l = a.bonne() && atteignable(a, v) ? serveur.getLevel(a.cle()) : null; try { return l == null || Miroir.cache(a.dimension()) || !Acces.entrer(a.dimension(), Acces.TABLETTE) ? new byte[0] : Miroir.prendre(l, a); } catch (IOException e) { throw new CompletionException(e); } }).get(10, TimeUnit.SECONDS);
+        byte[] o = serveur.submit(() -> { ServerLevel l = a.bonne() && v.passe() && atteignable(a, v) ? serveur.getLevel(a.cle()) : null; try { return l == null || Miroir.cache(a.dimension()) || !Acces.entrer(a.dimension(), Acces.TABLETTE) ? new byte[0] : Miroir.prendre(l, a); } catch (IOException e) { throw new CompletionException(e); } }).get(10, TimeUnit.SECONDS);
         return o.length == 0 || o.length * 4L / 3 > CORPS_MAX - 8 ? new Reponse(409, "pas de vue") : new Reponse(200, Base64.getEncoder().encodeToString(o));
     }
     /** Un univers venu par la liaison arrive près du point de départ, ou d'une porte ouverte vers lui : il ne regarde pas partout, et ne fait pas naître du terrain au loin. */
     static boolean atteignable(Adresse a, Voisin v) {
-        if (v.cle == null) return true; if (Multivers.accueil().equals("personne")) return false; ServerLevel l = serveur.getLevel(a.cle()); if (l == null) return false;
+        if (v.cle == null) return true; ServerLevel l = serveur.getLevel(a.cle()); if (l == null) return false;
         var p = l.getSharedSpawnPos(); return Math.abs(a.x() - p.getX()) <= 512 && Math.abs(a.z() - p.getZ()) <= 512 || Porte.pres(l, a, v.id);
     }
-    /** Ce qui arrive par la liaison : pourquoi non, ou null. `chezLui` : un joueur parti d'ici, qui revient. */
+    /** Ce qui arrive d'un autre univers : pourquoi non, ou null. `chezLui` : un joueur parti d'ici, qui revient. */
     static String trop(Voisin v, Adresse a, boolean chezLui) {
-        if (v == null || v.cle == null) return null; long m = System.currentTimeMillis() / 60_000; if (v.minute != m) { v.minute = m; v.recus = 0; } if (++v.recus > 120) return "trop d'un coup, attends une minute";
-        return chezLui ? null : Multivers.accueil().equals("personne") ? "cet univers n'accueille personne en ce moment" : atteignable(a, v) ? null : "trop loin du point de départ de cet univers";
+        if (v == null) return null; if (!chezLui && Sceau.banni(v)) return "un sceau ferme cet univers au tien"; if (v.cle == null) return null; long m = System.currentTimeMillis() / 60_000; if (v.minute != m) { v.minute = m; v.recus = 0; } if (++v.recus > 120) return "trop d'un coup, attends une minute";
+        return chezLui || atteignable(a, v) ? null : "trop loin du point de départ de cet univers";
     }
     /** Le réseau du jeu, de part et d'autre d'une porte ouverte (Toile). */
     private static Reponse toile(byte[] b, Voisin v) throws Exception { JsonObject o = JsonParser.parseString(new String(b, StandardCharsets.UTF_8)).getAsJsonObject(), r = serveur.submit(() -> Toile.repondre(serveur, v, o)).get(10, TimeUnit.SECONDS); return r == null ? new Reponse(409, "pas de porte entre nous ici") : new Reponse(200, r.toString()); }
-    /** Le courrier des nids de Tic, entre univers de confiance (Nid). */
+    /** Le courrier des nids de Tic (Nid). */
     private static Reponse nid(byte[] b, Voisin v) throws Exception { JsonObject o = JsonParser.parseString(new String(b, StandardCharsets.UTF_8)).getAsJsonObject(); return serveur.submit(() -> Nid.recevoir(v, o)).get(10, TimeUnit.SECONDS) ? new Reponse(200, "ok") : new Reponse(409, "non"); }
     private static Reponse apparences(byte[] b) throws Exception {
         Set<String> a = new HashSet<>(); JsonParser.parseString(new String(b, StandardCharsets.UTF_8)).getAsJsonArray().forEach(x -> a.add(x.getAsString()));
@@ -186,7 +186,7 @@ public final class Voisins {
         CompoundTag t = lire(b); Adresse vers = Adresse.CODEC.parse(NbtOps.INSTANCE, t.get("vers")).getOrThrow(), retour = Adresse.CODEC.parse(NbtOps.INSTANCE, t.get("retour")).getOrThrow();
         UUID paire = t.hasUUID("paire") ? t.getUUID("paire") : null;
         return serveur.submit(() -> {
-            if (v.cle != null && (!retour.univers().equals(v.id) || !vers.bonne() || !atteignable(vers, v) || !Porte.peuEncore(serveur, v.id, paire))) return new Reponse(409, "trop de portes");
+            if (Sceau.banni(v)) return new Reponse(409, "scellé"); if (v.cle != null && (!retour.univers().equals(v.id) || !vers.bonne() || !atteignable(vers, v) || !Porte.peuEncore(serveur, v.id, paire))) return new Reponse(409, "trop de portes");
             ServerLevel l = vers.bonne() ? serveur.getLevel(vers.cle()) : null; boolean grand = t.contains("pupitre"); if (l == null || !Acces.entrer(vers.dimension(), grand ? Acces.SIMPLE : Acces.TABLETTE)) return new Reponse(409, "refusé");
             if (grand) {
                 float yaw = Math.abs(net.minecraft.util.Mth.wrapDegrees(t.getFloat("yaw"))) > 45 ? 90 : 0; Vec3 la = Porte.arrivee(l, vers); int w = t.contains("w") ? Math.clamp(t.getInt("w"), 1, Cadre.MAX) : 3, h = t.contains("h") ? Math.clamp(t.getInt("h"), Cadre.HAUT, Cadre.MAX) : 3; int[] d = Porte.place(l, la, yaw == 0, w, h);

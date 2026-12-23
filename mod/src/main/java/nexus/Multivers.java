@@ -11,7 +11,7 @@ import net.minecraft.world.level.storage.LevelResource;
 
 /**
  * Un univers ouvert au multivers, sans serveur au milieu ni code : son identité est sa clé publique, les machines se parlent en direct (voir Lien).
- *   MONDE/nexus_multivers.json   {id, nom, cle (nom du fichier de clé), publique, accueil : tous | connus | personne, relais}
+ *   MONDE/nexus_multivers.json   {id, nom, cle (nom du fichier de clé), publique, ouvert, relais}
  *   nexus/cles/…                 les clés privées, hors du monde
  *   nexus/connus.json            les univers déjà rencontrés, par clé ; le premier qui porte un nom le garde
  * On trouve les autres dans un tableau commun, posé dans le réseau distribué de BitTorrent (personne ne le tient), puis de proche en proche : chaque univers dit lesquels il connaît.
@@ -20,7 +20,7 @@ import net.minecraft.world.level.storage.LevelResource;
 public final class Multivers {
     private static final org.slf4j.Logger JOURNAL = com.mojang.logging.LogUtils.getLogger();
     private static final int MAX = 128, PARTAGE = 48; private static final Path CONNUS = Path.of("nexus", "connus.json");
-    private static MinecraftServer serveur; private static volatile Lien lien; private static volatile String publique = "", accueil = "tous", mot = ""; private static final JsonObject connus = new JsonObject();
+    private static MinecraftServer serveur; private static volatile Lien lien; private static volatile String publique = "", mot = ""; private static final JsonObject connus = new JsonObject();
     private static final Map<String, Object> EN_COURS = new ConcurrentHashMap<>();
 
     private static Path fichier(MinecraftServer s) { return s.getWorldPath(LevelResource.ROOT).resolve("nexus_multivers.json"); }
@@ -35,20 +35,21 @@ public final class Multivers {
     }
     public static boolean ouvert() { return lien != null; }
     public static String mot() { return mot; }
-    public static String accueil() { return accueil; }
     public static String publique() { return publique; }
     /** Où un joueur entre ici quand cet univers n'a pas d'adresse publique : sa clé. */
     static String entree() { return lien == null ? "" : "lien:" + publique; }
 
     /** Voisins vient de démarrer son écoute locale : on la met sur la liaison. */
     static void demarrer(MinecraftServer s, int courrier) {
-        serveur = s; JsonObject o = lire(fichier(s)); if (!o.has("ouvert") || !o.get("ouvert").getAsBoolean() || Univers.id().isEmpty()) return; if (!Lien.possible()) { mot = "Pas encore de liaison pour ce système"; JOURNAL.warn(mot); return; }
-        accueil = o.has("accueil") ? o.get("accueil").getAsString() : "tous"; mot = "Connexion…"; int jeu; try { jeu = s.isDedicatedServer() ? s.getPort() : nexus.client.Maison.ouvrir(s); } catch (IOException | RuntimeException e) { mot = "Ce monde ne peut pas recevoir de visiteurs"; JOURNAL.error(mot, e); return; }
+        serveur = s; JsonObject o = lire(fichier(s)); synchronized (Multivers.class) { for (String k : List.copyOf(connus.keySet())) connus.remove(k); lire(CONNUS).entrySet().forEach(e -> connus.add(e.getKey(), e.getValue())); } Sceau.revoir(s);
+        if (o.has("accueil")) { if (o.remove("accueil").getAsString().equals("personne")) o.addProperty("ouvert", false); ecrire(fichier(s), o); } // avant la 0.38 : ouvert, c'est ouvert à tous
+        if (!o.has("ouvert") || !o.get("ouvert").getAsBoolean() || Univers.id().isEmpty()) return; if (!Lien.possible()) { mot = "Pas encore de liaison pour ce système"; JOURNAL.warn(mot); return; }
+        mot = "Connexion…"; int jeu; try { jeu = s.isDedicatedServer() ? s.getPort() : nexus.client.Maison.ouvrir(s); } catch (IOException | RuntimeException e) { mot = "Ce monde ne peut pas recevoir de visiteurs"; JOURNAL.error(mot, e); return; }
         Thread.ofVirtual().name("nexus-multivers").start(() -> { try {
             Lien l = new Lien(Path.of("nexus", "cles", o.get("cle").getAsString()), o.has("relais") && o.get("relais").getAsBoolean()); String moi = l.moi(); if (!moi.equals(o.get("publique").getAsString())) { l.fermer(); mot = "La clé de cet univers n'est plus là"; JOURNAL.error("{} : ce n'est pas la clé de {}", mot, Univers.id()); return; }
             l.trouve = Multivers::chercher; l.servir("courrier", courrier); l.servir("jeu", jeu); publique = moi; lien = l; mot = "Ouvert"; JOURNAL.info("Univers {} ouvert au multivers, clé {}", Univers.id(), moi);
-            List<String> d, non; synchronized (Multivers.class) { for (String k : List.copyOf(connus.keySet())) connus.remove(k); lire(CONNUS).entrySet().forEach(e -> connus.add(e.getKey(), e.getValue())); non = connus.entrySet().stream().filter(e -> e.getValue().getAsJsonObject().has("bloque")).map(Map.Entry::getKey).toList(); d = connus.entrySet().stream().sorted(Comparator.comparingLong(e -> -vu(e.getValue()))).limit(MAX).map(Map.Entry::getKey).toList(); }
-            for (String k : non) l.bloquer(k, true); d.forEach(Multivers::chercher); if (accueil.equals("tous")) l.annoncer(System.getProperty("nexus.salon", "nexus"));
+            List<String> d; synchronized (Multivers.class) { d = connus.entrySet().stream().sorted(Comparator.comparingLong(e -> -vu(e.getValue()))).limit(MAX).map(Map.Entry::getKey).toList(); }
+            d.forEach(Multivers::chercher); l.annoncer(System.getProperty("nexus.salon", "nexus"));
             while (lien == l && l.vivant()) { Thread.sleep(45_000); propager(); }
         } catch (IOException | InterruptedException | RuntimeException e) { if (serveur == s) { mot = "La liaison ne démarre pas"; JOURNAL.warn("Multivers", e); } } });
     }
@@ -58,7 +59,7 @@ public final class Multivers {
     // --- rencontrer ------------------------------------------------------------------------------------------------------
     /** Va voir l'univers qui a cette clé : il dit son nom, signé. */
     static void chercher(String cle) {
-        Lien l = lien; if (l == null || cle.equals(publique) || bloque(cle) || Voisins.parCle(cle) != null || EN_COURS.size() > MAX || EN_COURS.putIfAbsent(cle, cle) != null) return;
+        Lien l = lien; if (l == null || cle.equals(publique) || Voisins.parCle(cle) != null || EN_COURS.size() > MAX || EN_COURS.putIfAbsent(cle, cle) != null) return;
         Thread.ofVirtual().start(() -> { try {
             var v = new Voisins.Voisin("?", "http://127.0.0.1:" + l.vers(cle, "courrier"), l.commun(cle).getBytes(StandardCharsets.UTF_8), cle); var r = Voisins.demander(v, "/etat", new byte[0]); if (r.code() != 200) return;
             JsonObject o = JsonParser.parseString(r.texte()).getAsJsonObject(); retenir(cle, o.get("id").getAsString(), o.get("nom").getAsString()); propager();
@@ -72,16 +73,16 @@ public final class Multivers {
     }
     /** Le premier qui porte un nom le garde : une autre clé avec le même nom reste dehors. */
     private static synchronized Voisins.Voisin retenir(String cle, String id, String nom, int port, byte[] secret) {
-        var la = Voisins.parCle(cle); if (la != null) return la; if (lien == null || id.equals(Univers.id()) || Voisins.voisin(id) != null || bloque(cle)) return null;
+        var la = Voisins.parCle(cle); if (la != null) return la; if (lien == null || id.equals(Univers.id()) || Voisins.voisin(id) != null) return null;
         if (Voisins.tous().size() >= MAX) { var vieux = Voisins.tous().stream().filter(v -> v.cle != null && v.dims == null && v.rate > 2).findFirst().orElse(null); if (vieux == null) return null; Voisins.retirer(vieux.id); }
         for (var e : connus.entrySet()) if (!e.getKey().equals(cle) && e.getValue().getAsJsonObject().get("id").getAsString().equals(id) && System.currentTimeMillis() - vu(e.getValue()) < 90L * 86400_000) { JOURNAL.warn("{} se dit « {} », un nom déjà porté par une autre clé", cle, id); return null; }
         while (connus.size() >= 1000) { String k = connus.entrySet().stream().filter(e -> !e.getValue().getAsJsonObject().has("bloque")).min(Comparator.comparingLong(e -> vu(e.getValue()))).map(Map.Entry::getKey).orElse(null); if (k == null) return null; connus.remove(k); }
         JsonObject c = connus.has(cle) ? connus.getAsJsonObject(cle) : new JsonObject(); c.addProperty("id", id); c.addProperty("nom", nom); c.addProperty("vu", System.currentTimeMillis()); connus.add(cle, c); ecrire(CONNUS, connus);
         var v = new Voisins.Voisin(id, "http://127.0.0.1:" + port, secret, cle); v.nom = nom; Voisins.ajouter(v); JOURNAL.info("Rencontré : {} « {} »", id, nom); return v;
     }
-    /** Un inconnu nous appelle : sa clé suffit à vérifier sa signature. Selon l'accueil choisi, il devient voisin. */
+    /** Un inconnu nous appelle : sa clé suffit à vérifier sa signature, il devient voisin. */
     static Voisins.Voisin appel(String cle, String id, java.util.function.Predicate<byte[]> signe) {
-        Lien l = lien; if (l == null || !Lien.cleBonne(cle) || bloque(cle) || !accueil.equals("tous") && !connu(cle)) return null;
+        Lien l = lien; if (l == null || !Lien.cleBonne(cle) ) return null;
         try { if (!signe.test(l.commun(cle).getBytes(StandardCharsets.UTF_8))) return null; if (id.equals("?") || !Univers.idBon(id)) return null; return retenir(cle, id, id); } catch (IOException e) { return null; }
     }
     /** Un univers dit son nom à lui, ou en change : la liste suit. */
@@ -91,32 +92,29 @@ public final class Multivers {
         for (var v : Voisins.tous()) if (v.cle != null && v.dims != null) Thread.ofVirtual().start(() -> { try { var r = Voisins.demander(v, "/connus", mesConnus().getBytes(StandardCharsets.UTF_8)); if (r.code() == 200) apprendre(r.texte()); } catch (Exception e) { /* la prochaine fois */ } });
     }
     private static String mesConnus() { JsonArray a = new JsonArray(); Voisins.tous().stream().filter(v -> v.cle != null && v.dims != null).limit(PARTAGE).forEach(v -> a.add(v.cle)); return a.toString(); }
-    private static void apprendre(String s) { if (!accueil.equals("tous")) return; int n = 0; for (JsonElement e : JsonParser.parseString(s).getAsJsonArray()) { if (++n > PARTAGE) return; if (Lien.cleBonne(e.getAsString())) chercher(e.getAsString()); } }
+    private static void apprendre(String s) { int n = 0; for (JsonElement e : JsonParser.parseString(s).getAsJsonArray()) { if (++n > PARTAGE) return; if (Lien.cleBonne(e.getAsString())) chercher(e.getAsString()); } }
     static Voisins.Reponse connus(byte[] b) { apprendre(new String(b, StandardCharsets.UTF_8)); return new Voisins.Reponse(200, mesConnus()); }
 
-    // --- choisir ---------------------------------------------------------------------------------------------------------
-    private static synchronized boolean connu(String cle) { return connus.has(cle); }
-    static synchronized boolean bloque(String cle) { return connus.has(cle) && connus.getAsJsonObject(cle).has("bloque"); }
-    /** Bloqué : ses portes, ses visiteurs et son courrier restent dehors. Hors du fil du serveur. */
-    static String regler(String id, String quoi) {
-        if (quoi.equals("bloquer") && lien != null) Passager.renvoyer(id); // d'abord leurs affaires : après, plus rien ne passe
-        String cle; Lien l = lien; synchronized (Multivers.class) { cle = connus.entrySet().stream().filter(e -> e.getValue().getAsJsonObject().get("id").getAsString().equals(id)).map(Map.Entry::getKey).findFirst().orElse(null); if (cle == null || l == null) return "Pas d'univers « " + id + " » dans tes rencontres"; JsonObject c = connus.getAsJsonObject(cle); if (quoi.equals("bloquer")) { c.addProperty("bloque", true); Voisins.retirer(id); } else c.remove("bloque"); ecrire(CONNUS, connus); }
-        try { l.bloquer(cle, quoi.equals("bloquer")); } catch (IOException e) { return e.getMessage(); }
-        if (quoi.equals("accepter")) chercher(cle); return null;
+    // --- tenir dehors ------------------------------------------------------------------------------------------------------
+    /** Ceux que l'admin bloque à la main, en secours : comme un sceau (Sceau), sans l'objet. */
+    static synchronized Map<String, String> bloques() { Map<String, String> m = new HashMap<>(); for (var e : connus.entrySet()) { JsonObject c = e.getValue().getAsJsonObject(); if (c.has("bloque")) m.put(e.getKey(), c.get("id").getAsString()); } return m; }
+    static synchronized String bloquer(String id, boolean oui) {
+        String cle = connus.entrySet().stream().filter(e -> e.getValue().getAsJsonObject().get("id").getAsString().equals(id)).map(Map.Entry::getKey).findFirst().orElse(null); var v = Voisins.voisin(id); if (cle == null && v != null) cle = v.signe(); if (cle == null) return "Pas d'univers « " + id + " » dans tes rencontres";
+        JsonObject c = connus.has(cle) ? connus.getAsJsonObject(cle) : new JsonObject(); c.addProperty("id", id); if (!c.has("nom")) c.addProperty("nom", id); if (oui) c.addProperty("bloque", true); else c.remove("bloque"); connus.add(cle, c); ecrire(CONNUS, connus); Sceau.revoir(serveur); return null;
     }
-    static synchronized List<String> liste() { List<String> l = new ArrayList<>(); for (var e : connus.entrySet()) { JsonObject c = e.getValue().getAsJsonObject(); String id = c.get("id").getAsString(); var v = Voisins.voisin(id); l.add(id + " · « " + c.get("nom").getAsString() + " » · " + (c.has("bloque") ? "bloqué" : v != null && v.dims != null ? "allumé" : "éteint")); } return l; }
+    static synchronized List<String> liste() { List<String> l = new ArrayList<>(); for (var e : connus.entrySet()) { JsonObject c = e.getValue().getAsJsonObject(); String id = c.get("id").getAsString(); var v = Voisins.voisin(id); l.add(id + " · « " + c.get("nom").getAsString() + " » · " + (v != null && v.dims != null ? "allumé" : "éteint") + (c.has("bloque") ? ", bloqué" : v != null && !v.passe() ? ", scellé" : "")); } return l; }
 
     // --- ouvrir, fermer ----------------------------------------------------------------------------------------------------
     /** null = ouvert ; sinon pourquoi non. Hors du fil du serveur : la clé peut prendre une seconde. */
-    public static String ouvrir(MinecraftServer s, String nom, String accueil, boolean relais) {
-        nom = nom.strip(); if (nom.isEmpty() || nom.length() > 32) return "Donne un nom à ton univers"; if (!List.of("tous", "connus", "personne").contains(accueil)) return "Accueil inconnu"; if (!Lien.possible()) return "Pas encore de liaison pour ce système"; if (!s.usesAuthentication() && System.getProperty("nexus.essai.voyage") == null) return "Il faut vérifier les comptes Minecraft (online-mode=true)";
+    public static String ouvrir(MinecraftServer s, String nom, boolean relais) {
+        nom = nom.strip(); if (nom.isEmpty() || nom.length() > 32) return "Donne un nom à ton univers"; if (!Lien.possible()) return "Pas encore de liaison pour ce système"; if (!s.usesAuthentication() && System.getProperty("nexus.essai.voyage") == null) return "Il faut vérifier les comptes Minecraft (online-mode=true)";
         try {
             cle(s); JsonObject o = lire(fichier(s)); if (!o.has("id")) {
                 String moi = o.get("publique").getAsString();
                 String court = java.text.Normalizer.normalize(nom.toLowerCase(Locale.ROOT), java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "").replaceAll("[^a-z0-9]+", "_").replaceAll("^_+|_+$", ""); if (court.length() > 20) court = court.substring(0, 20); if (court.isEmpty()) court = "univers";
                 o.addProperty("id", Univers.id().isEmpty() ? court + "_" + moi.substring(0, 8) : Univers.id());
             }
-            o.addProperty("nom", Univers.nom().isEmpty() || !dossier() ? nom : Univers.nom()); o.addProperty("accueil", accueil); o.addProperty("relais", relais); o.addProperty("ouvert", true);
+            o.addProperty("nom", Univers.nom().isEmpty() || !dossier() ? nom : Univers.nom()); o.addProperty("relais", relais); o.addProperty("ouvert", true);
             s.submit(() -> { ecrire(fichier(s), o); Passager.fermer(s); Voisins.arreter(); Univers.charger(); Univers.envoyer(); Voisins.demarrer(s); }).get(20, TimeUnit.SECONDS); return null;
         } catch (IOException e) { return "La liaison ne démarre pas"; } catch (Exception e) { JOURNAL.error("Ouvrir au multivers", e); return "Ce monde n'a pas pu s'ouvrir"; }
     }
