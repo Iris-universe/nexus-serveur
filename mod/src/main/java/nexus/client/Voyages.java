@@ -68,7 +68,7 @@ public final class Voyages {
         }
     }
     public static void pupitre(Reseau.PortailVu v) { Minecraft mc = Minecraft.getInstance(); if (mc.screen instanceof Pupitre p && p.p.pos().equals(v.pos())) p.recevoir(v); else if (mc.screen == null) mc.setScreen(new Pupitre(v)); }
-    /** Le même choix que la tablette, avec la réserve du portail et ce qu'il coûte. */
+    /** Le même choix que la tablette, avec la réserve du portail, ce qu'il coûte et combien de temps il tient. */
     static final class Pupitre extends Ecran {
         private Reseau.PortailVu p; private int age;
         Pupitre(Reseau.PortailVu p) { super(new Reseau.Lieux(Acces.SIMPLE, p.liste(), p.mot())); this.p = p; haut = 226; }
@@ -81,14 +81,15 @@ public final class Voyages {
             int y = gy + haut - 34, w = 178; boolean plein = p.energie() >= p.reserve() - 2;
             if (p.ouvert()) bouton(g, mx, my, gx + 200, gy + 130, 88, 20, "Fermer", true, true, () -> geste(2, RIEN)); else bouton(g, mx, my, gx + 200, gy + 130, 88, 20, "Ouvrir", a != null && plein && p.mot().isEmpty(), true, () -> geste(1, a));
             int prix = p.ouvert() ? p.prend() : a == null ? 0 : a.ici() || a.univers().isEmpty() ? p.ici() : p.ailleurs();
+            int tient = p.ouvert() || a == null || a.ici() || a.univers().isEmpty() ? p.tientIci() : p.tientLoin(); if ((p.ouvert() || a != null && prix <= p.libre()) && tient != 0) t(g, tient < 0 ? "tient longtemps" : "tient " + Electricite.duree(tient), gx + 200, gy + 178, tient >= 0 && tient < 120 ? Electricite.Panneau.ROUGE : Ecrans.GRIS);
             if (prix > 0) { t(g, "Tenir ouvert", gx + 200, gy + 156, Ecrans.GRIS); t(g, Electricite.watts(prix), gx + 200, gy + 167, p.ouvert() || prix <= p.libre() ? Ecrans.CLAIR : Electricite.Panneau.ROUGE); }
-            // la réserve, en douze segments, comme l'anneau
-            int k = p.ouvert() ? 12 : (int) (12L * p.energie() / Math.max(1, p.reserve())); for (int i = 0; i < 12; i++) g.fill(gx + 8 + i * w / 12, y, gx + 6 + (i + 1) * w / 12, y + 7, p.faible() ? Electricite.Panneau.ROUGE : i < k ? 0xFF28B5C8 : Ecrans.CARTE);
-            String s = p.faible() ? "Le courant manque" : p.ouvert() ? "Ouvert" : plein ? "Prêt" : p.prend() > 0 ? 100L * p.energie() / p.reserve() + " % · prêt dans " + Electricite.duree((p.reserve() - p.energie()) / (double) p.prend()) : 100L * p.energie() / p.reserve() + " % · rien en trop sur le réseau"; t(g, court(s, 280), gx + 8, y + 11, Ecrans.GRIS);
+            // la réserve, un segment par bloc du cadre
+            int N = p.crans(), k = p.ouvert() ? N : (int) ((long) N * p.energie() / Math.max(1, p.reserve())); for (int i = 0; i < N; i++) g.fill(gx + 8 + i * w / N, y, gx + 7 + (i + 1) * w / N, y + 7, p.faible() ? Electricite.Panneau.ROUGE : i < k ? 0xFF28B5C8 : Ecrans.CARTE);
+            String s = p.faible() ? "Le courant manque · se ferme dans " + p.tientIci() + " s" : p.ouvert() ? p.tientIci() < 0 ? "Ouvert" : "Ouvert · tient " + Electricite.duree(p.tientIci()) + " avec ce qu'il y a" : plein ? "Prêt" : p.prend() > 0 ? 100L * p.energie() / p.reserve() + " % · prêt dans " + Electricite.duree((p.reserve() - p.energie()) / (double) p.prend()) : 100L * p.energie() / p.reserve() + " % · rien en trop sur le réseau"; t(g, court(s, 280), gx + 8, y + 11, Ecrans.GRIS);
         }
     }
 
-    /** Un tourbillon de lumière dans un anneau, plat, vu des deux côtés. Tout est calculé, aucune image. */
+    /** Un tourbillon de lumière, plat, vu des deux côtés ; dans un cadre : Passages. Tout est calculé, aucune image. */
     static final class PorteVue extends EntityRenderer<Porte> {
         PorteVue(EntityRendererProvider.Context c) { super(c); shadowRadius = 0; }
         @Override public ResourceLocation getTextureLocation(Porte p) { return InventoryMenu.BLOCK_ATLAS; }
@@ -104,7 +105,7 @@ public final class Voyages {
         }
         /** À travers une porte, son double est exactement dans le cadre : il ne se dessine pas. */
         @Override public boolean shouldRender(Porte p, net.minecraft.client.renderer.culling.Frustum f, double x, double y, double z) {
-            if (OU != null) try { Vec3 v = (Vec3) OU.invokeExact(); if (v != null && v.distanceToSqr(p.getX(), p.getY() + p.milieu(), p.getZ()) < .1) return false; } catch (Throwable t) { throw new IllegalStateException(t); }
+            if (OU != null) try { Vec3 v = (Vec3) OU.invokeExact(); if (v != null && Math.abs(v.x - p.getX()) < .1 && Math.abs(v.z - p.getZ()) < .1 && v.y > p.getY() && v.y < p.getY() + Math.max(2.6, 8)) return false; } catch (Throwable t) { throw new IllegalStateException(t); }
             return super.shouldRender(p, f, x, y, z);
         }
         @Override protected boolean shouldShowName(Porte p) { return !p.grande() && entityRenderDispatcher.distanceToSqr(p) < 64; }
@@ -112,8 +113,7 @@ public final class Voyages {
         @Override public void render(Porte e, float yaw, float p, PoseStack ps, MultiBufferSource b, int l) {
             float k = Mth.lerp(p, e.tailleAvant, e.taille), t = (e.tickCount + p) / 20; if (k < .01f) return; boolean tab = e.sorte().equals(Acces.TABLETTE);
             int[] c = tab ? new int[]{0x2B1A5E, 0x8F6BFF, 0xE9DFFF} : new int[]{0x062B3A, 0x28B5C8, 0xD8FBFF};
-            if (e.faible()) { float w = Mth.sin(t * 23) * Mth.sin(t * 7.3f); k *= .82f + .16f * w; if (w < -.55f) return; }   // le courant manque
-            ps.pushPose(); ps.translate(0, e.milieu(), 0); ps.mulPose(Axis.YP.rotationDegrees(-e.getYRot())); if (e.grande()) ps.scale(1.52f * k, 1.52f * k, 1); else ps.scale(.82f * k, 1.24f * k, 1);
+            ps.pushPose(); ps.translate(0, e.milieu(), 0); ps.mulPose(Axis.YP.rotationDegrees(-e.getYRot())); if (e.grande()) { Passages.rectangle(e, k, t, ps, b, getFont(), Math.sqrt(entityRenderDispatcher.distanceToSqr(e))); ps.popPose(); return; } ps.scale(.82f * k, 1.24f * k, 1);
             var m = ps.last(); VertexConsumer v = b.getBuffer(RenderType.debugQuads()); int S = 40, A = 9;
             if (!e.voit()) for (int a = 0; a < A; a++) for (int s = 0; s < S; s++) {
                 float r0 = a / (float) A, r1 = (a + 1f) / A;

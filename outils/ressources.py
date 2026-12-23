@@ -138,31 +138,17 @@ for on in (False, True):
         g = {"rotation": [25, 215, 0], "scale": [.5] * 3 if id == "poteau" else [.68] * 3, "translation": [0, -3.4 if id == "poteau" else 0, 0]}
         if on: js(A / f"models/item/{id}.json", {"parent": f"nexus:block/{id}", "display": {**IT, "gui": g}})
         js(A / f"blockstates/{id}.json", {"variants": {f"facing={f},lit={str(o).lower()}": {"model": f"nexus:block/{id}{'_on' if o else ''}", "y": y} for f, y in (("north", 0), ("east", 90), ("south", 180), ("west", 270)) for o in (False, True)}})
-# anneau : l'arc de cercle de chaque segment, taillé en baguettes d'un huitième de bloc (rayon 1,5 à 2,1) ; un filet de lumière à l'intérieur
-import math
-TOUR = [(0, -2), (1, -2), (2, -1), (2, 0), (2, 1), (1, 2), (0, 2), (-1, 2), (-2, 1), (-2, 0), (-2, -1), (-1, -2)]
-def arc(i):
-    cu, cv = TOUR[i]; sect = lambda u, v: int(((math.atan2(u, -v) / (2 * math.pi)) * 12 + .5) % 12); l = []
-    def bandes(r0, r1, z, ep, t, vif=False):
-        # en colonnes le long de l'axe où l'arc est le plus plat : moins de marches et moins de boîtes
-        plat = abs(cu) < 2
-        for k in range(-20, 20):
-            a0 = k / 8; am = a0 + 1 / 16; q = [n / 32 for n in range(-70, 70) if r0 <= math.hypot(am, n / 32 + 1 / 64) < r1 and (sect(am, n / 32 + 1 / 64) if plat else sect(n / 32 + 1 / 64, am)) == i]
-            if not q: continue
-            b0, b1 = min(q), max(q) + 1 / 32
-            if b1 - b0 > 3: continue
-            u0, u1, v0, v1 = (a0, a0 + 1 / 8, b0, b1) if plat else (b0, b1, a0, a0 + 1 / 8)
-            x, y = (u0 - cu + .5) * 16, (v0 - cv + .5) * 16; w, h = (u1 - u0) * 16, (v1 - v0) * 16
-            e = boite(0, (round(w, 3), round(h, 3), ep), "#" + t, "#" + t, (round(x, 3), round(y, 3), z), brillant=vif)
-            for fa in e["faces"].values(): fa["uv"] = [6, 6, 10, 10]
-            l.append(e)
-    bandes(1.5, 1.6, 4.5, 7, "lueur", on); bandes(1.6, 2.02, 3, 10, "coque"); bandes(1.74, 1.86, 2.6, 10.8, "lueur", on); bandes(2.02, 2.12, 4, 8, "arete"); return l
-for on in (False, True):
-    tx = {**TX, **({"lueur": "nexus:block/lueur_on"} if on else {})}; s_ = "_on" if on else ""
-    js(A / f"models/block/anneau_0{s_}.json", {"parent": "block/block", "textures": tx, "elements": [E((16, 10, 10), (0, 3, 3), "coque"), E((16, 1, 7), (0, 13, 4.5), "lueur", on), E((16, 2, 10.8), (0, 7, 2.6), "lueur", on), E((16, 1, 8), (0, 2, 4), "arete")]})
-    for i in range(12): js(A / f"models/block/anneau_{i + 1}{s_}.json", {"parent": "block/block", "textures": tx, "elements": arc(i)})
-js(A / "blockstates/anneau.json", {"variants": {f"large={str(g).lower()},lit={str(o).lower()},place={i}": {"model": f"nexus:block/anneau_{i}{'_on' if o else ''}", **({} if g else {"y": 90})} for g in (True, False) for o in (False, True) for i in range(13)}})
-js(A / "models/item/anneau.json", {"parent": "nexus:block/anneau_0", "display": {**IT, "gui": {"rotation": [25, 215, 0], "scale": [.68] * 3, "translation": [0, 0, 0]}}})
+# cadre de portail : un cube plein et sobre ; une rainure de lumière sur chaque face, dont la clarté suit LUMIERE. Ses connecteurs sont dessinés par le jeu (Passages.CadreVu)
+def rainure(d, c): d.rectangle((6, 6, 25, 25), outline=c); [d.line(p, fill=c) for p in ((0, 15, 5, 15), (0, 16, 5, 16), (26, 15, 31, 15), (26, 16, 31, 16), (15, 0, 15, 5), (16, 0, 16, 5), (15, 26, 15, 31), (16, 26, 16, 31))]
+cp = coque(32, (36, 40, 54)); d = ImageDraw.Draw(cp); d.rectangle((0, 0, 31, 31), outline=(66, 72, 94)); d.rectangle((1, 1, 30, 30), outline=(24, 27, 37)); d.rectangle((7, 7, 24, 24), fill=(29, 32, 44)); [d.line((8, y, 23, y), fill=(33, 37, 50)) for y in range(8, 24, 2)]; rainure(d, (17, 20, 28)); [d.point(p, fill=(104, 112, 138)) for p in ((3, 3), (28, 3), (3, 28), (28, 28))]; sauver(cp, "cadre_portail")
+for i, c in enumerate(((22, 74, 86), (34, 140, 158), (120, 236, 248)), 1): im = Image.new("RGBA", (32, 32), (0, 0, 0, 0)); rainure(ImageDraw.Draw(im), c + (255,)); sauver(im, f"cadre_portail_{i}")
+FACES = {"north": (0, 0, -1), "south": (0, 0, 1), "west": (-1, 0, 0), "east": (1, 0, 0), "down": (0, -1, 0), "up": (0, 1, 0)}
+for i in range(4):
+    e = [{"from": [0, 0, 0], "to": [16, 16, 16], "faces": {f: {"texture": "#c", "uv": [0, 0, 16, 16], "cullface": f} for f in FACES}}]
+    if i: e.append({"from": [-.01] * 3, "to": [16.01] * 3, "shade": False, "neoforge_data": {"block_light": 15, "sky_light": 15}, "faces": {f: {"texture": "#l", "uv": [0, 0, 16, 16], "cullface": f} for f in FACES}})
+    js(A / f"models/block/anneau_{i}.json", {"parent": "block/block", "render_type": "minecraft:cutout", "textures": {"c": "nexus:block/cadre_portail", "l": f"nexus:block/cadre_portail_{max(i, 1)}", "particle": "nexus:block/cadre_portail"}, "elements": e})
+js(A / "blockstates/anneau.json", {"variants": {f"lumiere={n}": {"model": f"nexus:block/anneau_{0 if n == 0 else 1 if n < 6 else 2 if n < 11 else 3}"} for n in range(16)}})
+js(A / "models/item/anneau.json", {"parent": "nexus:block/anneau_3"})
 js(A / "blockstates/poteau_haut.json", {"variants": {"": {"model": "nexus:block/poteau_haut"}}}); js(A / "models/block/poteau_haut.json", {"textures": {"particle": "nexus:block/coque_claire"}}); fr["block.nexus.poteau_haut"] = "Poteau électrique"; en["block.nexus.poteau_haut"] = "Power pole"
 ca = Image.new("RGBA", (16, 16), (0, 0, 0, 0)); d = ImageDraw.Draw(ca); [d.ellipse((2 + k, 3 + k, 13 - k, 12 - k), outline=c) for k, c in enumerate(((20, 22, 28), (58, 63, 82), (34, 37, 48)))]; d.line((11, 11, 14, 14), fill=(20, 22, 28), width=2); d.point((14, 14), fill=(236, 160, 92)); d.rectangle((6, 2, 8, 6), fill=(235, 120, 60)); sauver(ca, "cable", "item")
 js(A / "models/item/cable.json", {"parent": "minecraft:item/generated", "textures": {"layer0": "nexus:item/cable"}}); fr["item.nexus.cable"] = "Câble électrique"; en["item.nexus.cable"] = "Power cable"
@@ -212,14 +198,14 @@ ta = Image.new("RGBA", (16, 16), (0, 0, 0, 0)); d = ImageDraw.Draw(ta); d.rounde
 te = Image.new("RGBA", (16, 16), (0, 0, 0, 0)); d = ImageDraw.Draw(te); d.rounded_rectangle((4, 0, 11, 15), 1, fill=(21, 23, 31), outline=(92, 99, 124)); d.rectangle((5, 2, 10, 12), fill=(8, 24, 38)); d.ellipse((6, 4, 9, 7), outline=(40, 220, 230)); d.line((6, 10, 9, 10), fill=(226, 92, 62)); d.point((7, 14), fill=(143, 107, 255)); sauver(te, "telephone", "item")
 pl = Image.new("RGBA", (16, 16), (0, 0, 0, 0)); d = ImageDraw.Draw(pl); d.rectangle((1, 2, 14, 13), fill=(30, 58, 120), outline=(140, 170, 240)); [d.line((x, 3, x, 12), fill=(42, 76, 148)) for x in (5, 9, 13)]; d.rectangle((4, 5, 9, 10), outline=(226, 236, 255)); d.line((4, 5, 7, 3), fill=(170, 196, 255)); d.line((9, 5, 12, 3), fill=(170, 196, 255)); d.line((7, 3, 12, 3), fill=(170, 196, 255)); d.line((12, 3, 12, 8), fill=(170, 196, 255)); d.line((9, 10, 12, 8), fill=(170, 196, 255)); d.point((11, 11), fill=(154, 140, 255)); sauver(pl, "plan", "item")
 for k, f, e in (("plan", "Plan de bion", "Bion blueprint"), ("telephone", "Téléphone", "Phone"), ("porte", "Portail à déballer", "Packed portal"), ("tablette", "Tablette des ailleurs", "Elsewhere tablet")): js(A / f"models/item/{k}.json", {"parent": "minecraft:item/generated", "textures": {"layer0": f"nexus:item/{k}"}}); fr[f"item.nexus.{k}"] = f; en[f"item.nexus.{k}"] = e
-for k, f, e in (("porte", "Portail", "Portal"), ("corps", "Voyageur", "Traveller")): fr[f"entity.nexus.{k}"] = f; en[f"entity.nexus.{k}"] = e
+for k, f, e in (("echo", "Écho", "Echo"), ("porte", "Portail", "Portal"), ("corps", "Voyageur", "Traveller")): fr[f"entity.nexus.{k}"] = f; en[f"entity.nexus.{k}"] = e
 for id in C["composants"]: sauver(piece(id), id, "item"); js(A / f"models/item/{id}.json", {"parent": "minecraft:item/generated", "textures": {"layer0": f"nexus:item/{id}"}})
 for id, b in C["bions"].items():
     if b.get("ancien"): continue
     ing = [f"nexus:{c}" for c, n in b["recette"].items() for _ in range(n)]; assert len(ing) <= 9, id; rec(id, ing, f"nexus:{id}")
 rec("tuyau", ["minecraft:copper_ingot"] * 3, "nexus:tuyau", 6); rec("cle_tuyau", ["minecraft:iron_ingot", "minecraft:iron_ingot", "minecraft:copper_ingot"], "nexus:cle_tuyau"); rec("tablette", ["nexus:xiao_s3", "nexus:batterie", "nexus:coque", "minecraft:ender_eye", "minecraft:echo_shard", "minecraft:glass_pane"], "nexus:tablette"); rec("telephone", ["nexus:xiao_s3", "nexus:batterie", "nexus:coque", "minecraft:glass_pane", "minecraft:redstone"], "nexus:telephone"); rec("etal", ["minecraft:oak_planks", "minecraft:oak_planks", "minecraft:copper_ingot"], "nexus:etal"); rec("magasin", ["minecraft:iron_ingot", "minecraft:iron_ingot", "minecraft:glass_pane", "minecraft:redstone"], "nexus:magasin")
 for b in ("tuyau", "magasin", "anneau", *machines(False)): js(D / f"loot_table/blocks/{b}.json", {"type": "minecraft:block", "pools": [{"rolls": 1, "entries": [{"type": "minecraft:item", "name": f"nexus:{b}"}], "conditions": [{"condition": "minecraft:survives_explosion"}]}]})
-N = {"cadre": ("Cubion", "Cubion"), "colis": ("Colis", "Parcel"), "etal": ("Étal", "Market stall"), "magasin": ("Magasin stellaire", "Stellar store"), "tuyau": ("Tuyau", "Pipe"), "poteau": ("Poteau électrique", "Power pole"), "generateur": ("Générateur", "Generator"), "panneau": ("Panneau solaire", "Solar panel"), "bloc_batterie": ("Bloc batterie", "Battery bank"), "interrupteur": ("Interrupteur", "Power switch"), "lampe": ("Lampe", "Lamp"), "prise": ("Prise", "Outlet"), "anneau": ("Segment d'anneau", "Ring segment"), "pupitre": ("Pupitre de portail", "Portal console")}
+N = {"cadre": ("Cubion", "Cubion"), "colis": ("Colis", "Parcel"), "etal": ("Étal", "Market stall"), "magasin": ("Magasin stellaire", "Stellar store"), "tuyau": ("Tuyau", "Pipe"), "poteau": ("Poteau électrique", "Power pole"), "generateur": ("Générateur", "Generator"), "panneau": ("Panneau solaire", "Solar panel"), "bloc_batterie": ("Bloc batterie", "Battery bank"), "interrupteur": ("Interrupteur", "Power switch"), "lampe": ("Lampe", "Lamp"), "prise": ("Prise", "Outlet"), "anneau": ("Cadre de portail", "Portal frame"), "pupitre": ("Pupitre de portail", "Portal console")}
 for k, (f, e) in N.items(): fr[f"block.nexus.{k}"] = f; en[f"block.nexus.{k}"] = e
 for k, f, e in (("vaisseau", "Vaisseau", "Ship"), ("cubion_tuyau", "Cubion sur tuyau", "Pipe cubion")): fr[f"entity.nexus.{k}"] = f; en[f"entity.nexus.{k}"] = e
 for k, f, e in (("key.categories.nexus", "Nexus", "Nexus"), ("key.nexus.zoom", "Voir de près", "Zoom"), ("key.nexus.regarder", "Regarder ce que j'ai en main", "Inspect held bion")): fr[k] = f; en[k] = e

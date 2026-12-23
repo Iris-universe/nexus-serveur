@@ -51,9 +51,9 @@ public final class Registre {
 
     /** Les machines électriques, une par genre. */
     public static final Map<Courant.Genre, DeferredBlock<ElecBlock>> ELEC = new EnumMap<>(Courant.Genre.class); static final List<DeferredItem<BlockItem>> O_ELEC = new ArrayList<>();
-    static { for (var g : Courant.Genre.values()) { if (g == Courant.Genre.CADRE) continue;  var b = BLOCS.register(g == Courant.Genre.BATTERIE ? "bloc_batterie" : g == Courant.Genre.PORTAIL ? "pupitre" : g.name().toLowerCase(Locale.ROOT), () -> new ElecBlock(g, metal().noOcclusion().pushReaction(PushReaction.BLOCK).isRedstoneConductor((s, l, p) -> false).lightLevel(s -> !s.getValue(ElecBlock.ALLUME) ? 0 : g == Courant.Genre.LAMPE ? 15 : g == Courant.Genre.GENERATEUR ? 6 : 0))); ELEC.put(g, b); O_ELEC.add(OBJETS.registerSimpleBlockItem(b)); } }
+    static { for (var g : Courant.Genre.values()) { if (g == Courant.Genre.CADRE || g == Courant.Genre.PASSAGE) continue;  var b = BLOCS.register(g == Courant.Genre.BATTERIE ? "bloc_batterie" : g == Courant.Genre.PORTAIL ? "pupitre" : g.name().toLowerCase(Locale.ROOT), () -> new ElecBlock(g, metal().noOcclusion().pushReaction(PushReaction.BLOCK).isRedstoneConductor((s, l, p) -> false).lightLevel(s -> !s.getValue(ElecBlock.ALLUME) ? 0 : g == Courant.Genre.LAMPE ? 15 : g == Courant.Genre.GENERATEUR ? 6 : 0))); ELEC.put(g, b); O_ELEC.add(OBJETS.registerSimpleBlockItem(b)); } }
     static final DeferredBlock<PoteauHaut> POTEAU_HAUT = BLOCS.register("poteau_haut", () -> new PoteauHaut(metal().noOcclusion().noLootTable().pushReaction(PushReaction.BLOCK).isRedstoneConductor((s, l, p) -> false)));
-    public static final DeferredBlock<AnneauBlock> ANNEAU = BLOCS.register("anneau", () -> new AnneauBlock(metal().noOcclusion().pushReaction(PushReaction.BLOCK).isRedstoneConductor((s, l, p) -> false).lightLevel(s -> s.getValue(AnneauBlock.ALLUME) ? 9 : 0)));
+    public static final DeferredBlock<AnneauBlock> ANNEAU = BLOCS.register("anneau", () -> new AnneauBlock(metal().pushReaction(PushReaction.BLOCK).isRedstoneConductor((s, l, p) -> false).strength(1.5f, 6)));
     static final DeferredItem<BlockItem> O_ANNEAU = OBJETS.registerSimpleBlockItem(ANNEAU);
     public static final DeferredItem<CableItem> CABLE = OBJETS.register("cable", () -> new CableItem(new Item.Properties()));
     public static final Supplier<DataComponentType<GlobalPos>> DEBUT = COMPOSANTS.registerComponentType("debut", b -> b.persistent(GlobalPos.CODEC).networkSynchronized(GlobalPos.STREAM_CODEC));
@@ -61,7 +61,7 @@ public final class Registre {
     public static final Supplier<DataComponentType<Integer>> DEBUT_N = COMPOSANTS.registerComponentType("debut_n", b -> b.persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT));
     public static final Supplier<BlockEntityType<ElecBE>> ELEC_BE = BES.register("elec", () -> BlockEntityType.Builder.of(ElecBE::new, ELEC.values().stream().map(DeferredBlock::get).toArray(Block[]::new)).build(null));
 
-    public static final Supplier<BlockEntityType<CadreBE>> CADRE_BE = BES.register("cadre", () -> BlockEntityType.Builder.of(CadreBE::new, CADRE.get()).build(null));
+    public static final Supplier<BlockEntityType<CadreBE>> CADRE_BE = BES.register("cadre", () -> BlockEntityType.Builder.of(CadreBE::new, CADRE.get(), ANNEAU.get()).build(null));
     public static final Supplier<BlockEntityType<ColisBE>> COLIS_BE = BES.register("colis", () -> BlockEntityType.Builder.of(ColisBE::new, COLIS.get()).build(null));
     public static final Supplier<BlockEntityType<EtalBE>> ETAL_BE = BES.register("etal", () -> BlockEntityType.Builder.of(EtalBE::new, ETAL.get()).build(null));
 
@@ -69,6 +69,7 @@ public final class Registre {
     public static final Supplier<EntityType<CubionTuyau>> CUBION_TUYAU = ENTITES.register("cubion_tuyau", () -> EntityType.Builder.<CubionTuyau>of(CubionTuyau::new, MobCategory.MISC).sized(0.125f, 0.125f).fireImmune().clientTrackingRange(6).updateInterval(2).build("cubion_tuyau"));
 
     public static final Supplier<EntityType<Porte>> PORTE = ENTITES.register("porte", () -> EntityType.Builder.<Porte>of(Porte::new, MobCategory.MISC).sized(1.3f, 2.6f).fireImmune().clientTrackingRange(8).updateInterval(20).build("porte"));
+    public static final Supplier<EntityType<Echo>> ECHO = ENTITES.register("echo", () -> EntityType.Builder.<Echo>of(Echo::new, MobCategory.MISC).sized(1.6f, 2.2f).noSave().noSummon().fireImmune().clientTrackingRange(16).updateInterval(20).build("echo"));
     public static final Supplier<EntityType<Corps>> CORPS = ENTITES.register("corps", () -> EntityType.Builder.<Corps>of(Corps::new, MobCategory.CREATURE).sized(.6f, .9f).clientTrackingRange(8).build("corps"));
 
     /** Les objets du catalogue, dans l'ordre du fichier. */

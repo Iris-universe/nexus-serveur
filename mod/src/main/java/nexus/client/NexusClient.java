@@ -45,15 +45,15 @@ public class NexusClient {
             for (var b : Catalogue.BIONS.values()) if (b.surGrille()) { e.register(CadreModele.lieu(b.id())); if (!b.id().equals("cubion") && b.leds() == 0) e.register(CadreModele.lieu(b.id() + "_on")); }
             for (String d : DECORS) e.register(CadreModele.lieu(d));
         });
-        bus.addListener((ModelEvent.ModifyBakingResult e) -> e.getModels().replaceAll((k, m) -> k.id().equals(Registre.id("cadre")) ? new CadreModele(m)
+        bus.addListener((ModelEvent.ModifyBakingResult e) -> e.getModels().replaceAll((k, m) -> k.id().equals(Registre.id("anneau")) && !k.variant().equals("inventory") ? new Passages.CadreVu(m) : k.id().equals(Registre.id("cadre")) ? new CadreModele(m)
             : k.id().equals(Registre.id("tuyau")) && !k.variant().equals("inventory") ? new TuyauModele(m) : k.id().equals(Registre.id("cubion")) && k.variant().equals("inventory") ? new CadreModele.Contenu(m) : k.id().equals(Registre.id("piece")) && k.variant().equals("inventory") ? new Boites.EnMain(m) : k.variant().equals("inventory") && Catalogue.BIONS.containsKey(k.id().getPath()) && Catalogue.BIONS.get(k.id().getPath()).leds() > 0 ? new Matrice.EnMain(new Clips.EnMain(m, Catalogue.BIONS.get(k.id().getPath())), Catalogue.BIONS.get(k.id().getPath())) : k.variant().equals("inventory") && Catalogue.BIONS.containsKey(k.id().getPath()) && !Catalogue.BIONS.get(k.id().getPath()).connecteurs().isEmpty() ? new Clips.EnMain(m, Catalogue.BIONS.get(k.id().getPath())) : m));
         bus.addListener((ModelEvent.BakingCompleted e) -> CadreModele.recharger(e.getModels()));
         bus.addListener((RegisterKeyMappingsEvent e) -> { e.register(ZOOM); e.register(REGARDER); });
-        bus.addListener((RegisterGuiLayersEvent e) -> e.registerAbove(VanillaGuiLayers.CROSSHAIR, Registre.id("visee"), (g, t) -> etiquette(g))); bus.addListener((RegisterGuiLayersEvent e) -> e.registerAbove(VanillaGuiLayers.HOTBAR, Registre.id("barres"), (g, t) -> Telephone.barres(g)));
+        bus.addListener((RegisterGuiLayersEvent e) -> e.registerAbove(VanillaGuiLayers.CROSSHAIR, Registre.id("visee"), (g, t) -> etiquette(g))); bus.addListener((RegisterGuiLayersEvent e) -> e.registerAbove(VanillaGuiLayers.HOTBAR, Registre.id("retour"), (g, t) -> Passages.fleche(g))); bus.addListener((RegisterGuiLayersEvent e) -> e.registerAbove(VanillaGuiLayers.HOTBAR, Registre.id("barres"), (g, t) -> Telephone.barres(g)));
         bus.addListener((EntityRenderersEvent.RegisterRenderers e) -> {
             e.registerEntityRenderer(Registre.VAISSEAU.get(), VaisseauVu::new);
             e.registerEntityRenderer(Registre.CUBION_TUYAU.get(), CubionVu::new);
-            e.registerEntityRenderer(Registre.PORTE.get(), Voyages.PorteVue::new); e.registerEntityRenderer(Registre.CORPS.get(), Voyages.CorpsVu::new);
+            e.registerEntityRenderer(Registre.PORTE.get(), Voyages.PorteVue::new); e.registerEntityRenderer(Registre.ECHO.get(), Passages.EchoVue::new); e.registerEntityRenderer(Registre.CORPS.get(), Voyages.CorpsVu::new);
             e.registerBlockEntityRenderer(Registre.ELEC_BE.get(), c -> new Electricite.Cables());
             e.registerBlockEntityRenderer(Registre.ETAL_BE.get(), c -> new EtalVu(c.getItemRenderer()));
         });
@@ -136,7 +136,7 @@ public class NexusClient {
     private static void decrocher(InputEvent.InteractionKeyMappingTriggered e) {
         Minecraft mc = Minecraft.getInstance(); if (!e.isAttack() || mc.player == null || mc.level == null) return;
         if (tenu) { e.setCanceled(true); e.setSwingHand(false); return; }
-        if (!(mc.hitResult instanceof BlockHitResult h) || h.getType() != HitResult.Type.BLOCK || !(mc.level.getBlockState(h.getBlockPos()).getBlock() instanceof CadreBlock)) return;
+        if (!(mc.hitResult instanceof BlockHitResult h) || h.getType() != HitResult.Type.BLOCK || !(mc.level.getBlockState(h.getBlockPos()).getBlock() instanceof CadreBlock z) || z instanceof AnneauBlock) return;
         e.setCanceled(true); tenu = true; Vue v = aCasser(); if (v != null) PacketDistributor.sendToServer(new Reseau.Retirer(v.pos, v.p.pose));
     }
     /** Le contour de ce qu'on vise, pas de tout le bloc. */
@@ -154,7 +154,7 @@ public class NexusClient {
             boolean coupe = k == TuyauBlock.Lien.RELIE; Vec3 v = e.getCamera().getPosition(); AABB b = TuyauBlock.bras(d).bounds().move(p); if (mc.level.getBlockState(p.relative(d)).getBlock() instanceof TuyauBlock) b = b.minmax(TuyauBlock.bras(d.getOpposite()).bounds().move(p.relative(d)));
             LevelRenderer.renderLineBox(e.getPoseStack(), e.getMultiBufferSource().getBuffer(RenderType.lines()), b.move(v.reverse()), coupe ? 1 : .3f, coupe ? .6f : 1, coupe ? .2f : .5f, 1); return;
         }
-        if (!(mc.level.getBlockState(h.getBlockPos()).getBlock() instanceof CadreBlock)) return;
+        if (!(mc.level.getBlockState(h.getBlockPos()).getBlock() instanceof CadreBlock z) || z instanceof AnneauBlock) return;
         e.setCanceled(true); Posee p = vise(h); if (p == null) return;
         Vec3 o = Vec3.atLowerCornerOf(h.getBlockPos()).subtract(e.getCamera().getPosition()); int c = p.pose.bion().couleur();
         LevelRenderer.renderLineBox(e.getPoseStack(), e.getMultiBufferSource().getBuffer(RenderType.lines()), p.pose.boite().inflate(.0008).move(o), (c >> 16 & 255) / 255f, (c >> 8 & 255) / 255f, (c & 255) / 255f, .9f);

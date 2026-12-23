@@ -10,6 +10,6 @@ public record Borne(BlockPos pos, int n) {
     static Borne de(BlockPos p, Pose q) { return new Borne(p.immutable(), 1 + (q.x() * 64 + q.y()) * 64 + q.z()); }
     static Borne de(CadreBE.Noeud n) { return de(n.be().getBlockPos(), n.p().pose); }
     /** Un bion, pas un bloc. */ boolean bion() { return n > 0; }
-    static void ecrire(CompoundTag t, String k, Collection<Borne> l) { t.putLongArray(k, l.stream().mapToLong(b -> b.pos.asLong()).toArray()); if (l.stream().anyMatch(Borne::bion)) t.putIntArray(k + "n", l.stream().mapToInt(Borne::n).toArray()); }
+    static void ecrire(CompoundTag t, String k, Collection<Borne> l) { t.putLongArray(k, l.stream().mapToLong(b -> b.pos.asLong()).toArray()); if (l.stream().anyMatch(b -> b.n != 0)) t.putIntArray(k + "n", l.stream().mapToInt(Borne::n).toArray()); }
     static List<Borne> lire(CompoundTag t, String k) { long[] p = t.getLongArray(k); int[] n = t.getIntArray(k + "n"); List<Borne> l = new ArrayList<>(); for (int i = 0; i < p.length; i++) l.add(new Borne(BlockPos.of(p[i]), i < n.length ? n[i] : 0)); return l; }
 }

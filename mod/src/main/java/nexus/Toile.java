@@ -61,7 +61,7 @@ public final class Toile {
             if (a.s.portee == 0 || b.s.portee == 0 || a.s.p.distanceTo(b.s.p) > a.s.portee + b.s.portee) continue; if (Boolean.TRUE.equals(Machines.de(a.l).voit(a.s, b.s))) unir(u, List.of(i, j));
         }
         List<Sortie> dehors = new ArrayList<>();
-        for (ServerLevel w : s.getAllLevels()) for (var q : Courant.de(w).portails.values()) if (q.portail.ouvert() && q.circuit.courant && q.portail.pied != null) porte(s, l, u, dehors, w, Portail.bas(q.portail.pied), q.portail.vers, q.portail.paire);
+        for (ServerLevel w : s.getAllLevels()) for (var q : Courant.de(w).portails.values()) if (q.portail.ouvert() && q.circuit.courant) porte(s, l, u, dehors, w, q.portail.cadre.pied(), q.portail.vers, q.portail.paire);
         PORTES.removeIf(p -> p.isRemoved() || p.vers() == null); for (Porte p : PORTES) if (p.ouverte()) porte(s, l, u, dehors, (ServerLevel) p.level(), p.position(), p.vers(), p.paire());
         sorties = List.copyOf(dehors); List<Relais> f = new ArrayList<>(); NET.clear(); NET_ICI.clear();
         for (int i = 0; i < n; i++) { int r = tete(u, i); f.add(new Relais(l.get(i).l, l.get(i).s, r)); if (l.get(i).s.ouverte()) { NET.put(r, true); NET_ICI.put(r, true); } } relais = f; CABLES.clear(); for (int i = 0; i < n; i++) CABLES.put(c.get(i), tete(u, i)); Nid.changer();
@@ -74,7 +74,7 @@ public final class Toile {
         else { b = new TreeSet<>(); for (int i = 0; i < l.size(); i++) { var x = l.get(i); if (x.l == la && x.s.portee > 0 && Math.hypot(x.s.p.x - vers.x(), x.s.p.z - vers.z()) <= x.s.portee) b.add(i); } }
         if (b.isEmpty()) return; List<Integer> tous = new ArrayList<>(a); tous.addAll(b); unir(u, tous);
     }
-    /** Les portes de tablette ouvertes et chargées ; un portail électrique, lui, est connu par son pupitre. */
+    /** Les portes de tablette ouvertes et chargées ; un portail électrique, lui, est connu par son cadre. */
     private static final Set<Porte> PORTES = Collections.newSetFromMap(new IdentityHashMap<>());
     static void porte(Porte p) { if (PORTES.add(p)) sale = true; }
 

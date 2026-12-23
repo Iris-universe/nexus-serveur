@@ -161,11 +161,11 @@ public final class EtabliEcran extends Ecrans.Base {
 
     // --- 3 le comportement ------------------------------------------------------------------------------------------------------------------------
     private static final int BL = 118, BH = 27;
-    private static int teinte(Programme.Sorte s) { return s.quand ? Ecrans.VIF : s.ordinal() <= Programme.Sorte.SI.ordinal() ? BLEU : Ecrans.VERT; }
+    private static int teinte(Programme.Sorte s) { return s.partie() == 0 ? Ecrans.VIF : s.partie() == 1 ? BLEU : Ecrans.VERT; }
     private void comportement(GuiGraphics g, int mx, int my, int bas) {
         int x = gx + 8, y = gy + 27; String dit = "";
         for (int partie = 0; partie < 3; partie++) { titre(g, new String[]{"Quand…", "Entre les deux", "Il fait"}[partie], x, y); y += 10;
-            for (var s : Programme.Sorte.values()) { if ((s.quand ? 0 : s.ordinal() <= Programme.Sorte.SI.ordinal() ? 1 : 2) != partie) continue; String m = p.manque(s); boolean sur = mx >= x && mx < x + G + 18 && my >= y && my < y + 13; g.fill(x, y, x + G + 18, y + 13, sur && m == null ? Ecrans.SURVOL : Ecrans.CARTE); g.fill(x, y, x + 2, y + 13, m == null ? teinte(s) : 0xFF2A3350); t(g, court(s.nom, G + 10), x + 6, y + 3, m == null ? Ecrans.CLAIR : 0xFF4A5470); if (sur && m != null) dit = "Il faut " + m;
+            for (var s : Programme.Sorte.values()) { if (s.partie() != partie) continue; String m = p.manque(s); boolean sur = mx >= x && mx < x + G + 18 && my >= y && my < y + 13; g.fill(x, y, x + G + 18, y + 13, sur && m == null ? Ecrans.SURVOL : Ecrans.CARTE); g.fill(x, y, x + 2, y + 13, m == null ? teinte(s) : 0xFF2A3350); t(g, court(s.nom, G + 10), x + 6, y + 3, m == null ? Ecrans.CLAIR : 0xFF4A5470); if (sur && m != null) dit = "Il faut " + m;
                 if (m == null && p.blocs.size() < Plan.BLOCS_MAX) zones.add(new Zone(x, y, G + 18, 13, () -> poser(s))); y += 14; } y += 4; }
         vx = x + G + 24; vy = gy + 27; vl = larg - G - 40; vh = bas - vy - 6; g.fill(vx, vy, vx + vl, vy + vh, FOND); g.renderOutline(vx, vy, vl, vh, Ecrans.TRAIT); g.enableScissor(vx + 1, vy + 1, vx + vl - 1, vy + vh - 1);
         for (int i = vx + 12; i < vx + vl; i += 16) for (int j = vy + 12; j < vy + vh; j += 16) g.fill(i, j, i + 1, j + 1, 0xFF1B2236);

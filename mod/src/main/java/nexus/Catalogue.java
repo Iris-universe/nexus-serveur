@@ -55,7 +55,10 @@ public final class Catalogue {
     /** Une pièce de plus, sans rien changer aux autres : un bion qui vient d'être inventé. */
     private static Bion de(Reseau.PieceVue p) { return new Bion(p.id(), p.nom(), p.etat(), Collections.max(p.taille()), 0, p.effet(), Map.of(), p.taille(), p.bouton(), p.montage(), 0, p.outil(), p.secteur(), p.connecteurs(), p.ossature(), p.foyer()); }
     static void ajouter(Reseau.PieceVue p) { Map<String, Bion> m = new LinkedHashMap<>(venues); m.put(p.id(), de(p)); venues = Collections.unmodifiableMap(m); }
-    public static Bion bion(String id) { Bion b = BIONS.get(id); return b != null ? b : venues.get(id); }
+    /** Le bloc de cadre d'un portail (AnneauBlock), vu comme une pièce : un mètre plein, un connecteur au milieu de chaque face, et un câble s'y branche. Ni vendu, ni posé à la main. */
+    static final String CADRE = "cadre_portail";
+    private static final Bion LE_CADRE = new Bion(CADRE, "Cadre de portail", "idee", 1024, 0, "", Map.of(), List.of(1024, 1024, 1024), false, Montage.du(CADRE), 0, false, true, Connecteur.lire(JsonParser.parseString("{\"connecteurs\":[\"nord\",\"sud\",\"est\",\"ouest\",\"haut\",\"bas\"]}").getAsJsonObject(), List.of(1024, 1024, 1024)), false, false);
+    public static Bion bion(String id) { Bion b = BIONS.get(id); return b != null ? b : id.equals(CADRE) ? LE_CADRE : venues.get(id); }
     static {
         try (var r = new InputStreamReader(Objects.requireNonNull(Catalogue.class.getResourceAsStream("/catalogue.json")), StandardCharsets.UTF_8)) {
             JsonObject o = JsonParser.parseReader(r).getAsJsonObject();

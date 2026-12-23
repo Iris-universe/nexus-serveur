@@ -96,7 +96,7 @@ public record Connecteur(float x, float y, float z, Direction vers, int taille) 
     /** @param ou le point visé, en mm dans ce bloc @param n le côté visé @param dedans on vise le fond d'une cage : on se clipse contre elle, de l'intérieur */
     static Clip viser(net.minecraft.core.BlockPos bloc, Posee sur, double[] ou, Direction n, boolean dedans, Catalogue.Bion b, int rot, boolean fin) {
         if (b.connecteurs().isEmpty() || b.creux()) return null; Place m = null; double dm = 1e9; int a = n.getAxis().ordinal(), u = (a + 1) % 3, v = (a + 2) % 3;
-        for (Place l : places(sur)) { if (l.vers != (dedans ? n.getOpposite() : n)) continue; double e = Math.max(Math.abs(ou[u] - l.p[u]), Math.abs(ou[v] - l.p[v])); if (e < dm && e <= (fin ? Math.max(5, l.c.taille / 4) : l.c.taille == GRAND ? 40 : 24)) { dm = e; m = l; } }
+        for (Place l : places(sur)) { if (l.vers != (dedans ? n.getOpposite() : n)) continue; double e = Math.max(Math.abs(ou[u] - l.p[u]), Math.abs(ou[v] - l.p[v])); if (e < dm && e <= (sur.pose.bion().mm() > 512 && !fin ? 512 : fin ? Math.max(5, l.c.taille / 4) : l.c.taille == GRAND ? 40 : 24)) { dm = e; m = l; } }
         if (m == null) return null; int r = tourne(b, rot, n.getOpposite()); if (r < 0) return null; Connecteur c = null; for (Connecteur x : b.connecteurs()) if (Rot.tourner(r, x.vers) == n.getOpposite() && (c == null || x.taille == m.c.taille && c.taille != x.taille)) c = x;
         // sur la grille si ça tombe juste ; sinon au mm, comme une pièce vissée
         for (boolean exacte : new boolean[]{false, true}) {

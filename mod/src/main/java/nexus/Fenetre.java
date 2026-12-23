@@ -9,7 +9,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 
 /**
- * Voir le monde à travers une porte, quand Immersive Portals est là (facultatif) : deux de ses portails ovales, un par face, dans l'anneau.
+ * Voir le monde à travers une porte, quand Immersive Portals est là (facultatif) : deux de ses portails, un par face : un rectangle dans un cadre, un ovale pour une tablette.
  * Ils montrent, c'est tout : passer reste l'affaire de Porte, avec ses règles d'accès. Fabriqués par leurs données, sans dépendre de son code.
  */
 final class Fenetre {
@@ -24,9 +24,9 @@ final class Fenetre {
         List<Entity> r = new ArrayList<>(); double a = Math.toRadians(p.getYRot());
         for (int s = -1; s <= 1; s += 2) {
             Entity e = type.create(l); if (e == null) break; CompoundTag t = new CompoundTag(); ListTag pos = new ListTag(); for (double v : new double[]{p.getX(), p.getY() + p.milieu(), p.getZ()}) pos.add(DoubleTag.valueOf(v)); t.put("Pos", pos);
-            t.putDouble("width", 2 * (p.grande() ? Portail.RAYON : MOITIE_L)); t.putDouble("height", 2 * (p.grande() ? Portail.RAYON : MOITIE_H)); vecteur(t, "axisW", new Vec3(s * Math.cos(a), 0, s * Math.sin(a))); vecteur(t, "axisH", new Vec3(0, 1, 0)); vecteur(t, "destination", arrivee.add(0, p.milieu(), 0)); t.putString("dimensionTo", Acces.nom(vers));
+            t.putDouble("width", p.grande() ? p.largeur() : 2 * MOITIE_L); t.putDouble("height", p.grande() ? p.hauteur() : 2 * MOITIE_H); vecteur(t, "axisW", new Vec3(s * Math.cos(a), 0, s * Math.sin(a))); vecteur(t, "axisH", new Vec3(0, 1, 0)); vecteur(t, "destination", arrivee.add(0, p.milieu(), 0)); t.putString("dimensionTo", Acces.nom(vers));
             for (String k : List.of("teleportable", "interactable", "hasCrossPortalCollision", "fuseView")) t.putBoolean(k, false); for (String k : List.of("doRenderPlayer", "isVisible")) t.putBoolean(k, true);
-            t.putDouble("scale", 1); t.putDouble("rotationA", 1); t.putString("portalTag", "nexus"); t.put("portalShape", ovale());
+            t.putDouble("scale", 1); t.putDouble("rotationA", 1); t.putString("portalTag", "nexus"); if (!p.grande()) t.put("portalShape", ovale());
             e.load(t); NOTRES.add(e.getUUID()); if (l.addFreshEntity(e)) r.add(e); else NOTRES.remove(e.getUUID());
         }
         return r;

@@ -3,21 +3,25 @@ package nexus;
 import com.google.gson.JsonObject;
 import java.util.*;
 import net.minecraft.core.*;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.nbt.*;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.*;
 import net.minecraft.sounds.*;
-import net.minecraft.world.level.Level;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.*;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
- * Le portail normal : un anneau de 12 segments et son pupitre, branché au réseau (Courant). Sa réserve se remplit avec ce que le réseau a de trop,
- * un segment s'allume à chaque douzième. L'ouvrir vide la réserve ; le tenir ouvert consomme sans arrêt, plus cher vers une autre machine.
- * Plus de courant : il vacille, puis se ferme avec son double. C'est le pupitre qui décide, même quand personne n'est là : les deux portes ne font que le suivre.
+ * Le portail normal : un cadre rectangulaire (Cadre), branché au réseau (Courant) par un câble ou par ce qu'on y clipse. Sa réserve se remplit, ses blocs
+ * s'allument de bas en haut. L'ouvrir vide la réserve, sauf un dixième gardé en secours ; le tenir ouvert consomme sans arrêt, plus cher vers une autre machine.
+ * On sait d'avance combien de temps il tient : sa lumière baisse deux minutes avant, il vacille une demi-minute, puis se ferme avec son double.
+ * Celui qui est resté là-bas revient quand même : voir Retours.
  */
 public final class Portail {
-    /** Ce que coûte un portail ici : `portail` dans univers.json. Joules, puis watts. */
+    /** Ce que coûte un portail ici : `portail` dans univers.json, pour un passage de 3 × 3. Joules, puis watts. */
     record Regle(int reserve, int charge, int ici, int ailleurs) {
         static final Regle BASE = new Regle(100_000, 1000, 150, 400);
         static Regle lire(JsonObject u) {
@@ -27,100 +31,183 @@ public final class Portail {
         private static int n(JsonObject o, String k, int d) { return o.has(k) ? o.get(k).getAsInt() : d; }
     }
     static volatile Regle regle = Regle.BASE;
-    /** Du pupitre à l'anneau ; rayon du passage ; vacille ; bail d'un double chez le voisin (ms). */
-    static final int PORTEE = 8, VACILLE = 100, BAIL = 60_000; public static final float RAYON = 1.5f;
+    /** Du cadre au pupitre ; vacille, puis pâlit avant de se fermer (ticks) ; bail d'un double chez le voisin (ms). */
+    public static final int PORTEE = 8, VACILLE = 600, PALIT = 2400, BAIL = 60_000; static final double SECOURS = .1;
+    static final int SEUL_AU_MOINS = 60;
 
     /** Le numéro partagé par la porte et son double ; null = fermé. */ UUID paire;
-    /** La dernière destination : la redstone y rouvre. */ Adresse vers;
-    /** Le bas du passage, au milieu, et si l'anneau est dans le plan est-ouest ; null = pas d'anneau. */ BlockPos pied; boolean large;
-    /** Heure du monde où il lâche, 0 = tout va bien. */ long lache;
-    private int allumes = -1;
+    /** La dernière destination : un bouton ou la redstone y rouvre. */ Adresse vers;
+    Cadre cadre; /** Il ne manque aucun bloc. */ boolean entier;
+    /** Ouvert par quelqu'un, et jamais refermé à la main : le courant revenu, il se rouvre seul. */ boolean voulu;
+    private boolean signal;
+    /** Heure du monde où il lâche faute de courant, 0 = tout va bien ; heure où il se fermera avec ce qu'il a, 0 = on n'en voit pas la fin. */ long lache, fin;
+    private long revu; private int calculs = -1, allumes = -1, clair = -1; private String vu = "";
     boolean ouvert() { return paire != null; }
-    double demande() { return !ouvert() ? 0 : vers.ici() ? regle.ici : regle.ailleurs; }
-    static Vec3 bas(BlockPos p) { return new Vec3(p.getX() + .5, p.getY(), p.getZ() + .5); }
+    private double part() { return cadre == null ? 1 : cadre.part(); }
+    double reserve() { return regle.reserve * part(); }
+    double charge() { return regle.charge * part(); }
+    double watts(boolean ici) { return Math.round((ici ? regle.ici : regle.ailleurs) * part()); }
+    double demande() { return !ouvert() ? 0 : watts(vers.ici()); }
+    int crans() { return cadre == null ? 12 : 2 * (cadre.w() + cadre.h()); }
+    void heriter(Portail p) { if (vers == null) vers = p.vers; }
 
-    // --- l'anneau ----------------------------------------------------------------------------------------------------------
-    /** Les 12 places, en partant du bas et en tournant : (côté, hauteur) autour du milieu. */
-    static final int[][] TOUR = {{0, -2}, {1, -2}, {2, -1}, {2, 0}, {2, 1}, {1, 2}, {0, 2}, {-1, 2}, {-2, 1}, {-2, 0}, {-2, -1}, {-1, -2}};
-    static BlockPos place(BlockPos pied, boolean large, int i) { return pied.offset(large ? TOUR[i][0] : 0, TOUR[i][1] + 1, large ? 0 : TOUR[i][0]); }
-    static boolean complet(Level l, BlockPos pied, boolean large) { for (int i = 0; i < 12; i++) if (!l.isLoaded(place(pied, large, i)) || !l.getBlockState(place(pied, large, i)).is(Registre.ANNEAU.get())) return false; return true; }
-    /** Rien de dur dans le passage. */
-    private static boolean degage(Level l, BlockPos pied, boolean large) { for (int a = -1; a <= 1; a++) for (int b = 0; b < 3; b++) { BlockPos p = pied.offset(large ? a : 0, b, large ? 0 : a); if (!l.getBlockState(p).getCollisionShape(l, p).isEmpty()) return false; } return true; }
-    /** L'anneau entier le plus proche du pupitre, ou rien. */
-    private boolean chercher(ServerLevel l, BlockPos p) {
-        if (pied != null && (!l.isLoaded(pied) || complet(l, pied, large))) return true;
-        pied = null; double pres = Double.MAX_VALUE;
-        for (BlockPos q : BlockPos.betweenClosed(p.offset(-PORTEE, -4, -PORTEE), p.offset(PORTEE, 4, PORTEE))) if (l.isLoaded(q) && l.getBlockState(q).is(Registre.ANNEAU.get())) for (boolean x : new boolean[]{true, false}) {
-            double d = q.distSqr(p); if (d < pres && complet(l, q.above(), x)) { pres = d; pied = q.above().immutable(); large = x; }
-        }
-        allumes = -1; return pied != null;
+    // --- le cadre ------------------------------------------------------------------------------------------------------------
+    /** Un bloc de cadre posé ou retiré là. */
+    static void change(ServerLevel l, BlockPos p) {
+        Courant c = Courant.de(l); for (var n : List.copyOf(c.portails.values())) if (n.portail.cadre.touche(p)) n.portail.verifier(l, c, n);
+        for (Cadre k : Cadre.autour(l, p)) entier(l, c, k);
     }
-    /** Un segment posé ou retiré : son dessin suit, et les pupitres proches regardent leur anneau. */
-    static void segment(ServerLevel l, BlockPos p) {
-        for (int i = 0; i < 12; i++) for (boolean x : new boolean[]{true, false}) { BlockPos pied = p.subtract(place(BlockPos.ZERO, x, i)); if (complet(l, pied, x)) for (int k = 0; k < 12; k++) { BlockPos q = place(pied, x, k); BlockState s = l.getBlockState(q), n = s.setValue(AnneauBlock.PLACE, k + 1).setValue(AnneauBlock.LARGE, x); if (s != n) l.setBlock(q, n, 2); } }
-        Courant c = Courant.de(l); for (var n : List.copyOf(c.portails.values())) if (n.pos.closerThan(p, PORTEE + 8)) { n.portail.verifier(l, n); c.toucher(n); }
+    private void verifier(ServerLevel l, Courant c, Courant.Noeud n) {
+        if (!cadre.charge(l)) return; boolean e = cadre.entier(l); if (e == entier) { allumes = -1; if (e) montrer(l, n); else if (cadre.bord().stream().noneMatch(q -> Cadre.bloc(l, q))) c.enlever(n.lieu); return; }
+        if (!e) { fermer(l, n, false); eteindre(l); if (cadre.bord().stream().noneMatch(q -> Cadre.bloc(l, q))) { c.enlever(n.lieu); return; } }
+        c.remuer(n); entier = e; allumes = -1; c.remuer(n);
     }
-    static void defaire(ServerLevel l, BlockPos p, BlockState s) {
-        int i = s.getValue(AnneauBlock.PLACE); if (i > 0) { boolean x = s.getValue(AnneauBlock.LARGE); BlockPos pied = p.subtract(place(BlockPos.ZERO, x, i - 1)); for (int k = 0; k < 12; k++) { BlockPos q = place(pied, x, k); if (l.isLoaded(q) && l.getBlockState(q).is(Registre.ANNEAU.get())) l.setBlock(q, l.getBlockState(q).setValue(AnneauBlock.PLACE, 0).setValue(AnneauBlock.ALLUME, false), 2); } }
-        segment(l, p);
+    private static void entier(ServerLevel l, Courant c, Cadre k) {
+        var n = c.portails.get(k.lieu()); if (n != null && n.portail.cadre.equals(k)) { if (!n.portail.entier) n.portail.verifier(l, c, n); return; }
+        // un cadre agrandi, rétréci ou refait garde sa réserve et sa destination
+        double e = 0; Portail vieux = null; for (var o : List.copyOf(c.portails.values())) if (!o.portail.entier && k.bord().stream().anyMatch(o.portail.cadre::borde)) { c.aJour(l); e += Courant.maintenant(o, l.getGameTime()); if (vieux == null || o.portail.vers != null) vieux = o.portail; c.enlever(o.lieu); }
+        n = c.poser(k.lieu(), Courant.Genre.PASSAGE); Portail p = n.portail; p.cadre = k; p.entier = true; if (vieux != null) { p.vers = vieux.vers; p.voulu = vieux.voulu; } n.energie = Math.min(e, p.reserve());
+        for (BlockPos q : k.blocs(l)) l.getBlockEntity(q);   // ceux d'avant la 0.31 n'avaient pas de pièces : elles naissent là
+        c.accorder = true; c.remuer(n); l.playSound(null, k.coin(), SoundEvents.BEACON_POWER_SELECT, SoundSource.BLOCKS, .5f, 1.6f);
     }
-    private void verifier(ServerLevel l, Courant.Noeud n) { boolean la = chercher(l, n.pos); if (!la && ouvert()) fermer(l, n); }
-    /** Les segments allumés : la jauge, c'est l'anneau. */
+    /** Un pupitre qu'on pose ou qu'on charge : y a-t-il un cadre près de lui que personne ne connaît encore ? */
+    static void reveiller(ServerLevel l, BlockPos p) {
+        if (Courant.de(l).pupitre(p) != null) return;
+        for (BlockPos q : BlockPos.betweenClosed(p.offset(-PORTEE, -PORTEE, -PORTEE), p.offset(PORTEE, PORTEE, PORTEE))) if (Cadre.bloc(l, q)) { change(l, q.immutable()); if (Courant.de(l).pupitre(p) != null) return; }
+    }
+    /** Un pupitre sauvé avant la 0.31 portait le portail de son anneau : douze blocs autour d'un passage de 3 × 3, donc déjà un cadre entier. */
+    static void ancien(Courant c, Courant.Noeud pupitre, CompoundTag x) {
+        CompoundTag t = x.getCompound("portail"); Portail p = new Portail(); p.lire(t); if (!t.contains("pied")) { pupitre.portail = p; return; }
+        boolean large = t.getBoolean("large"); p.cadre = new Cadre(BlockPos.of(t.getLong("pied")).relative(large ? Direction.WEST : Direction.NORTH), large, 3, 3); p.entier = true; p.paire = p.vers != null && t.hasUUID("paire") ? t.getUUID("paire") : null; p.voulu = p.paire != null;
+        if (c.noeud(p.cadre.lieu()) != null) return; Courant.Noeud n = new Courant.Noeud(p.cadre.lieu(), Courant.Genre.PASSAGE); n.portail = p; n.energie = x.getDouble("e"); c.ranger(n); c.seul(n); pupitre.passage = n.lieu; pupitre.energie = 0;
+    }
+    private void eteindre(ServerLevel l) { for (BlockPos q : cadre.blocs(l)) eclairer(l, q, 0); allumes = -1; vu = ""; }
+    private static void eclairer(ServerLevel l, BlockPos q, int n) { BlockState s = l.getBlockState(q); if (s.is(Registre.ANNEAU.get()) && s.getValue(CadreBlock.LUMIERE) != n) l.setBlock(q, s.setValue(CadreBlock.LUMIERE, n), 2); }
+    /** Les blocs allumés, de bas en haut : la jauge, c'est le cadre. Ouvert, sa clarté dit s'il tient. */
     void montrer(ServerLevel l, Courant.Noeud n) {
-        if (pied == null && !chercher(l, n.pos)) return; boolean vacille = ouvert() && !n.circuit.courant;
-        int k = vacille ? 0 : ouvert() ? 12 : (int) (n.energie / n.reserve() * 12 + 1e-6); if (k == allumes && !ouvert() || !l.isLoaded(pied) || !complet(l, pied, large)) return;
-        allumes = k; for (int i = 0; i < 12; i++) { BlockPos q = place(pied, large, i); BlockState s = l.getBlockState(q); if (s.getValue(AnneauBlock.ALLUME) != i < k) l.setBlock(q, s.setValue(AnneauBlock.ALLUME, i < k), 2); }
+        if (!entier || !cadre.charge(l)) return; List<BlockPos> b = cadre.blocs(l); int k = ouvert() ? b.size() : (int) (n.energie / n.reserve() * b.size() + 1e-6), v = ouvert() ? clarte(l.getGameTime()) : 12;
+        if (k == allumes && v == clair) return; boolean plein = !ouvert() && allumes >= 0 && allumes < k && k == b.size(); allumes = k; clair = v; for (int i = 0; i < b.size(); i++) eclairer(l, b.get(i), i < k ? v : 0);
+        if (plein) { l.playSound(null, cadre.coin(), SoundEvents.BEACON_POWER_SELECT, SoundSource.BLOCKS, .5f, 1.4f); dire(l, Programme.Sorte.PORTAIL_PRET); } afficher(l, n);
     }
+    private int clarte(long t) { long r = fin - t; return fin == 0 || r >= PALIT ? 15 : r > VACILLE ? 5 + (int) (10 * (r - VACILLE) / (PALIT - VACILLE)) : t / 8 % 5 == 1 || t / 8 % 7 == 3 ? 1 : 6; }
 
     // --- ouvrir, tenir, fermer -----------------------------------------------------------------------------------------------
     /** La phrase à montrer, ou null si ça peut s'ouvrir. */
     String refus(ServerLevel l, Courant.Noeud n, Adresse a) {
-        if (!chercher(l, n.pos)) return "Il manque l'anneau : 12 segments en rond, à " + PORTEE + " blocs au plus";
+        if (!entier || !cadre.charge(l) || !cadre.entier(l)) return "Le cadre n'est pas entier";
         if (a != null) { String non = Porte.refus(l, Acces.SIMPLE, a); if (non != null) return non; }
-        if (!degage(l, pied, large)) return "Quelque chose bouche l'anneau";
-        if (n.isole) return "Son interrupteur est ouvert"; if (n.circuit.saute) return "Le réseau a disjoncté"; if (!n.circuit.courant) return "Pas de courant";
-        if (Courant.maintenant(n, l.getGameTime()) < n.reserve() - 2 * Courant.PEU) return "L'anneau se charge encore";
-        if (a != null) { double w = a.ici() ? regle.ici : regle.ailleurs, reste = n.circuit.capacite - n.circuit.demande; if (w > reste) return "Il faut " + (int) w + " W pour le tenir ouvert, il en reste " + (int) Math.max(0, reste); }
+        if (Retours.occupe(l, cadre)) return "Quelqu'un rentre par ici : un instant"; if (!cadre.degage(l)) return "Quelque chose bouche le passage";
+        if (n.circuit.saute) return "Le réseau a disjoncté"; if (!n.circuit.courant) return "Pas de courant : un câble sur le cadre, ou une face batterie";
+        if (Courant.maintenant(n, l.getGameTime()) < n.reserve() - 2 * Courant.PEU) return "Le cadre se charge encore";
+        if (a != null) { double w = watts(a.ici()), reste = n.circuit.capacite - n.circuit.demande; if (w > reste) return "Il faut " + (int) w + " W pour le tenir ouvert, il en reste " + (int) Math.max(0, reste); }
         return null;
     }
-    static String ouvrir(ServerLevel l, BlockPos p, Adresse a) {
-        Courant c = Courant.de(l); c.aJour(l); var n = c.pupitre(p); if (n == null) return "Il n'y a plus de pupitre"; Portail q = n.portail; if (q.ouvert()) return "Déjà ouvert";
-        String non = q.refus(l, n, a); if (non != null) return non;
-        UUID u = UUID.randomUUID(); float yaw = q.large ? 0 : 90; Vec3 ou = bas(q.pied); q.paire = u; q.vers = a; q.lache = 0; Porte s = Porte.portail(l, ou, yaw, a, u, p, true, 0); if (s == null) { q.paire = null; return "Rien ne s'allume ici"; }
-        n.energie = 0; n.flux = 0; c.toucher(n); Adresse retour = Adresse.ici(l, ou);
-        if (!a.ici()) Voisins.doubler(a, retour, u, System.currentTimeMillis() + BAIL, yaw, p); else { ServerLevel w = l.getServer().getLevel(a.cle()); Porte.portail(w, Porte.arrivee(w, a), yaw, retour, u, p, false, 0); }
-        l.playSound(null, p, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, .7f, 1.3f); return null;
+    /** p : un bloc du cadre, ou son pupitre. */
+    static String ouvrir(ServerLevel l, BlockPos p, Adresse a) { Courant c = Courant.de(l); var n = c.pupitre(p); return n == null ? "Il n'y a pas de cadre entier" : ouvrir(l, c, n, a); }
+    private static String ouvrir(ServerLevel l, Courant c, Courant.Noeud n, Adresse a) {
+        c.aJour(l); Portail q = n.portail; if (q.ouvert()) return "Déjà ouvert"; String non = q.refus(l, n, a); if (non != null) return non;
+        UUID u = UUID.randomUUID(); Cadre k = q.cadre; Vec3 ou = k.pied(); q.paire = u; q.vers = a; q.lache = 0; q.revu = 0; n.energie = n.reserve() * SECOURS; n.flux = 0; c.toucher(n); c.aJour(l); q.prevoir(l, c, n);
+        ServerLevel w = a.ici() ? l.getServer().getLevel(a.cle()) : null; Vec3 la = w == null ? null : Porte.arrivee(w, a); int[] d = w == null ? new int[]{k.w(), k.h()} : Porte.place(w, la, k.large(), k.w(), k.h());
+        Porte s = Porte.portail(l, ou, k.yaw(), a, u, k.coin(), true, 0, k.w(), k.h()); if (s == null) { q.paire = null; c.toucher(n); return "Rien ne s'allume ici"; } s.autre(d[0], d[1]);
+        Adresse retour = Adresse.ici(l, ou); if (w == null) q.redire(l, n); else { Porte x = Porte.portail(w, la, k.yaw(), retour, u, k.coin(), false, 0, d[0], d[1]); if (x != null) x.autre(k.w(), k.h()); }
+        q.voulu = true; q.allumes = -1; l.playSound(null, k.coin(), SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, .7f, 1.3f); q.dire(l, Programme.Sorte.PORTAIL_OUVERT); return null;
     }
-    void fermer(ServerLevel l, Courant.Noeud n) {
-        if (!ouvert()) return; UUID u = paire; paire = null; lache = 0; allumes = -1; Porte.fermerPaire(u, ""); if (!vers.ici()) Voisins.fermerPaire(vers.univers(), u, System.currentTimeMillis() + BAIL);
-        Courant.de(l).toucher(n); l.playSound(null, n.pos, SoundEvents.BEACON_DEACTIVATE, SoundSource.BLOCKS, .7f, 1.2f);
+    /** main : quelqu'un l'a voulu, donc il ne se rouvrira pas seul. */
+    void fermer(ServerLevel l, Courant.Noeud n, boolean main) {
+        if (main) voulu = false; if (!ouvert()) return; UUID u = paire; paire = null; lache = fin = 0; allumes = -1; Porte.fermerPaire(u, ""); if (!vers.ici()) Voisins.fermerPaire(vers.univers(), u, System.currentTimeMillis() + BAIL);
+        Courant.de(l).toucher(n); l.playSound(null, cadre.coin(), SoundEvents.BEACON_DEACTIVATE, SoundSource.BLOCKS, .7f, 1.2f); dire(l, Programme.Sorte.PORTAIL_FERME);
     }
-    static void fermer(ServerLevel l, BlockPos p) { var n = Courant.de(l).pupitre(p); if (n != null) n.portail.fermer(l, n); }
-    /** La redstone : le signal monte, il ouvre vers la dernière destination ; il descend, il ferme. */
-    static void signal(ServerLevel l, BlockPos p, boolean s) { var n = Courant.de(l).pupitre(p); if (n == null) return; if (!s) n.portail.fermer(l, n); else if (n.portail.vers != null) ouvrir(l, p, n.portail.vers); }
-    /** Ce pupitre tient-il encore cette paire ? Vrai même là où rien n'est chargé. */
-    static boolean tient(ServerLevel l, BlockPos p, UUID u) { if (l == null) return false; var n = Courant.de(l).pupitre(p); return n != null && u.equals(n.portail.paire); }
-    static boolean faiblit(ServerLevel l, BlockPos p) { if (l == null) return false; var n = Courant.de(l).pupitre(p); return n != null && n.portail.ouvert() && !n.circuit.courant; }
-    /** À chaque tick, seulement pour les portails ouverts. */
+    static void fermer(ServerLevel l, BlockPos p) { var n = Courant.de(l).pupitre(p); if (n != null) n.portail.fermer(l, n, true); }
+    /** Vers une autre machine : son double là-bas suit ce bail, et sait quand il finira. */
+    private void redire(ServerLevel l, Courant.Noeud n) { Voisins.doubler(vers, Adresse.ici(l, cadre.pied()), paire, System.currentTimeMillis() + BAIL, cadre.yaw(), new Voisins.Double(cadre.coin(), cadre.w(), cadre.h(), fin == 0 ? 0 : Math.max(1, fin - l.getGameTime()), null)); }
+    static boolean tient(ServerLevel l, UUID u) { return l != null && Courant.de(l).tient(u) != null; }
+    /** Quand ce portail se fermera, à l'heure du monde ; 0 : on n'en voit pas la fin. */
+    static long fin(ServerLevel l, UUID u) { var n = l == null ? null : Courant.de(l).tient(u); return n == null ? 0 : n.portail.fin; }
+    private void prevoir(ServerLevel l, Courant c, Courant.Noeud n) {
+        long t = l.getGameTime(); if (t < revu && calculs == n.circuit.calculs) return; revu = t + 200; calculs = n.circuit.calculs; long avant = fin; double s = c.duree(l, n, 0); fin = s >= Courant.LONGTEMPS ? 0 : t + (long) (s * 20) + VACILLE;
+        if (Math.abs(fin - avant) > 40 && !vers.ici()) redire(l, n);
+    }
+    /** À chaque tick, seulement pour les cadres de ce monde. */
     static void tour(ServerLevel l, Courant c) {
         if (c.portails.isEmpty()) return; long t = l.getGameTime();
         for (var n : List.copyOf(c.portails.values())) {
-            Portail q = n.portail; if (!q.ouvert()) continue;
-            if (n.circuit.courant) { if (q.lache != 0) { q.lache = 0; c.toucher(n); } }
-            else if (q.lache == 0) { q.lache = t + VACILLE; c.setDirty(); }
-            else if (t >= q.lache && (t > q.lache + 60 || !dedans(l, q))) { q.fermer(l, n); continue; }   // jamais sur quelqu'un qui est dedans
-            if (!q.vers.ici() && t % 200 == Math.floorMod(n.pos.asLong(), 200)) Voisins.doubler(q.vers, Adresse.ici(l, bas(q.pied)), q.paire, System.currentTimeMillis() + BAIL, q.large ? 0 : 90, n.pos);
+            Portail q = n.portail; boolean temps = t % 40 == Math.floorMod(n.pos.asLong(), 40); if (!q.ouvert()) { if (q.voulu && temps && q.vers != null) q.rouvrir(l, c, n); continue; }
+            if (n.circuit.courant) { if (q.lache != 0) { q.lache = 0; q.revu = 0; c.toucher(n); } q.prevoir(l, c, n); }
+            else if (q.lache == 0) { q.lache = q.fin = t + VACILLE; c.setDirty(); if (!q.vers.ici()) q.redire(l, n); }
+            else if (t >= q.lache && (t > q.lache + 60 || !dedans(l, q))) { q.fermer(l, n, false); continue; }   // jamais sur quelqu'un qui est dedans
+            if (q.fin != 0 && q.fin - t < PALIT) q.montrer(l, n); if (!q.vers.ici() && t % 200 == Math.floorMod(n.pos.asLong(), 200)) q.redire(l, n);
         }
     }
+    /** Le courant est revenu, et de quoi tenir une minute au moins. */
+    private void rouvrir(ServerLevel l, Courant c, Courant.Noeud n) { if (cadre.charge(l) && !Retours.occupe(l, cadre) && refus(l, n, vers) == null && c.duree(l, n, watts(vers.ici())) > SEUL_AU_MOINS) ouvrir(l, c, n, vers); }
     private static boolean dedans(ServerLevel l, Portail q) {
-        if (plein(l, bas(q.pied))) return true; ServerLevel w = q.vers.ici() ? l.getServer().getLevel(q.vers.cle()) : null; BlockPos b = BlockPos.containing(q.vers.x(), 0, q.vers.z()); return w != null && w.hasChunkAt(b) && plein(w, Porte.arrivee(w, q.vers));
+        if (plein(l, q.cadre.pied(), q.cadre)) return true; ServerLevel w = q.vers.ici() ? l.getServer().getLevel(q.vers.cle()) : null; BlockPos b = BlockPos.containing(q.vers.x(), 0, q.vers.z()); return w != null && w.hasChunkAt(b) && plein(w, Porte.arrivee(w, q.vers), q.cadre);
     }
-    private static boolean plein(ServerLevel l, Vec3 v) { return !l.getEntitiesOfClass(net.minecraft.world.entity.player.Player.class, new AABB(v, v).inflate(1.3, 0, 1.3).expandTowards(0, 3, 0)).isEmpty(); }
+    private static boolean plein(ServerLevel l, Vec3 v, Cadre k) { double a = k.w() / 2.0, x = k.large() ? a : .5, z = k.large() ? .5 : a; return !l.getEntitiesOfClass(Player.class, new AABB(v.x - x, v.y, v.z - z, v.x + x, v.y + k.h(), v.z + z)).isEmpty(); }
 
-    // --- le pupitre ----------------------------------------------------------------------------------------------------------
+    // --- le commander : à la main, par la redstone, ou par ce qui est clipsé au cadre ------------------------------------------------
+    static void redstone(ServerLevel l, BlockPos p) {
+        for (var n : List.copyOf(Courant.de(l).portails.values())) if (n.portail.entier && n.portail.cadre.borde(p) && n.portail.cadre.charge(l)) {
+            boolean s = false; for (BlockPos q : n.portail.cadre.blocs(l)) for (Direction d : Direction.values()) { BlockPos r = q.relative(d); s |= !(l.getBlockState(r).getBlock() instanceof CadreBlock) && l.getSignal(r, d) > 0; }
+            if (s == n.portail.signal) continue; n.portail.signal = s; Courant.de(l).setDirty(); if (s) n.portail.presser(l, n, true); else n.portail.fermer(l, n, true);
+        }
+    }
+    static void signal(ServerLevel l, BlockPos p, boolean s) { var n = Courant.de(l).pupitre(p); if (n != null) n.portail.presser(l, n, s); }
+    /** v : ouvrir, fermer, ou null : l'autre. Sans destination ou sans charge, il le dit d'un son. */
+    void presser(ServerLevel l, Courant.Noeud n, Boolean v) {
+        if (v == null ? ouvert() : !v) { fermer(l, n, true); return; } if (ouvert()) return;
+        if (vers == null || ouvrir(l, Courant.de(l), n, vers) != null) l.playSound(null, cadre.coin(), SoundEvents.BEACON_DEACTIVATE, SoundSource.BLOCKS, .5f, .6f);
+    }
+    /** Un signal vient de parcourir ces pièces : bouton, badge, radio, micro, programme… S'il y a un cadre ou un pupitre parmi elles, il obéit. */
+    static void commande(List<CadreBE.Noeud> g, Boolean v, int ticks) {
+        Set<Courant.Noeud> faits = null; boolean dure = false; for (var x : g) { if (!x.p().pose.id().equals(Catalogue.CADRE)) { var r = Univers.role(x.p().pose.id()); if (r == null || !r.portail()) continue; }
+            if (!(x.be().getLevel() instanceof ServerLevel l)) return; long t = l.getGameTime(); if (ticks > 0) { dure |= x.p().entendu > t; x.p().entendu = Math.max(x.p().entendu, t + ticks); } var n = Courant.de(l).pupitre(x.be().getBlockPos()); if (n == null) continue; if (faits == null) faits = new HashSet<>(); faits.add(n); }
+        if (faits != null && !dure) for (var n : faits) n.portail.presser((ServerLevel) g.get(0).be().getLevel(), n, v);   // un signal qui commence, pas un qui dure
+    }
+    /** Le portail au bout des connecteurs de ce bion, ou null. */
+    static Courant.Noeud de(CadreBE b, Posee p) { if (!(b.getLevel() instanceof ServerLevel l)) return null; for (var x : b.relies(p)) { var r = Univers.role(x.p().pose.id()); if (x.p().pose.id().equals(Catalogue.CADRE) || r != null && r.portail()) { var n = Courant.de(l).pupitre(x.be().getBlockPos()); if (n != null) return n; } } return null; }
+    /** Ce qu'un programme peut en savoir : 0 fermé, 1 ouvert, 2 chargé, 3 ouvert vers ce monde-ci, 4 vers un autre monde, 5 vers une autre machine. */
+    boolean etat(ServerLevel l, Courant.Noeud n, int q) { return switch (q) { case 0 -> !ouvert(); case 1 -> ouvert(); case 2 -> ouvert() || Courant.maintenant(n, l.getGameTime()) >= n.reserve() - 2 * Courant.PEU; case 3 -> ouvert() && vers.ici() && vers.dimension().equals(Acces.nom(l)); case 4 -> ouvert() && vers.ici() && !vers.dimension().equals(Acces.nom(l)); default -> ouvert() && !vers.ici(); }; }
+    /** Tout ce qui est clipsé à ce cadre, une fois. */
+    private List<CadreBE.Noeud> clipses(ServerLevel l) {
+        List<CadreBE.Noeud> r = new ArrayList<>(); if (!cadre.charge(l)) return r; Set<Posee> vus = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (BlockPos q : cadre.blocs(l)) if (l.getBlockEntity(q) instanceof CadreBE b && !vus.contains(b.poses().get(0))) for (var x : b.relies(b.poses().get(0))) if (vus.add(x.p()) && !x.p().pose.id().equals(Catalogue.CADRE)) r.add(x); return r;
+    }
+    void dire(ServerLevel l, Programme.Sorte s) { for (var x : clipses(l)) Programme.evenement(x.be(), x.p(), s, 0); }
+    static void passe(ServerLevel l, UUID u) { var n = l == null ? null : Courant.de(l).tient(u); if (n != null) n.portail.dire(l, Programme.Sorte.PORTAIL_PASSE); }
+    /** Ce qui est clipsé à ces blocs a changé : les matrices sont à relire. */
+    static void monte(ServerLevel l, Collection<BlockPos> blocs) { var c = Courant.de(l); if (!c.portails.isEmpty()) for (var n : c.portails.values()) for (BlockPos p : blocs) if (n.portail.cadre.borde(p)) { n.portail.vu = ""; n.portail.afficher(l, n); break; } }
+
+    // --- une matrice clipsée au cadre ------------------------------------------------------------------------------------------
+    /** Ouvert, elle montre où il mène ; fermé, sa charge. Un dessin fait à la main reste. */
+    private void afficher(ServerLevel l, Courant.Noeud n) {
+        if (!entier) return; int k = (int) (Courant.maintenant(n, l.getGameTime()) / n.reserve() * 8 + 1e-6); String c = ouvert() ? vers.univers() + vers.dimension() : "" + k; if (c.equals(vu)) return; vu = c; Set<CadreBE> changes = new LinkedHashSet<>();
+        for (var x : clipses(l)) { int t = x.p().pose.bion().leds(); CompoundTag r = x.p().reglage; if (t == 0 || r.contains("dessin") && !r.contains("auto")) continue; r.putByteArray("dessin", image(t, k)); if (!r.contains("auto")) { r.putBoolean("auto", true); x.p().bascule = true; } changes.add(x.be()); }
+        for (CadreBE b : changes) b.rafraichir();
+    }
+    private static final String[] MONDE = {"...##...", "..####..", ".######.", "..####..", ".######.", "########", "...##...", "...##..."}, NETHER = {"...#....", "..##....", "..###.#.", ".####.#.", ".######.", "########", ".######.", "..####.."}, END = {"..####..", ".#....#.", "#..##..#", "#.####.#", "#.####.#", "#..##..#", ".#....#.", "..####.."}, LOIN = {"...##...", "..####..", ".######.", "########", "...##...", "...##...", "...##...", "...##..."};
+    private byte[] image(int t, int k) {
+        byte[] d = new byte[t * t]; int e = t / 8; String[] m = !ouvert() ? null : !vers.ici() ? LOIN : switch (vers.dimension()) { case "minecraft:the_nether" -> NETHER; case "minecraft:the_end" -> END; case "minecraft:overworld" -> MONDE; default -> LOIN; }; int c = m == null ? 0x0B : m == NETHER ? 0x34 : m == END ? 0x23 : m == MONDE ? 0x0C : 0x3C;
+        for (int i = 0; i < d.length; i++) if (m == null ? i / t / e >= 8 - k : m[i / t / e].charAt(i % t / e) == '#') d[i] = (byte) (t == Dessin.COULEURS ? c : 0x30); return d;
+    }
+    /** Emporté par un déménagement : le cadre se remonte là-bas, avec sa réserve et sa destination. */
+    static void demenager(ServerLevel l, BlockPos p, double energie, CompoundTag t) { change(l, p); var n = Courant.de(l).pupitre(p); if (n == null) return; Portail v = new Portail(); v.lire(t); n.portail.heriter(v); Courant.de(l).remplir(l, n, energie); }
+    /** Reprise en main, une matrice oublie ce que le portail lui faisait montrer. */
+    static void effacer(Posee p) { if (p.reglage.contains("auto")) { p.reglage.remove("auto"); p.reglage.remove("dessin"); } }
+
+    // --- son écran : le même, qu'on touche le cadre ou le pupitre ------------------------------------------------------------------
     static void montrer(ServerPlayer j, BlockPos p, String mot) {
-        ServerLevel l = j.serverLevel(); Courant c = Courant.de(l); var n = c.pupitre(p); if (n == null) return; c.aJour(l); Portail q = n.portail; String non = q.ouvert() ? "" : q.refus(l, n, null);
-        PacketDistributor.sendToPlayer(j, new Reseau.PortailVu(p, (int) Courant.maintenant(n, l.getGameTime()), (int) n.reserve(), (int) Math.round(-n.flux), (int) (n.circuit.capacite - n.circuit.demande), regle.ici, regle.ailleurs, q.ouvert(), q.ouvert() && !n.circuit.courant, q.vers == null ? "" : Voisins.nom(q.vers), mot.isEmpty() && non != null ? non : mot, TabletteItem.lieux(j, Acces.SIMPLE)));
+        ServerLevel l = j.serverLevel(); Courant c = Courant.de(l); var n = c.pupitre(p); if (n == null || !n.portail.entier) { if (Cadre.bloc(l, p)) change(l, p); else reveiller(l, p); n = c.pupitre(p); }
+        if (n == null || !n.portail.entier) { manque(j, n == null ? p : n.portail.cadre.bord().stream().filter(q -> Cadre.bloc(l, q)).findFirst().orElse(p)); return; }
+        c.aJour(l); Portail q = n.portail; String non = q.ouvert() ? "" : q.refus(l, n, null); long t = l.getGameTime(); int ici = (int) q.watts(true), loin = (int) q.watts(false);
+        PacketDistributor.sendToPlayer(j, new Reseau.PortailVu(p, (int) Courant.maintenant(n, t), (int) n.reserve(), (int) Math.round(-n.flux), (int) (n.circuit.capacite - n.circuit.demande), ici, loin, q.crans(), q.ouvert() ? q.fin == 0 ? -1 : (int) Math.max(0, (q.fin - t) / 20) : tenir(c.duree(l, n, ici)), tenir(c.duree(l, n, loin)),
+            q.ouvert(), q.ouvert() && !n.circuit.courant, q.vers == null ? "" : Voisins.nom(q.vers), mot.isEmpty() && non != null ? non : mot, TabletteItem.lieux(j, Acces.SIMPLE)));
+    }
+    private static int tenir(double s) { return s >= Courant.LONGTEMPS ? -1 : (int) s; }
+    /** Pas de portail ici : une phrase, et une lueur à chaque place vide. */
+    private static void manque(ServerPlayer j, BlockPos p) {
+        if (!Cadre.bloc(j.level(), p)) { j.displayClientMessage(Component.literal("Il lui faut un cadre entier, à " + PORTEE + " blocs au plus"), true); return; } var m = Cadre.manque(j.level(), p); j.displayClientMessage(Component.literal(m.mot()), true);
+        for (BlockPos q : m.places()) j.serverLevel().sendParticles(j, new DustParticleOptions(new org.joml.Vector3f(.16f, .71f, .78f), 2), true, q.getX() + .5, q.getY() + .5, q.getZ() + .5, 14, .22, .22, .22, 0);
     }
     static void geste(ServerPlayer j, Reseau.PortailGeste g) {
         if (!j.level().isLoaded(g.pos()) || !j.canInteractWithBlock(g.pos(), 2) || !j.mayBuild() || Courant.de(j.serverLevel()).pupitre(g.pos()) == null) return; String mot = "";
@@ -128,6 +215,6 @@ public final class Portail {
         montrer(j, g.pos(), mot);
     }
 
-    CompoundTag ecrire() { CompoundTag t = new CompoundTag(); if (paire != null) t.putUUID("paire", paire); if (vers != null) Adresse.CODEC.encodeStart(NbtOps.INSTANCE, vers).ifSuccess(x -> t.put("vers", x)); if (pied != null) t.putLong("pied", pied.asLong()); t.putBoolean("large", large); t.putLong("lache", lache); return t; }
-    void lire(CompoundTag t) { vers = Adresse.CODEC.parse(NbtOps.INSTANCE, t.get("vers")).result().orElse(null); paire = vers != null && t.hasUUID("paire") ? t.getUUID("paire") : null; pied = t.contains("pied") ? BlockPos.of(t.getLong("pied")) : null; large = t.getBoolean("large"); lache = t.getLong("lache"); if (pied == null) paire = null; }
+    CompoundTag ecrire() { CompoundTag t = cadre == null ? new CompoundTag() : cadre.ecrire(); if (paire != null) t.putUUID("paire", paire); if (vers != null) Adresse.CODEC.encodeStart(NbtOps.INSTANCE, vers).ifSuccess(x -> t.put("vers", x)); t.putBoolean("entier", entier); t.putBoolean("voulu", voulu); t.putBoolean("signal", signal); t.putLong("lache", lache); t.putLong("fin", fin); return t; }
+    void lire(CompoundTag t) { vers = Adresse.CODEC.parse(NbtOps.INSTANCE, t.get("vers")).result().orElse(null); cadre = Cadre.lire(t); entier = t.getBoolean("entier"); voulu = t.getBoolean("voulu"); signal = t.getBoolean("signal"); lache = t.getLong("lache"); fin = t.getLong("fin"); paire = cadre != null && vers != null && t.hasUUID("paire") ? t.getUUID("paire") : null; }
 }

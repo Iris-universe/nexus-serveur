@@ -139,7 +139,7 @@ public class CubionTuyau extends Entity {
         if (finMarche > 0 && tickCount >= finMarche) { finMarche = 0; if (marche() != 0) aller(0, tourne()); } if (finTour > 0 && tickCount >= finTour) { finTour = 0; if (tourne() != 0) aller(marche(), 0); }
         parTour += 5 * tourne(); if (marche() == 0) return;
         // au bout du tuyau, il s'arrête au milieu : le vrai en tomberait
-        if (entree == sortie && fait < .5 + 1e-6 && fait + PAS > .5 && (vers() != sortie || !relie(sortie))) { fait = .5; placer(); stop(); return; }
+        if (entree == sortie && fait < .5 + 1e-6 && fait + PAS > .5 && (vers() != sortie || !relie(sortie))) { fait = .5; if (traverser()) return; placer(); stop(); return; }
         // la sortie prévue a été coupée ou enlevée pendant qu'il arrivait
         if (fait <= 0.5 - COURBE && entree != sortie && !relie(sortie)) choisir();
         fait += PAS;
@@ -150,6 +150,12 @@ public class CubionTuyau extends Entity {
         // le moteur reste du même côté : en marche arrière, il ne fait pas demi-tour
         if (coude() && fait >= 0.5 - COURBE && devant().getAxis() != sortie.getAxis()) entityData.set(DEVANT, devant() == entree ? sortie.getOpposite() : sortie);
         placer(); parMarche += 5 * marche();
+    }
+    /** Le tuyau s'arrête devant un portail et reprend derrière : il passe, sans s'arrêter. */
+    private boolean traverser() {
+        var s = Porte.derriere(level(), ici, vers()); if (s == null) return false; Direction d = vers(); int m = marche(), t = tourne(); Vec3 v = Vec3.atCenterOf(s.pos());
+        CubionTuyau n = s.monde() == level() ? this : Acces.passer(this, new net.minecraft.world.level.portal.DimensionTransition(s.monde(), v, Vec3.ZERO, getYRot(), getXRot(), net.minecraft.world.level.portal.DimensionTransition.DO_NOTHING)) instanceof CubionTuyau c ? c : null; if (n == null) return true;
+        n.ici = s.pos(); n.entree = d.getOpposite(); n.fait = .5; n.sens = sens; n.dernier = dernier; n.dernierTour = dernierTour; n.entityData.set(DEVANT, devant()); n.choisir(); n.entityData.set(MARCHE, m); n.entityData.set(TOURNE, t); n.placer(); return true;
     }
     private void choisir() {
         List<Direction> l = new ArrayList<>(); Direction droit = entree.getOpposite();

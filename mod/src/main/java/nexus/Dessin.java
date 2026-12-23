@@ -24,7 +24,7 @@ public final class Dessin {
         var l = j.level(); if (!j.mayBuild() || !l.isLoaded(d.pos()) || !j.canInteractWithBlock(d.pos(), 2) || !l.mayInteract(j, d.pos()) || !(l.getBlockEntity(d.pos()) instanceof CadreBE b)) return false;
         Posee p = b.trouver(d.pose()); int n = p == null ? 0 : p.pose.bion().leds(); if (n == 0 || d.dessin().length != n * n) return false;
         byte[] v = d.dessin().clone(); for (int i = 0; i < v.length; i++) v[i] = (byte) (n == COULEURS ? v[i] & 63 : v[i] != 0 ? 0x30 : 0);
-        boolean change = !Arrays.equals(v, de(p.reglage, n)); if (change) p.reglage.putByteArray("dessin", v);
+        boolean change = !Arrays.equals(v, de(p.reglage, n)); if (change || p.reglage.contains("auto")) { p.reglage.putByteArray("dessin", v); p.reglage.remove("auto"); }
         if (p.on != d.on()) b.basculerVers(p, d.on()); else if (change) b.rafraichir();
         return true;
     }

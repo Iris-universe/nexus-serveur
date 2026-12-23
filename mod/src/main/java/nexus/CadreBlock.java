@@ -23,6 +23,7 @@ import net.minecraft.world.phys.*;
 import net.minecraft.world.phys.shapes.*;
 
 /** Le bloc qui porte la grille 64x64x64 : des cubions, des faces, des bions, à leur vraie taille. */
+/** Voir aussi AnneauBlock : le cadre d'un portail. */
 public class CadreBlock extends BaseEntityBlock {
     public static final MapCodec<CadreBlock> CODEC = simpleCodec(CadreBlock::new);
     public static final BooleanProperty ACTIF = BooleanProperty.create("actif");

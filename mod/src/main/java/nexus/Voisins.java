@@ -16,6 +16,7 @@ import javax.crypto.spec.SecretKeySpec;
 import net.minecraft.nbt.*;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 
 /**
@@ -109,7 +110,7 @@ public final class Voisins {
             VUS.values().removeIf(z -> ici - z > 300_000);
             if (!bon || VUS.putIfAbsent(n, ici) != null) { x.sendResponseHeaders(403, -1); return; }
             Reponse r;
-            try { r = switch (chemin) { case "/etat" -> new Reponse(200, etat()); case "/connus" -> Multivers.connus(b); case "/voyageur" -> Voyage.recevoir(serveur, v, b); case "/cession" -> Origine.cession(b, v); case "/rends" -> Passager.revient(v, b); case "/porte" -> porte(b, v); case "/fermer" -> { Porte.fermerPaire(UUID.fromString(new String(b, StandardCharsets.UTF_8)), de); yield new Reponse(200, "ok"); } case "/vue" -> vue(b, v); case "/toile" -> toile(b, v); case "/nid" -> nid(b, v); case "/sac" -> Passager.rendre(v, b); case "/apparences" -> apparences(b); default -> new Reponse(404, "?"); }; }
+            try { r = switch (chemin) { case "/etat" -> new Reponse(200, etat()); case "/connus" -> Multivers.connus(b); case "/voyageur" -> Voyage.recevoir(serveur, v, b); case "/cession" -> Origine.cession(b, v); case "/rends" -> Passager.revient(v, b); case "/porte" -> porte(b, v); case "/echo" -> echo(b, v); case "/rouvrir" -> rouvrir(b, v); case "/fermer" -> { Porte.fermerPaire(UUID.fromString(new String(b, StandardCharsets.UTF_8)), de); yield new Reponse(200, "ok"); } case "/vue" -> vue(b, v); case "/toile" -> toile(b, v); case "/nid" -> nid(b, v); case "/sac" -> Passager.rendre(v, b); case "/apparences" -> apparences(b); default -> new Reponse(404, "?"); }; }
             catch (Exception e) { JOURNAL.warn("Voisin {} : {} en échec", de, chemin, e); r = new Reponse(500, "erreur"); }
             if (perdreReponse && (chemin.equals("/voyageur") || chemin.equals("/sac"))) return;
             byte[] o = r.texte.getBytes(StandardCharsets.UTF_8); x.getResponseHeaders().set("X-Nexus-Signe", signer(v.secret, "reponse", Integer.toString(r.code), n, nous, de, o)); x.sendResponseHeaders(r.code, o.length == 0 ? -1 : o.length); if (o.length > 0) x.getResponseBody().write(o);
@@ -167,10 +168,12 @@ public final class Voisins {
 
     /** La tablette ouvre aussi le double de sa porte chez le voisin, pour pouvoir revenir. */
     static void doubler(Adresse vers, Adresse retour, UUID paire, long fin, float yaw) { doubler(vers, retour, paire, fin, yaw, null); }
-    /** `pupitre` : c'est un portail électrique ; redit toutes les 10 s tant qu'il tient. */
-    static void doubler(Adresse vers, Adresse retour, UUID paire, long fin, float yaw, net.minecraft.core.BlockPos pupitre) {
+    /** Le double d'un portail électrique : son cadre, sa taille, combien de ticks il tiendra (0 : longtemps) ; `pour` : rouvert un instant pour ceux-là seulement (Retours). */
+    record Double(net.minecraft.core.BlockPos cadre, int w, int h, long tient, Set<UUID> pour) {}
+    /** `d` : c'est un portail électrique ; redit toutes les 10 s tant qu'il tient. */
+    static void doubler(Adresse vers, Adresse retour, UUID paire, long fin, float yaw, Double d) {
         Voisin v = voisins.get(vers.univers()); if (v == null || fil == null) return;
-        CompoundTag t = new CompoundTag(); t.put("vers", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, vers).getOrThrow()); t.put("retour", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, retour).getOrThrow()); t.putUUID("paire", paire); t.putFloat("yaw", yaw); t.putLong("reste", fin - System.currentTimeMillis()); if (pupitre != null) t.putLong("pupitre", pupitre.asLong());
+        CompoundTag t = new CompoundTag(); t.put("vers", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, vers).getOrThrow()); t.put("retour", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, retour).getOrThrow()); t.putUUID("paire", paire); t.putFloat("yaw", yaw); t.putLong("reste", fin - System.currentTimeMillis()); if (d != null) { t.putLong("pupitre", d.cadre.asLong()); t.putInt("w", d.w); t.putInt("h", d.h); t.putLong("tient", d.tient); if (d.pour != null) { ListTag l = new ListTag(); for (UUID u : d.pour) l.add(NbtUtils.createUUID(u)); t.put("pour", l); } }
         fil.execute(() -> { try { demander(v, "/porte", octets(t)); } catch (Exception e) { JOURNAL.info("Porte de retour chez {} pas ouverte : {}", v.id, e.toString()); } });
     }
     /** Le double fermé à la main se ferme chez le voisin. On redit jusqu'à ce qu'il réponde, ou que l'heure de fin s'en charge. */
@@ -178,13 +181,26 @@ public final class Voisins {
         Voisin v = voisins.get(univers); if (v == null || System.currentTimeMillis() >= fin) return;
         plusTard(() -> { try { demander(v, "/fermer", paire.toString().getBytes(StandardCharsets.UTF_8)); } catch (Exception e) { plusTard(() -> fermerPaire(univers, paire, fin), 3); } }, 0);
     }
+    /** Quelqu'un est passé par un portail d'ici, qui s'est fermé derrière lui : son écho l'attend chez le voisin. Redit toutes les 10 s. */
+    static void echo(String univers, CompoundTag t) { Voisin v = voisins.get(univers); if (v != null && fil != null) fil.execute(() -> { try { demander(v, "/echo", octets(t)); } catch (Exception e) { /* il est éteint : on redira */ } }); }
+    /** On a touché cet écho : c'est à l'univers d'où il vient de rouvrir. */
+    static void rouvrir(String univers, UUID echo, UUID joueur) { Voisin v = voisins.get(univers); if (v != null && fil != null) fil.execute(() -> { try { demander(v, "/rouvrir", (echo + " " + joueur).getBytes(StandardCharsets.UTF_8)); } catch (Exception e) { JOURNAL.info("Écho vers {} : {}", v.id, e.toString()); } }); }
+    private static Reponse echo(byte[] b, Voisin v) throws Exception {
+        CompoundTag t = lire(b); Adresse a = Adresse.CODEC.parse(NbtOps.INSTANCE, t.get("vers")).getOrThrow();
+        return serveur.submit(() -> { if (!a.bonne() || !a.ici() || serveur.getLevel(a.cle()) == null || !Acces.entrer(a.dimension(), Acces.SIMPLE) || v.cle != null && !atteignable(a, v) || !Retours.recevoir(serveur, v.id, v.nom, a, t)) return new Reponse(409, "refusé"); return new Reponse(200, "ok"); }).get(10, TimeUnit.SECONDS);
+    }
+    private static Reponse rouvrir(byte[] b, Voisin v) throws Exception { String[] m = new String(b, StandardCharsets.UTF_8).split(" "); UUID e = UUID.fromString(m[0]), j = UUID.fromString(m[1]); return serveur.submit(() -> Retours.rappeler(serveur, v.id, e, j)).get(10, TimeUnit.SECONDS) ? new Reponse(200, "ok") : new Reponse(409, "personne n'attend"); }
     private static Reponse porte(byte[] b, Voisin v) throws Exception {
         CompoundTag t = lire(b); Adresse vers = Adresse.CODEC.parse(NbtOps.INSTANCE, t.get("vers")).getOrThrow(), retour = Adresse.CODEC.parse(NbtOps.INSTANCE, t.get("retour")).getOrThrow();
         UUID paire = t.hasUUID("paire") ? t.getUUID("paire") : null;
         return serveur.submit(() -> {
             if (v.cle != null && (!retour.univers().equals(v.id) || !vers.bonne() || !atteignable(vers, v) || !Porte.peuEncore(serveur, v.id, paire))) return new Reponse(409, "trop de portes");
             ServerLevel l = vers.bonne() ? serveur.getLevel(vers.cle()) : null; boolean grand = t.contains("pupitre"); if (l == null || !Acces.entrer(vers.dimension(), grand ? Acces.SIMPLE : Acces.TABLETTE)) return new Reponse(409, "refusé");
-            if (grand) { Porte.portail(l, Porte.arrivee(l, vers), Float.isFinite(t.getFloat("yaw")) ? t.getFloat("yaw") : 0, retour, t.getUUID("paire"), net.minecraft.core.BlockPos.of(t.getLong("pupitre")), false, Math.max(1, t.getLong("reste"))); return new Reponse(200, "ok"); }
+            if (grand) {
+                float yaw = Math.abs(net.minecraft.util.Mth.wrapDegrees(t.getFloat("yaw"))) > 45 ? 90 : 0; Vec3 la = Porte.arrivee(l, vers); int w = t.contains("w") ? Math.clamp(t.getInt("w"), 1, Cadre.MAX) : 3, h = t.contains("h") ? Math.clamp(t.getInt("h"), Cadre.HAUT, Cadre.MAX) : 3; int[] d = Porte.place(l, la, yaw == 0, w, h);
+                Porte p = Porte.portail(l, la, yaw, retour, paire, net.minecraft.core.BlockPos.of(t.getLong("pupitre")), false, Math.max(1, t.getLong("reste")), d[0], d[1]); Porte.annoncer(paire, t.getLong("tient"));
+                if (p != null && t.contains("pour")) { Set<UUID> pour = new HashSet<>(); for (Tag x : t.getList("pour", Tag.TAG_INT_ARRAY)) if (pour.size() < 64) pour.add(NbtUtils.loadUUID(x)); Retours.attendre(paire, pour); p.secourir(); } return new Reponse(200, "ok");
+            }
             return Porte.ouvrir(l, Porte.arrivee(l, vers), Float.isFinite(t.getFloat("yaw")) ? t.getFloat("yaw") : 0, Acces.TABLETTE, retour, t.hasUUID("paire") ? t.getUUID("paire") : null, t.contains("reste") ? t.getLong("reste") : Porte.DUREE * 50L) != null ? new Reponse(200, "ok") : new Reponse(409, "refusé");
         }).get(10, TimeUnit.SECONDS);
     }

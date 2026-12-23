@@ -21,8 +21,9 @@ public class Courant extends SavedData {
     public enum Genre {
         POTEAU(6, 0, 0, 0, 0, 1.84), GENERATEUR(2, 500, 0, 2_560_000, 0, 1.0), PANNEAU(2, 100, 0, 0, 0, .5), BATTERIE(2, 500, 0, 60_000, 200, 1.0),
         INTERRUPTEUR(2, 0, 0, 0, 0, .94), LAMPE(2, 0, 10, 0, 0, .72), PRISE(2, 0, 50, 0, 0, .82),
-        /** Le pupitre d'un portail : sa réserve et ce qu'il prend viennent de l'univers (Portail.Regle). */ PORTAIL(2, 0, 0, 0, 0, 1.0),
-        /** Un bion secteur dans une machine montée : là où va le câble. Pas un bloc à part. */ CADRE(2, 0, 0, 0, 0, .5);
+        /** Le pupitre d'un portail : il commande le cadre le plus proche, et lui passe son courant. */ PORTAIL(2, 0, 0, 0, 0, 1.0),
+        /** Un bion secteur dans une machine montée : là où va le câble. Pas un bloc à part. */ CADRE(2, 0, 0, 0, 0, .5),
+        /** Un cadre de portail entier (Cadre), relié à tous ses blocs : sa réserve et ce qu'il prend viennent de l'univers et de sa taille (Portail). */ PASSAGE(0, 0, 0, 0, 0, .5);
         public final int cables, produit, demande, reserve, charge; public final double haut;
         Genre(int c, int p, int d, int r, int k, double h) { cables = c; produit = p; demande = d; reserve = r; charge = k; haut = h; }
         public static Genre de(int i) { return values()[Math.floorMod(i, values().length)]; }
@@ -36,10 +37,10 @@ public class Courant extends SavedData {
         /** Bion : l'interrupteur monté avec lui est ouvert, donc rien ne passe. */ boolean isole;
         /** Watts demandés par une machine montée, portés par un seul de ses nœuds. */ double watts;
         /** Watts donnés au plus, joules gardés au plus, watts repris au plus : ceux du bloc, ou ceux de la pièce. */ int produit, garde, reprend;
-        boolean ciel, signal; Circuit circuit; /** Pour un pupitre seulement. */ Portail portail;
-        Noeud(Borne p, Genre g) { lieu = p; pos = p.pos(); genre = g; produit = g.produit; garde = g.reserve; reprend = g.charge; if (g == Genre.PORTAIL) portail = new Portail(); }
-        double reserve() { return portail != null ? Portail.regle.reserve() : garde; }
-        double charge() { return portail != null ? portail.ouvert() ? 0 : Portail.regle.charge() : reprend; }
+        boolean ciel, signal; Circuit circuit; /** Pour un cadre seulement ; pour un pupitre d'avant la 0.31, ce qu'il savait, à donner à son cadre. */ Portail portail; /** Pour un pupitre : le cadre qu'il commande. */ Borne passage;
+        Noeud(Borne p, Genre g) { lieu = p; pos = p.pos(); genre = g; produit = g.produit; garde = g.reserve; reprend = g.charge; if (g == Genre.PASSAGE) portail = new Portail(); }
+        double reserve() { return portail != null ? portail.reserve() : garde; }
+        double charge() { return portail != null ? portail.ouvert() ? 0 : portail.charge() : reprend; }
         double demande() { return (portail != null ? portail.demande() : genre.demande) + watts; }
         /** Un portail ouvert consomme le courant du réseau, pas sa réserve. */ boolean tient() { return portail != null && portail.ouvert(); }
         boolean conduit() { return !isole && (genre != Genre.INTERRUPTEUR || !coupe); }
@@ -58,17 +59,37 @@ public class Courant extends SavedData {
     /** Ce qui a changé depuis le dernier tour : refait en une fois, jamais pendant qu'un bloc change (une prise peut commander son propre interrupteur). */
     private final Set<Circuit> aRefaire = new LinkedHashSet<>();
     private final Set<Borne> aMontrer = new LinkedHashSet<>();
-    /** Les pupitres de ce monde : peu nombreux, donc tenus à part. */
-    final Map<Borne, Noeud> portails = new LinkedHashMap<>();
+    /** Les cadres de portail de ce monde, et les pupitres : peu nombreux, donc tenus à part. */
+    final Map<Borne, Noeud> portails = new LinkedHashMap<>(), pupitres = new LinkedHashMap<>(); /** Un cadre ou un pupitre est venu ou parti : qui commande quoi ? */ boolean accorder;
     private long prochain = Long.MAX_VALUE; private boolean jour;
 
     public static Courant de(ServerLevel l) { return l.getDataStorage().computeIfAbsent(new Factory<>(Courant::new, Courant::lire), "nexus_courant"); }
     Noeud noeud(Borne b) { return noeuds.get(b); }
     Set<Borne> ici(BlockPos p) { return parBloc.getOrDefault(p, Set.of()); }
     /** Le nœud de ce bloc ; dans un bloc de pièces, le premier bion secteur, sinon le premier nœud. */
-    Noeud noeud(BlockPos p) { Noeud m = null; for (Borne b : ici(p)) { Noeud n = noeuds.get(b); if (!b.bion() || n.genre == Genre.CADRE) return n; if (m == null) m = n; } return m; }
-    /** Le pupitre de portail de ce bloc, posé ou monté. */
-    Noeud pupitre(BlockPos p) { for (Borne b : ici(p)) if (portails.containsKey(b)) return portails.get(b); return null; }
+    Noeud noeud(BlockPos p) { Noeud m = null; for (Borne b : ici(p)) { Noeud n = noeuds.get(b); if (n.genre == Genre.PASSAGE) continue; if (!b.bion() || n.genre == Genre.CADRE) return n; if (m == null) m = n; } return m; }
+    /** Le portail de ce bloc : un bout de son cadre, ou son pupitre, posé ou monté. */
+    Noeud pupitre(BlockPos p) {
+        Noeud m = null; for (Noeud n : portails.values()) if (n.portail.cadre.borde(p) && (m == null || n.portail.entier)) m = n; if (m != null) return m;
+        if (accorder) accorder(); for (Borne b : ici(p)) { Noeud q = pupitres.get(b); if (q != null && q.passage != null) return portails.get(q.passage); } return null;
+    }
+    Noeud tient(UUID u) { for (Noeud n : portails.values()) if (u.equals(n.portail.paire)) return n; return null; }
+    /** Ce qui touche sans câble et sans être monté avec : un cadre et ses blocs, un cadre et ses pupitres. */
+    private Collection<Borne> loin(Noeud n) {
+        if (n.genre == Genre.PORTAIL) return n.passage == null ? List.of() : List.of(n.passage);
+        if (n.genre == Genre.CADRE && n.lieu.n() == 1) { List<Borne> l = new ArrayList<>(1); for (Noeud p : portails.values()) if (p.portail.entier && p.portail.cadre.borde(n.pos)) l.add(p.lieu); return l; }
+        if (n.genre != Genre.PASSAGE) return List.of(); List<Borne> l = new ArrayList<>(); if (n.portail.entier) for (var q : List.of(n.portail.cadre.bord(), n.portail.cadre.coins())) for (BlockPos p : q) l.add(new Borne(p, 1)); for (Noeud q : pupitres.values()) if (n.lieu.equals(q.passage)) l.add(q.lieu); return l;
+    }
+    /** Lui, et tout ce qui le touche de loin : à refaire. */
+    void remuer(Noeud n) { toucher(n); for (Borne b : loin(n)) if (noeuds.get(b) != null) toucher(noeuds.get(b)); }
+    /** Chaque pupitre commande le cadre entier le plus proche, à PORTEE blocs au plus. */
+    void accorder() {
+        accorder = false; for (Noeud q : pupitres.values()) {
+            Noeud m = null; double dm = Portail.PORTEE + .5; for (Noeud n : portails.values()) { double d = n.portail.cadre.loin(q.pos) + (n.portail.entier ? 0 : Portail.PORTEE); if (d < dm || d < dm + 1e-9 && n.lieu.equals(q.passage)) { dm = d; m = n; } }
+            Borne b = m == null ? null : m.lieu; if (!Objects.equals(b, q.passage)) { if (q.passage != null) { Noeud v = noeuds.get(q.passage); if (v != null) toucher(v); } q.passage = b; remuer(q); }
+            if (m != null && q.portail != null) { m.portail.heriter(q.portail); m.energie = Math.min(m.reserve(), m.energie + q.energie); q.portail = null; q.energie = 0; toucher(m); }
+        }
+    }
     private Borne ou(BlockPos p) { Noeud n = noeud(p); return n == null ? Borne.de(p) : n.lieu; }
 
     // --- changer -------------------------------------------------------------------------------------------------------
@@ -76,14 +97,14 @@ public class Courant extends SavedData {
     Noeud poser(Borne p, Genre g) {
         Noeud n = noeuds.get(p); if (n != null && n.genre == g) return n;
         if (n != null) enlever(p);
-        n = new Noeud(p, g); ranger(n); seul(n); aMontrer.add(p); setDirty(); return n;
+        n = new Noeud(p, g); ranger(n); seul(n); aMontrer.add(p); if (g == Genre.CADRE || g == Genre.PORTAIL) for (Borne q : loin(n)) if (noeuds.get(q) != null) aRefaire.add(noeuds.get(q).circuit); setDirty(); return n;
     }
-    private void ranger(Noeud n) { noeuds.put(n.lieu, n); parBloc.computeIfAbsent(n.pos, k -> new LinkedHashSet<>()).add(n.lieu); if (n.portail != null) portails.put(n.lieu, n); }
-    private void seul(Noeud n) { Circuit c = new Circuit(); c.noeuds.add(n); c.t0 = -1; n.circuit = c; circuits.add(c); aRefaire.add(c); }
+    void ranger(Noeud n) { noeuds.put(n.lieu, n); parBloc.computeIfAbsent(n.pos, k -> new LinkedHashSet<>()).add(n.lieu); if (n.genre == Genre.PASSAGE) portails.put(n.lieu, n); if (n.genre == Genre.PORTAIL) pupitres.put(n.lieu, n); accorder |= n.genre == Genre.PASSAGE || n.genre == Genre.PORTAIL; }
+    void seul(Noeud n) { Circuit c = new Circuit(); c.noeuds.add(n); c.t0 = -1; n.circuit = c; circuits.add(c); aRefaire.add(c); }
     /** Le nombre de câbles qui tombent. */
     int enlever(BlockPos p) { int k = 0; for (Borne b : List.copyOf(ici(p))) k += enlever(b); return k; }
     int enlever(Borne p) {
-        Noeud n = noeuds.remove(p); if (n == null) return 0; portails.remove(p); var l = parBloc.get(n.pos); l.remove(p); if (l.isEmpty()) parBloc.remove(n.pos);
+        Noeud n = noeuds.remove(p); if (n == null) return 0; accorder |= portails.remove(p) != null | pupitres.remove(p) != null; var l = parBloc.get(n.pos); l.remove(p); if (l.isEmpty()) parBloc.remove(n.pos);
         for (Borne q : n.cables) { Noeud m = noeuds.get(q); if (m != null) { m.cables.remove(p); aMontrer.add(q); } }
         for (Borne q : n.dedans) { Noeud m = noeuds.get(q); if (m != null) m.dedans.remove(p); }
         aRefaire.add(n.circuit); setDirty(); return n.cables.size();
@@ -118,7 +139,7 @@ public class Courant extends SavedData {
     void toucher(Noeud n) { aRefaire.add(n.circuit); aMontrer.add(n.lieu); setDirty(); }
     void basculer(BlockPos p, boolean coupe) { basculer(noeud(p), coupe); }
     void basculer(Noeud n, boolean coupe) { if (n == null || n.coupe == coupe) return; n.coupe = coupe; toucher(n); voisins(n); }
-    private void voisins(Noeud n) { for (var l : List.of(n.cables, n.dedans)) for (Borne q : l) if (noeuds.get(q) != null) aRefaire.add(noeuds.get(q).circuit); }
+    private void voisins(Noeud n) { for (var l : List.of(n.cables, n.dedans, loin(n))) for (Borne q : l) if (noeuds.get(q) != null) aRefaire.add(noeuds.get(q).circuit); }
     void isoler(Noeud n, boolean oui) { if (n.isole == oui) return; n.isole = oui; toucher(n); voisins(n); }
     /** Vrai si le signal de redstone vient de changer. */
     boolean signal(BlockPos p, boolean s) { Noeud n = noeud(p); if (n == null || n.signal == s) return false; n.signal = s; setDirty(); return true; }
@@ -135,7 +156,7 @@ public class Courant extends SavedData {
     // --- calculer --------------------------------------------------------------------------------------------------------
     /** À chaque tick, presque toujours trois comparaisons. */
     static void tour(ServerLevel l) {
-        Courant c = de(l); if (c.noeuds.isEmpty() && c.aRefaire.isEmpty()) return;
+        Courant c = de(l); if (c.accorder) c.accorder(); if (c.noeuds.isEmpty() && c.aRefaire.isEmpty()) return;
         boolean j = l.dimensionType().hasSkyLight() && l.isDay();
         if (j != c.jour) { c.jour = j; for (Circuit x : c.circuits) if (x.noeuds.stream().anyMatch(n -> n.genre == Genre.PANNEAU)) c.aRefaire.add(x); }
         if (l.getGameTime() >= c.prochain) for (Circuit x : c.circuits) if (x.prochain <= l.getGameTime()) c.aRefaire.add(x);
@@ -157,7 +178,7 @@ public class Courant extends SavedData {
             ArrayDeque<Noeud> file = new ArrayDeque<>(List.of(n)); vus.add(n);
             while (!file.isEmpty()) {
                 Noeud x = file.poll(); k.saute |= x.circuit.saute; k.noeuds.add(x); if (!x.conduit()) continue;
-                for (var v : List.of(x.cables, x.dedans)) for (Borne q : v) { Noeud y = noeuds.get(q); if (y != null && y.conduit() && vus.add(y)) file.add(y); }
+                for (var v : List.of(x.cables, x.dedans, loin(x))) for (Borne q : v) { Noeud y = noeuds.get(q); if (y != null && y.conduit() && vus.add(y)) file.add(y); }
             }
             for (Noeud x : k.noeuds) x.circuit = k;
             circuits.add(k); calculer(l, k, t);
@@ -170,14 +191,14 @@ public class Courant extends SavedData {
         c.t0 = t;
     }
     private void calculer(ServerLevel l, Circuit c, long t) {
-        c.calculs++; double soleil = 0, feu = 0, piles = 0, demande = 0, place = 0;
+        c.calculs++; double soleil = 0, feu = 0, piles = 0, demande = 0, place = 0, cadres = 0;
         for (Noeud n : c.noeuds) {
             n.flux = 0; if (n.isole) continue;   // son interrupteur est ouvert : seul dans son circuit, et rien n'y passe
             switch (n.genre) {
                 case PANNEAU -> { if (l.isLoaded(n.pos)) n.ciel = n.lieu.bion() ? Machines.soleil(l, n.lieu) : l.canSeeSky(n.pos.above()); if (jour && n.ciel) soleil += n.produit; }
                 case GENERATEUR -> { if (!n.coupe && n.energie >= PEU) feu += n.produit; }
                 case BATTERIE -> { if (n.energie >= PEU) piles += n.produit; if (n.energie <= n.garde - PEU) place += n.reprend; }
-                case PORTAIL -> { if (!n.tient() && n.energie <= n.reserve() - PEU) place += n.charge(); }
+                case PASSAGE -> { if (!n.tient() && n.energie <= n.reserve() - PEU) cadres += n.charge(); }
                 default -> { }
             }
             demande += n.demande();
@@ -186,21 +207,21 @@ public class Courant extends SavedData {
         if (c.capacite > 0 && demande > c.capacite) c.saute = true; // le disjoncteur : tout le réseau s'arrête, on le remet à la main
         c.courant = !c.saute && c.capacite > 0;
         if (c.courant) {
-            // d'abord le soleil, puis le combustible, enfin les batteries ; ce qui reste les recharge
-            double charge = Math.min(place, Math.max(0, soleil + feu - demande)), besoin = demande + charge;
-            double pris = Math.min(besoin, soleil), brule = Math.min(besoin - pris, feu), vide = Math.max(0, demande - soleil - feu); c.produit = pris + brule + vide;
+            // d'abord le soleil, puis le combustible, enfin les batteries ; ce qui reste les recharge. Un cadre de portail, lui, se charge aussi sur les batteries
+            double cadre = Math.min(cadres, c.capacite - demande), charge = Math.min(place, Math.max(0, soleil + feu - demande - cadre)), besoin = demande + cadre + charge;
+            double pris = Math.min(besoin, soleil), brule = Math.min(besoin - pris, feu), vide = Math.max(0, demande + cadre - soleil - feu); c.produit = pris + brule + vide;
             for (Noeud n : c.noeuds) {
                 if (n.isole) continue;
                 double w = switch (n.genre) {
                     case PANNEAU -> jour && n.ciel && soleil > 0 ? pris * n.produit / soleil : 0;
                     case GENERATEUR -> !n.coupe && n.energie >= PEU && feu > 0 ? brule * n.produit / feu : 0;
                     case BATTERIE -> vide > 0 ? n.energie >= PEU ? vide * n.produit / piles : 0 : charge > 0 && n.energie <= n.garde - PEU ? -charge * n.reprend / place : 0;
-                    case PORTAIL -> n.tient() ? -n.demande() : charge > 0 && n.energie <= n.reserve() - PEU ? -charge * n.charge() / place : 0;
+                    case PASSAGE -> n.tient() ? -n.demande() : cadre > 0 && n.energie <= n.reserve() - PEU ? -cadre * n.charge() / cadres : 0;
                     default -> -n.demande();
                 };
                 n.flux = w; if (n.reserve() == 0 || w == 0 || n.tient()) continue;
-                // un anneau qui se charge : au prochain segment à allumer
-                double plein = n.portail == null ? n.reserve() : Math.min(n.reserve(), (Math.floor(n.energie / n.reserve() * 12 + 1e-6) + 1) * n.reserve() / 12), secondes = (w > 0 ? n.energie : n.energie - plein) / w;
+                // un cadre qui se charge : au prochain bloc à allumer
+                double plein = n.portail == null ? n.reserve() : Math.min(n.reserve(), (Math.floor(n.energie / n.reserve() * n.portail.crans() + 1e-6) + 1) * n.reserve() / n.portail.crans()), secondes = (w > 0 ? n.energie : n.energie - plein) / w;
                 c.prochain = Math.min(c.prochain, t + Math.max(1, (long) Math.ceil(secondes * 20)));
             }
         }
@@ -211,14 +232,13 @@ public class Courant extends SavedData {
 
     // --- montrer ---------------------------------------------------------------------------------------------------------
     static boolean allume(Noeud n) {
-        return switch (n.genre) { case INTERRUPTEUR -> !n.coupe; case GENERATEUR, PANNEAU -> n.flux > 0; case BATTERIE -> !n.circuit.saute && n.energie >= PEU; case PORTAIL -> n.circuit.courant && (n.portail.ouvert() || n.energie >= n.reserve() - PEU); default -> n.circuit.courant; };
+        return switch (n.genre) { case INTERRUPTEUR -> !n.coupe; case GENERATEUR, PANNEAU -> n.flux > 0; case BATTERIE -> !n.circuit.saute && n.energie >= PEU; case PORTAIL -> n.circuit.courant && n.passage != null; default -> n.circuit.courant; };
     }
     private void montrer(ServerLevel l, Borne q, Set<BlockPos> cadres) {
-        Noeud n = noeuds.get(q); if (n == null) return; BlockPos p = q.pos(); if (n.monte() || n.portail != null) Toile.changer(); if (n.monte()) Chaine.courant(l, p);   // une antenne a du courant ou n'en a plus, un portail s'ouvre ou se ferme
+        Noeud n = noeuds.get(q); if (n == null) return; BlockPos p = q.pos(); if (n.genre == Genre.PASSAGE) { Toile.changer(); n.portail.montrer(l, n); return; } if (n.monte() || n.portail != null) Toile.changer(); if (n.monte()) Chaine.courant(l, p);   // une antenne a du courant ou n'en a plus, un portail s'ouvre ou se ferme
         if (n.monte()) { cadres.add(p); cadres.addAll(Machines.de(l).voyants(q)); }
-        if (!l.isLoaded(p)) return; if (n.monte()) { if (!(l.getBlockState(p).getBlock() instanceof CadreBlock)) enlever(q); else if (n.portail != null) n.portail.montrer(l, n); return; }
+        if (!l.isLoaded(p)) return; if (n.monte()) { if (!(l.getBlockState(p).getBlock() instanceof CadreBlock)) enlever(q); return; }
         BlockState s = l.getBlockState(p); if (!(s.getBlock() instanceof ElecBlock b) || b.genre != n.genre) { enlever(q); return; }
-        if (n.portail != null) n.portail.montrer(l, n);
         boolean a = allume(n); if (s.getValue(ElecBlock.ALLUME) != a) { s = s.setValue(ElecBlock.ALLUME, a); l.setBlock(p, s, 3); }
         if (l.getBlockEntity(p) instanceof ElecBE e && !e.liens.equals(liens(n))) { e.liens = liens(n); l.sendBlockUpdated(p, s, s, 2); }
     }
@@ -227,6 +247,26 @@ public class Courant extends SavedData {
     void revoir(BlockPos p) { aMontrer.addAll(ici(p)); }
     void revoir(Borne p) { aMontrer.add(p); }
     List<ElecBE.Lien> liens(Noeud n) { List<ElecBE.Lien> r = new ArrayList<>(); for (Borne q : n.cables) { Noeud m = noeuds.get(q); if (m != null) r.add(new ElecBE.Lien(q.pos(), q.n(), m.genre)); } return r; }
+
+    static final double LONGTEMPS = 360_000;
+    /**
+     * Combien de secondes ce réseau tient-il encore avec ce qu'il a, s'il prend `plus` watts de plus ? Joué d'avance, comme il se passera :
+     * le soleil tant qu'il fait jour, puis le combustible, puis les batteries. LONGTEMPS : on n'en voit pas la fin.
+     */
+    double duree(ServerLevel l, Noeud n, double plus) {
+        Circuit c = n.circuit; if (!c.courant) return 0; long t = l.getGameTime(); double demande = plus, soleil = 0, s = 0; List<double[]> feux = new ArrayList<>(), piles = new ArrayList<>();
+        for (Noeud x : c.noeuds) { if (x.isole) continue; demande += x.demande(); switch (x.genre) { case PANNEAU -> { if (x.ciel) soleil += x.produit; } case GENERATEUR -> { if (!x.coupe) feux.add(new double[]{maintenant(x, t), x.produit}); } case BATTERIE -> piles.add(new double[]{maintenant(x, t), x.produit, x.reprend, x.garde}); default -> { } } }
+        boolean clair = jour, tourne = l.dimensionType().hasSkyLight() && !l.dimensionType().hasFixedTime() && l.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DAYLIGHT); double h = l.getDayTime() % 24000;
+        for (int k = 0; k < 2000 && s < LONGTEMPS; k++) {
+            double S = clair ? soleil : 0, F = 0, P = 0, place = 0; for (var f : feux) if (f[0] >= PEU) F += f[1]; for (var p : piles) { if (p[0] >= PEU) P += p[1]; if (p[0] <= p[3] - PEU) place += p[2]; }
+            if (S + F + P <= 0 || demande > S + F + P) return s; double charge = Math.min(place, Math.max(0, S + F - demande)), brule = Math.min(F, Math.max(0, demande + charge - S)), vide = Math.max(0, demande - S - F);
+            double nuit = (clair ? 12542 - h : 23460 - h + 24000) % 24000; if (nuit <= 0) nuit += 24000; double d = tourne ? nuit / 20 : LONGTEMPS; if (brule == 0 && vide == 0 && !tourne) return LONGTEMPS;
+            for (var f : feux) if (f[0] >= PEU && brule > 0) d = Math.min(d, f[0] / (brule * f[1] / F)); for (var p : piles) if (vide > 0) { if (p[0] >= PEU) d = Math.min(d, p[0] / (vide * p[1] / P)); } else if (charge > 0 && p[0] <= p[3] - PEU) d = Math.min(d, (p[3] - p[0]) / (charge * p[2] / place));
+            d = Math.max(d, .05); for (var f : feux) if (f[0] >= PEU && brule > 0) f[0] -= d * brule * f[1] / F; for (var p : piles) if (vide > 0) { if (p[0] >= PEU) p[0] -= d * vide * p[1] / P; } else if (charge > 0 && p[0] <= p[3] - PEU) p[0] += d * charge * p[2] / place;
+            s += d; if (tourne) { h = (h + d * 20) % 24000; if (d * 20 >= nuit - 1) clair = !clair; }
+        }
+        return LONGTEMPS;
+    }
 
     /** etat : 0 sous tension, 1 disjoncté, 2 rien ne produit, 3 son interrupteur est ouvert. */
     Reseau.CourantVu vue(ServerLevel l, Noeud n) {
@@ -242,10 +282,10 @@ public class Courant extends SavedData {
     @Override public CompoundTag save(CompoundTag t, HolderLookup.Provider r) {
         ListTag l = new ListTag();
         for (Noeud n : noeuds.values()) {
-            CompoundTag x = new CompoundTag(); x.putLong("p", n.pos.asLong()); x.putString("g", n.genre.name()); Borne.ecrire(x, "c", n.cables); if (n.lieu.bion()) { x.putInt("n", n.lieu.n()); Borne.ecrire(x, "d", n.dedans); x.putIntArray("k", new int[]{n.produit, n.garde, n.reprend}); }
+            CompoundTag x = new CompoundTag(); x.putLong("p", n.pos.asLong()); x.putString("g", n.genre.name()); Borne.ecrire(x, "c", n.cables); if (n.lieu.n() != 0) x.putInt("n", n.lieu.n()); if (n.passage != null) Borne.ecrire(x, "q", List.of(n.passage)); if (n.lieu.bion()) { Borne.ecrire(x, "d", n.dedans); x.putIntArray("k", new int[]{n.produit, n.garde, n.reprend}); }
             // l'énergie au dernier calcul, son débit et sa date : l'état exact se retrouve par la même droite
             if (n.portail != null) x.put("portail", n.portail.ecrire());
-            if (n.reserve() > 0) { x.putDouble("e", n.energie); x.putDouble("f", n.flux); x.putLong("t", n.circuit.t0); }
+            if (n.reserve() > 0 || n.energie > 0) { x.putDouble("e", n.energie); x.putDouble("f", n.flux); x.putLong("t", n.circuit.t0); }
             if (n.watts > 0) x.putDouble("w", n.watts); if (n.coupe) x.putBoolean("o", true); if (n.isole) x.putBoolean("i", true); if (n.ciel) x.putBoolean("s", true); if (n.signal) x.putBoolean("r", true); if (n.circuit.saute) x.putBoolean("x", true); l.add(x);
         }
         t.put("noeuds", l); return t;
@@ -256,7 +296,7 @@ public class Courant extends SavedData {
             CompoundTag x = (CompoundTag) g; Genre k; try { k = Genre.valueOf(x.getString("g")); } catch (IllegalArgumentException e) { continue; }
             Noeud n = new Noeud(new Borne(BlockPos.of(x.getLong("p")), x.getInt("n")), k); n.cables.addAll(Borne.lire(x, "c")); n.dedans.addAll(Borne.lire(x, "d")); int[] w = x.getIntArray("k"); if (w.length == 3) { n.produit = w[0]; n.garde = w[1]; n.reprend = w[2]; }
             n.energie = x.getDouble("e"); n.flux = x.getDouble("f"); n.watts = x.getDouble("w"); n.coupe = x.getBoolean("o"); n.isole = x.getBoolean("i"); n.ciel = x.getBoolean("s"); n.signal = x.getBoolean("r");
-            if (n.portail != null) n.portail.lire(x.getCompound("portail"));
+            if (k == Genre.PASSAGE) { n.portail.lire(x.getCompound("portail")); if (n.portail.cadre == null) continue; } if (k == Genre.PORTAIL) { n.passage = Borne.lire(x, "q").stream().findFirst().orElse(null); if (x.contains("portail")) Portail.ancien(c, n, x); }
             c.ranger(n); c.seul(n); n.circuit.saute = x.getBoolean("x"); n.circuit.t0 = x.contains("t") ? x.getLong("t") : -1;
         }
         for (Noeud n : c.noeuds.values()) { n.cables.removeIf(q -> { Noeud m = c.noeuds.get(q); return m == null || !m.cables.contains(n.lieu); }); n.dedans.removeIf(q -> !c.noeuds.containsKey(q)); }

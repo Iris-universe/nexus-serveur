@@ -63,7 +63,7 @@ public class ElecBlock extends Block implements EntityBlock {
 
     @Override protected void onPlace(BlockState s, Level l, BlockPos p, BlockState a, boolean m) { super.onPlace(s, l, p, a, m); if (genre == Courant.Genre.POTEAU && !s.is(a.getBlock()) && l instanceof ServerLevel sl) PoteauHaut.poser(sl, p); }
     @Override protected void onRemove(BlockState s, Level l, BlockPos p, BlockState n, boolean m) {
-        if (!s.is(n.getBlock()) && l instanceof ServerLevel sl) { if (genre == Courant.Genre.PORTAIL) Portail.fermer(sl, p); int k = Courant.de(sl).enlever(p); if (k > 0) popResource(l, p, new ItemStack(Registre.CABLE.get(), k)); }
+        if (!s.is(n.getBlock()) && l instanceof ServerLevel sl) { int k = Courant.de(sl).enlever(p); if (k > 0) popResource(l, p, new ItemStack(Registre.CABLE.get(), k)); }
         super.onRemove(s, l, p, n, m);
     }
 }

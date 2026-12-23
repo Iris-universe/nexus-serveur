@@ -167,7 +167,9 @@ public final class Univers {
         } catch (IOException e) { throw new UncheckedIOException(e); }
     }
     /** Ce que cette pièce apporte à une machine, ici ; null : rien. Une pièce venue d'ailleurs n'est qu'un décor. */
-    static Machines.Role role(String k) { return roles.get(k); }
+    static Machines.Role role(String k) { Machines.Role r = roles.get(k); return r != null ? r : DU_MOD.get(k); }
+    /** Les pièces du mod qui ont un rôle : le cadre d'un portail reçoit un câble ; la face batterie garde deux cellules 18650 (7,4 Wh). */
+    private static final Map<String, Machines.Role> DU_MOD = Map.of(Catalogue.CADRE, Machines.Role.lire(JsonParser.parseString("{\"secteur\":true}").getAsJsonObject()), "face_batterie", Machines.Role.lire(JsonParser.parseString("{\"reserve\":{\"joules\":26640,\"sort\":50,\"entre\":20}}").getAsJsonObject()));
     /** La première pièce d'ici dont le rôle convient, ou null. */
     static String avec(java.util.function.Predicate<Machines.Role> q) { return roles.entrySet().stream().filter(e -> q.test(e.getValue())).map(Map.Entry::getKey).sorted().findFirst().orElse(null); }
     static Brasage.Fer fer() { String k = avec(r -> r.fer() != null); return k == null ? null : role(k).fer(); }

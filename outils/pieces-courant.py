@@ -68,7 +68,7 @@ def pupitre():
         for j in range(2): l += rond(34 + 63 * i, 74 + 64 * j, 20, 132, 29, "#2a6ea0" if (i + j) % 2 else "#2f7ab0", 3) + rond(34 + 63 * i, 74 + 64 * j, 152, 6, 24, GRIS, 2)
     l += [b(4 + 63 * i, 158, 70, 60, 4, 8, CUIVRE) for i in range(5)] + [b(x, 14, z, 10, 154, 10, BORD) for x in (0, L - 10) for z in (34, P - 10)] + [b(0, 168, 28, L, 8, P - 28, NUIT)]
     for i in range(8): l.append(b(8, 176 + 9 * i, 40 + 16 * i, L - 16, 9, P - 44 - 16 * i, BORD)); l.append(b(24, 185 + 9 * i, 41 + 16 * i, L - 48, 1.2, 14, "#7a5ce0" if i % 2 else "#8f6cf0", 1))
-    return {"nom": "Pupitre de portail", "mm": [L, H, P], "effet": "7 kg. À 8 blocs de l'anneau au plus. Ses supercondensateurs gardent de quoi l'ouvrir.", "ossature": True, "puce": "fil", "machine": {"portail": True}, "boites": l}
+    return {"nom": "Pupitre de portail", "mm": [L, H, P], "effet": "7 kg. Se clipse au cadre du portail, ou se pose à 8 blocs au plus.", "ossature": True, "puce": "fil", "machine": {"portail": True}, "boites": l}
 PIECES = {
   "foyer": (foyer, [M + "furnace", M + "iron_ingot", M + "iron_ingot", M + "iron_bars"], None), "moteur-stirling": (moteur, [M + "iron_ingot"] * 2 + [M + "copper_ingot"] * 3 + [M + "redstone"] * 2 + [N + "aimant"], ("generateur", 1)),
   "panneau-solaire": (panneau, [M + "glass"] * 2 + [M + "lapis_lazuli", M + "quartz", M + "copper_ingot", M + "iron_ingot"], ("panneau", 2)), "batterie": (batterie, [N + "batterie"] * 3 + [N + "coque", N + "pogo", M + "copper_ingot"], ("bloc_batterie", 1)),

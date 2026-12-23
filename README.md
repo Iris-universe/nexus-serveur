@@ -29,7 +29,7 @@ Java 1.21.1, NeoForge. Tout le code d'ici est libre (MIT).
 | **Tuyaux** | deux tuyaux voisins se relient seuls. **Clé à tuyau** : clic droit sur une branche pour la couper, encore un clic pour la remettre |
 | **Cubion sur tuyau** | pose une frame autour d'un tuyau, puis ses deux faces miroir (A et B) : il roule, tourne sur lui-même et s'arrête au bout. Une seule face, il ne bouge pas |
 | **Multivers** | en solo : Échap, « Ouvrir au multivers ». Ton monde tourne chez toi, les autres y entrent par une porte, avec leur sac |
-| **Portes** | tablette (60 s, partout) ou portail électrique (12 segments d'anneau, un pupitre, du courant ; partout sauf le Néant) |
+| **Portes** | tablette (60 s, partout) ou portail électrique (un rectangle de cadres, du courant ; partout sauf le Néant). Clic droit sur le cadre : où aller |
 | **Vers le Néant** | un bâton (ce qu'il vise part, intact) et un bion d'origine (une zone redevient comme au premier jour, ce qui était bâti part en un morceau) ; un admin peut ramener la zone |
 | **Origine** | un objet venu d'un autre univers dit d'où il vient, signé ; une copie dit qu'elle en est une |
 | **Antennes** | bion antenne + bion secteur + câble : le réseau du jeu (textos, cubions à distance). Une parabole à 6 m de haut, à l'air libre : le vrai internet pour tout le réseau |

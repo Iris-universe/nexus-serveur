@@ -25,7 +25,7 @@ data/…            un datapack ordinaire du jeu, toujours actif : recettes, dim
 ## 2. Une pièce sans toucher au mod ✅
 - Le mod n'enregistre qu'**un** objet générique, `nexus:piece`, et **un** corps générique, `nexus:corps`. L'identité est une donnée.
   Raison : NeoForge refuse un joueur à qui manque un objet enregistré ; un objet par pièce forcerait tout le monde à changer de mod à chaque idée.
-- **Voir à travers une porte** : `Fenetre` pose deux portails ovales d'Immersive Portals (Apache-2.0, facultatif) dans l'anneau, seulement près d'un joueur.
+- **Voir à travers une porte** : `Fenetre` pose deux portails d'Immersive Portals (Apache-2.0, facultatif) dans la porte : ovales pour la tablette, tout le rectangle pour un cadre, seulement près d'un joueur.
   Ils montrent sans laisser passer : le passage reste à `Porte` et à ses règles d'accès. Un joueur passe par `PortalAPI.teleportEntity`, sans écran de chargement.
   Vers une autre machine : un décor recopié (`Miroir`). Sans ce mod : le tourbillon et le chemin normal.
 - **Se monter** (`montage@1`) : une pièce déclare ses `prises` (par où elle s'accroche) et ses `accroches` (ce qui s'accroche à elle), en mm.
@@ -77,7 +77,12 @@ Limite connue : si un joueur ramasse un objet tout juste arrivé, quitte, et que
 
 ## 6. Les portes et l’accès ✅
 - Adresse : `univers / dimension / x y z / moment`. `moment` est réservé : une version passée d'un univers (commit + sauvegarde) ouverte en lecture seule 💭.
-- **Portail électrique** (`Portail`, sorte `simple`) : le pupitre est un nœud de `Courant`, donc il décide même là où rien n'est chargé ; la porte et son double ne font que le suivre. Vers une autre machine, il redit toutes les 10 s qu'il tient (bail de 60 s) ; sans nouvelles, le double se ferme.
+- **Le cadre d'un portail** (`Cadre`, bloc `nexus:anneau`) : un rectangle de blocs pleins, passage de 1 × 2 à 8 × 8, dans les deux orientations, coins facultatifs. Tout suit la surface : réserve et coût d'ouverture = w × h / 9 de ceux d'un 3 × 3. En face, le double a la même taille, ou réduite s'il n'y a pas la place.
+- **Ses connecteurs** : chaque bloc du cadre est aussi un bloc à bions, avec une pièce fixe `cadre_portail` qui porte le connecteur commun sur ses six faces. Aucune règle propre : une batterie ou un bion secteur le nourrit, un signal qui commence (bouton, badge, radio, programme) l'ouvre ou le ferme, une matrice montre où il mène. Programmes : `PORTAIL`, `SI_PORTAIL`, et les événements ouvert, fermé, passé, prêt. Un câble s'accroche droit dessus. Le pupitre est une option.
+- **Personne ne reste coincé** (`Retours`, `Echo`) : on note qui est passé et n'est pas revenu. Le cadre garde 10 % de réserve, jamais dépensés pour tenir. Fermé, son double laisse un écho ; le toucher rouvre 15 s, pour ceux qui rentrent, et eux seuls. Cadre cassé : l'écho ramène à côté. Tout est dans `nexus_retours`, indépendant du portail. Vers une autre machine, l'univers du cadre redit l'écho toutes les 10 s.
+- **Sans courant** il vacille 30 s avant de se fermer ; le courant revenu, il se rouvre seul si personne ne l'avait fermé.
+- **Avant la 0.31** le portail vivait dans son pupitre : `Portail.ancien` et `reveiller` le passent au cadre (douze segments autour de 3 × 3, c'est déjà un cadre).
+- **Portail électrique** (`Portail`, sorte `simple`) : le cadre est un nœud de `Courant`, donc il décide même là où rien n'est chargé ; la porte et son double ne font que le suivre. Vers une autre machine, il redit toutes les 10 s qu'il tient (bail de 60 s) ; sans nouvelles, le double se ferme.
 - Deux sortes de porte : `simple` et `tablette`. Chaque dimension dit lesquelles marchent, **séparément pour entrer et pour sortir** :
   `"acces": {"neant:neant": {"entrer": ["tablette"], "sortir": ["tablette"]}}`. Sans règle, les deux marchent.
 - Le Néant : la tablette seulement, dans les deux sens. Une porte simple posée là-bas ne s'allume pas.
@@ -152,12 +157,12 @@ Produire, garder, éclairer, couper sont des rôles de bion, dans la clé `machi
 | Lampe | `{"watts": 10, "lampe": 15}` | 64 × 64 × 64 | 140 g | lumière 15 |
 | Interrupteur | `{"interrupteur": true}` | 64 × 64 × 64 | 80 g | ouvert : sa machine est coupée, câble compris |
 | Relais | `{"watts": 1, "redstone": true}` | 64 × 64 × 64 | 90 g | signal de redstone 15 sous tension |
-| Pupitre | `{"portail": true}` | 320 × 256 × 192 | 7 kg | commande l'anneau, un par bloc |
+| Pupitre | `{"portail": true}` | 320 × 256 × 192 | 7 kg | commande le cadre, clipsé dessus ou à 8 blocs au plus |
 
 - Un bion a un seul des rôles `secteur`, `soleil`, `combustible`, `reserve`, `portail` ; un univers qui en met deux est refusé. Les watts s'additionnent sur toute la machine et sont comptés une fois.
 - **L'énergie est à un seul endroit** : dans le nœud tant que le bion est posé, dans la pièce (`J`, en joules) dès qu'on la reprend, qu'on casse le bloc ou qu'on l'envoie. Reposée, elle repart de là.
 - Un câble se tend de bion secteur à bion secteur ; un bout reste sur chacun.
-- **Ce qui était posé avant la 0.30 marche toujours**, réserve et câbles compris. Les câbles d'un cadre passent au chargement sur ses bions secteur. Les anciens blocs n'ont plus de recette quand l'univers a un bion à `combustible` (condition `nexus:sans_bions`) ; seuls sur la table, ils deviennent leur bion. Le poteau et l'anneau du portail restent des blocs.
+- **Ce qui était posé avant la 0.30 marche toujours**, réserve et câbles compris. Les câbles d'un cadre passent au chargement sur ses bions secteur. Les anciens blocs n'ont plus de recette quand l'univers a un bion à `combustible` (condition `nexus:sans_bions`) ; seuls sur la table, ils deviennent leur bion. Le poteau et le cadre du portail restent des blocs.
 - Dessins à l'échelle, sans plan de fabrication derrière : état « idée ».
 
 **Là où le jeu triche**
@@ -359,4 +364,4 @@ Le but : des composants (imprimés, gravés, brasés) font un bion, des bions fo
 - Une machine nouvelle se monte comme un cubion : pas de bloc à part quand on peut l'éviter. Ce qu'elle sait faire vient des bions montés dedans, jamais d'un type caché.
 - La démonter rend toutes ses pièces, intactes, pour en faire une autre. Le moins possible de bions qui ne servent qu'à une machine.
 - Cotes, masses et consommations réelles ; là où le jeu simplifie, le plan le dit.
-- Le générateur, la batterie, le panneau, la lampe, l'interrupteur et le pupitre du portail sont des bions depuis la 0.30 (« Les bions du courant »). Restent des blocs : le poteau, l'anneau du portail et les anciennes machines déjà posées.
+- Le générateur, la batterie, le panneau, la lampe, l'interrupteur et le pupitre du portail sont des bions depuis la 0.30 (« Les bions du courant »). Restent des blocs : le poteau, le cadre du portail et les anciennes machines déjà posées.

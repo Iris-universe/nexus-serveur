@@ -14,7 +14,7 @@ public class ElecBE extends BlockEntity {
     public List<Lien> liens = List.of();
     public ElecBE(BlockPos p, BlockState s) { super(Registre.ELEC_BE.get(), p, s); }
     public Courant.Genre genre() { return ((ElecBlock) getBlockState().getBlock()).genre; }
-    @Override public void onLoad() { super.onLoad(); if (level instanceof ServerLevel l) { Courant c = Courant.de(l); c.poser(worldPosition, genre()); c.revoir(worldPosition); if (genre() == Courant.Genre.POTEAU) l.getServer().execute(() -> { if (!isRemoved()) PoteauHaut.poser(l, worldPosition); }); } }
+    @Override public void onLoad() { super.onLoad(); if (level instanceof ServerLevel l) { Courant c = Courant.de(l); c.poser(worldPosition, genre()); c.revoir(worldPosition); if (genre() == Courant.Genre.PORTAIL) l.getServer().execute(() -> { if (!isRemoved()) Portail.reveiller(l, worldPosition); }); if (genre() == Courant.Genre.POTEAU) l.getServer().execute(() -> { if (!isRemoved()) PoteauHaut.poser(l, worldPosition); }); } }
     @Override public CompoundTag getUpdateTag(HolderLookup.Provider r) {
         CompoundTag t = new CompoundTag(); t.putLongArray("c", liens.stream().mapToLong(x -> x.pos.asLong()).toArray()); t.putIntArray("g", liens.stream().mapToInt(x -> x.genre.ordinal()).toArray()); t.putIntArray("n", liens.stream().mapToInt(Lien::n).toArray()); return t;
     }
