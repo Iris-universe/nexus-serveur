@@ -9,7 +9,8 @@
   "effets@1",
   "machine@1",
   "reseau@1",
-  "internet@1"
+  "internet@1",
+  "braser@1"
  ],
  "arrivees": {
   "minecraft:stick": {

@@ -1,0 +1,46 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "type": "neoforge:components",
+   "items": "nexus:piece",
+   "components": {
+    "nexus:piece": "nexus:elec-13599f8754e85648"
+   },
+   "strict": false
+  },
+  {
+   "type": "neoforge:compound",
+   "children": [
+    {
+     "item": "nexus:coque"
+    },
+    {
+     "type": "neoforge:components",
+     "items": "nexus:piece",
+     "components": {
+      "nexus:piece": "essai:plaque-128"
+     },
+     "strict": false
+    }
+   ]
+  },
+  {
+   "item": "nexus:plexi"
+  },
+  {
+   "item": "nexus:plexi"
+  },
+  {
+   "item": "nexus:plexi"
+  },
+  {
+   "item": "nexus:plexi"
+  }
+ ],
+ "result": {
+  "id": "nexus:face_hologramme",
+  "count": 1
+ }
+}

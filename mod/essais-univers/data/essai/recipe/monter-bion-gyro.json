@@ -1,0 +1,37 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "type": "neoforge:components",
+   "items": "nexus:piece",
+   "components": {
+    "nexus:piece": "nexus:elec-82dc17f8eec9d6f0"
+   },
+   "strict": false
+  },
+  {
+   "type": "neoforge:compound",
+   "children": [
+    {
+     "item": "nexus:coque"
+    },
+    {
+     "type": "neoforge:components",
+     "items": "nexus:piece",
+     "components": {
+      "nexus:piece": "essai:coque-bion"
+     },
+     "strict": false
+    }
+   ]
+  },
+  {
+   "item": "nexus:aimant"
+  }
+ ],
+ "result": {
+  "id": "nexus:bion_gyro",
+  "count": 1
+ }
+}

@@ -1,0 +1,27 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "type": "neoforge:components",
+   "items": "nexus:piece",
+   "components": {
+    "nexus:piece": "nexus:elec-bebd4060eee22bf3"
+   },
+   "strict": false
+  },
+  {
+   "item": "nexus:coque"
+  },
+  {
+   "item": "nexus:coque"
+  },
+  {
+   "item": "nexus:aimant"
+  }
+ ],
+ "result": {
+  "id": "nexus:dock",
+  "count": 1
+ }
+}

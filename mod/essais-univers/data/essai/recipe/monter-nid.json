@@ -1,0 +1,50 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "type": "neoforge:components",
+   "items": "nexus:piece",
+   "components": {
+    "nexus:piece": "nexus:elec-d46b95c8ed809c44"
+   },
+   "strict": false
+  },
+  {
+   "type": "neoforge:compound",
+   "children": [
+    {
+     "item": "nexus:coque"
+    },
+    {
+     "type": "neoforge:components",
+     "items": "nexus:piece",
+     "components": {
+      "nexus:piece": "essai:coque-bion"
+     },
+     "strict": false
+    }
+   ]
+  },
+  {
+   "type": "neoforge:compound",
+   "children": [
+    {
+     "item": "nexus:coque"
+    },
+    {
+     "type": "neoforge:components",
+     "items": "nexus:piece",
+     "components": {
+      "nexus:piece": "essai:coque-bion"
+     },
+     "strict": false
+    }
+   ]
+  }
+ ],
+ "result": {
+  "id": "nexus:nid",
+  "count": 1
+ }
+}

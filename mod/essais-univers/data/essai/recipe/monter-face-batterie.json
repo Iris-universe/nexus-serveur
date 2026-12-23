@@ -1,0 +1,34 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "type": "neoforge:components",
+   "items": "nexus:piece",
+   "components": {
+    "nexus:piece": "nexus:elec-2fcdb7db9eb1132a"
+   },
+   "strict": false
+  },
+  {
+   "type": "neoforge:compound",
+   "children": [
+    {
+     "item": "nexus:coque"
+    },
+    {
+     "type": "neoforge:components",
+     "items": "nexus:piece",
+     "components": {
+      "nexus:piece": "essai:plaque-128"
+     },
+     "strict": false
+    }
+   ]
+  }
+ ],
+ "result": {
+  "id": "nexus:face_batterie",
+  "count": 1
+ }
+}

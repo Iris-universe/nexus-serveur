@@ -226,7 +226,7 @@ Chaque plan fabriqué est un fichier dans `data/nexus_plans/` du monde. Pour l'o
 
 Règle dans `univers.json` : `"plans": {"fabriquer": "tous|admins|personne", "venus": true, "max": 2000, "par-joueur": 200}`. `venus` faux : un bion d'ailleurs reste un décor.
 
-Pour la suite (brasage, PCB) : `Plan.besoin()` dit quoi braser, `Plans.inscrire(plan, false)` donne la pièce finie.
+Pour la suite (PCB) : `Plan.besoin()` dit quels composants, `Electronique.de` donne les points à relier, `Plans.inscrire(plan, false)` donne la pièce finie.
 
 Ce que le jeu simplifie, et que l'export dit : ni fils, ni vis, ni jeu entre les pièces, courant non compté.
 Pas encore vérifié : un bout de coque qui ne tient à rien.
@@ -255,6 +255,25 @@ Capacité `imprimer@1`. **Aucun bloc imprimante** : la machine est ce qui se tro
 - Son poids compte 35 % de remplissage ; les pièces de l'univers et les coques de plan sont comptées pleines. Des parois plus fines que la grille sortent plus épaisses.
 
 Ce que le jeu simplifie : bien plus rapide qu'en vrai (des heures), une couleur par pièce, pas de supports ni de raté, la charge de la face batterie n'est pas comptée, 1,5 m de câble tient dans 32 mm.
+
+## Braser (`Brasage`, `Electronique`, `client/Soudage`, `outils/pieces-braser.py`)
+Capacité `braser@1`. **Aucun bloc poste à braser** : un fer, et ce qui est posé à moins de 60 cm de lui.
+
+| Il faut | Dans `machine` |
+|---|---|
+| un fer | `fer` : `pointe` (mm), `broches` de chaque composant, `recettes` (quels bions il sait faire) |
+| un tapis à plat, libre | `plateau` (celui d'une imprimante marche aussi) |
+| de l'étain | `etain` : dixièmes de gramme, un par point |
+| du courant | une face batterie à portée, ou un bion secteur collé au fer et son câble ; 60 W, seulement quand il est chaud |
+
+- **Une électronique est une donnée** : la liste triée des composants. Disposition, points, fils et forme sont recalculés ; son nom (`nexus:elec-…`) est l'empreinte de cette liste. Un objet dont le nom ne va pas avec son contenu ne vaut rien.
+- L'ouvrage est dans `reglage.bra` du fer : il se sauvegarde, se synchronise et suit le fer repris en main. Le joueur dit « j'ai touché ce point », le serveur vérifie le courant, l'étain, le tapis et le rythme.
+- Tout brasé : l'électronique. Tout dessoudé, ou arrêté au milieu : les composants ; l'étain est perdu.
+- Se dessoudent : une électronique, un bion des `recettes`, un bion inventé. Coque et aimant reviennent tout de suite. Un bion garni ou venu d'un autre univers est refusé.
+- Montage : les recettes `monter-*` de l'univers (électronique + coque toute faite ou imprimée + reste). L'établi prend l'électronique brasée avant les composants. Les anciennes recettes restent.
+- Après avoir changé les composants d'un bion : `outils/pieces-braser.py UNIVERS`.
+
+Ce que le jeu simplifie : 0,26 s par point au lieu de 2 à 3 s, 0,1 g d'étain par point, aucun raté, ni flux ni fumée à aspirer, la charge de la batterie n'est pas comptée. Les fils suivent un trajet lisible, pas un vrai plan de câblage, et l'électronique ne se plie pas à la forme de la coque.
 
 ## Au final, tout est un bion
 

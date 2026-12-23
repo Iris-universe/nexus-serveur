@@ -89,13 +89,19 @@ public final class Etabli {
         // une coque sortie de l'imprimante sert d'abord, et donne sa couleur au bion
         ItemStack coques = ItemStack.EMPTY; for (ItemStack s : j.getInventory().items) if (s.getCount() >= n && coqueDe(s).equals(p.forme()) && Univers.connue(s.getOrDefault(Registre.ID_PIECE.get(), "")) instanceof Univers.Def d && Plans.est(d)) { Plan q = p.dans(Plan.lire(d.brut().getAsJsonObject("plan"))); if (q != null) { p = q; coques = s; break; } }
         String non = Plan.refus(p); if (non == null) non = Plans.plein(j, p); if (non != null) return non;
-        if (!j.hasInfiniteMaterials()) { Map<Item, Integer> m = new LinkedHashMap<>(); for (var e : p.besoin().entrySet()) if (coques.isEmpty() || !e.getKey().equals("coque")) m.put(Registre.PIECES.get(e.getKey()).get(), e.getValue() * n); if (!prendre(j, m)) return "Il manque des composants"; coques.shrink(n); }
+        if (!j.hasInfiniteMaterials()) { ItemStack elec = brasee(j, p, n); Map<Item, Integer> m = new LinkedHashMap<>(); reste(p, elec).forEach((k, v) -> { if (v > 0) m.put(Registre.PIECES.get(k).get(), v * n); }); if (!coques.isEmpty()) m.remove(Registre.PIECES.get("coque").get()); if (!prendre(j, m)) return "Il manque des composants"; coques.shrink(n); elec.shrink(n); }
         ItemStack s = CadreBE.objet(Plans.inscrire(p, false)); s.setCount(n); Registre.donner(j, s); j.level().playSound(null, j.blockPosition(), SoundEvents.SMITHING_TABLE_USE, SoundSource.PLAYERS, .6f, 1.5f); return null;
     }
     /** La forme de cette coque imprimée, ou rien. */
     public static String coqueDe(ItemStack s) { return s.is(Registre.PIECE.get()) ? Paquet.de(s).copyTag().getCompound("r").getString("coque") : ""; }
+    /** L'électronique brasée du sac qui sert à ce plan, la plus complète, en n exemplaires ; vide : aucune. */
+    public static ItemStack brasee(Player j, Plan p, int n) {
+        ItemStack m = ItemStack.EMPTY; int plus = 0; for (ItemStack s : j.getInventory().items) { var l = s.getCount() >= n ? Electronique.dans(s) : List.<String>of(); if (l.size() > plus && reste(p, s).values().stream().allMatch(v -> v >= 0)) { plus = l.size(); m = s; } } return m;
+    }
+    /** Ce qu'il faut encore, une fois cette électronique prise. */
+    public static Map<String, Integer> reste(Plan p, ItemStack elec) { Map<String, Integer> m = new LinkedHashMap<>(p.besoin()); for (String k : Electronique.dans(elec)) m.merge(k, -1, (a, b) -> a + b); return m; }
     /** Tout, ou rien. */
-    private static boolean prendre(ServerPlayer j, Map<Item, Integer> m) {
+    static boolean prendre(ServerPlayer j, Map<Item, Integer> m) {
         var sac = j.getInventory(); for (var e : m.entrySet()) if (compter(j, e.getKey()) < e.getValue()) return false;
         for (var e : m.entrySet()) { int k = e.getValue(); for (int i = 0; i < sac.getContainerSize() && k > 0; i++) { ItemStack s = sac.getItem(i); if (!simple(s, e.getKey())) continue; int q = Math.min(k, s.getCount()); s.shrink(q); k -= q; } } sac.setChanged(); return true;
     }

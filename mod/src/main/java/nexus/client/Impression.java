@@ -25,7 +25,7 @@ public final class Impression {
     // --- peindre des boîtes ------------------------------------------------------------------------------------------------------------
     private static final float[] OMBRE = {.5f, 1, .8f, .8f, .62f, .62f};
     /** Une boîte en blocs, dans le repère de ps. */
-    private static void boite(VertexConsumer v, PoseStack.Pose m, float x0, float y0, float z0, float x1, float y1, float z1, int c, int lumiere) {
+    static void boite(VertexConsumer v, PoseStack.Pose m, float x0, float y0, float z0, float x1, float y1, float z1, int c, int lumiere) {
         if (x1 <= x0 || y1 <= y0 || z1 <= z0) return; float[] b = {x0, y0, z0, x1, y1, z1}; var s = NexusClient.image("blanc"); float U = s.getU(.5f), V = s.getV(.5f);
         for (Direction d : Direction.values()) {
             int a = d.getAxis().ordinal(), u = (a + 1) % 3, w = (a + 2) % 3; boolean plus = d.getAxisDirection() == Direction.AxisDirection.POSITIVE; float o = OMBRE[d.ordinal()];
@@ -33,7 +33,7 @@ public final class Impression {
         }
     }
     /** Une pièce, son milieu à l'origine. mobile : seulement ce qui bouge à part (vrai) ou seulement le reste (faux). */
-    private static void piece(VertexConsumer v, PoseStack.Pose m, String id, int teinte, boolean mobile, int l) {
+    static void piece(VertexConsumer v, PoseStack.Pose m, String id, int teinte, boolean mobile, int l) {
         float[][] b = Boites.brutes(id); var bion = Catalogue.bion(id); if (b == null || bion == null) return; int[] t = bion.enMm();
         for (float[] x : b) if (x[7] == 3 == mobile) boite(v, m, (x[0] - t[0] / 2f) / 1024, (x[1] - t[1] / 2f) / 1024, (x[2] - t[2] / 2f) / 1024, (x[3] - t[0] / 2f) / 1024, (x[4] - t[1] / 2f) / 1024, (x[5] - t[2] / 2f) / 1024, x[7] == 2 && teinte >= 0 ? CadreModele.melange((int) x[6], teinte) : (int) x[6], l);
     }

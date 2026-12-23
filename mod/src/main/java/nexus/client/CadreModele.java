@@ -36,7 +36,7 @@ public class CadreModele extends BakedModelWrapper<BakedModel> implements IDynam
         if (vus == null) return List.of();
         List<BakedQuad> l = new ArrayList<>();
         var caches = caches(vus);
-        for (var v : vus) if (!caches.contains(v) && !v.reglage().contains("imp") && !v.reglage().contains("bouge")) { boolean s1 = seule(v.pose(), vus); l.addAll(quads(v.pose(), v.on(), s1, Pose.N, teinte(v.reglage()))); if (v.on() && v.pose().bion().leds() > 0) l.addAll(placer(Matrice.leds(v.pose().bion().leds(), v.reglage()), v.pose(), s1, Pose.N)); }
+        for (var v : vus) if (!caches.contains(v) && !v.reglage().contains("imp") && !v.reglage().contains("bouge") && !v.reglage().contains("bra")) { boolean s1 = seule(v.pose(), vus); l.addAll(quads(v.pose(), v.on(), s1, Pose.N, teinte(v.reglage()))); if (v.on() && v.pose().bion().leds() > 0) l.addAll(placer(Matrice.leds(v.pose().bion().leds(), v.reglage()), v.pose(), s1, Pose.N)); }
         return l;
     }
     /** Un cubion fermé sur ses six côtés ne montre plus son intérieur : inutile de le dessiner. */

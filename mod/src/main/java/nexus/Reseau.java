@@ -134,6 +134,25 @@ public final class Reseau {
         @Override public Type<ImprimanteGeste> type() { return T; }
     }
 
+    /** Ce qu'un fer sait faire. cle : « pour:ID », « plan:N » (le plan de cette case du sac), ou « sac:N » : l'objet de cette case, à dessouder. composants : séparés par des virgules. */
+    public record Brasable(String cle, String nom, String composants, int points) {
+        static final StreamCodec<ByteBuf, Brasable> C = StreamCodec.composite(ByteBufCodecs.stringUtf8(160), Brasable::cle, COURT, Brasable::nom, ByteBufCodecs.stringUtf8(512), Brasable::composants, ByteBufCodecs.VAR_INT, Brasable::points, Brasable::new);
+        public boolean dessoude() { return cle.startsWith("sac:"); }
+    }
+    /** L'ouvrage lui-même est dans le réglage du fer, déjà chez le joueur. etain en dixièmes de gramme. */
+    public record BrasageVu(boolean ouvre, BlockPos pos, Pose fer, List<Brasable> liste, int etain, String manque, String mot) implements CustomPacketPayload {
+        static final Type<BrasageVu> T = Reseau.type("brasage");
+        static final StreamCodec<RegistryFriendlyByteBuf, BrasageVu> C = StreamCodec.of((b, v) -> { b.writeBoolean(v.ouvre); b.writeBlockPos(v.pos); Pose.C.encode(b, v.fer); b.writeCollection(v.liste, Brasable.C::encode); b.writeVarInt(v.etain); b.writeUtf(v.manque, 128); b.writeUtf(v.mot, 128); },
+            b -> new BrasageVu(b.readBoolean(), b.readBlockPos(), Pose.C.decode(b), b.readList(Brasable.C::decode), b.readVarInt(), b.readUtf(128), b.readUtf(128)));
+        @Override public Type<BrasageVu> type() { return T; }
+    }
+    /** quoi : voir Brasage.geste. */
+    public record BrasageGeste(BlockPos pos, Pose fer, int quoi, String cle, int n) implements CustomPacketPayload {
+        static final Type<BrasageGeste> T = Reseau.type("brasage_geste");
+        static final StreamCodec<ByteBuf, BrasageGeste> C = StreamCodec.composite(BlockPos.STREAM_CODEC, BrasageGeste::pos, Pose.C, BrasageGeste::fer, ByteBufCodecs.VAR_INT, BrasageGeste::quoi, ByteBufCodecs.stringUtf8(160), BrasageGeste::cle, ByteBufCodecs.VAR_INT, BrasageGeste::n, BrasageGeste::new);
+        @Override public Type<BrasageGeste> type() { return T; }
+    }
+
     /** Un endroit de la liste de la tablette. `univers` vide = ce serveur ; `univers2` = son nom à lire. */
     public record Lieu(String univers, String dimension, String nom, String univers2, boolean ok) {
         static final StreamCodec<ByteBuf, Lieu> C = StreamCodec.composite(COURT, Lieu::univers, COURT, Lieu::dimension, COURT, Lieu::nom, COURT, Lieu::univers2, ByteBufCodecs.BOOL, Lieu::ok, Lieu::new);
@@ -290,12 +309,13 @@ public final class Reseau {
     }
 
     /** Le langage entre le jeu et le serveur. Il ne change que si un message change en cassant : une petite version du mod reste compatible. */
-    static final String LANGAGE = "16";
+    static final String LANGAGE = "17";
     static void enregistrer(RegisterPayloadHandlersEvent e) {
         var r = e.registrar(LANGAGE);
         r.playToClient(Pieces.T, Pieces.C, (p, c) -> { if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) return; Catalogue.recevoir(p.liste); nexus.client.NexusClient.pieces(p); });
         r.playToClient(PieceNeuve.T, PieceNeuve.C, (p, c) -> { Catalogue.ajouter(p.piece); nexus.client.NexusClient.piece(p); }); r.playToClient(EtabliVu.T, EtabliVu.C, (p, c) -> nexus.client.EtabliEcran.vu(p)); r.playToServer(EtabliGeste.T, EtabliGeste.C, (p, c) -> Etabli.geste((ServerPlayer) c.player(), p));
         r.playToClient(ImprimanteVu.T, ImprimanteVu.C, (p, c) -> nexus.client.Impression.vu(p)); r.playToServer(ImprimanteGeste.T, ImprimanteGeste.C, (p, c) -> Imprimante.geste((ServerPlayer) c.player(), p));
+        r.playToClient(BrasageVu.T, BrasageVu.C, (p, c) -> nexus.client.Soudage.vu(p)); r.playToServer(BrasageGeste.T, BrasageGeste.C, (p, c) -> Brasage.geste((ServerPlayer) c.player(), p));
         r.playToClient(Preparer.T, Preparer.C, (p, c) -> nexus.client.NexusClient.preparer(p));
         r.playToClient(Apparence.T, Apparence.C, (p, c) -> nexus.client.NexusClient.apparence(p));
         r.playToClient(Lieux.T, Lieux.C, (p, c) -> nexus.client.Voyages.lieux(p));
