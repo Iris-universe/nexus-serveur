@@ -28,9 +28,10 @@ Java 1.21.1, NeoForge. Tout le code d'ici est libre (MIT).
 | **Multivers** | en solo : Échap, « Ouvrir au multivers ». Ton monde tourne chez toi, les autres y entrent par une porte, avec leur sac |
 | **Portes** | tablette (60 s, partout) ou portail électrique (12 segments d'anneau, un pupitre, du courant ; partout sauf le Néant) |
 | **Origine** | un objet venu d'un autre univers dit d'où il vient, signé ; une copie dit qu'elle en est une |
+| **Téléphone** | clic droit : la vraie page de xerboxion.org. Ton compte reste sur ta machine |
 | **Couleur** | vert : marche en vrai · orange : à l'essai · violet : seulement une idée |
 
-Peu d'autres mods, exprès : Immersive Portals (on voit à travers les portes), JEI (chercher une recette), et de quoi rester fluide (Sodium, Iris, Lithium…).
+Peu d'autres mods, exprès : Immersive Portals (on voit à travers les portes), JEI (chercher une recette), MCEF (la page du téléphone), et de quoi rester fluide (Sodium, Iris, Lithium…).
 
 ## Ajouter une pièce, sans toucher au mod
 Une pièce est un fichier JSON dans un **univers**, un dossier git à part (`docs/ARCHITECTURE.md`). Elle arrive chez tous les joueurs sans rien télécharger.

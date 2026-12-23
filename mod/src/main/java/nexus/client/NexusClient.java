@@ -58,7 +58,7 @@ public class NexusClient {
             e.registerBlockEntityRenderer(Registre.ETAL_BE.get(), c -> new EtalVu(c.getItemRenderer()));
         });
         var jeu = NeoForge.EVENT_BUS;
-        jeu.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> Boites.quitter());
+        jeu.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> { Boites.quitter(); Telephone.quitter(); });
         // Immersive Portals se vide à un changement de monde ordinaire et n'est prêt qu'à l'image suivante : la réponse à un clic de bloc arrivée entre les deux ferait sortir le joueur
         if (net.neoforged.fml.ModList.get().isLoaded("immersive_portals_core")) try {
             var pret = java.lang.invoke.MethodHandles.publicLookup().findStatic(Class.forName("qouteall.imm_ptl.core.ClientWorldLoader"), "initializeIfNeeded", java.lang.invoke.MethodType.methodType(void.class));

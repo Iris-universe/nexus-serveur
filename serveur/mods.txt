@@ -9,6 +9,8 @@ modernfix deux
 sodium client Pb3OXVqC
 iris client t3ruzodq
 entityculling client
+# la page web du téléphone ; sans lui, le téléphone propose le navigateur de l'ordinateur
+mcef client
 # outils de serveur, invisibles en jeu
 spark serveur
 chunky serveur

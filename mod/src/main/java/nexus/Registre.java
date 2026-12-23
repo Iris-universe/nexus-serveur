@@ -77,6 +77,7 @@ public final class Registre {
     public static final DeferredItem<BionItem> PIECE = OBJETS.register("piece", () -> new BionItem(null, new Item.Properties()));
     static final DeferredItem<BlockItem> O_ETAL = OBJETS.registerSimpleBlockItem(ETAL), O_MAGASIN = OBJETS.registerSimpleBlockItem(MAGASIN), O_TUYAU = OBJETS.registerSimpleBlockItem(TUYAU);
     public static final DeferredItem<CleItem> CLE = OBJETS.register("cle_tuyau", () -> new CleItem(new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<TelephoneItem> TELEPHONE = OBJETS.register("telephone", () -> new TelephoneItem(new Item.Properties().stacksTo(1)));
     public static final DeferredItem<TabletteItem> O_PORTE = OBJETS.register("porte", () -> new TabletteItem(Acces.SIMPLE, new Item.Properties())), TABLETTE = OBJETS.register("tablette", () -> new TabletteItem(Acces.TABLETTE, new Item.Properties().stacksTo(1).fireResistant()));
     static final Supplier<CreativeModeTab> ONGLET = ONGLETS.register("nexus", () -> CreativeModeTab.builder().title(Component.literal("Nexus"))
         .icon(() -> new ItemStack(BIONS.get("bion_interface").get()))

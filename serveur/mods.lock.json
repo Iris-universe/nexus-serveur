@@ -95,6 +95,18 @@
   "licence": "LGPL-3.0-only",
   "voulu_par": null
  },
+ "TObQ0HxZ": {
+  "slug": "mcef",
+  "cote": "client",
+  "version": "2.1.6-1.21.1",
+  "fichier": "mcef-neoforge-2.1.6-1.21.1.jar",
+  "url": "https://cdn.modrinth.com/data/TObQ0HxZ/versions/euXLgkSB/mcef-neoforge-2.1.6-1.21.1.jar",
+  "sha512": "8b45e271ca3b40dd714a2e6389ac460cff476b85b5cc7b57993f0cf0e0c0727d99768757c7ec0ab10600ccc75cb7e95f603c2b3fe77a9bb6c9492da4cb857ccb",
+  "sha1": "efc74c3bf0784f2c75004440bb1ea4ed15e2385c",
+  "taille": 215373,
+  "licence": "LGPL-2.1-only",
+  "voulu_par": null
+ },
  "7tEfOcA7": {
   "slug": "mezzconfig",
   "cote": "deux",

@@ -145,6 +145,14 @@ Un objet qui quitte son univers prend un **cachet** : la clé publique de l'orig
 - **Ce que ça n'empêche pas** : l'origine peut en fabriquer autant qu'elle veut, ce sont ses objets. Un univers qui a 10 vrais objets et en consomme 3 peut faire passer 3 copies à leur place : le total reste juste, pas l'histoire de chaque objet. Et un cachet ne dit rien de la valeur.
 - `/nexus origine` : combien d'objets d'ici sont chez qui. Essai : `outils/essai-origine.py` (trois univers).
 
+## Le téléphone (`TelephoneItem`, `client/Telephone`, `client/Chromium`)
+
+La vraie page de xerboxion.org, dans un navigateur du jeu ([MCEF](https://github.com/CinemaMod/mcef), LGPL, du côté du joueur seulement).
+- Tout se passe sur la machine du joueur : la page, le compte, ses cookies. Le serveur sait seulement que quelqu'un tient un téléphone ; il ne choisit pas la page.
+- `Chromium` est la seule classe qui connaît MCEF. Sans lui, le mod marche et le téléphone propose le navigateur de l'ordinateur.
+- Que des pages `https`. Un lien qui veut ouvrir une fenêtre s'ouvre dans le téléphone.
+- Essais : `-Dnexus.telephone=https://…` change la page d'accueil.
+
 ## Au final, tout est un bion
 
 Le but : des composants (imprimés, gravés, brasés) font un bion, des bions font un cubion, et une machine **est** un cubion. Le jeu sert à concevoir de vraies machines, puis à en sortir les plans.
