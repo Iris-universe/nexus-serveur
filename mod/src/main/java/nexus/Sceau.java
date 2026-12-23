@@ -48,7 +48,7 @@ public final class Sceau {
     static void revoir(MinecraftServer s) {
         Map<String, String> m = new HashMap<>(Multivers.bloques()); boolean reveil = s.getTickCount() < 100;
         for (ServerLevel l : s.getAllLevels()) if (!Miroir.cache(Acces.nom(l))) for (var x : Machines.de(l).machines) if (!x.sceaux.isEmpty() && (reveil || Machines.circuit(Courant.de(l), x) != null)) for (Cible c : x.sceaux) m.put(c.cle, c.nom);
-        if (m.equals(bannis)) return; Set<String> avant = bannis.keySet(); bannis = Map.copyOf(m); Toile.changer(); if (!avant.containsAll(m.keySet())) for (var v : Voisins.tous()) if (banni(v)) Passager.renvoyer(v.id, "Cet univers a scellé ses portes au tien");
+        if (m.equals(bannis)) return; Set<String> avant = bannis.keySet(); bannis = Map.copyOf(m); Toile.changer(); if (!avant.containsAll(m.keySet())) for (var v : Voisins.tous()) if (banni(v)) Passager.renvoyer(v, "Cet univers a scellé ses portes au tien");
     }
 
     /** À l'établi : un sceau vierge et un objet venu d'ailleurs. L'objet y reste. */

@@ -45,7 +45,7 @@ final class Passager {
     private static final Set<Lieu> TOUCHES = new LinkedHashSet<>(), SAUVES = new HashSet<>(); private static boolean sale;
     private static MinecraftServer serveur; private static Path dossier; private static long debut;
 
-    static void demarrer(MinecraftServer s, Path d) throws IOException { serveur = s; dossier = d; debut = System.currentTimeMillis(); for (Map<?, ?> m : List.of(TENUS, ATTENDUS, PORTES, ENTRE)) m.clear(); TOUCHES.clear(); SAUVES.clear(); Anciens.demarrer(s, d); }
+    static void demarrer(MinecraftServer s, Path d) throws IOException { serveur = s; dossier = d; debut = System.currentTimeMillis(); for (Map<?, ?> m : List.of(TENUS, ATTENDUS, PORTES, ENTRE, RENVOIS)) m.clear(); TOUCHES.clear(); SAUVES.clear(); Anciens.demarrer(s, d); }
     private static boolean actif() { return dossier != null && !Origine.publique().isEmpty(); }
     private static boolean proprietaire(Player j) { return serveur.isSingleplayerOwner(j.getGameProfile()); }
     /** Survit aussi à la mort du joueur, et se sauve avec son inventaire. */
@@ -167,19 +167,21 @@ final class Passager {
     }
 
     // --- partir par une porte -----------------------------------------------------------------------------------------
-    static void partir(ServerPlayer j, Porte porte) {
-        UUID u = j.getUUID(); Tenu x = TENUS.get(u); Voisins.Voisin v = Voisins.voisin(porte.vers().univers()); if (v == null || !v.joueurs || v.entree.isEmpty()) { dire(j, "Là-bas n'accueille pas de joueurs, ou son mod est trop vieux"); return; } if (!j.isAlive() || x == null || note(j).contains("nexus_depart")) return;
-        long t0 = System.nanoTime(); j.stopRiding(); j.ejectPassengers(); if (j.containerMenu != j.inventoryMenu) j.closeContainer(); rendreMains(j); CompoundTag t = photo(j, new ListTag()), p = new CompoundTag(); Vec3 o = porte.ecart(j), la = porte.decor(j), ou = la != null ? la : j.position();
+    static void partir(ServerPlayer j, Porte porte) { partir(j, porte, Voisins.voisin(porte.vers().univers())); }
+    /** Sans porte : renvoyé chez lui, il revient là d'où il était parti. */
+    private static void partir(ServerPlayer j, Porte porte, Voisins.Voisin v) {
+        UUID u = j.getUUID(); Tenu x = TENUS.get(u); if (v == null || !v.joueurs || v.entree.isEmpty()) { dire(j, "Là-bas n'accueille pas de joueurs, ou son mod est trop vieux"); return; } if (!j.isAlive() || x == null || note(j).contains("nexus_depart")) return;
+        long t0 = System.nanoTime(); j.stopRiding(); j.ejectPassengers(); if (j.containerMenu != j.inventoryMenu) j.closeContainer(); rendreMains(j); CompoundTag t = photo(j, new ListTag()), p = new CompoundTag(); Vec3 la = porte == null ? null : porte.decor(j), ou = la != null ? la : j.position();
         // ses mains sont vides le temps du passage : sa note garde le sac, et le rend si ça rate ou si le serveur tombe
-        note(j).put("nexus_depart", t.copy()); note(j).put("nexus_seuil", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, Adresse.ici((ServerLevel) porte.level(), Porte.devant(porte.position()))).getOrThrow());
+        note(j).put("nexus_depart", t.copy()); if (porte != null) note(j).put("nexus_seuil", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, Adresse.ici((ServerLevel) porte.level(), Porte.devant(porte.position()))).getOrThrow());
         x.c.dire(t, System.currentTimeMillis(), Univers.nom());
-        p.putLong("heure", System.currentTimeMillis()); p.putString("sorte", porte.sorte()); p.put("vers", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, porte.vers()).getOrThrow()); p.putDouble("ox", o.x); p.putDouble("oy", o.y); p.putDouble("oz", o.z); p.putFloat("yaw", j.getYRot()); p.putFloat("pitch", j.getXRot()); t.put("passage", p);
+        if (porte != null) { Vec3 o = porte.ecart(j); p.putLong("heure", System.currentTimeMillis()); p.putString("sorte", porte.sorte()); p.put("vers", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, porte.vers()).getOrThrow()); p.putDouble("ox", o.x); p.putDouble("oy", o.y); p.putDouble("oz", o.z); p.putFloat("yaw", j.getYRot()); p.putFloat("pitch", j.getXRot()); } t.put("passage", p);
         vider(j); ENTRE.put(u, ou); long t1 = System.nanoTime(); String nom = j.getScoreboardName();
         FIL.execute(() -> { try { Origine.sceller(t); PacketDistributor.sendToPlayer(j, new Reseau.Partir(v.entree, ou.x, ou.y, ou.z, Sac.ecrire(t))); JOURNAL.info("Départ de {} vers {} : {} ms sur le fil du serveur, {} ms à côté", nom, v.nom, (t1 - t0) / 1_000_000, (System.nanoTime() - t1) / 1_000_000); } catch (IOException | RuntimeException e) { JOURNAL.error("Passage impossible", e); serveur.execute(() -> rate(j)); } });
     }
     /** Son jeu n'a pas pu entrer là-bas : il reste ici, avec son sac. */
     static void rate(ServerPlayer j) {
-        if (ENTRE.remove(j.getUUID()) == null) return; CompoundTag t = note(j).getCompound("nexus_depart"); note(j).remove("nexus_depart"); Voyage.adopter(t); remplir(j, t.getCompound("donnees"), true); Tenu x = TENUS.get(j.getUUID()); if (x != null) x.vu = 0;
+        if (ENTRE.remove(j.getUUID()) == null) return; Renvoi e = RENVOIS.remove(j.getUUID()); if (e != null) { j.connection.disconnect(Component.literal(e.mot)); return; } CompoundTag t = note(j).getCompound("nexus_depart"); note(j).remove("nexus_depart"); Voyage.adopter(t); remplir(j, t.getCompound("donnees"), true); Tenu x = TENUS.get(j.getUUID()); if (x != null) x.vu = 0;
         // il était déjà dans le décor : il revient devant la porte
         if (Miroir.cache(Acces.nom(j.level()))) Adresse.CODEC.parse(NbtOps.INSTANCE, note(j).getCompound("nexus_seuil")).result().ifPresent(a -> placer(j, a)); j.setDeltaMovement(Vec3.ZERO); j.hurtMarked = true; j.resetFallDistance();
     }
@@ -222,7 +224,7 @@ final class Passager {
         for (ServerLevel w : mondes) w.getDataStorage().save(); serveur.getPlayerList().saveAll(); long ms = (System.nanoTime() - t0) / 1_000_000; if (ms > 40) JOURNAL.info("Sauvegarde commune : {} ms, {} terrains", ms, l.size());
     }
     static void tour() {
-        if (!actif()) { sale = false; SAUVES.clear(); return; } var l = serveur.getPlayerList().getPlayers(); int n = serveur.getTickCount();
+        if (!actif()) { sale = false; SAUVES.clear(); return; } var l = serveur.getPlayerList().getPlayers(); int n = serveur.getTickCount(); presser(l);
         if (sale || !SAUVES.isEmpty()) { for (ServerPlayer j : l) { Tenu x = TENUS.get(j.getUUID()); if (x != null) toucher(j, x); } if (sale && !TOUCHES.isEmpty() || SAUVES.stream().anyMatch(TOUCHES::contains)) commune(); sale = false; SAUVES.clear(); }
         if (n % 600 == 0 && !TOUCHES.isEmpty()) commune(); if (n % 20 == 0) { for (ServerPlayer j : List.copyOf(l)) { Tenu x = TENUS.get(j.getUUID()); if (x == null) { tenir(j); continue; } toucher(j, x); garder(j, false); } TENUS.keySet().removeIf(u -> serveur.getPlayerList().getPlayer(u) == null); } if (n % 200 == 0) interroger(l);
     }
@@ -242,7 +244,12 @@ final class Passager {
     /** Ce monde solo se ferme : les invités repartent, leur jeu a déjà leur sac. */
     static void fermer(MinecraftServer s) { if (dossier != null && !s.isDedicatedServer()) sortir(s, j -> !s.isSingleplayerOwner(j.getGameProfile()) && !note(j).getString("nexus_de").isEmpty(), "Ce monde s'est fermé"); }
     /** Ceux venus de cet univers rentrent chez eux ; leur jeu a déjà leur sac. */
-    static void renvoyer(String univers, String mot) { if (serveur != null) sortir(serveur, j -> note(j).getString("nexus_de").equals(univers), mot); }
+    static void renvoyer(Voisins.Voisin v, String mot) {
+        if (serveur == null) return; for (ServerPlayer j : List.copyOf(serveur.getPlayerList().getPlayers())) if (note(j).getString("nexus_de").equals(v.id)) { UUID u = j.getUUID(); if (!ENTRE.containsKey(u)) { dire(j, mot); partir(j, null, v); } if (ENTRE.containsKey(u)) RENVOIS.put(u, new Renvoi(mot, serveur.getTickCount() + 600)); else j.connection.disconnect(Component.literal(mot)); }
+    }
+    /** Son jeu a une demi-minute pour rentrer par le passage ; après, ou si ça rate, on coupe : son jeu a son sac. */
+    private record Renvoi(String mot, int fin) {} private static final Map<UUID, Renvoi> RENVOIS = new HashMap<>();
+    private static void presser(List<ServerPlayer> l) { if (!RENVOIS.isEmpty()) { RENVOIS.keySet().removeIf(u -> serveur.getPlayerList().getPlayer(u) == null); for (ServerPlayer j : List.copyOf(l)) { Renvoi e = RENVOIS.get(j.getUUID()); if (e != null && serveur.getTickCount() > e.fin) { RENVOIS.remove(j.getUUID()); j.connection.disconnect(Component.literal(e.mot)); } } } }
     private static void sortir(MinecraftServer s, java.util.function.Predicate<ServerPlayer> qui, String mot) { for (ServerPlayer j : List.copyOf(s.getPlayerList().getPlayers())) if (qui.test(j)) j.connection.disconnect(Component.literal(mot)); }
     private Passager() {}
 }

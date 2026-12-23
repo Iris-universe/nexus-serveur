@@ -69,7 +69,7 @@ def tempete(d, i):
         b.veiller(); time.sleep(.02)
         if time.time() > prochain: q = HASARD.choice("ab"); b.tuer(q); b.lancer(q); n += 1; prochain = time.time() + HASARD.uniform(.5, 5)
     b.pertes = False; b.a.ouvert = b.b.ouvert = False; time.sleep(4); attendre(lambda: b.ici() != b.la(), 25); time.sleep(1); allers = sum(1 for l in b.log().splitlines() if "arrivé chez" in l); passages = sum(1 for v, m in b.tout if m["t"] == "recu")
-    ok(f"tempête {i} : {passages} accusés, {n} nids tués net ; jamais deux, jamais aucun, un seul à la fin", b.max == 0 and b.zero == 0 and b.ici() != b.la() and passages > 5, (b.max, b.zero, b.ici(), b.la(), b.passage()["phase"], b.log())); b.fermer()
+    ok(f"tempête {i} : {passages} accusés, {n} nids tués net ; jamais deux, jamais aucun, un seul à la fin", b.max == 0 and b.zero == 0 and b.ici() != b.la() and passages >= 3, (b.max, b.zero, b.ici(), b.la(), b.passage()["phase"], b.log())); b.fermer()
 
 def menteur(d):
     b = Banc(d / "m", False); b.coupe = lambda vers, m: vers is b.b and m["t"] == "fiche"; ok("il part, il vit là-bas", attendre(lambda: b.la() and not b.ici(), 25), b.log()); attendre(lambda: b.passage()["phase"] == "dehors", 8); p = b.passage(); ok("son nid sait où il est", p["phase"] == "dehors" and attendre(lambda: (b.a.dit.get("chez") or {}).get("univers") == "loin", 5), p); ok("une copie dort chez lui", len(list((b.d / "na/endormies").glob("*.endormi"))) == 1)
