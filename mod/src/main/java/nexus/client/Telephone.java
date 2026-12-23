@@ -83,15 +83,15 @@ public final class Telephone extends Ecrans.Base {
         if (capte.barres() == 0) { milieu(g, "Pas de réseau ici. Il faut une antenne allumée, pas trop loin."); return; } g.enableScissor(ex, ey, ex + el, ey + eh); int y = ey + 4;
         if (onglet == 1) {
             if (!capte.internet()) milieu(g, "Les vraies infos passent par une grande antenne. Ce réseau n'en a pas.");
-            else { for (var d : capte.donnees()) { g.fill(ex + 2, y, ex + el - 2, y + 24, Ecrans.CARTE); t(g, court(d.nom(), el - 12), ex + 6, y + 3, Ecrans.GRIS); String a = d.age() < 60 ? "" : il_y_a(d.age()); t(g, d.age() < 0 ? "…" : court(d.texte(), el - 14 - font.width(a)), ex + 6, y + 13, Ecrans.CLAIR); droite(g, a, ex + el - 6, y + 13, 0xFF4A5470); y += 26; }
+            else { for (var d : capte.donnees()) { g.fill(ex + 2, y, ex + el - 2, y + 24, Ecrans.CARTE); serre(g, d.nom(), ex + 6, y + 3, el - 12, Ecrans.GRIS); String a = d.age() < 60 ? "" : il_y_a(d.age()); t(g, d.age() < 0 ? "…" : court(d.texte(), el - 14 - font.width(a)), ex + 6, y + 13, Ecrans.CLAIR); droite(g, a, ex + el - 6, y + 13, 0xFF4A5470); y += 26; }
                 if (sure(capte.page())) bouton(g, mx, my, ex + 2, Math.min(y + 2, ey + eh - 19), el - 4, 17, court(capte.pageNom(), el - 10), true, true, this::univers); }
         } else if (onglet == 2) {
             int bas = ey + eh - 20; var l = capte.textos(); if (l.isEmpty()) milieu(g, "Écris : tous ceux que ce réseau atteint le lisent.");
-            for (int i = l.size() - 1; i >= 0 && bas > ey; i--) { var m = l.get(i); var lignes = font.split(Component.literal(m.texte()), el - 24); int h = lignes.size() * 10 + (m.aMoi() ? 4 : 14), x = m.aMoi() ? ex + 18 : ex + 2; bas -= h + 3; g.fill(x, bas, x + el - 20, bas + h, m.aMoi() ? 0xFF3A2A1C : Ecrans.CARTE); int k = bas + 3; if (!m.aMoi()) { t(g, court(m.de(), el - 24), x + 3, k, Ecrans.VIF); k += 10; } for (var z : lignes) { g.drawString(font, z, x + 3, k, Ecrans.CLAIR, false); k += 10; } }
+            for (int i = l.size() - 1; i >= 0 && bas > ey; i--) { var m = l.get(i); var lignes = font.split(Component.literal(m.texte()), el - 24); int h = lignes.size() * 10 + (m.aMoi() ? 4 : 14), x = m.aMoi() ? ex + 18 : ex + 2; bas -= h + 3; g.fill(x, bas, x + el - 20, bas + h, m.aMoi() ? 0xFF3A2A1C : Ecrans.CARTE); int k = bas + 3; if (!m.aMoi()) { serre(g, m.de(), x + 3, k, el - 24, Ecrans.VIF); k += 10; } for (var z : lignes) { g.drawString(font, z, x + 3, k, Ecrans.CLAIR, false); k += 10; } }
             bouton(g, mx, my, ex + el - 17, ey + eh - 16, 15, 15, "▶", !brouillon.isBlank(), true, this::ecrire);
         } else {
             if (capte.appareils().isEmpty()) milieu(g, "Aucun cubion à commander : il lui faut un bion radio, et une antenne qui le couvre.");
-            for (var a : capte.appareils()) { var p = a.ou().pos(); g.fill(ex + 2, y, ex + el - 2, y + 24, Ecrans.CARTE); t(g, court(a.monde(), el - 40), ex + 6, y + 3, Ecrans.GRIS); t(g, court(p.getX() + " " + p.getY() + " " + p.getZ(), el - 40), ex + 6, y + 13, Ecrans.CLAIR); bouton(g, mx, my, ex + el - 30, y + 4, 25, 16, a.on() ? "ON" : "OFF", true, a.on(), () -> demander(3, "", a.ou())); y += 26; if (y > ey + eh) break; }
+            for (var a : capte.appareils()) { var p = a.ou().pos(); g.fill(ex + 2, y, ex + el - 2, y + 24, Ecrans.CARTE); serre(g, a.monde(), ex + 6, y + 3, el - 40, Ecrans.GRIS); serre(g, p.getX() + " " + p.getY() + " " + p.getZ(), ex + 6, y + 13, el - 40, Ecrans.CLAIR); bouton(g, mx, my, ex + el - 30, y + 4, 25, 16, a.on() ? "ON" : "OFF", true, a.on(), () -> demander(3, "", a.ou())); y += 26; if (y > ey + eh) break; }
         }
         g.disableScissor();
     }

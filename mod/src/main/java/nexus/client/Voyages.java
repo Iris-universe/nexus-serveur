@@ -34,17 +34,17 @@ public final class Voyages {
         }
         @Override public boolean mouseScrolled(double a, double b, double h, double d) { haut0 = Mth.clamp(haut0 - (int) Math.signum(d), 0, Math.max(0, v.liste().size() - 6)); return true; }
         @Override void dessin(GuiGraphics g, int mx, int my) {
-            t(g, court(titre(), 280), gx + 10, gy + 9, Ecrans.CLAIR);
+            serre(g, titre(), gx + 10, gy + 9, 280, Ecrans.CLAIR);
             for (int i = 0; i < 6 && i + haut0 < v.liste().size(); i++) {
                 int k = i + haut0, y = gy + 28 + i * 26; var l = v.liste().get(k); boolean s = l.ok() && mx >= gx + 8 && mx < gx + 186 && my >= y && my < y + 24;
                 g.fill(gx + 8, y, gx + 186, y + 24, s ? Ecrans.SURVOL : Ecrans.CARTE); g.renderOutline(gx + 8, y, 178, 24, k == choix ? Ecrans.VIF : Ecrans.TRAIT);
-                t(g, court(l.nom(), 166), gx + 14, y + 4, l.ok() ? Ecrans.CLAIR : 0xFF4A5470); t(g, court(l.ok() ? l.univers2() : l.univers2() + " · fermé", 166), gx + 14, y + 14, l.ok() ? Ecrans.GRIS : 0xFF4A5470);
+                serre(g, l.nom(), gx + 14, y + 4, 166, l.ok() ? Ecrans.CLAIR : 0xFF4A5470); serre(g, l.ok() ? l.univers2() : l.univers2() + " · fermé", gx + 14, y + 14, 166, l.ok() ? Ecrans.GRIS : 0xFF4A5470);
                 if (l.ok()) zones.add(new Zone(gx + 8, y, 178, 24, () -> choix = k));
             }
             t(g, "X", gx + 200, gy + 33, Ecrans.GRIS); t(g, "Y (vide : surface)", gx + 200, gy + 63, Ecrans.GRIS); t(g, "Z", gx + 200, gy + 93, Ecrans.GRIS);
             Integer x = nombre(cx), y = cy.getValue().isEmpty() ? Integer.valueOf((int) Adresse.SURFACE) : nombre(cy), z = nombre(cz); boolean ok = choix >= 0 && x != null && y != null && z != null;
             Adresse a = !ok ? null : new Adresse(v.liste().get(choix).univers(), v.liste().get(choix).dimension(), x + .5, y, z + .5, ""); agir(g, mx, my, a);
-            if (!v.mot().isEmpty()) t(g, court(v.mot(), 280), gx + 10, gy + haut - 12, Ecrans.VIF);
+            if (!v.mot().isEmpty()) serre(g, v.mot(), gx + 10, gy + haut - 12, 280, Ecrans.VIF);
         }
         String titre() { return "Tablette · où aller ?"; }
         void agir(GuiGraphics g, int mx, int my, Adresse a) { bouton(g, mx, my, gx + 200, gy + 130, 88, 20, "Ouvrir", a != null, true, () -> { PacketDistributor.sendToServer(new Reseau.Ouvrir(a)); if (v.mot().isEmpty()) onClose(); else v = new Reseau.Lieux(v.sorte(), v.liste(), ""); }); }
@@ -85,7 +85,7 @@ public final class Voyages {
             if (prix > 0) { t(g, "Tenir ouvert", gx + 200, gy + 156, Ecrans.GRIS); t(g, Electricite.watts(prix), gx + 200, gy + 167, p.ouvert() || prix <= p.libre() ? Ecrans.CLAIR : Electricite.Panneau.ROUGE); }
             // la réserve, un segment par bloc du cadre
             int N = p.crans(), k = p.ouvert() ? N : (int) ((long) N * p.energie() / Math.max(1, p.reserve())); for (int i = 0; i < N; i++) g.fill(gx + 8 + i * w / N, y, gx + 7 + (i + 1) * w / N, y + 7, p.faible() ? Electricite.Panneau.ROUGE : i < k ? 0xFF28B5C8 : Ecrans.CARTE);
-            String s = p.faible() ? "Le courant manque · se ferme dans " + p.tientIci() + " s" : p.ouvert() ? p.tientIci() < 0 ? "Ouvert" : "Ouvert · tient " + Electricite.duree(p.tientIci()) + " avec ce qu'il y a" : plein ? "Prêt" : p.prend() > 0 ? 100L * p.energie() / p.reserve() + " % · prêt dans " + Electricite.duree((p.reserve() - p.energie()) / (double) p.prend()) : 100L * p.energie() / p.reserve() + " % · rien en trop sur le réseau"; t(g, court(s, 280), gx + 8, y + 11, Ecrans.GRIS);
+            String s = p.faible() ? "Le courant manque · se ferme dans " + p.tientIci() + " s" : p.ouvert() ? p.tientIci() < 0 ? "Ouvert" : "Ouvert · tient " + Electricite.duree(p.tientIci()) + " avec ce qu'il y a" : plein ? "Prêt" : p.prend() > 0 ? 100L * p.energie() / p.reserve() + " % · prêt dans " + Electricite.duree((p.reserve() - p.energie()) / (double) p.prend()) : 100L * p.energie() / p.reserve() + " % · rien en trop sur le réseau"; serre(g, s, gx + 8, y + 11, 280, Ecrans.GRIS);
         }
     }
 

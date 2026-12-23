@@ -1,0 +1,27 @@
+{
+ "display": {
+  "icon": {
+   "id": "nexus:bion_interface"
+  },
+  "title": "Nexus",
+  "description": "Appuie sur L : ce que tu peux construire, pas à pas",
+  "frame": "task",
+  "announce_to_chat": false,
+  "background": "minecraft:textures/block/polished_deepslate.png"
+ },
+ "criteria": {
+  "fait": {
+   "trigger": "minecraft:tick"
+  }
+ },
+ "rewards": {
+  "recipes": [
+   "nexus:magasin",
+   "nexus:etal",
+   "nexus:cable",
+   "nexus:tuyau",
+   "nexus:cle_tuyau",
+   "nexus:anneau"
+  ]
+ }
+}

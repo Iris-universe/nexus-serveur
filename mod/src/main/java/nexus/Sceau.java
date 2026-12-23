@@ -37,7 +37,7 @@ public final class Sceau {
     static void toucher(ServerPlayer j, BlockPos p, CadreBE b, Posee x) {
         CompoundTag s = x.reglage.getCompound("sceau"); Cible c = Cible.lire(s); if (c == null) { dire(j, "Sceau vierge : à l'établi, avec un objet venu de l'univers à sceller"); return; } boolean la = engage(p, x) != null; String nom = "« " + Origine.court(c.nom) + " »";
         if (!j.hasPermissions(2)) { dire(j, (la ? "Scelle " : "Pas engagé : ") + nom + ". Un admin de cet univers peut le changer"); return; }
-        if (la) s.remove("la"); else s.putLong("la", p.asLong()); x.reglage.put("sceau", s); b.setChanged(); Machines.change(b);
+        if (la) s.remove("la"); else { s.putLong("la", p.asLong()); Progres.fait(j, "sceller"); } x.reglage.put("sceau", s); b.setChanged(); Machines.change(b);
         j.level().playSound(null, p, la ? SoundEvents.RESPAWN_ANCHOR_DEPLETE.value() : SoundEvents.RESPAWN_ANCHOR_SET_SPAWN, SoundSource.BLOCKS, .7f, .7f);
         dire(j, la ? "Relâché : " + nom + " peut revenir" : Machines.sous(j.serverLevel(), p, x.pose) ? "Engagé : plus aucune porte avec " + nom : "Engagé, mais sans courant : il ne scelle rien");
     }

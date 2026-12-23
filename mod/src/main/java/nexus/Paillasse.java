@@ -102,7 +102,7 @@ public final class Paillasse {
     /** Ce qui tient devient un circuit à son nom ; ce qui n'était pas soudé revient dans le sac. */
     private static String finir(ServerPlayer j, Imprimante.Bloc h, Posee f, CompoundTag b, Ouvrage w, String nom) {
         if (b == null) return ""; Map<String, Integer> libre = w.trier(); if (w.composants.isEmpty()) return "Rien n'est soudé"; w.nom = Plan.propre(nom, 32); if (w.nom.isBlank()) w.nom = "Mon circuit"; w.ranger(); String non = plein(j, w); if (non != null) return non; String k; try { k = inscrire(w, j.getScoreboardName()); } catch (IllegalStateException e) { return "Ce circuit ne tient pas dans une pièce : " + Objects.requireNonNullElse(e.getMessage(), "trop gros"); }
-        f.reglage.remove("bra"); Registre.donner(j, CadreBE.objet(k)); libre.forEach((x, n) -> Registre.donner(j, new ItemStack(Registre.PIECES.get(x).get(), n))); h.monde().playSound(null, h.pos(), SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.BLOCKS, .6f, 1.4f); h.redire(); return null;
+        f.reglage.remove("bra"); Registre.donner(j, CadreBE.objet(k)); Progres.fait(j, "souder"); libre.forEach((x, n) -> Registre.donner(j, new ItemStack(Registre.PIECES.get(x).get(), n))); h.monde().playSound(null, h.pos(), SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.BLOCKS, .6f, 1.4f); h.redire(); return null;
     }
     /** Repose tout, à sa place, avec ce qu'il y a dans le sac : il ne reste qu'à souder. */
     static String refaire(ServerPlayer j, Imprimante.Bloc h, Ouvrage de) {

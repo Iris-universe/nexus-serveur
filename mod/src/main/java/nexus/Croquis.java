@@ -201,6 +201,16 @@ public final class Croquis {
         // ce que porte le couvercle s'imprime avec lui
         Direction bas = d.ouvre() ? d.couvercle.getOpposite() : Direction.DOWN; double[] su = o.surplomb(bas, 24, d.ouvre() ? d.coupe(p) - (connecteurs(p, m).stream().anyMatch(c -> c.vers() == d.couvercle) ? d.couvercle.getAxisDirection().getStep() * 9 : 0) : Double.NaN); if (su != null) l.add(new Plan.Souci(false, d.ouvre() ? "Un dessous s'imprimerait dans le vide" : "Son plafond s'imprimerait dans le vide : ajoute un couvercle", -1, -1, su));
     }
+    /** Lâché sur les vis d'un connecteur ou sur un autre composant : la place libre la plus proche. Aucune : là où on l'a lâché, et l'alerte le dit. */
+    public static Plan.Compo ecarter(Plan p, Masse m, Plan.Compo z) {
+        List<Volume.Forme> vis = new ArrayList<>(); for (Connecteur c : connecteurs(p, m)) { Volume x = new Volume(); c.loger(x, x.pleins, 1); vis.addAll(x.trous); }
+        java.util.function.Predicate<Plan.Compo> gene = q -> { if (p.sort(q)) return true; for (var o : p.composants) if (o.croise(q)) return true; List<float[]> b = List.of(q.boites().toArray(float[][]::new)); List<String> n = Collections.nCopies(b.size(), "x"); for (var v : vis) if (touche(v, b, n) != null) return true; return false; };
+        long avant = p.soucis().stream().filter(Plan.Souci::bloque).count(); if (!gene.test(z) && seul(p, z, avant)) return z;
+        int pas = Math.max(1, p.mm / 24); List<int[]> l = new ArrayList<>(); for (int x = -12; x <= 12; x++) for (int y = -12; y <= 12; y++) for (int k = -12; k <= 12; k++) l.add(new int[]{x * pas, y * pas, k * pas}); l.sort(Comparator.comparingInt(d -> d[0] * d[0] + d[1] * d[1] + d[2] * d[2]));
+        int essais = 0; int[] vu = null; for (int[] d : l) { var q = z.en(new int[]{z.x() + d[0], z.y() + d[1], z.z() + d[2]}); if (gene.test(q) || vu != null && Math.abs(vu[0] - d[0]) + Math.abs(vu[1] - d[1]) + Math.abs(vu[2] - d[2]) < 3 * pas) continue; vu = d; if (seul(p, q, avant)) return q; if (++essais == 10) break; }
+        return z;
+    }
+    private static boolean seul(Plan p, Plan.Compo z, long avant) { Plan q = p.copie(); q.composants.add(z); return q.soucis().stream().filter(Plan.Souci::bloque).count() <= avant; }
     private static String touche(Volume.Forme f, List<float[]> l, List<String> noms) { for (int i = 0; i < l.size(); i++) { float[] b = l.get(i); boolean la = true; for (int k = 0; k < 3; k++) la &= b[k] < f.b()[k] - .05 && b[k + 3] > f.a()[k] + .05; if (la) return noms.get(i); } return null; }
     public static String cote(Direction d) { return switch (d) { case UP -> "dessus"; case DOWN -> "dessous"; case NORTH -> "devant"; case SOUTH -> "derrière"; case EAST -> "à gauche"; case WEST -> "à droite"; }; }
     public static String nom(Ajout a) { return switch (a.genre) { case CONNECTEUR -> a.taille == Connecteur.GRAND ? "Le connecteur à couronne" : a.taille == Connecteur.PETIT ? "Le petit connecteur" : "Le connecteur"; case USB -> "Le trou USB"; case TROU -> "Le trou de " + a.taille + " mm"; default -> "Les pieds"; }; }

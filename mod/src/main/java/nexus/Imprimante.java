@@ -143,7 +143,7 @@ public final class Imprimante {
         Object ou = place(h, Catalogue.bion(tr.id)); if (ou instanceof String s) { if (neuve != null) Univers.oublier(tr.id); return s; } Place p = (Place) ou; if (neuve != null) { Plans.ecrire(tr.id, neuve); Plans.dire(tr.id, neuve); }
         CompoundTag i = new CompoundTag(); i.putString("id", tr.id); i.put("r", tr.reglage); i.putInt("g", tr.grammes); i.putInt("teinte", couleur(b)); i.putInt("duree", duree(role.tete(), tr.grammes)); i.putInt("fait", 0); i.putLong("t", h.monde().getGameTime()); i.putString("mot", ""); i.putLong("pos", p.pos.asLong()); i.put("piece", new Posee(p.pose).ecrire());
         b.reglage.putInt("teinte", couleur(b)); b.reglage.putInt("g", reste(b) - tr.grammes); t.reglage.put("imp", i); h.debut(true); h.redire(); if (h instanceof Bloc) for (var n : ((Bloc) h).relies()) if (n.p() == b) n.be().rafraichir(); ACTIFS.put(cle(h), h);
-        Vec3 v = h.buse(); if (v != null) h.monde().playSound(null, v.x, v.y, v.z, SoundEvents.PISTON_EXTEND, SoundSource.BLOCKS, .25f, 1.9f); return null;
+        Vec3 v = h.buse(); if (v != null) h.monde().playSound(null, v.x, v.y, v.z, SoundEvents.PISTON_EXTEND, SoundSource.BLOCKS, .25f, 1.9f); Progres.fait(j, "imprimer"); return null;
     }
     // --- tailler un circuit dans une plaque de cuivre : une fraise à la place de la buse --------------------------------------------------
     static int duree(int msParMm, Circuit c) { return Math.clamp(FIXE / 2 + (long) (c.longueur() * msParMm / 50), FIXE, LONG_MAX); }

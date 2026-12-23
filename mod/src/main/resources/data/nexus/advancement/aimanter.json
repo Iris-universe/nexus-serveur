@@ -1,0 +1,28 @@
+{
+ "parent": "nexus:bion",
+ "display": {
+  "icon": {
+   "id": "nexus:aimant"
+  },
+  "title": "Clic",
+  "description": "Pose un bion contre un autre : ils s’aimantent. Garde C appuyé pour voir de près",
+  "frame": "task",
+  "announce_to_chat": false
+ },
+ "criteria": {
+  "fait": {
+   "trigger": "nexus:fait",
+   "conditions": {
+    "quoi": "aimanter"
+   }
+  }
+ },
+ "rewards": {
+  "recipes": [
+   "nexus:face_rgb",
+   "nexus:face_batterie",
+   "nexus:face_matrice",
+   "nexus:dock"
+  ]
+ }
+}

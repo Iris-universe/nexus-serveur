@@ -45,8 +45,9 @@ public class BionItem extends Item {
         if (!(m.getItem() instanceof BionItem b) || !b.id(m).equals(p.id()) || !j.mayBuild() || !j.canInteractWithBlock(pos, 1) || Deplacement.verrou(l, pos) || !Grille.possible(l, pos, p, j, m)) return false;
         if (!(l.getBlockEntity(pos) instanceof CadreBE) && !l.setBlock(pos, Registre.CADRE.get().defaultBlockState(), 11)) return false;
         if (!(l.getBlockEntity(pos) instanceof CadreBE c) || !c.ajouter(p, Paquet.de(m))) return false;
-        if (p.montee() || Connecteur.accroche(l, pos, p, Monture.reglage(m))) { c.fondre(p); l.playSound(null, pos, SoundEvents.COPPER_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 0.7f, 1.9f); } else l.playSound(null, pos, SoundEvents.COPPER_PLACE, SoundSource.BLOCKS, 0.8f, 1.3f);
+        if (p.montee() || Connecteur.accroche(l, pos, p, Monture.reglage(m))) { c.fondre(p); Progres.fait(j, "aimanter"); l.playSound(null, pos, SoundEvents.COPPER_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 0.7f, 1.9f); } else l.playSound(null, pos, SoundEvents.COPPER_PLACE, SoundSource.BLOCKS, 0.8f, 1.3f);
         Comptoir.signer(c, j); l.gameEvent(j, GameEvent.BLOCK_PLACE, pos);
+        for (Posee k : c.poses()) if (k.pose.id().equals("cubion") && !Montage.portees(c.poses(), k).isEmpty()) { Progres.fait(j, "cubion"); break; }
         m.consume(1, j);
         return true;
     }
@@ -61,8 +62,13 @@ public class BionItem extends Item {
     }
     @Override public void appendHoverText(ItemStack s, TooltipContext c, List<Component> l, TooltipFlag f) { if (bion(s) == null) { l.add(Component.literal("Souvenir d'un univers inconnu ici").withStyle(ChatFormatting.GRAY)); return; } infos(bion(s), l); CompoundTag r = Paquet.de(s).copyTag().getCompound("r"); if (r.contains("g")) l.add(Component.literal("● ").withColor(Math.max(0, Imprimante.teinte(r))).append(Component.literal(r.getInt("g") + " g de filament").withStyle(ChatFormatting.GRAY))); if (r.contains("J")) l.add(Component.literal(Machines.energie(Machines.joules(r)) + (b(s) ? " de combustible" : " en réserve")).withStyle(ChatFormatting.GRAY)); if (r.contains("soute")) { int n = 0; for (var x : r.getList("soute", 10)) n += Math.max(1, ((CompoundTag) x).getInt("count")); l.add(Component.literal(n + " objets dedans").withStyle(ChatFormatting.GRAY)); } if (r.contains("sceau")) l.add(Component.literal("Scelle « " + Origine.court(r.getCompound("sceau").getString("u")) + " »").withColor(0xB7A6FF)); if (r.contains("etain")) l.add(Component.literal(r.getInt("etain") / 10 + "," + r.getInt("etain") % 10 + " g d'étain").withStyle(ChatFormatting.GRAY)); var bra = r.contains("bra") ? Brasage.sur(r.getCompound("bra")) : null; if (bra != null) l.add(Component.literal("En cours : " + Electronique.texte(bra.ids)).withStyle(ChatFormatting.GRAY)); if (bion(s).venue()) l.add(Component.literal(id(s)).withStyle(ChatFormatting.DARK_GRAY)); int[] mo = Monture.compte(s); if (mo[1] > 0) l.add(Component.literal("Connecteurs montés : " + mo[0] + " sur " + mo[1] + " · regarde-le pour les monter").withColor(0xFF9A3D)); int n = Paquet.contenu(Paquet.de(s)).size(); if (n > 0) l.add(Component.literal(n + (n > 1 ? " pièces dedans" : " pièce dedans")).withStyle(ChatFormatting.GRAY)); }
     private boolean b(ItemStack s) { return bion(s).foyer(); }
+    /** Une phrase d'infobulle, en lignes courtes : elle ne barre pas l'écran. */
+    public static List<Component> lignes(String s) {
+        List<Component> l = new java.util.ArrayList<>(); StringBuilder b = new StringBuilder(); for (String m : s.split(" ")) { if (b.length() > 0 && b.length() + m.length() > 44) { l.add(Component.literal(b.toString()).withStyle(ChatFormatting.GRAY)); b.setLength(0); } b.append(b.length() == 0 ? "" : " ").append(m); }
+        if (b.length() > 0) l.add(Component.literal(b.toString()).withStyle(ChatFormatting.GRAY)); return l;
+    }
     static void infos(Catalogue.Bion b, List<Component> l) {
         l.add(Component.literal("● " + b.etatEnClair()).withColor(b.couleur()).append(Component.literal(" · " + b.mm() + " mm").withStyle(ChatFormatting.DARK_GRAY)));
-        if (!b.effet().isEmpty()) l.add(Component.literal(b.effet()).withStyle(ChatFormatting.GRAY));
+        l.addAll(lignes(b.effet()));
     }
 }

@@ -1,0 +1,24 @@
+{
+ "parent": "nexus:nexus",
+ "display": {
+  "icon": {
+   "id": "nexus:magasin"
+  },
+  "title": "Le magasin stellaire",
+  "description": "Deux lingots de fer, une vitre, une redstone : fabrique la borne et pose-la",
+  "frame": "task",
+  "announce_to_chat": false
+ },
+ "criteria": {
+  "fait": {
+   "trigger": "minecraft:inventory_changed",
+   "conditions": {
+    "items": [
+     {
+      "items": "nexus:magasin"
+     }
+    ]
+   }
+  }
+ }
+}

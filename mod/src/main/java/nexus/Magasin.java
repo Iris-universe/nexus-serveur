@@ -36,7 +36,7 @@ public final class Magasin {
         if (b.commandes.stream().filter(c -> c.a().equals(j.getUUID())).count() >= EN_ROUTE_MAX) return EN_ROUTE_MAX + " commandes déjà en route";
         if (!b.prendre(j.getUUID(), prix(panier))) return "Pas assez de crédits";
         b.commandes.add(new Banque.Commande(UUID.randomUUID(), j.getUUID(), l.dimension(), new BlockPos(x, 0, z), j.server.overworld().getGameTime() + delai, new LinkedHashMap<>(panier)));
-        b.setDirty();
+        b.setDirty(); Progres.fait(j, "commander");
         return null;
     }
     public static String vendre(ServerPlayer j, String id) {

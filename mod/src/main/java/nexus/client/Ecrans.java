@@ -48,6 +48,8 @@ public final class Ecrans {
         }
         void t(GuiGraphics g, String s, int x, int y, int c) { g.drawString(font, s, x, y, c, false); }
         String court(String s, int l) { return font.width(s) <= l ? s : font.plainSubstrByWidth(s, l - font.width("…")).stripTrailing() + "…"; }
+        /** En entier : un nom trop long s'écrit plus petit, et n'est coupé qu'en dernier. */
+        void serre(GuiGraphics g, String s, int x, int y, int l, int c) { float k = Math.min(1, l / (float) Math.max(1, font.width(s))); if (k == 1) { t(g, s, x, y, c); return; } k = Math.max(.7f, k); var p = g.pose(); p.pushPose(); p.translate(x, y + 4 * (1 - k), 0); p.scale(k, k, 1); serre(g, s, 0, 0, (int) (l / k), c); p.popPose(); }
         void droite(GuiGraphics g, String s, int x, int y, int c) { t(g, s, x - font.width(s), y, c); }
         @Override public boolean mouseClicked(double x, double y, int b) {
             for (Zone z : List.copyOf(zones)) if (z.dans(x, y)) { minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.2f)); z.r.run(); return true; }
@@ -60,26 +62,33 @@ public final class Ecrans {
     }
 
     static class MagasinEcran extends Base {
-        Reseau.MagasinVu v; final Map<String, Integer> panier = new LinkedHashMap<>(); EditBox cx, cz, cherche; /** 0 les ensembles, 1 les pièces, 2 vendre. */ int onglet; long recu; int haut0;
-        MagasinEcran(Reseau.MagasinVu v) { super("Magasin stellaire", 344, 222); this.v = v; recu = System.currentTimeMillis(); if (Ensembles.tous().isEmpty()) onglet = 1; }
+        Reseau.MagasinVu v; final Map<String, Integer> panier = new LinkedHashMap<>(); EditBox cx, cz, cherche; /** 0 les ensembles, 1 de quoi faire un bion, 2 les pièces, 3 vendre. */ int onglet; long recu; int haut0;
+        MagasinEcran(Reseau.MagasinVu v) { super("Magasin stellaire", 344, 222); this.v = v; recu = System.currentTimeMillis(); if (Ensembles.tous().isEmpty()) onglet = 1; kits = kits(); }
         void recevoir(Reseau.MagasinVu n) { if (n.mot().equals("Commande partie")) panier.clear(); v = n; recu = System.currentTimeMillis(); }
         @Override protected void init() {
-            String x = cx != null ? cx.getValue() : "" + minecraft.player.getBlockX(), z = cz != null ? cz.getValue() : "" + (minecraft.player.getBlockZ() + 3);
+            var la = minecraft.player.blockPosition().relative(minecraft.player.getDirection().getClockWise(), 2);   // à sa droite, bien en vue
+            String x = cx != null ? cx.getValue() : "" + la.getX(), z = cz != null ? cz.getValue() : "" + la.getZ();
             super.init(); cx = champ(gx + 236, gy + 128, 46, x); cz = champ(gx + 290, gy + 128, 46, z);
             String m = cherche == null ? "" : cherche.getValue(); cherche = new EditBox(font, gx + 8, gy + 26, 214, 14, Component.empty()); cherche.setMaxLength(40); cherche.setHint(Component.literal("Chercher : souder, imprimer, lumière…").withColor(0xFF4A5470)); cherche.setValue(m); cherche.setResponder(q -> haut0 = 0); addRenderableWidget(cherche);
         }
         @Override void dessin(GuiGraphics g, int mx, int my) {
-            t(g, "✦ Magasin", gx + 10, gy + 9, CLAIR); droite(g, v.solde() + " crédits", gx + larg - 10, gy + 9, VIF); cherche.visible = onglet < 2;
-            String[] noms = {"Ensembles", "Pièces", "Vendre"}; int[] l = {60, 46, 46}; for (int o = 0, bx = gx + 74; o < 3; bx += l[o++] + 2) { int k = o; bouton(g, mx, my, bx, gy + 5, l[o], 15, noms[o], true, onglet == o, () -> { onglet = k; haut0 = 0; }); }
+            droite(g, v.solde() + " crédits", gx + larg - 10, gy + 9, VIF); cherche.visible = onglet < 3;
+            String[] noms = {"Ensembles", "Bions", "Pièces", "Vendre"}; int[] l = {60, 40, 46, 46}; for (int o = 0, bx = gx + 8; o < 4; bx += l[o++] + 2) { int k = o; bouton(g, mx, my, bx, gy + 5, l[o], 15, noms[o], true, onglet == o, () -> { onglet = k; haut0 = 0; }); }
             g.fill(gx + 228, gy + 26, gx + 229, gy + haut - 8, TRAIT);
-            ItemStack bulle = ItemStack.EMPTY; String q = cherche.getValue();
+            ItemStack bulle = ItemStack.EMPTY; Kit kit = null; String q = cherche.getValue();
             List<Ensembles.Def> ens = Ensembles.tous().values().stream().filter(e -> e.prix() > 0 && trouve(q, e.nbt().getString("nom") + " " + e.nbt().getString("mots") + " " + e.nbt().getString("effet"))).toList(); List<String> pieces = Catalogue.articles().stream().filter(p -> trouve(q, Catalogue.nom(p) + " " + (Catalogue.bion(p) == null ? "" : Catalogue.bion(p).effet()))).toList();
-            int i = 0, vus = onglet == 0 ? ENS : RANGS, rangs = onglet == 0 ? ens.size() : (pieces.size() + 1) / 2; haut0 = Math.clamp(haut0, 0, Math.max(0, rangs - vus));
-            if (onglet < 2 && rangs > vus) { int h = 171, b = h * vus / rangs; g.fill(gx + 224, gy + 44, gx + 226, gy + 44 + h, CARTE); g.fill(gx + 224, gy + 44 + (h - b) * haut0 / (rangs - vus), gx + 226, gy + 44 + (h - b) * haut0 / (rangs - vus) + b, VIF); }
+            List<Kit> bions = kits.stream().filter(k -> trouve(q, k.nom() + " " + k.effet())).toList(); int[] combien = {ens.size(), bions.size(), pieces.size()};
+            int i = 0, vus = onglet == 0 ? ENS : RANGS, rangs = onglet == 0 ? ens.size() : onglet == 1 ? (bions.size() + 1) / 2 : (pieces.size() + 1) / 2; haut0 = Math.clamp(haut0, 0, Math.max(0, rangs - vus));
+            if (onglet < 3 && rangs > vus) { int h = 171, b = h * vus / rangs; g.fill(gx + 224, gy + 44, gx + 226, gy + 44 + h, CARTE); g.fill(gx + 224, gy + 44 + (h - b) * haut0 / (rangs - vus), gx + 226, gy + 44 + (h - b) * haut0 / (rangs - vus) + b, VIF); }
             // rien dans ce rayon, mais dans l'autre oui : un clic y mène
-            if (onglet < 2 && rangs == 0) { int n = onglet == 0 ? pieces.size() : ens.size(); if (n == 0) t(g, "Rien de ce nom", gx + 10, gy + 50, GRIS); else bouton(g, mx, my, gx + 8, gy + 46, 214, 17, n + " dans « " + noms[1 - onglet] + " »", true, false, () -> onglet = 1 - onglet); }
+            if (onglet < 3 && rangs == 0) { int y = gy + 46; for (int o = 0; o < 3; o++) if (combien[o] > 0) { int k = o; bouton(g, mx, my, gx + 8, y, 214, 17, combien[o] + " dans « " + noms[o] + " »", true, false, () -> onglet = k); y += 20; } if (y == gy + 46) t(g, "Rien de ce nom", gx + 10, gy + 50, GRIS); }
             if (onglet == 0) for (Ensembles.Def d : ens) { int y = gy + 44 + (i++ - haut0) * 43; if (y < gy + 44 || y > gy + 180) continue; if (ensemble(g, mx, my, gx + 8, y, d)) bulle = d.objet(); }
-            else if (onglet == 1) for (String p : pieces) {
+            else if (onglet == 1) for (Kit k : bions) {
+                int x = gx + 8 + i % 2 * 109, y = gy + 44 + (i / 2 - haut0) * 24, rang = i++ / 2 - haut0; if (rang < 0 || rang >= RANGS) continue;
+                if (carte(g, mx, my, x, y, k.objet, k.nom(), k.prix + " cr", 0)) kit = k;
+                zones.add(new Zone(x, y, 106, 23, () -> k.achat.forEach((id, n) -> panier.merge(id, n * (hasShiftDown() ? 8 : 1), (a, b) -> Math.min(Magasin.PAR_LIGNE, a + b)))));
+            }
+            else if (onglet == 2) for (String p : pieces) {
                 int x = gx + 8 + i % 2 * 109, y = gy + 44 + (i / 2 - haut0) * 24, rang = i++ / 2 - haut0; if (rang < 0 || rang >= RANGS) continue;
                 ItemStack s = CadreBE.objet(p);
                 if (carte(g, mx, my, x, y, s, Catalogue.nom(p), Catalogue.prix(p) + " cr", panier.getOrDefault(p, 0))) bulle = s;
@@ -91,13 +100,13 @@ public final class Ecrans {
                 carte(g, mx, my, x, y, s, s.getHoverName().getString(), e.getValue() + " cr", minecraft.player.getInventory().countItem(s.getItem()));
                 zones.add(new Zone(x, y, 106, 23, () -> PacketDistributor.sendToServer(new Reseau.Vendre(e.getKey()))));
             }
-            if (onglet == 2) t(g, "Encore " + v.aVendre() + " cr aujourd'hui", gx + 10, gy + haut - 14, GRIS);
+            if (onglet == 3) t(g, "Encore " + v.aVendre() + " cr aujourd'hui", gx + 10, gy + haut - 14, GRIS);
             int x = gx + 236, y = gy + 28, n = 0;
             t(g, "Panier", x, y, GRIS);
             for (var e : List.copyOf(panier.entrySet())) {
-                if (n >= 7) { t(g, "… " + (panier.size() - 6) + " autres", x, y + 12 + n * 11, GRIS); break; }
+                if (n >= 6 && panier.size() > 7) { t(g, "… " + (panier.size() - 6) + " autres", x, y + 12 + n * 11, GRIS); break; }
                 int yy = y + 12 + n++ * 11; boolean s = mx >= x && mx < x + 100 && my >= yy && my < yy + 11;
-                t(g, court(e.getValue() + " " + Catalogue.nom(e.getKey()), 98), x, yy, s ? VIF : CLAIR);
+                serre(g, e.getValue() + " " + Catalogue.nom(e.getKey()), x, yy, 98, s ? VIF : CLAIR);
                 zones.add(new Zone(x, yy, 100, 11, () -> panier.computeIfPresent(e.getKey(), (k, o) -> o > 1 && !hasShiftDown() ? o - 1 : null)));
             }
             if (panier.isEmpty()) t(g, "vide", x, y + 12, 0xFF4A5470);
@@ -107,7 +116,26 @@ public final class Ecrans {
             int k = 0, ecoule = (int) ((System.currentTimeMillis() - recu) / 1000);
             for (var r : v.routes()) { if (k >= 4) break; int s = r.secondes() - ecoule; t(g, "▲ " + (s > 0 ? s / 60 + ":" + String.format("%02d", s % 60) : "arrive") + " · " + r.x() + " " + r.z(), x, gy + 170 + k++ * 10, s > 0 ? GRIS : VERT); }
             if (!v.mot().isEmpty() && System.currentTimeMillis() - recu < 4000) t(g, font.plainSubstrByWidth(v.mot(), 102), x, gy + haut - 12, VIF);
-            if (!bulle.isEmpty()) g.renderTooltip(font, bulle, mx, my);
+            if (kit != null) g.renderComponentTooltip(font, kit.bulle(), mx, my); if (!bulle.isEmpty()) g.renderTooltip(font, bulle, mx, my);
+        }
+        /** Un bion qui se fait à la table : ce que le magasin en vend, et ce qu'on apporte. Lu dans les recettes du jeu, donc rien à tenir à jour. */
+        private record Kit(ItemStack objet, Map<String, Integer> achat, Map<String, Integer> reste, long prix) {
+            String nom() { return objet.getHoverName().getString(); }
+            String effet() { var b = objet.getItem() instanceof BionItem i ? i.bion(objet) : null; return b == null ? "" : b.effet(); }
+            List<Component> bulle() {
+                List<Component> l = new ArrayList<>(); l.add(objet.getHoverName()); if (!effet().isEmpty()) l.addAll(BionItem.lignes(effet()));
+                achat.forEach((k, n) -> l.add(Component.literal(n + " × " + Catalogue.nom(k)).withColor(CLAIR))); reste.forEach((k, n) -> l.add(Component.literal(n + " × " + k + " · à toi de l'apporter").withColor(VIF))); l.add(Component.literal("Puis tout ensemble, à la table").withColor(GRIS)); return l;
+            }
+        }
+        private List<Kit> kits;
+        private static List<Kit> kits() {
+            Map<String, Kit> m = new LinkedHashMap<>(); var jeu = Minecraft.getInstance();
+            for (var r : jeu.level.getRecipeManager().getAllRecipesFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING)) {
+                ItemStack o = r.value().getResultItem(jeu.level.registryAccess()); if (!(o.getItem() instanceof BionItem b) || b.bion(o) == null || r.value().isSpecial()) continue; Map<String, Integer> achat = new LinkedHashMap<>(), reste = new LinkedHashMap<>(); long prix = 0; boolean simple = true;
+                for (var i : r.value().getIngredients()) { if (i.isEmpty()) continue; ItemStack[] l = i.getItems(); if (l.length != 1 || l[0].getItem() instanceof BionItem) { simple = false; break; } var k = BuiltInRegistries.ITEM.getKey(l[0].getItem()); int p = k.getNamespace().equals("nexus") ? Catalogue.prix(k.getPath()) : 0; if (p > 0) { achat.merge(k.getPath(), 1, Integer::sum); prix += p; } else reste.merge(l[0].getHoverName().getString(), 1, Integer::sum); }
+                if (simple && !achat.isEmpty()) m.putIfAbsent(b.id(o), new Kit(o, achat, reste, prix));
+            }
+            List<Kit> l = new ArrayList<>(m.values()); l.sort(Comparator.comparing((Kit k) -> !k.reste.isEmpty()).thenComparing(k -> !k.nom().startsWith("Bion")).thenComparingLong(Kit::prix)); return l;
         }
         private static final int RANGS = 7, ENS = 4;
         private void ajouter(String cle) { panier.merge(cle, hasShiftDown() ? 8 : 1, (a, b) -> Math.min(Magasin.PAR_LIGNE, a + b)); }
@@ -118,7 +146,7 @@ public final class Ecrans {
         private boolean ensemble(GuiGraphics g, int mx, int my, int x, int y, Ensembles.Def d) {
             Ensemble e = d.ensemble(); if (e == null) return false; String cle = "=" + d.id(); int n = panier.getOrDefault(cle, 0); boolean sur = mx >= x && mx < x + 214 && my >= y && my < y + 41, monte = e.manque(minecraft.player).isEmpty(), dans = monte && mx >= x + 168 && mx < x + 211 && my >= y + 26;
             g.fill(x, y, x + 214, y + 41, sur && !dans ? SURVOL : CARTE); g.renderOutline(x, y, 214, 41, n > 0 ? VIF : TRAIT); g.fill(x + 2, y + 2, x + 39, y + 39, 0xFF4A5578); var ps = g.pose(); ps.pushPose(); ps.translate(x + 3, y + 3, 0); ps.scale(2.2f, 2.2f, 1); g.renderItem(d.objet(), 0, 0); ps.popPose();
-            t(g, court(e.nom(), 116), x + 42, y + 4, CLAIR); droite(g, d.prix() + " cr", x + 210, y + 4, VIF); StringJoiner l = new StringJoiner(", "); e.materiaux().forEach((k, q) -> l.add((q > 1 ? q + " " : "") + Ensemble.nomDe(k).replaceFirst("^Bion ", ""))); var t = font.split(Component.literal(l.toString()), monte ? 122 : 166);
+            serre(g, e.nom(), x + 42, y + 4, 164 - font.width(d.prix() + " cr"), CLAIR); droite(g, d.prix() + " cr", x + 210, y + 4, VIF); StringJoiner l = new StringJoiner(", "); e.materiaux().forEach((k, q) -> { String z = Ensemble.nomDe(k).replaceFirst("^Bion ", ""); l.add((q > 1 ? q + " × " : "") + (l.length() == 0 ? z.substring(0, 1).toUpperCase(Locale.ROOT) : z.substring(0, 1).toLowerCase(Locale.ROOT)) + z.substring(1)); }); var t = font.split(Component.literal(l.toString()), monte ? 122 : 166);
             for (int i = 0; i < Math.min(2, t.size()); i++) { g.drawString(font, t.get(i), x + 42, y + 16 + 11 * i, GRIS, false); if (i == 1 && t.size() > 2) t(g, "…", x + 44 + font.width(t.get(1)), y + 27, GRIS); }
             if (monte) bouton(g, mx, my, x + 168, y + 25, 43, 13, "Monter", true, false, () -> PacketDistributor.sendToServer(new Reseau.EnsembleGeste(4, net.minecraft.core.BlockPos.ZERO, 0, d.id()))); if (n > 0) droite(g, "×" + n, x + 210, monte ? y + 15 : y + 28, VIF); zones.add(new Zone(x, y, 214, 41, () -> ajouter(cle))); return sur && !dans;
         }
@@ -126,7 +154,7 @@ public final class Ecrans {
         boolean carte(GuiGraphics g, int mx, int my, int x, int y, ItemStack s, String nom, String prix, int n) {
             boolean sur = mx >= x && mx < x + 106 && my >= y && my < y + 23;
             g.fill(x, y, x + 106, y + 23, sur ? SURVOL : CARTE); g.renderOutline(x, y, 106, 23, n > 0 ? VIF : TRAIT); g.renderItem(s, x + 4, y + 3);
-            t(g, court(nom, 80), x + 24, y + 3, CLAIR); t(g, prix, x + 24, y + 13, GRIS); if (n > 0) droite(g, "×" + n, x + 102, y + 13, VIF);
+            serre(g, nom, x + 24, y + 3, 80, CLAIR); t(g, prix, x + 24, y + 13, GRIS); if (n > 0) droite(g, "×" + n, x + 102, y + 13, VIF);
             return sur;
         }
     }

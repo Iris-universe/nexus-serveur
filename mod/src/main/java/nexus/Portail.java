@@ -210,7 +210,7 @@ public final class Portail {
     }
     static void geste(ServerPlayer j, Reseau.PortailGeste g) {
         if (!j.level().isLoaded(g.pos()) || !j.canInteractWithBlock(g.pos(), 2) || !j.mayBuild() || Courant.de(j.serverLevel()).pupitre(g.pos()) == null) return; String mot = "";
-        if (g.quoi() == 1) { mot = ouvrir(j.serverLevel(), g.pos(), g.vers()); if (mot == null) mot = ""; } else if (g.quoi() == 2) fermer(j.serverLevel(), g.pos());
+        if (g.quoi() == 1) { mot = ouvrir(j.serverLevel(), g.pos(), g.vers()); if (mot == null) { mot = ""; Progres.fait(j, "ouvrir"); } } else if (g.quoi() == 2) fermer(j.serverLevel(), g.pos());
         montrer(j, g.pos(), mot);
     }
 

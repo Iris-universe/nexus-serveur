@@ -20,7 +20,7 @@ public class CableItem extends Item {
         lacher(s); if (de.equals(p)) return;
         if (c.couper(de, p)) { if (!j.hasInfiniteMaterials()) Registre.donner(j, new ItemStack(Registre.CABLE.get())); son(l, p.pos(), .8f); return; }
         String non = c.relier(de, p); if (non != null) { debut(s, d, de.n()); j.displayClientMessage(Component.literal(non), true); return; }
-        s.consume(1, j); son(l, p.pos(), 1); if (!s.isEmpty() && c.noeud(p).genre == Courant.Genre.POTEAU) debut(s, ici, 0);
+        Progres.fait(j, "cabler"); s.consume(1, j); son(l, p.pos(), 1); if (!s.isEmpty() && c.noeud(p).genre == Courant.Genre.POTEAU) debut(s, ici, 0);
     }
     private static void debut(ItemStack s, GlobalPos p, int n) { s.set(Registre.DEBUT.get(), p); if (n > 0) s.set(Registre.DEBUT_N.get(), n); else s.remove(Registre.DEBUT_N.get()); }
     private static GlobalPos lacher(ItemStack s) { s.remove(Registre.DEBUT_N.get()); return s.remove(Registre.DEBUT.get()); }

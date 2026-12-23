@@ -1,0 +1,32 @@
+{
+ "parent": "nexus:colis",
+ "display": {
+  "icon": {
+   "id": "nexus:bion_lumiere"
+  },
+  "title": "Premier bion",
+  "description": "Un XIAO C3, 64 LED, une coque, des aimants, à la table : un bion lumière",
+  "frame": "task",
+  "announce_to_chat": false
+ },
+ "criteria": {
+  "fait": {
+   "trigger": "minecraft:inventory_changed",
+   "conditions": {
+    "items": [
+     {
+      "items": [
+       "nexus:bion_interface",
+       "nexus:bion_micro",
+       "nexus:bion_gyro",
+       "nexus:bion_nfc",
+       "nexus:bion_radio",
+       "nexus:bion_ir",
+       "nexus:bion_lumiere"
+      ]
+     }
+    ]
+   }
+  }
+ }
+}

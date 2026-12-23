@@ -168,12 +168,16 @@ public class NexusClient {
         // accroupi sur une frame encore garnie : en rouge, ce qui empêche de l'ouvrir en deux
         if (mc.player.isShiftKeyDown() && Montage.moitie(p.pose.id()) != null && mc.level.getBlockEntity(h.getBlockPos()) instanceof CadreBE b) for (Posee x : b.poses()) if (p.pose.contient(x.pose)) LevelRenderer.renderLineBox(e.getPoseStack(), e.getMultiBufferSource().getBuffer(RenderType.lines()), x.pose.boite().inflate(.0004).move(o), 1, .25f, .25f, 1);
     }
-    /** De près, le nom de ce qu'on vise. */
+    private static Pose nomme; private static long nommeA;
+    /** Le nom de ce qu'on vise ; de près, ce qu'il fait. */
     private static void etiquette(GuiGraphics g) {
         Minecraft mc = Minecraft.getInstance();
-        if (zoom > .6f || mc.player == null || mc.level == null || mc.options.hideGui || CadreBlock.enMain(mc.player) || !(mc.hitResult instanceof BlockHitResult h)) return;
-        Posee p = vise(h); if (p == null) return; var b = p.pose.bion();
-        g.drawCenteredString(mc.font, b.nom() + " · " + b.mm() + " mm", g.guiWidth() / 2, g.guiHeight() / 2 + 12, 0xFF000000 | b.couleur());
+        if (mc.screen != null || mc.player == null || mc.level == null || mc.options.hideGui || CadreBlock.enMain(mc.player) || !(mc.hitResult instanceof BlockHitResult h)) return;
+        Posee p = vise(h); if (p == null) { nomme = null; return; } var b = p.pose.bion(); boolean pres = zoom < .6f; long t = net.minecraft.Util.getMillis();
+        // en passant, rien ; le regard posé dessus, son nom ; de près, ce qu'on en fait
+        if (!p.pose.equals(nomme)) { nomme = p.pose; nommeA = t; } if (!pres && t - nommeA < 350) return;
+        g.drawCenteredString(mc.font, pres ? b.nom() + " · " + b.mm() + " mm" : b.nom(), g.guiWidth() / 2, g.guiHeight() / 2 + 12, 0xFF000000 | b.couleur());
+        if (pres && !b.effet().isEmpty()) { int y = g.guiHeight() / 2 + 24; for (var l : mc.font.split(net.minecraft.network.chat.Component.literal(b.effet()), 220)) { g.drawCenteredString(mc.font, l, g.guiWidth() / 2, y, Ecrans.CLAIR); y += 10; } }
     }
 
     /** Le fantôme : la vraie forme transparente là où elle se poserait, contour vert si ça passe, rouge sinon. */

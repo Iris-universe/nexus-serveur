@@ -40,7 +40,7 @@ public final class Antennes {
             int rangs = 7; haut0 = Math.clamp(haut0, 0, Math.max(0, v.donnees().size() - rangs)); Reseau.DonneeVue la = null; for (var d : v.donnees()) if (d.id().equals(v.choix())) la = d;
             for (int i = 0; i < Math.min(rangs, v.donnees().size()); i++) {
                 var d = v.donnees().get(i + haut0); int y = gy + 25 + i * 14; boolean moi = d == la, sur = mx >= gx + 8 && mx < gx + larg - 8 && my >= y && my < y + 13; g.fill(gx + 8, y, gx + larg - 8, y + 13, moi || sur ? Ecrans.SURVOL : Ecrans.CARTE); if (moi) g.fill(gx + 8, y, gx + 10, y + 13, Ecrans.VIF);
-                t(g, court(d.nom(), 130), gx + 14, y + 3, Ecrans.CLAIR); droite(g, d.texte().isEmpty() ? "—" : court(d.texte(), 84), gx + larg - 12, y + 3, d.age() < 0 ? Ecrans.GRIS : Ecrans.CLAIR); double ici = d.chiffre() ? d.nombre() : 0; zones.add(new Zone(gx + 8, y, larg - 16, 13, () -> { if (!d.id().equals(v.choix())) regler(d.id(), 0, ici); }));
+                serre(g, d.nom(), gx + 14, y + 3, 130, Ecrans.CLAIR); droite(g, d.texte().isEmpty() ? "—" : court(d.texte(), 84), gx + larg - 12, y + 3, d.age() < 0 ? Ecrans.GRIS : Ecrans.CLAIR); double ici = d.chiffre() ? d.nombre() : 0; zones.add(new Zone(gx + 8, y, larg - 16, 13, () -> { if (!d.id().equals(v.choix())) regler(d.id(), 0, ici); }));
             }
             int y = gy + 130; if (la == null) { t(g, "Choisis ce qui doit l'allumer", gx + 10, y + 5, Ecrans.GRIS); return; }
             String id = v.choix(); int s = v.sens(); double n = v.seuil(), pas = hasShiftDown() ? 10 : hasControlDown() ? .1 : 1; t(g, "S'allume si", gx + 10, y + 5, Ecrans.GRIS); int x = gx + 14 + font.width("S'allume si");
