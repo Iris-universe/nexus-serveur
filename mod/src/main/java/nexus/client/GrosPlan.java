@@ -61,7 +61,7 @@ public class GrosPlan extends Screen {
         // le tournevis tourne au-dessus de la vis qu'on serre
         if (pose && visN >= 0) { double a = (System.currentTimeMillis() - visA) / 220.0 * Math.PI; for (int i = -5; i <= 5; i++) { int x = mx + (int) Math.round(i * Math.cos(a)), z = my + (int) Math.round(i * Math.sin(a)); g.fill(x, z, x + 1, z + 1, 0xFFFFFFFF); } }
         String t; int c = Ecrans.CLAIR; if (System.currentTimeMillis() - motA < 2500 && !mot.isEmpty()) { t = mot; c = Ecrans.VIF; } else if (sur != null && sur[1] >= 0) { boolean la = met(sur); t = (la ? "Maj + clic : enlever " : sur[1] > 8 ? "Souder " : sur[1] > 4 ? "Visser " : "Poser ") + (sur[1] == 0 ? "la plaque" : sur[1] < 5 ? "l'aimant" : sur[1] < 9 ? "la vis" : "le " + Monture.nom(sur[1])); if (!la && sur[1] > 8 && !fer) t += " : il faut un fer allumé à côté"; } else t = "Clique sur les points, ou garde le bouton et passe dessus";
-        g.drawCenteredString(font, t, width / 2, height - 60 + 14, c); int reste = Monture.compte(objet)[1] - Monture.compte(objet)[0];
+        g.drawCenteredString(font, t, width / 2, height - 50, c); int reste = Monture.compte(objet)[1] - Monture.compte(objet)[0];
         if (tout && reste > 0) { boolean s = mx >= 12 && mx < 112 && my >= y + 4 && my < y + 21; g.fill(12, y + 4, 112, y + 21, s ? 0xFFFFB56E : Ecrans.VIF); g.drawString(font, "Tout poser", 62 - font.width("Tout poser") / 2, y + 9, 0xFF1A1020, false); boutonTout = new int[]{12, y + 4}; } ps.popPose();
         // celui-ci est fini : le suivant vient devant
         if (dernier >= 0 && dernier < etats.length && etats[dernier] == Monture.TOUT) { for (int k = 1; k < etats.length; k++) { int n = (dernier + k) % etats.length; if (etats[n] != Monture.TOUT) { montrer(n); break; } } dernier = -1; }
@@ -84,7 +84,7 @@ public class GrosPlan extends Screen {
         Map<String, Integer> n = new LinkedHashMap<>(); for (Posee o : Paquet.contenu(Paquet.de(objet))) n.merge(o.pose.bion().nom(), 1, Integer::sum);
         StringJoiner l = new StringJoiner(" · "); n.forEach((k, v) -> l.add(v > 1 ? v + " " + k : k));
         g.drawCenteredString(font, n.isEmpty() ? b.effet() : l.toString(), width / 2, y + 12, Ecrans.CLAIR);
-        g.drawCenteredString(font, "Glisser : tourner · Molette : approcher · Clic droit : fermer", width / 2, y + 28, 0xFF5A6480);
+        g.drawCenteredString(font, "Glisser : tourner · Molette : approcher · Clic droit : fermer", width / 2, y + 25, Ecrans.GRIS);
         zones.clear(); if (b.creux()) atelier(g, mx, my); else if (monte()) connecteurs(g, mx, my);
     }
     /** À gauche ce qui est monté (clic : démonter), à droite ce qui irait dessus (clic : monter du côté qu'on voit). */

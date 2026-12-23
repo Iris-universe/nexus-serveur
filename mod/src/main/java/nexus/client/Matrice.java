@@ -43,7 +43,7 @@ final class Matrice {
                     var d = Paquet.de(s); if (d.isEmpty()) return m; if (VUS.size() > 256) VUS.clear();
                     return VUS.computeIfAbsent(List.of(b.id(), d), k -> {
                         float t = .62f / b.mm(); var tr = QuadTransformers.applying(new com.mojang.math.Transformation(new org.joml.Matrix4f().translate(.5f, .5f, .5f + 4 * t).scale(128 * t)));
-                        return new CadreModele.Garni(originalModel, leds(b.leds(), d.copyTag().getCompound("r")).stream().map(tr::process).toList());
+                        return new CadreModele.Garni(originalModel instanceof Clips.EnMain c ? c.monte(s) : originalModel, leds(b.leds(), d.copyTag().getCompound("r")).stream().map(tr::process).toList());
                     });
                 }
             };

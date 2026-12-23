@@ -87,10 +87,19 @@ final class Clips {
 
     /** Dans le sac et dans la main, un bion du mod montre aussi ses connecteurs. Dessinés au premier regard : les images ne sont pas prêtes avant. */
     static final class EnMain extends CadreModele.Garni {
-        private final Catalogue.Bion b; private volatile List<BakedQuad> clips;
-        EnMain(BakedModel m, Catalogue.Bion b) { super(m, List.of()); this.b = b; }
+        private final Catalogue.Bion b; private final net.minecraft.nbt.CompoundTag r; private volatile List<BakedQuad> clips; private final java.util.Map<List<Integer>, BakedModel> montes = new java.util.concurrent.ConcurrentHashMap<>();
+        EnMain(BakedModel m, Catalogue.Bion b) { this(m, b, new net.minecraft.nbt.CompoundTag()); }
+        private EnMain(BakedModel m, Catalogue.Bion b, net.minecraft.nbt.CompoundTag r) { super(m, List.of()); this.b = b; this.r = r; }
+        /** Le même, ses connecteurs au point où il en est (Monture). */
+        BakedModel monte(net.minecraft.world.item.ItemStack s) {
+            var reglage = Paquet.de(s).copyTag().getCompound("r"); if (!reglage.contains("mon")) return this; if (montes.size() > 64) montes.clear();
+            return montes.computeIfAbsent(java.util.Arrays.stream(reglage.getIntArray("mon")).boxed().toList(), k -> new EnMain(originalModel, b, reglage));
+        }
+        @Override public net.minecraft.client.renderer.block.model.ItemOverrides getOverrides() {
+            return new net.minecraft.client.renderer.block.model.ItemOverrides() { @Override public BakedModel resolve(BakedModel m, net.minecraft.world.item.ItemStack s, net.minecraft.client.multiplayer.ClientLevel l, net.minecraft.world.entity.LivingEntity e, int g) { return monte(s); } };
+        }
         private List<BakedQuad> clips() {
-            var k = clips; if (k != null) return k; List<BakedQuad> l = new ArrayList<>(); ajouter(l, b, false, true); float t = .62f / b.mm();
+            var k = clips; if (k != null) return k; List<BakedQuad> l = new ArrayList<>(); ajouter(l, b, false, true); int non = absents(b, r); l.removeIf(q -> q.getTintIndex() >= MARQUE && (non >> q.getTintIndex() - MARQUE & 1) != 0); l.addAll(montage(b, r)); float t = .62f / b.mm();
             var tr = QuadTransformers.applying(new com.mojang.math.Transformation(new org.joml.Matrix4f().translate(.5f, .5f, .5f + (b.plaque() ? 4 * t : 0)).scale(128 * t))); return clips = l.stream().map(tr::process).toList();
         }
         @Override public List<BakedQuad> getQuads(BlockState s, Direction c, RandomSource r) { if (c != null) return super.getQuads(s, c, r); List<BakedQuad> l = new ArrayList<>(super.getQuads(s, null, r)); l.addAll(clips()); return l; }
