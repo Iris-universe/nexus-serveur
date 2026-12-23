@@ -21,7 +21,7 @@ import org.joml.*;
 
 /** Le modèle d'un cadre : ses bions (vraies formes, mailles/) sont cuits dans le tronçon du monde, comme de la pierre. Aucun coût par image. */
 public class CadreModele extends BakedModelWrapper<BakedModel> implements IDynamicBakedModel {
-    private record Cle(Pose pose, boolean on, boolean seule, int cases) {}
+    private record Cle(Pose pose, boolean on, boolean seule, int cases, int teinte) {}
     private static final Map<Cle, List<BakedQuad>> CUITS = new ConcurrentHashMap<>();
     private static final Map<String, List<BakedQuad>> BRUTS = new ConcurrentHashMap<>();
     static Map<ModelResourceLocation, BakedModel> modeles = Map.of();
@@ -36,7 +36,7 @@ public class CadreModele extends BakedModelWrapper<BakedModel> implements IDynam
         if (vus == null) return List.of();
         List<BakedQuad> l = new ArrayList<>();
         var caches = caches(vus);
-        for (var v : vus) if (!caches.contains(v)) { boolean s1 = seule(v.pose(), vus); l.addAll(quads(v.pose(), v.on(), s1, Pose.N)); if (v.on() && v.pose().bion().leds() > 0) l.addAll(placer(Matrice.leds(v.pose().bion().leds(), v.reglage()), v.pose(), s1, Pose.N)); }
+        for (var v : vus) if (!caches.contains(v) && !v.reglage().contains("imp") && !v.reglage().contains("bouge")) { boolean s1 = seule(v.pose(), vus); l.addAll(quads(v.pose(), v.on(), s1, Pose.N, teinte(v.reglage()))); if (v.on() && v.pose().bion().leds() > 0) l.addAll(placer(Matrice.leds(v.pose().bion().leds(), v.reglage()), v.pose(), s1, Pose.N)); }
         return l;
     }
     /** Un cubion fermé sur ses six côtés ne montre plus son intérieur : inutile de le dessiner. */
@@ -67,12 +67,23 @@ public class CadreModele extends BakedModelWrapper<BakedModel> implements IDynam
         });
     }
     /** La forme d'un bion (au repos : regarde le nord, son milieu à l'origine, 128 mm = 1) tournée et posée. `cases` = cases par unité : 64 dans un bloc. */
-    static List<BakedQuad> quads(Pose p, boolean on, boolean seule, int cases) {
-        return CUITS.computeIfAbsent(new Cle(p, on, seule, cases), k -> {
+    static List<BakedQuad> quads(Pose p, boolean on, boolean seule, int cases) { return quads(p, on, seule, cases, -1); }
+    static List<BakedQuad> quads(Pose p, boolean on, boolean seule, int cases, int teinte) {
+        return CUITS.computeIfAbsent(new Cle(p, on, seule, cases, teinte), k -> {
             List<BakedQuad> brut = bruts(p.id() + (on ? "_on" : ""));
             if (brut.isEmpty()) brut = bruts(p.id());
-            return placer(brut, p, seule, cases);
+            return placer(teindre(brut, teinte, p.id().equals("cubion")), p, seule, cases);
         });
+    }
+    /** La teinte du filament dont la pièce est faite ; -1 : sa couleur d'origine. */
+    static int teinte(net.minecraft.nbt.CompoundTag r) { return r.contains("teinte") ? r.getInt("teinte") & 0xFFFFFF : -1; }
+    /** Une seule matière : la teinte, plus sombre là où la pièce l'était. */
+    static int melange(int c, int teinte) { float k = java.lang.Math.min(1, .35f + java.lang.Math.max(c >> 16 & 255, java.lang.Math.max(c >> 8 & 255, c & 255)) / 255f); return (int) ((teinte >> 16 & 255) * k) << 16 | (int) ((teinte >> 8 & 255) * k) << 8 | (int) ((teinte & 255) * k); }
+    /** tout : la pièce a des images, on la teint entière ; sinon seulement les boîtes marquées 2. */
+    static List<BakedQuad> teindre(List<BakedQuad> l, int teinte, boolean tout) {
+        if (teinte < 0) return l; List<BakedQuad> o = new ArrayList<>(l.size());
+        for (BakedQuad q : l) { if (!tout && q.getTintIndex() != 2) { o.add(q); continue; } int[] v = q.getVertices().clone(); for (int i = 0; i < 4; i++) { int a = v[i * 8 + 3], c = tout ? teinte : melange((a & 255) << 16 | a & 0xFF00 | a >> 16 & 255, teinte); v[i * 8 + 3] = a & 0xFF000000 | (c & 255) << 16 | c & 0xFF00 | c >> 16 & 255; } o.add(new BakedQuad(v, -1, q.getDirection(), q.getSprite(), q.isShade(), q.hasAmbientOcclusion())); }
+        return o;
     }
     private static List<BakedQuad> placer(List<BakedQuad> brut, Pose p, boolean seule, int cases) {
         float e = Pose.CUBION / (float) cases, u = Pose.N / (float) cases;
@@ -84,7 +95,7 @@ public class CadreModele extends BakedModelWrapper<BakedModel> implements IDynam
         for (BakedQuad o : brut) {
             BakedQuad n = tr.process(o);
             Vector3f v = q.transform(new Vector3f(o.getDirection().getStepX(), o.getDirection().getStepY(), o.getDirection().getStepZ()));
-            l.add(new BakedQuad(n.getVertices(), n.getTintIndex(), Direction.getNearest(v.x, v.y, v.z), n.getSprite(), n.isShade(), false));
+            l.add(new BakedQuad(n.getVertices(), -1, Direction.getNearest(v.x, v.y, v.z), n.getSprite(), n.isShade(), false));
         }
         return List.copyOf(l);
     }
@@ -113,7 +124,7 @@ public class CadreModele extends BakedModelWrapper<BakedModel> implements IDynam
             super(b);
             // le modèle en main fait 0,62 bloc et son milieu est à 0,5
             IQuadTransformer tr = QuadTransformers.applying(new Transformation(new Matrix4f().translate(.5f, .5f, .5f).scale(.62f).translate(-.5f, -.5f, -.5f)));
-            for (Posee p : Paquet.contenu(d)) for (BakedQuad q : quads(p.pose, false, false, Pose.CUBION)) plus.add(tr.process(q));
+            for (Posee p : Paquet.contenu(d)) for (BakedQuad q : quads(p.pose, false, false, Pose.CUBION, teinte(p.reglage))) plus.add(tr.process(q));
         }
         @Override public List<BakedQuad> getQuads(BlockState s, Direction c, RandomSource r) { if (c != null) return super.getQuads(s, c, r); List<BakedQuad> l = new ArrayList<>(super.getQuads(s, null, r)); l.addAll(plus); return l; }
         @Override public List<BakedQuad> getQuads(BlockState s, Direction c, RandomSource r, ModelData d, RenderType t) { return getQuads(s, c, r); }

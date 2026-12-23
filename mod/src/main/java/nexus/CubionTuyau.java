@@ -43,7 +43,7 @@ public class CubionTuyau extends Entity {
     void tic(int m, int t) { if (level().isClientSide || !roule() || tickCount < main || isVehicle()) { ditMarche = ditTour = 0; return; } ditMarche = m; ditTour = t; finMarche = tickCount + Math.abs(m) / 5; finTour = tickCount + Math.abs(t) / 5; aller(Math.abs(m) < 5 ? 0 : Integer.signum(m), Math.abs(t) < 5 ? 0 : Integer.signum(t)); }
     /** Ce qui s'est vraiment passé depuis la dernière fois : avancé, repoussé, tourné, repoussé. */
     int[] ticFait() { int a = (int) Math.round(parMarche), b = (int) Math.round(parTour); parMarche = parTour = 0; return new int[]{a, a - ditMarche, b, b - ditTour}; }
-    @Override public void onAddedToLevel() { super.onAddedToLevel(); if (!level().isClientSide) Nid.roulant(this, true); }
+    @Override public void onAddedToLevel() { super.onAddedToLevel(); if (!level().isClientSide) { Nid.roulant(this, true); Imprimante.charge(this); } }
     @Override public void onRemovedFromLevel() { super.onRemovedFromLevel(); if (!level().isClientSide) Nid.roulant(this, false); }
 
     public CubionTuyau(EntityType<? extends CubionTuyau> t, Level l) { super(t, l); noPhysics = true; setNoGravity(true); blocksBuilding = true; }
@@ -67,7 +67,7 @@ public class CubionTuyau extends Entity {
     public List<Posee> contenu() { return dedans; }
     boolean radio() { for (Posee p : dedans) if (p.pose.id().equals("bion_radio")) return true; return false; }
     @Override public void onSyncedDataUpdated(EntityDataAccessor<?> k) { super.onSyncedDataUpdated(k); if (CONTENU.equals(k)) dedans = List.copyOf(Paquet.contenu(CustomData.of(entityData.get(CONTENU)))); if (ANGLE.equals(k)) angle = entityData.get(ANGLE); }
-    private void contenir(List<Posee> l) { ListTag t = new ListTag(); for (Posee p : l) t.add(p.ecrire()); CompoundTag c = new CompoundTag(); if (!t.isEmpty()) c.put("dedans", t); entityData.set(CONTENU, c); dedans = List.copyOf(l); }
+    void contenir(List<Posee> l) { ListTag t = new ListTag(); for (Posee p : l) t.add(p.ecrire()); CompoundTag c = new CompoundTag(); if (!t.isEmpty()) c.put("dedans", t); entityData.set(CONTENU, c); dedans = List.copyOf(l); }
     /** Le passage du tuyau dans la frame, en mm : rien ne doit y être. */
     private static boolean gene(Pose p) { return p.mm(Direction.Axis.X) < 84 && p.mmMax(Direction.Axis.X) > 44 && p.mm(Direction.Axis.Y) < 84 && p.mmMax(Direction.Axis.Y) > 44; }
     /** Une frame autour d'un tuyau déjà posé. Elle garde ce qu'elle contient, du côté qui laisse passer le tuyau. */
@@ -90,10 +90,20 @@ public class CubionTuyau extends Entity {
     private ItemStack frame() { ItemStack s = CadreBE.objet("cubion"); CompoundTag t = entityData.get(CONTENU).copy(); if (!t.isEmpty()) s.set(Registre.DONNEES.get(), CustomData.of(t)); return s; }
     private int bout(Vec3 v) { return v.dot(Vec3.atLowerCornerOf(devant().getNormal())) >= 0 ? 0 : 1; }
 
+    // --- imprimer (Imprimante) ---------------------------------------------------------------------------------------------------
+    /** Comment ses pièces sont tournées dans le monde, pour cet angle autour du tuyau. */
+    public org.joml.Quaternionf tournee(float a) { return Rot.q(Rot.de(devant())).rotateZ(a * net.minecraft.util.Mth.DEG_TO_RAD); }
+    /** L'angle où cette pièce a le bas en bas ; NaN : jamais (tuyau debout, ou virage). */
+    private float versLeBas(Pose t) { if (devant().getAxis() == Direction.Axis.Y || coude()) return Float.NaN; for (int a = 0; a < 360; a += 90) if (Rot.q(t.rot()).premul(tournee(a)).transform(new org.joml.Vector3f(0, -1, 0)).y < -.9f) return a; return Float.NaN; }
+    /** Le milieu d'une de ses pièces, dans le monde. */
+    public Vec3 milieu(Pose t, float a) { Vec3 c = t.boite().getCenter(); var v = tournee(a).transform(new org.joml.Vector3f((float) c.x - .0625f, (float) c.y - .0625f, (float) c.z - .0625f)); return position().add(v.x, getBbHeight() / 2 + v.y, v.z); }
+    Vec3 buse(Pose t) { float a = versLeBas(t); return Float.isNaN(a) ? null : milieu(t, a).add(0, -t.bion().enMm()[1] / 2048.0, 0); }
+    void viser(Pose t) { stop(); float a = versLeBas(t); if (!Float.isNaN(a)) { angle = angleAvant = net.minecraft.util.Mth.wrapDegrees(a); entityData.set(ANGLE, angle); } }
+
     // --- les ordres ------------------------------------------------------------------------------------------------------------
     void stop() { if (marche() != 0 || tourne() != 0) { dernier = marche(); dernierTour = tourne(); } entityData.set(MARCHE, 0); entityData.set(TOURNE, 0); entityData.set(ANGLE, angle); }
     void aller(int m, int t) {
-        if (!roule()) return; entityData.set(ANGLE, angle); entityData.set(TOURNE, t); entityData.set(MARCHE, m); if (m != 0 && m != sens) { Direction d = entree; entree = sortie; sortie = d; fait = longueur() - fait; sens = m; }
+        if (!roule() || Imprimante.occupe(dedans)) return; entityData.set(ANGLE, angle); entityData.set(TOURNE, t); entityData.set(MARCHE, m); if (m != 0 && m != sens) { Direction d = entree; entree = sortie; sortie = d; fait = longueur() - fait; sens = m; }
         // au milieu d'un bout de tuyau : si on en a ajouté devant, il continue
         if (m != 0 && Math.abs(fait - .5) < 1e-6 && entree == sortie) { if (relie(vers())) { sortie = vers(); if (relie(sortie.getOpposite())) entree = sortie.getOpposite(); } }
     }
@@ -147,20 +157,20 @@ public class CubionTuyau extends Entity {
         sortie = l.isEmpty() ? entree : l.contains(droit) && random.nextInt(3) != 0 ? droit : l.get(random.nextInt(l.size()));
     }
     /** Le tuyau a disparu : tout tombe, pièce par pièce. */
-    private void casser() { ejectPassengers(); for (int b = 0; b < 2; b++) if (face(b) != 0) spawnAtLocation(objetFace(face(b))); spawnAtLocation(frame()); discard(); }
+    private void casser() { ejectPassengers(); Imprimante.avant(this); for (int b = 0; b < 2; b++) if (face(b) != 0) spawnAtLocation(objetFace(face(b))); spawnAtLocation(frame()); discard(); }
     @Override public void lerpTo(double x, double y, double z, float a, float b, int n) { cx = x; cy = y; cz = z; lx = Math.max(n, 1); }
     /** Une face tuyau en main se clipse au bout visé ; sinon, la télécommande. */
     @Override public InteractionResult interactAt(Player j, Vec3 v, InteractionHand h) {
         ItemStack s = j.getItemInHand(h); int t = s.getItem() instanceof BionItem b ? type(b.id(s)) : 0;
         if (t == 0) { if (h == InteractionHand.MAIN_HAND && level().isClientSide && !j.isPassenger()) nexus.client.Voyages.telecommande(this); return h == InteractionHand.MAIN_HAND ? InteractionResult.sidedSuccess(level().isClientSide) : InteractionResult.PASS; }
-        if (!j.mayBuild()) return InteractionResult.FAIL; int b = bout(v.subtract(0, getBbHeight() / 2, 0)); if (face(b) != 0) b = 1 - b; if (face(b) != 0) return InteractionResult.FAIL; if (level().isClientSide) return InteractionResult.SUCCESS;
+        if (!j.mayBuild() || Imprimante.occupe(dedans)) return InteractionResult.FAIL; int b = bout(v.subtract(0, getBbHeight() / 2, 0)); if (face(b) != 0) b = 1 - b; if (face(b) != 0) return InteractionResult.FAIL; if (level().isClientSide) return InteractionResult.SUCCESS;
         garnir(b == 0 ? t : face(0), b == 1 ? t : face(1)); s.consume(1, j); bruit(SoundEvents.COPPER_TRAPDOOR_CLOSE, 1.9f); return InteractionResult.CONSUME;
     }
     /** Clic gauche : une pièce à la fois. La face du bout visé, puis la frame avec ce qu'elle porte. */
     @Override public boolean hurt(DamageSource s, float f) {
         if (level().isClientSide || isRemoved()) return true;
         if (!(s.getEntity() instanceof Player j) || !j.mayBuild()) return false;
-        Vec3 o = j.getEyePosition(), c = position().add(0, getBbHeight() / 2, 0), v = new AABB(c, c).inflate(.125).clip(o, o.add(j.getViewVector(1).scale(8))).orElse(o).subtract(c); int b = bout(v); if (face(b) == 0) b = 1 - b; ItemStack r;
+        Vec3 o = j.getEyePosition(), c = position().add(0, getBbHeight() / 2, 0), v = new AABB(c, c).inflate(.125).clip(o, o.add(j.getViewVector(1).scale(8))).orElse(o).subtract(c); int b = bout(v); if (face(b) == 0) b = 1 - b; Imprimante.avant(this); ItemStack r;
         if (face(b) != 0) { r = objetFace(face(b)); garnir(b == 0 ? 0 : face(0), b == 1 ? 0 : face(1)); } else { r = frame(); ejectPassengers(); discard(); }
         bruit(SoundEvents.COPPER_BREAK, 1.5f); if (!j.hasInfiniteMaterials()) Registre.donner(j, r); return true;
     }

@@ -226,10 +226,29 @@ Chaque plan fabriqué est un fichier dans `data/nexus_plans/` du monde. Pour l'o
 
 Règle dans `univers.json` : `"plans": {"fabriquer": "tous|admins|personne", "venus": true, "max": 2000, "par-joueur": 200}`. `venus` faux : un bion d'ailleurs reste un décor.
 
-Pour la suite (imprimante, brasage, PCB) : `Plan.plastique()` et `Plan.stl()` disent quoi imprimer, `Plan.besoin()` quoi braser, `Plans.inscrire(plan, false)` donne la pièce finie.
+Pour la suite (brasage, PCB) : `Plan.besoin()` dit quoi braser, `Plans.inscrire(plan, false)` donne la pièce finie.
 
 Ce que le jeu simplifie, et que l'export dit : ni fils, ni vis, ni jeu entre les pièces, courant non compté.
 Pas encore vérifié : un bout de coque qui ne tient à rien.
+
+## Imprimer en 3D (`Imprimante`, `client/Impression`, `outils/pieces-imprimante.py`)
+Capacité `imprimer@1`. **Aucun bloc imprimante** : la machine est ce qui se trouve autour d'une tête, dans le même bloc ou dans un cubion sur tuyau.
+
+| Il faut | Dans `machine` | Sur un tuyau |
+|---|---|---|
+| une tête | `tete` | la même |
+| de quoi la déplacer | `axes` | les deux faces tuyau (A et B) ; la buse descend au bout de quatre câbles |
+| un plateau dessous | `plateau` | posé dans le bloc du dessous |
+| du filament | `bobine` | la même, dans le cubion |
+| du courant | bion secteur + câble | une face batterie suffit (60 W) |
+
+- `"imprime": 46` dans une pièce : elle s'imprime, en grammes de plastique. Seulement des pièces sans électronique.
+- 8e valeur d'une boîte : 1 s'allume, 2 prend la couleur du filament, 3 bouge à part pendant l'impression.
+- Tout l'état est dans `reglage.imp` de la tête : il se sauvegarde, se synchronise et survit à un redémarrage. Le serveur n'envoie rien pendant l'impression, le jeu dessine seul à partir de l'heure de départ.
+- Durée : 4 s + 0,5 s par gramme, 2 minutes au plus. S'il manque quelque chose : pause, puis reprise. Arrêter rend le filament non utilisé.
+- La coque d'un plan est un plan sans composant, avec `r.coque` = l'empreinte de sa forme : `Etabli.coqueDe` la prend avant les coques toutes faites.
+
+Ce que le jeu simplifie : bien plus rapide qu'en vrai (des heures), une couleur par pièce, pas de supports ni de raté, la charge de la face batterie n'est pas comptée, 1,5 m de câble tient dans 32 mm.
 
 ## Au final, tout est un bion
 

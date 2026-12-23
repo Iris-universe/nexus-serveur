@@ -98,6 +98,14 @@ public final class Plan {
     }
     public Plan copie() { return lire(JsonParser.parseString(json().toString()).getAsJsonObject()); }
 
+    /** La coque seule, d'une seule teinte : ce que l'imprimante en fait. */
+    Plan coque(int teinte) { Plan c = copie(); c.composants.clear(); c.blocs.clear(); c.montage = null; c.teindre(teinte); c.nom = propre("Coque : " + nom, 32); return c; }
+    private void teindre(int teinte) { couleurs = new int[]{teinte}; for (int i = 0; i < CASES; i++) if (forme[i] != 0) forme[i] = 1; }
+    /** Sa forme sans ses couleurs, en court : deux coques pareilles vont au même bion. */
+    public String forme() { byte[] b = new byte[CASES + 1]; b[CASES] = (byte) mm; for (int i = 0; i < CASES; i++) b[i] = (byte) (forme[i] != 0 ? 1 : 0); return Univers.empreinte(b).substring(0, 16); }
+    /** Le même bion dans cette coque déjà imprimée ; null : ce n'est pas la sienne. */
+    Plan dans(Plan coque) { if (!coque.composants.isEmpty() || !coque.blocs.isEmpty() || coque.couleurs.length != 1 || !coque.forme().equals(forme())) return null; Plan p = copie(); p.teindre(coque.couleurs[0]); return p; }
+
     // --- est-ce que ça tient ? ---------------------------------------------------------------------------------------------------------
     /** Les cases que touche ce composant : premier et dernier numéro sur chaque axe. */
     private int[] cases(Compo c) { int v = v(); return new int[]{Math.floorDiv(c.x, v), Math.floorDiv(c.y, v), Math.floorDiv(c.z, v), Math.ceilDiv(c.max(0), v) - 1, Math.ceilDiv(c.max(1), v) - 1, Math.ceilDiv(c.max(2), v) - 1}; }

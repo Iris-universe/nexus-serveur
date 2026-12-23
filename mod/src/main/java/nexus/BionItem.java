@@ -3,6 +3,7 @@ package nexus;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.*;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.*;
 import net.minecraft.server.level.ServerPlayer;
@@ -58,7 +59,7 @@ public class BionItem extends Item {
         if (l instanceof net.minecraft.server.level.ServerLevel m) { Univers.faire("utiliser", b.id(), m, j.getEyePosition().add(j.getLookAngle()), j, null, null); j.getCooldowns().addCooldown(this, 10); }
         return InteractionResultHolder.sidedSuccess(s, l.isClientSide);
     }
-    @Override public void appendHoverText(ItemStack s, TooltipContext c, List<Component> l, TooltipFlag f) { if (bion(s) == null) { l.add(Component.literal("Souvenir d'un univers inconnu ici").withStyle(ChatFormatting.GRAY)); return; } infos(bion(s), l); if (bion(s).venue()) l.add(Component.literal(id(s)).withStyle(ChatFormatting.DARK_GRAY)); int n = Paquet.contenu(Paquet.de(s)).size(); if (n > 0) l.add(Component.literal(n + (n > 1 ? " pièces dedans" : " pièce dedans")).withStyle(ChatFormatting.GRAY)); }
+    @Override public void appendHoverText(ItemStack s, TooltipContext c, List<Component> l, TooltipFlag f) { if (bion(s) == null) { l.add(Component.literal("Souvenir d'un univers inconnu ici").withStyle(ChatFormatting.GRAY)); return; } infos(bion(s), l); CompoundTag r = Paquet.de(s).copyTag().getCompound("r"); if (r.contains("g")) l.add(Component.literal("● ").withColor(Math.max(0, Imprimante.teinte(r))).append(Component.literal(r.getInt("g") + " g de filament").withStyle(ChatFormatting.GRAY))); if (bion(s).venue()) l.add(Component.literal(id(s)).withStyle(ChatFormatting.DARK_GRAY)); int n = Paquet.contenu(Paquet.de(s)).size(); if (n > 0) l.add(Component.literal(n + (n > 1 ? " pièces dedans" : " pièce dedans")).withStyle(ChatFormatting.GRAY)); }
     static void infos(Catalogue.Bion b, List<Component> l) {
         l.add(Component.literal("● " + b.etatEnClair()).withColor(b.couleur()).append(Component.literal(" · " + b.mm() + " mm").withStyle(ChatFormatting.DARK_GRAY)));
         if (!b.effet().isEmpty()) l.add(Component.literal(b.effet()).withStyle(ChatFormatting.GRAY));

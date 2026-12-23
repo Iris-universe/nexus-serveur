@@ -115,6 +115,24 @@ public final class Reseau {
         @Override public Type<EtabliGeste> type() { return T; }
     }
 
+    /** Ce qu'une imprimante sait faire. cle : une pièce, ou « plan:N », la coque du plan de cette case du sac. ticks, mm. */
+    public record Imprimable(String cle, String nom, int grammes, int ticks, int mm) {
+        static final StreamCodec<ByteBuf, Imprimable> C = StreamCodec.composite(COURT, Imprimable::cle, COURT, Imprimable::nom, ByteBufCodecs.VAR_INT, Imprimable::grammes, ByteBufCodecs.VAR_INT, Imprimable::ticks, ByteBufCodecs.VAR_INT, Imprimable::mm, Imprimable::new);
+    }
+    /** entite : le cubion qui roule, ou -1. bobines : teinte, grammes, teinte, grammes… duree 0 : au repos. manque : ce qui l'arrête ; mot : la réponse au dernier geste. */
+    public record ImprimanteVu(boolean ouvre, int entite, BlockPos pos, Pose tete, List<Imprimable> liste, List<Integer> bobines, String quoi, int fait, int duree, String manque, String mot) implements CustomPacketPayload {
+        static final Type<ImprimanteVu> T = Reseau.type("imprimante");
+        static final StreamCodec<RegistryFriendlyByteBuf, ImprimanteVu> C = StreamCodec.of((b, v) -> { b.writeBoolean(v.ouvre); b.writeInt(v.entite); b.writeBlockPos(v.pos); Pose.C.encode(b, v.tete); b.writeCollection(v.liste, Imprimable.C::encode); b.writeCollection(v.bobines, (x, i) -> x.writeInt(i)); b.writeUtf(v.quoi, 128); b.writeVarInt(v.fait); b.writeVarInt(v.duree); b.writeUtf(v.manque, 128); b.writeUtf(v.mot, 128); },
+            b -> new ImprimanteVu(b.readBoolean(), b.readInt(), b.readBlockPos(), Pose.C.decode(b), b.readList(Imprimable.C::decode), b.readList(x -> x.readInt()), b.readUtf(128), b.readVarInt(), b.readVarInt(), b.readUtf(128), b.readUtf(128)));
+        @Override public Type<ImprimanteVu> type() { return T; }
+    }
+    /** quoi : voir Imprimante.geste. */
+    public record ImprimanteGeste(int entite, BlockPos pos, Pose tete, int quoi, String cle, int bobine) implements CustomPacketPayload {
+        static final Type<ImprimanteGeste> T = Reseau.type("imprimante_geste");
+        static final StreamCodec<ByteBuf, ImprimanteGeste> C = StreamCodec.composite(ByteBufCodecs.INT, ImprimanteGeste::entite, BlockPos.STREAM_CODEC, ImprimanteGeste::pos, Pose.C, ImprimanteGeste::tete, ByteBufCodecs.VAR_INT, ImprimanteGeste::quoi, COURT, ImprimanteGeste::cle, ByteBufCodecs.VAR_INT, ImprimanteGeste::bobine, ImprimanteGeste::new);
+        @Override public Type<ImprimanteGeste> type() { return T; }
+    }
+
     /** Un endroit de la liste de la tablette. `univers` vide = ce serveur ; `univers2` = son nom à lire. */
     public record Lieu(String univers, String dimension, String nom, String univers2, boolean ok) {
         static final StreamCodec<ByteBuf, Lieu> C = StreamCodec.composite(COURT, Lieu::univers, COURT, Lieu::dimension, COURT, Lieu::nom, COURT, Lieu::univers2, ByteBufCodecs.BOOL, Lieu::ok, Lieu::new);
@@ -271,11 +289,12 @@ public final class Reseau {
     }
 
     /** Le langage entre le jeu et le serveur. Il ne change que si un message change en cassant : une petite version du mod reste compatible. */
-    static final String LANGAGE = "14";
+    static final String LANGAGE = "15";
     static void enregistrer(RegisterPayloadHandlersEvent e) {
         var r = e.registrar(LANGAGE);
         r.playToClient(Pieces.T, Pieces.C, (p, c) -> { if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) return; Catalogue.recevoir(p.liste); nexus.client.NexusClient.pieces(p); });
         r.playToClient(PieceNeuve.T, PieceNeuve.C, (p, c) -> { Catalogue.ajouter(p.piece); nexus.client.NexusClient.piece(p); }); r.playToClient(EtabliVu.T, EtabliVu.C, (p, c) -> nexus.client.EtabliEcran.vu(p)); r.playToServer(EtabliGeste.T, EtabliGeste.C, (p, c) -> Etabli.geste((ServerPlayer) c.player(), p));
+        r.playToClient(ImprimanteVu.T, ImprimanteVu.C, (p, c) -> nexus.client.Impression.vu(p)); r.playToServer(ImprimanteGeste.T, ImprimanteGeste.C, (p, c) -> Imprimante.geste((ServerPlayer) c.player(), p));
         r.playToClient(Preparer.T, Preparer.C, (p, c) -> nexus.client.NexusClient.preparer(p));
         r.playToClient(Apparence.T, Apparence.C, (p, c) -> nexus.client.NexusClient.apparence(p));
         r.playToClient(Lieux.T, Lieux.C, (p, c) -> nexus.client.Voyages.lieux(p));

@@ -58,9 +58,9 @@ public class CadreBlock extends BaseEntityBlock {
         Posee v = b.vise(h.getLocation().subtract(Vec3.atLowerCornerOf(p)), false);
         if (v == null) return InteractionResult.PASS;
         if (!j.isShiftKeyDown() && v.pose.bion().leds() > 0) { if (l.isClientSide) nexus.client.NexusClient.dessiner(p, v); return InteractionResult.sidedSuccess(l.isClientSide); }
-        boolean bouton = !j.isShiftKeyDown() && v.pose.bion().bouton(), prend = !bouton && j.getMainHandItem().isEmpty();
+        boolean bouton = !j.isShiftKeyDown() && v.pose.bion().bouton(); boolean prend = !bouton && j.getMainHandItem().isEmpty();
         if (l.isClientSide) { if (bouton) nexus.client.Ondes.rouvrir(); if (prend) nexus.client.NexusClient.prendre(); return InteractionResult.SUCCESS; }
-        var role = bouton ? Univers.role(v.pose.id()) : null;
+        var role = bouton ? Univers.role(v.pose.id()) : null; if (role != null && role.imprime()) { if (Imprimante.ouvrir((ServerPlayer) j, b, v)) return InteractionResult.CONSUME; role = null; bouton = false; prend = j.getMainHandItem().isEmpty(); }
         if (role != null && role.bouton()) {
             ServerPlayer sj = (ServerPlayer) j; if (role.etabli() != null) Etabli.ouvrir(sj, b, v); else if (role.relais()) { Machines.de((ServerLevel) l).revoir(p); Toile.montrerAntenne(sj, p, role.passerelle()); } else if (role.donnee()) Toile.montrerInfo(sj, p, v, true); else Reseau.ouvrirCourant(sj, p); return InteractionResult.CONSUME;
         }
@@ -68,6 +68,7 @@ public class CadreBlock extends BaseEntityBlock {
         if (bouton && Programme.cliquable(v.pose.id())) { Programme.evenement(b, v, Programme.Sorte.BOUTON, 0); Programme.evenement(b, v, Programme.Sorte.BADGE, 0); l.playSound(null, p, SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.BLOCKS, 0.4f, 1.6f); return InteractionResult.CONSUME; }
         if (bouton) { if (v.pose.bion().venue()) { Univers.faire("utiliser", v.pose.id(), (ServerLevel) l, h.getLocation(), j, b, v); return InteractionResult.CONSUME; } if ((v.pose.id().equals("bion_interface") || v.pose.id().equals("dock") || v.pose.id().equals("bion_lumiere"))) b.basculer(v); else b.impulsion(v, 40); l.playSound(null, p, SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.BLOCKS, 0.4f, 1.6f); }
         else if (prend && Etabli.prototype(v.pose.id())) { b.retirer(v); bruit(l, p); }
+        else if (prend && v.pose.cage() && Imprimante.occupe(Montage.portees(b.poses(), v))) Imprimante.ouvrir((ServerPlayer) j, b, v);   // elle travaille : on ne l'emporte pas
         else if (prend) { if (!j.mayBuild() || !l.mayInteract(j, p)) return InteractionResult.FAIL; int r = v.pose.rot(); ItemStack o = b.retirer(v); o.set(Registre.ROT.get(), v.pose.bion().plaque() ? 0 : r); j.setItemInHand(InteractionHand.MAIN_HAND, o); bruit(l, p); }
         else j.displayClientMessage(Component.literal(v.pose.bion().nom()).withColor(v.pose.bion().couleur()).append(Component.literal(" · " + v.pose.bion().etatEnClair()).withStyle(ChatFormatting.GRAY)), true);
         return InteractionResult.CONSUME;
@@ -80,7 +81,7 @@ public class CadreBlock extends BaseEntityBlock {
         Posee vu = b.trouver(quoi); ItemStack o;
         // accroupi sur une frame : elle s'ouvre en deux (vide seulement)
         if (vu != null && j.isShiftKeyDown() && Montage.moitie(quoi.id()) != null) { o = b.separer(vu); if (o.isEmpty()) { l.playSound(null, p, SoundEvents.CHAIN_HIT, SoundSource.BLOCKS, 0.5f, 0.7f); return; } }
-        else o = b.retirerSeule(vu);
+        else { Imprimante.avant(b, vu); o = b.retirerSeule(vu); }
         if (o.isEmpty()) return;
         bruit(l, p);
         if (!j.hasInfiniteMaterials()) Registre.donner(j, o);

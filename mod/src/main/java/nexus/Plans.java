@@ -48,6 +48,8 @@ final class Plans {
         JsonObject o = new JsonObject(); o.add("plan", p.json()); var d = Univers.def(k, o); Univers.apprendre(k, d); if (!prototype) ecrire(k, d);
         Reseau.PieceNeuve n = new Reseau.PieceNeuve(Univers.vue(k), d.boites()); for (var j : Univers.serveur().getPlayerList().getPlayers()) if (j.connection.hasChannel(Reseau.PieceNeuve.T)) PacketDistributor.sendToPlayer(j, n); return k;
     }
+    /** Ce joueur, ou ce monde, en a-t-il déjà trop ? */
+    static String plein(net.minecraft.server.level.ServerPlayer j, Plan p) { if (Univers.connue(nom(p)) != null) return null; int[] c = compte(Plan.propre(j.getScoreboardName(), 32)); return c[1] >= regle.parJoueur() ? "Tu as fabriqué trop de plans différents" : c[0] >= regle.max() ? "Ce monde connaît trop de plans" : null; }
     /** Combien de plans différents ce monde garde, et combien viennent de ce joueur. */
     static int[] compte(String joueur) { int a = 0, b = 0; for (var e : Univers.connues().entrySet()) if (est(e.getValue()) && !Etabli.prototype(e.getKey())) { a++; var l = Univers.liste(e.getValue().brut().getAsJsonObject("plan"), "auteurs"); if (!l.isEmpty() && l.get(l.size() - 1).getAsString().equals(joueur)) b++; } return new int[]{a, b}; }
     private Plans() {}

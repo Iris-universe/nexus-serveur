@@ -31,6 +31,7 @@ public final class Posee {
         if (!reglage.isEmpty()) t.put("r", reglage);
         return t;
     }
+    public static Posee de(CompoundTag t) { return lire(t); }
     /** null si le bion n'existe plus dans le catalogue ou si la donnée est abîmée. */
     static Posee lire(CompoundTag t) {
         String id = t.getString("id"); byte[] c = t.getByteArray("c"), v = t.getByteArray("p");

@@ -35,11 +35,11 @@ public final class Atelier {
         List<Posee> l = new ArrayList<>(ouvrir(f)); ItemStack rendu = ItemStack.EMPTY;
         if (g.monter()) {
             if (g.quoi() < 0 || g.quoi() >= j.getInventory().items.size() || g.quoi() == j.getInventory().selected) return; ItemStack p = j.getInventory().items.get(g.quoi()); Pose q = place(f, p, Direction.from3DDataValue(Math.floorMod(g.cote(), 6))); if (q == null) return;
-            l.addAll(Paquet.ouvrir(q, Paquet.de(p))); p.consume(1, j); Pose n = Montage.fondre(l.get(0).pose, q);
-            if (n != null) { l.removeIf(x -> x.pose.equals(q)); l.remove(0); int dx = -n.x(), dy = -n.y(), dz = -n.z(); l.replaceAll(x -> new Posee(x.pose.bouger(dx, dy, dz), x.reglage)); l.add(0, new Posee(n.bouger(dx, dy, dz))); }
+            ItemStack p2 = p.copy(); l.addAll(Paquet.ouvrir(q, Paquet.de(p))); p.consume(1, j); Pose n = Montage.fondre(l.get(0).pose, q);
+            if (n != null) { var une = l.get(0).reglage; var deux = Paquet.de(p2).copyTag().getCompound("r"); l.removeIf(x -> x.pose.equals(q)); l.remove(0); int dx = -n.x(), dy = -n.y(), dz = -n.z(); l.replaceAll(x -> new Posee(x.pose.bouger(dx, dy, dz), x.reglage)); l.add(0, new Posee(n.bouger(dx, dy, dz), Montage.marier(une, deux))); }
         } else {
             if (g.quoi() < 0 || g.quoi() >= l.size()) return; Posee p = l.get(g.quoi());
-            if (g.quoi() == 0) { var m = Montage.moitie(p.pose.id()); if (l.size() > 1 || m == null) return; l.set(0, new Posee(new Pose(m.id(), 0, 0, 0, Rot.de(Direction.NORTH)))); rendu = CadreBE.objet(m.id()); }
+            if (g.quoi() == 0) { var m = Montage.moitie(p.pose.id()); if (l.size() > 1 || m == null) return; l.set(0, new Posee(new Pose(m.id(), 0, 0, 0, Rot.de(Direction.NORTH)), Montage.separer(p.reglage, true))); rendu = Paquet.fermer(new Posee(l.get(0).pose, Montage.separer(p.reglage, false)), List.of()); }
             else { List<Posee> d = p.pose.cage() ? l.stream().filter(x -> x != p && p.pose.contient(x.pose)).toList() : List.of(); rendu = Paquet.fermer(p, d); l.remove(p); l.removeAll(d); }
         }
         ItemStack n = Paquet.fermer(l.get(0), l.subList(1, l.size())); j.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, n); if (!rendu.isEmpty()) Registre.donner(j, rendu);

@@ -86,10 +86,14 @@ public final class Etabli {
     }
     static String fabriquer(ServerPlayer j, Plan p, int n) {
         if (n < 1 || n > 64) return "De 1 à 64"; if (Plans.regle.fabriquer().equals("personne") || Plans.regle.fabriquer().equals("admins") && !j.hasPermissions(2)) return "Cet univers ne laisse pas fabriquer";
-        boolean neuf = Univers.connue(Plans.nom(p)) == null; int[] c = neuf ? Plans.compte(Plan.propre(j.getScoreboardName(), 32)) : null; if (neuf && (c[0] >= Plans.regle.max() || c[1] >= Plans.regle.parJoueur())) return c[1] >= Plans.regle.parJoueur() ? "Tu as fabriqué trop de plans différents" : "Ce monde connaît trop de plans";
-        if (!j.hasInfiniteMaterials()) { Map<Item, Integer> m = new LinkedHashMap<>(); p.besoin().forEach((k, v) -> m.put(Registre.PIECES.get(k).get(), v * n)); if (!prendre(j, m)) return "Il manque des composants"; }
+        // une coque sortie de l'imprimante sert d'abord, et donne sa couleur au bion
+        ItemStack coques = ItemStack.EMPTY; for (ItemStack s : j.getInventory().items) if (s.getCount() >= n && coqueDe(s).equals(p.forme()) && Univers.connue(s.getOrDefault(Registre.ID_PIECE.get(), "")) instanceof Univers.Def d && Plans.est(d)) { Plan q = p.dans(Plan.lire(d.brut().getAsJsonObject("plan"))); if (q != null) { p = q; coques = s; break; } }
+        String non = Plan.refus(p); if (non == null) non = Plans.plein(j, p); if (non != null) return non;
+        if (!j.hasInfiniteMaterials()) { Map<Item, Integer> m = new LinkedHashMap<>(); for (var e : p.besoin().entrySet()) if (coques.isEmpty() || !e.getKey().equals("coque")) m.put(Registre.PIECES.get(e.getKey()).get(), e.getValue() * n); if (!prendre(j, m)) return "Il manque des composants"; coques.shrink(n); }
         ItemStack s = CadreBE.objet(Plans.inscrire(p, false)); s.setCount(n); Registre.donner(j, s); j.level().playSound(null, j.blockPosition(), SoundEvents.SMITHING_TABLE_USE, SoundSource.PLAYERS, .6f, 1.5f); return null;
     }
+    /** La forme de cette coque imprimée, ou rien. */
+    public static String coqueDe(ItemStack s) { return s.is(Registre.PIECE.get()) ? Paquet.de(s).copyTag().getCompound("r").getString("coque") : ""; }
     /** Tout, ou rien. */
     private static boolean prendre(ServerPlayer j, Map<Item, Integer> m) {
         var sac = j.getInventory(); for (var e : m.entrySet()) if (compter(j, e.getKey()) < e.getValue()) return false;

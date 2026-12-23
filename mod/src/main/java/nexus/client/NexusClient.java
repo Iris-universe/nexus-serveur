@@ -58,14 +58,14 @@ public class NexusClient {
             e.registerBlockEntityRenderer(Registre.ETAL_BE.get(), c -> new EtalVu(c.getItemRenderer()));
         });
         var jeu = NeoForge.EVENT_BUS;
-        jeu.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> { Boites.quitter(); Telephone.quitter(); Tic.quitter(); });
+        jeu.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> { Boites.quitter(); Telephone.quitter(); Tic.quitter(); Impression.quitter(); });
         // Immersive Portals se vide à un changement de monde ordinaire et n'est prêt qu'à l'image suivante : la réponse à un clic de bloc arrivée entre les deux ferait sortir le joueur
         if (net.neoforged.fml.ModList.get().isLoaded("immersive_portals_core")) try {
             var pret = java.lang.invoke.MethodHandles.publicLookup().findStatic(Class.forName("qouteall.imm_ptl.core.ClientWorldLoader"), "initializeIfNeeded", java.lang.invoke.MethodType.methodType(void.class));
             jeu.addListener((ClientPlayerNetworkEvent.Clone e) -> { try { pret.invokeExact(); } catch (Throwable x) { com.mojang.logging.LogUtils.getLogger().warn("Immersive Portals", x); } });
         } catch (ReflectiveOperationException e) { com.mojang.logging.LogUtils.getLogger().warn("Immersive Portals a changé", e); }
         jeu.addListener((net.neoforged.neoforge.event.entity.player.ItemTooltipEvent e) -> { Object[] l = Origine.ligne(e.getItemStack()); if (l != null) e.getToolTip().add(Math.min(1, e.getToolTip().size()), net.minecraft.network.chat.Component.literal((String) l[0]).withColor((int) l[1])); });
-        jeu.addListener(Maison::pause); jeu.addListener(Electricite::bout); jeu.addListener(NexusClient::fantome); jeu.addListener(NexusClient::molette); jeu.addListener(NexusClient::contour); jeu.addListener(NexusClient::decrocher); jeu.addListener(NexusClient::tour); jeu.addListener(Telephone::tour); jeu.addListener(Ondes::tour); jeu.addListener(Ondes::dessin); jeu.addListener(Tic::dessin); jeu.addListener((ScreenEvent.Render.Post e) -> { if (e.getScreen() instanceof Telephone t) t.tic(e.getGuiGraphics()); });
+        jeu.addListener(Maison::pause); jeu.addListener(Electricite::bout); jeu.addListener(NexusClient::fantome); jeu.addListener(NexusClient::molette); jeu.addListener(NexusClient::contour); jeu.addListener(NexusClient::decrocher); jeu.addListener(NexusClient::tour); jeu.addListener(Telephone::tour); jeu.addListener(Ondes::tour); jeu.addListener(Ondes::dessin); jeu.addListener(Tic::dessin); jeu.addListener(Impression::dessin); jeu.addListener((ScreenEvent.Render.Post e) -> { if (e.getScreen() instanceof Telephone t) t.tic(e.getGuiGraphics()); });
         jeu.addListener((ViewportEvent.ComputeFov e) -> { if (e.usedConfiguredFov()) e.setFOV(e.getFOV() * approche()); });
         jeu.addListener((CalculatePlayerTurnEvent e) -> { if (zoom < .98f) e.setMouseSensitivity(e.getMouseSensitivity() * finesse); });
         jeu.addListener((ScreenEvent.Render.Post e) -> { if (e.getScreen() instanceof net.minecraft.client.gui.screens.TitleScreen t) e.getGuiGraphics().drawString(Minecraft.getInstance().font, "Nexus " + Nexus.version(), 2, 2, 0xFFFF9A3D); });
@@ -179,8 +179,8 @@ public class NexusClient {
         float r = t.ok() ? .35f : 1, g = t.ok() ? 1 : .3f, bl = t.ok() ? .6f : .3f; Pose p = t.pose();
         boolean seule = p.bion().plaque() && !p.montee() && !(mc.level.getBlockEntity(t.pos()) instanceof CadreBE c && c.poses().stream().anyMatch(x -> x.pose.contient(p)));
         VertexConsumer v = buf.getBuffer(RenderType.entityTranslucentCull(InventoryMenu.BLOCK_ATLAS));
-        List<BakedQuad> forme = new ArrayList<>(CadreModele.quads(p, false, seule, Pose.N));
-        for (Posee x : Paquet.ouvrir(p, Paquet.de(mc.player.getMainHandItem()))) if (x.pose != p) forme.addAll(CadreModele.quads(x.pose, false, false, Pose.N));
+        List<BakedQuad> forme = new ArrayList<>(CadreModele.quads(p, false, seule, Pose.N, CadreModele.teinte(Paquet.de(mc.player.getMainHandItem()).copyTag().getCompound("r"))));
+        for (Posee x : Paquet.ouvrir(p, Paquet.de(mc.player.getMainHandItem()))) if (x.pose != p) forme.addAll(CadreModele.quads(x.pose, false, false, Pose.N, CadreModele.teinte(x.reglage)));
         for (BakedQuad q : forme) v.putBulkData(ps.last(), q, (1 + r) / 2, (1 + g) / 2, (1 + bl) / 2, .7f, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
         buf.endBatch(RenderType.entityTranslucentCull(InventoryMenu.BLOCK_ATLAS));
         VertexConsumer l = buf.getBuffer(RenderType.lines());
@@ -226,14 +226,17 @@ public class NexusClient {
     static class CubionVu extends EntityRenderer<CubionTuyau> {
         CubionVu(EntityRendererProvider.Context c) { super(c); shadowRadius = 0; }
         @Override public ResourceLocation getTextureLocation(CubionTuyau v) { return InventoryMenu.BLOCK_ATLAS; }
+        @Override public boolean shouldRender(CubionTuyau v, Frustum f, double x, double y, double z) { return Impression.dans(v) != null ? v.distanceToSqr(x, y, z) < 64 * 64 : super.shouldRender(v, f, x, y, z); }
         @Override public void render(CubionTuyau v, float yaw, float p, PoseStack ps, MultiBufferSource b, int l) {
-            ps.pushPose(); ps.translate(0, .0625, 0); ps.scale(.125f, .125f, .125f); ps.mulPose(v.vue.slerp(Rot.q(Rot.de(v.devant())), .15f)); ps.mulPose(Axis.ZP.rotationDegrees(v.angle(p)));
+            // il imprime : il se décale au-dessus de la couche, et sa buse pend dessous
+            Posee tete = Impression.dans(v); var sort = tete == null ? null : Impression.vue(Impression.travail(tete), v.level().getGameTime(), p); Vec3 pas = sort == null ? Vec3.ZERO : Impression.avance(v, tete, sort, v.angle(p)); if (sort != null) Impression.pendre(v, tete, sort, pas, v.angle(p), ps, b, v.getPosition(p), l);
+            ps.pushPose(); ps.translate(pas.x, .0625 + pas.y, pas.z); ps.scale(.125f, .125f, .125f); ps.mulPose(v.vue.slerp(Rot.q(Rot.de(v.devant())), .15f)); ps.mulPose(Axis.ZP.rotationDegrees(v.angle(p)));
             dessiner("cubion", ps, b, l);
             for (int f = 0; f < 2; f++) if (v.face(f) != 0) { ps.pushPose(); if (f == 1) ps.mulPose(Axis.YP.rotationDegrees(180)); ps.translate(0, 0, -56 / 128f); dessiner(v.face(f) == 1 ? "face_tuyau_a" : "face_tuyau_b", ps, b, l); ps.popPose(); }
             for (Posee x : v.contenu()) {
                 var bb = x.pose; ps.pushPose(); ps.translate((bb.mm(Direction.Axis.X) + bb.mmMax(Direction.Axis.X)) / 256f - .5f, (bb.mm(Direction.Axis.Y) + bb.mmMax(Direction.Axis.Y)) / 256f - .5f, (bb.mm(Direction.Axis.Z) + bb.mmMax(Direction.Axis.Z)) / 256f - .5f); ps.mulPose(Rot.q(bb.rot()));
                 if (bb.bion().plaque()) ps.translate(0, 0, bb.bion().ep() / 256f - 1 / 16f);   // une face est mesurée depuis sa case, pas depuis son épaisseur
-                String on = !bb.id().equals("cubion") && x.on && bb.bion().leds() == 0 ? "_on" : ""; if (x.on && bb.bion().leds() > 0) { VertexConsumer vl = b.getBuffer(RenderType.cutout()); for (BakedQuad y : Matrice.leds(bb.bion().leds(), x.reglage)) vl.putBulkData(ps.last(), y, 1, 1, 1, 1, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY); } var q = Boites.quads(bb.id(), x.on); if (q == null) dessiner(bb.id() + on, ps, b, l); else { VertexConsumer vc = b.getBuffer(RenderType.cutout()); for (BakedQuad y : q) vc.putBulkData(ps.last(), y, 1, 1, 1, 1, l, OverlayTexture.NO_OVERLAY); } ps.popPose();
+                String on = !bb.id().equals("cubion") && x.on && bb.bion().leds() == 0 ? "_on" : ""; if (x.on && bb.bion().leds() > 0) { VertexConsumer vl = b.getBuffer(RenderType.cutout()); for (BakedQuad y : Matrice.leds(bb.bion().leds(), x.reglage)) vl.putBulkData(ps.last(), y, 1, 1, 1, 1, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY); } var q = Boites.quads(bb.id(), x.on); if (q == null) dessiner(bb.id() + on, ps, b, l); else { VertexConsumer vc = b.getBuffer(RenderType.cutout()); for (BakedQuad y : CadreModele.teindre(q, CadreModele.teinte(x.reglage), false)) if (x != tete || y.getTintIndex() != 3) vc.putBulkData(ps.last(), y, 1, 1, 1, 1, l, OverlayTexture.NO_OVERLAY); } ps.popPose();
             }
             ps.popPose();
         }

@@ -53,8 +53,8 @@ public final class Voyages {
     public static void telecommande(CubionTuyau c) { Minecraft.getInstance().setScreen(new Telecommande(c)); }
     /** Les ordres du vrai programme (a r g d s), pour un cubion sur tuyau. */
     static final class Telecommande extends Ecrans.Base {
-        private final CubionTuyau c;
-        Telecommande(CubionTuyau c) { super("Télécommande", 176, 124); this.c = c; }
+        private final CubionTuyau c; /** Une pièce à régler dedans : une tête d'impression. */ private nexus.Pose regler;
+        Telecommande(CubionTuyau c) { super("Télécommande", 176, 124); for (Posee p : c.contenu()) if (p.pose.bion() != null && p.pose.bion().venue() && p.pose.bion().bouton()) { regler = p.pose; haut = 146; break; } this.c = c; }
         /** En bas, sans assombrir : on le regarde rouler. */
         @Override protected void init() { super.init(); gy = height - haut - 26; }
         @Override public void renderBackground(GuiGraphics g, int mx, int my, float p) { g.fill(gx, gy, gx + larg, gy + haut, Ecrans.NUIT); g.renderOutline(gx, gy, larg, haut, Ecrans.TRAIT); g.fill(gx, gy, gx + larg, gy + 1, Ecrans.VIF); }
@@ -63,6 +63,7 @@ public final class Voyages {
         @Override void dessin(GuiGraphics g, int mx, int my) {
             t(g, "Cubion sur tuyau", gx + 10, gy + 9, Ecrans.CLAIR); int m = c.marche(), r = c.tourne();
             touche(g, mx, my, 63, 26, "Avance", 'a', m > 0); touche(g, mx, my, 9, 53, "◀ Tourne", 'g', r < 0); touche(g, mx, my, 63, 53, "Stop", 's', false); touche(g, mx, my, 117, 53, "Tourne ▶", 'd', r > 0); touche(g, mx, my, 63, 80, "Recule", 'r', m < 0); touche(g, mx, my, 117, 80, "Monter", 'm', false);
+            if (regler != null) bouton(g, mx, my, gx + 9, gy + 120, 158, 18, court(regler.bion().nom(), 150), true, false, () -> Impression.ouvrir(c, regler));
             if (!c.roule()) t(g, c.face(0) == 0 && c.face(1) == 0 ? "Il lui faut deux faces tuyau, A et B" : c.face(0) == c.face(1) ? "Deux faces pareilles : il faut A et B" : "Il manque la face " + (c.face(0) + c.face(1) == 1 ? "B" : "A"), gx + 10, gy + 110, Ecrans.VIF);
         }
     }

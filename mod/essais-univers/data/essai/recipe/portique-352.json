@@ -1,0 +1,31 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "item": "nexus:nema17"
+  },
+  {
+   "item": "nexus:nema17"
+  },
+  {
+   "item": "nexus:galet"
+  },
+  {
+   "item": "nexus:galet"
+  },
+  {
+   "item": "minecraft:iron_ingot"
+  },
+  {
+   "item": "minecraft:iron_ingot"
+  }
+ ],
+ "result": {
+  "id": "nexus:piece",
+  "count": 1,
+  "components": {
+   "nexus:piece": "essai:portique-352"
+  }
+ }
+}

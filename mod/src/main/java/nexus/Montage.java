@@ -75,7 +75,7 @@ public record Montage(List<Point> accroches, List<Point> prises, boolean creux, 
     static Pose viser(List<Posee> poses, Catalogue.Bion b, Vec3 a, Vec3 regard, int tour) {
         Pose mieux = null; double dm = 1e9;
         for (Place l : places(poses, b)) {
-            Vec3 d = new Vec3(l.x, l.y, l.z).scale(1 / 1024.0).subtract(a); double t = Math.max(0, d.dot(regard)), e = d.subtract(regard.scale(t)).length(); if (e > .09 || t > .3) continue;
+            Vec3 d = new Vec3(l.x, l.y, l.z).scale(1 / 1024.0).subtract(a); double t = Math.max(0, d.dot(regard)), e = d.subtract(regard.scale(t)).length(); if (e > .09 || t > .45) continue;
             Pose p = monter(b, l, tour); if (p == null) continue; double s = e + t * .25 + (libre(poses, p) ? 0 : 1); if (s < dm) { dm = s; mieux = p; }
         }
         return mieux;
@@ -96,6 +96,10 @@ public record Montage(List<Point> accroches, List<Point> prises, boolean creux, 
         for (var x : Direction.Axis.values()) { c[x.ordinal()] = Math.min(a.mm(x), b.mm(x)); if (Math.max(a.mmMax(x), b.mmMax(x)) - c[x.ordinal()] != t[x.ordinal()] || c[x.ordinal()] % 16 != 0) return null; }
         return new Pose(f.id(), c[0] / 16, c[1] / 16, c[2] / 16, Rot.de(Direction.NORTH));
     }
+    /** Deux moitiés de deux teintes : la pièce montre celle de la première, et rend la sienne à chacune quand on la rouvre. */
+    static net.minecraft.nbt.CompoundTag marier(net.minecraft.nbt.CompoundTag a, net.minecraft.nbt.CompoundTag b) { var t = new net.minecraft.nbt.CompoundTag(); if (a.contains("teinte")) t.putInt("teinte", a.getInt("teinte")); if (b.contains("teinte")) t.putInt("teinte2", b.getInt("teinte")); return t; }
+    /** premiere : la moitié qui reste ; sinon celle qu'on enlève. */
+    static net.minecraft.nbt.CompoundTag separer(net.minecraft.nbt.CompoundTag t, boolean premiere) { var r = new net.minecraft.nbt.CompoundTag(); String k = premiere ? "teinte" : "teinte2"; if (t.contains(k)) r.putInt("teinte", t.getInt(k)); return r; }
     /** La moitié dont deux exemplaires font cette pièce, ou null. */
     public static Catalogue.Bion moitie(String id) { for (var b : Catalogue.venues().values()) if (b.montage().fait.equals(id)) return b; return null; }
 }

@@ -53,7 +53,7 @@ public final class Rot {
         return p.montee() ? Pose.exacte(p.id(), m[0], m[1], m[2], q) : new Pose(p.id(), java.lang.Math.floorDiv(m[0], 16), java.lang.Math.floorDiv(m[1], 16), java.lang.Math.floorDiv(m[2], 16), q);
     }
     /** Un point ou une direction (mm) tourné. */
-    static double[] tourner(int r, double x, double y, double z) { double[] o = new double[3]; for (int i = 0; i < 3; i++) o[i] = M[r][i * 3] * x + M[r][i * 3 + 1] * y + M[r][i * 3 + 2] * z; return o; }
+    public static double[] tourner(int r, double x, double y, double z) { double[] o = new double[3]; for (int i = 0; i < 3; i++) o[i] = M[r][i * 3] * x + M[r][i * 3 + 1] * y + M[r][i * 3 + 2] * z; return o; }
     static Direction tourner(int r, Direction d) { double[] v = tourner(r, d.getStepX(), d.getStepY(), d.getStepZ()); return Direction.getNearest(v[0], v[1], v[2]); }
     private Rot() {}
 }

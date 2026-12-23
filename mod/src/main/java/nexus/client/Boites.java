@@ -65,11 +65,13 @@ final class Boites {
         var bion = Catalogue.bion(id); String e = EMPREINTES.get(id); float[][] l = e == null ? null : fin && FINES.containsKey(e) ? FINES.get(e) : RECUES.get(e);
         if (bion == null || l == null) return null;
         List<BakedQuad> q = new ArrayList<>(l.length * 6); var t = bion.taille();
-        for (float[] b : l) { float[] p = new float[6]; for (int i = 0; i < 6; i++) p[i] = (b[i] - t.get(i % 3) / 2f) / 128; for (Direction d : Direction.values()) q.add(cote(p, d, (int) b[6], on && b[7] != 0)); }
+        for (float[] b : l) { float[] p = new float[6]; for (int i = 0; i < 6; i++) p[i] = (b[i] - t.get(i % 3) / 2f) / 128; for (Direction d : Direction.values()) q.add(cote(p, d, (int) b[6], on && b[7] == 1, b[7] >= 2 ? (int) b[7] : -1)); }
         return List.copyOf(q);
     }
-    private static BakedQuad cote(float[] b, Direction d, int couleur, boolean brille) {
-        var s = NexusClient.image("blanc"); var v = new QuadBakingVertexConsumer(); v.setSprite(s); v.setDirection(d); v.setShade(!brille);
+    /** Ses boîtes telles quelles : mm, couleur, marque (1 s'allume, 2 prend la teinte du filament, 3 bouge à part). null : pas encore là. */
+    static float[][] brutes(String id) { String e = EMPREINTES.get(id); return e == null ? null : RECUES.get(e); }
+    private static BakedQuad cote(float[] b, Direction d, int couleur, boolean brille, int marque) {
+        var s = NexusClient.image("blanc"); var v = new QuadBakingVertexConsumer(); v.setSprite(s); v.setDirection(d); v.setTintIndex(marque); v.setShade(!brille);
         int a = d.getAxis().ordinal(), u = (a + 1) % 3, w = (a + 2) % 3; boolean plus = d.getAxisDirection() == Direction.AxisDirection.POSITIVE; float c = s.getU(.5f), f = s.getV(.5f);
         for (int i = 0; i < 4; i++) {
             int k = plus ? i : 3 - i; float[] p = new float[3]; p[a] = plus ? b[a + 3] : b[a]; p[u] = k == 1 || k == 2 ? b[u + 3] : b[u]; p[w] = k >= 2 ? b[w + 3] : b[w];
@@ -85,10 +87,10 @@ final class Boites {
         @Override public ItemOverrides getOverrides() {
             return new ItemOverrides() {
                 @Override public BakedModel resolve(BakedModel m, ItemStack s, ClientLevel l, LivingEntity e, int g) {
-                    String id = s.getOrDefault(Registre.ID_PIECE.get(), ""); var dedans = Paquet.contenu(Paquet.de(s)); String cle = dedans.isEmpty() ? id : id + Paquet.de(s).hashCode(); if (VUS.size() > 512) VUS.clear(); BakedModel v = VUS.get(cle); if (v != null) return v;
-                    var q = quads(id, false, true); if (q == null) return m;
+                    String id = s.getOrDefault(Registre.ID_PIECE.get(), ""); var dedans = Paquet.contenu(Paquet.de(s)); int teinte = CadreModele.teinte(Paquet.de(s).copyTag().getCompound("r")); String cle = dedans.isEmpty() ? id + teinte : id + Paquet.de(s).hashCode(); if (VUS.size() > 512) VUS.clear(); BakedModel v = VUS.get(cle); if (v != null) return v;
+                    var q = quads(id, false, true); if (q == null) return m; q = CadreModele.teindre(q, teinte, false);
                     var tr = QuadTransformers.applying(new com.mojang.math.Transformation(new org.joml.Matrix4f().translate(.5f, .5f, .5f).scale(.62f * 128 / Catalogue.bion(id).mm())));
-                    if (!dedans.isEmpty()) { q = new ArrayList<>(q); var t = Catalogue.bion(id).enMm(); var ici = QuadTransformers.applying(new com.mojang.math.Transformation(new org.joml.Matrix4f().translate(-t[0] / 256f, -t[1] / 256f, -t[2] / 256f))); for (Posee p : dedans) for (BakedQuad x : CadreModele.quads(p.pose, false, false, Pose.CUBION)) q.add(ici.process(x)); }
+                    if (!dedans.isEmpty()) { q = new ArrayList<>(q); var t = Catalogue.bion(id).enMm(); var ici = QuadTransformers.applying(new com.mojang.math.Transformation(new org.joml.Matrix4f().translate(-t[0] / 256f, -t[1] / 256f, -t[2] / 256f))); for (Posee p : dedans) for (BakedQuad x : CadreModele.quads(p.pose, false, false, Pose.CUBION, CadreModele.teinte(p.reglage))) q.add(ici.process(x)); }
                     v = new Forme(originalModel, q.stream().map(tr::process).toList()); VUS.put(cle, v); return v;
                 }
             };

@@ -86,12 +86,12 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
     /** Deux demi-frames qui se touchent deviennent un cubion ; ce qui est monté dessus reste en place. */
     void fondre(Pose p) {
         Posee a = trouver(p); if (a == null) return;
-        for (Posee o : poses) if (o != a) { Pose f = Montage.fondre(o.pose, p); if (f != null) { poses.remove(a); poses.remove(o); poses.add(0, new Posee(f)); change(); return; } }
+        for (Posee o : poses) if (o != a) { Pose f = Montage.fondre(o.pose, p); if (f != null) { poses.remove(a); poses.remove(o); poses.add(0, new Posee(f, Montage.marier(o.reglage, a.reglage))); change(); return; } }
     }
     /** L'inverse : une frame vide se sépare. Rend la moitié enlevée, ou rien s'il reste des pièces dedans. */
     ItemStack separer(Posee p) {
         var m = Montage.moitie(p.pose.id()); if (m == null || !poses.contains(p) || !dedans(p).isEmpty()) return ItemStack.EMPTY;
-        poses.remove(p); poses.add(new Posee(new Pose(m.id(), p.pose.x(), p.pose.y(), p.pose.z(), Rot.de(Direction.NORTH)))); change(); return objet(m.id());
+        poses.remove(p); poses.add(new Posee(new Pose(m.id(), p.pose.x(), p.pose.y(), p.pose.z(), Rot.de(Direction.NORTH)), Montage.separer(p.reglage, true))); change(); return Paquet.fermer(new Posee(new Pose(m.id(), 0, 0, 0, Rot.de(Direction.NORTH)), Montage.separer(p.reglage, false)), List.of());
     }
     private List<Posee> dedans(Posee c) { return Montage.portees(poses, c); }
     public static ItemStack objet(String id) {
@@ -231,7 +231,7 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
         }
         return f;
     }
-    @Override public void onLoad() { super.onLoad(); if (level instanceof ServerLevel s && Radio.concerne(this)) Radio.entrer(s, worldPosition); if (level != null && !level.isClientSide) { Machines.charge(this); Programme.charge(this); if (vide()) level.scheduleTick(worldPosition, getBlockState().getBlock(), 1); } }
+    @Override public void onLoad() { super.onLoad(); if (level != null && level.isClientSide && Imprimante.occupe(poses)) nexus.client.Impression.suivre(this); if (level instanceof ServerLevel s && Radio.concerne(this)) Radio.entrer(s, worldPosition); if (level != null && !level.isClientSide) { Machines.charge(this); Programme.charge(this); Imprimante.charge(this); if (vide()) level.scheduleTick(worldPosition, getBlockState().getBlock(), 1); } }
     /** Le bion où se branche un câble : le haut de sa forme ; null s'il n'y en a pas. */
     public Vec3 borne() { for (Posee p : poses) if (p.pose.bion() != null && p.pose.bion().secteur()) { AABB b = p.pose.boite(); return new Vec3(worldPosition.getX() + (b.minX + b.maxX) / 2, worldPosition.getY() + b.maxY, worldPosition.getZ() + (b.minZ + b.maxZ) / 2); } return null; }
     @Override public void setRemoved() { if (level instanceof ServerLevel s) Radio.sortir(s, worldPosition); super.setRemoved(); }
@@ -245,7 +245,7 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
         poses.clear(); vue = pleine = null; groupes = null; ecoute = -1;
         if (t.getBoolean("coque")) poses.add(new Posee(new Pose("cubion", 28, 0, 28, Rot.de(Direction.NORTH))));
         for (Tag x : t.getList("poses", Tag.TAG_COMPOUND)) { Posee p = Posee.lire((CompoundTag) x); if (p != null && libre(p.pose)) poses.add(p); }
-        if (level != null && level.isClientSide) { requestModelDataUpdate(); level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_ALL_IMMEDIATE); }
+        if (level != null && level.isClientSide) { if (Imprimante.occupe(poses)) nexus.client.Impression.suivre(this); requestModelDataUpdate(); level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_ALL_IMMEDIATE); }
     }
     @Override public CompoundTag getUpdateTag(HolderLookup.Provider r) { return saveCustomOnly(r); }
     @Override public ClientboundBlockEntityDataPacket getUpdatePacket() { return ClientboundBlockEntityDataPacket.create(this); }

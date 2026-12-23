@@ -36,6 +36,7 @@ Java 1.21.1, NeoForge. Tout le code d'ici est libre (MIT).
 | **Téléphone** | clic droit : web, infos, textos, objets. Barres orange : réseau du jeu ; vertes : vrai internet. Ton compte reste sur ta machine |
 | **Bion info** | une vraie donnée (météo, heure…) et un seuil : quand c'est vrai, il allume son cubion |
 | **Établi à bions** | un tapis de coupe : dessine un bion, mets-y des composants à leur vraie taille, relie ce qu'il fait, essaie-le sur place, fabrique-le. Le plan se garde sur papier et s'exporte (STL, liste) |
+| **Imprimante 3D** | un châssis, un plateau, un portique, une tête, une bobine, du courant ; clic droit sur la tête. Marche aussi dans un cubion sur tuyau, sur batterie |
 | **Couleur** | vert : marche en vrai · orange : à l'essai · violet : seulement une idée |
 
 Peu d'autres mods, exprès : Immersive Portals (on voit à travers les portes), JEI (chercher une recette), MCEF (la page du téléphone), et de quoi rester fluide (Sodium, Iris, Lithium…).
