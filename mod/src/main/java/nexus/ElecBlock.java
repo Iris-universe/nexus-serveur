@@ -35,7 +35,7 @@ public class ElecBlock extends Block implements EntityBlock {
     @Override protected BlockState rotate(BlockState s, Rotation r) { return s.setValue(FACING, r.rotate(s.getValue(FACING))); }
 
     @Override protected ItemInteractionResult useItemOn(ItemStack m, BlockState s, Level l, BlockPos p, Player j, InteractionHand h, BlockHitResult r) {
-        if (m.getItem() instanceof CableItem) { if (l instanceof ServerLevel sl) CableItem.tirer(sl, (ServerPlayer) j, m, p); return ItemInteractionResult.sidedSuccess(l.isClientSide); }
+        if (m.getItem() instanceof CableItem) { if (l instanceof ServerLevel sl) CableItem.tirer(sl, (ServerPlayer) j, m, Borne.de(p)); return ItemInteractionResult.sidedSuccess(l.isClientSide); }
         int f = genre == Courant.Genre.GENERATEUR ? m.getBurnTime(null) : 0; if (f <= 0) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         if (l instanceof ServerLevel sl) {
             Courant c = Courant.de(sl); var n = c.poser(p, genre); c.aJour(sl); double un = f * Courant.PAR_TICK, place = genre.reserve - Courant.maintenant(n, sl.getGameTime());
@@ -48,7 +48,7 @@ public class ElecBlock extends Block implements EntityBlock {
     }
     @Override protected InteractionResult useWithoutItem(BlockState s, Level l, BlockPos p, Player j, BlockHitResult h) {
         if (!(l instanceof ServerLevel sl)) return InteractionResult.SUCCESS;
-        if (genre == Courant.Genre.INTERRUPTEUR && !j.isShiftKeyDown()) basculer(sl, p, s.getValue(ALLUME)); else if (genre == Courant.Genre.PORTAIL && !j.isShiftKeyDown()) Portail.montrer((ServerPlayer) j, p, ""); else Reseau.ouvrirCourant((ServerPlayer) j, p);
+        if (genre == Courant.Genre.INTERRUPTEUR && !j.isShiftKeyDown()) basculer(sl, p, s.getValue(ALLUME)); else if (genre == Courant.Genre.PORTAIL && !j.isShiftKeyDown()) Portail.montrer((ServerPlayer) j, p, ""); else Reseau.ouvrirCourant((ServerPlayer) j, Courant.de(sl).noeud(p));
         return InteractionResult.CONSUME;
     }
     static void basculer(ServerLevel l, BlockPos p, boolean coupe) { Courant.de(l).basculer(p, coupe); l.playSound(null, p, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, .5f, coupe ? .5f : .7f); }

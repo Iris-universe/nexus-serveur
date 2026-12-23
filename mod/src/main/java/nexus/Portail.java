@@ -78,13 +78,13 @@ public final class Portail {
         if (!chercher(l, n.pos)) return "Il manque l'anneau : 12 segments en rond, à " + PORTEE + " blocs au plus";
         if (a != null) { String non = Porte.refus(l, Acces.SIMPLE, a); if (non != null) return non; }
         if (!degage(l, pied, large)) return "Quelque chose bouche l'anneau";
-        if (n.circuit.saute) return "Le réseau a disjoncté"; if (!n.circuit.courant) return "Pas de courant";
+        if (n.isole) return "Son interrupteur est ouvert"; if (n.circuit.saute) return "Le réseau a disjoncté"; if (!n.circuit.courant) return "Pas de courant";
         if (Courant.maintenant(n, l.getGameTime()) < n.reserve() - 2 * Courant.PEU) return "L'anneau se charge encore";
         if (a != null) { double w = a.ici() ? regle.ici : regle.ailleurs, reste = n.circuit.capacite - n.circuit.demande; if (w > reste) return "Il faut " + (int) w + " W pour le tenir ouvert, il en reste " + (int) Math.max(0, reste); }
         return null;
     }
     static String ouvrir(ServerLevel l, BlockPos p, Adresse a) {
-        Courant c = Courant.de(l); c.aJour(l); var n = c.noeud(p); if (n == null || n.portail == null) return "Il n'y a plus de pupitre"; Portail q = n.portail; if (q.ouvert()) return "Déjà ouvert";
+        Courant c = Courant.de(l); c.aJour(l); var n = c.pupitre(p); if (n == null) return "Il n'y a plus de pupitre"; Portail q = n.portail; if (q.ouvert()) return "Déjà ouvert";
         String non = q.refus(l, n, a); if (non != null) return non;
         UUID u = UUID.randomUUID(); float yaw = q.large ? 0 : 90; Vec3 ou = bas(q.pied); q.paire = u; q.vers = a; q.lache = 0; Porte s = Porte.portail(l, ou, yaw, a, u, p, true, 0); if (s == null) { q.paire = null; return "Rien ne s'allume ici"; }
         n.energie = 0; n.flux = 0; c.toucher(n); Adresse retour = Adresse.ici(l, ou);
@@ -95,12 +95,12 @@ public final class Portail {
         if (!ouvert()) return; UUID u = paire; paire = null; lache = 0; allumes = -1; Porte.fermerPaire(u, ""); if (!vers.ici()) Voisins.fermerPaire(vers.univers(), u, System.currentTimeMillis() + BAIL);
         Courant.de(l).toucher(n); l.playSound(null, n.pos, SoundEvents.BEACON_DEACTIVATE, SoundSource.BLOCKS, .7f, 1.2f);
     }
-    static void fermer(ServerLevel l, BlockPos p) { var n = Courant.de(l).noeud(p); if (n != null && n.portail != null) n.portail.fermer(l, n); }
+    static void fermer(ServerLevel l, BlockPos p) { var n = Courant.de(l).pupitre(p); if (n != null) n.portail.fermer(l, n); }
     /** La redstone : le signal monte, il ouvre vers la dernière destination ; il descend, il ferme. */
-    static void signal(ServerLevel l, BlockPos p, boolean s) { var n = Courant.de(l).noeud(p); if (n == null || n.portail == null) return; if (!s) n.portail.fermer(l, n); else if (n.portail.vers != null) ouvrir(l, p, n.portail.vers); }
+    static void signal(ServerLevel l, BlockPos p, boolean s) { var n = Courant.de(l).pupitre(p); if (n == null) return; if (!s) n.portail.fermer(l, n); else if (n.portail.vers != null) ouvrir(l, p, n.portail.vers); }
     /** Ce pupitre tient-il encore cette paire ? Vrai même là où rien n'est chargé. */
-    static boolean tient(ServerLevel l, BlockPos p, UUID u) { if (l == null) return false; var n = Courant.de(l).noeud(p); return n != null && n.portail != null && u.equals(n.portail.paire); }
-    static boolean faiblit(ServerLevel l, BlockPos p) { if (l == null) return false; var n = Courant.de(l).noeud(p); return n != null && n.portail != null && n.portail.ouvert() && !n.circuit.courant; }
+    static boolean tient(ServerLevel l, BlockPos p, UUID u) { if (l == null) return false; var n = Courant.de(l).pupitre(p); return n != null && u.equals(n.portail.paire); }
+    static boolean faiblit(ServerLevel l, BlockPos p) { if (l == null) return false; var n = Courant.de(l).pupitre(p); return n != null && n.portail.ouvert() && !n.circuit.courant; }
     /** À chaque tick, seulement pour les portails ouverts. */
     static void tour(ServerLevel l, Courant c) {
         if (c.portails.isEmpty()) return; long t = l.getGameTime();
@@ -119,11 +119,11 @@ public final class Portail {
 
     // --- le pupitre ----------------------------------------------------------------------------------------------------------
     static void montrer(ServerPlayer j, BlockPos p, String mot) {
-        ServerLevel l = j.serverLevel(); Courant c = Courant.de(l); var n = c.noeud(p); if (n == null || n.portail == null) return; c.aJour(l); Portail q = n.portail; String non = q.ouvert() ? "" : q.refus(l, n, null);
+        ServerLevel l = j.serverLevel(); Courant c = Courant.de(l); var n = c.pupitre(p); if (n == null) return; c.aJour(l); Portail q = n.portail; String non = q.ouvert() ? "" : q.refus(l, n, null);
         PacketDistributor.sendToPlayer(j, new Reseau.PortailVu(p, (int) Courant.maintenant(n, l.getGameTime()), (int) n.reserve(), (int) Math.round(-n.flux), (int) (n.circuit.capacite - n.circuit.demande), regle.ici, regle.ailleurs, q.ouvert(), q.ouvert() && !n.circuit.courant, q.vers == null ? "" : Voisins.nom(q.vers), mot.isEmpty() && non != null ? non : mot, TabletteItem.lieux(j, Acces.SIMPLE)));
     }
     static void geste(ServerPlayer j, Reseau.PortailGeste g) {
-        if (!j.level().isLoaded(g.pos()) || !j.canInteractWithBlock(g.pos(), 2) || !j.mayBuild() || !(j.level().getBlockState(g.pos()).getBlock() instanceof ElecBlock b) || b.genre != Courant.Genre.PORTAIL) return; String mot = "";
+        if (!j.level().isLoaded(g.pos()) || !j.canInteractWithBlock(g.pos(), 2) || !j.mayBuild() || Courant.de(j.serverLevel()).pupitre(g.pos()) == null) return; String mot = "";
         if (g.quoi() == 1) { mot = ouvrir(j.serverLevel(), g.pos(), g.vers()); if (mot == null) mot = ""; } else if (g.quoi() == 2) fermer(j.serverLevel(), g.pos());
         montrer(j, g.pos(), mot);
     }

@@ -117,7 +117,7 @@ public final class Toile {
     static void montrerAntenne(ServerPlayer j, BlockPos p, boolean passerelle) {
         ServerLevel l = j.serverLevel(); Machines m = Machines.de(l); Machines.Station s = null; for (var x : m.machines) for (var a : x.stations) if (a.pos.equals(p) && a.passerelle == passerelle) s = a; if (s == null) return;
         Relais r = null; for (Relais x : relais) if (x.s == s) r = x; int n = 0; if (r != null) for (Relais x : relais) if (x != r && x.reseau == r.reseau && x.s.portee > 0) n++;
-        PacketDistributor.sendToPlayer(j, new nexus.Reseau.AntenneVu(p, passerelle, s.m.bornes.isEmpty() ? 1 : r == null ? 2 : 0, s.m.watts, s.portee, (int) (s.hauteur * 10), s.besoin, s.ciel, n, r != null && net(r)));
+        PacketDistributor.sendToPlayer(j, new nexus.Reseau.AntenneVu(p, passerelle, s.m.noeuds.isEmpty() ? 1 : r == null ? 2 : 0, s.m.watts, s.portee, (int) (s.hauteur * 10), s.besoin, s.ciel, n, r != null && net(r)));
     }
 
     // --- le téléphone ------------------------------------------------------------------------------------------------------------------------

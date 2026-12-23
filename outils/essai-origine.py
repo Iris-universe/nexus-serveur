@@ -25,6 +25,8 @@ def nette(*q):
     for z in q or v.S: rcon(z, "kill @e[type=!player]")
 def copier(q, r, item, n): m = re.search(r'"nexus:cachet": (\{[^}]*\})', r)[1]; pose(q, f'{{id:"minecraft:{item}",count:{n},components:{{"nexus:cachet":{m}}}}}')
 t0 = time.time(); preparer(); [v.lancer(q) for q in v.S]; [v.pret(q) for q in v.S]; [rcon(q, "gamerule doMobSpawning false", "forceload add 0 0 15 15") for q in v.S]; print(f"prêts en {time.time() - t0:.0f} s")
+# celui qui a salué un voisin pas encore prêt ne réessaie que 20 à 40 s plus tard : on attend que chacun connaisse les deux autres
+ok("les trois se connaissent", all([attendre(lambda: "ouverte" in v.porte(x, M, "simple", U[y], M), 90) for x in v.S for y in v.S if x != y])); [v.ferme(q) for q in v.S]; time.sleep(3); nette()
 G = lambda n: f'{{id:"minecraft:diamond",count:{n}}}'
 pose("a", G(10)); r = passer("a", "b", "diamond"); k = cachet(r); ok("un objet de la forge arrive au marché avec son cachet", k.get("u") == "forge" and len(k.get("s", "")) == 128 and "f" not in k, r); ok("la forge sait où il est", "marche · 10" in rcon("a", "nexus origine"), rcon("a", "nexus origine")); vrai = r
 nette("b"); copier("b", vrai, "diamond", 4); r = passer("b", "c", "diamond"); k = cachet(r); ok("4 sur 10 repartent au port : toujours vérifiés par la forge", k.get("u") == "forge" and "f" not in k, r); l = rcon("a", "nexus origine"); ok("le registre suit", "marche · 6" in l and "port · 4" in l, l); nette("c")

@@ -133,17 +133,46 @@ Les bêtes et les joueurs restent. Là-bas, la zone est posée sur un sol vierge
 
 ## L'électricité (`Courant`)
 
-- Un monde a **un graphe** : des machines (`Genre` : poteau, générateur, panneau, batterie, interrupteur, lampe, prise) et des câbles. Il vit dans la sauvegarde du monde, pas dans les blocs : un réseau marche aussi là où personne n'est.
+- Un monde a **un graphe** : des nœuds et des câbles. Un nœud est une `Borne` : un bloc (poteau, anciennes machines), ou un bion dans son bloc, reconnu à la case où il est posé. Deux machines dans le même bloc ne se mélangent donc pas. Il vit dans la sauvegarde du monde, pas dans les blocs : un réseau marche aussi là où personne n'est.
 - **Aucun bloc ne tourne.** Un réseau se recalcule quand on le change, ou à l'instant, connu d'avance, où une réserve se vide ou se remplit. Entre deux, l'énergie est une droite : on la lit, on ne la compte pas.
 - Unités vraies : watts et joules. Un tick de combustible du jeu = 25 J, donc un charbon tient 80 s à 500 W, et bien plus si le réseau demande peu.
 - Ordre : le soleil, puis le combustible, enfin les batteries ; le surplus les recharge. Plus de demande que de possible : le disjoncteur saute et attend une main. Plus rien du tout : tout s'éteint, et repart seul quand la production revient.
 - Les blocs changent d'état au tick suivant, jamais pendant le calcul : une prise peut commander son propre interrupteur sans boucle.
-- Une machine de plus = une ligne dans `Genre`, une forme dans `outils/ressources.py`.
+- Une machine de plus = des bions (section suivante), jamais un bloc.
+
+### Les bions du courant (`Machines`, `outils/pieces-courant.py`, capacité `courant@1`)
+Produire, garder, éclairer, couper sont des rôles de bion, dans la clé `machine` de sa pièce. Montés ensemble, ils font une machine, avec ou sans câble : une batterie et une lampe clipsées suffisent.
+
+| Bion | `machine` | Cotes en mm | Masse | Ce qu'il fait |
+| --- | --- | --- | --- | --- |
+| Foyer | `{"combustible": 2560000}` (joules au plus) | 256 × 256 × 256 | 9 kg | brûle 64 charbons au plus, chauffe les moteurs montés avec lui |
+| Moteur Stirling | `{"produit": 500}` (watts) | 192 × 320 × 192 | 25 kg | 500 W tant qu'un foyer a de quoi brûler |
+| Panneau solaire | `{"produit": 50, "soleil": true}` | 512 × 32 × 512 | 3 kg | 50 W de jour, à plat, sans rien au-dessus |
+| Batterie | `{"reserve": {"joules": 408000, "sort": 324, "entre": 113}}` | 96 × 64 × 64 | 550 g | neuf accus 18650, 113 Wh |
+| Lampe | `{"watts": 10, "lampe": 15}` | 64 × 64 × 64 | 140 g | lumière 15 |
+| Interrupteur | `{"interrupteur": true}` | 64 × 64 × 64 | 80 g | ouvert : sa machine est coupée, câble compris |
+| Relais | `{"watts": 1, "redstone": true}` | 64 × 64 × 64 | 90 g | signal de redstone 15 sous tension |
+| Pupitre | `{"portail": true}` | 320 × 256 × 192 | 7 kg | commande l'anneau, un par bloc |
+
+- Un bion a un seul des rôles `secteur`, `soleil`, `combustible`, `reserve`, `portail` ; un univers qui en met deux est refusé. Les watts s'additionnent sur toute la machine et sont comptés une fois.
+- **L'énergie est à un seul endroit** : dans le nœud tant que le bion est posé, dans la pièce (`J`, en joules) dès qu'on la reprend, qu'on casse le bloc ou qu'on l'envoie. Reposée, elle repart de là.
+- Un câble se tend de bion secteur à bion secteur ; un bout reste sur chacun.
+- **Ce qui était posé avant la 0.30 marche toujours**, réserve et câbles compris. Les câbles d'un cadre passent au chargement sur ses bions secteur. Les anciens blocs n'ont plus de recette quand l'univers a un bion à `combustible` (condition `nexus:sans_bions`) ; seuls sur la table, ils deviennent leur bion. Le poteau et l'anneau du portail restent des blocs.
+- Dessins à l'échelle, sans plan de fabrication derrière : état « idée ».
+
+**Là où le jeu triche**
+- Un charbon donne 40 kJ de courant ; un vrai, brûlé dans un petit Stirling, environ dix fois plus. Le réglage du jeu d'avant est gardé, sinon un charbon éclairerait une base pendant des jours.
+- Un moteur chauffe dès qu'il est monté avec le foyer, sans tuyau, sans eau pour le refroidir et sans fumée.
+- Le connecteur laisse passer tous les watts. Ses vrais anneaux ne tiendraient que quelques ampères : 500 W demanderaient un câble.
+- Le panneau ignore la pluie, la saison et la hauteur du soleil : 50 W ou rien.
+- Pas de pertes, ni dans les câbles ni dans les batteries.
+- L'interrupteur coupe toute sa machine, où qu'il soit monté dessus.
+- Le portail, et ce qu'il consomme, sont imaginaires.
 
 ## Les machines montées, les antennes et le vrai internet (`Machines`, `Toile`, `Internet`)
 Trois capacités : `machine@1`, `reseau@1`, `internet@1`. Le mod sait faire ; l'univers dit avec quelles pièces et quelles sources.
 
-**Machines.** Pas de bloc « antenne » : c'est ce qui est monté ensemble. Une pièce porte `"machine"` : `{"secteur":true}` (prend le câble), `{"watts":15,"antenne":{"portee":48,"par-metre":8,"max":160}}`, `{"watts":400,"passerelle":{"hauteur":6}}`, `{"donnee":true}`. Relu quand une pièce change, gardé dans la sauvegarde : ça vit même là où rien n'est chargé. Pour le courant, c'est un nœud `CADRE` ; deux machines ne se câblent pas entre elles, il faut un poteau ou une machine électrique.
+**Machines.** Pas de bloc « antenne » : c'est ce qui est monté ensemble. Une pièce porte `"machine"` : `{"secteur":true}` (prend le câble), `{"watts":15,"antenne":{"portee":48,"par-metre":8,"max":160}}`, `{"watts":400,"passerelle":{"hauteur":6}}`, `{"donnee":true}`. Relu quand une pièce change, gardé dans la sauvegarde : ça vit même là où rien n'est chargé. Pour le courant, chaque bion secteur est un nœud `CADRE` ; deux machines se câblent directement, d'un bion secteur à l'autre.
 
 **Toile.** Les antennes alimentées se relient à vue (portées additionnées, rien d'opaque), par le même circuit électrique, ou par une porte ouverte. Refaite seulement quand quelque chose change. La vue entre deux antennes est regardée une fois : un mur bâti ensuite compte quand on touche une des deux antennes ou qu'on clique dessus.
 La prise pour le reste du mod : `Toile.chemin(monde, position)` → réseau, barres (0 à 4), vrai internet ou non. Le numéro de réseau change avec la toile : ne pas le garder.
@@ -168,7 +197,7 @@ Tic est un vrai petit programme qui voyage d'appareil en appareil, hors du jeu a
 - Chemins : la grande antenne ouvre le vrai internet ; antennes et câbles relient les appareils ; une porte ouverte mène à l'univers d'en face. Plus de chemin : il attend 10 min au plus, puis sa sortie se rouvre. Jeu muet 30 s, nids fermés, arrêt : il sort tout de suite.
 - Sécurité : le jeu n'écoute que sur 127.0.0.1, avec une clé, et ne porte que les cinq messages des nids, signés, entre univers de confiance (des deux côtés). Un univers de confiance pourrait le garder ou le copier : aucun ne l'est par défaut.
 - Réglage `nexus/nid.json` : `{"port", "cle", "ouvert", "confiance"}`. Sans ce fichier, rien ne tourne et Tic ne vient pas. `/nexus tic`, `ouvrir`, `fermer`, `confiance <univers> oui|non`.
-- Limites : le nid ne sait pas où regarde une personne. Le générateur, la batterie et le pupitre sont encore des blocs sans puce, donc sans nid.
+- Limites : le nid ne sait pas où regarde une personne. Un générateur et une batterie n'ont pas de puce, donc pas de nid ; le pupitre a un Pico, donc un nid par fil.
 - Essai : `outils/essai-nid.py`, avec un Tic d'essai dans un réseau coupé du monde.
 
 ## Le multivers sans serveur (`Lien`, `Multivers`, dossier `lien/`)
@@ -330,4 +359,4 @@ Le but : des composants (imprimés, gravés, brasés) font un bion, des bions fo
 - Une machine nouvelle se monte comme un cubion : pas de bloc à part quand on peut l'éviter. Ce qu'elle sait faire vient des bions montés dedans, jamais d'un type caché.
 - La démonter rend toutes ses pièces, intactes, pour en faire une autre. Le moins possible de bions qui ne servent qu'à une machine.
 - Cotes, masses et consommations réelles ; là où le jeu simplifie, le plan le dit.
-- Les machines déjà là (générateur, batterie, lampe, pupitre du portail) sont encore des blocs : elles suivront.
+- Le générateur, la batterie, le panneau, la lampe, l'interrupteur et le pupitre du portail sont des bions depuis la 0.30 (« Les bions du courant »). Restent des blocs : le poteau, l'anneau du portail et les anciennes machines déjà posées.

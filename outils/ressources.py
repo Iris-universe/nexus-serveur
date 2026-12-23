@@ -104,7 +104,7 @@ sauver(tu, "tuyau")
 js(A / "blockstates/tuyau.json", {"variants": {"": {"model": "nexus:block/tuyau"}}}); js(A / "models/block/tuyau.json", {"render_type": "minecraft:solid", "textures": {"particle": "nexus:block/uni_b0b6c4"}})
 maille("tuyau_main", "tuyau_droit", 1 / 160, (.5, .5, .5), modele="item/tuyau", display=en_main(False))
 t = (A / "models/obj/tuyau_main.obj"); t.write_text("\n".join(("v %s %s %.5f" % (*x.split()[1:3], (float(x.split()[3]) - .5) * .12 + .5)) if x.startswith("v ") else x for x in t.read_text().split("\n")))
-def rec(nom, ing, res, n=1): js(D / f"recipe/{nom}.json", {"type": "minecraft:crafting_shapeless", "category": "misc", "ingredients": [{"item": i} for i in ing], "result": {"id": res, "count": n}})
+def rec(nom, ing, res, n=1, si=None): js(D / f"recipe/{nom}.json", {**({"neoforge:conditions": [{"type": si}]} if si else {}), "type": "minecraft:crafting_shapeless", "category": "misc", "ingredients": [{"item": i} for i in ing], "result": {"id": res, "count": n}})
 js(D / "recipe/circuit.json", {"type": "nexus:circuit", "category": "misc"})  # un circuit dessiné et brasé vaut l’électronique du catalogue (CarteRecette)
 # électricité : une forme simple par machine, l'avant au nord, et sa version allumée
 vit = Image.new("RGBA", (16, 16), (22, 38, 84, 255)); d = ImageDraw.Draw(vit); [d.line((x, 0, x, 16), fill=(150, 172, 214)) for x in (0, 5, 10, 15)]; [d.line((0, x, 16, x), fill=(74, 98, 156)) for x in (0, 5, 10, 15)]; sauver(vit, "solaire")
@@ -168,7 +168,7 @@ ca = Image.new("RGBA", (16, 16), (0, 0, 0, 0)); d = ImageDraw.Draw(ca); [d.ellip
 js(A / "models/item/cable.json", {"parent": "minecraft:item/generated", "textures": {"layer0": "nexus:item/cable"}}); fr["item.nexus.cable"] = "Câble électrique"; en["item.nexus.cable"] = "Power cable"
 MC = lambda s: ["minecraft:" + x for x in s.split()]
 for nom, ing, n in (("cable", MC("copper_ingot copper_ingot string"), 8), ("poteau", MC("iron_ingot iron_ingot copper_ingot"), 2), ("generateur", MC("furnace copper_ingot copper_ingot copper_ingot redstone redstone iron_ingot"), 1), ("panneau", MC("glass glass glass lapis_lazuli lapis_lazuli quartz quartz copper_ingot iron_ingot"), 1),
-    ("bloc_batterie", ["nexus:batterie"] * 2 + MC("copper_ingot iron_ingot"), 1), ("interrupteur", MC("lever copper_ingot redstone"), 1), ("lampe", MC("glass glowstone_dust copper_ingot"), 2), ("prise", MC("redstone copper_ingot copper_ingot iron_ingot"), 1), ("anneau", MC("iron_ingot iron_ingot copper_ingot copper_ingot quartz redstone"), 2), ("pupitre", MC("ender_pearl ender_pearl glass_pane copper_ingot copper_ingot redstone iron_ingot"), 1)): rec(nom, ing, "nexus:" + nom, n)
+    ("bloc_batterie", ["nexus:batterie"] * 2 + MC("copper_ingot iron_ingot"), 1), ("interrupteur", MC("lever copper_ingot redstone"), 1), ("lampe", MC("glass glowstone_dust copper_ingot"), 2), ("prise", MC("redstone copper_ingot copper_ingot iron_ingot"), 1), ("anneau", MC("iron_ingot iron_ingot copper_ingot copper_ingot quartz redstone"), 2), ("pupitre", MC("ender_pearl ender_pearl glass_pane copper_ingot copper_ingot redstone iron_ingot"), 1)): rec(nom, ing, "nexus:" + nom, n, None if nom in ("cable", "poteau", "anneau") else "nexus:sans_bions")  # ces machines sont des bions quand l’univers en a (outils/pieces-courant.py)
 # pièces : un petit dessin chacune
 def piece(id):
     im = Image.new("RGBA", (16, 16), (0, 0, 0, 0)); d = ImageDraw.Draw(im); V, O, AR = (28, 92, 70), (226, 180, 80), (190, 196, 210)

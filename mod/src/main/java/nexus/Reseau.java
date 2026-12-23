@@ -73,11 +73,11 @@ public final class Reseau {
     }
 
     /** Les pièces des univers, sans leur apparence : le jeu demande celles qu'il n'a pas. */
-    public record PieceVue(String id, String nom, String etat, String effet, List<Integer> taille, boolean bouton, boolean outil, boolean secteur, Montage montage, String empreinte, /** Au magasin ; 0 : pas à vendre. */ int prix, List<Connecteur> connecteurs, boolean ossature) {
+    public record PieceVue(String id, String nom, String etat, String effet, List<Integer> taille, boolean bouton, boolean outil, boolean secteur, Montage montage, String empreinte, /** Au magasin ; 0 : pas à vendre. */ int prix, List<Connecteur> connecteurs, boolean ossature, boolean foyer) {
         static final StreamCodec<ByteBuf, PieceVue> C = StreamCodec.of((b, p) -> {
             for (String s : new String[]{p.id, p.nom, p.etat, p.effet, p.empreinte}) ByteBufCodecs.stringUtf8(256).encode(b, s);
-            for (int i = 0; i < 3; i++) b.writeShort(p.taille.get(i)); b.writeBoolean(p.bouton); b.writeBoolean(p.outil); b.writeBoolean(p.secteur); p.montage.ecrire(b); ByteBufCodecs.VAR_INT.encode(b, p.prix); Connecteur.ecrire(b, p.connecteurs); b.writeBoolean(p.ossature);
-        }, b -> { var c = ByteBufCodecs.stringUtf8(256); String i = c.decode(b), n = c.decode(b), e = c.decode(b), f = c.decode(b), h = c.decode(b); return new PieceVue(i, n, e, f, List.of(mm(b), mm(b), mm(b)), b.readBoolean(), b.readBoolean(), b.readBoolean(), Montage.lire(b), h, ByteBufCodecs.VAR_INT.decode(b), Connecteur.lire(b), b.readBoolean()); });
+            for (int i = 0; i < 3; i++) b.writeShort(p.taille.get(i)); b.writeBoolean(p.bouton); b.writeBoolean(p.outil); b.writeBoolean(p.secteur); p.montage.ecrire(b); ByteBufCodecs.VAR_INT.encode(b, p.prix); Connecteur.ecrire(b, p.connecteurs); b.writeBoolean(p.ossature); b.writeBoolean(p.foyer);
+        }, b -> { var c = ByteBufCodecs.stringUtf8(256); String i = c.decode(b), n = c.decode(b), e = c.decode(b), f = c.decode(b), h = c.decode(b); return new PieceVue(i, n, e, f, List.of(mm(b), mm(b), mm(b)), b.readBoolean(), b.readBoolean(), b.readBoolean(), Montage.lire(b), h, ByteBufCodecs.VAR_INT.decode(b), Connecteur.lire(b), b.readBoolean(), b.readBoolean()); });
         private static int mm(ByteBuf b) { return Math.clamp(b.readShort(), 1, 1024); }
     }
     public record Pieces(List<PieceVue> liste) implements CustomPacketPayload {
@@ -188,19 +188,19 @@ public final class Reseau {
         @Override public Type<Telecommande> type() { return T; }
     }
 
-    /** L'état d'un réseau électrique, vu depuis une de ses machines. etat : 0 = courant, 1 = disjoncté, 2 = rien ne produit. */
-    public record CourantVu(BlockPos pos, int genre, int produit, int demande, int capacite, int etat, int machines, int piles, int pilesMax, int charge, boolean coupe, int energie, int flux, long t, List<Courant.Point> histoire) implements CustomPacketPayload {
+    /** L'état d'un réseau électrique, vu depuis une de ses machines. etat : 0 = courant, 1 = disjoncté, 2 = rien ne produit, 3 = son interrupteur est ouvert. */
+    public record CourantVu(BlockPos pos, /** Le bion, dans son bloc (Borne). */ int n, int genre, int produit, int demande, int capacite, int etat, int machines, int piles, int pilesMax, int charge, boolean coupe, int energie, int flux, long t, List<Courant.Point> histoire) implements CustomPacketPayload {
         static final Type<CourantVu> T = Reseau.type("courant");
         static final StreamCodec<RegistryFriendlyByteBuf, CourantVu> C = StreamCodec.of((b, v) -> {
-            b.writeBlockPos(v.pos); for (int i : new int[]{v.genre, v.produit, v.demande, v.capacite, v.etat, v.machines, v.piles, v.pilesMax, v.charge}) b.writeInt(i);
+            b.writeBlockPos(v.pos); for (int i : new int[]{v.n, v.genre, v.produit, v.demande, v.capacite, v.etat, v.machines, v.piles, v.pilesMax, v.charge}) b.writeInt(i);
             b.writeBoolean(v.coupe); b.writeInt(v.energie); b.writeInt(v.flux); b.writeLong(v.t); b.writeCollection(v.histoire, (x, p) -> { x.writeLong(p.t()); x.writeInt(p.produit()); x.writeInt(p.demande()); x.writeInt(p.capacite()); });
-        }, b -> new CourantVu(b.readBlockPos(), b.readInt(), b.readInt(), b.readInt(), b.readInt(), b.readInt(), b.readInt(), b.readInt(), b.readInt(), b.readInt(), b.readBoolean(), b.readInt(), b.readInt(), b.readLong(), b.readList(x -> new Courant.Point(x.readLong(), x.readInt(), x.readInt(), x.readInt()))));
+        }, b -> new CourantVu(b.readBlockPos(), b.readInt(), b.readInt(), b.readInt(), b.readInt(), b.readInt(), b.readInt(), b.readInt(), b.readInt(), b.readInt(), b.readInt(), b.readBoolean(), b.readInt(), b.readInt(), b.readLong(), b.readList(x -> new Courant.Point(x.readLong(), x.readInt(), x.readInt(), x.readInt()))));
         @Override public Type<CourantVu> type() { return T; }
     }
     /** quoi : 0 = relire, 1 = réarmer le disjoncteur, 2 = allumer ou éteindre cette machine. */
-    public record CourantGeste(BlockPos pos, int quoi) implements CustomPacketPayload {
+    public record CourantGeste(BlockPos pos, int n, int quoi) implements CustomPacketPayload {
         static final Type<CourantGeste> T = Reseau.type("courant_geste");
-        static final StreamCodec<ByteBuf, CourantGeste> C = StreamCodec.composite(BlockPos.STREAM_CODEC, CourantGeste::pos, ByteBufCodecs.VAR_INT, CourantGeste::quoi, CourantGeste::new);
+        static final StreamCodec<ByteBuf, CourantGeste> C = StreamCodec.composite(BlockPos.STREAM_CODEC, CourantGeste::pos, ByteBufCodecs.VAR_INT, CourantGeste::n, ByteBufCodecs.VAR_INT, CourantGeste::quoi, CourantGeste::new);
         @Override public Type<CourantGeste> type() { return T; }
     }
     /** Le pupitre d'un portail. libre = watts encore disponibles sur le réseau. */
@@ -216,12 +216,11 @@ public final class Reseau {
         static final StreamCodec<RegistryFriendlyByteBuf, PortailGeste> C = StreamCodec.of((b, g) -> { b.writeBlockPos(g.pos); b.writeVarInt(g.quoi); g.vers.ecrire(b); }, b -> new PortailGeste(b.readBlockPos(), b.readVarInt(), Adresse.lire(b)));
         @Override public Type<PortailGeste> type() { return T; }
     }
-    static void ouvrirCourant(ServerPlayer j, BlockPos p) { Courant.de(j.serverLevel()).ciel(p); var v = Courant.de(j.serverLevel()).vue(j.serverLevel(), p); if (v != null) PacketDistributor.sendToPlayer(j, v); }
+    static void ouvrirCourant(ServerPlayer j, Courant.Noeud n) { if (n == null) return; Courant c = Courant.de(j.serverLevel()); c.ciel(n); PacketDistributor.sendToPlayer(j, c.vue(j.serverLevel(), n)); }
     private static void courant(ServerPlayer j, CourantGeste g) {
-        if (!j.level().isLoaded(g.pos) || !j.canInteractWithBlock(g.pos, 2) || Courant.attache(j.level(), g.pos) == null) return; var b = j.level().getBlockState(g.pos).getBlock() instanceof ElecBlock e ? e : null;
-        Courant c = Courant.de(j.serverLevel()); if (g.quoi == 1) c.rearmer(g.pos);
-        if (g.quoi == 2 && b != null && (b.genre == Courant.Genre.GENERATEUR || b.genre == Courant.Genre.INTERRUPTEUR) && c.noeud(g.pos) != null) c.basculer(g.pos, !c.noeud(g.pos).coupe);
-        ouvrirCourant(j, g.pos);
+        if (!j.level().isLoaded(g.pos) || !j.canInteractWithBlock(g.pos, 2)) return; Courant c = Courant.de(j.serverLevel()); var n = c.noeud(new Borne(g.pos, g.n)); if (n == null) return;
+        if (g.quoi == 1) c.rearmer(n); if (g.quoi == 2 && (n.genre == Courant.Genre.GENERATEUR || n.genre == Courant.Genre.INTERRUPTEUR)) c.basculer(n, !n.coupe);
+        ouvrirCourant(j, n);
     }
 
     /** Le jeu quitte ce monde et entre là : « adresse:port », ou « lien:CLÉ » de machine à machine. */

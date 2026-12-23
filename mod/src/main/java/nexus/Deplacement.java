@@ -40,8 +40,8 @@ final class Deplacement {
     record Trait(BlockPos p, int sens, BlockState reste, CompoundTag be) {}
     private record Ecrit(BlockPos p, BlockState avant, BlockState apres, CompoundTag be) {}
     record Bouge(UUID vieux, UUID neuf, boolean versB, CompoundTag nbt) {}
-    private record Machine(BlockPos p, boolean enB, String genre, double energie, boolean coupe, boolean signal, CompoundTag portail) {}
-    private record Cable(boolean enB, BlockPos p, BlockPos q) {}
+    private record Machine(BlockPos p, int n, boolean enB, String genre, double energie, boolean coupe, boolean signal, CompoundTag portail, /** Ce que la pièce donne, garde et reprend au plus. */ int[] cotes) {}
+    private record Cable(boolean enB, Borne p, Borne q) {}
 
     private static MinecraftServer serveur; private static Path dossier; private static long dernier;
     private static final List<Deplacement> EN_COURS = new ArrayList<>();
@@ -88,7 +88,7 @@ final class Deplacement {
     /** Tout est lu, puis écrit sur le disque, puis seulement commencé. Le terrain des deux côtés doit être chargé. null : rien n'est parti. */
     static Deplacement partir(String titre, String par, ServerLevel a, ServerLevel b, BlockPos d, BlockPos centre, List<Trait> traits, List<Entity> entites, boolean versB, boolean garder) {
         Deplacement x = new Deplacement(++dernier, titre, par, a, b, d, centre, garder, System.currentTimeMillis()); Set<BlockPos> quittent = new HashSet<>(), quittentB = new HashSet<>();
-        for (Trait t : traits) if (t.sens != 0) { (t.sens > 0 ? quittent : quittentB).add(t.sens > 0 ? t.p : t.p.offset(d)); ServerLevel l = t.sens > 0 ? a : b; BlockPos p = t.sens > 0 ? t.p : t.p.offset(d); if (l.getBlockState(p).getBlock() instanceof ElecBlock e && e.genre == Courant.Genre.PORTAIL) Portail.fermer(l, p); }
+        for (Trait t : traits) if (t.sens != 0) { (t.sens > 0 ? quittent : quittentB).add(t.sens > 0 ? t.p : t.p.offset(d)); ServerLevel l = t.sens > 0 ? a : b; BlockPos p = t.sens > 0 ? t.p : t.p.offset(d); Portail.fermer(l, p); }
         for (Trait t : traits) {
             BlockPos q = t.p.offset(d); BlockState ca = a.getBlockState(t.p);
             if (t.sens == 0) { x.ea.add(new Ecrit(t.p, ca, t.reste, t.be)); continue; }
@@ -109,10 +109,13 @@ final class Deplacement {
     private CompoundTag contenu(ServerLevel l, BlockPos p) { BlockEntity e = l.getBlockEntity(p); return e == null ? null : e.saveWithId(l.registryAccess()); }
     /** Une machine garde son énergie et ses câbles ; un câble coupé au bord tombe, en objet, chez celle qui reste. */
     private void machine(ServerLevel l, BlockPos p, BlockPos q, Set<BlockPos> partent, boolean versB) {
-        Courant c = Courant.de(l); c.aJour(l); var m = c.noeud(p); if (m == null) return;
-        machines.add(new Machine(q, versB, m.genre.name(), Courant.maintenant(m, l.getGameTime()), m.coupe, m.signal, m.portail == null ? new CompoundTag() : m.portail.ecrire())); int coupes = 0;
-        for (BlockPos v : m.cables) if (!partent.contains(v)) coupes++; else if (v.asLong() > p.asLong()) cables.add(new Cable(versB, q, v.offset(q.subtract(p))));
-        if (coupes == 0) return; BlockPos chez = m.cables.stream().filter(v -> !partent.contains(v)).findFirst().orElseThrow(); ItemEntity o = new ItemEntity(l, chez.getX() + .5, chez.getY() + 1, chez.getZ() + .5, new ItemStack(Registre.CABLE.get(), coupes)); CompoundTag t = new CompoundTag(); if (o.save(t)) bouges.add(new Bouge(new UUID(0, 0), o.getUUID(), !versB, t));
+        Courant c = Courant.de(l); c.aJour(l); for (Borne o : List.copyOf(c.ici(p))) machine(l, c, c.noeud(o), q, partent, versB);
+    }
+    private void machine(ServerLevel l, Courant c, Courant.Noeud m, BlockPos q, Set<BlockPos> partent, boolean versB) {
+        BlockPos p = m.pos;
+        machines.add(new Machine(q, m.lieu.n(), versB, m.genre.name(), Courant.maintenant(m, l.getGameTime()), m.coupe, m.signal, m.portail == null ? new CompoundTag() : m.portail.ecrire(), new int[]{m.produit, m.garde, m.reprend})); int coupes = 0;
+        for (Borne v : m.cables) if (!partent.contains(v.pos())) coupes++; else if (v.pos().asLong() > p.asLong() || v.pos().equals(p) && v.n() > m.lieu.n()) cables.add(new Cable(versB, new Borne(q, m.lieu.n()), new Borne(v.pos().offset(q.subtract(p)), v.n())));
+        if (coupes == 0) return; BlockPos chez = m.cables.stream().map(Borne::pos).filter(v -> !partent.contains(v)).findFirst().orElseThrow(); ItemEntity o = new ItemEntity(l, chez.getX() + .5, chez.getY() + 1, chez.getZ() + .5, new ItemStack(Registre.CABLE.get(), coupes)); CompoundTag t = new CompoundTag(); if (o.save(t)) bouges.add(new Bouge(new UUID(0, 0), o.getUUID(), !versB, t));
     }
     private void boites() { ba = boite(ea); bb = boite(eb); for (Bouge g : bouges) { var t = g.nbt.getList("Pos", Tag.TAG_DOUBLE); BlockPos p = BlockPos.containing(t.getDouble(0), t.getDouble(1), t.getDouble(2)); if (g.versB) bb = avec(bb, p); else ba = avec(ba, p); if (g.vieux.getMostSignificantBits() != 0) { if (g.versB) ba = avec(ba, p.subtract(d)); else bb = avec(bb, p.offset(d)); } } }
     private static BoundingBox avec(BoundingBox z, BlockPos p) { return z == null ? new BoundingBox(p) : BoundingBox.encapsulatingBoxes(List.of(z, new BoundingBox(p))).orElseThrow(); }
@@ -124,7 +127,7 @@ final class Deplacement {
     private void vider() {
         for (Bouge g : bouges) { Entity e = (g.versB ? a : b).getEntity(g.vieux); if (e != null) e.discard(); }
         for (int k = 0; k < 2; k++) { ServerLevel l = k == 0 ? a : b; for (Ecrit e : k == 0 ? ea : eb) if (e.avant.hasBlockEntity() && l.getBlockEntity(e.p) instanceof Container c && !(e.apres == e.avant)) c.clearContent(); }
-        for (ServerLevel l : Set.of(a, b)) for (ServerPlayer j : l.players()) if (j.containerMenu != j.inventoryMenu && (verrou(l, j.blockPosition()) || ba != null && l == a && loin(ba, j) < 100 || bb != null && l == b && loin(bb, j) < 100)) j.closeContainer();
+        for (ServerLevel l : a == b ? Set.of(a) : Set.of(a, b)) for (ServerPlayer j : l.players()) if (j.containerMenu != j.inventoryMenu && (verrou(l, j.blockPosition()) || ba != null && l == a && loin(ba, j) < 100 || bb != null && l == b && loin(bb, j) < 100)) j.closeContainer();
         lance = true;
     }
     private static double loin(BoundingBox z, Entity e) { return AABB.of(z).distanceToSqr(e.position()); }
@@ -150,7 +153,7 @@ final class Deplacement {
     Deplacement tout() { while (ia < ea.size()) poser(a, ea.get(ia++)); while (ib < eb.size()) poser(b, eb.get(ib++)); finir(); return this; }
     private void finir() {
         // les machines, leur énergie et leurs câbles
-        for (Machine m : machines) { ServerLevel l = m.enB ? b : a; var bloc = l.getBlockState(m.p).getBlock(); Courant.Genre genre = bloc instanceof ElecBlock e ? e.genre : bloc instanceof CadreBlock ? Courant.Genre.CADRE : null; if (genre == null || !genre.name().equals(m.genre)) continue; Courant c = Courant.de(l); var k = c.poser(m.p, genre); k.energie = m.energie; k.coupe = m.coupe; k.signal = m.signal; if (k.portail != null) { k.portail.lire(m.portail); k.portail.paire = null; k.portail.pied = null; } c.toucher(k); }
+        for (Machine m : machines) { ServerLevel l = m.enB ? b : a; var bloc = l.getBlockState(m.p).getBlock(); Courant.Genre genre = bloc instanceof ElecBlock e ? e.genre : bloc instanceof CadreBlock ? m.n > 0 ? Courant.Genre.valueOf(m.genre) : Courant.Genre.CADRE : null; if (genre == null || !genre.name().equals(m.genre)) continue; Courant c = Courant.de(l); var k = c.poser(new Borne(m.p, m.n), genre); if (m.cotes.length == 3) { k.produit = m.cotes[0]; k.garde = m.cotes[1]; k.reprend = m.cotes[2]; } k.energie = m.energie; k.coupe = m.coupe; k.signal = m.signal; if (k.portail != null) { k.portail.lire(m.portail); k.portail.paire = null; k.portail.pied = null; } c.toucher(k); }
         for (Cable k : cables) Courant.de(k.enB ? b : a).relier(k.p, k.q);
         for (Bouge g : bouges) { ServerLevel l = g.versB ? b : a, de = g.versB ? a : b; Entity vieux = de.getEntity(g.vieux); if (vieux != null) vieux.discard(); if (l.getEntity(g.neuf) != null) continue; Entity e = EntityType.loadEntityRecursive(g.nbt.copy(), l, z -> z); if (e == null || !l.addFreshEntity(e)) JOURNAL.error("« {} » : {} n'a pas pu être remis", titre, g.nbt); }
         // ce qui vient d'être posé se raccorde (barrières, vitres) ; rien ne tombe
@@ -206,8 +209,8 @@ final class Deplacement {
         CompoundTag t = new CompoundTag(); Map<BlockState, Integer> pal = new LinkedHashMap<>(); t.putInt("v", 1); t.putLong("n", n); t.putString("titre", titre); t.putString("par", par); t.putLong("quand", quand); t.putBoolean("garder", garder); t.putString("a", Acces.nom(a)); t.putString("b", Acces.nom(b)); t.putLong("d", d.asLong()); t.putIntArray("dxyz", new int[]{d.getX(), d.getY(), d.getZ()}); t.putLong("centre", centre.asLong());
         t.put("ea", liste(ea, pal)); t.put("eb", liste(eb, pal)); ListTag p = new ListTag(); for (BlockState s : pal.keySet()) p.add(NbtUtils.writeBlockState(s)); t.put("palette", p);
         ListTag l = new ListTag(); for (Bouge g : bouges) { CompoundTag x = new CompoundTag(); x.putUUID("vieux", g.vieux); x.putUUID("neuf", g.neuf); x.putBoolean("versB", g.versB); x.put("nbt", g.nbt); l.add(x); } t.put("bouges", l);
-        l = new ListTag(); for (Machine m : machines) { CompoundTag x = new CompoundTag(); x.putLong("p", m.p.asLong()); x.putBoolean("b", m.enB); x.putString("g", m.genre); x.putDouble("e", m.energie); x.putBoolean("o", m.coupe); x.putBoolean("r", m.signal); x.put("portail", m.portail); l.add(x); } t.put("machines", l);
-        l = new ListTag(); for (Cable c : cables) { CompoundTag x = new CompoundTag(); x.putBoolean("b", c.enB); x.putLong("p", c.p.asLong()); x.putLong("q", c.q.asLong()); l.add(x); } t.put("cables", l); return t;
+        l = new ListTag(); for (Machine m : machines) { CompoundTag x = new CompoundTag(); x.putLong("p", m.p.asLong()); x.putBoolean("b", m.enB); x.putString("g", m.genre); x.putDouble("e", m.energie); x.putBoolean("o", m.coupe); x.putBoolean("r", m.signal); x.put("portail", m.portail); x.putInt("n", m.n); x.putIntArray("k", m.cotes); l.add(x); } t.put("machines", l);
+        l = new ListTag(); for (Cable c : cables) { CompoundTag x = new CompoundTag(); x.putBoolean("b", c.enB); x.putLong("p", c.p.pos().asLong()); x.putLong("q", c.q.pos().asLong()); x.putInt("pn", c.p.n()); x.putInt("qn", c.q.n()); l.add(x); } t.put("cables", l); return t;
     }
     private static CompoundTag liste(List<Ecrit> l, Map<BlockState, Integer> pal) {
         CompoundTag t = new CompoundTag(); long[] p = new long[l.size()]; int[] av = new int[p.length], ap = new int[p.length]; ListTag be = new ListTag();
@@ -221,8 +224,8 @@ final class Deplacement {
             Deplacement x = new Deplacement(t.getLong("n"), t.getString("titre"), t.getString("par"), a, b, new BlockPos(v[0], v[1], v[2]), BlockPos.of(t.getLong("centre")), t.getBoolean("garder"), t.getLong("quand")); List<BlockState> pal = new ArrayList<>(); for (Tag s : t.getList("palette", Tag.TAG_COMPOUND)) pal.add(NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), (CompoundTag) s));
             delire(t.getCompound("ea"), pal, x.ea); delire(t.getCompound("eb"), pal, x.eb);
             for (Tag g : t.getList("bouges", Tag.TAG_COMPOUND)) { CompoundTag z = (CompoundTag) g; x.bouges.add(new Bouge(z.getUUID("vieux"), z.getUUID("neuf"), z.getBoolean("versB"), z.getCompound("nbt"))); }
-            for (Tag g : t.getList("machines", Tag.TAG_COMPOUND)) { CompoundTag z = (CompoundTag) g; x.machines.add(new Machine(BlockPos.of(z.getLong("p")), z.getBoolean("b"), z.getString("g"), z.getDouble("e"), z.getBoolean("o"), z.getBoolean("r"), z.getCompound("portail"))); }
-            for (Tag g : t.getList("cables", Tag.TAG_COMPOUND)) { CompoundTag z = (CompoundTag) g; x.cables.add(new Cable(z.getBoolean("b"), BlockPos.of(z.getLong("p")), BlockPos.of(z.getLong("q")))); }
+            for (Tag g : t.getList("machines", Tag.TAG_COMPOUND)) { CompoundTag z = (CompoundTag) g; x.machines.add(new Machine(BlockPos.of(z.getLong("p")), z.getInt("n"), z.getBoolean("b"), z.getString("g"), z.getDouble("e"), z.getBoolean("o"), z.getBoolean("r"), z.getCompound("portail"), z.getIntArray("k"))); }
+            for (Tag g : t.getList("cables", Tag.TAG_COMPOUND)) { CompoundTag z = (CompoundTag) g; x.cables.add(new Cable(z.getBoolean("b"), new Borne(BlockPos.of(z.getLong("p")), z.getInt("pn")), new Borne(BlockPos.of(z.getLong("q")), z.getInt("qn")))); }
             x.boites(); return x;
         } catch (IOException | RuntimeException e) { JOURNAL.error("{} illisible, laissé tel quel", f, e); return null; }
     }

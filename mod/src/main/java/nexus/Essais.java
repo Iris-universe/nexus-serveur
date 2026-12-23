@@ -156,7 +156,7 @@ public class Essais {
     @GameTest(template = "vide") public static void un_poteau_se_prend_par_le_haut(GameTestHelper h) {
         BlockPos a = elec(h, Courant.Genre.POTEAU, 1, 1), g = elec(h, Courant.Genre.GENERATEUR, 3, 1); var l = h.getLevel(); ServerPlayer j = joueur(h); j.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Registre.CABLE.get(), 4));
         h.assertTrue(l.getBlockState(a.above()).getBlock() instanceof PoteauHaut, "pas de haut"); for (BlockPos p : new BlockPos[]{g, a.above()}) l.getBlockState(p).useItemOn(j.getMainHandItem(), l, j, net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(p), Direction.UP, p, false));
-        h.assertTrue(j.getMainHandItem().getCount() == 3 && Courant.de(l).noeud(a).cables.contains(g), "pas accroché par le haut");
+        h.assertTrue(j.getMainHandItem().getCount() == 3 && Courant.de(l).noeud(a).relieA(g), "pas accroché par le haut");
         Registre.CABLE.get().use(l, j, net.minecraft.world.InteractionHand.MAIN_HAND); h.assertTrue(j.getMainHandItem().has(Registre.DEBUT.get()), "un clic à côté lâche le câble");
         j.gameMode.destroyBlock(a.above()); h.assertTrue(l.getBlockState(a).isAir() && l.getBlockState(a.above()).isAir(), "cassé par le haut, il en reste"); l.setBlockAndUpdate(g, Blocks.AIR.defaultBlockState()); partir(j); h.succeed();
     }
@@ -339,9 +339,9 @@ public class Essais {
         relier(h, g, p, i, q); BlockPos lampe = elec(h, Courant.Genre.LAMPE, 0, 2); relier(h, p, lampe); BlockPos[] s = new BlockPos[10];
         BlockPos r = elec(h, Courant.Genre.POTEAU, 2, 4); relier(h, q, r); for (int k = 0; k < 8; k++) { s[k] = elec(h, Courant.Genre.PRISE, k < 4 ? 3 : 4, k % 4); relier(h, k < 4 ? q : r, s[k]); }
         h.runAfterDelay(3, () -> { h.assertTrue(lit(h, s[0]) && lit(h, lampe), "410 W sur 500 doivent passer"); BlockPos x = elec(h, Courant.Genre.PRISE, 0, 4), y = elec(h, Courant.Genre.PRISE, 1, 4); relier(h, r, x, y); });
-        h.runAfterDelay(6, () -> { var v = c.vue(l, g); h.assertTrue(v.etat() == 1 && v.demande() == 510 && !lit(h, lampe) && !lit(h, s[0]), "pas sauté : " + v); c.rearmer(g); });
+        h.runAfterDelay(6, () -> { var v = c.vue(l, g); h.assertTrue(v.etat() == 1 && v.demande() == 510 && !lit(h, lampe) && !lit(h, s[0]), "pas sauté : " + v); c.rearmer(c.noeud(g)); });
         h.runAfterDelay(9, () -> { h.assertTrue(c.vue(l, g).etat() == 1, "réarmé malgré la surcharge"); c.basculer(i, true); });
-        h.runAfterDelay(12, () -> { h.assertFalse(lit(h, lampe), "se réarme tout seul"); c.rearmer(lampe); });
+        h.runAfterDelay(12, () -> { h.assertFalse(lit(h, lampe), "se réarme tout seul"); c.rearmer(c.noeud(lampe)); });
         h.runAfterDelay(15, () -> { h.assertTrue(lit(h, lampe) && !lit(h, s[0]) && c.vue(l, g).demande() == 10, "l'interrupteur ne sépare pas"); h.succeed(); });
     }
     @GameTest(template = "vide") public static void la_batterie_prend_le_relais_puis_s_epuise(GameTestHelper h) {
@@ -364,8 +364,8 @@ public class Essais {
         var l = h.getLevel(); Courant c = Courant.de(l); BlockPos a = elec(h, Courant.Genre.LAMPE, 0, 0), b = elec(h, Courant.Genre.LAMPE, 1, 0), d = elec(h, Courant.Genre.LAMPE, 2, 0), e = elec(h, Courant.Genre.LAMPE, 3, 0); relier(h, a, b, d);
         h.assertTrue(c.relier(a, b) != null && c.relier(b, e) != null && c.relier(a, a) != null && c.relier(a, a.above(9)) != null, "câble accepté à tort"); BlockPos loin = a.offset(0, 40, 0); c.poser(loin, Courant.Genre.POTEAU); h.assertTrue(c.relier(a, loin) != null, "trop long accepté"); c.enlever(loin);
         ServerPlayer j = joueur(h); j.setGameMode(GameType.SURVIVAL); ItemStack s = new ItemStack(Registre.CABLE.get(), 2); j.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, s);
-        CableItem.tirer(l, j, s, d); CableItem.tirer(l, j, s, e); h.assertTrue(c.noeud(e).cables.contains(d) && s.getCount() == 1 && !s.has(Registre.DEBUT.get()), "pas tiré");
-        CableItem.tirer(l, j, s, e); CableItem.tirer(l, j, s, d); h.assertTrue(c.noeud(e).cables.isEmpty() && j.getInventory().countItem(Registre.CABLE.get()) == 2, "pas repris"); partir(j); h.succeed();
+        CableItem.tirer(l, j, s, Borne.de(d)); CableItem.tirer(l, j, s, Borne.de(e)); h.assertTrue(c.noeud(e).relieA(d) && s.getCount() == 1 && !s.has(Registre.DEBUT.get()), "pas tiré");
+        CableItem.tirer(l, j, s, Borne.de(e)); CableItem.tirer(l, j, s, Borne.de(d)); h.assertTrue(c.noeud(e).cables.isEmpty() && j.getInventory().countItem(Registre.CABLE.get()) == 2, "pas repris"); partir(j); h.succeed();
     }
     /** Un anneau dans le plan z = 2, son pupitre, un générateur plein, la réserve remplie. */
     private static BlockPos portail(GameTestHelper h) {
