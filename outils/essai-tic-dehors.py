@@ -65,7 +65,8 @@ class Banc:
 
 def tempete(d, i):
     b = Banc(d / f"t{i}", True); fin = time.time() + 55; prochain = time.time() + 6; n = 0
-    while time.time() < fin:
+    passes = lambda: sum(1 for v, m in list(b.tout) if m["t"] == "recu")
+    while time.time() < fin or passes() < 6 and time.time() < fin + 60:  # le hasard peut gêner tous les passages : on attend d'en avoir vu
         b.veiller(); time.sleep(.02)
         if time.time() > prochain: q = HASARD.choice("ab"); b.tuer(q); b.lancer(q); n += 1; prochain = time.time() + HASARD.uniform(.5, 5)
     b.pertes = False; b.a.ouvert = b.b.ouvert = False; time.sleep(4); attendre(lambda: b.ici() != b.la(), 25); time.sleep(1); allers = sum(1 for l in b.log().splitlines() if "arrivé chez" in l); passages = sum(1 for v, m in b.tout if m["t"] == "recu")
