@@ -287,6 +287,8 @@ Pour la suite (PCB) : `Plan.besoin()` dit quels composants, `Electronique.de` do
 "dessin": {"paroi": 3, "couvercle": 1, "solides": [[0, 0, 0, 0, 64, 64, 64, 2, 1, 3, 0]], "ajouts": [["connecteur", 0, 32, 32, 28]], "carte": {"…": "…"}}
 ```
 - `solides` (48 au plus) : genre (0 boîte, 1 tube, 2 boule), deux coins en mm, arrondi, axe, couleur, 1 si ça creuse. Les pleins sont vidés ensemble, à `paroi` mm. `miroir` répète tout de l'autre côté.
+- `pixels` (`Pixels`, absent s'il n'y en a pas) : une grille de 1 mm par-dessus les formes, un octet par case : 0 rien, 1 à 16 ajouté de cette couleur, -1 retiré, 32 + couleur peint sans changer la forme. En mémoire, des briques de 16³ copiées à l'écriture ; dans le plan, des plages serrées en base64, 38 000 caractères au plus (le serveur refuse au-delà). Ils s'appliquent **après** la mise en coque et **avant** les trous des pièces : un trou reste rond et ne se bouche pas. Un groupe qui ne touche rien par une face est refusé (`Pixels.flottant`).
+- L'aperçu se fait par morceaux de 16 ou 32 mm (`Volume.Tuile`) : seuls ceux qui changent sont refaits (environ 60 ms pour un pixel à 128 mm). Le STL d'une pièce de 128 mm prend de 3 à 15 s selon ses détails, hors du fil du jeu.
 - `ajouts` (32 au plus) : une pièce sur une face, `[genre, côté, u, v, taille]`. Sa profondeur n'est pas écrite : elle se cherche (`Croquis.Masse.surface`), donc tirer la face emmène la pièce et ses trous.
 - `carte` : un vrai circuit, ses boîtes et ses trous de vis, copiés du circuit. Un plot percé pousse sous chaque trou.
 - Un composant fait son trou lui-même (`Croquis.figer`) : son vrai contour, une ouverture devant ce qu'on voit, la prise USB d'une carte et la place du câble.

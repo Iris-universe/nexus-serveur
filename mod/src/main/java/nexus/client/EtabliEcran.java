@@ -23,7 +23,7 @@ public final class EtabliEcran extends Ecrans.Base {
     private static final String[] ONGLETS = {"Forme", "Pièces", "Comportement", "Fabriquer"}, OUTILS = {"Pixels", "Ligne", "Remplir", "Tirer", "Peindre", "Déplacer", "+ Forme", "- Forme"}, AIDES = {"Clic : ajouter · Clic droit : retirer · Glisse pour en faire plusieurs", "Glisse d'un bout à l'autre · Clic droit : retirer", "Clic : une couche sur toute la face · Clic droit : l'enlever", "Tire une face plate, dehors ou dedans", "Clic : peindre · Maj + clic : toute la forme", "Glisse une forme pour la déplacer", "Clique une face : la forme s'y ajoute", "Clique une face : la forme la creuse"}, FORMES = {"Boîte", "Cylindre", "Boule"}; private static final int PIXELS = 0, LIGNE = 1, REMPLIR = 2, TIRER = 3, PEINDRE = 4, DEPLACER = 5, AJOUTER = 6, CREUSER = 7; private static final int[] PINCEAUX = {1, 2, 4, 8}; private static final int RIEN = 0, SOLIDE = 1, AJOUT = 2, COMPO = 3, CARTE = 4;
     private final BlockPos ou; private final Pose pose; private Plan p; private String base, envoye, essaye = ""; private boolean essai, attend, voulu; private String mot = ""; private long motA;
     private int onglet, outil, moule, encre = 3, coupe, quoi, choisi = -1, defile, n = 1; private EditBox nom; private Apercu a; private boolean sale = true, calcule; private int tour; private Croquis.Masse masse; private Object tenu; private final Deque<Plan> avant = new ArrayDeque<>(), apres = new ArrayDeque<>();
-    private final Quaternionf q = new Quaternionf().rotationXYZ(.45f, -.6f + (float) java.lang.Math.PI, 0); private float zoom = 1; private double resteX, resteY; private int geste;   // geste : 1 tourner, 2 tirer une face, 3 bouger ce qui est choisi, 4 bouger un bloc, 5 relier, 6 apporter une pièce, 8 un trait de pixels, 9 fini
+    private final Quaternionf q = new Quaternionf().rotationXYZ(.45f, -.6f + (float) java.lang.Math.PI, 0); private float zoom = 1, pivot = .5f; private double resteX, resteY; private int geste;   // geste : 1 tourner, 2 tirer une face, 3 bouger ce qui est choisi, 4 bouger un bloc, 5 relier, 6 apporter une pièce, 8 un trait de pixels, 9 fini
     private int bloc = -1, bx, by; private int vx, vy, vl, vh; private Touche vise; private Tire tire;
     /** Le point touché, en mm, le côté qu'il regarde, et la forme qui est là (-1 : l'ancienne). miroir : c'est sa jumelle. */
     private record Touche(double[] p, Direction d, int solide, boolean miroir) {}
@@ -79,8 +79,8 @@ public final class EtabliEcran extends Ecrans.Base {
         nom = new EditBox(font, gx + 8, gy + 38, G + 40, 14, Component.empty()); nom.setMaxLength(32); nom.setValue(t); nom.visible = onglet == 3; addRenderableWidget(nom);
     }
     private void avant() { p.nom = nom.getValue(); avant.push(p.copie()); apres.clear(); if (avant.size() > 60) avant.removeLast(); change(); mot = ""; }
-    private void annuler() { if (avant.isEmpty()) return; apres.push(p); p = avant.pop(); lacher(); bloc = -1; change(); }
-    private void refaire() { if (apres.isEmpty()) return; avant.push(p); p = apres.pop(); lacher(); bloc = -1; change(); }
+    private void annuler() { if (avant.isEmpty()) return; int mm = p.mm; apres.push(p); p = avant.pop(); if (pivot != .5f) suivreTaille(mm); lacher(); bloc = -1; change(); }
+    private void refaire() { if (apres.isEmpty()) return; int mm = p.mm; avant.push(p); p = apres.pop(); if (pivot != .5f) suivreTaille(mm); lacher(); bloc = -1; change(); }
     private List<Plan.Souci> soucis() { return a == null ? List.of() : a.soucis; }
     private void dire(String s) { mot = s; motA = System.currentTimeMillis(); }
 
@@ -104,7 +104,7 @@ public final class EtabliEcran extends Ecrans.Base {
     /** coque : 0 pleine, 1 transparente. */
     private void volume(GuiGraphics g, int mx, int my, int x, int y, int l, int h, boolean verre) {
         vx = x; vy = y; vl = l; vh = h; g.fill(x, y, x + l, y + h, FOND); g.renderOutline(x, y, l, h, Ecrans.TRAIT); g.enableScissor(x + 1, y + 1, x + l - 1, y + h - 1); g.flush();
-        PoseStack ps = g.pose(); ps.pushPose(); float t = echelle(); ps.translate(x + l / 2f, y + h / 2f, 220); ps.scale(t, -t, java.lang.Math.min(t, 100)); ps.mulPose(q); Matrix4f m = ps.last().pose(); float[] o = new float[6];
+        PoseStack ps = g.pose(); ps.pushPose(); float t = echelle(); ps.translate(x + l / 2f, y + h / 2f, 220); ps.scale(t, -t, java.lang.Math.min(t, 100)); ps.mulPose(q); ps.translate(0, .5f - pivot, 0); Matrix4f m = ps.last().pose(); float[] o = new float[6];
         for (Direction d : Direction.values()) { var v = q.transform(new Vector3f(d.getStepX(), d.getStepY(), d.getStepZ())); o[d.ordinal()] = Mth.clamp(.66f + .22f * v.y + .16f * v.z, .3f, 1.05f); }
         var buf = g.bufferSource(); VertexConsumer b = buf.getBuffer(RenderType.debugQuads());
         for (int i = 0; i < p.composants.size(); i++) { var c = p.composants.get(i); int k = i; boolean mal = soucis().stream().anyMatch(s -> s.bloque() && s.composant() == k); for (float[] e : c.boites()) if (visible(e)) boite(b, m, e, mal ? meler((int) e[6], 0xFF2A20, .65f) : quoi == COMPO && i == choisi ? meler((int) e[6], 0xFFFFFF, .3f) : (int) e[6], 255, o); }
@@ -136,6 +136,8 @@ public final class EtabliEcran extends Ecrans.Base {
         int[] x = Connecteur.axes(c.vers()); int k = c.vers().getAxis().ordinal(), s = c.vers().getAxisDirection().getStep(); int r = java.lang.Math.min(255, (int) ((teinte >> 16 & 255) * o)), v = java.lang.Math.min(255, (int) ((teinte >> 8 & 255) * o)), l = java.lang.Math.min(255, (int) ((teinte & 255) * o));
         for (int i = 0; i < n; i++) for (int e = 0; e < 4; e++) { double t = java.lang.Math.toRadians(milieu - demi + 2 * demi * (i + (e == 2 || e == 3 ? 1 : 0)) / n); float q = e == 1 || e == 2 ? r1 : r0; float[] z = {c.x(), c.y(), c.z()}; z[x[0]] += q * (float) java.lang.Math.cos(t); z[x[1]] += q * (float) java.lang.Math.sin(t); z[k] += s * h; b.addVertex(m, z[0] / p.mm - .5f, z[1] / p.mm - .5f, z[2] / p.mm - .5f).setColor(r, v, l, a); }
     }
+    /** Le cube a grandi sous la main : à l'écran, rien ne bouge. */
+    private void suivreTaille(int vieux) { if (vieux == p.mm) return; float f = p.mm / (float) vieux; zoom *= f; pivot /= f; }
     private float echelle() { return java.lang.Math.min(vl, vh) * .56f * zoom; }
     private static int meler(int a, int b, float f) { int r = 0; for (int s = 0; s < 24; s += 8) r |= (int) Mth.lerp(f, a >> s & 255, b >> s & 255) << s; return r; }
     private void boite(VertexConsumer b, Matrix4f m, float[] e, int c, int a, float[] o) { for (Direction d : Direction.values()) face(b, m, d, e[0], e[1], e[2], e[3], e[4], e[5], c, a, o[d.ordinal()]); }
@@ -145,7 +147,7 @@ public final class EtabliEcran extends Ecrans.Base {
         for (int n = 0; n < 4; n++) { int h = plus ? n : 3 - n; float[] s = new float[3]; s[i] = plus ? hi[i] : lo[i]; s[u] = h == 1 || h == 2 ? hi[u] : lo[u]; s[w] = h >= 2 ? hi[w] : lo[w]; b.addVertex(m, s[0], s[1], s[2]).setColor(r, v, bl, a); }
     }
     /** Le rayon sous la souris, en mm dans le cube : départ et direction. */
-    private Vector3f[] rayon(double mx, double my) { float t = echelle(); Quaternionf i = new Quaternionf(q).invert(); Vector3f o = i.transform(new Vector3f((float) (mx - vx - vl / 2f) / t, -(float) (my - vy - vh / 2f) / t, 2)), d = i.transform(new Vector3f(0, 0, -1)); return new Vector3f[]{o.add(.5f, .5f, .5f).mul(p.mm), d.normalize()}; }
+    private Vector3f[] rayon(double mx, double my) { float t = echelle(); Quaternionf i = new Quaternionf(q).invert(); Vector3f o = i.transform(new Vector3f((float) (mx - vx - vl / 2f) / t, -(float) (my - vy - vh / 2f) / t, 2)), d = i.transform(new Vector3f(0, 0, -1)); return new Vector3f[]{o.add(.5f, pivot, .5f).mul(p.mm), d.normalize()}; }
     private Touche viser(double mx, double my) {
         if (!dansVue(mx, my)) return null; var r = rayon(mx, my); double[] o = {r[0].x, r[0].y, r[0].z}, d = {r[1].x, r[1].y, r[1].z}; double haut = onglet == 0 ? hauteur() : p.mm; if (coupe > 0 && onglet == 0 && o[1] > haut) { if (d[1] > -1e-4) return null; double t = (haut - o[1]) / d[1]; for (int i = 0; i < 3; i++) o[i] += d[i] * t; if (masse().en(o[0], o[1], o[2]) < 0) return null; }
         double[] h = masse().rayon(o, d, p.mm * 5); if (h == null) return null; double[] n = new double[3]; int k = 0; for (int i = 0; i < 3; i++) { double[] u = h.clone(), v = h.clone(); u[i] += .05; v[i] -= .05; n[i] = masse().en(u[0], u[1], u[2]) - masse().en(v[0], v[1], v[2]); if (java.lang.Math.abs(n[i]) > java.lang.Math.abs(n[k]) + 1e-6) k = i; }
@@ -201,7 +203,7 @@ public final class EtabliEcran extends Ecrans.Base {
     /** On tire plus loin que le cube : il passe à la taille au-dessus, et on continue de tirer. */
     private boolean grandir(boolean dehors) {
         int i = Plan.TAILLES.indexOf(p.mm), vieux = p.mm; if (!dehors || i < 0 || i + 1 >= Plan.TAILLES.size()) return false; int t = Plan.TAILLES.get(i + 1); if (!p.recadrer(t)) return false;
-        var s = p.dessin.solides.get(choisi); float f = vieux / (float) t; tire = new Tire(tire.axe, tire.haut, s.a().clone(), s.b().clone(), tire.ex * f, tire.ey * f); resteX = resteY = 0; change(); dire("Ton bion passe à " + t + " mm"); return true;
+        var s = p.dessin.solides.get(choisi); suivreTaille(vieux); tire = new Tire(tire.axe, tire.haut, s.a().clone(), s.b().clone(), tire.ex, tire.ey); resteX = resteY = 0; change(); dire("Ton bion passe à " + t + " mm"); return true;
     }
     /** Une forme de plus, posée sur la face cliquée ou creusée dedans ; le cube grandit s'il le faut. */
     private void bloc(Touche c) {
@@ -228,10 +230,10 @@ public final class EtabliEcran extends Ecrans.Base {
     private boolean pixels(double x, double y, int b) {
         if (outil > PEINDRE || b > 1 || outil >= TIRER && b == 1 || outil == PEINDRE && hasShiftDown()) return false; boolean retire = b == 1; Cible c = cible(corps(), x, y, retire); if (c == null) { lacher(); geste = 1; return true; }
         if (outil == TIRER) { var f = viser(x, y); var h = corps().rayon(point(x, y)[0], point(x, y)[1]); if (f != null && f.solide >= 0 && h != null && dist(f.p, h.p()) < .5 && (p.dessin.pixels == null || p.dessin.pixels.get(c.a[0], c.a[1], c.a[2]) == 0 && etat(h) == 0)) return false; }
-        int k = c.d.getAxis().ordinal(); boolean pose = b == 0 && outil < TIRER; if (pose && coupe > 0 && c.d == Direction.UP && c.plan == (int) hauteur()) { dire("C'est la coupe : relève-la pour ajouter au-dessus"); geste = 9; return true; }
+        if (outil == LIGNE && !retire) c = prolonge(c, x, y); int k = c.d.getAxis().ordinal(); boolean pose = b == 0 && outil < TIRER; if (pose && coupe > 0 && c.d == Direction.UP && c.plan == (int) hauteur()) { dire("C'est la coupe : relève-la pour ajouter au-dessus"); geste = 9; return true; }
         avant(); p.enDessin(); lacher(); int suite = 8;
         if (pose && (c.a[k] < 0 || c.b[k] > p.mm)) { int i = Plan.TAILLES.indexOf(p.mm), t = i < 5 ? Plan.TAILLES.get(i + 1) : 0, e = (t - p.mm) / 2; if (t == 0 || c.d == Direction.DOWN || !p.recadrer(t)) { annuler(); apres.clear(); dire(c.d == Direction.DOWN ? "C'est le plateau : rien ne va dessous" : "Pas la place de ce côté"); geste = 9; return true; }
-            int[] u = {c.a[0] + e, c.a[1], c.a[2] + e}, w = {c.b[0] + e, c.b[1], c.b[2] + e}; c = new Cible(u, w, c.d, c.plan + (k == 1 ? 0 : e)); change(); dire("Ton bion passe à " + t + " mm"); suite = 9; }
+            int[] u = {c.a[0] + e, c.a[1], c.a[2] + e}, w = {c.b[0] + e, c.b[1], c.b[2] + e}; c = new Cible(u, w, c.d, c.plan + (k == 1 ? 0 : e)); suivreTaille(t - 2 * e); change(); dire("Ton bion passe à " + t + " mm"); }
         if (p.dessin.pixels == null) p.dessin.pixels = new Pixels(p.mm); corpsTrait = corps(); trait = p.dessin.pixels.copie(); gardes = Croquis.gardes(p, masse()); garde = false; bouton = b; depart = cible = c; lx = x; ly = y; zone = null; resteX = resteY = 0;
         if (outil == REMPLIR || outil == TIRER) { zone = plat(c); if (outil == REMPLIR) { couches(retire ? -pinceau : pinceau); suite = 9; } } else poser(c); geste = suite; fini(); return true;
     }
@@ -246,9 +248,17 @@ public final class EtabliEcran extends Ecrans.Base {
         if (outil == PIXELS || outil == PEINDRE) { int n = java.lang.Math.max(1, (int) java.lang.Math.ceil(java.lang.Math.hypot(x - lx, y - ly) / 2)); for (int i = 1; i <= n; i++) { Cible c = cible(corpsTrait, lx + (x - lx) * i / n, ly + (y - ly) * i / n, retire); if (c == null || cible != null && Arrays.equals(c.a, cible.a)) continue; cible = c; poser(c); } lx = x; ly = y; fini(); return; }
         int k = depart.d.getAxis().ordinal(), s = depart.d.getAxisDirection().getStep(); var r = point(x, y);
         if (outil == LIGNE) { if (java.lang.Math.abs(r[1][k]) < 1e-3) return; double t = (depart.plan - r[0][k]) / r[1][k]; double[] h = new double[3]; for (int i = 0; i < 3; i++) h[i] = r[0][i] + r[1][i] * t; Cible c = au(h, depart.d, depart.plan, retire); if (Arrays.equals(c.a, cible.a)) return; cible = c; p.dessin.pixels = trait.copie();
-            int i = (k + 1) % 3, j = (k + 2) % 3, du = (c.a[i] - depart.a[i]) / pinceau, dv = (c.a[j] - depart.a[j]) / pinceau, n = java.lang.Math.max(1, java.lang.Math.max(java.lang.Math.abs(du), java.lang.Math.abs(dv))); for (int e = 0; e <= n; e++) { int[] a = depart.a.clone(), b = depart.b.clone(); int u = (int) java.lang.Math.round(du * e / (double) n) * pinceau, v = (int) java.lang.Math.round(dv * e / (double) n) * pinceau; a[i] += u; b[i] += u; a[j] += v; b[j] += v; poser(new Cible(a, b, c.d, c.plan)); } fini(); }
+            int i = (k + 1) % 3, j = (k + 2) % 3, du = (c.a[i] - depart.a[i]) / pinceau, dv = (c.a[j] - depart.a[j]) / pinceau, n = java.lang.Math.max(1, java.lang.Math.max(java.lang.Math.abs(du), java.lang.Math.abs(dv))); for (int e = 0; e <= n; e++) { int[] a = depart.a.clone(), b = depart.b.clone(); int u = (int) java.lang.Math.round(du * e / (double) n) * pinceau, v = (int) java.lang.Math.round(dv * e / (double) n) * pinceau; a[i] += u; b[i] += u; a[j] += v; b[j] += v; int m = retire ? 0 : creux(a, b, k, s); a[k] -= s * m; b[k] -= s * m; poser(new Cible(a, b, c.d, c.plan)); } fini(); }
         if (outil == TIRER && zone != null) { Vector3f e = q.transform(new Vector3f(k == 0 ? s : 0, k == 1 ? s : 0, k == 2 ? s : 0)).mul(echelle() / p.mm); double l = java.lang.Math.max(e.x * e.x + e.y * e.y, .02), d = ((x - lx) * e.x - (y - ly) * e.y) / l; int n = rond(d, pinceau), max = s > 0 ? p.mm - depart.plan : depart.plan; if (n > max) { n = max; dire("Prends une plus grande taille pour aller plus loin"); } p.dessin.pixels = trait.copie(); couches(n); fini(); }
     }
+    /** Une ligne qui part d'un pixel posé le prolonge, sur la face où il est collé. */
+    private Cible prolonge(Cible c, double x, double y) {
+        if (p.dessin == null || p.dessin.pixels == null) return c; var o = point(x, y); var h = corps().rayon(o[0], o[1]); if (h == null) return c; int e = etat(h); if (e <= 0 || e >= Pixels.PEINT) return c;
+        double[] q = h.p().clone(); q[h.d().getAxis().ordinal()] -= h.d().getAxisDirection().getStep() * .3; for (int i = 0; i < 3; i++) q[i] = java.lang.Math.floor(q[i]) + .5;
+        for (int m = 1; m <= 8; m++) for (Direction d : Direction.values()) { double[] z = q.clone(); int k = d.getAxis().ordinal(), s = d.getAxisDirection().getStep(); z[k] -= s * m; if (corps().nu(z[0], z[1], z[2])) return au(q, d, (int) java.lang.Math.round(z[k] + s * .5), false); } return c;
+    }
+    /** La ligne suit la surface : de combien reculer pour toucher la forme (8 mm au plus ; plus loin, c'est un pont). */
+    private int creux(int[] a, int[] b, int k, int s) { double[] q = new double[3]; for (int i = 0; i < 3; i++) q[i] = (a[i] + b[i]) / 2.; for (int m = 0; m <= 8; m++) { q[k] = (s > 0 ? a[k] : b[k]) - s * (m + .3); if (corpsTrait.plein(q[0], q[1], q[2])) return m; } return 0; }
     /** Toutes les cases de 1 mm du même plat que celle-ci, d'un seul tenant. */
     private List<int[]> plat(Cible c) {
         int k = c.d.getAxis().ordinal(), s = c.d.getAxisDirection().getStep(), i = (k + 1) % 3, j = (k + 2) % 3; List<int[]> l = new ArrayList<>(); BitSet vu = new BitSet(p.mm * p.mm); ArrayDeque<int[]> f = new ArrayDeque<>(); for (int u = c.a[i]; u < c.b[i]; u++) for (int v = c.a[j]; v < c.b[j]; v++) f.add(new int[]{u, v}); double[] q = new double[3];
@@ -414,7 +424,7 @@ public final class EtabliEcran extends Ecrans.Base {
     }
     @Override public boolean mouseScrolled(double x, double y, double h, double v) {
         int s = (int) java.lang.Math.signum(v == 0 ? h : v); if (onglet > 0 && onglet < 3 && x < vx) { defile -= s; return true; } if (onglet == 2) { int i = surBloc(x, y); if (i >= 0) { avant(); regler(i, s); } return true; }
-        if (hasControlDown() && onglet == 0) pinceau = PINCEAUX[Mth.clamp(Integer.numberOfTrailingZeros(pinceau) + s, 0, 3)]; else if (hasShiftDown() && onglet == 0) { coupe = Mth.clamp(coupe - s, 0, 15); change(); } else if (hasShiftDown() && onglet == 1) { if (quoi == COMPO || quoi == CARTE) { avant(); pousser(axe(0, 0, 1, -1), s); } } else zoom = Mth.clamp(zoom * (s > 0 ? 1.12f : .89f), .5f, 5); return true;
+        if (hasControlDown() && onglet == 0) pinceau = PINCEAUX[Mth.clamp(Integer.numberOfTrailingZeros(pinceau) + s, 0, 3)]; else if (hasShiftDown() && onglet == 0) { coupe = Mth.clamp(coupe - s, 0, 15); change(); } else if (hasShiftDown() && onglet == 1) { if (quoi == COMPO || quoi == CARTE) { avant(); pousser(axe(0, 0, 1, -1), s); } } else { zoom = Mth.clamp(zoom * (s > 0 ? 1.12f : .89f), .5f, 5 * java.lang.Math.max(1, p.mm / 32f)); if (s < 0) pivot += (.5f - pivot) * .25f; } return true;
     }
     @Override public boolean keyPressed(int k, int s, int m) {
         if (nom.visible && nom.isFocused() && k != GLFW.GLFW_KEY_ESCAPE) return nom.keyPressed(k, s, m) || true; if (hasControlDown() && geste == 0) { String l = String.valueOf(GLFW.glfwGetKeyName(k, s)); if (l.equalsIgnoreCase("z")) { if (hasShiftDown()) refaire(); else annuler(); return true; } if (l.equalsIgnoreCase("y")) { refaire(); return true; } } if (minecraft.options.keyInventory.matches(k, s)) { onClose(); return true; }
