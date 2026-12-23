@@ -14,7 +14,7 @@ import net.minecraft.core.Direction;
  * Mutable pour l'écran de l'établi ; partout ailleurs on ne le touche plus une fois lu.
  */
 public final class Plan {
-    public static final int N = 16, CASES = N * N * N, COMPOSANTS_MAX = 24, BLOCS_MAX = 32, LIENS_MAX = 8, OCTETS_MAX = 12288, MORCEAUX_MAX = 220;
+    public static final int N = 16, CASES = N * N * N, COMPOSANTS_MAX = 24, BLOCS_MAX = 32, LIENS_MAX = 8, OCTETS_MAX = 31000, MORCEAUX_MAX = 220;
     public static final List<Integer> TAILLES = List.of(16, 32, 48, 64, 96, 128);
     private static final int[] PALETTE = {0x1E212C, 0x3A3F52, 0x8F98B4, 0xE8ECF8, 0xE07A2C, 0xE25C3E, 0xF0C850, 0x46BE78, 0x1C5C46, 0x40D0E2, 0x3C6AE0, 0x9A8CFF, 0xE664F0, 0xF4A6C0, 0x8A5A3A, 0xD6C09A};
 
@@ -79,11 +79,13 @@ public final class Plan {
         } catch (NullPointerException | NumberFormatException | UnsupportedOperationException | ClassCastException | IndexOutOfBoundsException e) { throw new IllegalStateException("plan illisible", e); }
     }
     public static String propre(String s, int n) { s = s.replaceAll("[\\p{C}§]", "").strip().replaceAll("\\s+", " "); return s.length() > n ? s.substring(0, n).strip() : s; }
-    public JsonObject json() { JsonObject o = contenu(); o.addProperty("nom", propre(nom, 32)); JsonArray a = new JsonArray(); auteurs.forEach(a::add); o.add("auteurs", a); o.addProperty("version", version); if (montage != null) o.add("montage", montage); return o; }
+    public JsonObject json() { return json(false); }
+    private JsonObject json(boolean sansPixels) { JsonObject o = contenu(sansPixels); o.addProperty("nom", propre(nom, 32)); JsonArray a = new JsonArray(); auteurs.forEach(a::add); o.add("auteurs", a); o.addProperty("version", version); if (montage != null) o.add("montage", montage); return o; }
     /** Ce qui fait que c'est ce bion-là : sans son nom, ses auteurs ni sa version. */
-    private JsonObject contenu() {
+    private JsonObject contenu() { return contenu(false); }
+    private JsonObject contenu(boolean sansPixels) {
         JsonObject o = new JsonObject(); o.addProperty("plan", 1); o.addProperty("mm", mm); JsonArray c = new JsonArray(), f = new JsonArray(), l = new JsonArray(), b = new JsonArray(); for (int x : couleurs) c.add(String.format("#%06x", x)); o.add("couleurs", c);
-        for (int y = 0; y < N; y++) { StringBuilder s = new StringBuilder(); for (int k = 0; k < N * N; k++) { int v = forme[y << 8 | k]; s.append(v == 0 ? '.' : (char) ('a' + v - 1)); } f.add(s.toString()); } o.add("forme", f); if (dessin != null) o.add("dessin", dessin.json(false));
+        for (int y = 0; y < N; y++) { StringBuilder s = new StringBuilder(); for (int k = 0; k < N * N; k++) { int v = forme[y << 8 | k]; s.append(v == 0 ? '.' : (char) ('a' + v - 1)); } f.add(s.toString()); } o.add("forme", f); if (dessin != null) o.add("dessin", dessin.json(false, sansPixels));
         for (Compo x : composants) { JsonObject e = new JsonObject(); e.addProperty("id", x.id); JsonArray a = new JsonArray(); a.add(x.x); a.add(x.y); a.add(x.z); e.add("ou", a); e.addProperty("rot", x.rot); l.add(e); } o.add("composants", l);
         for (Bloc x : blocs) { JsonObject e = new JsonObject(); e.addProperty("fait", x.sorte.id()); e.addProperty("p", x.p); JsonArray a = new JsonArray(), v = new JsonArray(); a.add(x.x); a.add(x.y); e.add("ou", a); x.vers.forEach(v::add); e.add("vers", v); b.add(e); } o.add("comportement", b); return o;
     }
@@ -99,14 +101,14 @@ public final class Plan {
         if (b.length == 0 || b.length > OCTETS_MAX) return null; var c = ByteBuffer.wrap(b); Plan p = LUS.get(c); if (p != null) return p;
         try (var z = new InflaterInputStream(new ByteArrayInputStream(b))) { byte[] j = z.readNBytes(65537); if (j.length > 65536) return null; p = lire(JsonParser.parseString(new String(j, StandardCharsets.UTF_8)).getAsJsonObject()); LUS.put(ByteBuffer.wrap(b.clone()), p); return p; } catch (IOException | RuntimeException | StackOverflowError e) { return null; }
     }
-    public Plan copie() { return lire(JsonParser.parseString(json().toString()).getAsJsonObject()); }
+    public Plan copie() { Plan p = lire(JsonParser.parseString(json(true).toString()).getAsJsonObject()); if (dessin != null && dessin.pixels != null) p.dessin.pixels = dessin.pixels.copie(); return p; }
 
     /** La coque seule, d'une seule teinte : ce que l'imprimante en fait. */
     Plan coque(int teinte) { Plan c = copie(); if (dessin != null) { c.dessin.figes = Croquis.figer(this, new Croquis.Masse(this)); c.dessin.carte = null; } c.composants.clear(); c.blocs.clear(); c.montage = null; c.teindre(teinte); c.nom = propre("Coque : " + nom, 32); return c; }
-    private void teindre(int teinte) { couleurs = new int[]{teinte}; for (int i = 0; i < CASES; i++) if (forme[i] != 0) forme[i] = 1; if (dessin != null) dessin.solides.replaceAll(s -> s.peint(1)); }
+    private void teindre(int teinte) { couleurs = new int[]{teinte}; for (int i = 0; i < CASES; i++) if (forme[i] != 0) forme[i] = 1; if (dessin != null) { dessin.solides.replaceAll(s -> s.peint(1)); if (dessin.pixels != null) dessin.pixels = dessin.pixels.nus(); } }
     /** Sa forme sans ses couleurs, en court : deux coques pareilles vont au même bion. */
     public String forme() { byte[] b = new byte[CASES + 1]; b[CASES] = (byte) mm; for (int i = 0; i < CASES; i++) b[i] = (byte) (forme[i] != 0 ? 1 : 0); if (dessin == null) return Univers.empreinte(b).substring(0, 16);
-        Croquis d = Croquis.lire(dessin.json(true), mm, 16); d.solides.replaceAll(s -> s.peint(1)); d.figes = Croquis.figer(this, new Croquis.Masse(this)); byte[] j = d.json(false).toString().getBytes(StandardCharsets.UTF_8), t = Arrays.copyOf(b, b.length + j.length); System.arraycopy(j, 0, t, b.length, j.length); return Univers.empreinte(t).substring(0, 16); }
+        Croquis d = Croquis.lire(dessin.json(true), mm, 16); d.solides.replaceAll(s -> s.peint(1)); if (d.pixels != null) d.pixels = d.pixels.nus(); d.figes = Croquis.figer(this, new Croquis.Masse(this)); byte[] j = d.json(false).toString().getBytes(StandardCharsets.UTF_8), t = Arrays.copyOf(b, b.length + j.length); System.arraycopy(j, 0, t, b.length, j.length); return Univers.empreinte(t).substring(0, 16); }
     /** Le même bion dans cette coque déjà imprimée ; null : ce n'est pas la sienne. */
     Plan dans(Plan coque) { if (!coque.composants.isEmpty() || !coque.blocs.isEmpty() || coque.couleurs.length != 1 || !coque.forme().equals(forme())) return null; Plan p = copie(); p.teindre(coque.couleurs[0]); return p; }
 
@@ -287,7 +289,7 @@ public final class Plan {
     public byte[] stl() { return stl(Croquis.FERME); }
     public byte[] stl(int part) { return volume(part).peau(.5, 6_000_000).stl(); }
     /** Ce qu'on en montre dans l'éditeur : sans le détail des connecteurs, coupé à cette hauteur (mm). */
-    public Volume apercu(double haut) { Volume v; if (dessin != null) v = Croquis.volume(this, Croquis.FERME, false); else { v = new Volume(); v.cases.addAll(anciennes()); } if (haut < mm) v.garde = new Volume.Forme(Volume.BOITE, new double[]{-9, -9, -9}, new double[]{mm + 9, haut, mm + 9}, 0, 0, 1); return v; }
+    public Volume apercu(double haut) { Volume v; if (dessin != null) v = Croquis.volume(this, Croquis.FERME, false); else { v = new Volume(); v.cases.addAll(anciennes()); } v.taille = mm; if (haut < mm) v.garde = new Volume.Forme(Volume.BOITE, new double[]{-9, -9, -9}, new double[]{mm + 9, haut, mm + 9}, 0, 0, 1); return v; }
     /** Il a un couvercle : deux pièces à imprimer. */ public boolean ouvre() { return dessin != null && dessin.ouvre(); }
     /** On va le retoucher en 3D : l'ancienne forme reste comme elle est, dessous, et ses connecteurs deviennent des pièces qu'on déplace. */
     public void enDessin() { if (dessin != null) return; Croquis d = new Croquis(); d.couvercle = null; for (Connecteur c : connecteurs()) { int k = c.vers().getAxis().ordinal(); float[] m = {c.x(), c.y(), c.z()}; d.ajouts.add(new Croquis.Ajout(Croquis.CONNECTEUR, c.vers(), Math.round(m[(k + 1) % 3]), Math.round(m[(k + 2) % 3]), c.taille())); } for (byte b : forme) d.vieux |= b != 0; dessin = d; }

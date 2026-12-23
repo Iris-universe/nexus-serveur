@@ -30,7 +30,7 @@ final class Moule {
             TreeSet<Double> s = new TreeSet<>(List.of(0.0, (double) p.mm)); double serre = tour < 4 ? .3 : .3 * tour;
             for (var g : List.of(v.pleins, v.cases, v.trous, v.renforts)) for (Volume.Forme f : g) { ligne(s, f.a()[k], p.mm, serre); ligne(s, f.b()[k], p.mm, serre); if (g == v.pleins && v.paroi > 0) { ligne(s, f.a()[k] + v.paroi, p.mm, serre); ligne(s, f.b()[k] - v.paroi, p.mm, serre); } }
             for (Volume.Forme f : v.pleins) rond(s, f, k, pas, p.mm, serre); for (Volume.Forme f : v.trous) rond(s, f, k, pas, p.mm, serre); if (tour < 2) for (var c : p.composants) { ligne(s, c.min(k), p.mm, .6); ligne(s, c.max(k), p.mm, .6); }
-            if (s.size() <= LIGNES || tour > 30) { while (s.size() > LIGNES) s.remove(s.lower(s.last())); double[] r = new double[s.size() + 2]; int n = 0; r[n++] = -2; for (double x : s) r[n++] = x; r[n] = p.mm + 2; return r; } pas *= 1.35;
+            if (v.pixels != null) { boolean[] q = v.pixels.plans(k); for (int i = 0; i < q.length; i++) if (q[i]) ligne(s, i, p.mm, serre); } if (s.size() <= LIGNES || tour > 30) { while (s.size() > LIGNES) s.remove(s.lower(s.last())); double[] r = new double[s.size() + 2]; int n = 0; r[n++] = -2; for (double x : s) r[n++] = x; r[n] = p.mm + 2; return r; } pas *= 1.35;
         }
     }
     private static void rond(TreeSet<Double> s, Volume.Forme f, int k, double pas, int mm, double serre) { if (!f.courbe(k)) return; double r = f.rond(k), a = f.a()[k], b = f.b()[k]; int n = Math.max(2, (int) Math.ceil(r / pas)); for (int i = 1; i <= n; i++) { double v = r * (1 - Math.cos(Math.PI / 2 * i / n)); ligne(s, a + v, mm, Math.max(serre, pas * .45)); ligne(s, b - v, mm, Math.max(serre, pas * .45)); } }
