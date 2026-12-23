@@ -28,7 +28,7 @@ public final class Posee {
     public CompoundTag ecrire() {
         CompoundTag t = new CompoundTag();
         t.putString("id", pose.id()); if (pose.montee()) t.putIntArray("mm", new int[]{pose.mm(Direction.Axis.X), pose.mm(Direction.Axis.Y), pose.mm(Direction.Axis.Z), pose.rot()}); else t.putByteArray("c", new byte[]{(byte) pose.x(), (byte) pose.y(), (byte) pose.z(), (byte) pose.rot()});
-        if (vue == 0 && Programme.de(pose.id()) != null) vue = 1; if (vue != 0) t.putByte("v", vue);
+        if (vue == 0 && Programme.de(pose.id()) != null) vue = Programme.repos(pose.id()); if (vue != 0) t.putByte("v", vue);
         if (on) t.putBoolean("on", true);
         if (bascule) t.putBoolean("b", true);
         if (ancien) t.putBoolean("a", true); if (mixte) t.putBoolean("m", true);

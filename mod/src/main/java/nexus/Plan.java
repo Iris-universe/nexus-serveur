@@ -165,7 +165,11 @@ public final class Plan {
     }
     /** Tout ce qu'il a dedans, circuit compris. */
     public List<Catalogue.Piece> pieces() { List<Catalogue.Piece> l = new ArrayList<>(); for (Compo c : composants) l.add(c.piece()); if (dessin != null && dessin.carte != null) for (String k : dessin.carte.ids()) l.add(Catalogue.PIECES.get(k)); return l; }
-    private boolean fait(String quoi) { for (var c : pieces()) if (c.fait().equals(quoi)) return true; return false; }
+    boolean fait(String quoi) { for (var c : pieces()) if (c.fait().equals(quoi)) return true; return false; }
+    /** Son circuit est câblé à la main : il faut cet objet-là, exactement. */ public boolean libre() { return dessin != null && dessin.carte != null && dessin.carte.cle().contains(Ouvrage.LIBRE); }
+    /** Ce que fait son circuit sans puce : "bouton", "toujours" ou "". */ String direct() { return libre() && !puce() ? dessin.carte.direct() : ""; }
+    /** Le serveur relit le circuit libre dans sa propre liste : ce que dit le jeu du joueur ne compte pas. Un texte : pourquoi non. */
+    String relire() { if (!libre()) return null; Circuit c = Circuit.de(dessin.carte.cle()); if (c == null || c.libre == null) return "Son circuit n'existe pas ici"; var a = dessin.carte; dessin.carte = Croquis.Carte.de(a.nom(), a.cle(), c).en(a.ou(), a.rot()); return null; }
     public boolean puce() { for (var c : pieces()) if (!c.puce().isEmpty()) return true; return false; }
     boolean radio() { for (var c : pieces()) if (c.puce().equals("radio")) return true; return false; }
     boolean sens(String s) { for (var c : pieces()) if (c.sens().equals(s)) return true; return false; }
@@ -266,6 +270,7 @@ public final class Plan {
     public String resume() {
         StringJoiner j = new StringJoiner(" · ");
         for (int n = 0; n < blocs.size(); n++) if (blocs.get(n).sorte.quand) { StringBuilder s = new StringBuilder(blocs.get(n).texte()); int k = n; Set<Integer> vus = new HashSet<>(); while (!blocs.get(k).vers.isEmpty() && vus.add(k)) { k = blocs.get(k).vers.get(0); s.append(" → ").append(blocs.get(k).texte()); if (s.length() > 120) break; } j.add(s); }
+        if (blocs.isEmpty()) { if (direct().equals("bouton")) j.add("Quand on appuie → " + (fait("lumiere") ? "Allumer sa lumière" : "Sonner")); else if (direct().equals("toujours")) j.add("Toujours allumé"); }
         String s = j.toString(); return s.length() > 158 ? s.substring(0, 157) + "…" : s;
     }
     /** Ce que ce bion éclaire quand sa lampe est allumée ; 0 si la lumière ne sort pas. */

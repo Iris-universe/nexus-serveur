@@ -43,7 +43,7 @@ final class Ligne {
     int combien(int sorte) { int n = 0; for (Poste p : postes) if (p.sorte == sorte) n++; return n; }
     boolean a(int sorte) { return combien(sorte) > 0; }
     /** Ce poste a quelque chose à faire pour ce modèle. */
-    boolean sert(int sorte) { return f != null && switch (sorte) { case IMPRIMER -> f.grammes > 0; case GRAVER -> !f.circuit.isEmpty() && a(BRASER); case BRASER -> f.elec != null; default -> true; }; }
+    boolean sert(int sorte) { return f != null && switch (sorte) { case IMPRIMER -> f.grammes > 0; case GRAVER -> !f.nu().isEmpty() && a(BRASER); case BRASER -> f.elec != null; default -> true; }; }
     private boolean fait(int sorte) { return sert(sorte) && a(sorte); }
     void comprendre(Map<String, Fabrication.Coque> coques) { f = null; refus = ""; if (!modele.isEmpty()) try { f = new Fabrication(modele, coques); } catch (IllegalStateException e) { refus = e.getMessage(); } }
 
@@ -84,7 +84,7 @@ final class Ligne {
     private static ItemStack avec(String id, CompoundTag r) { ItemStack s = CadreBE.objet(id); if (!r.isEmpty()) { CompoundTag t = new CompoundTag(); t.put("r", r); s.set(Registre.DONNEES.get(), CustomData.of(t)); } return s; }
 
     // --- avancer -------------------------------------------------------------------------------------------------------------------------------------
-    int duree(Poste p) { return switch (p.sorte) { case IMPRIMER -> Imprimante.duree(p.vitesse, f.grammes); case GRAVER -> f.circuit.isEmpty() ? 1 : Imprimante.duree(p.vitesse, Circuit.de(f.circuit)); case BRASER -> f.elec == null ? 1 : Math.min(1200, 20 + 8 * f.elec.points.size()); case ASSEMBLER -> 40 + 16 * Math.min(60, f.gestes()); default -> 60; }; }
+    int duree(Poste p) { return switch (p.sorte) { case IMPRIMER -> Imprimante.duree(p.vitesse, f.grammes); case GRAVER -> f.nu().isEmpty() ? 1 : Imprimante.duree(p.vitesse, Circuit.de(f.circuit)); case BRASER -> f.elec == null ? 1 : Math.min(1200, 20 + 8 * f.elec.points.size()); case ASSEMBLER -> 40 + 16 * Math.min(60, f.gestes()); default -> 60; }; }
     /** Bions par minute que ces postes-là peuvent suivre. */
     double debit(int sorte) { double d = 0; for (Poste p : postes) if (p.sorte == sorte) d += 1200.0 / duree(p); return d; }
     /** Le prochain changement après t ; MAX : plus rien ne bouge. */
@@ -108,7 +108,7 @@ final class Ligne {
             case IMPRIMER -> { int t = f.teinte(filament); if (t < 0) return false; int g = filament.merge(t, -f.grammes, Integer::sum); if (g <= 0) filament.remove(t); p.grammes = f.grammes; p.teinte = t; lancer(p, new Charge(COQUE, t, f.idCoque(t), f.coque(t))); }
             case GRAVER -> { if (n(Fabrication.CUIVRE) < 1) return false; p.pris.addAll(prendre(Fabrication.CUIVRE, 1)); lancer(p, new Charge(CIRCUIT, -1, f.circuit, List.of(CadreBE.objet(f.circuit)))); }
             case BRASER -> {
-                boolean taille = !f.circuit.isEmpty() && a(GRAVER); Charge c = taille ? p.arrivee(CIRCUIT, vu) : null; if (taille && c == null || etain < f.elec.points.size()) return false; Map<String, Integer> m = f.composants(); if (!f.circuit.isEmpty() && !taille) m.put(f.circuit, 1); if (!assez(m)) return false;
+                boolean taille = !f.nu().isEmpty() && a(GRAVER); Charge c = taille ? p.arrivee(CIRCUIT, vu) : null; if (taille && c == null || etain < f.elec.points.size()) return false; Map<String, Integer> m = f.composants(); if (!f.nu().isEmpty() && !taille) m.put(f.circuit, 1); if (!assez(m)) return false;
                 m.forEach((k, n) -> p.pris.addAll(prendre(k, n))); if (c != null) { p.file.remove(c); p.pris.addAll(c.objets); } etain -= f.elec.points.size(); p.etain = f.elec.points.size(); lancer(p, new Charge(ELEC, -1, f.idElec(), List.of(f.elec.objet())));
             }
             case ASSEMBLER -> {

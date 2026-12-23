@@ -12,7 +12,7 @@ import java.util.zip.*;
  * Tout est en mm. Un composant « sur » la carte est dans le repère de la carte (elle l'emmène quand on la tourne ou la retourne) ; les autres, dans celui du tapis.
  */
 public final class Ouvrage {
-    public static final String LIBRE = ":libre-"; public static final int COMPOSANTS_MAX = 48, FILS_MAX = 160, SOUDES_MAX = 900, PONTS_MAX = 200, OCTETS_MAX = 24 << 10, TEXTE_MAX = 40 << 10, COTE_MAX = 240;
+    public static final String LIBRE = ":libre-"; public static final int COMPOSANTS_MAX = 48, FILS_MAX = 160, SOUDES_MAX = 900, PONTS_MAX = 200, OCTETS_MAX = 24 << 10, TEXTE_MAX = 40 << 10, COTE_MAX = 256;
     public static final int TROUS = 0, CUIVRE = 1, PCB = 2;
     /** Un lieu à souder : une pastille de la carte (son numéro) ; la patte d'un composant qui n'est sur aucune pastille ; un point de la plaque de cuivre. */
     public static final int PATTE = 10_000, NU = 100_000;
@@ -27,7 +27,7 @@ public final class Ouvrage {
     public record Fil(int a, int b, int couleur, int face) {}
 
     public String nom = "Mon circuit"; public Carte carte; public final List<Compo> composants = new ArrayList<>(); public final List<Fil> fils = new ArrayList<>(); public final TreeSet<Integer> soudes = new TreeSet<>(); /** Deux pastilles voisines, la plus petite d'abord. */ public final List<int[]> ponts = new ArrayList<>();
-    private Circuit socle; private int[][] places;
+    private Circuit socle; private int[][] places; /** Le tapis où il est, en mm. */ public int[] tapis = {COTE_MAX, COTE_MAX};
 
     // --- lire et écrire ---------------------------------------------------------------------------------------------------------------------
     private static void exiger(boolean b, String m) { if (!b) throw new IllegalStateException(m); }
@@ -54,7 +54,7 @@ public final class Ouvrage {
     private static final Map<String, Ouvrage> LUS = Collections.synchronizedMap(new LinkedHashMap<>(16, .75f, true) { @Override protected boolean removeEldestEntry(Map.Entry<String, Ouvrage> e) { return size() > 32; } });
     /** Le même objet pour le même texte : ne pas le modifier (voir copie). null : illisible. */
     public static Ouvrage deTexte(String s) { Ouvrage w = LUS.get(s); if (w == null) try { w = lire(JsonParser.parseString(s).getAsJsonObject()); LUS.put(s, w); } catch (RuntimeException e) { return null; } return w; }
-    public Ouvrage copie() { Ouvrage w = new Ouvrage(); w.nom = nom; w.carte = carte; w.composants.addAll(composants); w.fils.addAll(fils); w.soudes.addAll(soudes); for (int[] p : ponts) w.ponts.add(p.clone()); w.socle = socle; return w; }
+    public Ouvrage copie() { Ouvrage w = new Ouvrage(); w.nom = nom; w.carte = carte; w.composants.addAll(composants); w.fils.addAll(fils); w.soudes.addAll(soudes); for (int[] p : ponts) w.ponts.add(p.clone()); w.socle = socle; w.tapis = tapis; return w; }
     public byte[] emballer() { var s = new ByteArrayOutputStream(); var d = new Deflater(9); try (var z = new DeflaterOutputStream(s, d)) { z.write(json().toString().getBytes(StandardCharsets.UTF_8)); } catch (IOException e) { throw new UncheckedIOException(e); } finally { d.end(); } return s.toByteArray(); }
     /** null : illisible ou trop gros. */
     public static Ouvrage deballer(byte[] b) { if (b.length == 0 || b.length > OCTETS_MAX) return null; try (var z = new InflaterInputStream(new ByteArrayInputStream(b))) { byte[] j = z.readNBytes(TEXTE_MAX + 1); return j.length > TEXTE_MAX ? null : lire(JsonParser.parseString(new String(j, StandardCharsets.UTF_8)).getAsJsonObject()); } catch (IOException | RuntimeException | StackOverflowError e) { return null; } }
@@ -66,8 +66,8 @@ public final class Ouvrage {
         if (carte == null) return null; if (socle != null) return socle; if (carte.pcb != null) return socle = Circuit.lire(carte.pcb); JsonObject o = new JsonObject();
         if (carte.genre == CUIVRE) { o.add("mm", Trace.liste(carte.l, carte.p)); o.addProperty("vernis", "#d68e4e"); } else grille(o); return socle = Circuit.lire(o);
     }
-    /** 2 mm de bord autour des trous. */
-    private void grille(JsonObject o) { int L = Math.max(5, Math.round((carte.l - 1) * Circuit.PAS + 5)), P = Math.max(5, Math.round((carte.p - 1) * Circuit.PAS + 5)); o.add("mm", Trace.liste(L, P)); o.addProperty("vernis", "#1f6b4a"); JsonArray g = new JsonArray(); g.add(Trace.liste((float) carte.l, (float) carte.p, (L - (carte.l - 1) * Circuit.PAS) / 2, (P - (carte.p - 1) * Circuit.PAS) / 2)); o.add("grille", g); }
+    /** Entière, elle a ses vraies cotes et ses quatre trous de vis ; coupée, 2 mm de bord autour des trous. */
+    private void grille(JsonObject o) { int[] m = PLAQUES.get(carte.objet); String[] t = carte.objet.substring(7).split("x"); boolean a = carte.l == m[0], b = carte.p == m[1]; int L = a ? Integer.parseInt(t[0]) : Math.round((carte.l - 1) * Circuit.PAS + 5), P = b ? Integer.parseInt(t[1]) : Math.round((carte.p - 1) * Circuit.PAS + 5); o.add("mm", Trace.liste(L, P)); o.addProperty("vernis", "#1f6b4a"); JsonArray g = new JsonArray(); g.add(Trace.liste((float) carte.l, (float) carte.p, (L - (carte.l - 1) * Circuit.PAS) / 2, (P - (carte.p - 1) * Circuit.PAS) / 2)); o.add("grille", g); if (a && b) { JsonArray v = new JsonArray(); for (int i = 0; i < 4; i++) v.add(Trace.liste(i % 2 == 0 ? 2.2f : L - 2.2f, i < 2 ? 2.2f : P - 2.2f, 2.2f)); o.add("trous", v); } }
     public int pastilles() { return carte == null ? 0 : socle().pastilles.size(); }
     void changerCarte(Carte c) { boolean autre = c == null || carte == null || c.genre != carte.genre || c.l != carte.l || c.p != carte.p || c.pcb != carte.pcb; carte = c; if (autre) socle = null; places = null; }
 
@@ -98,11 +98,12 @@ public final class Ouvrage {
         }
         Compo c = new Compo(id, n(Math.round(mx / 1.27f) * 1.27f), n(Math.round(mz / 1.27f) * 1.27f), angle, false, false, v); return refus(c, sauf) == null ? c : null;
     }
+    private boolean dehors(float[] b) { return b[0] < 0 || b[1] < 0 || b[2] > tapis[0] || b[3] > tapis[1]; }
     static float n(float v) { return Math.round(v * 100) / 100f; }
     /** Pourquoi ce composant ne peut pas être là ; null : il peut. */
     String refus(Compo c, int sauf) {
         if (c.sur && carte == null) return "Il n'y a pas de carte"; float[] b = Trace.corps(c.nu()); if (cogne(c, sauf)) return "Il y a déjà un composant là";
-        if (!c.sur) { if (c.dos) return "Sur le tapis, à l'endroit"; if (b[0] < 0 || b[1] < 0 || b[2] > COTE_MAX || b[3] > COTE_MAX) return "Hors du tapis"; if (carte != null) { float[] k = bords(); if (b[0] < k[2] - .1f && k[0] < b[2] - .1f && b[1] < k[3] - .1f && k[1] < b[3] - .1f) return "Il touche la carte"; } return null; }
+        if (!c.sur) { if (c.dos) return "Sur le tapis, à l'endroit"; if (dehors(b)) return "Hors du tapis"; if (carte != null) { float[] k = bords(); if (b[0] < k[2] - .1f && k[0] < b[2] - .1f && b[1] < k[3] - .1f && k[1] < b[3] - .1f) return "Il touche la carte"; } return null; }
         if (carte.genre == CUIVRE) { Circuit s = socle(); return b[0] < 0 || b[1] < 0 || b[2] > s.mm[0] || b[3] > s.mm[1] ? "Il dépasse de la plaque" : null; } return trouver(c.nu(), sauf) == null ? "Ses pattes ne tombent pas sur des trous" : null;
     }
     private boolean cogne(Compo c, int sauf) { float[] a = Trace.corps(c.nu()); for (int i = 0; i < composants.size(); i++) { Compo o = composants.get(i); if (i == sauf || o.sur != c.sur || o.dos != c.dos) continue; float[] b = Trace.corps(o.nu()); if (a[0] < b[2] - .3f && b[0] < a[2] - .3f && a[1] < b[3] - .3f && b[1] < a[3] - .3f) return true; } return false; }
@@ -167,7 +168,7 @@ public final class Ouvrage {
     private boolean surCarte(int l) { return l < PATTE || l >= NU; }
     /** La poser ailleurs, d'un quart de tour ou sur l'autre face : tout ce qui est dessus la suit. */
     String bougerCarte(float x, float z, int rot, boolean dos) {
-        Carte c = carte, n = new Carte(c.genre, c.objet, c.l, c.p, c.pcb, n(x), n(z), Math.floorMod(rot, 4), dos); carte = n; float[] b = bords(); String non = b[0] < 0 || b[1] < 0 || b[2] > COTE_MAX || b[3] > COTE_MAX ? "Hors du tapis" : null; for (int i = 0; i < composants.size() && non == null; i++) if (!composants.get(i).sur) non = refus(composants.get(i), i); if (non != null) carte = c; else places = null; return non;
+        Carte c = carte; boolean q = Math.floorMod(rot, 2) != 0; float lx = socle().mm[q ? 1 : 0] / 2f, lz = socle().mm[q ? 0 : 1] / 2f; if (2 * lx <= tapis[0] && 2 * lz <= tapis[1]) { x = Math.clamp(x, lx, tapis[0] - lx); z = Math.clamp(z, lz, tapis[1] - lz); } Carte n = new Carte(c.genre, c.objet, c.l, c.p, c.pcb, n(x), n(z), Math.floorMod(rot, 4), dos); carte = n; float[] b = bords(); String non = dehors(b) ? "Hors du tapis" : null; for (int i = 0; i < composants.size() && non == null; i++) if (!composants.get(i).sur) non = refus(composants.get(i), i); if (non != null) carte = c; else places = null; return non;
     }
     /** Coupe la plaque à trous après cette colonne (ou cette rangée) : on garde le côté le plus grand. Rend la chute, colonnes et rangées ; un texte : pourquoi non. */
     Object couper(boolean colonne, int apres) {
@@ -187,6 +188,17 @@ public final class Ouvrage {
     /** Le même, rien n'est encore soudé. */ public Ouvrage nu() { Ouvrage w = copie(); w.soudes.clear(); w.ponts.clear(); return w; }
     /** Ce qui ne tient à rien reste sur le tapis. Rend ce qui a été ôté. */
     Map<String, Integer> trier() { Map<String, Integer> m = new LinkedHashMap<>(); for (int i = fils.size() - 1; i >= 0; i--) if (!tenu(fils.get(i))) { fils.remove(i); m.merge("fil", 1, Integer::sum); } for (int i = composants.size() - 1; i >= 0; i--) if (!tenu(i)) { String k = composants.get(i).id; int n = retirer(i); m.merge(k, 1, Integer::sum); if (n > 0) m.merge("fil", n, Integer::sum); } menage(); return m; }
+
+    /** Ce que ça prend sur le tapis : x0, z0, x1, z1 ; null : rien n'y est. */
+    public float[] emprise() { float[] r = carte == null ? null : bords(); for (Compo c : composants) if (!c.sur) { float[] b = Trace.corps(c.nu()); r = r == null ? b : new float[]{Math.min(r[0], b[0]), Math.min(r[1], b[1]), Math.max(r[2], b[2]), Math.max(r[3], b[3])}; } return r; }
+    /** Tout glisse ensemble, le milieu ici. */
+    void centrer(float x, float z) { float[] e = emprise(); if (e == null) return; float dx = n(x - (e[0] + e[2]) / 2), dz = n(z - (e[1] + e[3]) / 2); if (carte != null) carte = new Carte(carte.genre, carte.objet, carte.l, carte.p, carte.pcb, n(carte.x + dx), n(carte.z + dz), carte.rot, carte.dos); composants.replaceAll(c -> c.sur ? c : new Compo(c.id, n(c.x + dx), n(c.z + dz), c.angle, c.dos, false, c.v)); places = null; }
+    /** Au milieu de ce tapis-là ; faux : trop grand. */
+    boolean installer(int[] t) { tapis = t; float[] e = emprise(); if (e == null) return true; if (e[2] - e[0] > t[0] || e[3] - e[1] > t[1]) return false; centrer(t[0] / 2f, t[1] / 2f); return true; }
+    /** Le même circuit a toujours la même place : sur une carte seule, on la remet à l'endroit. */
+    void ranger() { if (carte != null && composants.stream().allMatch(Compo::sur)) { carte = new Carte(carte.genre, carte.objet, carte.l, carte.p, carte.pcb, carte.x, carte.z, 0, false); places = null; } centrer(COTE_MAX / 2f, COTE_MAX / 2f); }
+    /** Ce qu'une recette y voit : ses composants, sans les simples passifs, s'ils marchent tous. */
+    public List<String> utiles() { return bilan().tout() ? composants.stream().map(Compo::id).filter(k -> !PASSIFS.contains(k)).sorted().toList() : List.of(); }
 
     // --- la pièce qui en sort --------------------------------------------------------------------------------------------------------------------------
     /** Un fil monte, file, tourne et redescend, en boîtes ; chacun à sa hauteur, pour les distinguer. */

@@ -44,7 +44,10 @@ public final class Programme {
     /** Ce qu'on demande sans arrêt à un plan, calculé une fois. `quand` : les départs qu'il a, un bit chacun. */
     record Bion(Plan plan, int quand, int eclat, boolean micro, boolean gyro, boolean radio) { boolean a(Sorte s) { return (quand & 1 << s.ordinal()) != 0; } }
     private static final Map<String, Bion> BIONS = new ConcurrentHashMap<>();
-    static void inscrire(String id, Plan p) { int q = 0; for (var b : p.blocs) if (b.sorte().quand) q |= 1 << b.sorte().ordinal(); boolean e = q != 0; BIONS.put(id, new Bion(p, q, p.eclat(), p.sens("son"), p.sens("mouvement"), (q & 1 << Sorte.RECOIT.ordinal()) != 0)); }
+    /** Un circuit sans puce ne se programme pas : son bouton coupe ou passe le courant. */
+    private static Plan seul(Plan p) { if (!p.blocs.isEmpty() || !p.direct().equals("bouton")) return p; Plan q = p.copie(); q.blocs.add(new Plan.Bloc(Sorte.BOUTON, 0, 0, 0, List.of(1))); q.blocs.add(p.fait("lumiere") ? new Plan.Bloc(Sorte.LUMIERE, 10, 0, 0, List.of()) : new Plan.Bloc(Sorte.NOTE, 12, 0, 0, List.of())); return q; }
+    /** Ce qu'il montre au repos : 1 éteint, 2 allumé. */ static byte repos(String id) { Bion b = de(id); return (byte) (b != null && b.plan.direct().equals("toujours") ? 2 : 1); }
+    static void inscrire(String id, Plan de) { Plan p = seul(de); int q = 0; for (var b : p.blocs) if (b.sorte().quand) q |= 1 << b.sorte().ordinal(); boolean e = q != 0; BIONS.put(id, new Bion(p, q, p.eclat(), p.sens("son"), p.sens("mouvement"), (q & 1 << Sorte.RECOIT.ordinal()) != 0)); }
     static void oublier() { BIONS.clear(); }
     static void oublier(String id) { BIONS.remove(id); }
     /** null : pas un bion inventé, ou un que cet univers ne fait pas marcher. */

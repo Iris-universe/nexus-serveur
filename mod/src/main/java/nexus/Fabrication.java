@@ -29,8 +29,9 @@ final class Fabrication {
     Fabrication(CompoundTag m, Map<String, Coque> coques) {
         modele = m; Brasage.Fer fer = Univers.fer();
         if (m.contains("ensemble")) { ensemble = Ensemble.lire(m.getCompound("ensemble")); nom = ensemble.nom(); vu = ""; reste.putAll(ensemble.materiaux()); return; }
+        if (m.contains("libre")) { libre = Ouvrage.de(m.getString("libre")); if (libre == null || !Univers.ici(m.getString("libre"))) throw new IllegalStateException("Ce circuit n'existe pas ici"); nom = libre.nom; vu = circuit = m.getString("libre"); elec = Electronique.carte(circuit); return; }
         if (m.contains("plan")) {
-            plan = Plan.deballer(m.getByteArray("plan")); if (plan == null) throw new IllegalStateException("Plan illisible"); String non = Plan.refus(plan); if (non != null) throw new IllegalStateException(non);
+            plan = Plan.deballer(m.getByteArray("plan")); if (plan == null) throw new IllegalStateException("Plan illisible"); String non = Plan.refus(plan); if (non == null && plan.libre()) { plan = plan.copie(); non = plan.relire(); } if (non != null) throw new IllegalStateException(non);
             nom = plan.nom; vu = Univers.connue(Plans.nom(plan)) != null ? Plans.nom(plan) : ""; grammes = (int) Math.ceil(plan.plastique()); this.coques = plan.coques(); Map<String, Integer> b = plan.besoin(); b.remove("coque"); reste.putAll(b);
         } else if (m.contains("bion")) {
             bion = m.getString("bion"); var b = Catalogue.BIONS.get(bion); if (b == null || b.recette().isEmpty()) throw new IllegalStateException("Ce bion ne se fait pas à la chaîne"); nom = b.nom(); vu = bion; reste.putAll(b.recette()); Integer n = reste.remove("coque"); this.coques = n == null ? 0 : n;
@@ -41,15 +42,16 @@ final class Fabrication {
             var demi = Montage.moitie(cage); if (demi != null) moities = 2; List<String> l = new ArrayList<>(Collections.nCopies(moities, demi != null ? demi.id() : cage)); for (Posee p : dedans) l.add(p.pose.id());
             for (String k : l) { var d = Univers.connue(k); int g = d == null || !Univers.ici(k) ? 0 : Imprimante.grammes(d.brut()); if (g > 0) { moules.merge(k, 1, Integer::sum); grammes += g; } else reste.merge(k, 1, Integer::sum); } return;
         }
+        if (plan != null && plan.libre()) { circuit = plan.dessin.carte.cle(); libre = Ouvrage.de(circuit); elec = Electronique.carte(circuit); plan.dessin.carte.ids().forEach(k -> reste.merge(k, -1, Integer::sum)); reste.values().removeIf(v -> v <= 0); return; }
         // ce qui a des broches se brase ; un seul composant, ou rien à relier, se met à la main
         if (fer != null) { List<String> ids = bion != null ? fer.recettes().getOrDefault(bion, List.of()) : Electronique.aBraser(reste, fer.broches()); if (Electronique.refus(ids) == null) { elec = Electronique.de(ids, fer.broches()); ids.forEach(k -> reste.merge(k, -1, Integer::sum)); reste.values().removeIf(v -> v <= 0); } }
-        if (elec != null) chercherCircuits(); String c = m.getString("circuit"); if (circuits.get(c) instanceof Map<String, Integer> r) { circuit = c; elec = Electronique.carte(c); reste.clear(); reste.putAll(r); }
+        if (elec != null) chercherCircuits(); String c = m.getString("circuit"); if (circuits.get(c) instanceof Map<String, Integer> r) { circuit = c; elec = Electronique.carte(c); reste.clear(); reste.putAll(r); libre = Ouvrage.de(c); }
     }
     /** Les circuits d'ici qui peuvent remplacer les fils, et ce qui se met alors à la main : ceux faits des mêmes composants, et ceux qu'une recette de montage accepte pour ce bion. */
     private final Map<String, Map<String, Integer>> circuits = new TreeMap<>();
     private void chercherCircuits() {
         for (String k : Univers.connues().keySet()) {
-            if (circuits.size() >= 32 || !Univers.ici(k) || Circuit.brasee(k) || Circuit.de(k) == null) continue; var e = Electronique.carte(k); if (e == null) continue; if (e.ids.equals(elec.ids)) { circuits.put(k, new LinkedHashMap<>(reste)); continue; } if (bion == null) continue; List<ItemStack> o = List.of(CadreBE.objet(e.id()), CadreBE.objet(Circuit.finie(k)));
+            if (circuits.size() >= 32 || !Univers.ici(k) || Circuit.brasee(k) && !k.contains(Ouvrage.LIBRE) || Circuit.de(k) == null) continue; if (Ouvrage.de(k) instanceof Ouvrage w) { if (w.utiles().equals(elec.ids) || w.bilan().tout() && w.ids().equals(elec.ids)) circuits.put(k, new LinkedHashMap<>(reste)); continue; } var e = Electronique.carte(k); if (e == null) continue; if (e.ids.equals(elec.ids)) { circuits.put(k, new LinkedHashMap<>(reste)); continue; } if (bion == null) continue; List<ItemStack> o = List.of(CadreBE.objet(e.id()), CadreBE.objet(Circuit.finie(k)));
             for (var h : Univers.serveur().getRecipeManager().getAllRecipesFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING)) {
                 if (!(h.value() instanceof net.minecraft.world.item.crafting.ShapelessRecipe r) || !(r.getResultItem(Univers.serveur().registryAccess()).getItem() instanceof BionItem i) || !i.id(r.getResultItem(Univers.serveur().registryAccess())).equals(bion) || r.getIngredients().stream().noneMatch(g -> o.stream().anyMatch(g))) continue;
                 Map<String, Integer> m = new LinkedHashMap<>(); boolean bon = true, vu = false; for (var g : r.getIngredients()) { if (!vu && o.stream().anyMatch(g)) { vu = true; continue; } List<String> l = new ArrayList<>(); for (ItemStack s : g.getItems()) { String q = cle(s); if (q != null) l.add(q); } if (l.contains("coque")) continue; if (l.isEmpty()) bon = false; else m.merge(l.get(0), 1, Integer::sum); } if (bon) { circuits.put(k, m); break; }
@@ -61,10 +63,12 @@ final class Fabrication {
     /** Un exemplaire demande quoi, avec ces postes-là. Sans imprimante, on lui donne les coques ; sans fer, l'électronique ; sans fraise, le circuit nu. */
     Map<String, Integer> besoin(boolean imprime, boolean taille, boolean brase) {
         Map<String, Integer> m = new LinkedHashMap<>(); if (imprime && grammes > 0) m.put(FILAMENT, grammes); else { if (coques > 0) m.put("coque", coques); m.putAll(moules); }
-        if (elec != null) { if (!brase) m.merge(idElec(), 1, Integer::sum); else { if (!circuit.isEmpty()) m.merge(taille ? CUIVRE : circuit, 1, Integer::sum); composants().forEach((k, n) -> m.merge(k, n, Integer::sum)); m.put(ETAIN, elec.points.size()); } }
+        if (elec != null) { if (!brase) m.merge(idElec(), 1, Integer::sum); else { if (!nu().isEmpty()) m.merge(taille ? CUIVRE : circuit, 1, Integer::sum); composants().forEach((k, n) -> m.merge(k, n, Integer::sum)); m.put(ETAIN, elec.points.size()); } }
         reste.forEach((k, n) -> m.merge(k, n, Integer::sum)); return m;
     }
-    Map<String, Integer> composants() { Map<String, Integer> m = new LinkedHashMap<>(); for (String k : elec.ids) m.merge(k, 1, Integer::sum); return m; }
+    /** Câblé à la main : il se refait avec sa carte et ses fils. */ private Ouvrage libre;
+    /** Le circuit nu que les composants attendent ; "" : aucun. */ String nu() { return libre != null ? "" : circuit; }
+    Map<String, Integer> composants() { Map<String, Integer> m = new LinkedHashMap<>(); if (libre != null) { libre.materiaux().forEach((k, n) -> m.put(libre.carte != null && libre.carte.genre() == Ouvrage.CUIVRE && k.equals(libre.carte.objet()) ? CUIVRE : k, n)); return m; } for (String k : elec.ids) m.merge(k, 1, Integer::sum); return m; }
     /** Ce que prend l'assemblage, en plus de ce qui arrive des autres postes. */
     Map<String, Integer> assembler(boolean imprime, boolean brase) { Map<String, Integer> m = new LinkedHashMap<>(reste); if (!imprime || grammes == 0) { if (coques > 0) m.merge("coque", coques, Integer::sum); moules.forEach((k, n) -> m.merge(k, n, Integer::sum)); } if (elec != null && !brase) m.merge(idElec(), 1, Integer::sum); return m; }
     int gestes() { return reste.values().stream().mapToInt(i -> i).sum() + moules.values().stream().mapToInt(i -> i).sum() + (elec == null ? 0 : 1) + (coques > 0 ? 1 : 0); }
@@ -86,7 +90,7 @@ final class Fabrication {
     /** Le bion fini. teinte : celle de la coque imprimée, -1 sans ; pris : ce que l'assemblage a consommé. */
     ItemStack finir(int teinte, Map<String, List<ItemStack>> pris) {
         if (ensemble != null) return ensemble.assembler(pris.values().stream().flatMap(List::stream).toList());
-        if (bion != null) { ItemStack s = CadreBE.objet(bion); if (!circuit.isEmpty()) CarteRecette.noter(s, Circuit.finie(circuit)); return s; }
+        if (seul()) return CadreBE.objet(circuit); if (bion != null) { ItemStack s = CadreBE.objet(bion); if (!circuit.isEmpty()) CarteRecette.noter(s, Circuit.finie(circuit)); return s; }
         if (plan != null) {
             Plan p = plan; if (teinte >= 0) p = plan.dans(plan.coque(teinte)); else for (ItemStack s : pris.getOrDefault(forme(), List.of())) if (Univers.connue(s.getOrDefault(Registre.ID_PIECE.get(), "")) instanceof Univers.Def d && Plans.est(d) && plan.dans(Plan.lire(d.brut().getAsJsonObject("plan"))) instanceof Plan q) p = q;
             // le monde connaît déjà trop de plans : ses couleurs d'origine
@@ -98,15 +102,16 @@ final class Fabrication {
         // d'un modèle on ne recopie que son dessin : le reste (filament, étain, ouvrage) vient de la vraie pièce
         for (Posee p : dedans) { CompoundTag q = un.apply(p.pose.id()).copy(); if (p.reglage.contains("dessin")) q.put("dessin", p.reglage.get("dessin").copy()); l.add(new Posee(p.pose, q).ecrire()); } t.put("dedans", l); ItemStack s = CadreBE.objet(cage); s.set(Registre.DONNEES.get(), CustomData.of(t)); return s;
     }
+    /** La ligne ne fait que ce circuit. */ private boolean seul() { return libre != null && bion == null && plan == null; }
     /** Pour l'écran et le dessin : ce qui sortira. */
-    ItemStack apercu() { if (ensemble != null) return ensemble.objet(); if (bion != null) return CadreBE.objet(bion); if (plan != null) return Etabli.PlanItem.de(plan, modele.getByteArray("plan")); ItemStack s = CadreBE.objet(cage); CompoundTag t = new CompoundTag(); t.put("dedans", modele.getList("dedans", Tag.TAG_COMPOUND)); s.set(Registre.DONNEES.get(), CustomData.of(t)); return s; }
+    ItemStack apercu() { if (seul()) return CadreBE.objet(circuit); if (ensemble != null) return ensemble.objet(); if (bion != null) return CadreBE.objet(bion); if (plan != null) return Etabli.PlanItem.de(plan, modele.getByteArray("plan")); ItemStack s = CadreBE.objet(cage); CompoundTag t = new CompoundTag(); t.put("dedans", modele.getList("dedans", Tag.TAG_COMPOUND)); s.set(Registre.DONNEES.get(), CustomData.of(t)); return s; }
 
     // --- lire un objet ------------------------------------------------------------------------------------------------------------------------
     /** Le modèle que cet objet montre ; un texte : pourquoi non ; null : rien à voir. */
     static Object modele(ItemStack s) {
         CompoundTag m = new CompoundTag(); if (Ensemble.de(s) instanceof Ensemble e) { m.put("ensemble", e.nu().ecrire()); return m; } byte[] z = Etabli.PlanItem.octets(s); if (z.length > 0) { if (!Chaine.connu(Plan.deballer(z))) return "Fabrique-le ou essaie-le d'abord une fois à l'établi"; m.putByteArray("plan", z); return m; }
         if (!(s.getItem() instanceof BionItem i) || s.has(Registre.ORIGINE.get()) || i.bion(s) == null) return null; String k = i.id(s); var d = Univers.connue(k); CompoundTag t = Paquet.de(s).copyTag(); String c = t.getCompound("r").getString("circuit");
-        if (d != null && Plans.est(d)) { if (!Univers.ici(k) || !t.getCompound("r").getString("coque").isEmpty()) return null; m.putByteArray("plan", Plan.lire(d.brut().getAsJsonObject("plan")).emballer()); }
+        if (Paillasse.dans(s) != null) { m.putString("libre", k); return m; } if (d != null && Plans.est(d)) { if (!Univers.ici(k) || !t.getCompound("r").getString("coque").isEmpty()) return null; m.putByteArray("plan", Plan.lire(d.brut().getAsJsonObject("plan")).emballer()); }
         else if (!Paquet.contenu(Paquet.de(s)).isEmpty()) { m.putString("cubion", k); m.put("dedans", t.getList("dedans", Tag.TAG_COMPOUND)); if (s.has(net.minecraft.core.component.DataComponents.CUSTOM_NAME)) m.putString("nom", Plan.propre(s.getHoverName().getString(), 48)); }
         else if (Catalogue.BIONS.containsKey(k) && !Catalogue.BIONS.get(k).recette().isEmpty()) m.putString("bion", k); else return null;
         if (!c.isEmpty()) m.putString("circuit", Circuit.nue(c)); return m;
@@ -116,7 +121,7 @@ final class Fabrication {
         if (s.isEmpty()) return null; if (s.getItem() instanceof BionItem i) {
             String k = i.id(s); if (k.isEmpty() || s.has(Registre.ORIGINE.get()) || !Paquet.contenu(Paquet.de(s)).isEmpty()) return null; String f = Etabli.coqueDe(s); if (!f.isEmpty()) return FORME + f; var r = Univers.role(k);
             if (k.startsWith("nexus:elec-") && !Electronique.dans(s).isEmpty()) return Electronique.id(Electronique.dans(s)); if (k.startsWith("nexus:elec-")) return null; return r != null && r.cuivre() ? CUIVRE : r != null && r.bobine() > 0 ? FILAMENT : r != null && r.etain() > 0 ? ETAIN : k; }
-        var q = BuiltInRegistries.ITEM.getKey(s.getItem()); return q.getNamespace().equals("nexus") && Catalogue.PIECES.containsKey(q.getPath()) ? q.getPath() : null;
+        int[] tr = Paillasse.trous(s); if (tr != null && !Arrays.equals(tr, Ouvrage.PLAQUES.get(BuiltInRegistries.ITEM.getKey(s.getItem()).getPath()))) return null; var q = BuiltInRegistries.ITEM.getKey(s.getItem()); return q.getNamespace().equals("nexus") && Catalogue.PIECES.containsKey(q.getPath()) ? q.getPath() : null;
     }
     /** Ce qui montre cette clé : une icône. */
     static ItemStack icone(String k) {

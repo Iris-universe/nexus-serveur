@@ -25,7 +25,7 @@ public final class Electronique {
 
     // --- sur un circuit imprimé ----------------------------------------------------------------------------------------------------------
     private Electronique(String k, Circuit c) {
-        carte = k; circuit = c; composants = List.of(); var m = c.montee(); mm = m.mm; ids = c.composants.stream().map(Circuit.Compo::id).sorted().toList(); List<Point> l = new ArrayList<>(); List<Circuit.Pastille> q = new ArrayList<>();
+        carte = k; circuit = c; composants = List.of(); if (c.libre != null) { mm = c.montee().mm; ids = c.libre.ids(); points = Collections.nCopies(c.libre.gouttes(), new Point(0, 0, 0, 0xE2B450, -1)); pattes = new Circuit.Pastille[0]; return; } var m = c.montee(); mm = m.mm; ids = c.composants.stream().map(Circuit.Compo::id).sorted().toList(); List<Point> l = new ArrayList<>(); List<Circuit.Pastille> q = new ArrayList<>();
         for (var p : c.pastilles) if (p.compo() >= 0) { q.add(p); l.add(new Point(m.x + p.x(), verso(c, p) ? m.y : m.y + Circuit.EP, m.z + p.z(), 0xE2B450, -1)); } points = List.copyOf(l); pattes = q.toArray(Circuit.Pastille[]::new);
     }
     /** Une patte qui traverse se brase de l'autre côté du composant ; les autres, du même côté. */
@@ -127,5 +127,5 @@ public final class Electronique {
     }
     ItemStack objet() { if (carte != null) return CadreBE.objet(Circuit.finie(carte)); ItemStack s = CadreBE.objet(inscrire(this)); var t = new net.minecraft.nbt.CompoundTag(); var r = new net.minecraft.nbt.CompoundTag(); r.putString("elec", String.join(",", ids)); t.put("r", r); s.set(Registre.DONNEES.get(), CustomData.of(t)); return s; }
     /** Les composants de cet objet s'il est une électronique, sinon rien. Son nom prouve son contenu. */
-    public static List<String> dans(ItemStack s) { if (!s.is(Registre.PIECE.get())) return List.of(); String k = s.getOrDefault(Registre.ID_PIECE.get(), ""); if (Circuit.brasee(k)) { Electronique c = !Univers.ici(k) ? null : carte(Circuit.nue(k)); return c == null ? List.of() : c.ids; } if (!k.startsWith("nexus:elec-")) return List.of(); String e = Paquet.de(s).copyTag().getCompound("r").getString("elec"); if (e.isEmpty()) return List.of(); List<String> l = List.of(e.split(",")); return Univers.base(k).equals(id(l)) && l.stream().allMatch(Catalogue.PIECES::containsKey) ? l : List.of(); }
+    public static List<String> dans(ItemStack s) { if (!s.is(Registre.PIECE.get())) return List.of(); String k = s.getOrDefault(Registre.ID_PIECE.get(), ""); if (Circuit.brasee(k) && Univers.ici(k) && Ouvrage.de(k) instanceof Ouvrage w) return w.utiles(); if (Circuit.brasee(k)) { Electronique c = !Univers.ici(k) ? null : carte(Circuit.nue(k)); return c == null ? List.of() : c.ids; } if (!k.startsWith("nexus:elec-")) return List.of(); String e = Paquet.de(s).copyTag().getCompound("r").getString("elec"); if (e.isEmpty()) return List.of(); List<String> l = List.of(e.split(",")); return Univers.base(k).equals(id(l)) && l.stream().allMatch(Catalogue.PIECES::containsKey) ? l : List.of(); }
 }

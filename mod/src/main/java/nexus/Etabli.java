@@ -44,7 +44,7 @@ public final class Etabli {
         if (g.quoi() == 2) { ranger(l, g.pos(), e.pose); montrer(j, b, e, new byte[0], "", false); return null; }
         Plan lu = Plan.deballer(g.plan()); if (lu == null) return dire(j, b, e, "Plan illisible");
         // la forme se calcule à côté ; le geste revient quand elle est là
-        if (g.quoi() != 0 && !lu.prevoir(l.getServer(), () -> { if (!j.hasDisconnected() && lu.pret()) geste(j, g); })) return lu.enCours() ? null : dire(j, b, e, Plan.ATTENDS); Plan p = signer(lu, j, e, g.base(), role.etabli()); byte[] z = p.emballer(); if (z.length > Plan.OCTETS_MAX) return dire(j, b, e, "Plan trop gros"); String non = null;
+        if (g.quoi() != 0 && !lu.prevoir(l.getServer(), () -> { if (!j.hasDisconnected() && lu.pret()) geste(j, g); })) return lu.enCours() ? null : dire(j, b, e, Plan.ATTENDS); Plan p = signer(lu, j, e, g.base(), role.etabli()); String faux = p.relire(); if (faux != null && g.quoi() != 0) return dire(j, b, e, faux); byte[] z = p.emballer(); if (z.length > Plan.OCTETS_MAX) return dire(j, b, e, "Plan trop gros"); String non = null;
         if (g.quoi() != 0) {
             if (e.note > l.getGameTime()) return null; e.note = l.getGameTime() + 5; non = Plan.refus(p); if (non == null) non = switch (g.quoi()) { case 1 -> essayer(j, l, b, e, p); case 3 -> garder(j, p, z); case 4 -> fabriquer(j, p, g.n()); default -> "?"; };
         }
@@ -91,18 +91,19 @@ public final class Etabli {
         // une coque sortie de l'imprimante sert d'abord, et donne sa couleur au bion
         String carte = ""; ItemStack coques = ItemStack.EMPTY; for (ItemStack s : j.getInventory().items) if (s.getCount() >= n && coqueDe(s).equals(p.forme()) && Univers.connue(s.getOrDefault(Registre.ID_PIECE.get(), "")) instanceof Univers.Def d && Plans.est(d)) { Plan q = p.dans(Plan.lire(d.brut().getAsJsonObject("plan"))); if (q != null) { p = q; coques = s; break; } }
         String non = Plan.refus(p); if (non == null) non = Plans.plein(j, p); if (non != null) return non;
-        if (!j.hasInfiniteMaterials()) { ItemStack elec = brasee(j, p, n); if (Circuit.brasee(elec.getOrDefault(Registre.ID_PIECE.get(), ""))) carte = elec.get(Registre.ID_PIECE.get()); Map<Item, Integer> m = new LinkedHashMap<>(); reste(p, elec).forEach((k, v) -> { if (v > 0) m.put(Registre.PIECES.get(k).get(), v * n); }); if (!coques.isEmpty()) m.remove(Registre.PIECES.get("coque").get()); if (!prendre(j, m)) return "Il manque des composants"; coques.shrink(n); elec.shrink(n); }
-        ItemStack s = CadreBE.objet(Plans.inscrire(p, false)); { var b = Catalogue.bion(((BionItem) s.getItem()).id(s)); if (b != null) Monture.noter(s, Monture.neuf(b)); } if (!carte.isEmpty()) CarteRecette.noter(s, carte); Chaine.connaitre(p); s.setCount(n); Registre.donner(j, s); j.level().playSound(null, j.blockPosition(), SoundEvents.SMITHING_TABLE_USE, SoundSource.PLAYERS, .6f, 1.5f); return null;
+        if (!j.hasInfiniteMaterials()) { ItemStack elec = brasee(j, p, n); if (Circuit.brasee(elec.getOrDefault(Registre.ID_PIECE.get(), ""))) carte = elec.get(Registre.ID_PIECE.get()); if (p.libre() && elec.isEmpty()) return "Il te faut le circuit « " + p.dessin.carte.nom() + " »" + (n > 1 ? " en " + n + " exemplaires" : ""); Map<Item, Integer> m = new LinkedHashMap<>(); reste(p, elec).forEach((k, v) -> { if (v > 0) m.put(Registre.PIECES.get(k).get(), v * n); }); if (!coques.isEmpty()) m.remove(Registre.PIECES.get("coque").get()); if (!prendre(j, m)) return "Il manque des composants"; coques.shrink(n); elec.shrink(n); }
+        ItemStack s = CadreBE.objet(Plans.inscrire(p, false)); { var b = Catalogue.bion(((BionItem) s.getItem()).id(s)); if (b != null) Monture.noter(s, Monture.neuf(b)); } if (carte.isEmpty() && p.libre()) carte = p.dessin.carte.cle(); if (!carte.isEmpty()) CarteRecette.noter(s, carte); Chaine.connaitre(p); s.setCount(n); Registre.donner(j, s); j.level().playSound(null, j.blockPosition(), SoundEvents.SMITHING_TABLE_USE, SoundSource.PLAYERS, .6f, 1.5f); return null;
     }
     /** La forme de cette coque imprimée, ou rien. */
     public static String coqueDe(ItemStack s) { return s.is(Registre.PIECE.get()) ? Paquet.de(s).copyTag().getCompound("r").getString("coque") : ""; }
+    /** n exemplaires de ce circuit-là, dans une pile du sac. */ public static ItemStack libre(Player j, String cle, int n) { for (ItemStack s : j.getInventory().items) if (s.getCount() >= n && s.is(Registre.PIECE.get()) && !s.has(Registre.ORIGINE.get()) && cle.equals(s.get(Registre.ID_PIECE.get()))) return s; return ItemStack.EMPTY; }
     /** L'électronique brasée du sac qui sert à ce plan, la plus complète, en n exemplaires ; vide : aucune. */
-    static ItemStack brasee(Player j, Plan p, int n) { return brasee(j, p.besoin(), n); }
+    public static ItemStack brasee(Player j, Plan p, int n) { if (p.libre()) return libre(j, p.dessin.carte.cle(), n); return brasee(j, p.besoin(), n); }
     public static ItemStack brasee(Player j, Map<String, Integer> p, int n) {
         ItemStack m = ItemStack.EMPTY; int plus = 0; for (ItemStack s : j.getInventory().items) { var l = s.getCount() >= n ? Electronique.dans(s) : List.<String>of(); if (l.size() > plus && reste(p, s).values().stream().allMatch(v -> v >= 0)) { plus = l.size(); m = s; } } return m;
     }
     /** Ce qu'il faut encore, une fois cette électronique prise. */
-    static Map<String, Integer> reste(Plan p, ItemStack elec) { return reste(p.besoin(), elec); }
+    public static Map<String, Integer> reste(Plan p, ItemStack elec) { if (p.libre()) { Map<String, Integer> m = p.besoin(); if (!elec.isEmpty()) for (String k : p.dessin.carte.ids()) m.merge(k, -1, Integer::sum); return m; } return reste(p.besoin(), elec); }
     public static Map<String, Integer> reste(Map<String, Integer> p, ItemStack elec) { Map<String, Integer> m = new LinkedHashMap<>(p); for (String k : Electronique.dans(elec)) m.merge(k, -1, (a, b) -> a + b); return m; }
     /** Tout, ou rien. */
     static boolean prendre(ServerPlayer j, Map<Item, Integer> m) {

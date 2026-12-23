@@ -76,7 +76,7 @@ public final class Registre {
     public static final Map<String, DeferredItem<? extends Item>> PIECES = new LinkedHashMap<>(), BIONS = new LinkedHashMap<>();
     static {
         for (var p : Catalogue.PIECES.values()) PIECES.put(p.id(), OBJETS.register(p.id(), () -> new Item(new Item.Properties()) {
-            @Override public Component getName(ItemStack s) { return Component.literal(p.nom()); }
+            @Override public Component getName(ItemStack s) { int[] t = Ouvrage.PLAQUES.containsKey(p.id()) ? Paillasse.trous(s) : null; return Component.literal(t == null || Arrays.equals(t, Ouvrage.PLAQUES.get(p.id())) ? p.nom() : "Plaque à trous coupée, " + t[0] + " × " + t[1] + " trous"); }
         }));
         for (var b : Catalogue.BIONS.values()) BIONS.put(b.id(), OBJETS.register(b.id(), () -> new BionItem(b.id(), new Item.Properties())));
     }

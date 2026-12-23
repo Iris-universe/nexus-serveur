@@ -170,6 +170,12 @@ public final class Reseau {
         static final StreamCodec<ByteBuf, BrasageGeste> C = StreamCodec.composite(BlockPos.STREAM_CODEC, BrasageGeste::pos, Pose.C, BrasageGeste::fer, ByteBufCodecs.VAR_INT, BrasageGeste::quoi, ByteBufCodecs.stringUtf8(160), BrasageGeste::cle, ByteBufCodecs.VAR_INT, BrasageGeste::n, BrasageGeste::new);
         @Override public Type<BrasageGeste> type() { return T; }
     }
+    /** Refaire ce circuit libre : tout se repose sur le tapis, pris dans le sac (Paillasse.refaire). */
+    public record OuvrageGeste(BlockPos pos, Pose fer, byte[] ouvrage) implements CustomPacketPayload {
+        static final Type<OuvrageGeste> T = Reseau.type("ouvrage_geste");
+        static final StreamCodec<ByteBuf, OuvrageGeste> C = StreamCodec.composite(BlockPos.STREAM_CODEC, OuvrageGeste::pos, Pose.C, OuvrageGeste::fer, ByteBufCodecs.byteArray(Ouvrage.OCTETS_MAX), OuvrageGeste::ouvrage, OuvrageGeste::new);
+        @Override public Type<OuvrageGeste> type() { return T; }
+    }
 
     /** Un endroit de la liste de la tablette. `univers` vide = ce serveur ; `univers2` = son nom à lire. */
     public record Lieu(String univers, String dimension, String nom, String univers2, boolean ok) {
@@ -415,7 +421,7 @@ public final class Reseau {
         r.playToClient(ImprimanteVu.T, ImprimanteVu.C, (p, c) -> nexus.client.Impression.vu(p)); r.playToServer(ImprimanteGeste.T, ImprimanteGeste.C, (p, c) -> Imprimante.geste((ServerPlayer) c.player(), p));
         r.playToClient(ChaineVue.T, ChaineVue.C, (p, c) -> nexus.client.Lignes.vue(p)); r.playToServer(ChaineGeste.T, ChaineGeste.C, (p, c) -> Chaine.geste((ServerPlayer) c.player(), p));
         r.playToClient(VoieVue.T, VoieVue.C, (p, c) -> nexus.client.Convois.vue(p)); r.playToClient(VoieGestes.T, VoieGestes.C, (p, c) -> nexus.client.Convois.gestes(p));
-        r.playToClient(BrasageVu.T, BrasageVu.C, (p, c) -> nexus.client.Soudage.vu(p)); r.playToServer(BrasageGeste.T, BrasageGeste.C, (p, c) -> Brasage.geste((ServerPlayer) c.player(), p));
+        r.playToClient(BrasageVu.T, BrasageVu.C, (p, c) -> nexus.client.Soudage.vu(p)); r.playToServer(BrasageGeste.T, BrasageGeste.C, (p, c) -> Brasage.geste((ServerPlayer) c.player(), p)); r.playToServer(OuvrageGeste.T, OuvrageGeste.C, (p, c) -> Brasage.refaire((ServerPlayer) c.player(), p));
         r.playToClient(Preparer.T, Preparer.C, (p, c) -> nexus.client.NexusClient.preparer(p));
         r.playToClient(Apparence.T, Apparence.C, (p, c) -> nexus.client.NexusClient.apparence(p));
         r.playToClient(Lieux.T, Lieux.C, (p, c) -> nexus.client.Voyages.lieux(p));

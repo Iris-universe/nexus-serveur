@@ -96,7 +96,7 @@ public final class Univers {
             if (Files.isDirectory(d.resolve("inclus"))) try (var s = Files.list(d.resolve("inclus"))) { for (Path p : s.filter(Files::isDirectory).sorted().toList()) { pieces(p.resolve("pieces"), p.getFileName().toString(), l); pieces(p.resolve("mobs"), p.getFileName().toString(), l); Ensembles.lire(p.resolve("ensembles"), p.getFileName().toString(), ens); if (Files.exists(p.resolve("univers.json"))) { JsonObject v = lire(p.resolve("univers.json")); String w = p.getFileName().toString(); monde(v, w, regles, acces, dims); for (String x : Foreuse.interdites(v)) if (x.startsWith(w + ":")) creuser.add(x); } } } catch (IOException e) { throw new UncheckedIOException(e); }
         }
         exiger(l.size() <= PIECES_MAX, "trop de pièces : " + l.size());
-        Foreuse.interdites = Set.copyOf(creuser); Portail.regle = prix; Plans.regle = plans; Envoi.gardes = gardes; Acces.poser(acces); dimensions = Map.copyOf(dims); id = i; nom = n; Nid.annoter(serveur, l); CONNUES.putAll(l); ICI.clear(); ICI.addAll(l.keySet()); Programme.oublier(); CONNUES.forEach((k, x) -> { if (Plans.est(x) || Trace.est(x)) activer(k, x); }); preparer(); Nid.oublierPuces(); ARRIVEES.clear(); ARRIVEES.putAll(regles); Internet.poser(net); publier(); retenir(); Ensembles.poser(ens); Machines.toutRevoir(serveur); Toile.changer();
+        Foreuse.interdites = Set.copyOf(creuser); Portail.regle = prix; Plans.regle = plans; Envoi.gardes = gardes; Acces.poser(acces); dimensions = Map.copyOf(dims); id = i; nom = n; Nid.annoter(serveur, l); CONNUES.putAll(l); ICI.clear(); ICI.addAll(l.keySet()); Programme.oublier(); CONNUES.forEach((k, x) -> { if (Plans.est(x) || Trace.est(x) || Ouvrage.est(x)) activer(k, x); }); preparer(); Nid.oublierPuces(); ARRIVEES.clear(); ARRIVEES.putAll(regles); Internet.poser(net); publier(); retenir(); Ensembles.poser(ens); Machines.toutRevoir(serveur); Toile.changer();
         return l.size();
     }
     /** Ce qu'un univers dit de ses dimensions : qui passe, leur nom, et ce que deviennent les voyageurs. */
@@ -118,7 +118,7 @@ public final class Univers {
             exiger(COMPLET.matcher(k).matches(), "nom refusé");
             // un plan : tout le reste s'en déduit, et ce qu'on nous dit d'autre est oublié
             if (o.has("plan")) { Plan p = Plan.lire(o.getAsJsonObject("plan")); String non = Plan.refus(p); exiger(non == null, "" + non); o = p.piece(); }
-            else if (o.has("trace")) o = Trace.piece(o); else if (o.has("modele")) o = Modele.piece(o.getAsJsonObject("modele")); else if (o.has("electronique")) o = Electronique.piece(o.getAsJsonObject("electronique")); else if (o.has("pcb")) o = Circuit.piece(o);
+            else if (o.has("libre")) o = Ouvrage.piece(o); else if (o.has("trace")) o = Trace.piece(o); else if (o.has("modele")) o = Modele.piece(o.getAsJsonObject("modele")); else if (o.has("electronique")) o = Electronique.piece(o.getAsJsonObject("electronique")); else if (o.has("pcb")) o = Circuit.piece(o);
             List<Integer> t = new ArrayList<>();
             if (o.get("mm").isJsonArray()) for (JsonElement e : o.getAsJsonArray("mm")) t.add(e.getAsInt()); else for (int i = 0; i < 3; i++) t.add(o.get("mm").getAsInt());
             exiger(t.size() == 3 && t.stream().allMatch(v -> v >= 1 && v <= 1024), "mm : un nombre, ou [largeur, hauteur, profondeur], de 1 à 1024");
@@ -162,7 +162,7 @@ public final class Univers {
     /** Une pièce posée ne disparaît jamais parce que son fichier a disparu : le monde garde la description de tout ce qu'il a connu. */
     private static void retenir() {
         if (registre == null) return;
-        JsonObject o = new JsonObject(); CONNUES.forEach((k, d) -> { if (!Plans.est(d) && !Modele.est(d) && !Electronique.est(d) && !Trace.est(d) || ICI.contains(k) && !k.contains(":plan-") && !k.contains(":circuit-") && !Modele.est(d) && !Etabli.prototype(k)) o.add(k, d.brut); }); byte[] b = o.toString().getBytes(StandardCharsets.UTF_8);
+        JsonObject o = new JsonObject(); CONNUES.forEach((k, d) -> { if (!Plans.est(d) && !Modele.est(d) && !Electronique.est(d) && !Trace.est(d) && !Ouvrage.est(d) || ICI.contains(k) && !k.contains(":plan-") && !k.contains(":circuit-") && !k.contains(Ouvrage.LIBRE) && !Modele.est(d) && !Etabli.prototype(k)) o.add(k, d.brut); }); byte[] b = o.toString().getBytes(StandardCharsets.UTF_8);
         try {
             if (Files.exists(registre) && Arrays.equals(Files.readAllBytes(registre), b)) return;
             Files.createDirectories(registre.getParent()); Path t = registre.resolveSibling("nexus_connues.tmp"); Files.write(t, b); Files.move(t, registre, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
@@ -205,7 +205,7 @@ public final class Univers {
             for (var l : f.recettes().values()) { var x = Electronique.de(l, f.broches()); if (CONNUES.containsKey(x.id())) continue; JsonObject o = new JsonObject(); o.add("electronique", x.json()); Def d = def(x.id(), o); CONNUES.put(x.id(), d); Plans.ecrire(x.id(), d); } }
     }
     /** Une pièce de plus, sans relire ni renvoyer les autres. */
-    static void apprendre(String k, Def d) { CONNUES.put(k, d); if (Plans.est(d) || Trace.est(d)) activer(k, d); Nid.oublierPuces(); Map<String, Catalogue.Bion> m = new LinkedHashMap<>(Catalogue.venues); m.put(k, publique(k, d)); Catalogue.venues = Collections.unmodifiableMap(m); }
+    static void apprendre(String k, Def d) { CONNUES.put(k, d); if (Plans.est(d) || Trace.est(d) || Ouvrage.est(d)) activer(k, d); Nid.oublierPuces(); Map<String, Catalogue.Bion> m = new LinkedHashMap<>(Catalogue.venues); m.put(k, publique(k, d)); Catalogue.venues = Collections.unmodifiableMap(m); }
     /** Un prototype rangé. */
     static void oublier(String k) { CONNUES.remove(k); ICI.remove(k); Programme.oublier(k); Nid.oublierPuces(); Map<String, Catalogue.Bion> m = new LinkedHashMap<>(Catalogue.venues); m.remove(k); Catalogue.venues = Collections.unmodifiableMap(m); }
     static Map<String, Def> connues() { return CONNUES; }
@@ -232,10 +232,10 @@ public final class Univers {
     static String adopter(String k, JsonObject o) {
         exiger(CONNUES.size() < 4000, "ce monde connaît déjà trop de pièces"); Def d = def(k, o), la = CONNUES.get(k); if (la != null && la.empreinte.equals(d.empreinte)) return k;
         Nid.oublierPuces(); if (Trace.est(d)) { String n = Circuit.nue(k); if (n.startsWith(id + ":") ? n.equals(Trace.id(Trace.lire(d.brut.getAsJsonObject("trace")))) : n.contains(":circuit-") && la == null) { tracer(n, d.brut.getAsJsonObject("trace"), false); return k; } }
-        boolean plan = Plans.est(d), modele = Modele.est(d), elec = Electronique.est(d), fichier = plan || modele || elec;
+        boolean plan = Plans.est(d), modele = Modele.est(d), elec = Electronique.est(d), libre = Ouvrage.est(d), fichier = plan || modele || elec || libre;
         // un plan de chez nous qui revient après l'avoir perdu : son nom dit son contenu, donc on sait que c'est lui
-        if (la == null && (elec ? k.equals(Electronique.lire(d.brut.getAsJsonObject("electronique")).id()) : !k.startsWith(id + ":") || plan && k.equals(Plans.nom(Plan.lire(d.brut.getAsJsonObject("plan")))) || modele && k.equals(Modele.id(Modele.lire(d.brut.getAsJsonObject("modele")))))) { CONNUES.put(k, d); if (fichier) Plans.ecrire(k, d); if (plan) activer(k, d); return k; }
-        String autre = k + "--" + d.empreinte.substring(0, 8); if (!CONNUES.containsKey(autre)) { Def v = def(autre, o); CONNUES.put(autre, v); if (fichier) Plans.ecrire(autre, v); if (plan) activer(autre, v); } return autre;
+        if (la == null && (elec ? k.equals(Electronique.lire(d.brut.getAsJsonObject("electronique")).id()) : !k.startsWith(id + ":") || plan && k.equals(Plans.nom(Plan.lire(d.brut.getAsJsonObject("plan")))) || libre && k.equals(Ouvrage.id(Ouvrage.lire(d.brut.getAsJsonObject("libre")))) || modele && k.equals(Modele.id(Modele.lire(d.brut.getAsJsonObject("modele")))))) { CONNUES.put(k, d); if (fichier) Plans.ecrire(k, d); if (plan || libre) activer(k, d); return k; }
+        String autre = k + "--" + d.empreinte.substring(0, 8); if (!CONNUES.containsKey(autre)) { Def v = def(autre, o); CONNUES.put(autre, v); if (fichier) Plans.ecrire(autre, v); if (plan || libre) activer(autre, v); } return autre;
     }
     static void annoncer() { publier(); retenir(); envoyer(); }
     /** Un objet qu'aucun mod d'ici ne connaît : un petit paquet à son nom. */

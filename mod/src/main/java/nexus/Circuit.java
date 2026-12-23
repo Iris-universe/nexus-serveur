@@ -62,7 +62,7 @@ public final class Circuit {
     /** Le circuit de cette pièce, nue ou brasée ; null : ce n'en est pas une. */
     public static Circuit de(String k) { Circuit c = ICI.get(k); return c != null ? c : recus.apply(k); }
     public static boolean brasee(String k) { return k.endsWith(BRASEE) || k.contains(Ouvrage.LIBRE); }
-    /** Une fois brasée, elle porte ce nom. */ static String finie(String k) { return k + BRASEE; }
+    /** Une fois brasée, elle porte ce nom. */ static String finie(String k) { return k.contains(Ouvrage.LIBRE) ? k : k + BRASEE; }
     static String nue(String k) { return k.endsWith(BRASEE) ? k.substring(0, k.length() - BRASEE.length()) : k; }
     static boolean est(Univers.Def d) { return d.brut().has("pcb"); }
 
