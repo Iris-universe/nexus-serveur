@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.*;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Pas d'écran « chargement du terrain » : la dernière image reste, le temps que l'autre monde soit dessiné. */
+/** Pas d'écran « chargement du terrain » : l'autre monde se construit à côté pendant qu'on joue dans celui-ci. */
 @Mixin(ClientPacketListener.class)
 abstract class PartieMixin {
     @Inject(method = "startWaitingForNewLevel(Lnet/minecraft/client/player/LocalPlayer;Lnet/minecraft/client/multiplayer/ClientLevel;Lnet/minecraft/client/gui/screens/ReceivingLevelScreen$Reason;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/resources/ResourceKey;)V", at = @At("HEAD"), cancellable = true)

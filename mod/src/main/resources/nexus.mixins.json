@@ -1,9 +1,10 @@
 {
   "required": true,
   "package": "nexus.mixin",
+  "plugin": "nexus.mixin.Greffe",
   "compatibilityLevel": "JAVA_21",
   "minVersion": "0.8",
   "mixins": ["JoueursMixin", "CourrierMixin", "RegistresMixin"],
-  "client": ["LiaisonMixin", "AnnoncesMixin", "ReglagesMixin", "DonneesMixin", "JeuMixin", "PartieMixin", "CommunMixin", "RecettesMixin", "EtiquettesMixin", "DessinMixin", "EntreeMixin", "TamponsMixin"],
+  "client": ["LiaisonMixin", "AnnoncesMixin", "ReglagesMixin", "DonneesMixin", "JeuMixin", "PartieMixin", "CommunMixin", "RecettesMixin", "EtiquettesMixin", "DessinMixin", "EntreeMixin", "TamponsMixin", "DeplacementsMixin", "ArretMixin"],
   "injectors": {"defaultRequire": 1}
 }

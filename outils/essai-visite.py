@@ -19,10 +19,10 @@ if COMPLET:
 m.lancer("a"); m.lancer("b"); v.pret("a"); v.pret("b"); rcon("a", "nexus multivers ouvrir Chez Alice"); rcon("b", "nexus multivers ouvrir Chez Bob")
 subprocess.run(["pkill","-f","gameDir .*nexus-client/"+DOS]); time.sleep(1); subprocess.Popen([R/"vrai-client.sh"],env={**os.environ,**({} if COMPLET else {"SEUL":"1"}),"FPS":"60","RES":os.environ.get("RES","640x360"),"MEMOIRE":"-Dnexus.essai.voyage=1,-Xmx3G","PORT":str(v.S["a"][1])},start_new_session=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 ok("ouverts tous les deux",attendre(lambda:"allumé" in liste("a") and "allumé" in liste("b"),120),liste("a")); ia=re.search(r"(\w+) · « Chez Alice",liste("b"))[1]; ib=re.search(r"(\w+) · « Chez Bob",liste("a"))[1]
-ok("le jeu entre chez Alice",attendre(lambda:la("a"),90)); rcon("a","gamemode survival Essai","clear Essai","give Essai diamond 7","effect give Essai night_vision infinite 0 true"); time.sleep(3)
+ok("le jeu entre chez Alice",attendre(lambda:la("a"),90)); rcon("a","gamemode survival Essai","clear Essai","give Essai diamond 7","effect give Essai night_vision infinite 0 true"); time.sleep(25 if COMPLET else 3)  # que tout le modpack ait fini de se charger
 def passer(q,u,x):
     rcon(q,"kill @e[type=nexus:porte]"); r=attendre(lambda:"ouverte" in rcon(q,f"execute positioned {x} -60 8 rotated 0 0 run nexus porte paire {u} minecraft:overworld {x} -60 8"),25); ok("la porte s'ouvre vers "+u,r); rcon(q,f"tp Essai {x} -60 5.5 0 8"); time.sleep(6); photo("p"+q); rcon(q,f"tp Essai {x} -60 8")
-passer("a",ib,8); ok("il arrive chez Bob, de machine à machine",attendre(lambda:la("b"),60)); ok("et n'est plus chez Alice",attendre(lambda:not la("a"),5)); time.sleep(3); photo("chezbob")
+passer("a",ib,8); ok("il arrive chez Bob, de machine à machine",attendre(lambda:la("b"),60)); ok("et n'est plus chez Alice",attendre(lambda:not la("a"),15)); time.sleep(3); photo("chezbob")
 X=lambda *c:subprocess.run(["xdotool",*map(str,c)],env={**os.environ,"DISPLAY":":93"}); X("key","e"); time.sleep(1.5); X("mousemove",500,498); time.sleep(.3); X("mousemove",496,494); time.sleep(1); photo("origine"); X("key","Escape")
 i=rcon("b","data get entity Essai Inventory"); ok("avec son sac","diamond" in i,i); p=rcon("b","data get entity Essai Pos"); print("  ",p); bilan(1); rcon("b","give Essai apple 3")
 passer("b",ia,12); ok("il revient chez Alice",attendre(lambda:la("a"),60)); time.sleep(2); i=rcon("a","data get entity Essai Inventory"); ok("avec son sac et la pomme de là-bas","diamond" in i and "apple" in i,i); bilan(2)

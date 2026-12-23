@@ -110,15 +110,15 @@ public final class Bascule {
     public static boolean coupe(Connection c, DisconnectionDetails d) {
         Prete q = p; if (q != null && q.c == c) { Minecraft.getInstance().execute(() -> { if (p == q) rate(q, d.reason().getString()); }); return true; }
         // le monde qu'il quitte tombe pendant qu'on prépare l'autre, où il est déjà : on finit d'y aller
-        Minecraft mc = Minecraft.getInstance(); if (q != null && q.parti && mc.getConnection() != null && mc.getConnection().getConnection() == c) { JOURNAL.info("Le monde quitté s'est coupé pendant le passage : on continue"); q.presse = true; return true; }
+        Minecraft mc = Minecraft.getInstance(); if (q != null && q.parti && mc.getConnection() != null && mc.getConnection().getConnection() == c) { JOURNAL.info("Le monde quitté s'est coupé pendant le passage : on continue"); q.presse = true; Seuil.tombe = mc.singleplayerServer; return true; }
         // le serveur où il est s'éteint ou le renvoie, et son monde tourne toujours : il rentre
-        if (Seuil.derriere == null || rentre || mc.player == null || mc.getConnection() == null || mc.getConnection().getConnection() != c) return false;
+        if (Seuil.derriere == null || !Seuil.derriere.isRunning() || rentre || mc.player == null || mc.getConnection() == null || mc.getConnection().getConnection() != c) return false;
         JOURNAL.info("Coupé ({}) : retour dans son monde", d.reason().getString()); mc.gui.getChat().addMessage(d.reason()); if (q != null) lacher(q, "coupé"); rentre = true; Prete r = ouvrir("lien:" + Multivers.publique()); r.franchir = true; r.demande = maintenant(); return true;
     }
     private static void lacher(Prete q, String pourquoi) { if (p == q) p = null; if (q.c != null) { q.c.disconnect(Component.literal(pourquoi)); if (q.monde != null && q.c.getPacketListener() instanceof ClientPacketListener l) l.close(); } if (q.monde != null) { ruines.addAll(q.monde.ruines(d -> reserve = d)); q.monde = null; } }
     private static void rate(Prete q, String pourquoi) {
         JOURNAL.info("Passage chez {} raté : {}", q.adresse, pourquoi); lacher(q, pourquoi); repos = maintenant() + 3000; Minecraft mc = Minecraft.getInstance(); if (!q.franchir) return;
-        if (q.presse && !rentre && Seuil.derriere != null) { rentre = true; Prete r = ouvrir("lien:" + Multivers.publique()); r.franchir = true; r.demande = maintenant(); return; }
+        if (q.presse && !rentre && Seuil.derriere != null && Seuil.derriere.isRunning()) { rentre = true; Prete r = ouvrir("lien:" + Multivers.publique()); r.franchir = true; r.demande = maintenant(); return; }
         if (rentre || q.presse) { rentre = false; mc.disconnect(new net.minecraft.client.gui.screens.DisconnectedScreen(new net.minecraft.client.gui.screens.TitleScreen(), Component.translatable("disconnect.lost"), Component.literal(pourquoi))); return; }
         if (mc.getConnection() != null) PacketDistributor.sendToServer(new Reseau.Rate()); if (mc.player != null) mc.player.displayClientMessage(Component.literal("Le passage n'a pas tenu : " + pourquoi), true);
     }
@@ -228,7 +228,7 @@ public final class Bascule {
         enCours = true;
         try {
             if (mc.screen != null && !(mc.screen instanceof net.minecraft.client.gui.screens.ChatScreen) && !(mc.screen instanceof net.minecraft.client.gui.screens.PauseScreen)) mc.setScreen(null); net.neoforged.neoforge.client.ClientHooks.firePlayerLogout(mc.gameMode, null); Monde.oublier();
-            if (mc.singleplayerServer != null) { Catalogue.sortir(); Seuil.derriere = mc.singleplayerServer; }
+            if (mc.singleplayerServer != null) { Catalogue.sortir(); Seuil.derriere = Seuil.tombe == mc.singleplayerServer ? null : mc.singleplayerServer; }
             vieux.getConnection().disconnect(Component.literal("passé par une porte")); vieux.close(); if (q.chezMoi) Seuil.derriere = null;
             q.monde.mettre(); LocalPlayer k = mc.player; mc.gameRenderer.mainCamera = camera; mc.gameRenderer.resetData(); mc.gameRenderer.lightTexture().updateLightTexture = true; mc.gui.getBossOverlay().reset(); mc.particleEngine.setLevel(mc.level); mc.hitResult = null; mc.crosshairPickEntity = null;
             for (SoundSource s : List.of(SoundSource.AMBIENT, SoundSource.WEATHER, SoundSource.NEUTRAL, SoundSource.HOSTILE)) mc.getSoundManager().stop(null, s);
@@ -254,6 +254,8 @@ public final class Bascule {
         do { Packet<?> x; synchronized (q.file) { x = q.file.poll(); if (x == null) { q.retient = false; suite = null; return; } } try { lire(q, x, l); } catch (net.minecraft.server.RunningOnDifferentThreadException e) { /* remis à plus tard par le jeu */ } } while (System.nanoTime() < fin);
     }
     @SuppressWarnings("unchecked") private static <T extends PacketListener> void traiter(Packet<T> x, PacketListener l) { x.handle((T) l); }
+    /** La dimension notée dans un déplacement, lu par n'importe quel fil (mixin/Greffe). */
+    public static ResourceKey<net.minecraft.world.level.Level> dimension(LocalPlayer j) { return j == null ? net.minecraft.world.level.Level.OVERWORLD : j.level().dimension(); }
     /** À la place de Minecraft.setLevel, pour le monde qu'on construit : ni écran, ni silence. */
     public static boolean poser(Minecraft mc, ClientLevel l) { if (!enCours) return false; mc.level = l; mc.levelRenderer.setLevel(l); mc.particleEngine.level = l; mc.getBlockEntityRenderDispatcher().level = l; return true; }
 

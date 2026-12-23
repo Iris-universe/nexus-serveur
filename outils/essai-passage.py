@@ -3,7 +3,7 @@
   essai-passage.py preparer      deux serveurs, le monde solo de Bob (1 min) ; ils restent allumés
   essai-passage.py relancer [complet] après une compilation : le serveur redémarre avec le nouveau mod (20 s)
   essai-passage.py jeu [complet] ouvre le monde solo de Bob dans un vrai jeu (complet : tout le modpack)
-  essai-passage.py aller | retour | porte_coupee | renvoye | porte_fermee | patienter | tuer | quitter | bilan | arreter      le joueur est « Bob » ; images dans /tmp/nexus-vue"""
+  essai-passage.py aller | retour | porte_coupee | renvoye | solo_tombe | solo_tombe_pendant | porte_fermee | patienter | tuer | quitter | bilan | arreter      le joueur est « Bob » ; images dans /tmp/nexus-vue"""
 import importlib.util, os, re, shutil, subprocess, sys, time
 from pathlib import Path
 R = Path(__file__).resolve().parent; s = importlib.util.spec_from_file_location("m", R / "essai-multivers.py"); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); v = m.v; rcon, attendre, ok = v.rcon, v.attendre, v.ok
@@ -32,7 +32,7 @@ def relancer(complet=False): # un mod recompilé, les mêmes mondes : bien plus 
     except OSError: pass
     [f.unlink() for f in (v.D / "a/mods").glob("nexus-*.jar")]; shutil.copy(max((R.parent / "mod/build/libs").glob("nexus-*.jar"), key=os.path.getmtime), v.D / "a/mods"); m.SALON = lire(SALON); mods(complet); m.lancer("a"); v.pret("a")
 def jeu(complet=False):
-    J.unlink(missing_ok=True); e = {**os.environ, "JEU": str(BOB), "JOURNAL": "bob", "NOM": "Bob", "MONDE": "bob", "FPS": "60", "RES": os.environ.get("RES", "640x360"), "MEMOIRE": f"-Dnexus.essai.voyage=1,-Dnexus.salon={lire(SALON)},-Dnexus.lien.sanslocal=true,-Xlog:gc*=info,safepoint=info:file=/tmp/nexus-vue/gc.log,-Xmx3G"}; e.pop("SEUL", None); complet or e.update(SEUL="1")
+    J.unlink(missing_ok=True); e = {**os.environ, "JEU": str(BOB), "JOURNAL": "bob", "NOM": "Bob", "MONDE": "bob", "FPS": "60", "RES": os.environ.get("RES", "640x360"), "MEMOIRE": f"-Dnexus.essai.voyage=1,-Dnexus.salon={lire(SALON)},-Dnexus.lien.sanslocal=true,-Xlog:gc:file=/tmp/nexus-vue/gc.log,-Xlog:safepoint:file=/tmp/nexus-vue/arrets.log,-Xmx3G"}; e.pop("SEUL", None); complet or e.update(SEUL="1")
     subprocess.Popen([R / "vrai-client.sh"], env=e, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     def la():
         if "ouvert au multivers" in lire(J): return True
@@ -50,6 +50,13 @@ def porte_coupee(): # le serveur s'éteint pendant qu'il y est : il se retrouve 
 def renvoye(): # le serveur le renvoie : chez lui, devant sa porte, vivant, avec son sac
     aller(); d = len(lire(J)); rcon("a", "kick Bob"); ok("renvoyé : il est rentré chez lui", attendre(lambda: "Échangé avec" in lire(J)[d:], 25), lire(J)[d:][-1500:]); time.sleep(6); entier(d); print(journal(d)); subprocess.run([R / "vue.sh", "photo", "renvoye"])
 def entier(d): solo("execute in minecraft:overworld positioned 8 -60 8 if entity @a[name=Bob,distance=..12,nbt={Inventory:[{id:\"minecraft:diamond\",count:7}]}] unless entity @a[name=Bob,nbt={Health:0f}] run say SAC BON"); time.sleep(1); ok("dans son vrai monde, vivant, avec son sac", "SAC BON" in lire(J)[d:], lire(J)[d:][-1500:])
+def solo_tombe(): # son monde solo s'arrête : pendant qu'il en part, puis pendant qu'il est là-bas. Il joue toujours chez Alice
+    vivant = lambda d: (time.sleep(6), chez("a") and "Unreported exception" not in lire(J)[d:] and "All dimensions are saved" in lire(J)[d:])[1]; aller(); d = len(lire(J)); ok("tombé derrière lui, il joue toujours chez Alice", (solo_stop(), vivant(d))[1], lire(J)[d:][-1500:]); d = len(lire(J)); rcon("a", "kick Bob"); time.sleep(3); ok("renvoyé sans monde à lui : l'écran du jeu, pas de plantage", not chez("a") and "Unreported exception" not in lire(J)[d:]); subprocess.run([R / "vue.sh", "photo", "tombe"])
+def solo_stop(): (BOB / "commandes.txt").write_text("stop\n")
+def solo_tombe_pendant(): # le même, pile pendant qu'il en part
+    solo("gamemode survival Bob", "clear Bob", "give Bob diamond 7", "kill @e[type=nexus:porte]", "tp Bob 8 -60 1.5 0 8"); d = len(lire(J)); attendre(lambda: (solo(f"execute in minecraft:overworld positioned 8 -60 8 rotated 0 0 run nexus porte paire {lire(V / 'ia')} minecraft:overworld 8 -60 8"), time.sleep(1), "Porte ouverte" in lire(J)[d:])[-1], 40)
+    time.sleep(5); touche("keydown", "w"); attendre(lambda: "Départ de Bob" in lire(J)[d:], 20); solo_stop(); r = attendre(lambda: "Échangé avec" in lire(J)[d:], 30); touche("keyup", "w"); time.sleep(6)
+    ok("son monde tombé pendant le départ, il joue chez Alice", r and chez("a") and "Unreported exception" not in lire(J)[d:] and "on continue" in lire(J)[d:], journal(d)); ok("avec son sac, une seule fois", sac(), rcon("a", "data get entity Bob Inventory")); print(journal(d))
 def patienter(): # devant la porte 35 s, demi-tour assez loin pour tout lâcher, puis il revient et passe
     solo("gamemode survival Bob", "clear Bob", "give Bob diamond 7", "kill @e[type=nexus:porte]", "tp Bob 8 -60 1.5 0 8"); d = len(lire(J)); attendre(lambda: (solo(f"execute in minecraft:overworld positioned 8 -60 8 rotated 0 0 run nexus porte paire {lire(V / 'ia')} minecraft:overworld 8 -60 8"), time.sleep(1), "Porte ouverte" in lire(J)[d:])[-1], 40)
     ok("prêt d'avance", attendre(lambda: "Prêt à passer" in lire(J)[d:], 20)); time.sleep(35); ok("toujours prêt après 35 s, une seule préparation", lire(J)[d:].count("Prêt à passer") == 1 and "raté" not in lire(J)[d:], journal(d)); ok("et pas encore là-bas", not chez("a"))
@@ -68,5 +75,5 @@ def quitter(): # depuis l'autre serveur, vers le menu : son monde se sauve et se
 def bilan(): print(journal())
 def arreter(): subprocess.run(["pkill", "-f", f"gameDir {BOB}"]); subprocess.run(["pkill", "-f", v.ESSAI[1:]])
 if __name__ == "__main__":
-    if len(sys.argv) < 2 or sys.argv[1] not in ("preparer", "relancer", "jeu", "aller", "retour", "porte_coupee", "renvoye", "porte_fermee", "patienter", "tuer", "quitter", "bilan", "arreter"): sys.exit(__doc__)
+    if len(sys.argv) < 2 or sys.argv[1] not in ("preparer", "relancer", "jeu", "aller", "retour", "porte_coupee", "renvoye", "solo_tombe", "solo_tombe_pendant", "porte_fermee", "patienter", "tuer", "quitter", "bilan", "arreter"): sys.exit(__doc__)
     t = time.time(); globals()[sys.argv[1]](*([True] if "complet" in sys.argv else [])); print(f"{len(v.FAUTES)} échec, {time.time() - t:.0f} s"); sys.exit(bool(v.FAUTES))
