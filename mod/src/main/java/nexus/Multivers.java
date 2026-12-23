@@ -82,7 +82,7 @@ public final class Multivers {
     }
     /** Un inconnu nous appelle : sa clé suffit à vérifier sa signature, il devient voisin. */
     static Voisins.Voisin appel(String cle, String id, java.util.function.Predicate<byte[]> signe) {
-        Lien l = lien; if (l == null || !Lien.cleBonne(cle) ) return null;
+        Lien l = lien; if (l == null || !Lien.cleBonne(cle)) return null;
         try { if (!signe.test(l.commun(cle).getBytes(StandardCharsets.UTF_8))) return null; if (id.equals("?") || !Univers.idBon(id)) return null; return retenir(cle, id, id); } catch (IOException e) { return null; }
     }
     /** Un univers dit son nom à lui, ou en change : la liste suit. */

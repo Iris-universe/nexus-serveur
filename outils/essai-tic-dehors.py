@@ -21,12 +21,15 @@ class Jeu:
     def __init__(s, moi, voisin, fil):
         s.moi, s.voisin, s.ouvert, s.recu, s.dit, s.v, fait = moi, voisin, True, [], {}, threading.Lock(), s
         class H(http.server.BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
             def log_message(self, *a): pass
             def do_POST(self):
                 m = json.loads(self.rfile.read(int(self.headers["Content-Length"]))); j = fait; p = [j.voisin] if j.ouvert else []
                 with j.v: courrier, j.recu, j.dit = j.recu, [], m
                 for c in m["courrier"]: fil(j, c["msg"])
-                b = json.dumps({"lieux": ["l1"], "moi": j.moi, "arret": False, "internet": False, "entree": False, "portes": p, "entrees": p, "passages": p, "courrier": [{"de": j.voisin, "msg": x} for x in courrier], "vus": 1, "sens": [], "ecran": ""}).encode(); self.send_response(200); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+                b = json.dumps({"lieux": ["l1"], "moi": j.moi, "arret": False, "internet": False, "entree": False, "portes": p, "entrees": p, "passages": p, "courrier": [{"de": j.voisin, "msg": x} for x in courrier], "vus": 1, "sens": [], "ecran": ""}).encode(); self.send_response(200); self.send_header("Content-Length", str(len(b))); self.end_headers()
+                try: self.wfile.write(b)
+                except OSError: pass                    # nid tué net
         s.srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H); threading.Thread(target=s.srv.serve_forever, daemon=True).start(); s.port = s.srv.server_address[1]
     def poser(s, m):
         with s.v: s.recu.append(m)
@@ -65,11 +68,11 @@ def tempete(d, i):
     while time.time() < fin:
         b.veiller(); time.sleep(.02)
         if time.time() > prochain: q = HASARD.choice("ab"); b.tuer(q); b.lancer(q); n += 1; prochain = time.time() + HASARD.uniform(.5, 5)
-    b.pertes = False; b.a.ouvert = b.b.ouvert = False; attendre(lambda: b.ici() != b.la(), 25); time.sleep(1); allers = sum(1 for l in b.log().splitlines() if "arrivé chez" in l); passages = sum(1 for v, m in b.tout if m["t"] == "recu")
+    b.pertes = False; b.a.ouvert = b.b.ouvert = False; time.sleep(4); attendre(lambda: b.ici() != b.la(), 25); time.sleep(1); allers = sum(1 for l in b.log().splitlines() if "arrivé chez" in l); passages = sum(1 for v, m in b.tout if m["t"] == "recu")
     ok(f"tempête {i} : {passages} accusés, {n} nids tués net ; jamais deux, jamais aucun, un seul à la fin", b.max == 0 and b.zero == 0 and b.ici() != b.la() and passages > 5, (b.max, b.zero, b.ici(), b.la(), b.passage()["phase"], b.log())); b.fermer()
 
 def menteur(d):
-    b = Banc(d / "m", False); b.b.ouvert = False; ok("il part, il vit là-bas", attendre(lambda: b.la() and not b.ici(), 25), b.log()); p = b.passage(); ok("son nid sait où il est", p["phase"] == "dehors" and attendre(lambda: (b.a.dit.get("chez") or {}).get("univers") == "loin", 5), p); ok("une copie dort chez lui", len(list((b.d / "na/endormies").glob("*.endormi"))) == 1)
+    b = Banc(d / "m", False); b.coupe = lambda vers, m: vers is b.b and m["t"] == "fiche"; ok("il part, il vit là-bas", attendre(lambda: b.la() and not b.ici(), 25), b.log()); attendre(lambda: b.passage()["phase"] == "dehors", 8); p = b.passage(); ok("son nid sait où il est", p["phase"] == "dehors" and attendre(lambda: (b.a.dit.get("chez") or {}).get("univers") == "loin", 5), p); ok("une copie dort chez lui", len(list((b.d / "na/endormies").glob("*.endormi"))) == 1)
     vrai = b.hote()["tic"]; b.tuer("b"); envoi = lambda h, f, n=p["n"], **k: b.a.poser({"t": "tic", "h": h, "n": n, "maison": "maison", "nid": "nexus", "fichier": f, **k})
     def refuse(nom, f, **k): h = "%016x" % HASARD.getrandbits(64); envoi(h, f, **k); ok("refusé : " + nom, attendre(lambda: any(m == {"t": "refus", "h": h} for _, m in b.tout), 6) and not b.ici(), b.log())
     e, prog, sec = tic.lire(vrai); fait = lambda **k: ticz.json_z(tic.ecrire({**e, "g": 9, **k}, prog, sec))
