@@ -3,6 +3,9 @@
 #   essais du mod → vrai client avec tout le modpack → monde sauvegardé → serveur mis à jour (si personne ne joue) → modpack → commit + push + version GitHub
 set -euo pipefail; cd "$(dirname "$0")/.."; V=$(sed -n "s/^version = '\(.*\)'/\1/p" mod/build.gradle); N=${1:?ce qui change}
 [ -s "notes/$V.md" ] || { echo "écris d'abord notes/$V.md (patch note pour le joueur : titre, puis une ligne « - » par nouveauté ; image facultative notes/$V.png)"; exit 2; }
+# sans nexus-lien pour les quatre systèmes, le mod marche mais le multivers est coupé ; un vieux nexus-lien n'a pas le nid de Tic
+for x in linux-x64 windows-x64.exe mac-arm64 mac-x64; do [ -s "lien/dist/nexus-lien/$x" ] || M=1; done; [ "$(cat lien/dist/nexus-lien/source 2>/dev/null)" = "$(git rev-parse HEAD:lien/src)" ] || M=1
+[ -z "${M:-}" ] || { echo "lien/dist/nexus-lien manque ou n'est pas à jour : copie celui de ~/projets/nexus-serveur (cp -r ~/projets/nexus-serveur/lien/dist lien/), ou refais-le (lien/construire.sh + action GitHub pour Mac), puis git rev-parse HEAD:lien/src > lien/dist/nexus-lien/source"; exit 2; }
 export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
 python3 outils/ressources.py >/dev/null
 [ "${SANS_ESSAIS:-}" ] || outils/essais.sh
