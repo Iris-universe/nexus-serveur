@@ -253,7 +253,7 @@ public final class Plan {
         for (float[] m : l) { JsonArray x = new JsonArray(); for (int k = 0; k < 6; k++) x.add(r(Math.clamp(m[k] - a[k % 3], 0, b[k % 3] - a[k % 3]))); x.add(String.format("#%06x", (int) m[6])); x.add((int) m[7]); bo.add(x); }
         e.add("bion"); e.add("plan"); o.addProperty("nom", nom); o.addProperty("etat", "idee"); o.add("mm", t); o.addProperty("effet", resume()); o.add("etiquettes", e); o.add("boites", bo);
         if (puce()) o.addProperty("puce", radio() ? "radio" : "fil"); if (montage != null && b[0] - a[0] == mm && b[1] - a[1] == mm && b[2] - a[2] == mm) for (String k : List.of("accroches", "prises")) if (montage.has(k)) o.add(k, montage.get(k));
-        JsonArray co = new JsonArray(); for (Connecteur c : connecteurs()) co.add(new Connecteur(c.x() - a[0], c.y() - a[1], c.z() - a[2], c.vers(), c.taille()).json()); o.add("connecteurs", co); o.add("plan", json()); return o;
+        JsonArray co = new JsonArray(); for (Connecteur c : connecteurs()) { JsonObject q = new Connecteur(c.x() - a[0], c.y() - a[1], c.z() - a[2], c.vers(), c.taille()).json(); if (dessin != null && !c.plaque()) q.addProperty("petit", true); co.add(q); } o.add("connecteurs", co); o.add("plan", json()); return o;
     }
     /** Ce qu'il fait, en une ligne. */
     public String resume() {

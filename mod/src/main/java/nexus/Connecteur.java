@@ -23,7 +23,7 @@ public record Connecteur(float x, float y, float z, Direction vers, int taille) 
     private static final Direction[] COTES = Direction.values(); private static final Direction.Axis[] AXES = Direction.Axis.values();
 
     // --- le lire -----------------------------------------------------------------------------------------------------------------------
-    /** `"connecteurs": ["sud", {"vers": "haut", "ou": [32, 64, 32], "taille": 28}]`. Un nom seul : au milieu de ce côté. Là où la plaque tient, un petit devient une plaque. */
+    /** `"connecteurs": ["sud", {"vers": "haut", "ou": [32, 64, 32], "taille": 28}]`. Un nom seul : au milieu de ce côté. Là où la plaque tient, un petit devient une plaque, sauf s'il dit `"petit": true` (un adaptateur). */
     static List<Connecteur> lire(JsonObject o, List<Integer> t) {
         List<Connecteur> l = new ArrayList<>(); if (Univers.liste(o, "connecteurs").size() > MAX) throw new IllegalStateException("connecteurs : " + MAX + " au plus");
         for (JsonElement e : Univers.liste(o, "connecteurs")) {
@@ -31,7 +31,7 @@ public record Connecteur(float x, float y, float z, Direction vers, int taille) 
             int a = d.getAxis().ordinal(); int[] m = {t.get(0), t.get(1), t.get(2)}; float[] p = {m[0] / 2f, m[1] / 2f, m[2] / 2f}; p[a] = d.getAxisDirection() == Direction.AxisDirection.POSITIVE ? m[a] : 0;
             if (c.has("ou")) for (int i = 0; i < 3; i++) { p[i] = c.getAsJsonArray("ou").get(i).getAsFloat(); if (!(p[i] >= 0 && p[i] <= m[i])) throw new IllegalStateException("connecteurs : hors de la pièce"); }
             int s = c.has("taille") ? c.get("taille").getAsInt() : PETIT, u = (a + 1) % 3, w = (a + 2) % 3; if (s != GRAND && s != PLAT && s != PETIT) throw new IllegalStateException("connecteurs : taille " + PETIT + ", " + PLAT + " ou " + GRAND);
-            if (s == PETIT && Math.min(Math.min(p[u], m[u] - p[u]), Math.min(p[w], m[w] - p[w])) >= PLAT / 2) s = PLAT;
+            if (s == PETIT && !c.has("petit") && Math.min(Math.min(p[u], m[u] - p[u]), Math.min(p[w], m[w] - p[w])) >= PLAT / 2) s = PLAT;
             l.add(new Connecteur(p[0], p[1], p[2], d, s));
         }
         return List.copyOf(l);

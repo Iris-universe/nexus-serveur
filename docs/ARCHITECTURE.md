@@ -258,7 +258,7 @@ La vraie page de xerboxion.org, dans un navigateur du jeu ([MCEF](https://github
 - Que des pages `https`. Un lien qui veut ouvrir une fenêtre s'ouvre dans le téléphone.
 - Essais : `-Dnexus.telephone=https://…` change la page d'accueil.
 
-## Les plans : inventer un bion en jeu (`Plan`, `Programme`, `Plans`, `Etabli`, `client/EtabliEcran`)
+## Les plans : inventer un bion en jeu (`Plan`, `Croquis`, `Moule`, `Fiche`, `Programme`, `Plans`, `Etabli`, `client/EtabliEcran`)
 Capacité `plan@1`. L'établi est une pièce d'univers (`"machine": {"etabli": {}}`, `outils/piece-etabli.py`), pas un bloc.
 
 **Un plan est une donnée**, la même en jeu, sur le disque, dans un sac ou dans une PR :
@@ -282,7 +282,21 @@ Règle dans `univers.json` : `"plans": {"fabriquer": "tous|admins|personne", "ve
 
 Pour la suite (PCB) : `Plan.besoin()` dit quels composants, `Electronique.de` donne les points à relier, `Plans.inscrire(plan, false)` donne la pièce finie.
 
-Ce que le jeu simplifie, et que l'export dit : ni fils, ni vis, ni jeu entre les pièces, courant non compté.
+**Dessiner en 3D** (`Croquis`, champ `dessin` du plan ; absent : l'ancienne forme en 16 × 16 × 16, qui reste lue et fabriquée telle quelle) :
+```json
+"dessin": {"paroi": 3, "couvercle": 1, "solides": [[0, 0, 0, 0, 64, 64, 64, 2, 1, 3, 0]], "ajouts": [["connecteur", 0, 32, 32, 28]], "carte": {"…": "…"}}
+```
+- `solides` (48 au plus) : genre (0 boîte, 1 tube, 2 boule), deux coins en mm, arrondi, axe, couleur, 1 si ça creuse. Les pleins sont vidés ensemble, à `paroi` mm. `miroir` répète tout de l'autre côté.
+- `ajouts` (32 au plus) : une pièce sur une face, `[genre, côté, u, v, taille]`. Sa profondeur n'est pas écrite : elle se cherche (`Croquis.Masse.surface`), donc tirer la face emmène la pièce et ses trous.
+- `carte` : un vrai circuit, ses boîtes et ses trous de vis, copiés du circuit. Un plot percé pousse sous chaque trou.
+- Un composant fait son trou lui-même (`Croquis.figer`) : son vrai contour, une ouverture devant ce qu'on voit, la prise USB d'une carte et la place du câble.
+- `Croquis.volume(plan, FERME | CORPS | COUVERCLE, fin)` est la **seule source** : aperçu, vérification, boîtes du monde et STL en sortent. Le couvercle a une lèvre de 3 mm, avec 0,2 mm de jeu.
+- `Moule` coupe cette forme en 66 cases au plus par axe, calées sur les faces : poids, air, parois fines, plafonds dans le vide, et les boîtes vues dans le monde. Environ 50 ms, **jamais sur le fil du serveur** : `Plan.prevoir` calcule à côté, puis le geste revient.
+- La coque imprimée garde les trous de ce qui viendra dedans (`figes`), donc `Plan.forme` dit toujours laquelle va avec quel plan.
+- Retoucher un ancien plan (`Plan.enDessin`) garde ses cases dessous et change ses connecteurs automatiques en `ajouts`, au même endroit.
+- **Exporter** (`Fiche`) : `corps.stl` et `couvercle.stl` (ou `coque.stl`), `connecteur.stl`, `circuit.kicad_pcb`, `a-lire.txt` (composants, vis, aimants, étapes, alertes) et le plan.
+
+Ce que le jeu simplifie, et que l'export dit : ni la place des fils et des soudures, courant non compté.
 Pas encore vérifié : un bout de coque qui ne tient à rien.
 
 ## Imprimer en 3D (`Imprimante`, `client/Impression`, `outils/pieces-imprimante.py`)
@@ -405,7 +419,7 @@ Un seul connecteur, hermaphrodite, dans quatre sens. En vrai il est dessiné, ja
 - **Les anciennes constructions** : un cadre sauvé sans `liens` date d'avant les connecteurs (`a` : relié au simple contact) ; `liens` 1, d'avant la plaque (`m` : ses connecteurs s'accouplent tous entre eux). Une pièce reprise puis reposée perd la marque.
 - **La forme** : `Connecteur.loger` creuse le logement, l'appui, les avant-trous et le passage des fils dans une coque ; `Connecteur.corps` est la plaque à imprimer. `outils/connecteur.py` a les mêmes cotes pour les images. Un connecteur couvert n'est pas dessiné.
 - **Le monter** (`Monture`, touche V) : l'état est dans la pièce, `mon`, 12 bits par connecteur (plaque, 4 aimants, 4 vis, 3 fils) ; absent = tout est monté, donc rien ne change pour l'existant. Plaque et moins de 4 manques : il tient ; 1 à 3 manques : il est mou, une secousse le fait tomber s'il n'a rien dessous. Sans ses trois fils, il tient mais ne relie rien.
-- **Les plans** en reçoivent d'office (`Plan.connecteurs`) sur chaque face dont le milieu est plein.
+- **Les plans** en reçoivent d'office (`Plan.connecteurs`) sur chaque face dont le milieu est plein ; dessinés en 3D, ils ont ceux qu'on y pose. `"petit": true` garde un 16 là où la plaque tiendrait : c'est ainsi qu'on fait un adaptateur.
 - **`Volume`** : des formes pleines, creusées et arrondies → une peau toujours fermée, simplifiée, en STL. Quelques secondes de calcul : jamais sur le fil du jeu.
 - `outils/pieces-connecteurs.py` se relance après les autres `pieces-*.py`, qui réécrivent les pièces.
 
