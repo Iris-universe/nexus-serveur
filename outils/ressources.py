@@ -188,6 +188,8 @@ def piece(id):
     elif id == "nema17": d.rectangle((2, 4, 13, 15), fill=(40, 42, 52)); d.rectangle((2, 4, 13, 6), fill=AR); d.rectangle((2, 13, 13, 15), fill=AR); d.rectangle((7, 0, 8, 3), fill=(225, 230, 240))
     elif id == "galet": d.ellipse((2, 2, 13, 13), fill=(30, 31, 38)); d.ellipse((4, 4, 11, 11), fill=(235, 120, 60)); d.ellipse((7, 7, 8, 8), fill=(40, 40, 50))
     elif id == "pico": carte(V, 7, 16); d.rectangle((7, 6, 8, 8), fill=(20, 22, 28)); d.rectangle((7, 0, 8, 1), fill=AR)
+    elif id == "esp32": carte((28, 30, 40), 9, 16); d.rectangle((5, 1, 10, 7), fill=AR); d.rectangle((7, 14, 8, 15), fill=(150, 156, 172))
+    elif id == "ir": d.line((4, 9, 4, 14), fill=AR); d.line((6, 9, 6, 13), fill=AR); d.ellipse((2, 2, 7, 10), fill=(90, 40, 110)); d.rectangle((9, 5, 14, 11), fill=(24, 24, 30)); d.ellipse((10, 5, 13, 9), fill=(56, 50, 66)); [d.line((x, 11, x, 14), fill=AR) for x in (10, 12, 14)]
     elif id == "led":
         for x, y, c in ((1, 2, (255, 80, 80)), (6, 5, (110, 230, 110)), (11, 2, (100, 130, 255))): d.line((x + 1, y + 6, x + 1, y + 10), fill=AR); d.line((x + 3, y + 6, x + 3, y + 9), fill=AR); d.ellipse((x, y, x + 4, y + 6), fill=c); d.point((x + 1, y + 2), fill=(255, 255, 255))
     elif id == "pogo": d.rectangle((1, 9, 14, 13), fill=(30, 33, 44)); [d.rectangle((x, 4, x + 1, 9), fill=O) for x in (2, 5, 8, 11)]

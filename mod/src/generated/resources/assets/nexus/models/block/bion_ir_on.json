@@ -1,0 +1,18 @@
+{
+ "loader": "neoforge:obj",
+ "model": "nexus:models/obj/bion_ir_on.obj",
+ "flip_v": true,
+ "automatic_culling": false,
+ "shade_quads": true,
+ "emissive_ambient": true,
+ "render_type": "minecraft:cutout_mipped",
+ "textures": {
+  "d": "nexus:block/bion_ir_d_on",
+  "e": "nexus:block/bion_ir_e_on",
+  "n": "nexus:block/bion_ir_n_on",
+  "s": "nexus:block/bion_ir_s_on",
+  "u": "nexus:block/bion_ir_u_on",
+  "w": "nexus:block/bion_ir_w_on",
+  "particle": "nexus:block/bion_ir_d_on"
+ }
+}

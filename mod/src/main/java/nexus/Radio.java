@@ -4,12 +4,14 @@ import java.util.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.Level;
+import net.minecraft.world.level.*;
+import net.minecraft.world.phys.*;
 
-/** Les bions radio chargés de chaque dimension : un registre, pas une recherche dans le monde. */
+/** Les bions radio et infrarouge chargés de chaque dimension : un registre, pas une recherche dans le monde. */
 final class Radio {
     static final int PORTEE = 128;
     private static final Map<ResourceKey<Level>, Set<BlockPos>> PAR_MONDE = new HashMap<>();
+    static boolean concerne(CadreBE b) { return b.a("bion_radio") || b.a("bion_ir"); }
     static void entrer(ServerLevel l, BlockPos p) { PAR_MONDE.computeIfAbsent(l.dimension(), k -> new HashSet<>()).add(p.immutable()); }
     static void sortir(ServerLevel l, BlockPos p) { var s = PAR_MONDE.get(l.dimension()); if (s != null) s.remove(p); }
     static void vider() { PAR_MONDE.clear(); }
@@ -17,14 +19,31 @@ final class Radio {
     static void emettre(ServerLevel l, List<CadreBE.Noeud> de, int ticks) {
         Set<BlockPos> tous = PAR_MONDE.get(l.dimension());
         if (tous == null || tous.isEmpty()) return;
-        BlockPos ant = null; Set<Posee> faits = new HashSet<>();
-        for (var n : de) { faits.add(n.p()); if (n.p().pose.id().equals("bion_radio")) ant = n.be().getBlockPos(); }
+        BlockPos ant = null; List<CadreBE.Noeud> yeux = new ArrayList<>(); Set<Posee> faits = new HashSet<>();
+        for (var n : de) { faits.add(n.p()); if (n.p().pose.id().equals("bion_radio")) ant = n.be().getBlockPos(); if (n.p().pose.id().equals("bion_ir")) yeux.add(n); }
+        if (!yeux.isEmpty()) eclairer(l, yeux, List.copyOf(tous), faits, ticks);
         if (ant == null) return;
         // un cubion sur tuyau qui a une radio dedans : le signal le fait partir ou s'arrêter
         for (CubionTuyau c : l.getEntitiesOfClass(CubionTuyau.class, new net.minecraft.world.phys.AABB(ant).inflate(PORTEE), CubionTuyau::radio)) c.basculer();
         for (BlockPos p : List.copyOf(tous)) {
             if (!p.closerThan(ant, PORTEE) || !l.isLoaded(p) || !(l.getBlockEntity(p) instanceof CadreBE r)) continue;
             for (Posee q : List.copyOf(r.poses())) if (q.pose.id().equals("bion_radio") && !faits.contains(q)) { var g = r.relies(q); for (var n : g) faits.add(n.p()); CadreBE.allumer(g, ticks); }
+        }
+    }
+    static final int VUE = 16;
+    private static Vec3 ou(CadreBE b, Posee p) { return p.pose.boite().getCenter().add(Vec3.atLowerCornerOf(b.getBlockPos())); }
+    /** L'infrarouge part droit devant (35° de chaque côté) et s'arrête au premier mur. Il passe à travers le verre. */
+    private static void eclairer(ServerLevel l, List<CadreBE.Noeud> yeux, List<BlockPos> tous, Set<Posee> faits, int ticks) {
+        for (var o : yeux) {
+            Vec3 a = ou(o.be(), o.p()), vers = Vec3.atLowerCornerOf(o.p().pose.dir().getNormal());
+            for (BlockPos p : tous) {
+                if (!p.closerThan(o.be().getBlockPos(), VUE + 1) || !l.isLoaded(p) || !(l.getBlockEntity(p) instanceof CadreBE r)) continue;
+                for (Posee q : List.copyOf(r.poses())) if (q.pose.id().equals("bion_ir") && !faits.contains(q)) {
+                    Vec3 b = ou(r, q), d = b.subtract(a); double n = d.length(); if (n > VUE || n < 1e-3 || d.dot(vers) < .819 * n) continue;
+                    if (l.isBlockInLine(new ClipBlockStateContext(a, b, s -> s.canOcclude() && !(s.getBlock() instanceof CadreBlock))).getType() != HitResult.Type.MISS) continue;
+                    var g = r.relies(q); for (var m : g) faits.add(m.p()); CadreBE.allumer(g, ticks);
+                }
+            }
         }
     }
     private Radio() {}

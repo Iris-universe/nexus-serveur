@@ -1,0 +1,18 @@
+{
+ "loader": "neoforge:obj",
+ "model": "nexus:models/obj/bion_lumiere.obj",
+ "flip_v": true,
+ "automatic_culling": false,
+ "shade_quads": true,
+ "emissive_ambient": true,
+ "render_type": "minecraft:cutout_mipped",
+ "textures": {
+  "d": "nexus:block/bion_lumiere_d",
+  "e": "nexus:block/bion_lumiere_e",
+  "n": "nexus:block/bion_lumiere_n",
+  "s": "nexus:block/bion_lumiere_s",
+  "u": "nexus:block/bion_lumiere_u",
+  "w": "nexus:block/bion_lumiere_w",
+  "particle": "nexus:block/bion_lumiere_d"
+ }
+}

@@ -9,7 +9,7 @@ import java.util.*;
 public final class Catalogue {
     public record Piece(String id, String nom, int prix) {}
     public record Bion(String id, String nom, String etat, int mm, int ep, String effet, Map<String, Integer> recette, List<Integer> taille, boolean bouton, Montage montage, int leds) {
-        Bion(String id, String nom, String etat, int mm, int ep, String effet, Map<String, Integer> recette, int leds) { this(id, nom, etat, mm, ep, effet, recette, List.of(), id.equals("bion_interface") || id.equals("bion_nfc") || id.equals("dock"), Montage.du(id), leds); }
+        Bion(String id, String nom, String etat, int mm, int ep, String effet, Map<String, Integer> recette, int leds) { this(id, nom, etat, mm, ep, effet, recette, List.of(), id.equals("bion_interface") || id.equals("bion_nfc") || id.equals("dock") || id.equals("bion_lumiere"), Montage.du(id), leds); }
         public boolean creux() { return montage.creux(); }
         public int[] enMm() { return taille.size() == 3 ? new int[]{taille.get(0), taille.get(1), taille.get(2)} : new int[]{mm, mm, plaque() ? ep : mm}; }
         /** La boîte de cases qu'elle prend, en mm. */

@@ -19,7 +19,7 @@ Java 1.21.1, NeoForge. Tout le code d'ici est libre (MIT).
 | **Poser** | un fantôme montre l'endroit exact, l'aimant l'aligne avec ses voisins. Dans un cubion : vise à travers la cage. **Accroupi** : zoom, pas de 16 mm, molette = tourner |
 | **Prendre dans les mains** | main vide, clic droit : gros plan, on tourne à la souris, on repose. Un cubion garde tout ce qu'il contient. **V** : revoir ce qu'on a en main |
 | **Décrocher** | clic gauche : seulement ce qu'on vise |
-| **Signal** | micro, gyroscope, badge NFC, interface ou redstone allument le cubion et ses voisins ; la radio porte à 128 blocs ; la face RGB éclaire ; il sort de la redstone |
+| **Signal** | micro, gyroscope, badge NFC, interface ou redstone allument le cubion et ses voisins ; la radio porte à 128 blocs, l'infrarouge à 16, droit devant et sans mur ; la face RGB et le bion lumière éclairent ; il sort de la redstone |
 | **Faces matrice LED** | 8 × 8 en couleurs ou 16 × 16 rouge : clic droit pour dessiner dessus. Le dessin suit la face ; accroupi + clic droit pour la reprendre |
 | **Dock** | ce qui est posé dessus a du courant ; clic droit pour allumer ou couper |
 | **Magasin stellaire** | une borne : panier, coordonnées, 1 minute, et un vaisseau pose le colis |

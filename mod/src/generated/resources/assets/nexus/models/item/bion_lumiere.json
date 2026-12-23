@@ -1,0 +1,103 @@
+{
+ "loader": "neoforge:obj",
+ "model": "nexus:models/obj/bion_lumiere_main.obj",
+ "flip_v": true,
+ "automatic_culling": false,
+ "shade_quads": true,
+ "emissive_ambient": true,
+ "render_type": "minecraft:cutout_mipped",
+ "textures": {
+  "d": "nexus:block/bion_lumiere_d",
+  "e": "nexus:block/bion_lumiere_e",
+  "n": "nexus:block/bion_lumiere_n",
+  "s": "nexus:block/bion_lumiere_s",
+  "u": "nexus:block/bion_lumiere_u",
+  "w": "nexus:block/bion_lumiere_w",
+  "particle": "nexus:block/bion_lumiere_d"
+ },
+ "gui_light": "side",
+ "display": {
+  "gui": {
+   "rotation": [
+    20,
+    215,
+    0
+   ],
+   "scale": [
+    1.05,
+    1.05,
+    1.05
+   ]
+  },
+  "ground": {
+   "translation": [
+    0,
+    3,
+    0
+   ],
+   "scale": [
+    0.5,
+    0.5,
+    0.5
+   ]
+  },
+  "fixed": {
+   "scale": [
+    0.6,
+    0.6,
+    0.6
+   ]
+  },
+  "thirdperson_righthand": {
+   "rotation": [
+    75,
+    45,
+    0
+   ],
+   "translation": [
+    0,
+    2.5,
+    0
+   ],
+   "scale": [
+    0.5,
+    0.5,
+    0.5
+   ]
+  },
+  "firstperson_righthand": {
+   "rotation": [
+    0,
+    200,
+    0
+   ],
+   "translation": [
+    0,
+    2,
+    0
+   ],
+   "scale": [
+    0.6,
+    0.6,
+    0.6
+   ]
+  },
+  "firstperson_lefthand": {
+   "rotation": [
+    0,
+    160,
+    0
+   ],
+   "translation": [
+    0,
+    2,
+    0
+   ],
+   "scale": [
+    0.6,
+    0.6,
+    0.6
+   ]
+  }
+ }
+}

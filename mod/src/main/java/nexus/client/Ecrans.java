@@ -60,7 +60,7 @@ public final class Ecrans {
     }
 
     static class MagasinEcran extends Base {
-        Reseau.MagasinVu v; final Map<String, Integer> panier = new LinkedHashMap<>(); EditBox cx, cz; boolean vente; long recu;
+        Reseau.MagasinVu v; final Map<String, Integer> panier = new LinkedHashMap<>(); EditBox cx, cz; boolean vente; long recu; int haut0;
         MagasinEcran(Reseau.MagasinVu v) { super("Magasin stellaire", 344, 222); this.v = v; recu = System.currentTimeMillis(); }
         void recevoir(Reseau.MagasinVu n) { if (n.mot().equals("Commande partie")) panier.clear(); v = n; recu = System.currentTimeMillis(); }
         @Override protected void init() {
@@ -73,9 +73,10 @@ public final class Ecrans {
             bouton(g, mx, my, gx + 176, gy + 5, 50, 15, "Vendre", true, vente, () -> vente = true);
             g.fill(gx + 228, gy + 26, gx + 229, gy + haut - 8, TRAIT);
             ItemStack bulle = ItemStack.EMPTY;
-            int i = 0;
+            int i = 0, rangs = (Catalogue.PIECES.size() + 1) / 2; haut0 = Math.clamp(haut0, 0, Math.max(0, rangs - RANGS));
+            if (!vente && rangs > RANGS) { int h = RANGS * 24 - 1, b = h * RANGS / rangs; g.fill(gx + 224, gy + 27, gx + 226, gy + 27 + h, CARTE); g.fill(gx + 224, gy + 27 + (h - b) * haut0 / (rangs - RANGS), gx + 226, gy + 27 + (h - b) * haut0 / (rangs - RANGS) + b, VIF); }
             if (!vente) for (var p : Catalogue.PIECES.values()) {
-                int x = gx + 8 + i % 2 * 109, y = gy + 27 + i / 2 * 24; i++;
+                int x = gx + 8 + i % 2 * 109, y = gy + 27 + (i / 2 - haut0) * 24, rang = i++ / 2 - haut0; if (rang < 0 || rang >= RANGS) continue;
                 ItemStack s = objet("nexus", p.id());
                 if (carte(g, mx, my, x, y, s, p.nom(), p.prix() + " cr", panier.getOrDefault(p.id(), 0))) bulle = s;
                 zones.add(new Zone(x, y, 106, 23, () -> panier.merge(p.id(), hasShiftDown() ? 8 : 1, (a, b) -> Math.min(Magasin.PAR_LIGNE, a + b))));
@@ -104,6 +105,8 @@ public final class Ecrans {
             if (!v.mot().isEmpty() && System.currentTimeMillis() - recu < 4000) t(g, font.plainSubstrByWidth(v.mot(), 102), x, gy + haut - 12, VIF);
             if (!bulle.isEmpty()) g.renderTooltip(font, bulle, mx, my);
         }
+        private static final int RANGS = 8;
+        @Override public boolean mouseScrolled(double x, double y, double dx, double dy) { haut0 -= (int) Math.signum(dy); return true; }
         boolean carte(GuiGraphics g, int mx, int my, int x, int y, ItemStack s, String nom, String prix, int n) {
             boolean sur = mx >= x && mx < x + 106 && my >= y && my < y + 23;
             g.fill(x, y, x + 106, y + 23, sur ? SURVOL : CARTE); g.renderOutline(x, y, 106, 23, n > 0 ? VIF : TRAIT); g.renderItem(s, x + 4, y + 3);

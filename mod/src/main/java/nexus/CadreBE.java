@@ -49,7 +49,7 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
         for (Posee q : l) if (!libre(q.pose)) return false;
         if (poses.size() + l.size() > POSES_MAX) return false;
         poses.addAll(l); alimenter(l); change();
-        if (level instanceof ServerLevel s && a("bion_radio")) Radio.entrer(s, worldPosition);
+        if (level instanceof ServerLevel s && Radio.concerne(this)) Radio.entrer(s, worldPosition);
         return true;
     }
     public boolean ajouter(Pose p) { return ajouter(p, CustomData.EMPTY); }
@@ -71,14 +71,14 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
         var dock = surDock(p); List<Posee> dedans = dedans(p);
         ItemStack s = Paquet.fermer(p, dedans);
         poses.remove(p); poses.removeAll(dedans); debrancher(dock);
-        if (level instanceof ServerLevel l && !a("bion_radio")) Radio.sortir(l, worldPosition);
+        if (level instanceof ServerLevel l && !Radio.concerne(this)) Radio.sortir(l, worldPosition);
         change();
         return s;
     }
     /** Une seule pièce : ce qui est autour ou dedans ne bouge pas. */
     ItemStack retirerSeule(Posee p) {
         if (p == null || !poses.contains(p)) return ItemStack.EMPTY; var dock = surDock(p); poses.remove(p); debrancher(dock); ItemStack s = Paquet.fermer(p, List.of());
-        if (level instanceof ServerLevel l && !a("bion_radio")) Radio.sortir(l, worldPosition); change(); return s;
+        if (level instanceof ServerLevel l && !Radio.concerne(this)) Radio.sortir(l, worldPosition); change(); return s;
     }
     /** Deux demi-frames qui se touchent deviennent un cubion ; ce qui est monté dessus reste en place. */
     void fondre(Pose p) {
@@ -181,7 +181,7 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
         long t = level.getGameTime(), reste = Long.MAX_VALUE; boolean on = false; int lum = 0; List<Posee> allumees = new ArrayList<>();
         for (Posee p : poses) {
             if (p.jusqua > t) reste = Math.min(reste, p.jusqua - t); else p.jusqua = 0;
-            boolean avant = p.on; p.on = p.bascule || p.jusqua > t; if (p.on && !avant && p.pose.bion().venue()) allumees.add(p); on |= p.on; if (p.on) lum = Math.max(lum, p.pose.id().equals("face_rgb") || Univers.eclaire(p.pose.id()) ? 13 : Dessin.lumiere(p));
+            boolean avant = p.on; p.on = p.bascule || p.jusqua > t; if (p.on && !avant && p.pose.bion().venue()) allumees.add(p); on |= p.on; if (p.on) lum = Math.max(lum, p.pose.id().equals("face_rgb") || Univers.eclaire(p.pose.id()) ? 13 : p.pose.id().equals("bion_lumiere") ? 14 : Dessin.lumiere(p));
         }
         setChanged();
         BlockState s = getBlockState(), v = s.setValue(CadreBlock.ACTIF, on).setValue(CadreBlock.LUMIERE, lum);
@@ -225,7 +225,7 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
         }
         return f;
     }
-    @Override public void onLoad() { super.onLoad(); if (level instanceof ServerLevel s && a("bion_radio")) Radio.entrer(s, worldPosition); }
+    @Override public void onLoad() { super.onLoad(); if (level instanceof ServerLevel s && Radio.concerne(this)) Radio.entrer(s, worldPosition); }
     @Override public void setRemoved() { if (level instanceof ServerLevel s) Radio.sortir(s, worldPosition); super.setRemoved(); }
     @Override protected void saveAdditional(CompoundTag t, HolderLookup.Provider r) {
         super.saveAdditional(t, r);

@@ -64,6 +64,14 @@
   "pico": {
    "nom": "Pico 2",
    "prix": 40
+  },
+  "esp32": {
+   "nom": "ESP32 WROOM",
+   "prix": 35
+  },
+  "ir": {
+   "nom": "LED + œil infrarouge",
+   "prix": 15
   }
  },
  "bions": {
@@ -126,6 +134,30 @@
    },
    "mm": 64,
    "effet": "Répète le signal aux autres bions radio, à 128 blocs."
+  },
+  "bion_ir": {
+   "nom": "Bion infrarouge",
+   "etat": "essai",
+   "recette": {
+    "esp32": 1,
+    "ir": 1,
+    "coque": 1,
+    "aimant": 1
+   },
+   "mm": 64,
+   "effet": "Envoie le signal droit devant, à 16 blocs, à un autre bion infrarouge. Un mur l'arrête, pas le verre."
+  },
+  "bion_lumiere": {
+   "nom": "Bion lumière",
+   "etat": "essai",
+   "recette": {
+    "xiao_c3": 1,
+    "led": 1,
+    "coque": 1,
+    "aimant": 1
+   },
+   "mm": 32,
+   "effet": "Une lampe de 32 mm. Clic droit, ou n'importe quel signal, l'allume."
   },
   "face_rgb": {
    "nom": "Face RGB",

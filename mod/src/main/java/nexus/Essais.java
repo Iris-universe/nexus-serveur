@@ -420,4 +420,15 @@ public class Essais {
         h.assertTrue(b.ajouter(un) && b.trouver(un).on && b.trouver(deux).on, "rebranché"); b.retirerSeule(b.trouver(dock)); h.assertFalse(b.actif(), "sans dock, encore allumé");
         h.assertTrue(b.ajouter(dock), "dock remis"); CadreBE c = cadre(h, P.east(), 0, 0, "bion_gyro"); h.assertFalse(c.actif(), "le voisin"); h.succeed();
     }
+    @GameTest(template = "vide", timeoutTicks = 100) public static void l_infrarouge_va_droit_devant(GameTestHelper h) {
+        BlockPos A = new BlockPos(2, 1, 4), B = new BlockPos(2, 1, 0), M = new BlockPos(2, 1, 2); CadreBE a = cadre(h, A, "bion_ir"), b = cadre(h, B, "bion_ir"), dos = cadre(h, new BlockPos(0, 1, 4), "bion_ir");
+        a.impulsion(a.poses().get(0), 10); h.assertTrue(b.actif() && !dos.actif(), "devant : reçu, à côté : rien");
+        h.runAfterDelay(25, () -> { h.assertFalse(a.actif() || b.actif(), "boucle"); b.impulsion(b.poses().get(0), 10); h.assertFalse(a.actif(), "il émet aussi par derrière"); });
+        h.runAfterDelay(50, () -> { h.setBlock(M, Blocks.STONE); a.impulsion(a.poses().get(0), 10); h.assertFalse(b.actif(), "à travers la pierre"); });
+        h.runAfterDelay(75, () -> { h.setBlock(M, Blocks.GLASS); a.impulsion(a.poses().get(0), 10); h.assertTrue(b.actif(), "le verre l'arrête"); h.succeed(); });
+    }
+    @GameTest(template = "vide") public static void le_bion_lumiere_eclaire(GameTestHelper h) {
+        h.setBlock(P, Registre.CADRE.get()); CadreBE b = h.getBlockEntity(P); Pose p = new Pose("bion_lumiere", 30, 0, 30, NORD); b.ajouter(p); h.assertBlockProperty(P, CadreBlock.LUMIERE, 0);
+        b.basculer(b.trouver(p)); h.assertBlockProperty(P, CadreBlock.LUMIERE, 14); b.basculer(b.trouver(p)); h.assertBlockProperty(P, CadreBlock.LUMIERE, 0); h.succeed();
+    }
 }

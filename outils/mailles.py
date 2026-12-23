@@ -11,7 +11,7 @@ from PIL import Image
 P = Path(os.environ.get("PLANS", Path.home() / "projets")); L = Path(os.environ.get("LABO", Path.home() / "idees/labo/tout-en-cubions-et-bions"))
 SORTIE = Path(__file__).resolve().parent.parent / "mailles"; SORTIE.mkdir(exist_ok=True)
 CORPS, COUVERCLE, ARETE, BLANC, ROUGE, ACIER, NOIR, OR = (74, 80, 100), (112, 120, 146), (92, 99, 124), (236, 238, 244), (226, 92, 62), (176, 182, 196), (40, 42, 52), (228, 184, 84)
-ETAT = {"marche": (70, 220, 130), "essai": (255, 170, 60), "idee": (164, 148, 255)}
+ETAT = {"lampe": (255, 240, 205), "marche": (70, 220, 130), "essai": (255, 170, 60), "idee": (164, 148, 255)}
 T = trimesh.transformations
 ZY = T.rotation_matrix(-np.pi / 2, [1, 0, 0])           # plans : Z en haut → jeu : Y en haut
 def tour(axe, deg): return T.rotation_matrix(np.radians(deg), axe)
@@ -50,6 +50,9 @@ def face(stl, couleur, retourne=False):
     if retourne: m.apply_transform(tour([1, 0, 0], 180)); m.apply_translation([0, 0, -m.bounds[1][2]])
     m = peint(m, couleur); m.apply_translation([0, 0, 64]); return devant(m)
 def plaque(e=3): return boite([-58.7, -58.7, -64], [58.7, 58.7, -64 + e])
+def bion_ir():
+    """Le vrai boîtier : sa fenêtre d'émission regarde devant, l'œil et la prise sont derrière. Un fond sombre derrière les fenêtres."""
+    m = boitier(P / "bion-ir/3d/bion-ir_boite.stl", P / "bion-ir/3d/bion-ir_couvercle.stl", 64); m.apply_transform(tour([0, 1, 0], -90)); return trimesh.util.concatenate([m, peint(boite([-28] * 3, [28] * 3), (58, 20, 34))])
 def matrice(nom, stl, n, pas):
     """Une face en matrice LED, sa façade dehors. Devant les LED il n'y a que 0,2 mm de plastique : éteintes, on devine des ronds. Leur lumière est ajoutée par le jeu."""
     r = trimesh.util.concatenate([peint(tube(2.6, 63.9, 64.02, 12, x=(i - (n - 1) / 2) * pas, y=(j - (n - 1) / 2) * pas), (206, 210, 222)) for i in range(n) for j in range(n)]); m = lire(P / "face-led" / stl); c = (m.bounds[1][0] - m.bounds[0][0]) / 2
@@ -161,7 +164,7 @@ def piece(nom, vrai, simple, t, etat, n=64, detail=1400, projete=True):
             im = photo(vrai, v, t, n)
             if etat is None:   # une plaque blanche : autour de la photo, du blanc aussi, sinon le bord sombre se voit
                 im[(im == np.array(CORPS) * .35).all(2)] = np.array(BLANC) * .92; image(im if v in "ns" else np.full_like(im, 1) * np.array(BLANC) * .92, f"{nom}_{v}"); continue
-            for s, on in (("", 0), ("_on", 1)): image(temoin(im, ETAT[etat], on, t) if v == "n" else (im * .92 + np.array(ETAT[etat]) * .16 if on else im), f"{nom}_{v}{s}")
+            for s, on in (("", 0), ("_on", 1)): image(temoin(im, ETAT[etat], on, t) if v == "n" else (im * (.92 if etat != "lampe" else .5) + np.array(ETAT[etat]) * (.16 if etat != "lampe" else .5) if on else im), f"{nom}_{v}{s}")
         a = ecrire(nom, simple, t, vue_de); b = ecrire(nom + "_main", allege(vrai, detail), t, vue_de)
     else: a = ecrire(nom, simple, t, par_couleur(nom)); b = ecrire(nom + "_main", allege(vrai, detail), t, par_couleur(nom))
     print(f"{nom:16} vrai {len(vrai.faces):6} triangles → décor {a:4} faces, main {b:5}", flush=True)
@@ -191,6 +194,8 @@ A = {
  "bion_micro": lambda n: piece(n, boitier(*en_bion("micro", "xiao-s3", "micro:36x15x12"), 48), cube(48), 48, "idee"),
  "bion_nfc": lambda n: piece(n, boitier(*en_bion("nfc", "xiao-s3", "pn532"), 64), cube(64), 64, "idee", 128),
  "bion_radio": lambda n: piece(n, boitier(L / "bion-radio-corps.stl", L / "bion-radio-couvercle.stl", 64), cube(64), 64, "essai", 128),
+ "bion_ir": lambda n: piece(n, bion_ir(), cube(64), 64, "essai", 128),
+ "bion_lumiere": lambda n: piece(n, boitier(L / "bion32-lumiere-corps.stl", L / "bion32-lumiere-couvercle.stl", 32), cube(32), 32, "lampe"),
  "face_rgb": lambda n: piece(n, face(L.parent / "une-face-rgb/face-rgb-cube-face.stl", BLANC), plaque(), 128, "essai", 128),
  "face_matrice": lambda n: matrice(n, "matrice-rgb-5mm-8x8.stl", 8, 7.75),
  "face_matrice_16": lambda n: matrice(n, "matrice-5mm-16x16.stl", 16, 7.5),
