@@ -175,9 +175,10 @@ public final class Plan {
     private static final Set<String> EN_COURS = java.util.concurrent.ConcurrentHashMap.newKeySet();
     /** Prêt, ou bien on s'y met à côté, et on le saura en redemandant ; `apres` se fait sur le fil du serveur. */
     boolean prevoir(java.util.concurrent.Executor fil, Runnable apres) {
-        if (pret()) return true; String k = cleMoule(); if (EN_COURS.size() >= 4 || !EN_COURS.add(k)) return false; Plan p = copie();
+        if (pret()) return true; String k = cleMoule(); if (EN_COURS.size() >= 16 || !EN_COURS.add(k)) return false; Plan p = copie();
         java.util.concurrent.CompletableFuture.runAsync(p::calculer, net.minecraft.Util.backgroundExecutor()).whenComplete((x, e) -> { EN_COURS.remove(k); if (e == null && apres != null) fil.execute(apres); }); return false;
     }
+    boolean enCours() { return EN_COURS.contains(cleMoule()); }
     static final String ATTENDS = "Je calcule sa forme : réessaie dans un instant";
     /** Le nom de ce qui manque pour ce bloc, ou null. */
     public String manque(Programme.Sorte s) { if (!puce()) return "une puce"; if (s.besoin.isEmpty() || fait(s.besoin) || s.besoin.equals("contact") && !connecteurs().isEmpty()) return null; StringJoiner j = new StringJoiner(" ou "); for (var p : Catalogue.PIECES.values()) if (p.fait().equals(s.besoin)) j.add(p.nom()); return j.toString(); }

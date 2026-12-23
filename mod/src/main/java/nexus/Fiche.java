@@ -10,7 +10,7 @@ public final class Fiche {
     /** Quelques secondes : jamais sur le fil du jeu. */
     public static void ecrire(Plan p, Path d, String nom, Circuit circuit) throws IOException {
         Files.createDirectories(d); for (String f : List.of("coque.stl", "corps.stl", "couvercle.stl", "connecteur.stl", "circuit.kicad_pcb")) Files.deleteIfExists(d.resolve(f));
-        List<Runnable> l = new ArrayList<>(); if (p.ouvre()) { l.add(() -> poser(d.resolve("corps.stl"), p.stl(Croquis.CORPS))); l.add(() -> poser(d.resolve("couvercle.stl"), p.stl(Croquis.COUVERCLE))); } else l.add(() -> poser(d.resolve("coque.stl"), p.stl())); if (p.connecteurs().stream().anyMatch(Connecteur::plaque)) l.add(() -> poser(d.resolve("connecteur.stl"), Connecteur.corps().peau(.4, 4_000_000).stl())); l.forEach(Runnable::run);
+        List<Runnable> l = new ArrayList<>(); if (p.ouvre()) { l.add(() -> poser(d.resolve("corps.stl"), p.stl(Croquis.CORPS))); l.add(() -> poser(d.resolve("couvercle.stl"), p.stl(Croquis.COUVERCLE))); } else l.add(() -> poser(d.resolve("coque.stl"), p.stl())); if (p.connecteurs().stream().anyMatch(Connecteur::plaque)) l.add(() -> poser(d.resolve("connecteur.stl"), Connecteur.corps().peau(.4, 4_000_000).stl())); l.parallelStream().forEach(Runnable::run);
         if (circuit != null) Files.writeString(d.resolve("circuit.kicad_pcb"), Kicad.ecrire(circuit, p.dessin.carte.nom())); Files.writeString(d.resolve("a-lire.txt"), texte(p, circuit != null)); JsonObject o = new JsonObject(); o.add("plan", p.json()); Files.writeString(d.resolve(nom + ".json"), new GsonBuilder().setPrettyPrinting().create().toJson(o));
     }
     private static void poser(Path p, byte[] b) { try { Files.write(p, b); } catch (IOException e) { throw new java.io.UncheckedIOException(e); } }

@@ -95,7 +95,7 @@ public final class EtabliEcran extends Ecrans.Base {
         for (int i = 0; i < p.composants.size(); i++) { var c = p.composants.get(i); int k = i; boolean mal = soucis().stream().anyMatch(s -> s.bloque() && s.composant() == k); for (float[] e : c.boites()) if (visible(e)) boite(b, m, e, mal ? meler((int) e[6], 0xFF2A20, .65f) : quoi == COMPO && i == choisi ? meler((int) e[6], 0xFFFFFF, .3f) : (int) e[6], 255, o); }
         if (p.dessin != null && p.dessin.carte != null) for (float[] e : p.dessin.carte.placees()) if (visible(e)) boite(b, m, e, quoi == CARTE ? meler((int) e[6], 0xFFFFFF, .3f) : (int) e[6], 255, o);
         if (quoi == SOLIDE && choisi < p.dessin.solides.size()) { var s = p.dessin.solides.get(choisi); cadre(b, m, s.a(), s.b(), s.creux() ? BLEU : Ecrans.VIF, o); }
-        var ou = tenu != null ? viser(mx, my) : null; if (ou != null) repere(b, m, ou.p, Ecrans.VERT, o); long bat = System.currentTimeMillis() / 400 % 2; if (tenu == null) { int k = 0; for (var s : soucis()) if (s.ou() != null && k++ < 6 && (bat == 0 || !s.bloque())) repere(b, m, s.ou(), s.bloque() ? ROUGE : 0xFFEBC23C, o); }
+        var ou = tenu != null ? viser(mx, my) : onglet == 0 && geste == 0 && outil > 1 ? vise : null; if (ou != null) repere(b, m, ou.p, Ecrans.VERT, o); long bat = System.currentTimeMillis() / 400 % 2; if (tenu == null) { int k = 0; for (var s : soucis()) if (s.ou() != null && k++ < 6 && (bat == 0 || !s.bloque())) repere(b, m, s.ou(), s.bloque() ? ROUGE : 0xFFEBC23C, o); }
         g.flush(); if (a != null) { b = buf.getBuffer(RenderType.debugQuads()); peau(b, m, verre ? 46 : 255); for (var c : a.clips) if (coupe == 0 || onglet != 0 || c.y() < hauteur()) motif(b, m, c, verre ? 90 : 255, o[c.vers().ordinal()]); } g.flush(); ps.popPose(); g.disableScissor(); if (a == null) { String s = "Je calcule…"; t(g, s, x + (l - font.width(s)) / 2, y + h / 2, Ecrans.GRIS); }
     }
     private boolean visible(float[] e) { return coupe == 0 || onglet != 0 || e[1] < hauteur(); }
@@ -159,7 +159,7 @@ public final class EtabliEcran extends Ecrans.Base {
     private void regle(GuiGraphics g, int mx, int my, int x, int y, String nom, String v, boolean moins, boolean plus, java.util.function.IntConsumer f) { t(g, nom, x, y + 3, SOMBRE); bouton(g, mx, my, x + 42, y, 14, 13, "-", moins, false, () -> f.accept(-1)); t(g, v, x + 77 - font.width(v) / 2, y + 3, Ecrans.CLAIR); bouton(g, mx, my, x + 98, y, 14, 13, "+", plus, false, () -> f.accept(1)); }
     /** Une seule forme : elle grandit avec le cube. Plusieurs : le cube grandit autour. */
     private void tailler(int t) {
-        if (t == p.mm) return; avant(); if (p.dessin == null) { p.mm = t; reposer(); return; } if (p.dessin.solides.size() != 1 || !p.recadrable()) { if (!p.recadrer(t)) { avant.pop(); change(); dire(t < p.mm ? "Ton dessin n'entre pas dans " + t + " mm" : "Une ancienne forme garde sa taille"); } lacher(); return; }
+        if (t == p.mm) return; avant(); if (p.dessin == null) { p.mm = t; reposer(); return; } if (p.dessin.solides.size() != 1 || !p.recadrable()) { if (!p.recadrer(t)) { annuler(); dire(t < p.mm ? "Ton dessin n'entre pas dans " + t + " mm" : "Une ancienne forme garde sa taille"); } lacher(); return; }
         double k = t / (double) p.mm; p.dessin.solides.replaceAll(s -> { int[] a = new int[3], b = new int[3]; for (int i = 0; i < 3; i++) { a[i] = java.lang.Math.min(t - 1, (int) java.lang.Math.round(s.a()[i] * k)); b[i] = java.lang.Math.max(a[i] + 1, (int) java.lang.Math.round(s.b()[i] * k)); } return s.en(a, b); }); p.dessin.ajouts.replaceAll(a -> new Croquis.Ajout(a.genre(), a.face(), (int) java.lang.Math.round(a.u() * k), (int) java.lang.Math.round(a.v() * k), a.taille())); if (p.dessin.paroi > 0) p.dessin.paroi = t <= 32 ? 2 : 3; p.mm = t; reposer();
     }
     /** La boîte a changé : chaque composant cherche sa nouvelle place ; ceux qui n'en ont plus restent au milieu, en rouge. */
@@ -183,7 +183,7 @@ public final class EtabliEcran extends Ecrans.Base {
     /** Une forme de plus, posée sur la face cliquée ou creusée dedans ; le cube grandit s'il le faut. */
     private void bloc(Touche c) {
         if (p.dessin != null && p.dessin.solides.size() >= Croquis.SOLIDES_MAX) { dire(Croquis.SOLIDES_MAX + " formes au plus"); return; } avant(); p.enDessin(); boolean creux = outil == 3; int k = c.d.getAxis().ordinal(), s = c.d.getAxisDirection().getStep(), cote = java.lang.Math.max(4, p.mm / 4), dep = 0;
-        if (!creux && (s > 0 ? c.p[k] + cote > p.mm : c.p[k] - cote < 0)) { int i = Plan.TAILLES.indexOf(p.mm), t = i < 5 ? Plan.TAILLES.get(i + 1) : 0, avantMm = p.mm; if (t == 0 || k == 1 && s < 0 || !p.recadrer(t)) { avant.pop(); change(); dire("Pas la place de ce côté : tire plutôt une face"); return; } dep = (t - avantMm) / 2; }
+        if (!creux && (s > 0 ? c.p[k] + cote > p.mm : c.p[k] - cote < 0)) { int i = Plan.TAILLES.indexOf(p.mm), t = i < 5 ? Plan.TAILLES.get(i + 1) : 0, avantMm = p.mm; if (t == 0 || k == 1 && s < 0 || !p.recadrer(t)) { annuler(); dire("Pas la place de ce côté : tire plutôt une face"); return; } dep = (t - avantMm) / 2; }
         int[] a = new int[3], b = new int[3]; for (int i = 0; i < 3; i++) { double m = c.p[i] + (i == 1 ? 0 : dep); if (i == k) { int v = (int) java.lang.Math.round(m), w = creux ? -s : s; a[i] = w > 0 ? v : v - cote; } else a[i] = rond(m - cote / 2.0, pas()); a[i] = Mth.clamp(a[i], 0, p.mm - cote); b[i] = a[i] + cote; }
         p.dessin.solides.add(new Croquis.Solide(moule == 0 ? Volume.BOITE : moule == 1 ? Volume.TUBE : Volume.BOULE, a, b, 0, k, encre, creux)); quoi = SOLIDE; choisi = p.dessin.solides.size() - 1; outil = 0; change();
     }
@@ -222,11 +222,11 @@ public final class EtabliEcran extends Ecrans.Base {
     private void apporter(Tenu t, Touche c) {
         avant(); boolean ok = true;
         if (t.composant != null) {
-            if (p.composants.size() >= Plan.COMPOSANTS_MAX) { avant.pop(); dire(Plan.COMPOSANTS_MAX + " composants au plus"); return; } var z = c == null || p.dessin == null ? null : Croquis.contre(p, masse(), t.composant, c.d, coord(c, 1), coord(c, 2)); if (z != null) p.composants.add(z); else if (!p.ajouter(t.composant)) { auMilieu(t.composant); dire("Pas de place pour " + t.nom + " : agrandis ou creuse"); } prendre(COMPO, p.composants.size() - 1); change(); return; }
+            if (p.composants.size() >= Plan.COMPOSANTS_MAX) { annuler(); dire(Plan.COMPOSANTS_MAX + " composants au plus"); return; } var z = c == null || p.dessin == null ? null : Croquis.contre(p, masse(), t.composant, c.d, coord(c, 1), coord(c, 2)); if (z != null) p.composants.add(z); else if (!p.ajouter(t.composant)) { auMilieu(t.composant); dire("Pas de place pour " + t.nom + " : agrandis ou creuse"); } prendre(COMPO, p.composants.size() - 1); change(); return; }
         p.enDessin(); change(); Direction f = c == null ? Direction.DOWN : c.d; int u = c == null ? p.mm / 2 : coord(c, 1), v = c == null ? p.mm / 2 : coord(c, 2);
         if (t.carte != null) { var z = Croquis.contre(p, masse(), t.carte, f, u, v); if (z == null) ok = false; else { p.dessin.carte = z; prendre(CARTE, 0); } }
         else { if (c == null && !t.ajout.genre().equals(Croquis.PIEDS)) for (Direction d : new Direction[]{Direction.DOWN, Direction.SOUTH, Direction.NORTH, Direction.EAST, Direction.WEST, Direction.UP}) if (p.dessin.ajouts.stream().noneMatch(x -> x.face() == d)) { f = d; break; } if (p.dessin.ajouts.size() >= Croquis.AJOUTS_MAX || Double.isNaN(masse().surface(f, u, v))) ok = false; else { p.dessin.ajouts.add(new Croquis.Ajout(t.ajout.genre(), f, u, v, t.ajout.taille())); prendre(AJOUT, p.dessin.ajouts.size() - 1); } }
-        if (!ok) { avant.pop(); dire("Pas de face là"); } change();
+        if (!ok) { annuler(); dire("Pas de face là"); } change();
     }
     /** Où sur la face, en mm ; près du milieu, au milieu. */
     private int coord(Touche c, int i) { double v = c.p[(c.d.getAxis().ordinal() + i) % 3]; return hasShiftDown() || java.lang.Math.abs(v - p.mm / 2.0) > p.mm / 20.0 ? Mth.clamp((int) java.lang.Math.round(v), 0, java.lang.Math.min(128, p.mm)) : p.mm / 2; }

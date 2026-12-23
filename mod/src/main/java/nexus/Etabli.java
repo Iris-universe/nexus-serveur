@@ -44,7 +44,7 @@ public final class Etabli {
         if (g.quoi() == 2) { ranger(l, g.pos(), e.pose); montrer(j, b, e, new byte[0], "", false); return null; }
         Plan lu = Plan.deballer(g.plan()); if (lu == null) return dire(j, b, e, "Plan illisible");
         // la forme se calcule à côté ; le geste revient quand elle est là
-        if (g.quoi() != 0 && !lu.prevoir(l.getServer(), () -> { if (!j.hasDisconnected() && lu.pret()) geste(j, g); })) return null; Plan p = signer(lu, j, e, g.base(), role.etabli()); byte[] z = p.emballer(); if (z.length > Plan.OCTETS_MAX) return dire(j, b, e, "Plan trop gros"); String non = null;
+        if (g.quoi() != 0 && !lu.prevoir(l.getServer(), () -> { if (!j.hasDisconnected() && lu.pret()) geste(j, g); })) return lu.enCours() ? null : dire(j, b, e, Plan.ATTENDS); Plan p = signer(lu, j, e, g.base(), role.etabli()); byte[] z = p.emballer(); if (z.length > Plan.OCTETS_MAX) return dire(j, b, e, "Plan trop gros"); String non = null;
         if (g.quoi() != 0) {
             if (e.note > l.getGameTime()) return null; e.note = l.getGameTime() + 5; non = Plan.refus(p); if (non == null) non = switch (g.quoi()) { case 1 -> essayer(j, l, b, e, p); case 3 -> garder(j, p, z); case 4 -> fabriquer(j, p, g.n()); default -> "?"; };
         }
