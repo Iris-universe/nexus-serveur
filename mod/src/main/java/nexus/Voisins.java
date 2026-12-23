@@ -109,7 +109,7 @@ public final class Voisins {
             VUS.values().removeIf(z -> ici - z > 300_000);
             if (!bon || VUS.putIfAbsent(n, ici) != null) { x.sendResponseHeaders(403, -1); return; }
             Reponse r;
-            try { r = switch (chemin) { case "/etat" -> new Reponse(200, etat()); case "/connus" -> Multivers.connus(b); case "/voyageur" -> Voyage.recevoir(serveur, v, b); case "/cession" -> Origine.cession(b, v); case "/rends" -> Passager.revient(v, b); case "/porte" -> porte(b, v); case "/fermer" -> { Porte.fermerPaire(UUID.fromString(new String(b, StandardCharsets.UTF_8)), de); yield new Reponse(200, "ok"); } case "/vue" -> vue(b, v); case "/toile" -> toile(b, v); case "/sac" -> Passager.rendre(v, b); case "/apparences" -> apparences(b); default -> new Reponse(404, "?"); }; }
+            try { r = switch (chemin) { case "/etat" -> new Reponse(200, etat()); case "/connus" -> Multivers.connus(b); case "/voyageur" -> Voyage.recevoir(serveur, v, b); case "/cession" -> Origine.cession(b, v); case "/rends" -> Passager.revient(v, b); case "/porte" -> porte(b, v); case "/fermer" -> { Porte.fermerPaire(UUID.fromString(new String(b, StandardCharsets.UTF_8)), de); yield new Reponse(200, "ok"); } case "/vue" -> vue(b, v); case "/toile" -> toile(b, v); case "/nid" -> nid(b, v); case "/sac" -> Passager.rendre(v, b); case "/apparences" -> apparences(b); default -> new Reponse(404, "?"); }; }
             catch (Exception e) { JOURNAL.warn("Voisin {} : {} en échec", de, chemin, e); r = new Reponse(500, "erreur"); }
             if (perdreReponse && (chemin.equals("/voyageur") || chemin.equals("/sac"))) return;
             byte[] o = r.texte.getBytes(StandardCharsets.UTF_8); x.getResponseHeaders().set("X-Nexus-Signe", signer(v.secret, "reponse", Integer.toString(r.code), n, nous, de, o)); x.sendResponseHeaders(r.code, o.length == 0 ? -1 : o.length); if (o.length > 0) x.getResponseBody().write(o);
@@ -156,6 +156,8 @@ public final class Voisins {
     }
     /** Le réseau du jeu, de part et d'autre d'une porte ouverte (Toile). */
     private static Reponse toile(byte[] b, Voisin v) throws Exception { JsonObject o = JsonParser.parseString(new String(b, StandardCharsets.UTF_8)).getAsJsonObject(), r = serveur.submit(() -> Toile.repondre(serveur, v, o)).get(10, TimeUnit.SECONDS); return r == null ? new Reponse(409, "pas de porte entre nous ici") : new Reponse(200, r.toString()); }
+    /** Le courrier des nids de Tic, entre univers de confiance (Nid). */
+    private static Reponse nid(byte[] b, Voisin v) throws Exception { JsonObject o = JsonParser.parseString(new String(b, StandardCharsets.UTF_8)).getAsJsonObject(); return serveur.submit(() -> Nid.recevoir(v, o)).get(10, TimeUnit.SECONDS) ? new Reponse(200, "ok") : new Reponse(409, "non"); }
     private static Reponse apparences(byte[] b) throws Exception {
         Set<String> a = new HashSet<>(); JsonParser.parseString(new String(b, StandardCharsets.UTF_8)).getAsJsonArray().forEach(x -> a.add(x.getAsString()));
         return serveur.submit(() -> { JsonObject o = new JsonObject(), l = new JsonObject(); int n = 0; boolean suite = false; for (var e : Univers.apparences().entrySet()) { if (a.contains(e.getKey())) continue; if (n + e.getValue().length > 140_000) { suite = true; break; } n += e.getValue().length; l.addProperty(e.getKey(), Base64.getEncoder().encodeToString(e.getValue())); } o.add("ici", l); o.addProperty("suite", suite); return new Reponse(200, o.toString()); }).get(10, TimeUnit.SECONDS);

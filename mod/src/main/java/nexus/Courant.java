@@ -115,7 +115,8 @@ public class Courant extends SavedData {
     }
     void aJour(ServerLevel l) {
         if (aRefaire.isEmpty()) return;
-        long t = l.getGameTime(); List<Circuit> vieux = new ArrayList<>(aRefaire); aRefaire.clear();
+        long t = l.getGameTime(); List<Circuit> vieux = new ArrayList<>(aRefaire); aRefaire.clear(); if (vieux.stream().anyMatch(x -> x.noeuds.stream().anyMatch(n -> n.genre == Genre.CADRE))) Toile.changer();   // un câble de plus ou de moins relie autrement, même sans changer le courant
+       
         vieux.sort(Comparator.comparingInt(c -> -c.noeuds.size()));
         for (Circuit c : vieux) { avancer(c, t); circuits.remove(c); }
         Set<Noeud> vus = new HashSet<>();

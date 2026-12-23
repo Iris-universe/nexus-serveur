@@ -1,0 +1,34 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "item": "nexus:esp32"
+  },
+  {
+   "item": "nexus:ecran"
+  },
+  {
+   "item": "nexus:plexi"
+  },
+  {
+   "item": "nexus:plexi"
+  },
+  {
+   "item": "nexus:plexi"
+  },
+  {
+   "item": "nexus:plexi"
+  },
+  {
+   "item": "nexus:coque"
+  },
+  {
+   "item": "nexus:pogo"
+  }
+ ],
+ "result": {
+  "id": "nexus:face_hologramme",
+  "count": 1
+ }
+}

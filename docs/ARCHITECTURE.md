@@ -159,6 +159,18 @@ La prise pour le reste du mod : `Toile.chemin(monde, position)` → réseau, bar
 
 Essais : `outils/essais.sh` (adresses locales, redirections, taille, lenteur, antennes) et `outils/essai-antennes.py` (deux serveurs, vraie météo).
 
+## Les nids de Tic (`Nid`, `client/Tic`, `outils/nid/module_nexus.py`)
+
+Tic est un vrai petit programme qui voyage d'appareil en appareil, hors du jeu aussi. Il n'y en a qu'un, jamais copié.
+- **Il n'est jamais dans le jeu ni dans le monde sauvegardé.** Un seul vrai nid tourne à côté du serveur et garde son fichier. Le jeu lui dit quels appareils existent et quels chemins sont ouverts ; lui choisit. Un monde restauré ou un serveur tué ne peut donc ni le perdre ni le doubler.
+- Un lieu = un groupe monté avec au moins une puce, un cubion sur tuyau garni, ou le téléphone d'un joueur. Une pièce d'univers le dit avec `"puce": "radio"`, `"fil"` ou `"non"` ; sinon sa recette le dit (XIAO, ESP32 : radio ; Pico : fil).
+- Ce qui le montre : `"montre"` (anneau, hologramme) ou une matrice `leds`. Ce qu'il sent : `"sens"` des composants (micro : son ; gyroscope : mouvement). Rien d'autre, et le jeu ne lui dicte aucun geste.
+- Chemins : la grande antenne ouvre le vrai internet ; antennes et câbles relient les appareils ; une porte ouverte mène à l'univers d'en face. Plus de chemin : il attend 10 min au plus, puis sa sortie se rouvre. Jeu muet 30 s, nids fermés, arrêt : il sort tout de suite.
+- Sécurité : le jeu n'écoute que sur 127.0.0.1, avec une clé, et ne porte que les cinq messages des nids, signés, entre univers de confiance (des deux côtés). Un univers de confiance pourrait le garder ou le copier : aucun ne l'est par défaut.
+- Réglage `nexus/nid.json` : `{"port", "cle", "ouvert", "confiance"}`. Sans ce fichier, rien ne tourne et Tic ne vient pas. `/nexus tic`, `ouvrir`, `fermer`, `confiance <univers> oui|non`.
+- Limites : le nid ne sait pas où regarde une personne. Le générateur, la batterie et le pupitre sont encore des blocs sans puce, donc sans nid.
+- Essai : `outils/essai-nid.py`, avec un Tic d'essai dans un réseau coupé du monde.
+
 ## Le multivers sans serveur (`Lien`, `Multivers`, dossier `lien/`)
 
 - **Un univers est sa clé publique.** La clé privée reste dans `nexus/cles/` sur la machine, jamais dans le monde ni dans git : donner son monde ne donne pas son identité. L'`id` finit par 8 caractères de la clé. Le premier vu avec un nom le garde.

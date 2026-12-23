@@ -62,7 +62,7 @@ for id, b in C["bions"].items():
     f = bool(b.get("face")); proj = (M / f"{id}_n.png").exists()
     # origine = milieu de la pièce ; une face est mesurée depuis le milieu de sa case de 16 mm
     maille(id, id, 1 / 128, (0, 0, 56 / 128 if f else 0))
-    if id.startswith("face_tuyau"): maille(id + "_on", id, 1 / 128, (0, 0, 56 / 128))
+    if id.startswith("face_tuyau") or id == "face_hologramme": maille(id + "_on", id, 1 / 128, (0, 0, 56 / 128))
     if proj and not b.get("leds"): maille(id + "_on", id, 1 / 128, (0, 0, 56 / 128 if f else 0), on=True)
     k = .62 / b["mm"] * (.72 if "tuyau" in id else 1); maille(id + "_main", id + "_main", k, (.5, .5, .5 + (60 * k if f else 25 * k if id == "cubion_tuyau" else 0)), modele=f"item/{id}", display=en_main(f))
 def uv(l):
@@ -192,6 +192,8 @@ def piece(id):
     elif id == "ir": d.line((4, 9, 4, 14), fill=AR); d.line((6, 9, 6, 13), fill=AR); d.ellipse((2, 2, 7, 10), fill=(90, 40, 110)); d.rectangle((9, 5, 14, 11), fill=(24, 24, 30)); d.ellipse((10, 5, 13, 9), fill=(56, 50, 66)); [d.line((x, 11, x, 14), fill=AR) for x in (10, 12, 14)]
     elif id == "led":
         for x, y, c in ((1, 2, (255, 80, 80)), (6, 5, (110, 230, 110)), (11, 2, (100, 130, 255))): d.line((x + 1, y + 6, x + 1, y + 10), fill=AR); d.line((x + 3, y + 6, x + 3, y + 9), fill=AR); d.ellipse((x, y, x + 4, y + 6), fill=c); d.point((x + 1, y + 2), fill=(255, 255, 255))
+    elif id == "ecran": d.ellipse((1, 1, 14, 14), fill=(28, 30, 40)); d.ellipse((3, 3, 12, 12), fill=(20, 60, 84)); d.arc((4, 4, 11, 11), 200, 290, fill=(120, 230, 245)); d.rectangle((6, 14, 9, 15), fill=O)
+    elif id == "plexi": d.polygon(((2, 3), (13, 3), (9, 13), (6, 13)), fill=(120, 200, 220, 150), outline=(200, 244, 255)); d.line((5, 5, 7, 10), fill=(240, 254, 255))
     elif id == "pogo": d.rectangle((1, 9, 14, 13), fill=(30, 33, 44)); [d.rectangle((x, 4, x + 1, 9), fill=O) for x in (2, 5, 8, 11)]
     else: d.rectangle((3, 3, 12, 12), fill=AR)
     return im

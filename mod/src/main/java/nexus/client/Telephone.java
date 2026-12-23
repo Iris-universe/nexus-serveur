@@ -35,7 +35,7 @@ public final class Telephone extends Ecrans.Base {
     private static boolean enMain() { var j = Minecraft.getInstance().player; return j != null && j.isHolding(s -> s.getItem() instanceof TelephoneItem); }
     /** En main et rangé : une demande toutes les deux secondes, pour les barres. */
     static void tour(net.neoforged.neoforge.client.event.ClientTickEvent.Post e) { if (enMain() && ++age % 40 == 1 && Minecraft.getInstance().screen == null) demander(0, "", NULLE); if (!enMain()) age = 0; }
-    static void barres(GuiGraphics g) { var mc = Minecraft.getInstance(); if (!enMain() || mc.screen != null || mc.options.hideGui) return; int x = g.guiWidth() / 2 + 98, y = g.guiHeight() - 5; Antennes.barres(g, x, y, capte.barres(), couleur()); if (capte.barres() == 0) g.drawString(mc.font, "×", x + 13, y - 8, Antennes.ROUGE, true); }
+    static void barres(GuiGraphics g) { var mc = Minecraft.getInstance(); if (!enMain() || mc.screen != null || mc.options.hideGui) return; int x = g.guiWidth() / 2 + 98, y = g.guiHeight() - 5; Antennes.barres(g, x, y, capte.barres(), couleur()); Tic.coin(g, x + 16, y + 2); if (capte.barres() == 0) g.drawString(mc.font, "×", x + 13, y - 8, Antennes.ROUGE, true); }
     private static int couleur() { return web() ? Ecrans.VERT : Ecrans.VIF; }
     /** Vert : le vrai internet est au bout. Orange : le réseau du jeu seulement. */
     private static boolean web() { return capte.internet() || capte.partout(); }
@@ -54,6 +54,7 @@ public final class Telephone extends Ecrans.Base {
 
     private int ex, ey, el, eh; private boolean dedans;
     private Telephone() { super("Téléphone", 0, 0); }
+    /** Tic par-dessus la page, là où son réseau l'a mis. */ void tic(GuiGraphics g) { Tic.ecran(g, ex, ey, el, eh); }
     private EditBox texte;
     @Override public void tick() { if (++age % 20 == 0) demander(1, "", NULLE); }
     @Override protected void init() {

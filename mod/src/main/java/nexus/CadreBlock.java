@@ -64,6 +64,7 @@ public class CadreBlock extends BaseEntityBlock {
         if (role != null && role.bouton()) {
             ServerPlayer sj = (ServerPlayer) j; if (role.relais()) { Machines.de((ServerLevel) l).revoir(p); Toile.montrerAntenne(sj, p, role.passerelle()); } else if (role.donnee()) Toile.montrerInfo(sj, p, v, true); else Reseau.ouvrirCourant(sj, p); return InteractionResult.CONSUME;
         }
+        if (bouton && v.pose.id().equals("nid")) { Nid.dire((ServerPlayer) j, p); return InteractionResult.CONSUME; }
         if (bouton) { if (v.pose.bion().venue()) { Univers.faire("utiliser", v.pose.id(), (ServerLevel) l, h.getLocation(), j, b, v); return InteractionResult.CONSUME; } if ((v.pose.id().equals("bion_interface") || v.pose.id().equals("dock") || v.pose.id().equals("bion_lumiere"))) b.basculer(v); else b.impulsion(v, 40); l.playSound(null, p, SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.BLOCKS, 0.4f, 1.6f); }
         else if (prend) { if (!j.mayBuild() || !l.mayInteract(j, p)) return InteractionResult.FAIL; int r = v.pose.rot(); ItemStack o = b.retirer(v); o.set(Registre.ROT.get(), v.pose.bion().plaque() ? 0 : r); j.setItemInHand(InteractionHand.MAIN_HAND, o); bruit(l, p); }
         else j.displayClientMessage(Component.literal(v.pose.bion().nom()).withColor(v.pose.bion().couleur()).append(Component.literal(" · " + v.pose.bion().etatEnClair()).withStyle(ChatFormatting.GRAY)), true);

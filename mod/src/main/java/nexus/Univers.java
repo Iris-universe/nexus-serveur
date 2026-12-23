@@ -25,7 +25,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 public final class Univers {
     /** Les mécaniques que ce mod sait faire. Une qui change en cassant prend le numéro suivant. */
-    public static final Set<String> CAPACITES = Set.of("piece@1", "effets@1", "signal@1", "tuyau@1", "magasin@1", "corps@1", "porte@1", "acces@1", "voyageur@1", "passager@1", "montage@1", "multivers@1", "envoi@1", "remise@1", "machine@1", "reseau@1", "internet@1");
+    public static final Set<String> CAPACITES = Set.of("piece@1", "effets@1", "signal@1", "tuyau@1", "magasin@1", "corps@1", "porte@1", "acces@1", "voyageur@1", "passager@1", "montage@1", "multivers@1", "envoi@1", "remise@1", "machine@1", "reseau@1", "internet@1", "nid@1");
     static final Pattern NOM = Pattern.compile("[a-z0-9][a-z0-9_-]{0,31}"), COMPLET = Pattern.compile("[a-z0-9][a-z0-9_-]{0,31}:[a-z0-9][a-z0-9_-]{0,63}");
     static final int BOITES_MAX = 256, APPARENCE_MAX = 24576, PIECES_MAX = 1000;
 
@@ -84,7 +84,7 @@ public final class Univers {
             if (Files.isDirectory(d.resolve("inclus"))) try (var s = Files.list(d.resolve("inclus"))) { for (Path p : s.filter(Files::isDirectory).sorted().toList()) { pieces(p.resolve("pieces"), p.getFileName().toString(), l); pieces(p.resolve("mobs"), p.getFileName().toString(), l); if (Files.exists(p.resolve("univers.json"))) monde(lire(p.resolve("univers.json")), p.getFileName().toString(), regles, acces, dims); } } catch (IOException e) { throw new UncheckedIOException(e); }
         }
         exiger(l.size() <= PIECES_MAX, "trop de pièces : " + l.size());
-        Portail.regle = prix; Envoi.gardes = gardes; Acces.poser(acces); dimensions = Map.copyOf(dims); id = i; nom = n; CONNUES.putAll(l); ICI.clear(); ICI.addAll(l.keySet()); ARRIVEES.clear(); ARRIVEES.putAll(regles); Internet.poser(net); publier(); retenir(); Machines.toutRevoir(serveur); Toile.changer();
+        Portail.regle = prix; Envoi.gardes = gardes; Acces.poser(acces); dimensions = Map.copyOf(dims); id = i; nom = n; Nid.annoter(serveur, l); CONNUES.putAll(l); Nid.oublierPuces(); ICI.clear(); ICI.addAll(l.keySet()); ARRIVEES.clear(); ARRIVEES.putAll(regles); Internet.poser(net); publier(); retenir(); Machines.toutRevoir(serveur); Toile.changer();
         return l.size();
     }
     /** Ce qu'un univers dit de ses dimensions : qui passe, leur nom, et ce que deviennent les voyageurs. */
@@ -179,7 +179,7 @@ public final class Univers {
     /** Retient une pièce venue d'ailleurs. Rend le nom sous lequel ce monde la connaît. */
     static String adopter(String k, JsonObject o) {
         exiger(CONNUES.size() < 4000, "ce monde connaît déjà trop de pièces"); Def d = def(k, o), la = CONNUES.get(k); if (la != null && la.empreinte.equals(d.empreinte)) return k;
-        if (la == null && !k.startsWith(id + ":")) { CONNUES.put(k, d); return k; }
+        Nid.oublierPuces(); if (la == null && !k.startsWith(id + ":")) { CONNUES.put(k, d); return k; }
         String autre = k + "--" + d.empreinte.substring(0, 8); CONNUES.putIfAbsent(autre, def(autre, o)); return autre;
     }
     static void annoncer() { publier(); retenir(); envoyer(); }

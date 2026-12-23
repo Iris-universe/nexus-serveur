@@ -243,8 +243,16 @@ public final class Reseau {
         @Override public Type<InfoRegle> type() { return T; }
     }
 
+    /** Tic, là où il est : ou = 1 une pièce posée, 2 un cubion qui roule, 3 le téléphone du joueur ; genre = Nid (anneau, matrice, hologramme) ; x y z en millièmes. 0 : il n'est plus là. */
+    public record TicVu(int ou, BlockPos pos, Pose pose, int entite, int genre, int minutes, int sec, String humeur, String allure, int x, int y, int z, int gros) implements CustomPacketPayload {
+        static final Type<TicVu> T = Reseau.type("tic"); public static final TicVu RIEN = new TicVu(0, BlockPos.ZERO, new Pose("nid", 0, 0, 0, 0), 0, 0, 0, 0, "", "", 0, 0, 0, 0);
+        static final StreamCodec<RegistryFriendlyByteBuf, TicVu> C = StreamCodec.of((b, v) -> { b.writeByte(v.ou); if (v.ou == 0) return; b.writeBlockPos(v.pos); Pose.C.encode(b, v.pose); for (int i : new int[]{v.entite, v.genre, v.minutes, v.sec, v.x, v.y, v.z, v.gros}) b.writeVarInt(i); b.writeUtf(v.humeur, 64); b.writeUtf(v.allure, 4096); },
+            b -> { int o = b.readByte(); if (o == 0) return RIEN; BlockPos p = b.readBlockPos(); Pose q = Pose.C.decode(b); int[] i = new int[8]; for (int k = 0; k < 8; k++) i[k] = b.readVarInt(); return new TicVu(o, p, q, i[0], i[1], i[2], i[3], b.readUtf(64), b.readUtf(4096), i[4], i[5], i[6], i[7]); });
+        @Override public Type<TicVu> type() { return T; }
+    }
+
     /** Le langage entre le jeu et le serveur. Il ne change que si un message change en cassant : une petite version du mod reste compatible. */
-    static final String LANGAGE = "12";
+    static final String LANGAGE = "13";
     static void enregistrer(RegisterPayloadHandlersEvent e) {
         var r = e.registrar(LANGAGE);
         r.playToClient(Pieces.T, Pieces.C, (p, c) -> { if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) return; Catalogue.recevoir(p.liste); nexus.client.NexusClient.pieces(p); });
@@ -258,6 +266,7 @@ public final class Reseau {
         r.playToServer(RemiseGeste.T, RemiseGeste.C, (p, c) -> Remise.geste((ServerPlayer) c.player(), p));
         r.playToClient(NetVu.T, NetVu.C, (p, c) -> nexus.client.Telephone.recu(p)); r.playToClient(AntenneVu.T, AntenneVu.C, (p, c) -> nexus.client.Antennes.antenne(p)); r.playToClient(InfoVu.T, InfoVu.C, (p, c) -> nexus.client.Antennes.info(p));
         r.playToServer(NetGeste.T, NetGeste.C, (p, c) -> Toile.geste((ServerPlayer) c.player(), p)); r.playToServer(InfoRegle.T, InfoRegle.C, (p, c) -> Toile.regler((ServerPlayer) c.player(), p));
+        r.playToClient(TicVu.T, TicVu.C, (p, c) -> nexus.client.Tic.recu(p));
         r.playToClient(Partir.T, Partir.C, (p, c) -> nexus.client.Maison.partir(p.adresse));
         r.playToClient(CourantVu.T, CourantVu.C, (p, c) -> nexus.client.Electricite.vu(p));
         r.playToServer(CourantGeste.T, CourantGeste.C, (p, c) -> courant((ServerPlayer) c.player(), p));

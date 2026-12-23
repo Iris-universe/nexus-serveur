@@ -38,6 +38,13 @@ public class CubionTuyau extends Entity {
     /** 1 : il va vers son devant. Et ce qu'il refera au prochain signal. */ private int sens = 1, dernier = 1, dernierTour; private boolean signal;
     /** 9 degrés par tick : un tour en 2 s. */ static final float DEGRES = 9; private float angle, angleAvant; private List<Posee> dedans = List.of();
     private int lx; private double cx, cy, cz;
+    /** Tic dedans : son réseau donne des ordres courts (100 = une seconde à fond) ; un joueur qui tient la télécommande passe avant, 10 s. */
+    private int finMarche, finTour, main, ditMarche, ditTour; private double parMarche, parTour;
+    void tic(int m, int t) { if (level().isClientSide || !roule() || tickCount < main || isVehicle()) { ditMarche = ditTour = 0; return; } ditMarche = m; ditTour = t; finMarche = tickCount + Math.abs(m) / 5; finTour = tickCount + Math.abs(t) / 5; aller(Math.abs(m) < 5 ? 0 : Integer.signum(m), Math.abs(t) < 5 ? 0 : Integer.signum(t)); }
+    /** Ce qui s'est vraiment passé depuis la dernière fois : avancé, repoussé, tourné, repoussé. */
+    int[] ticFait() { int a = (int) Math.round(parMarche), b = (int) Math.round(parTour); parMarche = parTour = 0; return new int[]{a, a - ditMarche, b, b - ditTour}; }
+    @Override public void onAddedToLevel() { super.onAddedToLevel(); if (!level().isClientSide) Nid.roulant(this, true); }
+    @Override public void onRemovedFromLevel() { super.onRemovedFromLevel(); if (!level().isClientSide) Nid.roulant(this, false); }
 
     public CubionTuyau(EntityType<? extends CubionTuyau> t, Level l) { super(t, l); noPhysics = true; setNoGravity(true); blocksBuilding = true; }
     void poserSur(BlockPos p) {
@@ -92,9 +99,9 @@ public class CubionTuyau extends Entity {
     }
     private Direction vers() { return sens > 0 ? devant() : devant().getOpposite(); }
     /** Un signal : il part comme la dernière fois, ou il s'arrête. */
-    void basculer() { if (marche() != 0 || tourne() != 0) stop(); else aller(dernier == 0 && dernierTour == 0 ? 1 : dernier, dernierTour); }
+    void basculer() { main = tickCount + 200; finMarche = finTour = 0; if (marche() != 0 || tourne() != 0) stop(); else aller(dernier == 0 && dernierTour == 0 ? 1 : dernier, dernierTour); }
     void ordre(net.minecraft.server.level.ServerPlayer j, char q) {
-        switch (q) { case 'a' -> aller(marche() > 0 ? 0 : 1, tourne()); case 'r' -> aller(marche() < 0 ? 0 : -1, tourne()); case 'g' -> aller(marche(), tourne() < 0 ? 0 : -1); case 'd' -> aller(marche(), tourne() > 0 ? 0 : 1); case 's' -> stop(); case 'm' -> { if (!j.isPassenger()) j.startRiding(this); } default -> { } }
+        main = tickCount + 200; finMarche = finTour = 0; switch (q) { case 'a' -> aller(marche() > 0 ? 0 : 1, tourne()); case 'r' -> aller(marche() < 0 ? 0 : -1, tourne()); case 'g' -> aller(marche(), tourne() < 0 ? 0 : -1); case 'd' -> aller(marche(), tourne() > 0 ? 0 : 1); case 's' -> stop(); case 'm' -> { if (!j.isPassenger()) j.startRiding(this); } default -> { } }
     }
     public Direction devant() { return entityData.get(DEVANT); }
     private boolean relie(Direction d) { return TuyauBlock.lien(level().getBlockState(ici), d) == TuyauBlock.Lien.RELIE; }
@@ -119,7 +126,8 @@ public class CubionTuyau extends Entity {
         if (!level().isLoaded(ici)) return;
         if (!(level().getBlockState(ici).getBlock() instanceof TuyauBlock)) { casser(); return; }
         if (tickCount % 2 == 0) { boolean g = level().hasNeighborSignal(ici); if (g != signal) { signal = g; if (g) basculer(); } }
-        if (marche() == 0) return;
+        if (finMarche > 0 && tickCount >= finMarche) { finMarche = 0; if (marche() != 0) aller(0, tourne()); } if (finTour > 0 && tickCount >= finTour) { finTour = 0; if (tourne() != 0) aller(marche(), 0); }
+        parTour += 5 * tourne(); if (marche() == 0) return;
         // au bout du tuyau, il s'arrête au milieu : le vrai en tomberait
         if (entree == sortie && fait < .5 + 1e-6 && fait + PAS > .5 && (vers() != sortie || !relie(sortie))) { fait = .5; placer(); stop(); return; }
         // la sortie prévue a été coupée ou enlevée pendant qu'il arrivait
@@ -131,7 +139,7 @@ public class CubionTuyau extends Entity {
         }
         // le moteur reste du même côté : en marche arrière, il ne fait pas demi-tour
         if (coude() && fait >= 0.5 - COURBE && devant().getAxis() != sortie.getAxis()) entityData.set(DEVANT, devant() == entree ? sortie.getOpposite() : sortie);
-        placer();
+        placer(); parMarche += 5 * marche();
     }
     private void choisir() {
         List<Direction> l = new ArrayList<>(); Direction droit = entree.getOpposite();

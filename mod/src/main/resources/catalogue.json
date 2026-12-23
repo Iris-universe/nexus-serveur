@@ -3,19 +3,23 @@
  "composants": {
   "xiao_s3": {
    "nom": "XIAO ESP32-S3",
-   "prix": 60
+   "prix": 60,
+   "puce": "radio"
   },
   "xiao_c3": {
    "nom": "XIAO ESP32-C3",
-   "prix": 40
+   "prix": 40,
+   "puce": "radio"
   },
   "micro": {
    "nom": "Micro KY-037",
-   "prix": 15
+   "prix": 15,
+   "sens": "son"
   },
   "gyro": {
    "nom": "Gyroscope GY-521",
-   "prix": 20
+   "prix": 20,
+   "sens": "mouvement"
   },
   "nfc": {
    "nom": "Lecteur NFC PN532",
@@ -63,15 +67,25 @@
   },
   "pico": {
    "nom": "Pico 2",
-   "prix": 40
+   "prix": 40,
+   "puce": "fil"
   },
   "esp32": {
    "nom": "ESP32 WROOM",
-   "prix": 35
+   "prix": 35,
+   "puce": "radio"
   },
   "ir": {
    "nom": "LED + œil infrarouge",
    "prix": 15
+  },
+  "ecran": {
+   "nom": "Écran rond TFT",
+   "prix": 60
+  },
+  "plexi": {
+   "nom": "Plexi",
+   "prix": 5
   }
  },
  "bions": {
@@ -170,7 +184,8 @@
    },
    "mm": 128,
    "effet": "S'éclaire quand le cubion est allumé.",
-   "ep": 3
+   "ep": 3,
+   "montre": "anneau"
   },
   "face_matrice": {
    "nom": "Face matrice 8 × 8",
@@ -201,6 +216,22 @@
    "effet": "256 LED rouges. Clic droit : dessine dessus.",
    "ep": 11,
    "leds": 16
+  },
+  "face_hologramme": {
+   "nom": "Face hologramme",
+   "etat": "idee",
+   "face": true,
+   "recette": {
+    "esp32": 1,
+    "ecran": 1,
+    "plexi": 4,
+    "coque": 1,
+    "pogo": 1
+   },
+   "mm": 128,
+   "effet": "Quatre plexis penchés font flotter une image. Tic s'y montre en volume.",
+   "ep": 12,
+   "montre": "hologramme"
   },
   "face_batterie": {
    "nom": "Face batterie",
@@ -289,7 +320,8 @@
     "coque": 2
    },
    "mm": 128,
-   "effet": "Un nid : Tic y vient s'il en a envie."
+   "effet": "Un vrai nid : relié au vrai internet, Tic peut y venir s'il en a envie. Clic droit : son réseau.",
+   "montre": "anneau"
   }
  }
 }

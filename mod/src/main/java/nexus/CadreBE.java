@@ -201,12 +201,13 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
     @Override public Oreille getListener() { return oreille; }
     public record Oreille(CadreBE be) implements GameEventListener {
         @Override public PositionSource getListenerSource() { return new BlockPositionSource(be.worldPosition); }
-        @Override public int getListenerRadius() { return be.a("bion_micro") ? 8 : be.a("bion_gyro") ? 3 : 0; }
+        @Override public int getListenerRadius() { return be.a("bion_micro") || be.a("nid") ? 8 : be.a("bion_gyro") ? 3 : 0; }
         @Override public boolean handleGameEvent(ServerLevel l, Holder<GameEvent> e, GameEvent.Context c, Vec3 ou) {
             if (e.is(GameEvent.BLOCK_CHANGE) || be.isRemoved()) return false;
             boolean secousse = e.is(GameEvent.HIT_GROUND) || e.is(GameEvent.EXPLODE);
             boolean entend = (secousse || e.is(net.minecraft.tags.GameEventTags.VIBRATIONS)) && !(e.is(GameEvent.STEP) && c.sourceEntity() != null && c.sourceEntity().isSteppingCarefully());
             boolean bouge = secousse && ou.distanceToSqr(Vec3.atCenterOf(be.worldPosition)) <= 9;
+            if (entend && (be.a("bion_micro") || be.a("nid"))) Nid.entendre(be.worldPosition, true); if (bouge && be.a("bion_gyro")) Nid.entendre(be.worldPosition, false);
             long t = l.getGameTime();
             be.impulsion(p -> p.jusqua - t <= 20 && (entend && p.pose.id().equals("bion_micro") || bouge && p.pose.id().equals("bion_gyro")), 40);
             return true;

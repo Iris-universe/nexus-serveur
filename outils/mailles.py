@@ -171,6 +171,12 @@ def piece(nom, vrai, simple, t, etat, n=64, detail=1400, projete=True):
 def cube(n): return boite([-n / 2] * 3, [n / 2] * 3)
 def deux_batteries():
     m = face(P / "cubion-pieces/stl/04-plaque128.stl", CORPS); return trimesh.util.concatenate([m, *[peint(boite([x, -26, -61], [x + 32, 26, -52]), BLANC) for x in (-34, 2)]])
+def hologramme():
+    """Un écran rond couché dans la face, et une pyramide de plexi renversée devant : on n'en voit que les arêtes. Dessinée ici, pas de vrai plan."""
+    P4 = [(1, 1), (1, -1), (-1, -1), (-1, 1)]; barre = lambda a, b, r=.9: trimesh.creation.cylinder(r, segment=[a, b], sections=5)
+    l = [peint(boite([-58.7, -58.7, 52.2], [58.7, 58.7, 60]), NOIR), peint(trimesh.boolean.difference([boite([-58.7, -58.7, 60], [58.7, 58.7, 63.8]), tube(47, 59, 65, 32)]), CORPS), peint(tube(46, 60, 61, 32), (16, 44, 60)), peint(tube(12, 61, 61.6, 20), (64, 208, 226))]
+    for i, (a, b) in enumerate(P4): c, d = P4[(i + 1) % 4]; l += [peint(barre([10 * a, 10 * b, 62], [52 * a, 52 * b, 122]), (150, 226, 240)), peint(barre([52 * a, 52 * b, 122], [52 * c, 52 * d, 122]), (150, 226, 240))]
+    return devant(trimesh.util.concatenate(l))
 def nid(vrai):
     """Un cubion fermé : la frame, six plaques, un anneau qui luit devant."""
     p = peint(lire(P / "cubion-pieces/stl/04-plaque128.stl"), (58, 63, 82)); p.apply_translation([0, 0, 61]); l = [peint(frame(), ARETE)] if vrai else []
@@ -200,6 +206,7 @@ A = {
  "face_matrice": lambda n: matrice(n, "matrice-rgb-5mm-8x8.stl", 8, 7.75),
  "face_matrice_16": lambda n: matrice(n, "matrice-5mm-16x16.stl", 16, 7.5),
  "dock": lambda n: piece(n, dock(), dock_simple(), 128, "essai", 128, 2600),
+ "face_hologramme": lambda n: piece(n, hologramme(), hologramme(), 128, "idee", detail=9000, projete=False),
  "face_batterie": lambda n: piece(n, deux_batteries(), trimesh.util.concatenate([plaque(), *[boite([x, -26, -61], [x + 32, 26, -52]) for x in (-34, 2)]]), 128, "idee", 128),
  "cubion": lambda n: piece(n, peint(frame(), ARETE), peint(cage(), ARETE), 128, "marche", detail=2600, projete=False),
  "face_tuyau_a": lambda n: piece(n, face_tuyau(tuyau_vrai(False), False), face_tuyau(tuyau_simple(False), False), 128, "essai", detail=4000, projete=False),

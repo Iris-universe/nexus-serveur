@@ -1,5 +1,4 @@
-0.21.0 · Tic et tes propres bions
-- 🪺 Un nid pour Tic, relié par les antennes
+0.22.0 · Tes propres bions
 - 🧩 Créer ses propres bions
 **Ensuite, dans l'ordre**
 - 🖨️ L'imprimante 3D, le poste à braser et les PCB

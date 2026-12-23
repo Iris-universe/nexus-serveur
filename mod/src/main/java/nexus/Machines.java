@@ -34,7 +34,7 @@ public final class Machines extends SavedData {
         /** Assez haute, à l'air libre : elle voit le vrai monde. */
         boolean ouverte() { return passerelle && ciel && hauteur >= besoin - .01; }
     }
-    static final class Machine { final Set<BlockPos> blocs = new LinkedHashSet<>(), bornes = new LinkedHashSet<>(); final List<Station> stations = new ArrayList<>(); int watts; }
+    static final class Machine { final Set<BlockPos> blocs = new LinkedHashSet<>(), bornes = new LinkedHashSet<>(); final List<Station> stations = new ArrayList<>(); int watts; /** Ce qu'elle est pour Tic ; null : pas de puce. */ Nid.Appareil appareil; }
     /** Deux antennes : se voient-elles ? */
     record Paire(BlockPos a, BlockPos b) { static Paire de(BlockPos a, BlockPos b) { return a.asLong() < b.asLong() ? new Paire(a, b) : new Paire(b, a); } }
 
@@ -45,17 +45,18 @@ public final class Machines extends SavedData {
 
     static Machines de(ServerLevel l) { return l.getDataStorage().computeIfAbsent(new Factory<>(Machines::new, Machines::lire), "nexus_machines"); }
     private static boolean suivi(Level l) { return l instanceof ServerLevel s && !Miroir.cache(Acces.nom(s)); }
-    private static boolean aRole(CadreBE b) { for (Posee p : b.poses()) if (Univers.role(p.pose.id()) != null) return true; return false; }
+    private static boolean aRole(CadreBE b) { for (Posee p : b.poses()) if (Univers.role(p.pose.id()) != null || Nid.utile(p.pose.id())) return true; return false; }
 
     // --- quand une pièce change -------------------------------------------------------------------------------------------------
     /** Une pièce posée ou retirée là. Un mur de cubions sans machine à côté ne coûte que sept regards. */
     static void change(CadreBE b) { if (!suivi(b.getLevel())) return; Machines m = de((ServerLevel) b.getLevel()); BlockPos p = b.getBlockPos(); if (aRole(b) || m.infos.contains(p) || m.touche(p)) m.aRevoir.add(p.immutable()); }
     /** Un bloc vient d'être chargé : ce qu'on savait de lui reste vrai. */
-    static void charge(CadreBE b) { if (!suivi(b.getLevel()) || !aRole(b)) return; Machines m = de((ServerLevel) b.getLevel()); BlockPos p = b.getBlockPos().immutable(); if (!m.parBloc.containsKey(p) || m.infosDans(b)) m.aRevoir.add(p); }
+    static void charge(CadreBE b) { if (!suivi(b.getLevel()) || !aRole(b)) return; Machines m = de((ServerLevel) b.getLevel()); BlockPos p = b.getBlockPos().immutable(); if (!m.parBloc.containsKey(p) || m.infosDans(b) || m.parBloc.get(p).stream().allMatch(x -> x.appareil == null) && puceDans(b)) m.aRevoir.add(p); }
+    private static boolean puceDans(CadreBE b) { for (Posee p : b.poses()) if (Nid.puce(p.pose.id()).puce()) return true; return false; }
     private boolean infosDans(CadreBE b) { for (Posee p : b.poses()) { Role r = Univers.role(p.pose.id()); if (r != null && r.donnee) return true; } return false; }
     /** Le bloc entier a disparu, quelle que soit la façon. */
     static void parti(ServerLevel l, BlockPos p) {
-        if (!suivi(l)) return; Machines m = de(l); m.infos.remove(p); if (m.touche(p)) m.aRevoir.add(p.immutable());
+        if (!suivi(l)) return; Nid.changer(); Machines m = de(l); m.infos.remove(p); if (m.touche(p)) m.aRevoir.add(p.immutable());
         Courant c = Courant.de(l); var n = c.noeud(p); if (n != null && n.genre == Courant.Genre.CADRE) tomber(l, p, c.enlever(p));
     }
     private static void tomber(ServerLevel l, BlockPos p, int cables) { if (cables > 0 && l.isLoaded(p)) Block.popResource(l, p, new ItemStack(Registre.CABLE.get(), cables)); }
@@ -77,11 +78,11 @@ public final class Machines extends SavedData {
             if (!l.isLoaded(p) || ici.stream().anyMatch(m -> m.blocs.stream().anyMatch(q -> !l.isLoaded(q)))) { attente.add(p); continue; }
             graines.add(p); for (Machine m : ici) { vieilles.add(m); graines.addAll(m.blocs); }
         }
-        if (graines.isEmpty()) return; Set<BlockPos> bornes = new LinkedHashSet<>(); for (Machine m : vieilles) { bornes.addAll(m.bornes); oublier(m); }
+        if (graines.isEmpty()) return; Set<BlockPos> bornes = new LinkedHashSet<>(); boolean reseau = false; for (Machine m : vieilles) { bornes.addAll(m.bornes); reseau |= !m.stations.isEmpty(); oublier(m); }
         Set<Posee> vus = Collections.newSetFromMap(new IdentityHashMap<>());
         for (BlockPos p : graines) {
             infos.remove(p); if (!(l.getBlockEntity(p) instanceof CadreBE b)) continue; if (infosDans(b)) infos.add(p);
-            for (Posee x : b.poses()) { Role r = Univers.role(x.pose.id()); if (r == null || !r.secteur && !r.relais() || vus.contains(x)) continue; List<CadreBE.Noeud> g = b.relies(x); for (var n : g) vus.add(n.p()); Machine m = monter(l, g); retenir(m); bornes.addAll(m.bornes); }
+            for (Posee x : b.poses()) { Role r = Univers.role(x.pose.id()); if ((r == null || !r.secteur && !r.relais()) && !Nid.puce(x.pose.id()).puce() || vus.contains(x)) continue; List<CadreBE.Noeud> g = b.relies(x); for (var n : g) vus.add(n.p()); Machine m = monter(l, g); retenir(m); bornes.addAll(m.bornes); reseau |= !m.stations.isEmpty(); }
         }
         // le courant suit : une prise de plus, une de moins, ou d'autres watts
         Courant c = Courant.de(l);
@@ -90,7 +91,7 @@ public final class Machines extends SavedData {
             if (!la) { var n = c.noeud(p); if (n != null && n.genre == Courant.Genre.CADRE) tomber(l, p, c.enlever(p)); continue; }
             var n = c.poser(p, Courant.Genre.CADRE); if (n.watts != w) { n.watts = w; c.toucher(n); }
         }
-        setDirty(); Toile.changer();
+        setDirty(); Nid.changer(); if (reseau || !bornes.isEmpty()) Toile.changer();
     }
     private void retenir(Machine m) { machines.add(m); for (BlockPos p : m.blocs) parBloc.computeIfAbsent(p, k -> Collections.newSetFromMap(new IdentityHashMap<>())).add(m); }
     private void oublier(Machine m) { machines.remove(m); for (BlockPos p : m.blocs) { var s = parBloc.get(p); if (s != null && s.remove(m) && s.isEmpty()) parBloc.remove(p); } }
@@ -102,7 +103,7 @@ public final class Machines extends SavedData {
             Vec3 v = n.p().pose.boite().getCenter().add(Vec3.atLowerCornerOf(p)); double h = v.y - bas; boolean ciel = ciel(l, p); Map<BlockPos, Station> ou = r.passerelle ? portes : antennes;
             Station s = new Station(p, v, r.passerelle ? 0 : (int) Math.min(r.max, r.portee + r.parMetre * Math.floor(h)), r.passerelle, h, r.hauteur, ciel), la = ou.get(p); if (la == null || s.portee > la.portee) ou.put(p, s);
         }
-        m.stations.addAll(antennes.values()); m.stations.addAll(portes.values()); for (Station s : m.stations) s.m = m; return m;
+        m.stations.addAll(antennes.values()); m.stations.addAll(portes.values()); for (Station s : m.stations) s.m = m; m.appareil = Nid.monter(g); return m;
     }
     /** Le circuit qui la nourrit en ce moment, ou null : pas de prise, pas de courant, ou disjoncté. */
     static Courant.Circuit circuit(Courant c, Machine m) { for (BlockPos p : m.bornes) { var n = c.noeud(p); if (n != null && n.circuit.courant) return n.circuit; } return null; }
@@ -129,7 +130,7 @@ public final class Machines extends SavedData {
         for (Machine m : machines) {
             CompoundTag x = new CompoundTag(); x.putLongArray("blocs", longs(m.blocs)); x.putLongArray("bornes", longs(m.bornes)); x.putInt("w", m.watts); ListTag s = new ListTag();
             for (Station a : m.stations) { CompoundTag y = new CompoundTag(); y.putLong("p", a.pos.asLong()); y.putDouble("x", a.p.x); y.putDouble("y", a.p.y); y.putDouble("z", a.p.z); y.putInt("portee", a.portee); y.putBoolean("passerelle", a.passerelle); y.putDouble("h", a.hauteur); y.putInt("besoin", a.besoin); y.putBoolean("ciel", a.ciel); s.add(y); }
-            x.put("stations", s); l.add(x);
+            x.put("stations", s); if (m.appareil != null) x.put("puce", m.appareil.ecrire()); l.add(x);
         }
         vues.forEach((k, ok) -> { CompoundTag x = new CompoundTag(); x.putLongArray("p", new long[]{k.a.asLong(), k.b.asLong()}); x.putBoolean("ok", ok); v.add(x); });
         t.put("machines", l); t.put("vues", v); if (!attente.isEmpty()) t.putLongArray("attente", longs(attente)); return t;
@@ -139,7 +140,7 @@ public final class Machines extends SavedData {
         for (Tag g : t.getList("machines", Tag.TAG_COMPOUND)) {
             CompoundTag x = (CompoundTag) g; Machine m = new Machine(); for (long p : x.getLongArray("blocs")) m.blocs.add(BlockPos.of(p)); for (long p : x.getLongArray("bornes")) m.bornes.add(BlockPos.of(p)); m.watts = x.getInt("w");
             for (Tag h : x.getList("stations", Tag.TAG_COMPOUND)) { CompoundTag y = (CompoundTag) h; Station s = new Station(BlockPos.of(y.getLong("p")), new Vec3(y.getDouble("x"), y.getDouble("y"), y.getDouble("z")), y.getInt("portee"), y.getBoolean("passerelle"), y.getDouble("h"), y.getInt("besoin"), y.getBoolean("ciel")); s.m = m; m.stations.add(s); }
-            o.retenir(m);
+            if (x.contains("puce")) m.appareil = Nid.Appareil.lire(x.getCompound("puce")); o.retenir(m);
         }
         for (Tag g : t.getList("vues", Tag.TAG_COMPOUND)) { long[] p = ((CompoundTag) g).getLongArray("p"); if (p.length == 2) o.vues.put(new Paire(BlockPos.of(p[0]), BlockPos.of(p[1])), ((CompoundTag) g).getBoolean("ok")); }
         for (long p : t.getLongArray("attente")) o.attente.add(BlockPos.of(p)); return o;

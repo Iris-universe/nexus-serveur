@@ -28,7 +28,7 @@ public final class Toile {
     private static final int RELAIS_MAX = 1024;
     private static volatile boolean sale = true;
     static void changer() { sale = true; }
-    static void vider() { relais = List.of(); NET.clear(); NET_ICI.clear(); PORTES.clear(); LOIN.clear(); sorties = List.of(); TEXTOS.clear(); VUS.clear(); sale = true; telephones = 0; numero = 0; fait = 0; }
+    static void vider() { relais = List.of(); NET.clear(); NET_ICI.clear(); CABLES.clear(); PORTES.clear(); LOIN.clear(); sorties = List.of(); TEXTOS.clear(); VUS.clear(); sale = true; telephones = 0; numero = 0; fait = 0; }
 
     static Chemin chemin(ServerLevel l, Vec3 v) {
         Relais m = null; double dm = 0; for (Relais r : relais) if (r.l == l && r.s.portee > 0) { double d = 1 - r.s.p.distanceTo(v) / r.s.portee; if (d >= 0 && (m == null || (d > dm ? !net(m) || net(r) : !net(m) && net(r)))) { m = r; dm = d; } }
@@ -38,6 +38,13 @@ public final class Toile {
     static int reseau(ServerLevel l, BlockPos p) { for (Relais r : relais) if (r.l == l && r.s.portee > 0 && r.s.pos.equals(p)) return r.reseau; return -1; }
     private static boolean net(Relais r) { return NET.getOrDefault(r.reseau, false); }
     private static Set<Integer> autour(List<Relais> l, ServerLevel w, Vec3 v) { Set<Integer> s = new TreeSet<>(); for (int i = 0; i < l.size(); i++) if (l.get(i).l == w && l.get(i).s.portee > 0 && l.get(i).s.p.distanceTo(v) <= l.get(i).s.portee) s.add(i); return s; }
+
+    /** Pour les nids : par quel réseau passe ce câble (-1 : aucun relais dessus), les réseaux d'une grande antenne d'ICI, et les portes ouvertes vers une autre machine. */
+    private static final Map<Courant.Circuit, Integer> CABLES = new IdentityHashMap<>();
+    static int parCable(Courant.Circuit c) { return CABLES.getOrDefault(c, -1); }
+    static Set<Integer> dehors() { return NET_ICI.keySet(); }
+    record Passage(String univers, Set<Integer> reseaux, ResourceKey<Level> monde, Vec3 ici) {}
+    static List<Passage> passages(MinecraftServer s) { long t = System.currentTimeMillis(); List<Passage> l = new ArrayList<>(); for (var e : LOIN.entrySet()) { Loin x = e.getValue(); if (x.fin <= t || x.vu < 0 || sorties.stream().noneMatch(y -> y.paire.equals(e.getKey()))) continue; var r = reseaux(s.getLevel(x.monde), x.ici); if (!r.isEmpty()) l.add(new Passage(x.univers, r, x.monde, x.ici)); } return l; }
 
     // --- la toile ------------------------------------------------------------------------------------------------------------------
     private static int tete(int[] u, int i) { while (u[i] != i) i = u[i] = u[u[i]]; return i; }
@@ -57,7 +64,7 @@ public final class Toile {
         for (ServerLevel w : s.getAllLevels()) for (var q : Courant.de(w).portails.values()) if (q.portail.ouvert() && q.circuit.courant && q.portail.pied != null) porte(s, l, u, dehors, w, Portail.bas(q.portail.pied), q.portail.vers, q.portail.paire);
         PORTES.removeIf(p -> p.isRemoved() || p.vers() == null); for (Porte p : PORTES) if (p.ouverte()) porte(s, l, u, dehors, (ServerLevel) p.level(), p.position(), p.vers(), p.paire());
         sorties = List.copyOf(dehors); List<Relais> f = new ArrayList<>(); NET.clear(); NET_ICI.clear();
-        for (int i = 0; i < n; i++) { int r = tete(u, i); f.add(new Relais(l.get(i).l, l.get(i).s, r)); if (l.get(i).s.ouverte()) { NET.put(r, true); NET_ICI.put(r, true); } } relais = f;
+        for (int i = 0; i < n; i++) { int r = tete(u, i); f.add(new Relais(l.get(i).l, l.get(i).s, r)); if (l.get(i).s.ouverte()) { NET.put(r, true); NET_ICI.put(r, true); } } relais = f; CABLES.clear(); for (int i = 0; i < n; i++) CABLES.put(c.get(i), tete(u, i)); Nid.changer();
         long t = System.currentTimeMillis(); for (Loin x : LOIN.values()) if (x.net && x.fin > t) for (int i : autour(f, s.getLevel(x.monde), x.ici)) NET.put(f.get(i).reseau, true);
         evaluer(s);
     }
@@ -145,7 +152,7 @@ public final class Toile {
 
     // --- d'une machine à l'autre, par une porte ouverte --------------------------------------------------------------------------------------------
     /** Ce que dit l'univers de l'autre côté d'une porte : a-t-il lui-même le vrai internet ? Jamais ce qu'il tient d'un troisième : pas de rond sans fin. `vu` : son dernier message reçu ici ; `sonVu` : le dernier des nôtres qu'il a. Au premier contact on part de maintenant, sans l'historique. */
-    private static final class Loin { final ResourceKey<Level> monde; final Vec3 ici; boolean net; long fin, vu = -1, sonVu = -1; Loin(ResourceKey<Level> m, Vec3 v) { monde = m; ici = v; fin = System.currentTimeMillis() + BAIL; } }
+    private static final class Loin { final String univers; final ResourceKey<Level> monde; final Vec3 ici; boolean net; long fin, vu = -1, sonVu = -1; Loin(String u, ResourceKey<Level> m, Vec3 v) { univers = u; monde = m; ici = v; fin = System.currentTimeMillis() + BAIL; } }
     private static final Map<UUID, Loin> LOIN = new ConcurrentHashMap<>(); private static final int PORTES_MAX = 64, BAIL = 15_000;
     private static Set<Integer> reseaux(ServerLevel l, Vec3 v) { Set<Integer> r = new HashSet<>(); if (l != null) for (int i : autour(relais, l, v)) r.add(relais.get(i).reseau); return r; }
     /** Notre moitié : le vrai internet d'ici, et les messages écrits ici que l'autre n'a pas encore. */
@@ -161,7 +168,7 @@ public final class Toile {
     /** Deux portes entre les deux mêmes univers : le même message arrive par les deux, on ne le garde qu'une fois. */
     private static boolean deja(MinecraftServer s, String cle, Loin x) { ServerLevel l = s.getLevel(x.monde); int r = l == null ? -1 : chemin(l, x.ici).reseau; for (Texto m : TEXTOS) if (m.origine.equals(cle) && lu(s, m, r)) return true; return false; }
     private static void parler(MinecraftServer s, Sortie p) {
-        Voisins.Voisin v = Voisins.voisin(p.vers.univers()); if (v == null || LOIN.size() >= PORTES_MAX && !LOIN.containsKey(p.paire)) return; Loin x = LOIN.computeIfAbsent(p.paire, k -> new Loin(p.l.dimension(), p.ici));
+        Voisins.Voisin v = Voisins.voisin(p.vers.univers()); if (v == null || LOIN.size() >= PORTES_MAX && !LOIN.containsKey(p.paire)) return; Loin x = LOIN.computeIfAbsent(p.paire, k -> new Loin(v.id, p.l.dimension(), p.ici));
         JsonObject o = moitie(s, p.l, p.ici, x); o.addProperty("paire", p.paire.toString()); o.add("ou", Adresse.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE, p.vers).getOrThrow());
         Voisins.plusTard(() -> { try { var r = Voisins.demander(v, "/toile", o.toString().getBytes(StandardCharsets.UTF_8)); if (r.code() != 200) { dire(r.code() + " " + r.texte()); return; } JsonObject q = JsonParser.parseString(r.texte()).getAsJsonObject(); s.execute(() -> ecouter(s, x, q, v.nom)); } catch (Exception e) { dire(e.toString()); /* il est éteint : son bail finit tout seul */ } }, 0);
     }
@@ -171,7 +178,7 @@ public final class Toile {
         Adresse a = Adresse.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE, o.get("ou")).getOrThrow(); UUID u = UUID.fromString(o.get("paire").getAsString()); ServerLevel l = a.bonne() ? s.getLevel(a.cle()) : null;
         if (l == null || Miroir.cache(a.dimension()) || !Porte.tenue(u, l, a, v.id) || LOIN.size() >= PORTES_MAX && !LOIN.containsKey(u)) return null;
         Vec3 ici = a.y() > Adresse.SURFACE + 1 ? new Vec3(a.x(), a.y(), a.z()) : l.hasChunkAt(BlockPos.containing(a.x(), 0, a.z())) ? Porte.surface(l, a.x(), a.z()) : new Vec3(a.x(), l.getSeaLevel(), a.z());
-        Loin x = LOIN.computeIfAbsent(u, k -> new Loin(l.dimension(), ici)); ecouter(s, x, o, v.nom); if (sale) refaire(s); return moitie(s, l, ici, x);
+        Loin x = LOIN.computeIfAbsent(u, k -> new Loin(v.id, l.dimension(), ici)); ecouter(s, x, o, v.nom); if (sale) refaire(s); return moitie(s, l, ici, x);
     }
     /** Pour les bancs d'essai : ce qu'un téléphone verrait là ; avec un texte, il l'envoie d'abord. */
     static String essai(ServerLevel l, BlockPos p, String texte) {

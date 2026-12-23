@@ -7,9 +7,11 @@ import java.util.*;
 
 /** Les bions du mod (catalogue.json), et les pièces des univers (Univers), que le serveur envoie à l'entrée. */
 public final class Catalogue {
-    public record Piece(String id, String nom, int prix) {}
+    /** `puce` : "", "radio" (elle capte les antennes) ou "fil" ; `sens` : "", "son" ou "mouvement". */
+    public record Piece(String id, String nom, int prix, String puce, String sens) {}
+    /** Ce qui peut montrer Tic : anneau ou hologramme (une matrice se reconnaît à ses LED). */ static final Map<String, String> MONTRE = new HashMap<>();
     public record Bion(String id, String nom, String etat, int mm, int ep, String effet, Map<String, Integer> recette, List<Integer> taille, boolean bouton, Montage montage, int leds, boolean outil, /** Un câble s'y branche. */ boolean secteur) {
-        Bion(String id, String nom, String etat, int mm, int ep, String effet, Map<String, Integer> recette, int leds) { this(id, nom, etat, mm, ep, effet, recette, List.of(), id.equals("bion_interface") || id.equals("bion_nfc") || id.equals("dock") || id.equals("bion_lumiere"), Montage.du(id), leds, false, false); }
+        Bion(String id, String nom, String etat, int mm, int ep, String effet, Map<String, Integer> recette, int leds) { this(id, nom, etat, mm, ep, effet, recette, List.of(), id.equals("bion_interface") || id.equals("bion_nfc") || id.equals("dock") || id.equals("bion_lumiere") || id.equals("nid"), Montage.du(id), leds, false, false); }
         public boolean creux() { return montage.creux(); }
         public int[] enMm() { return taille.size() == 3 ? new int[]{taille.get(0), taille.get(1), taille.get(2)} : new int[]{mm, mm, plaque() ? ep : mm}; }
         /** La boîte de cases qu'elle prend, en mm. */
@@ -41,11 +43,11 @@ public final class Catalogue {
             JsonObject o = JsonParser.parseReader(r).getAsJsonObject();
             for (var e : o.getAsJsonObject("composants").entrySet()) {
                 JsonObject p = e.getValue().getAsJsonObject();
-                PIECES.put(e.getKey(), new Piece(e.getKey(), p.get("nom").getAsString(), p.get("prix").getAsInt()));
+                PIECES.put(e.getKey(), new Piece(e.getKey(), p.get("nom").getAsString(), p.get("prix").getAsInt(), p.has("puce") ? p.get("puce").getAsString() : "", p.has("sens") ? p.get("sens").getAsString() : ""));
             }
             for (var e : o.getAsJsonObject("bions").entrySet()) {
                 JsonObject b = e.getValue().getAsJsonObject();
-                Map<String, Integer> rec = new LinkedHashMap<>();
+                Map<String, Integer> rec = new LinkedHashMap<>(); if (b.has("montre")) MONTRE.put(e.getKey(), b.get("montre").getAsString());
                 for (var i : b.getAsJsonObject("recette").entrySet()) rec.put(i.getKey(), i.getValue().getAsInt());
                 BIONS.put(e.getKey(), new Bion(e.getKey(), b.get("nom").getAsString(), b.get("etat").getAsString(), b.get("mm").getAsInt(),
                         b.has("ep") ? b.get("ep").getAsInt() : 0, b.get("effet").getAsString(), rec, b.has("leds") ? b.get("leds").getAsInt() : 0));
