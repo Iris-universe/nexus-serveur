@@ -1,0 +1,9 @@
+{
+  "required": true,
+  "package": "nexus.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "minVersion": "0.8",
+  "mixins": ["JoueursMixin", "CourrierMixin", "RegistresMixin"],
+  "client": ["LiaisonMixin", "AnnoncesMixin", "ReglagesMixin", "DonneesMixin", "JeuMixin", "PartieMixin", "CommunMixin", "RecettesMixin", "EtiquettesMixin"],
+  "injectors": {"defaultRequire": 1}
+}

@@ -70,8 +70,16 @@ Une règle change le comportement, jamais le passeport.
 Après un plantage, un monde peut revenir à sa dernière sauvegarde : le journal des départs fait disparaître l'original qui reviendrait, le journal des arrivées
 refait apparaître celui qui manque. Vérifié par `outils/essai-voyage.py` : deux serveurs, réponse perdue, les deux tués en plein passage, destination éteinte.
 **Un joueur passe avec son sac** (`Passager`) : inventaire, coffre de l'Ender, expérience, vie, faim, effets. Le sac prend le même journal qu'un objet, puis le jeu se
-reconnecte là-bas (paquet « transfer » du jeu). Un seul serveur garde le sac ; `ailleurs/JOUEUR` dit lequel. Revenu sans porte, le joueur entre tout de suite et son sac le rejoint
+bascule là-bas (`Bascule`, plus bas). Un seul serveur garde le sac ; `ailleurs/JOUEUR` dit lequel. Revenu sans porte, le joueur entre tout de suite et son sac le rejoint
 (demande `/sac`, toujours le même numéro pour la même absence). Une ancienne sauvegarde du sac est jetée quand le vrai revient. Un objet d'un mod absent devient un souvenir, intact au retour.
+
+**Passer d'un serveur à l'autre sans écran** (`client/Bascule`, `mixin/`) :
+- **À l'approche** (24 blocs), le serveur dit au jeu où mène la porte (`Approche`). Il y ouvre une deuxième connexion, fait contrôles et configuration, et s'arrête sur le seuil (`Porche`). Il s'éloigne : 6 s après, elle est lâchée.
+- **À la traversée**, le sac quitte ses mains sur le fil du serveur ; cachets et disque suivent sur un fil à part (`nexus-sacs`). D'ici là, une note dans le joueur (`nexus_depart`) garde le sac : un plantage le lui rend, une seule fois. L'autre a accepté : `Partir`, et le jeu franchit le seuil.
+- **Le monde d'ici continue** pendant que le terrain d'en face arrive dans une file (`retenir`). Puis on change de monde entre deux images : position relative, élan et regard gardés, dernière image tenue jusqu'à ce que le nouveau soit dessiné. Il naît directement à la bonne place (`Passager.situer`).
+- **Son monde solo tourne derrière** (`Seuil.derriere`) et reste ouvert au multivers ; il se ferme quand on quitte pour de bon. Il partage les listes statiques du jeu avec la partie en cours : registres, étiquettes, réglages et données de l'autre serveur ne les remplacent pas (`RegistresMixin`, `EtiquettesMixin`, `ReglagesMixin`, `DonneesMixin`).
+- **Si ça rate** : refus, silence de 15 s ou coupure, il reste ou rentre chez lui (`Rate`, `coupe`), et le sac est redemandé.
+- **Mesurer** : chaque passage écrit son bilan au journal (« Passage chez … image arrêtée N ms »). `Veilleur` écrit où le serveur (1 s) ou l'image (250 ms) était arrêté. Essai : `outils/essai-passage.py`.
 
 Limite connue : si un joueur ramasse un objet tout juste arrivé, quitte, et que le serveur plante avant sa sauvegarde suivante, l'objet peut exister deux fois.
 

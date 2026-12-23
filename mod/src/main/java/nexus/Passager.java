@@ -7,7 +7,6 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.nbt.*;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.common.ClientboundTransferPacket;
 import net.minecraft.server.*;
 import net.minecraft.server.level.*;
 import net.minecraft.world.Container;
@@ -34,13 +33,17 @@ final class Passager {
     /** Un sac arrivé, qui attend son joueur : joueur → numéro. */
     private static final Map<UUID, String> ATTENDUS = new ConcurrentHashMap<>();
     private static final Set<UUID> RAPPELS = ConcurrentHashMap.newKeySet();
+    /** Son sac s'écrit sur le disque ; entre deux mondes, et où il a traversé ; né au bon endroit ; le propriétaire d'un monde solo qui en est déjà sorti. */
+    private static final Set<UUID> PARTENT = ConcurrentHashMap.newKeySet(), PLACES = ConcurrentHashMap.newKeySet(), SORTIS = ConcurrentHashMap.newKeySet(); private static final Map<UUID, Vec3> ENTRE = new ConcurrentHashMap<>();
+    /** Un seul fil pour le disque : dans l'ordre, et jamais sur le fil du serveur. */
+    private static final java.util.concurrent.ExecutorService DISQUE = java.util.concurrent.Executors.newSingleThreadExecutor(x -> { Thread t = new Thread(x, "nexus-sacs"); t.setDaemon(true); return t; });
     private static MinecraftServer serveur; private static Path dossier;
 
-    static void demarrer(MinecraftServer s, Path d) throws IOException { serveur = s; dossier = d; ATTENDUS.clear(); RAPPELS.clear(); for (String k : List.of("ailleurs", "rendus")) Files.createDirectories(d.resolve(k)); }
+    static void demarrer(MinecraftServer s, Path d) throws IOException { serveur = s; dossier = d; ATTENDUS.clear(); RAPPELS.clear(); PARTENT.clear(); PLACES.clear(); SORTIS.clear(); ENTRE.clear(); for (String k : List.of("ailleurs", "rendus")) Files.createDirectories(d.resolve(k)); }
     static boolean joueur(CompoundTag t) { return t.getString("genre").equals("joueur"); }
     /** Ce que la sauvegarde d'ici garde de lui date peut-être d'avant son départ : on note lequel, pour le jeter à son retour. */
     static void perimer(CompoundTag t) throws IOException { String[] o = ou(t.getUUID("joueur")); if (o != null) t.putString("perime", o[1]); }
-    private static void jeter(ServerPlayer j, String depart) { if (depart.isEmpty() || note(j).getString("nexus_parti").equals(depart)) return; vider(j); note(j).putString("nexus_parti", depart); }
+    private static void jeter(ServerPlayer j, String depart) { note(j).remove("nexus_depart"); if (depart.isEmpty() || note(j).getString("nexus_parti").equals(depart)) return; vider(j); note(j).putString("nexus_parti", depart); }
     static void attendre(CompoundTag t) { ATTENDUS.put(t.getUUID("joueur"), t.getString("numero")); }
     private static Path ailleurs(UUID u) { return dossier.resolve("ailleurs/" + u); }
     private static String[] ou(UUID u) throws IOException { Path p = ailleurs(u); return Files.exists(p) ? Files.readString(p).split("\\|", 3) : null; }
@@ -111,14 +114,36 @@ final class Passager {
     static void partir(ServerPlayer j, Porte porte) {
         Voisins.Voisin v = Voisins.voisin(porte.vers().univers()); if (v == null || !v.joueurs) { dire(j, "Là-bas n'accueille pas encore de joueurs"); return; }
         if (!j.isAlive() || ATTENDUS.containsKey(j.getUUID()) || Files.exists(ailleurs(j.getUUID()))) { dire(j, "Ton sac n'est pas encore là"); return; }
-        j.stopRiding(); j.ejectPassengers(); if (j.containerMenu != j.inventoryMenu) j.closeContainer(); CompoundTag tout = new CompoundTag(); j.saveWithoutId(tout);
+        if (PARTENT.contains(j.getUUID())) return; long t0 = System.nanoTime(); UUID u = j.getUUID(); String nom = j.getScoreboardName();
+        j.stopRiding(); j.ejectPassengers(); if (j.containerMenu != j.inventoryMenu) j.closeContainer(); CompoundTag tout = new CompoundTag(); j.saveWithoutId(tout); Vec3 o = porte.ecart(j);
+        CompoundTag t = passeport(u, nom, sac(tout), UUID.randomUUID().toString()); String n = t.getString("numero");
+        t.putString("sorte", porte.sorte()); t.putString("de", Acces.nom(j.level())); t.put("vers", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, porte.vers()).getOrThrow()); t.put("retour", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, Adresse.ici(j.serverLevel(), Porte.devant(porte.position()))).getOrThrow());
+        t.putDouble("ox", o.x); t.putDouble("oy", o.y); t.putDouble("oz", o.z); t.putFloat("yaw", j.getYRot()); t.putFloat("pitch", j.getXRot());
+        // le sac quitte ses mains maintenant, le disque suit à côté. D'ici là, sa note le garde : une panne le lui rend, une seule fois (entrer)
+        note(j).put("nexus_depart", t.copy()); note(j).put("nexus_seuil", t.get("retour").copy()); vider(j); PARTENT.add(u); Vec3 la = porte.decor(j); ENTRE.put(u, la != null ? la : j.position()); long t1 = System.nanoTime();
+        DISQUE.execute(() -> {
+            String non = null; Path p = dossier.resolve("partis/" + n + ".nbt");
+            try { Origine.sceller(t, v); byte[] b = Voisins.octets(t); if (b.length > Voisins.CORPS_MAX) non = "Ton sac est trop chargé pour voyager"; else { copier(u, b); Voyage.ecrire(p, b); parti(t, porte.vers().univers()); } } catch (IOException | RuntimeException e) { JOURNAL.error("Passage impossible", e); non = "Passage impossible"; }
+            if (non == null || Files.exists(p)) { long t2 = System.nanoTime(); Voyage.envoyer(p, 0, false); JOURNAL.info("Départ de {} : {} ms sur le fil du serveur, {} ms de disque à côté", nom, (t1 - t0) / 1_000_000, (t2 - t1) / 1_000_000); non = null; }
+            String x = non; serveur.execute(() -> { PARTENT.remove(u); ServerPlayer k = serveur.getPlayerList().getPlayer(u); if (k == null) return; if (x == null) { note(k).remove("nexus_depart"); note(k).putString("nexus_parti", n); } else { try { Origine.defaire(t, "/reste"); } catch (IOException | RuntimeException e) { JOURNAL.warn("Cachets", e); } reprendre(k); dire(k, x); } });
+        });
+    }
+    /** Il n'est jamais parti : ce que sa note gardait redevient son sac. */
+    private static void reprendre(ServerPlayer j) { CompoundTag t = note(j).getCompound("nexus_depart"); note(j).remove("nexus_depart"); if (!t.isEmpty()) remplir(j, t.getCompound("donnees"), false); rester(j); }
+    /** Il était déjà dans le décor : il revient devant la porte. */
+    private static void rester(ServerPlayer j) { ENTRE.remove(j.getUUID()); if (Miroir.cache(Acces.nom(j.level()))) Adresse.CODEC.parse(NbtOps.INSTANCE, note(j).getCompound("nexus_seuil")).result().ifPresent(a -> placer(j, a)); j.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO); j.hurtMarked = true; j.resetFallDistance(); }
+    /** Son jeu n'a pas pu entrer là-bas. */
+    static void rate(ServerPlayer j) { if (ENTRE.containsKey(j.getUUID())) { rester(j); try { if (ou(j.getUUID()) != null) rappeler(j); } catch (IOException e) { JOURNAL.error("Sac de {}", j.getScoreboardName(), e); } } }
+    /** Avant qu'il n'entre dans un monde : sa vraie sauvegarde s'il en est sorti tout à l'heure (le jeu garde celle de l'ouverture), et sa place s'il vient d'une porte. */
+    static Optional<CompoundTag> situer(net.minecraft.server.players.PlayerList l, ServerPlayer j, Optional<CompoundTag> o) {
+        UUID u = j.getUUID(); if (dossier == null) return o; if (SORTIS.contains(u)) o = l.playerIo.load(j); String n = ATTENDUS.get(u);
         try {
-            CompoundTag t = passeport(j.getUUID(), j.getScoreboardName(), sac(tout), UUID.randomUUID().toString()); String n = t.getString("numero"); Origine.sceller(t, v);
-            t.putString("sorte", porte.sorte()); t.putString("de", Acces.nom(j.level())); t.put("vers", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, porte.vers()).getOrThrow()); t.put("retour", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, Adresse.ici(j.serverLevel(), Porte.devant(porte.position()))).getOrThrow());
-            byte[] b = Voisins.octets(t); if (b.length > Voisins.CORPS_MAX) { dire(j, "Ton sac est trop chargé pour voyager"); return; }
-            Path p = dossier.resolve("partis/" + n + ".nbt"); copier(j.getUUID(), b); Voyage.ecrire(p, b); parti(t, porte.vers().univers());
-            vider(j); note(j).putString("nexus_parti", n); serveur.getPlayerList().saveAll(); dire(j, "Vers " + v.nom + "…"); Voyage.envoyer(p, 0, false);
-        } catch (IOException e) { JOURNAL.error("Passage impossible", e); }
+            CompoundTag t = n == null || note(j).getString("nexus_venu").equals(n) ? new CompoundTag() : Voisins.lire(Files.readAllBytes(dossier.resolve("arrives/" + n + ".nbt"))); boolean porte = !t.isEmpty() && !t.getBoolean("rendu") && !t.getBoolean("rappel"), cache = o.isPresent() && Miroir.cache(o.get().getString("Dimension")); if (!porte && !cache) return o;
+            Adresse a = Adresse.CODEC.parse(NbtOps.INSTANCE, porte ? t.get("vers") : note(j).getCompound("nexus_seuil")).result().orElse(null); ServerLevel w = a == null ? null : serveur.getLevel(a.cle()); if (w == null) { if (!cache) return o; w = serveur.overworld(); a = Adresse.ici(w, w.getSharedSpawnPos().getBottomCenter()); }
+            Vec3 b = Porte.arrivee(w, a), v = b; if (porte && t.contains("ox")) { Vec3 d = new Vec3(t.getDouble("ox"), t.getDouble("oy"), t.getDouble("oz")); if (d.lengthSqr() < 144 && Porte.libre(w, b.add(d))) v = b.add(d); }
+            float yaw = t.getFloat("yaw"), pitch = t.getFloat("pitch"); if (!porte || !Float.isFinite(yaw) || !Float.isFinite(pitch)) { yaw = j.getYRot(); pitch = 0; } j.moveTo(v.x, v.y, v.z, yaw, Math.clamp(pitch, -90, 90)); j.setDeltaMovement(Vec3.ZERO); if (porte) PLACES.add(u);
+            CompoundTag r = o.map(CompoundTag::copy).orElseGet(CompoundTag::new); r.putString("Dimension", a.dimension()); r.remove("RootVehicle"); return Optional.of(r);
+        } catch (IOException | RuntimeException e) { JOURNAL.error("Place de {}", j.getScoreboardName(), e); return o; }
     }
     static void parti(CompoundTag t, String univers) throws IOException { Path p = ailleurs(t.getUUID("joueur")); if (!Files.exists(p)) Voyage.ecrire(p, ("porte|" + t.getString("numero") + "|" + univers).getBytes(StandardCharsets.UTF_8)); }
     private static CompoundTag passeport(UUID u, String nom, CompoundTag sac, String numero) {
@@ -132,16 +157,14 @@ final class Passager {
     /** L'autre a le sac : le jeu du joueur s'y reconnecte. */
     static void accepte(CompoundTag t, String adresse) {
         serveur.execute(() -> {
-            ServerPlayer j = serveur.getPlayerList().getPlayer(t.getUUID("joueur")); int i = adresse.lastIndexOf(':'); if (j == null) return;
-            if (adresse.startsWith("lien:") || serveur.isSingleplayerOwner(j.getGameProfile())) { JOURNAL.info("{} passe chez {}", j.getScoreboardName(), adresse); net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(j, new Reseau.Partir(adresse)); return; }
-            if (i < 1) { dire(j, "Là-bas n'a pas donné son adresse"); rappeler(j); return; }
-            JOURNAL.info("{} passe chez {}", j.getScoreboardName(), adresse); j.connection.send(new ClientboundTransferPacket(adresse.substring(0, i), Integer.parseInt(adresse.substring(i + 1))));
+            ServerPlayer j = serveur.getPlayerList().getPlayer(t.getUUID("joueur")); if (j == null) return; if (adresse.isEmpty()) { dire(j, "Là-bas n'a pas donné son adresse"); rate(j); return; }
+            JOURNAL.info("{} passe chez {}", j.getScoreboardName(), adresse); Vec3 o = ENTRE.getOrDefault(j.getUUID(), j.position()); net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(j, new Reseau.Partir(adresse, o.x, o.y, o.z));
         });
     }
 
     // --- arriver ------------------------------------------------------------------------------------------------------
     /** Le sac est dans le journal (arrives/N) : ce monde en devient le seul gardien. */
-    static void garder(CompoundTag t) throws IOException { attendre(t); Files.deleteIfExists(ailleurs(t.getUUID("joueur"))); ServerPlayer j = serveur.getPlayerList().getPlayer(t.getUUID("joueur")); if (j != null) { if (t.getBoolean("rendu")) dire(j, t.getString("nom").isEmpty() ? "Ton sac est revenu" : "Tu restes ici, ton sac aussi"); ouvrir(j); } }
+    static void garder(CompoundTag t) throws IOException { attendre(t); Files.deleteIfExists(ailleurs(t.getUUID("joueur"))); ServerPlayer j = serveur.getPlayerList().getPlayer(t.getUUID("joueur")); if (j != null) { if (t.getBoolean("rendu") || t.getBoolean("rappel")) rester(j); if (t.getBoolean("rendu")) dire(j, t.getString("nom").isEmpty() ? "Ton sac est revenu" : "Tu restes ici, ton sac aussi"); ouvrir(j); } }
     static void oublier(CompoundTag t) throws IOException { Files.deleteIfExists(ailleurs(t.getUUID("joueur"))); }
     private static void ouvrir(ServerPlayer j) {
         String n = ATTENDUS.get(j.getUUID()); if (n == null) return; Path p = dossier.resolve("arrives/" + n + ".nbt");
@@ -149,7 +172,9 @@ final class Passager {
             if (!note(j).getString("nexus_venu").equals(n)) {
                 CompoundTag t = Voisins.lire(Files.readAllBytes(p)); boolean porte = !t.getBoolean("rendu") && !t.getBoolean("rappel"); jeter(j, t.getString("perime")); remplir(j, t.getCompound("donnees"), porte); note(j).putString("nexus_venu", n);
                 if (porte) { venus(note(j)).putString(t.getString("par"), n); if (t.getString("perime").isEmpty()) note(j).putString("nexus_de", t.getString("par")); }
-                if (porte) Adresse.CODEC.parse(NbtOps.INSTANCE, t.get("vers")).result().ifPresent(a -> serveur.tell(new TickTask(serveur.getTickCount() + 2, () -> placer(j, a))));
+                // l'autre nous l'a redonné après un retour raté : c'est ce numéro-là qu'il connaît, c'est par lui qu'il pourra le redemander
+                else if (t.getBoolean("rappel") && venus(note(j)).contains(t.getString("par"))) venus(note(j)).putString(t.getString("par"), n);
+                if (porte && PLACES.remove(j.getUUID())) j.setPortalCooldown(40); else if (porte) Adresse.CODEC.parse(NbtOps.INSTANCE, t.get("vers")).result().ifPresent(a -> serveur.tell(new TickTask(serveur.getTickCount() + 2, () -> placer(j, a))));
                 serveur.getPlayerList().saveAll();
             }
             Files.writeString(dossier.resolve("arrives/" + n + ".ok"), ""); Files.deleteIfExists(p); ATTENDUS.remove(j.getUUID());
@@ -180,14 +205,19 @@ final class Passager {
     // --- revenir sans passer par une porte --------------------------------------------------------------------------------
     static void brancher(IEventBus jeu) {
         jeu.addListener((PlayerEvent.PlayerLoggedInEvent e) -> { if (e.getEntity() instanceof ServerPlayer j && dossier != null) entrer(j); });
-        jeu.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> { RAPPELS.remove(e.getEntity().getUUID()); if (e.getEntity() instanceof ServerPlayer j && dossier != null && !serveur.isDedicatedServer()) ramener(j); });
+        jeu.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> { UUID u = e.getEntity().getUUID(); RAPPELS.remove(u); ENTRE.remove(u); PLACES.remove(u); if (serveur != null && e.getEntity() instanceof ServerPlayer j && serveur.isSingleplayerOwner(j.getGameProfile())) SORTIS.add(u); if (e.getEntity() instanceof ServerPlayer j && dossier != null && !serveur.isDedicatedServer()) ramener(j); });
+        // entre deux mondes, rien ne le touche
+        jeu.addListener((net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent e) -> { if (e.getEntity() instanceof ServerPlayer j && ENTRE.containsKey(j.getUUID())) e.setCanceled(true); });
         jeu.addListener((net.neoforged.neoforge.event.server.ServerStoppingEvent e) -> fermer(e.getServer()));
     }
     private static void entrer(ServerPlayer j) {
         // par la liaison, on n'entre dans un monde solo que par une porte ; un serveur dédié garde aussi son adresse à lui
         if (!ATTENDUS.containsKey(j.getUUID()) && Multivers.ouvert() && (serveur.isDedicatedServer() ? !Multivers.accueil().equals("tous") && j.connection.getRemoteAddress() instanceof java.net.InetSocketAddress i && i.getAddress().isLoopbackAddress() : !serveur.isSingleplayerOwner(j.getGameProfile()))) { j.connection.disconnect(Component.literal("On entre dans cet univers par une porte")); return; }
         try {
+            if (PARTENT.contains(j.getUUID())) { j.connection.disconnect(Component.literal("Ton sac est en train de partir : reviens dans un instant")); return; }
             String[] o = ou(j.getUUID());
+            // coupé pendant qu'il partait, avant que rien ne soit écrit : il n'est jamais parti
+            if (note(j).contains("nexus_depart")) { if (o == null && !ATTENDUS.containsKey(j.getUUID()) && !Files.exists(dossier.resolve("partis/" + note(j).getCompound("nexus_depart").getString("numero") + ".nbt"))) reprendre(j); else note(j).remove("nexus_depart"); }
             // « sac » jamais donné (arrêt au mauvais moment) : il est resté ici
             if (o != null && o[0].equals("sac") && !Files.exists(dossier.resolve("rendus/" + o[1] + ".nbt"))) { Files.delete(ailleurs(j.getUUID())); o = null; }
             // le monde a été coupé avant de noter le départ : ce qu'il a sur lui est une copie, l'original voyage

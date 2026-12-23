@@ -224,11 +224,38 @@ public final class Reseau {
     }
 
     /** Le jeu quitte ce monde et entre là : « adresse:port », ou « lien:CLÉ » de machine à machine. */
-    public record Partir(String adresse) implements CustomPacketPayload {
+    /** L'autre a son sac : il y va. x, y, z : là où il était en traversant ; il y sera au même endroit, plus ce qu'il a marché depuis. */
+    public record Partir(String adresse, double x, double y, double z) implements CustomPacketPayload {
         static final Type<Partir> T = Reseau.type("partir");
-        static final StreamCodec<ByteBuf, Partir> C = StreamCodec.composite(COURT, Partir::adresse, Partir::new);
+        static final StreamCodec<ByteBuf, Partir> C = StreamCodec.composite(COURT, Partir::adresse, ByteBufCodecs.DOUBLE, Partir::x, ByteBufCodecs.DOUBLE, Partir::y, ByteBufCodecs.DOUBLE, Partir::z, Partir::new);
         @Override public Type<Partir> type() { return T; }
     }
+    /** Une porte vers cette adresse est tout près : son jeu s'y connecte d'avance. Redit tant qu'il est près. */
+    public record Approche(String adresse) implements CustomPacketPayload {
+        static final Type<Approche> T = Reseau.type("approche");
+        static final StreamCodec<ByteBuf, Approche> C = StreamCodec.composite(COURT, Approche::adresse, Approche::new);
+        @Override public Type<Approche> type() { return T; }
+    }
+    /** Son jeu n'a pas pu entrer là-bas : il reste ici, son sac doit revenir. */
+    public record Rate() implements CustomPacketPayload {
+        static final Type<Rate> T = Reseau.type("rate"); static final StreamCodec<ByteBuf, Rate> C = StreamCodec.unit(new Rate());
+        @Override public Type<Rate> type() { return T; }
+    }
+    /** Dernière étape avant d'entrer dans un serveur : tout est prêt, on attend que son jeu dise d'y aller. */
+    public record Attente() implements CustomPacketPayload {
+        static final Type<Attente> T = Reseau.type("attente"); static final StreamCodec<ByteBuf, Attente> C = StreamCodec.unit(new Attente());
+        @Override public Type<Attente> type() { return T; }
+    }
+    public record Franchir() implements CustomPacketPayload {
+        static final Type<Franchir> T = Reseau.type("franchir"); static final StreamCodec<ByteBuf, Franchir> C = StreamCodec.unit(new Franchir());
+        @Override public Type<Franchir> type() { return T; }
+    }
+    private record Porche() implements net.neoforged.neoforge.network.configuration.ICustomConfigurationTask {
+        static final Type T = new Type(Registre.id("porche"));
+        @Override public void run(java.util.function.Consumer<CustomPacketPayload> dire) { dire.accept(new Attente()); }
+        @Override public Type type() { return T; }
+    }
+    static void porche(net.neoforged.neoforge.network.event.RegisterConfigurationTasksEvent e) { if (e.getListener().hasChannel(Attente.T)) e.register(new Porche()); }
 
     /** Ce qui vient d'être envoyé se défait sous les yeux : une entité (son numéro), ou un bloc (-1, où, son état). */
     public record Dissoudre(int entite, BlockPos pos, int bloc) implements CustomPacketPayload {
@@ -321,7 +348,7 @@ public final class Reseau {
     }
 
     /** Le langage entre le jeu et le serveur. Il ne change que si un message change en cassant : une petite version du mod reste compatible. */
-    static final String LANGAGE = "20";
+    static final String LANGAGE = "21";
     static void enregistrer(RegisterPayloadHandlersEvent e) {
         var r = e.registrar(LANGAGE);
         r.playToClient(Pieces.T, Pieces.C, (p, c) -> { if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) return; Catalogue.recevoir(p.liste); nexus.client.NexusClient.pieces(p); });
@@ -340,7 +367,8 @@ public final class Reseau {
         r.playToClient(NetVu.T, NetVu.C, (p, c) -> nexus.client.Telephone.recu(p)); r.playToClient(AntenneVu.T, AntenneVu.C, (p, c) -> nexus.client.Antennes.antenne(p)); r.playToClient(InfoVu.T, InfoVu.C, (p, c) -> nexus.client.Antennes.info(p));
         r.playToServer(NetGeste.T, NetGeste.C, (p, c) -> Toile.geste((ServerPlayer) c.player(), p)); r.playToServer(InfoRegle.T, InfoRegle.C, (p, c) -> Toile.regler((ServerPlayer) c.player(), p));
         r.playToClient(TicVu.T, TicVu.C, (p, c) -> nexus.client.Tic.recu(p));
-        r.playToClient(Partir.T, Partir.C, (p, c) -> nexus.client.Maison.partir(p.adresse));
+        r.playToClient(Partir.T, Partir.C, (p, c) -> nexus.client.Bascule.partir(p, c.connection())); r.playToClient(Approche.T, Approche.C, (p, c) -> nexus.client.Bascule.approcher(p.adresse, c.connection())); r.playToServer(Rate.T, Rate.C, (p, c) -> Passager.rate((ServerPlayer) c.player()));
+        r.configurationToClient(Attente.T, Attente.C, (p, c) -> nexus.client.Bascule.attente(c)); r.configurationToServer(Franchir.T, Franchir.C, (p, c) -> c.finishCurrentTask(Porche.T));
         r.playToClient(CourantVu.T, CourantVu.C, (p, c) -> nexus.client.Electricite.vu(p));
         r.playToServer(CourantGeste.T, CourantGeste.C, (p, c) -> courant((ServerPlayer) c.player(), p));
         r.playToClient(PortailVu.T, PortailVu.C, (p, c) -> nexus.client.Voyages.pupitre(p));

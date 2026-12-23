@@ -36,7 +36,7 @@ public final class Multivers {
     public static boolean ouvert() { return lien != null; }
     public static String mot() { return mot; }
     public static String accueil() { return accueil; }
-    static String publique() { return publique; }
+    public static String publique() { return publique; }
     /** Où un joueur entre ici quand cet univers n'a pas d'adresse publique : sa clé. */
     static String entree() { return lien == null ? "" : "lien:" + publique; }
 

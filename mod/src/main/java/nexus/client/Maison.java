@@ -8,8 +8,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.*;
 import net.minecraft.client.gui.screens.*;
-import net.minecraft.client.multiplayer.ServerData;
-import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -28,17 +26,8 @@ public final class Maison {
         i.getConnection().startTcpServerListener(ici, p); i.publishedPort = p; return p;
     }
 
-    public static void partir(String adresse) {
-        Minecraft mc = Minecraft.getInstance(); if (!adresse.startsWith("lien:")) { aller(mc, adresse); return; } String cle = adresse.substring(5);
-        Thread.ofVirtual().start(() -> { try {
-            synchronized (Maison.class) { if (lien == null || !lien.vivant()) lien = new Lien(Path.of("nexus", "cles", "joueur.cle"), false); } int p = lien.vers(cle, "jeu"); mc.execute(() -> aller(mc, "127.0.0.1:" + p));
-        } catch (IOException e) { com.mojang.logging.LogUtils.getLogger().warn("Liaison", e); mc.execute(() -> { if (mc.player != null) mc.player.displayClientMessage(Component.literal("La liaison ne s'ouvre pas : " + e.getMessage()), true); }); } });
-    }
-    private static void aller(Minecraft mc, String ou) {
-        if (!ServerAddress.isValidAddress(ou)) return; boolean chezMoi = mc.isLocalServer(); if (mc.level != null) mc.level.disconnect();
-        if (chezMoi) mc.disconnect(new GenericMessageScreen(Component.literal("Ton monde se ferme…"))); else mc.disconnect();
-        ConnectScreen.startConnecting(new TitleScreen(), mc, ServerAddress.parseString(ou), new ServerData("Nexus", ou, ServerData.Type.OTHER), false, null);
-    }
+    /** Le port d'ici qui mène au jeu de cet univers. La liaison du joueur reste ouverte d'une porte à l'autre. */
+    static int port(String cle) throws IOException { Lien l; synchronized (Maison.class) { if (lien == null || !lien.vivant()) lien = new Lien(Path.of("nexus", "cles", "joueur.cle"), false); l = lien; } return l.vers(cle, "jeu"); }
 
     static void pause(ScreenEvent.Init.Post e) {
         Minecraft mc = Minecraft.getInstance(); if (!(e.getScreen() instanceof PauseScreen p) || !p.showsPauseMenu() || mc.getSingleplayerServer() == null) return;
@@ -57,7 +46,7 @@ public final class Maison {
             bouton(g, mx, my, gx + 12, gy + 66, 266, 17, DIT[qui], !attend, false, () -> { qui = (qui + 1) % 3; if (la) lancer(); });
             bouton(g, mx, my, gx + 12, gy + 87, 266, 17, relais ? "Toujours par un relais : ton adresse reste cachée" : "En direct : plus rapide", !attend, false, () -> { relais = !relais; if (la) lancer(); });
             t(g, relais ? "Le relais ne voit que des messages chiffrés." : "En direct, les autres peuvent voir ton IP.", gx + 12, gy + 108, Ecrans.GRIS);
-            t(g, "Qui vient peut construire et casser.", gx + 12, gy + 119, Ecrans.GRIS); t(g, "Ton monde s'éteint quand tu le quittes.", gx + 12, gy + 129, Ecrans.GRIS);
+            t(g, "Qui vient peut construire et casser.", gx + 12, gy + 119, Ecrans.GRIS); t(g, "Ton monde reste allumé quand tu passes une porte.", gx + 12, gy + 129, Ecrans.GRIS);
             bouton(g, mx, my, gx + 12, gy + 146, 120, 18, la ? "Fermer" : "Ouvrir", !attend, !la, () -> { if (la) { Multivers.fermer(s); mot = "Fermé"; nom.setEditable(true); } else lancer(); });
             String m = attend ? "Un instant…" : !mot.isEmpty() ? mot : Multivers.mot(); droite(g, court(m, 120), gx + larg - 12, gy + 151, Ecrans.VIF);
         }

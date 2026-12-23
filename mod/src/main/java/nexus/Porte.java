@@ -165,6 +165,8 @@ public class Porte extends Entity {
         if (tickCount % 40 == 1) { boolean o = refus(l, sorte(), vers) == null; if (o != ouverte()) entityData.set(OUVERTE, o); }
         // vers une autre machine : ses pièces se préparent chez ceux qui sont près
         if (!vers.ici() && tickCount % 100 == 1 && ouverte()) for (ServerPlayer j : l.players()) if (j.distanceToSqr(this) < 1024 && prets.add(j.getUUID())) Voisins.preparer(vers, m -> { if (!j.hasDisconnected() && j.connection.hasChannel(Reseau.Preparer.T)) m.forEach((k, b) -> net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(j, new Reseau.Preparer(k, b))); });
+        // son jeu se connecte là-bas pendant qu'il approche : à la porte, il n'y a plus rien à attendre
+        if (!vers.ici() && tickCount % 20 == 4 && ouverte() && Voisins.voisin(vers.univers()) instanceof Voisins.Voisin v && !v.entree.isEmpty()) for (ServerPlayer j : l.players()) if (j.distanceToSqr(this) < Fenetre.PRES * Fenetre.PRES && j.isAlive() && j.connection.hasChannel(Reseau.Approche.T)) net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(j, new Reseau.Approche(v.entree));
         if (miroir != null) miroir.tour(l.getServer());
         if (Fenetre.POSSIBLE && tickCount % 10 == 5) regarder(l);
         if (!ouverte()) return;
@@ -209,6 +211,13 @@ public class Porte extends Entity {
         if (grande() && autreL > 0) { double c = o.x * n.z - o.z * n.x, m = Math.max(0, autreL / 2.0 - e.getBbWidth() / 2 - .02), k = Mth.clamp(c, -m, m) - c; o = new Vec3(o.x + n.z * k, Math.min(o.y, Math.max(0, autreH - e.getBbHeight() - .02)), o.z - n.x * k); }   // un double plus petit : vers son milieu
         if (o.y < 0) o = o.with(Direction.Axis.Y, 0); // venu d'un peu plus bas : jamais les pieds dans le sol
         Vec3 v = b.add(o); return la.noBlockCollision(null, e.getBoundingBox().move(v.subtract(e.position())).deflate(.05)) ? v : b;
+    }
+    /** Où il est par rapport à la porte ; jamais les pieds dans le sol. */
+    Vec3 ecart(Entity e) { Vec3 o = e.position().subtract(position()); return o.y < 0 ? o.with(Direction.Axis.Y, 0) : o; }
+    /** Vers une autre machine : il entre tout de suite dans le décor qu'il voyait, et y marche le temps que l'autre serveur l'accueille. null : pas de vue, il reste où il est. */
+    Vec3 decor(ServerPlayer j) {
+        ServerLevel w = miroir != null && voit() ? miroir.monde() : null; if (w == null) return null; Vec3 v = miroir.arrivee().add(ecart(j)); if (!libre(w, v)) return null;
+        return Fenetre.passer(j, w, v) != null ? v : null;
     }
     private static void bruit(ServerLevel l, Vec3 v) { l.playSound(null, v.x, v.y, v.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.BLOCKS, .5f, 1.5f); }
     /** Fermée à la main : son double aussi, ici ou sur l'autre machine. */
