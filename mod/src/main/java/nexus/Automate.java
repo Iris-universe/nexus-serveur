@@ -33,7 +33,7 @@ public final class Automate {
     /** Ce bloc a changé, ou autour de lui, ou son courant. */
     static void reveiller(CadreBE b) { if (!(b.getLevel() instanceof ServerLevel l) || Miroir.cache(Acces.nom(l))) return; for (Posee p : dans(b)) TOUTES.computeIfAbsent(l, k -> new HashMap<>()).computeIfAbsent(new Cle(b.getBlockPos().immutable(), p.pose), k -> new Etat()).prochain = 0; }
     static void regler(CadreBE b, Posee p, boolean marche) {
-        if (arretee(p) != marche || !(b.getLevel() instanceof ServerLevel l)) return; if (marche) p.reglage.remove("arret"); else p.reglage.putBoolean("arret", true); b.setChanged(); Machines.change(b); reveiller(b);
+        if (arretee(p) != marche || !(b.getLevel() instanceof ServerLevel l)) return; if (marche) p.reglage.remove("arret"); else p.reglage.putBoolean("arret", true); b.setChanged(); Machines.change(b); if (Projection.Lampe.de(p.pose) != null) b.courant(); reveiller(b);
         l.playSound(null, b.getBlockPos(), net.minecraft.sounds.SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, .4f, marche ? .8f : .6f);
     }
     /** Un signal de redstone la fait déjà suivre son niveau : l'impulsion qui l'accompagne ne la bascule pas. */ static boolean sourde;

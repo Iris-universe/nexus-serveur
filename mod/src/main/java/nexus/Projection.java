@@ -87,7 +87,7 @@ public final class Projection {
      * une image n'y est donc jamais deux fois. Côté serveur, pour qui s'y promène.
      */
     static final class Terrain {
-        static final int N = 17, AUTRES = 7; /** L'image garde un peu de place autour d'elle ; un voisin l'étend jusque-là. */ static final double MARGE = .2, LOIN = 4;
+        static final int N = 17, AUTRES = 7; /** L'image garde un peu de place autour d'elle ; un voisin l'étend jusque-là. */ static final double MARGE = .28, LOIN = 4;
         final Level l; final Foyer chef; final List<Source> autres = new ArrayList<>(); private final List<Foyer> foyers = new ArrayList<>(); final Vue vue; private final Touche[] grille = new Touche[N * N]; final boolean vide;
         Terrain(Level l, Foyer chef, Map<Source, Foyer> voisins) {
             this.l = l; this.chef = chef; foyers.add(chef); double[] b = {-1, 1, -1, 1}; Map<Source, Foyer> reste = new LinkedHashMap<>(voisins); boolean encore = true;
@@ -108,8 +108,11 @@ public final class Projection {
         private boolean couvre(Foyer f, Vec3 p) { double[] v = f.voir(p); return v != null && Math.abs(v[0]) <= 1 && Math.abs(v[1]) <= 1 && p.distanceTo(f.o) <= f.l.portee && atteint(f, p); }
         /** L'endroit du monde sous (x, y) ‰ du terrain, s'il est éclairé. */
         Touche eclaire(double x, double y) {
-            double s = vue.s(x), t = vue.t(y); boolean dans = Math.abs(s) <= 1 && Math.abs(t) <= 1; Touche q = rayon(l, chef.o, chef.rayon(s, t), dans ? chef.l.portee : 24); if (q == null || dans) return q;
-            for (int i = 1; i < foyers.size(); i++) if (couvre(foyers.get(i), q.p)) return q; return null;
+            double s = vue.s(x), t = vue.t(y); boolean dans = Math.abs(s) <= 1 && Math.abs(t) <= 1; Touche q = rayon(l, chef.o, chef.rayon(s, t), dans ? chef.l.portee : 24); if (q == null || autres.isEmpty()) return q;
+            boolean la = dans; for (int i = 1; i < foyers.size() && !la; i++) la = couvre(foyers.get(i), q.p); if (!la) return null;
+            // au bout d'un terrain fait de plusieurs, la place qu'il garde autour de lui quand il est seul
+            double r = MARGE * .9 * chef.l.tan * chef.voir(q.p)[2]; for (Vec3 d : List.of(chef.u, chef.v)) for (int i = -1; i < 2; i += 2) { Vec3 b = q.p.add(d.scale(i * r)); boolean un = false; for (Foyer f : foyers) { double[] v = f.voir(b); un |= v != null && Math.abs(v[0]) <= 1 && Math.abs(v[1]) <= 1; } if (!un) return null; }
+            return q;
         }
         /** Le bord éclairé le plus proche de cet endroit, qui ne l'est pas ; null : il l'est, ou il n'y a rien. */
         double[] rentrer(double x, double y) {

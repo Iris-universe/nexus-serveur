@@ -45,9 +45,9 @@ public final class Projecteurs {
 
     // --- découper la lumière, exactement --------------------------------------------------------------------------------------------------------
     /** Un bout plat du monde. Le bloc, le côté et la boîte : pour sa matière. */
-    private record Face(Vec3[] p, Vec3 n, BlockPos bloc, BlockState etat, Direction cote, AABB boite) {}
+    record Face(Vec3[] p, Vec3 n, BlockPos bloc, BlockState etat, Direction cote, AABB boite) {}
     /** Une face vue de l'objectif : son contour dans l'image (x, y, x, y…), et 1/profondeur = a·s + b·t + c, exact partout sur elle. */
-    private static final class Pan { final Face f; double[] q; final double a, b, c; double x0, x1, y0, y1; Pan(Face f, double[] q, double a, double b, double c) { this.f = f; this.q = q; this.a = a; this.b = b; this.c = c; cadrer(); } void cadrer() { x0 = y0 = 1e9; x1 = y1 = -1e9; for (int i = 0; i < q.length; i += 2) { x0 = java.lang.Math.min(x0, q[i]); x1 = java.lang.Math.max(x1, q[i]); y0 = java.lang.Math.min(y0, q[i + 1]); y1 = java.lang.Math.max(y1, q[i + 1]); } } Pan avec(double[] r) { return new Pan(f, r, a, b, c); } }
+    static final class Pan { final Face f; double[] q; final double a, b, c; double x0, x1, y0, y1; Pan(Face f, double[] q, double a, double b, double c) { this.f = f; this.q = q; this.a = a; this.b = b; this.c = c; cadrer(); } void cadrer() { x0 = y0 = 1e9; x1 = y1 = -1e9; for (int i = 0; i < q.length; i += 2) { x0 = java.lang.Math.min(x0, q[i]); x1 = java.lang.Math.max(x1, q[i]); y0 = java.lang.Math.min(y0, q[i + 1]); y1 = java.lang.Math.max(y1, q[i + 1]); } } Pan avec(double[] r) { return new Pan(f, r, a, b, c); } }
     private static Pan voir(Foyer o, Face f, double limite) {
         double k = f.n.dot(f.p[0].subtract(o.o())); if (k > -1e-6) return null; double tan = o.l().tan(); double[][] l = new double[f.p.length][]; for (int i = 0; i < l.length; i++) { Vec3 q = f.p[i].subtract(o.o()); l[i] = new double[]{q.dot(o.u()) / tan, q.dot(o.v()) / tan, q.dot(o.d())}; }
         for (double[] h : new double[][]{{0, 0, 1, -.02}, {-1, 0, limite, 0}, {1, 0, limite, 0}, {0, -1, limite, 0}, {0, 1, limite, 0}}) { l = trancher(l, h); if (l.length < 3) return null; }
@@ -60,7 +60,7 @@ public final class Projecteurs {
     private static double aire(double[] q) { double s = 0; for (int i = 0; i < q.length; i += 2) { int j = (i + 2) % q.length; s += q[i] * q[j + 1] - q[j] * q[i + 1]; } return s / 2; }
     private static boolean petit(double[] q) { return q == null || java.lang.Math.abs(aire(q)) < 1e-8; }
     /** Ce que `o` voit de ces faces, `masques` devant ; ce qu'il n'en voit pas va dans `caches`. */
-    private static void couper(Foyer o, List<Face> cibles, List<Face> masques, double limite, List<Pan> vus, List<Pan> caches) {
+    static void couper(Foyer o, List<Face> cibles, List<Face> masques, double limite, List<Pan> vus, List<Pan> caches) {
         List<Pan> m = new ArrayList<>(masques.size()); for (Face f : masques) { Pan p = voir(o, f, limite); if (p != null) m.add(p); }
         for (Face f : cibles) {
             Pan p = voir(o, f, limite); if (p == null) { if (caches != null) caches.add(new Pan(f, new double[0], 0, 0, 0)); continue; } List<double[]> reste = new ArrayList<>(List.of(p.q));
@@ -124,7 +124,7 @@ public final class Projecteurs {
     // --- un projecteur ------------------------------------------------------------------------------------------------------------------------------------
     private static final class Faisceau {
         final Source source; Foyer o, chef; long empreinte, scan = Long.MIN_VALUE, vu; int jour; VertexBuffer vus, caches; int nv, nc; AABB zone; List<Bloc> blocs = List.of();
-        final NativeImage ombre = new NativeImage(OMBRE, OMBRE, false); final DynamicTexture texture = new DynamicTexture(ombre); final float[] fond = new float[OMBRE * OMBRE]; boolean sombre;
+        final NativeImage ombre = new NativeImage(OMBRE, OMBRE, false); final DynamicTexture texture = new DynamicTexture(ombre); final float[] fond = new float[OMBRE * OMBRE]; boolean sombre; long peintes;
         Faisceau(Source s) { source = s; texture.setFilter(false, false); }
         void fermer() { texture.close(); if (vus != null) vus.close(); if (caches != null) caches.close(); }
         void suivre(ClientLevel l, Foyer f, Foyer c) {
@@ -158,21 +158,22 @@ public final class Projecteurs {
         // --- ce qui passe devant : la vraie forme de qui est là, telle que le jeu la dessine ---
         void ombres(ClientLevel l, float partiel) {
             Entity soi = source.entite() == 0 ? null : l.getEntity(source.entite()); List<Entity> la = l.getEntities(soi, zone, e -> !e.isSpectator() && !e.isInvisible() && !RATES.contains(e.getClass())); la.removeIf(e -> !dedans(e.getBoundingBox())); la.sort(Comparator.comparingDouble(e -> e.distanceToSqr(o.o())));
-            if (la.isEmpty()) { sombre = false; return; } Arrays.fill(fond, 1); var dis = Minecraft.getInstance().getEntityRenderDispatcher(); Trieur t = new Trieur(this); dis.setRenderShadow(false);
+            if (la.isEmpty()) { sombre = false; return; } long n0 = System.nanoTime(); if (sombre && n0 - peintes < 30_000_000) return; peintes = n0; Arrays.fill(fond, 1); var dis = Minecraft.getInstance().getEntityRenderDispatcher(); Trieur t = new Trieur(this); dis.setRenderShadow(false);
             for (Entity e : la.subList(0, java.lang.Math.min(BETES, la.size()))) try { Vec3 p = e.getPosition(partiel).subtract(o.o()); dis.render(e, p.x, p.y, p.z, net.minecraft.util.Mth.lerp(partiel, e.yRotO, e.getYRot()), partiel, new PoseStack(), t, 0); } catch (RuntimeException x) { RATES.add(e.getClass()); com.mojang.logging.LogUtils.getLogger().warn("Pas d'ombre pour {} : {}", e.getType(), x.toString()); }
             dis.setRenderShadow(Minecraft.getInstance().options.entityShadows().get());
-            for (int i = 0; i < fond.length; i++) { int z = (int) (fond[i] * 65535); ombre.setPixelRGBA(i % OMBRE, i / OMBRE, 0xFF000000 | (z & 255) << 8 | z >> 8); } texture.upload(); sombre = true;
+            for (int i = 0; i < fond.length; i++) { int z = (int) (fond[i] * 65535); ombre.setPixelRGBA(i % OMBRE, i / OMBRE, 0xFF000000 | (z & 255) << 8 | z >> 8); } long n1 = System.nanoTime(); tFormes += n1 - n0; texture.upload(); tEnvoi += System.nanoTime() - n1; sombre = true;
         }
         private boolean dedans(AABB b) { double tan = o.l().tan(), r = b.getSize() * .9; Vec3 q = b.getCenter().subtract(o.o()); double z = q.dot(o.d()); return z > -r && z < o.l().portee() + r && java.lang.Math.abs(q.dot(o.u())) < (z + r) * tan + r && java.lang.Math.abs(q.dot(o.v())) < (z + r) * tan + r; }
         /** Un quadrilatère, depuis l'objectif : sa profondeur, là où il est le plus proche. */
         void remplir(float[] p) {
             double tan = o.l().tan(); double[][] l = new double[4][]; for (int i = 0; i < 4; i++) { double x = p[3 * i], y = p[3 * i + 1], z = p[3 * i + 2]; l[i] = new double[]{(x * o.u().x + y * o.u().y + z * o.u().z) / tan, (x * o.v().x + y * o.v().y + z * o.v().z) / tan, x * o.d().x + y * o.d().y + z * o.d().z}; }
-            l = trancher(l, new double[]{0, 0, 1, -.02}); for (int i = 1; i + 1 < l.length; i++) triangle(l[0], l[i], l[i + 1]);
-        }
-        private void triangle(double[] a, double[] b, double[] c) {
-            double h = OMBRE / 2., ax = (a[0] / a[2] + 1) * h, ay = (1 - a[1] / a[2]) * h, bx = (b[0] / b[2] + 1) * h, by = (1 - b[1] / b[2]) * h, cx = (c[0] / c[2] + 1) * h, cy = (1 - c[1] / c[2]) * h, s = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax); if (java.lang.Math.abs(s) < 1e-9) return;
-            int x0 = (int) java.lang.Math.max(0, java.lang.Math.floor(java.lang.Math.min(ax, java.lang.Math.min(bx, cx)))), x1 = (int) java.lang.Math.min(OMBRE - 1, java.lang.Math.ceil(java.lang.Math.max(ax, java.lang.Math.max(bx, cx)))), y0 = (int) java.lang.Math.max(0, java.lang.Math.floor(java.lang.Math.min(ay, java.lang.Math.min(by, cy)))), y1 = (int) java.lang.Math.min(OMBRE - 1, java.lang.Math.ceil(java.lang.Math.max(ay, java.lang.Math.max(by, cy))));
-            for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) { double u = ((bx - x - .5) * (cy - y - .5) - (by - y - .5) * (cx - x - .5)) / s, v = ((cx - x - .5) * (ay - y - .5) - (cy - y - .5) * (ax - x - .5)) / s, w = 1 - u - v; if (u < 0 || v < 0 || w < 0) continue; float z = (float) (1 / (u / a[2] + v / b[2] + w / c[2]) / o.l().portee()); int i = y * OMBRE + x; if (z < fond[i]) fond[i] = z; }
+            l = trancher(l, new double[]{0, 0, 1, -.02}); int n = l.length; if (n < 3) return; double h = OMBRE / 2.; double[] x = new double[n], y = new double[n], z = new double[n]; double y0 = 1e9, y1 = -1e9, x0 = 1e9, x1 = -1e9; for (int i = 0; i < n; i++) { x[i] = (l[i][0] / l[i][2] + 1) * h; y[i] = (1 - l[i][1] / l[i][2]) * h; z[i] = o.l().portee() / l[i][2]; y0 = java.lang.Math.min(y0, y[i]); y1 = java.lang.Math.max(y1, y[i]); x0 = java.lang.Math.min(x0, x[i]); x1 = java.lang.Math.max(x1, x[i]); }
+            if (x1 <= 0 || x0 >= OMBRE) return; int fin = (int) java.lang.Math.min(OMBRE - 1, java.lang.Math.ceil(y1 - .5));
+            // ligne par ligne : seulement les points couverts, et 1/profondeur avance d'un pas égal
+            for (int j = (int) java.lang.Math.max(0, java.lang.Math.floor(y0)); j <= fin; j++) {
+                double c = j + .5, g = 1e9, d = -1e9, zg = 0, zd = 0; for (int i = 0; i < n; i++) { int k = i + 1 == n ? 0 : i + 1; if (y[i] <= c == y[k] <= c) continue; double t = (c - y[i]) / (y[k] - y[i]), u = x[i] + (x[k] - x[i]) * t, w = z[i] + (z[k] - z[i]) * t; if (u < g) { g = u; zg = w; } if (u > d) { d = u; zd = w; } } if (d <= g) continue;
+                double pas = (zd - zg) / (d - g); int a = (int) java.lang.Math.max(0, java.lang.Math.ceil(g - .5)), e = (int) java.lang.Math.min(OMBRE - 1, java.lang.Math.floor(d - .5)); double w = zg + pas * (a + .5 - g); for (int i = j * OMBRE + a, m = j * OMBRE + e; i <= m; i++, w += pas) { float q = (float) (1 / w); if (q < fond[i]) fond[i] = q; }
+            }
         }
         void dessiner(RenderLevelStageEvent e, Image im, Foyer ref) {
             Vec3 c = e.getCamera().getPosition(); float tan = o.l().tan(); shader.safeGetUniform("Objectif").set((float) (o.o().x - c.x), (float) (o.o().y - c.y), (float) (o.o().z - c.z)); vecteur("AxeU", o.u().scale(1 / tan)); vecteur("AxeV", o.v().scale(1 / tan)); vecteur("AxeD", o.d()); shader.safeGetUniform("Lampe").set(o.l().lumens() / (4 * tan * tan), o.l().portee(), .035f, sombre ? 1f : 0f); RenderSystem.setShaderTexture(2, texture.getId());
@@ -197,7 +198,7 @@ public final class Projecteurs {
     }
 
     // --- chaque image du jeu ----------------------------------------------------------------------------------------------------------------------------------
-    private static final boolean MESURE = Boolean.getBoolean("nexus.projection.mesure"); private static long tRefaire, tOmbres, tTout; private static int refaits, images;
+    private static final boolean MESURE = Boolean.getBoolean("nexus.projection.mesure"); private static long tRefaire, tOmbres, tFormes, tEnvoi, tTout; private static int refaits, images;
     private static Map<Source, Foyer> allumes(ClientLevel l, Vec3 cam, float partiel) {
         Map<Source, Foyer> m = new HashMap<>();
         for (var i = CADRES.iterator(); i.hasNext(); ) { CadreBE b = i.next(); if (b.isRemoved()) { i.remove(); continue; } if (b.getLevel() != l || Vec3.atCenterOf(b.getBlockPos()).distanceToSqr(cam) > LOIN * LOIN) continue; for (Posee p : b.poses()) if (p.on && Projection.de(b.getBlockPos(), p.pose) instanceof Foyer f) m.put(new Source(b.getBlockPos(), p.pose, 0), f); }
@@ -218,7 +219,7 @@ public final class Projecteurs {
             f.dessiner(e, images.get(x.getKey()), ref);
         }
         if (pret) { RenderSystem.enableCull(); RenderSystem.polygonOffset(0, 0); RenderSystem.disablePolygonOffset(); RenderSystem.defaultBlendFunc(); RenderSystem.disableBlend(); RenderSystem.depthMask(true); }
-        if (MESURE) { tTout += System.nanoTime() - n0; if (++Projecteurs.images == 200) { com.mojang.logging.LogUtils.getLogger().info("Projecteurs : {} allumés, {} µs par image (ombres {}), {} refaits de {} µs, {} images/s, {} sommets", la.size(), tTout / 200_000, tOmbres / 200_000, refaits, refaits == 0 ? 0 : tRefaire / 1000 / refaits, mc.getFps(), FAISCEAUX.values().stream().mapToInt(f -> f.nv + f.nc).sum()); tTout = tOmbres = tRefaire = 0; refaits = Projecteurs.images = 0; } }
+        if (MESURE) { tTout += System.nanoTime() - n0; if (++Projecteurs.images == 200) { com.mojang.logging.LogUtils.getLogger().info("Projecteurs : {} allumés, {} µs par image (ombres {} : formes {}, envoi {}), {} refaits de {} µs, {} images/s, {} sommets", la.size(), tTout / 200_000, tOmbres / 200_000, tFormes / 200_000, tEnvoi / 200_000, refaits, refaits == 0 ? 0 : tRefaire / 1000 / refaits, mc.getFps(), FAISCEAUX.values().stream().mapToInt(f -> f.nv + f.nc).sum()); tTout = tOmbres = tFormes = tEnvoi = tRefaire = 0; refaits = Projecteurs.images = 0; } }
     }
     private Projecteurs() {}
 }

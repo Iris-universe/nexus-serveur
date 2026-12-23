@@ -225,6 +225,8 @@ Tic est un vrai petit programme qui voyage d'appareil en appareil, hors du jeu a
 - **Il n'est jamais dans le jeu ni dans le monde sauvegardé.** Un nid tourne à côté du serveur et garde son fichier. Le jeu lui dit quels appareils existent et quels chemins sont ouverts ; lui choisit. Un monde restauré ou un serveur tué ne peut donc ni le perdre ni le doubler.
 - Un lieu = un groupe monté avec au moins une puce, un cubion sur tuyau garni, ou le téléphone d'un joueur. Une pièce d'univers le dit avec `"puce": "radio"`, `"fil"` ou `"non"` ; sinon sa recette le dit (XIAO, ESP32 : radio ; Pico : fil).
 - Ce qui le montre : `"montre"` (anneau, hologramme) ou une matrice `leds`. Ce qu'il sent : `"sens"` des composants (micro : son ; gyroscope : mouvement). Rien d'autre, et le jeu ne lui dicte aucun geste.
+- **Projeté** (face projecteur, plus bas) : son écran est ce que le projecteur éclaire vraiment. Allumé et devant quelque chose, il passe avant les autres écrans de l'appareil. Là où la lumière ne touche rien, le jeu ramène Tic au bord (`place`), et il le sent comme un mur. Il sent aussi `lumiere` (0 à 100 : à quel point on le voit là) et `sol`, `mur` ou `plafond`.
+- **Où est le joueur** (`suit`, projecteur et hologramme) : le jeu donne à son nid l'endroit de la surface le plus près du joueur le plus proche (24 blocs au plus, jamais un spectateur) ; le nid en fait `((axe d) …)`, d en centièmes de pas. C'est une entrée, pas un ordre : ce qu'il en fait vient de lui. `"tic": {"suit": false}` dans `univers.json` : on ne le lui dit pas.
 - Chemins : la grande antenne ouvre le vrai internet ; antennes et câbles relient les appareils ; une porte ouverte mène à l'univers d'en face. Plus de chemin : il attend 10 min au plus, puis sa sortie se rouvre. Jeu muet 30 s ou arrêté : il sort tout de suite.
 - **Deux sortes de nids.** Chez Tic : `nexus/nid.json` (`{"port", "cle"}`) et `module_nexus.py`, reliés à ses autres nids. Partout ailleurs, le mod apporte le sien : `nexus-lien nid`, lancé quand une porte mène dans un autre univers. Rien à installer ni à régler. Il garde Tic dans `nexus/tic/UNIVERS.json`, hors du monde, et s'arrête avec le jeu ; Tic y dort alors, entier.
 - **Tout univers ouvert, par les mêmes portes que le reste.** Il faut une porte ouverte, un appareil relié là-bas et un nid qui répond. Un univers scellé ne le reçoit pas ; s'il y était, il y reste et rentre quand le sceau tombe.
@@ -233,7 +235,7 @@ Tic est un vrai petit programme qui voyage d'appareil en appareil, hors du jeu a
 - **Où il est** : `/nexus tic`, ou un clic droit sur un nid. Sans nouvelles pendant un jour, son nid le dit (`prevenir` dans son réglage) ; rien n'est restauré tout seul.
 - Le jeu n'écoute que sur 127.0.0.1, avec une clé.
 - Limites : le nid ne sait pas où regarde une personne. Un générateur et une batterie n'ont pas de puce, donc pas de nid ; le pupitre a un Pico, donc un nid par fil.
-- Essais, avec un Tic d'essai dans un réseau coupé du monde : `outils/essai-tic-dehors.py` (les deux nids sans Minecraft : pannes au hasard, univers qui ment), `outils/essai-nid.py` (dans le jeu), et `cargo test` dans `lien/`.
+- Essais, avec un Tic d'essai dans un réseau coupé du monde : `outils/essai-tic-dehors.py` (les deux nids sans Minecraft : pannes au hasard, univers qui ment), `outils/essai-nid.py` (dans le jeu), `outils/essai-projecteur.py` (projeté, et vers le joueur), et `cargo test` dans `lien/`.
 
 ## Le multivers sans serveur (`Lien`, `Multivers`, dossier `lien/`)
 
@@ -441,6 +443,17 @@ Capacités `face@1`, `tapis@1`, `foreuse@1`, `tri@1`, `pince@1`, `poseuse@1`. Un
 - **Interdire** : dans `univers.json`, `"creuser": {"neant:neant": false}`. Un univers inclus ne règle que ses propres dimensions.
 - **Mesuré** : 200 tapis avec 250 objets et 20 foreuses, 0,3 ms par tick environ (0,2 à 0,7 selon la charge du serveur).
 - **Quand le jeu triche** : 150 W ne percent pas un mètre cube de roche en une seconde, et la foreuse de 128 mm creuse le bloc entier. Celle du cubion sur tuyau ne compte pas son courant, comme ses moteurs. Tapis et foreuses n'ont pas de vrai plan (« idée »).
+
+## Projeter sur les surfaces (`Projection`, `client/Projecteurs`, `shaders/core/projection`)
+
+Capacité `projection@1`. `"machine": {"watts": 10, "projecteur": {"ouverture": 40, "portee": 8, "lumens": 20}}` : la pièce éclaire droit devant elle (le nord de sa forme), tant qu'elle a du courant. Un clic ou un signal l'arrête et la relance ; sur un tuyau, il faut une face batterie dans le cubion.
+- **Rien n'est posé dans le monde, rien ne flotte.** Chez chaque joueur, les faces de blocs que l'objectif voit sont découpées exactement, puis repeintes en lumière par-dessus la vraie, avec leur matière. L'image suit donc le relief, passe les coins et s'étire de biais sans qu'aucune règle ne le dise. Refait seulement si un bloc, la lumière ou le projecteur change.
+- **Ce qui l'arrête** : tout ce qui a une forme, cubions compris. Verre, eau et herbes la laissent passer. Joueurs et bêtes y font leur vraie ombre (huit au plus par projecteur).
+- **Elle pâlit** avec la distance, de biais, et avec la lumière du lieu : lux du projecteur contre lux ambiants. En plein jour on ne voit presque rien.
+- **Plusieurs qui se recouvrent, reliés au même réseau, font un seul terrain**, compté dans l'image du premier. Les autres n'y ajoutent que ce que le premier verrait aussi : une image n'est donc jamais deux fois au même moment.
+- **Y mettre autre chose** (vidéo, plan) : un `Projecteurs.Montreur` de plus dans `MONTREURS`, qui rend une texture et sa place. Tic en est un.
+- Coût : `-Dnexus.projection.mesure=true` l'écrit dans le journal du client toutes les 200 images.
+- Limites : l'image ne se pose pas sur les gens ni les bêtes, seulement leur ombre ; huit projecteurs dessinés à la fois, à 48 blocs ; un pack de shaders peut la cacher.
 
 ## Les ensembles (`Ensemble`, `Ensembles`, `EnsembleItem`, `EnsembleRecette`, `client/EnsembleVue`, `client/EnsembleEcran`, `client/Jei`, `outils/ensembles.py`)
 

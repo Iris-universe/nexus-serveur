@@ -84,7 +84,7 @@ public final class Tic {
     /** null : il n'est pas projeté en ce moment. */
     static Projecteurs.Image projete() {
         if (!la() || vu.genre() != Nid.PROJECTION) return null; glisser(); var a = List.<Object>of(texte, vu.minutes(), secondes(), vu.humeur()); if (!a.equals(peinte)) { peinte = a; peindre(); }
-        float g = .26f * vu.gros() / 1000; return new Projecteurs.Image(diapo.getId(), (float) vu.terrain().s(x), (float) vu.terrain().t(y), g, g, new Projection.Source(vu.pos(), vu.pose(), vu.entite()), vu.terrain().autres());
+        float g = .4f * vu.gros() / 1000; return new Projecteurs.Image(diapo.getId(), (float) vu.terrain().s(x), (float) vu.terrain().t(y), g, g, new Projection.Source(vu.pos(), vu.pose(), vu.entite()), vu.terrain().autres());
     }
     /** Le même dessin, peint dans une image : deux points par point, puis lissé. */
     private static void peindre() {
