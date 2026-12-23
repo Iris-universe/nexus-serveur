@@ -134,15 +134,17 @@ public final class Trace {
         }
         return new Bilan(List.copyOf(s), liens, rp, rt, rv, rc, r);
     }
-    /** Le cuivre d'un circuit gravé : à quel fil tient chaque pastille. Un plan de masse n'est pas dessiné : il relie les pattes GND. */
+    /** Le cuivre d'un circuit gravé : à quel fil tient chaque pastille, puis chaque piste, puis chaque via. Un plan de masse n'est pas dessiné : il relie les pattes GND. */
     static int[] reseaux(Circuit c, List<float[]> aplats) {
-        int P = c.pastilles.size(); int[] s = new int[P]; for (int i = 0; i < P; i++) s[i] = i; if (c.pistes.isEmpty() && c.vias.isEmpty() && aplats.isEmpty() && !c.plans[0] && !c.plans[1]) return s;
+        int P = c.pastilles.size(), T = P + c.pistes.size() + (int) c.vias.stream().filter(v -> v.d() > v.trou()).count(); int[] s = new int[T]; for (int i = 0; i < T; i++) s[i] = i; if (c.pistes.isEmpty() && c.vias.isEmpty() && aplats.isEmpty() && !c.plans[0] && !c.plans[1]) return s;
         List<Forme> f = new ArrayList<>(); for (var p : c.pastilles) { int k = p.face() == 2 ? 3 : 1 << p.face(); float a = p.l() / 2, b = p.p() / 2; f.add(p.rond() ? rond(p.x(), p.z(), a, k) : new Forme(new float[][]{{p.x() - a, p.z() - b}, {p.x() + a, p.z() - b}, {p.x() + a, p.z() + b}, {p.x() - a, p.z() + b}}, 0, k)); }
         for (var p : c.pistes) f.add(new Forme(new float[][]{{p.x0(), p.z0()}, {p.x1(), p.z1()}}, p.l() / 2, 1 << p.face())); for (var v : c.vias) if (v.d() > v.trou()) f.add(rond(v.x(), v.z(), v.d() / 2, 3)); for (float[] a : aplats) f.add(new Forme(new float[][]{{a[0], a[1]}, {a[2], a[1]}, {a[2], a[3]}, {a[0], a[3]}}, .01f, 1 << (int) a[4]));
         int N = f.size(); int[] r = new int[N]; float[][] b = new float[N][]; for (int i = 0; i < N; i++) { r[i] = i; b[i] = f.get(i).boite(); }
         for (int i = 0; i < N; i++) for (int k = 0; k < i; k++) if ((f.get(i).faces & f.get(k).faces) != 0 && b[i][0] <= b[k][2] && b[k][0] <= b[i][2] && b[i][1] <= b[k][3] && b[k][1] <= b[i][3] && racine(r, i) != racine(r, k) && f.get(i).ecart(f.get(k)) <= .001f) r[racine(r, i)] = racine(r, k);
         if (c.plans[0] || c.plans[1]) { int m = -1; for (int i = 0; i < c.composants.size(); i++) for (Patte p : pattes(c.composants.get(i), i)) if (p.nom.equals("GND")) for (int k = 0; k < P; k++) { var q = c.pastilles.get(k); if (q.compo() != i || Math.hypot(q.x() - p.x, q.z() - p.z) > .8) continue; if (m < 0) m = racine(r, k); else r[racine(r, k)] = m = racine(r, m); } }
-        for (int i = 0; i < P; i++) s[i] = racine(r, i); return s;
+        for (int i = 0; i < T; i++) s[i] = racine(r, i);
+        // le numéro d'un fil est celui d'une de ses pastilles, s'il en a
+        Map<Integer, Integer> nom = new HashMap<>(); for (int i = 0; i < T; i++) nom.putIfAbsent(s[i], i); for (int i = 0; i < T; i++) s[i] = nom.get(s[i]); return s;
     }
     static int racine(int[] r, int i) { while (r[i] != i) { r[i] = r[r[i]]; i = r[i]; } return i; }
     private static float loin(Patte a, Patte b) { return (float) Math.hypot(a.x - b.x, a.z - b.z); }

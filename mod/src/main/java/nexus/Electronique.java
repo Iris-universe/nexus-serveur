@@ -76,7 +76,7 @@ public final class Electronique {
     private static int pareille(List<Broche> l, String n) { for (int i = 0; i < l.size(); i++) if (l.get(i).nom.equals(n)) return i; return -1; }
     private static Point point(Plan.Compo c, Broche b, int couleur, int vers) { return new Point(c.x() + b.x, b.y, c.z() + b.z, couleur, vers); }
     /** Des rangées, la puce d'abord, 10 mm entre deux pour les fils. Toujours pareil pour les mêmes composants. */
-    private static List<Plan.Compo> ranger(List<String> ids) {
+    static List<Plan.Compo> ranger(List<String> ids) {
         List<String> l = new ArrayList<>(ids); l.sort(Comparator.comparing((String s) -> Catalogue.PIECES.get(s).puce().isEmpty()).thenComparing(s -> -Catalogue.PIECES.get(s).mm()[2]).thenComparing(s -> s)); double aire = 0; int large = 0; for (String s : l) { int[] m = Catalogue.PIECES.get(s).mm(); aire += (m[0] + 10) * (m[2] + 10); large = Math.max(large, m[0]); }
         int L = (int) Math.max(large, Math.sqrt(aire) * 1.35), x = 0, z = 0, h = 0; List<Plan.Compo> o = new ArrayList<>(); for (String s : l) { int[] m = Catalogue.PIECES.get(s).mm(); if (x > 0 && x + m[0] > L) { x = 0; z += h + 10; h = 0; } o.add(new Plan.Compo(s, x, 0, z, Rot.de(Direction.NORTH))); x += m[0] + 10; h = Math.max(h, m[2]); } return List.copyOf(o);
     }

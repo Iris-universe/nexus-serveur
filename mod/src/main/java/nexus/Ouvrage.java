@@ -194,6 +194,7 @@ public final class Ouvrage {
     /** Tout glisse ensemble, le milieu ici. */
     void centrer(float x, float z) { float[] e = emprise(); if (e == null) return; float dx = n(x - (e[0] + e[2]) / 2), dz = n(z - (e[1] + e[3]) / 2); if (carte != null) carte = new Carte(carte.genre, carte.objet, carte.l, carte.p, carte.pcb, n(carte.x + dx), n(carte.z + dz), carte.rot, carte.dos); composants.replaceAll(c -> c.sur ? c : new Compo(c.id, n(c.x + dx), n(c.z + dz), c.angle, c.dos, false, c.v)); places = null; }
     /** Au milieu de ce tapis-là ; faux : trop grand. */
+    public boolean placer(int[] t) { return installer(t); }
     boolean installer(int[] t) { tapis = t; float[] e = emprise(); if (e == null) return true; if (e[2] - e[0] > t[0] || e[3] - e[1] > t[1]) return false; centrer(t[0] / 2f, t[1] / 2f); return true; }
     /** Le même circuit a toujours la même place : sur une carte seule, on la remet à l'endroit. */
     void ranger() { if (carte != null && composants.stream().allMatch(Compo::sur)) { carte = new Carte(carte.genre, carte.objet, carte.l, carte.p, carte.pcb, carte.x, carte.z, 0, false); places = null; } centrer(COTE_MAX / 2f, COTE_MAX / 2f); }
@@ -231,6 +232,12 @@ public final class Ouvrage {
         for (float[] b : attaches()) { float[] q = b.clone(); if (carte == null) { q[0] -= ox; q[3] -= ox; q[2] -= oz; q[5] -= oz; q[1] += Circuit.EP; q[4] += Circuit.EP; } else { float[] u = versCarte(b[0], b[2]), v = versCarte(b[3], b[5]); q[0] = Math.min(u[0], v[0]); q[2] = Math.min(u[1], v[1]); q[3] = Math.max(u[0], v[0]); q[5] = Math.max(u[1], v[1]); q[1] = carte.dos ? Circuit.EP + h - b[4] : b[1] - h; q[4] = carte.dos ? Circuit.EP + h - b[1] : b[4] - h; } plus.add(q); }
         JsonArray p = new JsonArray(); for (float[] q : plus) { JsonArray a = Trace.liste(q[0], q[1], q[2], q[3], q[4], q[5]); a.add((int) q[6]); p.add(a); } for (int l : soudes) if (l < PATTE) e.add(l); o.add("composants", c); o.add("tenues", t); o.add("etain", e); o.add("plus", p); return o;
     }
+    /** Un modèle à suivre : ces composants sur le tapis, chaque patte reliée à celle de la puce qui porte le même nom ; un signal prend la broche suivante. null : on ne sait pas les relier. */
+    public static Ouvrage modele(List<String> ids, String nom) {
+        for (String k : ids) if (!Trace.EMPREINTES.containsKey(k)) return null; Ouvrage w = new Ouvrage(); w.nom = Plan.propre(nom, 32); List<Plan.Compo> r = Electronique.ranger(ids); for (var c : r) { int[] m = c.piece().mm(); if (w.ajouter(new Compo(c.id(), c.x() + m[0] / 2f, c.z() + m[2] / 2f, 0, false, false, c.id().equals("resistance") ? 220 : c.id().equals("potentiometre") ? 50 : 0)) != null) return null; } int p = -1; for (int i = 0; i < r.size() && p < 0; i++) if (!r.get(i).piece().puce().isEmpty()) p = i; if (p < 0) return null;
+        var P = Trace.EMPREINTES.get(r.get(p).id()); Set<Integer> pris = new HashSet<>(); int f = 0; for (int i = 0; i < r.size(); i++) if (i != p) { var e = Trace.EMPREINTES.get(r.get(i).id()); for (int k = 0; k < e.size(); k++) { String n = e.get(k).nom(); if (n.equals("DOUT")) continue; int v = numero(P, n); if (v < 0 && n.equals("3V3")) v = numero(P, "5V"); boolean signal = v < 0 || !Set.of("5V", "3V3", "GND", "SDA", "SCL").contains(n); if (signal) { v = -1; for (int q = 0; q < P.size() && v < 0; q++) if (!Set.of("5V", "3V3", "GND", "SDA", "SCL").contains(P.get(q).nom()) && pris.add(q)) v = q; if (v < 0) return null; } w.relier(w.lieu(p, v), w.lieu(i, k), n.equals("GND") ? FILS[1] : n.equals("5V") || n.equals("3V3") ? FILS[0] : FILS[2 + f++ % 6]); } } return w;
+    }
+    private static int numero(List<Trace.Empreinte> l, String n) { for (int i = 0; i < l.size(); i++) if (l.get(i).nom().equals(n)) return i; return -1; }
     static boolean est(Univers.Def d) { return d.brut().has("libre"); }
     static String id(Ouvrage w) { return Plans.espace() + LIBRE + Univers.empreinte(w.json().toString().getBytes(StandardCharsets.UTF_8)).substring(0, 16); }
     /** La pièce, tout le reste s'en déduit. */

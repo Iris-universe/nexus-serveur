@@ -19,7 +19,7 @@ public final class Mesure {
 
     private final Ouvrage w; private final int[] debut; private final int[] r; private final int P, N; private final Set<Integer> appuyes;
     public final List<Etat> etats = new ArrayList<>(); /** D'où vient le courant : "" : de nulle part. */ public String source = ""; /** Pourquoi l'alimentation s'est coupée ; null : tout va bien. */ public String court; /** Ce qui fume : les nœuds en cause. */ public final Set<Integer> rouges = new HashSet<>(); /** Ce qu'il faut savoir et qui n'empêche rien. */ public final List<String> notes = new ArrayList<>();
-    /** Sans puce : "bouton" (il s'allume quand on appuie), "toujours", ou "" ; avec une puce qui marche, son programme décide. */ public String direct = ""; public boolean puce; private double[] v; private double courant;
+    /** Sans puce : "bouton" (il s'allume quand on appuie), "toujours", ou "" ; avec une puce qui marche, son programme décide. */ public String direct = ""; public boolean puce; /** Ce qui brille ou sonne là, maintenant, sans que la puce s'en mêle. */ public Set<Integer> actifs = Set.of(); private double[] v; private double courant;
 
     public Mesure(Ouvrage w, Set<Integer> appuyes) {
         this.w = w; this.appuyes = appuyes; P = w.pastilles(); int n = w.composants.size(); debut = new int[n + 1]; int k = P; for (int i = 0; i < n; i++) { debut[i] = k; k += Trace.EMPREINTES.get(w.composants.get(i).id()).size(); } debut[n] = k; N = k + 1; r = new int[N]; for (int i = 0; i < N; i++) r[i] = i;
@@ -31,6 +31,7 @@ public final class Mesure {
     private void unir(int a, int b) { r[Trace.racine(r, a)] = Trace.racine(r, b); }
     private int brut(int lieu) { return lieu < Ouvrage.PATTE ? lieu : lieu >= Ouvrage.NU ? N - 1 : debut[(lieu - Ouvrage.PATTE) / 64] + (lieu - Ouvrage.PATTE) % 64; }
     /** Le nœud de ce lieu : même numéro = même cuivre. */ public int noeud(int lieu) { return r[brut(lieu)]; }
+    /** Le nœud de cette patte, soudée ou pas. */ public int noeud(int compo, int patte) { return patte(compo, patte); }
     private int patte(int compo, int k) { return r[debut[compo] + k]; }
     private List<Trace.Empreinte> pattes(int i) { return Trace.EMPREINTES.get(w.composants.get(i).id()); }
     /** Le nœud de cette patte, par son nom ; -1 : il n'en a pas. */
@@ -115,7 +116,7 @@ public final class Mesure {
         for (int i = 0; i < n; i++) if (id(i).equals("bouton")) { if (essais++ >= 8) break; Set<Integer> un = new HashSet<>(appuyes); un.add(i); Set<Integer> zero = new HashSet<>(appuyes); zero.remove(i); String lit = null; for (boolean tirage : new boolean[]{true, false}) { if (np == 0 || lit != null) break; double[] a = lire(zero, broches, tirage), b = lire(un, broches, tirage); if (trop()) { mots[i] = "Appuyer fait un court-circuit"; chaud[i] = true; break; } for (var e : broches.entrySet()) { double g = patte(e.getValue().get(0)[0], "GND"); if (a[e.getKey()] - a[(int) g] > 2 != b[e.getKey()] - b[(int) g] > 2) lit = pattes(e.getValue().get(0)[0]).get(e.getValue().get(0)[1]).nom(); } }
             if (lit != null) { ok[i] = pilote[i] = true; mots[i] = "Lu par " + lit; continue; } if (chaud[i]) continue; monter(true, zero); resoudre(); Set<Integer> a = actifs(); monter(true, un); resoudre(); if (trop()) { mots[i] = "Appuyer fait un court-circuit"; chaud[i] = true; continue; } Set<Integer> b = actifs(); if (!a.equals(b)) { ok[i] = true; mots[i] = "Il coupe ou passe le courant"; for (int k : b) if (!a.contains(k)) appui.add(k); } else if (mots[i] == null) mots[i] = np > 0 ? "Aucune broche ne le voit" : "Appuyer ne change rien"; }
         for (int i = 0; i < n; i++) { String k = id(i); if (ok[i] || chaud[i]) continue; if (k.startsWith("led_") || k.equals("buzzer")) { boolean led = !k.equals("buzzer"); if (repos.contains(i)) { ok[i] = true; mots[i] = led ? "Toujours allumée" : "Il sonne toujours"; } else if (appui.contains(i)) { ok[i] = true; mots[i] = led ? "S'allume quand on appuie" : "Sonne quand on appuie"; } else if (mots[i] == null) mots[i] = led && envers(i, base) ? "À l'envers : retourne-la" : np > 0 ? "Aucune broche ne le commande" : "Pas de courant"; } }
-        v = base; monter(true, appuyes); v = resoudre(); boolean lampe = false, touche = false; for (int i = 0; i < n; i++) if (ok[i] && !pilote[i] && Set.of("lumiere", "note").contains(Catalogue.PIECES.get(id(i)).fait())) if (repos.contains(i)) lampe = true; else touche = true; if (np == 0) direct = touche ? "bouton" : lampe ? "toujours" : "";
+        v = base; monter(true, appuyes); v = resoudre(); actifs = actifs(); boolean lampe = false, touche = false; for (int i = 0; i < n; i++) if (ok[i] && !pilote[i] && Set.of("lumiere", "note").contains(Catalogue.PIECES.get(id(i)).fait())) if (repos.contains(i)) lampe = true; else touche = true; if (np == 0) direct = touche ? "bouton" : lampe ? "toujours" : "";
         for (int i = 0; i < n; i++) if (!ok[i]) { String k = id(i);
             if (k.equals("batterie")) { if (mots[i] == null) { ok[i] = true; mots[i] = volts(v[patte(i, "5V")] - v[patte(i, "GND")]) + ", " + milli(sources, i); } }
             else if (prise(k)) { boolean data = broches.containsKey(patte(i, "DATA")), plus = nourrit(i, patte(i, "5V")), g = nourrit(i, patte(i, "GND")); if (mots[i] == null || k.startsWith("barrette")) { ok[i] = plus && g && (data || np == 0); pilote[i] = ok[i] && data; mots[i] = !plus && !g ? "Relié à rien" : !plus ? "Son 5V ne va nulle part" : !g ? "Son GND ne va nulle part" : data ? "Marche" : np == 0 ? "Il amène le courant" : "DATA ne va à aucune broche : il n'amène que le courant"; } }
@@ -145,7 +146,7 @@ public final class Mesure {
     }
 
     // --- le multimètre ------------------------------------------------------------------------------------------------------------------------------------
-    static String volts(double x) { return String.format(Locale.FRANCE, "%.1f V", Math.abs(x) < .05 ? 0 : x); }
+    public static String volts(double x) { return String.format(Locale.FRANCE, "%.1f V", Math.abs(x) < .05 ? 0 : x); }
     static String amperes(double x) { return x >= .001 ? String.format(Locale.FRANCE, x >= .01 ? "%.0f mA" : "%.1f mA", x * 1000) : String.format(Locale.FRANCE, "%.0f µA", x * 1e6); }
     private static String milli(List<Source> l, int compo) { double i = 0; for (var s : l) if (s.compo == compo) i = Math.max(i, s.i); return amperes(Math.max(0, i)); }
     /** Alimenté : les volts de ce lieu, pointe noire sur la masse ; NaN : rien n'y arrive. */
