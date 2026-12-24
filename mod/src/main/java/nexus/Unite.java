@@ -54,7 +54,7 @@ final class Unite {
         if (arretee) return 0; long t0 = System.nanoTime(); du += (t0 - avant) * 1e-9 * plan.hz; avant = t0; double max = plan.hz * .1; if (du > max) { voler((long) (du - max)); du = max; }
         for (Runnable r; (r = demandes.poll()) != null; ) r.run();
         while (du > 0) {
-            int n = (int) Math.min(du, 8000) + 1; du -= n; int k = vitesse >= 1 ? n : Math.max(1, (int) (n * vitesse)); if (k < n) voler(n - k); if (!frappes.isEmpty() && (frappe -= n) <= 0) { frappe = plan.hz / 200; taper(frappes.poll()); } carte.step(k); faits += k; for (int v; (v = serie.read()) != -1; ) { if (dit.length() > 4000) dit.delete(0, 2000); dit.append((char) (v & 255)); } if (carte.isRestarting()) { for (Cadran c : cadrans) c.noir(); try { demarrer(); } catch (IOException e) { arretee = true; } } else if (!carte.isRunning()) { arretee = true; break; }
+            int n = (int) Math.min(du, 8000) + 1; du -= n; int k = vitesse >= 1 ? n : Math.max(1, (int) (n * vitesse)); if (k < n) voler(n - k); if (!frappes.isEmpty() && (frappe -= n) <= 0) { frappe = plan.hz / 200; taper(frappes.poll()); } carte.step(k); faits += k; for (Disque d : disques) if (d.peine > 0) { double c = d.peine * 1e-9 * plan.hz; d.peine = 0; du -= c; voler((long) c); } for (int v; (v = serie.read()) != -1; ) { if (dit.length() > 4000) dit.delete(0, 2000); dit.append((char) (v & 255)); } if (carte.isRestarting()) { for (Cadran c : cadrans) c.noir(); try { demarrer(); } catch (IOException e) { arretee = true; } } else if (!carte.isRunning()) { arretee = true; break; }
             if (System.nanoTime() - t0 > nanos) break;
         }
         long p = System.nanoTime() - t0; cpu += p; return p;

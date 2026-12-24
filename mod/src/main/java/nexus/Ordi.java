@@ -27,17 +27,18 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 public final class Ordi {
     /** Ce qu'une pièce est pour un ordinateur. `mo` : mémoire, ou taille du disque ; `lent` : un disque dur ; `zone` : l'image sur la façade d'un écran (x0, y0, x1, y1, z), en mm. */
-    record Role(String quoi, int mo, int mhz, int watts, boolean lent, int[] zone) {
-        static final Set<String> TOUS = Set.of("boitier", "panneau", "carte-mere", "cpu", "ventirad", "ram", "disque", "alim", "gpu", "wifi", "ventilo", "ecran", "clavier", "souris");
+    record Role(String quoi, int mo, int mhz, int watts, boolean lent, int[] zone, /** Un portable : ce qu'il devient quand on l'ouvre ou le ferme. */ String autre) {
+        static final Set<String> TOUS = Set.of("boitier", "panneau", "carte-mere", "cpu", "ventirad", "ram", "disque", "alim", "gpu", "wifi", "ventilo", "ecran", "clavier", "souris", "portable", "accu");
         static Role lire(JsonObject o) {
             String q = Univers.texte(o, "role", ""); if (!TOUS.contains(q)) throw new IllegalStateException("ordi : role parmi " + new TreeSet<>(TOUS)); int mo = n(o, "mo", 0, 128); if (q.equals("ram") && (mo < 8 || mo > 64 || Integer.bitCount(mo) != 1) || q.equals("disque") && mo != 64 && mo != 128) throw new IllegalStateException("ordi : mo refusé (barrette de 8, 16, 32 ou 64 ; disque de 64 ou 128)");
-            int mhz = n(o, "mhz", 0, 50); if (q.equals("cpu") && mhz < 10) throw new IllegalStateException("ordi : mhz de 10 à 50"); int[] z = null; if (q.equals("ecran")) { var a = Univers.liste(o, "zone"); if (a.size() != 5) throw new IllegalStateException("ordi : zone [x0, y0, x1, y1, z]"); z = new int[5]; for (int i = 0; i < 5; i++) z[i] = Math.clamp(a.get(i).getAsInt(), 0, 1024); }
-            return new Role(q, mo, mhz, n(o, "watts", 0, 500), o.has("lent") && o.get("lent").getAsBoolean(), z);
+            int mhz = n(o, "mhz", 0, 50); if ((q.equals("cpu") || q.equals("portable")) && mhz < 10) throw new IllegalStateException("ordi : mhz de 10 à 50"); int[] z = null; if (q.equals("ecran") || q.equals("portable") && o.has("zone")) { var a = Univers.liste(o, "zone"); if (a.size() != 5) throw new IllegalStateException("ordi : zone [x0, y0, x1, y1, z]"); z = new int[5]; for (int i = 0; i < 5; i++) z[i] = Math.clamp(a.get(i).getAsInt(), 0, 1024); }
+            String autre = Univers.texte(o, "autre", ""); if (q.equals("portable") && !Univers.COMPLET.matcher(autre).matches()) throw new IllegalStateException("ordi : autre = l'autre forme du portable, ouverte ou fermée"); return new Role(q, mo, mhz, n(o, "watts", 0, 500), o.has("lent") && o.get("lent").getAsBoolean(), z, q.equals("portable") ? autre : null);
         }
         private static int n(JsonObject o, String k, int min, int max) { int v = o.has(k) ? o.get(k).getAsInt() : min; if (v < min || v > max) throw new IllegalStateException("ordi : " + k + " de " + min + " à " + max); return v; }
-        /** Un clic y fait quelque chose. */ boolean cliquable() { return quoi.equals("boitier") || quoi.equals("ecran") || quoi.equals("clavier") || quoi.equals("souris"); }
+        /** Il a tout sur lui : carte, processeur, écran, clavier. */ boolean portable() { return quoi.equals("portable"); } boolean ouvert() { return portable() && zone != null; }
+        /** Un clic y fait quelque chose. */ boolean cliquable() { return portable() || quoi.equals("boitier") || quoi.equals("ecran") || quoi.equals("clavier") || quoi.equals("souris"); }
     }
-    private static final Role RIEN = new Role("", 0, 0, 0, false, null); private static final Map<String, Role> ROLES = new ConcurrentHashMap<>();
+    private static final Role RIEN = new Role("", 0, 0, 0, false, null, null); private static final Map<String, Role> ROLES = new ConcurrentHashMap<>();
     static void oublier() { ROLES.clear(); }
     static Role de(String id) { if (id.indexOf(':') < 0) return null; Role r = ROLES.computeIfAbsent(id, k -> { var d = Univers.connue(k); return d == null || !d.brut().has("ordi") || !Univers.ici(k) ? RIEN : Role.lire(d.brut().getAsJsonObject("ordi")); }); return r == RIEN ? null : r; }
     static boolean est(Posee p, String quoi) { Role r = de(p.pose.id()); return r != null && r.quoi.equals(quoi); }
@@ -55,15 +56,16 @@ public final class Ordi {
     /** Les pièces d'un boîtier, chacune à sa place : celle qui traîne dedans sans être montée ne compte pas. */
     record Montee(Posee boitier, Posee carte, Posee alim, Posee cpu, Posee ventirad, Posee gpu, Posee wifi, Posee ventilo, List<Posee> rams, List<Posee> disques) {
         static Montee lire(CadreBE b, Posee boitier) {
+            if (est(boitier, "portable")) { List<Posee> r = new ArrayList<>(), d = new ArrayList<>(); for (Posee p : b.poses()) if (p.pose.montee() && de(p.pose.id()) != null && sur(boitier, p)) switch (de(p.pose.id()).quoi) { case "ram" -> r.add(p); case "disque" -> d.add(p); default -> {} } Comparator<Posee> o = Comparator.comparingInt((Posee p) -> p.pose.mm(Direction.Axis.X)).thenComparingInt(p -> p.pose.mm(Direction.Axis.Z)); r.sort(o); d.sort(o); return new Montee(boitier, boitier, boitier, boitier, boitier, null, boitier, boitier, r, d); }
             Posee carte = null, alim = null, cpu = null, vr = null, gpu = null, wifi = null, vent = null; List<Posee> rams = new ArrayList<>(), dd = new ArrayList<>(), l = new ArrayList<>(); for (Posee p : Montage.portees(b.poses(), boitier)) if (p.pose.montee() && de(p.pose.id()) != null) l.add(p); l.sort(Comparator.comparingInt((Posee p) -> p.pose.mm(Direction.Axis.Y)).reversed().thenComparingInt(p -> p.pose.mm(Direction.Axis.Z)).thenComparingInt(p -> p.pose.mm(Direction.Axis.X)));
             for (Posee p : l) if (sur(boitier, p)) switch (de(p.pose.id()).quoi) { case "carte-mere" -> { if (carte == null) carte = p; } case "alim" -> { if (alim == null) alim = p; } case "disque" -> dd.add(p); case "ventilo" -> vent = p; default -> {} }
             if (carte != null) for (Posee p : l) if (sur(carte, p)) switch (de(p.pose.id()).quoi) { case "cpu" -> { if (cpu == null) cpu = p; } case "ram" -> rams.add(p); case "gpu" -> { if (gpu == null) gpu = p; } case "wifi" -> { if (wifi == null) wifi = p; } case "disque" -> dd.add(0, p); default -> {} }
             if (cpu != null) for (Posee p : l) if (est(p, "ventirad") && sur(cpu, p)) vr = p; return new Montee(boitier, carte, alim, cpu, vr, gpu, wifi, vent, rams, dd);
         }
         private static boolean sur(Posee a, Posee p) { return Montage.prevue(List.of(a), p.pose); }
-        List<Posee> toutes() { List<Posee> l = new ArrayList<>(); for (Posee p : Arrays.asList(boitier, carte, alim, cpu, ventirad, gpu, wifi, ventilo)) if (p != null) l.add(p); l.addAll(rams); l.addAll(disques); return l; }
+        List<Posee> toutes() { List<Posee> l = new ArrayList<>(); for (Posee p : Arrays.asList(boitier, carte, alim, cpu, ventirad, gpu, wifi, ventilo)) if (p != null && (l.isEmpty() || p != boitier)) l.add(p); l.addAll(rams); l.addAll(disques); return l; }
         /** Tout ce qui l'arrête net si ça change : pas le ventirad ni les ventilateurs, qu'on peut enlever en marche. */
-        String signature() { StringBuilder s = new StringBuilder(); for (Posee p : toutes()) if (p != ventirad && p != ventilo) s.append(p.pose).append(Arrays.toString(new int[]{p.pose.mm(Direction.Axis.X), p.pose.mm(Direction.Axis.Y), p.pose.mm(Direction.Axis.Z)})).append(p.reglage.getString("disque")).append(';'); return s.toString(); }
+        String signature() { StringBuilder s = new StringBuilder(); for (Posee p : toutes()) if (p == boitier || p != ventirad && p != ventilo) s.append(p.pose).append(Arrays.toString(new int[]{p.pose.mm(Direction.Axis.X), p.pose.mm(Direction.Axis.Y), p.pose.mm(Direction.Axis.Z)})).append(p.reglage.getString("disque")).append(';'); return s.toString(); }
         int mo() { int n = 0; for (Posee p : rams) n += de(p.pose.id()).mo; return n; }
         int watts() { int w = 0; for (Posee p : toutes()) w += de(p.pose.id()).watts; return w; }
     }
@@ -120,6 +122,14 @@ public final class Ordi {
     private static void figer(Marche m) {
         MinecraftServer s = m.cle.l.getServer(); disques.execute(() -> { m.verrou.lock(); try { Unite u = m.unite; if (u == null) return; if (!u.arretee) { u.arretee = true; Path d = dossier(s, "nexus_ordis"), t = d.resolve(m.carte + ".p"); try { Files.createDirectories(d); for (Disque x : u.disques) x.sauver(); try (var o = Files.newOutputStream(t)) { u.figer(o); } Files.move(t, d.resolve(m.carte + ".gel"), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); } catch (IOException e) { com.mojang.logging.LogUtils.getLogger().warn("Un ordinateur redémarrera au lieu de reprendre : {}", e.toString()); } } fermer(m); } finally { m.verrou.unlock(); } });
     }
+    // --- un portable : fermé, il dort ; en main aussi. Ouvert, il reprend où il en était, avec les mêmes pièces dedans
+    static String ferme(String id) { Role r = de(id); return r != null && r.ouvert() && r.autre != null ? r.autre : id; }
+    /** Figé sur place, et marqué : il reprendra à l'ouverture. Rend vrai s'il tournait. */
+    private static boolean endormir(ServerLevel l, CadreBE b, Posee x) { Marche m = marche(l, b.getBlockPos(), x.pose); if (m == null) return false; MARCHES.remove(m); liberer(m); figer(m); eteint(m); x.reglage.putBoolean("veille", true); return true; }
+    static void ouvrir(ServerLevel l, CadreBE b, Posee x) { Role r = de(x.pose.id()); if (r == null || r.autre == null || !b.transformer(x, r.autre)) return; l.playSound(null, b.getBlockPos(), SoundEvents.WOODEN_TRAPDOOR_OPEN, SoundSource.BLOCKS, .25f, 1.8f); Posee n = b.trouver(new Pose(r.autre, x.pose.x(), x.pose.y(), x.pose.z(), x.pose.rot())); if (n != null && n.reglage.getBoolean("veille")) { n.reglage.remove("veille"); allumer(new Cle(l, b.getBlockPos().immutable(), n.pose)); } }
+    static void fermer(ServerLevel l, CadreBE b, Posee x) { Role r = de(x.pose.id()); if (r == null || r.autre == null) return; endormir(l, b, x); if (b.transformer(x, r.autre)) l.playSound(null, b.getBlockPos(), SoundEvents.WOODEN_TRAPDOOR_CLOSE, SoundSource.BLOCKS, .25f, 1.8f); }
+    /** On va le prendre en main. */
+    static void emporter(CadreBE b, Posee x) { if (est(x, "portable")) endormir((ServerLevel) b.getLevel(), b, x); }
     private static void fermer(Marche m) { Unite u = m.unite; if (u == null) return; u.fermer(); m.unite = null; }
     /** Ses disques peuvent servir ailleurs tout de suite : le fil des disques, seul, les fermera ici avant de les rouvrir là-bas. */ private static void liberer(Marche m) { for (String k : m.noms) OUVERTS.remove(Disque.nom(k)); }
 
@@ -137,14 +147,14 @@ public final class Ordi {
         CadreBE b = c.cadre(); Posee boitier = c.boitier(); if (b == null || boitier == null || disques == null || marche(c.l, c.pos, c.pose) != null) return false; Montee x = Montee.lire(b, boitier); boitier.reglage.remove("marche"); b.setChanged();
         if (x.alim == null || x.carte == null || !Machines.sous(c.l, c.pos, x.alim.pose)) return false; if (x.cpu == null) { bips(c, 2); return false; } if (x.rams.isEmpty()) { bips(c, 3); return false; } if (x.disques.isEmpty()) { bips(c, 4); return false; }
         int mo = Math.min(128, x.mo()), pris = 0; for (Marche m : MARCHES) pris += m.plan.mo(); if (MARCHES.size() >= regle.machines || pris + mo > regle.mo) { bips(c, 6); return false; }
-        if (x.carte.reglage.getString("ordi").isEmpty()) x.carte.reglage.putString("ordi", neuf()); List<String> noms = new ArrayList<>(); List<Integer> tailles = new ArrayList<>();
-        for (Posee d : x.disques) { if (noms.size() == 2) break; String k = d.reglage.getString("disque"); if (k.isEmpty() || !k.matches("[a-z0-9]{8,32}") || !OUVERTS.add(Disque.nom(k))) { k = neuf(); OUVERTS.add(Disque.nom(k)); d.reglage.putString("disque", k); } noms.add(k); tailles.add(de(d.pose.id()).mo); }   // une copie dont l'original tourne déjà : un disque neuf
+        if (x.carte.reglage.getString("ordi").isEmpty()) x.carte.reglage.putString("ordi", neuf()); List<String> noms = new ArrayList<>(); List<Integer> tailles = new ArrayList<>(); List<Boolean> lents = new ArrayList<>();
+        for (Posee d : x.disques) { if (noms.size() == 2) break; String k = d.reglage.getString("disque"); if (k.isEmpty() || !k.matches("[a-z0-9]{8,32}") || !OUVERTS.add(Disque.nom(k))) { k = neuf(); OUVERTS.add(Disque.nom(k)); d.reglage.putString("disque", k); } noms.add(k); tailles.add(de(d.pose.id()).mo); lents.add(de(d.pose.id()).lent); }   // une copie dont l'original tourne déjà : un disque neuf
         String carte = x.carte.reglage.getString("ordi"); byte[] mac = null; if (x.wifi != null) { int h = (x.wifi.reglage.getString("mac").isEmpty() ? carte : x.wifi.reglage.getString("mac")).hashCode(); mac = new byte[]{0x5E, (byte) 0xD0, (byte) (h >> 24), (byte) (h >> 16), (byte) (h >> 8), (byte) h}; }
-        boolean gpu = x.gpu != null; Unite.Plan plan = new Unite.Plan(mo, de(x.cpu.pose.id()).mhz * 1_000_000, gpu ? 2 : 1, gpu ? 1024 : 640, gpu ? 640 : 400, mac, true, "ordi"); Marche m = new Marche(c, x.signature(), plan, carte, noms); m.dort = true; MARCHES.add(m); boitier.reglage.putBoolean("marche", true); x.alim.reglage.putInt("W", x.watts()); for (Posee p : x.toutes()) p.reglage.putBoolean("vif", true); Machines.change(b); b.rafraichir(); brancher(m, x, b);
+        boolean gpu = x.gpu != null; Unite.Plan plan = new Unite.Plan(mo, de(x.cpu.pose.id()).mhz * 1_000_000, gpu || est(boitier, "portable") ? 2 : 1, gpu ? 1024 : 640, gpu ? 640 : 400, mac, true, "ordi"); Marche m = new Marche(c, x.signature(), plan, carte, noms); m.dort = true; MARCHES.add(m); boitier.reglage.putBoolean("marche", true); x.alim.reglage.putInt("W", x.watts()); for (Posee p : x.toutes()) p.reglage.putBoolean("vif", true); Machines.change(b); b.rafraichir(); brancher(m, x, b);
         MinecraftServer s = c.l.getServer(); Path dd = dossier(s, "nexus_disques"), gel = dossier(s, "nexus_ordis").resolve(carte + ".gel");
         disques.execute(() -> { List<Disque> l = new ArrayList<>(); Unite u = null; boolean repris = false; try {
-            for (int i = 0; i < noms.size(); i++) l.add(Disque.ouvrir(dd, noms.get(i), tailles.get(i))); u = new Unite(plan, l);
-            if (Files.exists(gel)) { try (var in = Files.newInputStream(gel)) { u.reprendre(in); repris = true; } catch (IOException e) { com.mojang.logging.LogUtils.getLogger().info("Un ordinateur redémarre : {}", e.getMessage()); } Files.deleteIfExists(gel); if (!repris) { for (Disque d : l) d.close(); l.clear(); u.fermer(); for (int i = 0; i < noms.size(); i++) l.add(Disque.ouvrir(dd, noms.get(i), tailles.get(i))); u = new Unite(plan, l); } }
+            for (int i = 0; i < noms.size(); i++) { l.add(Disque.ouvrir(dd, noms.get(i), tailles.get(i))); l.get(i).lent = lents.get(i); } u = new Unite(plan, l);
+            if (Files.exists(gel)) { try (var in = Files.newInputStream(gel)) { u.reprendre(in); repris = true; } catch (IOException e) { com.mojang.logging.LogUtils.getLogger().info("Un ordinateur redémarre : {}", e.getMessage()); } Files.deleteIfExists(gel); if (!repris) { for (Disque d : l) d.close(); l.clear(); u.fermer(); for (int i = 0; i < noms.size(); i++) { l.add(Disque.ouvrir(dd, noms.get(i), tailles.get(i))); l.get(i).lent = lents.get(i); } u = new Unite(plan, l); } }
             for (Disque d : l) d.tourner(); u.reprendre(); m.unite = u; m.dort = false; if (!repris) s.execute(() -> { if (MARCHES.contains(m)) bips(c, 1); });
         } catch (IOException | RuntimeException | OutOfMemoryError e) { com.mojang.logging.LogUtils.getLogger().warn("Un ordinateur ne démarre pas : {}", e.toString()); if (u != null) u.fermer(); for (Disque d : l) d.close(); m.panne = "" + e.getMessage(); } });
         return true;
@@ -153,6 +163,10 @@ public final class Ordi {
     /** Plus de courant, une pièce arrachée, ou Linux s'est éteint : tout s'arrête là. Ce qui n'était pas encore écrit sur le disque est perdu, comme en vrai. */
     static void couper(Marche m) {
         if (!MARCHES.remove(m)) return; liberer(m); if (m.unite != null) m.unite.arretee = true; if (disques != null) disques.execute(() -> { m.verrou.lock(); try { fermer(m); } finally { m.verrou.unlock(); } });
+        eteint(m);
+    }
+    /** Ses voyants et ses écrans s'éteignent. */
+    private static void eteint(Marche m) {
         CadreBE b = m.cle.cadre(); if (b != null) { boolean touche = false; Posee c = b.trouver(m.cle.pose); if (c != null) c.reglage.remove("marche"); for (Posee p : c == null ? b.poses() : Montee.lire(b, c).toutes()) { if (de(p.pose.id()) == null || de(p.pose.id()).zone != null) continue; touche |= p.reglage.contains("vif"); p.reglage.remove("vif"); p.reglage.remove("W"); } if (touche && !b.vide()) { Machines.change(b); b.rafraichir(); } }
         for (Bout e : m.ecrans) image(e, "", null); for (Bout e : m.claviers) vif(e, false); for (Bout e : m.souris) vif(e, false); m.cle.l.playSound(null, m.cle.pos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, .25f, .6f);
     }
@@ -181,7 +195,7 @@ public final class Ordi {
         if (x.ventirad == null && m.chaud >= 15 && x.cpu != null) { Vec3 v = x.cpu.pose.boite().getCenter().add(Vec3.atLowerCornerOf(m.cle.pos)); m.cle.l.sendParticles(ParticleTypes.SMOKE, v.x, v.y, v.z, 1, .01, .01, .01, 0); }
     }
     private static void brancher(Marche m, Montee x, CadreBE b) {
-        List<Bout> e = new ArrayList<>(), k = new ArrayList<>(), o = new ArrayList<>(), file = new ArrayList<>(); if (x.gpu != null) file.add(new Bout(b, x.gpu)); file.add(new Bout(b, x.carte)); Set<Posee> vus = Collections.newSetFromMap(new IdentityHashMap<>()); vus.addAll(x.toutes());
+        List<Bout> e = new ArrayList<>(), k = new ArrayList<>(), o = new ArrayList<>(), file = new ArrayList<>(); if (x.gpu != null) file.add(new Bout(b, x.gpu)); file.add(new Bout(b, x.carte)); if (de(x.boitier.pose.id()).ouvert()) { Bout y = new Bout(b, x.boitier); e.add(y); k.add(y); o.add(y); } Set<Posee> vus = Collections.newSetFromMap(new IdentityHashMap<>()); vus.addAll(x.toutes());
         for (int i = 0; i < file.size() && i < 16; i++) for (Bout y : branches(m.cle.l, file.get(i).b, file.get(i).p)) if (vus.add(y.p)) switch (de(y.p.pose.id()).quoi) { case "ecran" -> { e.add(y); file.add(y); } case "clavier" -> { k.add(y); file.add(y); } case "souris" -> o.add(y); default -> {} }
         if (e.size() > m.plan.ecrans()) e = e.subList(0, m.plan.ecrans()); for (Bout y : m.ecrans) if (e.stream().noneMatch(z -> z.p == y.p)) image(y, "", null); for (Bout y : m.claviers) if (k.stream().noneMatch(z -> z.p == y.p)) vif(y, false); for (Bout y : m.souris) if (o.stream().noneMatch(z -> z.p == y.p)) vif(y, false);
         for (int i = 0; i < e.size(); i++) image(e.get(i), m.id + "/" + i, de(e.get(i).p.pose.id()).zone); for (Bout y : k) vif(y, true); for (Bout y : o) vif(y, true); m.ecrans = e; m.claviers = k; m.souris = o;
@@ -195,7 +209,8 @@ public final class Ordi {
 
     // --- s'en servir -------------------------------------------------------------------------------------------------------------------------------------
     static boolean clic(ServerPlayer j, CadreBE b, Posee x, Direction face) {
-        Role r = de(x.pose.id()); if (r == null || !r.cliquable()) return false; ServerLevel l = j.serverLevel(); if (r.quoi.equals("boitier")) { if (face == x.pose.dir() && j.mayBuild() && l.mayInteract(j, b.getBlockPos())) bouton(l, b, x); return true; }
+        Role r = de(x.pose.id()); if (r == null || !r.cliquable()) return false; ServerLevel l = j.serverLevel();
+        if (r.portable()) { boolean droit = Rot.tourner(x.pose.rot(), Direction.UP) == Direction.UP, peut = j.mayBuild() && l.mayInteract(j, b.getBlockPos()); if (!r.ouvert()) { if (droit && peut) ouvrir(l, b, x); return true; } if (face == x.pose.dir().getOpposite()) { if (peut) fermer(l, b, x); return true; } if (marche(l, b.getBlockPos(), x.pose) == null) { if (peut) bouton(l, b, x); return true; } } if (r.quoi.equals("boitier")) { if (face == x.pose.dir() && j.mayBuild() && l.mayInteract(j, b.getBlockPos())) bouton(l, b, x); return true; }
         for (Marche m : MARCHES) { int i = -1; for (int k = 0; k < m.ecrans.size(); k++) if (m.ecrans.get(k).p == x) i = k; for (Bout y : m.claviers) if (y.p == x) i = 0; for (Bout y : m.souris) if (y.p == x) i = 0; if (i < 0) continue; if (l.mayInteract(j, b.getBlockPos()) && j.connection.hasChannel(Ouvre.T)) { m.mains.put(j.getUUID(), i); PacketDistributor.sendToPlayer(j, new Ouvre(m.id, i, m.plan.l(), m.plan.h(), !m.claviers.isEmpty(), !m.souris.isEmpty())); } return true; }
         l.playSound(null, b.getBlockPos(), SoundEvents.STONE_BUTTON_CLICK_OFF, SoundSource.BLOCKS, .2f, 1.8f); return true;
     }

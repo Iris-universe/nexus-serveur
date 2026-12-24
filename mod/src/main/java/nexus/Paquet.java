@@ -9,7 +9,7 @@ import net.minecraft.world.item.component.CustomData;
 public final class Paquet {
     /** Posée + contenu → objet. Le contenu est noté comme si le cubion n'était pas tourné. */
     static ItemStack fermer(Posee p, List<Posee> dedans) {
-        ItemStack s = CadreBE.objet(p.pose.id()); if (s.isEmpty()) return s; CompoundTag t = new CompoundTag();   // un prototype ne se garde pas
+        ItemStack s = CadreBE.objet(Ordi.ferme(p.pose.id())); if (s.isEmpty()) return s; CompoundTag t = new CompoundTag();   // un prototype ne se garde pas
         if (!propre(p).isEmpty()) t.put("r", propre(p));
         ListTag l = new ListTag(); int inv = Rot.inverse(p.pose.rot()); int[] mm = p.pose.bion().boiteMm(), pose = tournee(mm, p.pose.rot());
         for (Posee o : dedans) if (!Etabli.prototype(o.pose.id())) l.add(new Posee(Rot.tourner(o.pose.bouger(-p.pose.x(), -p.pose.y(), -p.pose.z()), inv, pose, mm), propre(o)).ecrire());

@@ -79,7 +79,7 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
     public ItemStack retirer(Posee p) {
         if (p == null || !poses.contains(p) || portail()) return ItemStack.EMPTY; Portail.effacer(p); Valeurs.effacer(p.reglage);
         var dock = surDock(p); List<Posee> dedans = dedans(p); if (level instanceof ServerLevel) { Machines.sortir(this, p); for (Posee o : dedans) Machines.sortir(this, o); }
-        ItemStack s = Paquet.fermer(p, dedans);
+        if (level instanceof ServerLevel) Ordi.emporter(this, p); ItemStack s = Paquet.fermer(p, dedans);
         poses.remove(p); poses.removeAll(dedans); debrancher(dock);
         if (level instanceof ServerLevel l && !Radio.concerne(this)) Radio.sortir(l, worldPosition);
         change();
@@ -92,6 +92,12 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
     }
     /** Cette pièce en devient une autre, dans la même place : le circuit sort de sa plaque. */
     boolean remplacer(Posee p, Pose q) { if (!poses.contains(p) || !q.valide()) return false; for (Posee o : poses) if (o != p && o.pose.gene(q)) return false; Posee n = new Posee(q); n.ancien = p.ancien; n.mixte = p.mixte; poses.set(poses.indexOf(p), n); change(); return true; }
+    /** Elle s'ouvre ou se ferme : même place, même contenu, mêmes réglages, une autre forme. Faux : il n'y a pas la place. */
+    boolean transformer(Posee p, String id) {
+        if (!poses.contains(p) || p.pose.montee()) return false; Pose q = new Pose(id, p.pose.x(), p.pose.y(), p.pose.z(), p.pose.rot()); if (q.bion() == null || !q.valide()) return false; var d = Montage.portees(poses, p); AABB z = q.boite().deflate(1e-3);
+        for (Posee o : poses) if (o != p && !d.contains(o) && o.pose.boite().intersects(z) && !p.pose.boite().deflate(1e-3).intersects(o.pose.boite())) return false;
+        Posee n = new Posee(q, p.reglage); n.on = p.on; n.bascule = p.bascule; n.ancien = p.ancien; n.mixte = p.mixte; poses.set(poses.indexOf(p), n); change(); return true;
+    }
     /** Une pièce posée tourne d'un quart de tour, en gardant ce qu'elle fait : elle reste clipsée, et tout ce qu'elle relie est recalculé. */
     boolean tourner(Posee p, Direction vise, boolean plus) {
         if (!poses.contains(p) || portail() || p.pose.cage() || Etabli.prototype(p.pose.id()) || p.reglage.contains("imp") || p.reglage.contains("bra") || p.reglage.contains("bouge")) return false;

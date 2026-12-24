@@ -32,8 +32,9 @@ def ecrire(U, pieces):
         for x in d["boites"]:
             assert all(-.05 <= x[i] < x[i + 3] <= t[i] + .05 for i in range(3)), (nom, x)
             for i in range(3): x[i], x[i + 3] = max(0, x[i]), min(t[i], x[i + 3])
-        assert len(d["boites"]) <= 256 and len(d["effet"]) <= 160, (nom, len(d["boites"]), len(d["effet"])); assert len(r) <= 9 and all(i[len(N):] in CAT["composants"] for i in r if i.startswith(N)), r
+        assert len(d["boites"]) <= 256 and len(d["effet"]) <= 160, (nom, len(d["boites"]), len(d["effet"])); assert not r or len(r) <= 9 and all(i[len(N):] in CAT["composants"] for i in r if i.startswith(N)), r
         F = U / f"pieces/{nom}.json"; assert not F.exists() or json.loads(F.read_text())["nom"] == d["nom"], f"{nom} existe déjà : {json.loads(F.read_text())['nom']}"
         F.write_text(json.dumps({"etiquettes": [], "etat": "idee", **d}, ensure_ascii=False) + "\n")
+        if not r: print(f"✓ {nom} : {len(d['boites'])} boîtes, sans recette"); continue
         q = U / f"data/{ID}/recipe/{nom}.json"; q.parent.mkdir(parents=True, exist_ok=True); q.write_text(json.dumps({"type": M + "crafting_shapeless", "category": "misc", "ingredients": [ing(i) for i in r], "result": {"id": N + "piece", "count": n[0] if n else 1, "components": {N + "piece": f"{ID}:{nom}"}}}, indent=1) + "\n")
         print(f"✓ {nom} : {len(d['boites'])} boîtes")

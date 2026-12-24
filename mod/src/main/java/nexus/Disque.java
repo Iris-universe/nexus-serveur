@@ -30,7 +30,7 @@ final class Disque implements BlockDevice {
     private static void garderBase(Base b, Path dossier) throws IOException { Path p = dossier.resolve("base-" + b.id + ".gz"); if (Files.exists(p)) return; Path q = dossier.resolve("base-" + b.id + ".p"); try (var o = new GZIPOutputStream(Files.newOutputStream(q), 1 << 16)) { for (byte[] x : b.blocs) o.write(x == null ? ZEROS : x); } Files.move(q, p, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); }
 
     // --- un disque ----------------------------------------------------------------------------------------------------------------------
-    final Path fichier; final Base base; private final FileChannel f; private final int[] cases; private int pris; private long tour; private final ByteBuffer quatre = ByteBuffer.allocate(4); private volatile boolean ferme;
+    final Path fichier; final Base base; private final FileChannel f; private final int[] cases; private int pris; private long tour; private final ByteBuffer quatre = ByteBuffer.allocate(4); private volatile boolean ferme; /** Un disque dur : son bras bouge à chaque saut. */ boolean lent; private long suite; /** Ce que la machine doit encore attendre, en ns. */ long peine;
     static String nom(String id) { if (!id.matches("[a-z0-9]{8,32}")) throw new IllegalArgumentException("disque " + id); return id + ".nxd"; }
     /** L'ouvre, ou le crée neuf avec le système. */
     static Disque ouvrir(Path dossier, String id, int mo) throws IOException {
@@ -51,11 +51,12 @@ final class Disque implements BlockDevice {
     /** Combien de fois il a servi : une machine figée ne reprend que si son disque n'a pas tourné ailleurs entre-temps. */ long tour() { return tour; }
     synchronized void tourner() throws IOException { ByteBuffer b = ByteBuffer.allocate(8).putLong(0, ++tour); ecrireTout(b, 16); }
 
+    private void bouger(long o, int n) { if (lent) { peine = Math.min(peine + (o == suite ? 30_000 : 1_500_000), 100_000_000); suite = o + n; } }
     synchronized void lire(long o, byte[] b, int de, int n) throws IOException {
-        if (ferme) throw new IOException("disque débranché"); while (n > 0) { int i = (int) (o / BLOC), d = (int) (o % BLOC), k = Math.min(n, BLOC - d), c = cases[i]; if (c > 0) lireTout(ByteBuffer.wrap(b, de, k), place(c) + d); else if (c == 0 && base.blocs[i] != null) System.arraycopy(base.blocs[i], d, b, de, k); else Arrays.fill(b, de, de + k, (byte) 0); o += k; de += k; n -= k; }
+        bouger(o, n); if (ferme) throw new IOException("disque débranché"); while (n > 0) { int i = (int) (o / BLOC), d = (int) (o % BLOC), k = Math.min(n, BLOC - d), c = cases[i]; if (c > 0) lireTout(ByteBuffer.wrap(b, de, k), place(c) + d); else if (c == 0 && base.blocs[i] != null) System.arraycopy(base.blocs[i], d, b, de, k); else Arrays.fill(b, de, de + k, (byte) 0); o += k; de += k; n -= k; }
     }
     synchronized void ecrire(long o, byte[] b, int de, int n) throws IOException {
-        if (ferme) throw new IOException("disque débranché"); while (n > 0) { int i = (int) (o / BLOC), d = (int) (o % BLOC), k = Math.min(n, BLOC - d), c = cases[i];
+        bouger(o, n); if (ferme) throw new IOException("disque débranché"); while (n > 0) { int i = (int) (o / BLOC), d = (int) (o % BLOC), k = Math.min(n, BLOC - d), c = cases[i];
             if (c > 0) ecrireTout(ByteBuffer.wrap(b, de, k), place(c) + d);
             else { byte[] x = new byte[BLOC]; if (c == 0 && base.blocs[i] != null) System.arraycopy(base.blocs[i], 0, x, 0, BLOC); byte[] avant = c == 0 ? base.blocs[i] : null; System.arraycopy(b, de, x, d, k); if (!Arrays.equals(x, avant == null ? ZEROS : avant)) { boolean nul = Arrays.equals(x, ZEROS); if (nul) caser(i, -1); else { if (PRIS.get() + BLOC > plafond) throw new IOException("plus de place pour les disques du monde"); int p = pris + 1; ecrireTout(ByteBuffer.wrap(x), place(p)); pris = p; PRIS.addAndGet(BLOC); caser(i, p); } } }
             o += k; de += k; n -= k; }

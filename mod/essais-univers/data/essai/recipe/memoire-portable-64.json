@@ -1,0 +1,40 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "item": "minecraft:quartz"
+  },
+  {
+   "item": "minecraft:quartz"
+  },
+  {
+   "item": "minecraft:quartz"
+  },
+  {
+   "item": "minecraft:quartz"
+  },
+  {
+   "item": "minecraft:quartz"
+  },
+  {
+   "item": "minecraft:quartz"
+  },
+  {
+   "item": "minecraft:quartz"
+  },
+  {
+   "item": "minecraft:gold_nugget"
+  },
+  {
+   "item": "nexus:pogo"
+  }
+ ],
+ "result": {
+  "id": "nexus:piece",
+  "count": 1,
+  "components": {
+   "nexus:piece": "essai:memoire-portable-64"
+  }
+ }
+}

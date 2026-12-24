@@ -65,7 +65,7 @@ def ram(mo, teinte):
     return f
 def ssd():
     o = [b(0, 0, 0, 7, 70, 100, "#3a4050"), b(7 - .4, 8, 12, .8 - .4, 54, 60, "#e8ecf6"), b(6.8, 44, 14, .2, 8, 56, BLEU), b(1.4, 12, 99, 4, 40, 1, NOIR), b(6.8, 14, 14, .2, 14, 24, NOIR)]
-    return piece("Disque SSD 64 Mo", [7, 70, 100], "Le système et tes fichiers sont dessus : mets-le dans un autre ordinateur, tout le suit.", {"role": "disque", "mo": 64, "watts": 3}, o, prises=[a("ordi-baie", 0, 35, 50, "ouest", "nord")])
+    return piece("Disque SSD 64 Mo", [7, 70, 100], "Le système et tes fichiers sont dessus : mets-le dans un autre ordinateur, tout le suit.", {"role": "disque", "mo": 64, "watts": 3}, o, prises=[a("ordi-baie", 0, 35, 50, "ouest", "nord"), a("ordi-baie-mince", 0, 35, 50, "ouest", "nord")])
 def dur():
     o = [b(0, 0, 0, 24, 100, 146, "#8a90a0"), b(24, 4, 4, 1.4, 92, 138, "#b9bfcd"), b(25.4, 22, 40, .6, 56, 56, "#d5d9e4"), b(25.4, 10, 108, .6, 30, 24, "#e8ecf6"), b(4, 20, 145.4, 10, 50, .6, NOIR), b(25.4, 84, 12, .6, 4, 4, ORANGE, 1)]
     return piece("Disque dur 128 Mo", [26, 100, 146], "Deux fois plus de place que le SSD, mais plus lent. Il porte aussi un système.", {"role": "disque", "mo": 128, "watts": 8, "lent": True}, o, prises=[a("ordi-baie", 0, 50, 73, "ouest", "nord")])
@@ -105,11 +105,44 @@ def clavier():
 def souris():
     o = [b(4, 0, 0, 56, 14, 112, TOLE), b(0, 2, 12, 64, 10, 88, TOLE), b(6, 14, 8, 52, 8, 96, FOND), b(10, 22, 24, 44, 8, 72, FOND), b(31, 22, 10, 2, 3, 44, NOIR), b(28, 24, 22, 8, 10, 18, ORANGE), b(16, 30, 40, 32, 4, 44, FOND), b(26, 34, 70, 12, .6, 4, CYAN, 1), b(26, 4, 111.4, 12, 6, .6, CLAIR)]
     return piece("Souris", [64, 36, 112], "Un câble USB-C, vers la tour, l'écran ou le clavier.", {"role": "souris"}, o, accroches=[a("usb-c", 32, 7, 112, "sud")])
+
+# --- le portable : fermé 320 × 32 × 224 mm, ouvert 240 mm de haut. Tout se change par le dessous, retourné
+LP, PP = 320, 224; PRISES = [a("ordi-sodimm", 60, 14, 42, "bas", "nord"), a("ordi-sodimm", 60, 14, 86, "bas", "nord"), a("ordi-baie-mince", 262, 14, 76, "bas", "nord"), a("ordi-accu", 160, 14, 182, "bas", "nord"), a("secteur", LP, 8, 186, "est"), a("usb-c", 0, 8, 60, "ouest"), a("usb-c", 0, 8, 90, "ouest")]
+def base(teinte):
+    """Le bas : un cadre ouvert dessous, ses emplacements, et le plateau du clavier."""
+    o = [b(0, 14, 0, LP, 6, PP, teinte), b(0, 0, 0, 5, 14, PP, teinte), b(LP - 5, 0, 0, 5, 14, PP, teinte), b(5, 0, 0, LP - 10, 14, 5, teinte), b(5, 0, PP - 5, LP - 10, 14, 5, teinte)]
+    o += [b(5, 0, 148, LP - 10, 13, 3, BORD), b(134, 0, 5, 3, 13, 143, BORD), b(205, 0, 5, 3, 13, 143, BORD), b(5, 13, 5, 129, 1, 143, VERTPCB), b(137, 9, 30, 68, 5, 70, CUIVRE), b(150, 5, 44, 42, 4, 42, NOIR)]
+    o += [b(24, 10, z - 17, 72, 3.4, 2, CLAIR) for z in (42, 86)] + [b(LP - .8, 4, 181, .8, 9, 10, ORANGE)] + [b(0, 4.8, z - 5.5, .8, 6, 11, CLAIR) for z in (60, 90)]
+    return o
+COQUE = [[0, 14, 0, LP, 20, PP], [0, 0, 0, 5, 14, PP], [LP - 5, 0, 0, LP, 14, PP], [0, 0, 0, LP, 14, 5], [0, 0, PP - 5, LP, 14, PP]]
+def portable(ouvert):
+    def f():
+        o = base("#3a4050")
+        if ouvert:
+            pas = 280 / 14; o += [b(16, 20, 84, 288, .4, 104, FOND), b(108, 20, 14, 104, .6, 60, FOND), b(110, 20.4, 16, 100, .4, 56, TOLE)]
+            for j in range(5): o += [b(20 + pas * i, 20.4, 88 + 19.6 * j, pas - 2, 2.6, 17, GRIS if (i + j) % 7 == 0 else CLAIR) for i in range(14) if not (j == 0 and 4 <= i <= 9)]
+            o += [b(20 + pas * 4, 20.4, 88, pas * 6 - 2, 2.6, 17, CLAIR), b(282, 20.4, 196, 12, 1.4, 8, CYAN, 1), b(20, 20, 208, 280, 5, 8, NOIR)]
+            o += [b(0, 20, 214, LP, 212, 10, "#3a4050"), b(6, 24, 213, LP - 12, 202, 1, NOIR), b(156, 227, 212.6, 8, 2.4, 1, FOND)]
+            return piece("Portable ouvert", [LP, 240, PP], "Un clic sur l'écran : tu écris. Pousse le dos de l'écran : il se ferme et s'endort.", {"role": "portable", "mhz": 25, "watts": 18, "zone": [16, 34, LP - 16, 214, 212], "autre": "@portable"}, o, creux=True, coque=COQUE + [[0, 20, 212, LP, 232, PP]], accroches=PRISES, machine={"secteur": True})
+        o += [b(0, 20, 0, LP, 1, PP, NOIR), b(0, 21, 0, LP, 11, PP, "#3a4050"), b(146, 31.5, 100, 28, .5, 28, ORANGE)]
+        return piece("Ordinateur portable", [LP, 32, PP], "Un clic l'ouvre. Retourné, tout se change par le dessous : batterie, mémoire, disque. Fermé, il dort ; accroupi, tu l'emportes.", {"role": "portable", "mhz": 25, "watts": 18, "autre": "@portable-ouvert"}, o, creux=True, coque=[[0, 14, 0, LP, 32, PP], *COQUE[1:]], accroches=PRISES, machine={"secteur": True})
+    def g(): d = f(); d["ordi"]["autre"] = ID_ + ":" + d["ordi"]["autre"][1:]; return d
+    return g
+def sodimm(mo, teinte):
+    def f():
+        n = mo // 8; o = [b(0, 1.4, 0, 68, 1.2, 30, "#1a5a48"), b(3, 1.2, 0, 62, 1.6, 2.4, DOR)] + [b(5 + 60 / n * i, 0, 7, 60 / n - 3, 1.4, 17, "#14161d") for i in range(n)] + [b(20, .8, 26, 28, .6, 3, teinte), b(0, 2.6, 0, 68, 1.4, 1, DOR)]
+        return piece(f"Mémoire portable {mo} Mo", [68, 4, 30], "Une barrette courte, à plat sous un portable. Il en prend deux, et Linux les voit.", {"role": "ram", "mo": mo, "watts": 1}, o, prises=[a("ordi-sodimm", 34, 4, 15, "haut", "nord")])
+    return f
+def accu():
+    o = [b(0, 0, 0, 200, 12, 56, "#20232d")] + [b(4 + 32.4 * i, 0, 4, 30, .6, 48, "#30343f") for i in range(6)] + [b(70, 0, 20, 60, .8, 16, ORANGE), b(90, 11, 0, 20, 1, 3, DOR), b(180, 0, 50, 3, .7, 3, VERT, 1)]
+    return piece("Batterie de portable", [200, 12, 56], "50 Wh : près de trois heures. Elle se recharge dans le portable, un câble électrique sur son côté.", {"role": "accu"}, o, machine={"reserve": {"joules": 180000, "sort": 90, "entre": 45}}, prises=[a("ordi-accu", 100, 12, 28, "haut", "nord")])
+import json as _j; ID_ = _j.loads((U / "univers.json").read_text())["id"]
 FER, CU, OR_, RED, QZ = M + "iron_ingot", M + "copper_ingot", M + "gold_nugget", M + "redstone", M + "quartz"
 P_ = {"tour-boitier": (boitier, [FER] * 6 + [M + "stone_button"], 180), "tour-panneau": (panneau, [FER] * 2, 30), "carte-mere": (carte, [CU, CU, OR_, OR_, RED, RED, QZ, N + "pogo", "@plaque-cuivre"], 320),
   "processeur-25": (cpu(25, "#9aa1b2"), [QZ, QZ, OR_, RED, N + "xiao_c3"], 160), "processeur-50": (cpu(50, "#d5d9e4"), [QZ, QZ, QZ, QZ, OR_, OR_, RED, N + "xiao_c3", M + "diamond"], 420), "ventirad": (ventirad, [CU, CU, FER, FER, RED], 60),
   "memoire-16": (ram(16, "#58e88c"), [QZ, QZ, OR_, N + "pogo"], 70), "memoire-32": (ram(32, "#40d0e2"), [QZ] * 4 + [OR_, N + "pogo"], 130), "memoire-64": (ram(64, "#e07a2c"), [QZ] * 6 + [OR_, OR_, N + "pogo"], 240),
+  "portable": (portable(False), [FER, FER, FER, M + "glass_pane", QZ, QZ, OR_, N + "xiao_c3", "@plaque-cuivre"], 620), "portable-ouvert": (portable(True), None, 0), "memoire-portable-32": (sodimm(32, "#40d0e2"), [QZ] * 4 + [OR_, OR_, N + "pogo"], 140), "memoire-portable-64": (sodimm(64, "#e07a2c"), [QZ] * 7 + [OR_, N + "pogo"], 260), "batterie-portable": (accu, [CU, CU, FER, RED, RED, "@batterie"], 160),
   "ssd-64": (ssd, [QZ, QZ, QZ, FER, OR_, RED], 180), "disque-dur-128": (dur, [FER, FER, FER, RED, M + "compass"], 220), "alimentation": (alim, [FER, FER, CU, CU, CU, RED], 120), "carte-graphique": (gpu, [QZ, QZ, QZ, CU, CU, OR_, OR_, RED, M + "emerald"], 520),
   "carte-wifi": (wifi, [CU, QZ, OR_, N + "xiao_c3"], 90), "ventilateur-120": (ventilo, [FER, RED, M + "feather"], 40), "ecran-24": (ecran, [M + "glass_pane"] * 3 + [QZ, QZ, FER, FER, RED], 300), "clavier-ordi": (clavier, [M + "stone_button"] * 4 + [FER, RED, N + "pogo"], 70), "souris-ordi": (souris, [M + "stone_button"] * 2 + [RED, N + "pogo"], 40)}
-def vendue(f, prix): return lambda: {**f(), "prix": prix}
+def vendue(f, prix): return lambda: {**f(), **({"prix": prix} if prix else {})}
 ecrire(U, {k: (vendue(f, prix), r) for k, (f, r, prix) in P_.items()})

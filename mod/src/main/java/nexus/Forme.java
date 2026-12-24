@@ -29,7 +29,7 @@ final class Forme extends VoxelShape {
     static List<int[]> vues(Pose p) {
         int[] b = boite(p);
         if (!p.cage()) return List.of(b);
-        List<int[]> l = new ArrayList<>(12);
+        List<int[]> l = new ArrayList<>(12); for (int[] c : Montage.coque(p)) { int[] v = new int[6]; for (int i = 0; i < 3; i++) { v[i] = Math.floorDiv(c[i], 8); v[i + 3] = Math.ceilDiv(c[i + 3], 8); } l.add(v); } if (!l.isEmpty()) return l;
         for (int a = 0; a < 3; a++) for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++) {
             int u = (a + 1) % 3, v = (a + 2) % 3; int[] c = b.clone(); c[u] = i == 0 ? b[u] : b[u + 3] - 1; c[u + 3] = c[u] + 1; c[v] = j == 0 ? b[v] : b[v + 3] - 1; c[v + 3] = c[v] + 1; l.add(c);
         }
