@@ -174,7 +174,8 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
     public List<Cable> cables = List.of();
     /** Il vient d'arriver ici (Robot) : d'où, en blocs, ou d'un quart de tour ; en combien de tours. suit : il bougeait déjà. Jamais sauvé, seulement montré. */
     public record Va(long t0, int duree, int dx, int dy, int dz, int quart, boolean suit) {}
-    public Va va; /** Chez le joueur : le trajet est fini, le décor le reprend. */ public boolean arrive;
+    public Va va; /** Chez le joueur : le trajet est fini. */ public boolean arrive;
+    /** Il a des roues ou des pattes : c'est Robots qui le dessine, jamais le décor. */ public boolean roule() { for (Posee p : poses) if (p.pose.bion() != null && (p.pose.bion().accueil() == 7 || p.pose.bion().accueil() == 8)) return true; return false; }
     /** Toutes ses pièces d'un coup (Robot) : à l'appelant de savoir qu'elles tiennent ensemble. */
     void changer(List<Posee> l) { List<Posee> n = List.copyOf(l); poses.clear(); poses.addAll(n); change(); }
     /** Le courant a pu changer : ce qui s'allume avec lui, et les câbles. */
@@ -307,5 +308,5 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
     }
     @Override public ClientboundBlockEntityDataPacket getUpdatePacket() { return ClientboundBlockEntityDataPacket.create(this); }
     /** Ce qu'il montre, même en route. */ public List<Vu> vus() { var c = Connecteur.voir(this); List<Vu> l = new ArrayList<>(poses.size()); for (int i = 0; i < poses.size(); i++) { Posee p = poses.get(i); l.add(new Vu(p.pose, p.brille(), p.reglage, c.get(i))); } return l; }
-    @Override public ModelData getModelData() { if (va != null && !arrive) return ModelData.builder().with(VUS, List.of()).build(); return ModelData.builder().with(VUS, List.copyOf(vus())).build(); }
+    @Override public ModelData getModelData() { if (roule()) return ModelData.builder().with(VUS, List.of()).build(); return ModelData.builder().with(VUS, List.copyOf(vus())).build(); }
 }

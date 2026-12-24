@@ -74,4 +74,17 @@ public class EssaisRobot {
         .thenExecuteAfter(16, () -> { h.assertTrue(h.<net.minecraft.world.level.block.entity.ChestBlockEntity>getBlockEntity(A.south().east(2)).countItem(item) == 20, "rendu"); h.setBlock(A.south().east(2), Blocks.IRON_BLOCK); CadreBE c = la(h, A.south().east()); Automate.regler(c, c.poses().stream().filter(Bras::est).findFirst().get(), true); })
         .thenExecuteAfter(16, () -> { h.assertBlockPresent(Blocks.IRON_BLOCK, A.south().east(2)); h.succeed(); });
     }
+    /** Une porte ouverte devant lui : il continue de l'autre côté, avec toutes ses pièces et le reste de ses ordres. */
+    @GameTest(template = "vide", timeoutTicks = 100) public static void il_passe_une_porte(GameTestHelper h) {
+        CadreBE b = roues(h, A.south()); var l = h.getLevel(); double e = joules(b); h.startSequence().thenExecuteAfter(3, () -> {
+            Porte p = Porte.portail(l, h.absoluteVec(net.minecraft.world.phys.Vec3.atBottomCenterOf(A)), 0, Adresse.ici(l, h.absoluteVec(net.minecraft.world.phys.Vec3.atBottomCenterOf(new BlockPos(0, 2, 2)))), UUID.randomUUID(), null, true, 0, 3, 3); h.assertTrue(p != null, "pas de porte");
+            ordre(b, 0, 1, 1, 1); Robot.tour(l); p.discard(); ici(h, new BlockPos(0, 2, 1), 6, "de l'autre côté"); }).thenExecuteAfter(30, () -> { ici(h, new BlockPos(0, 2, 1), 6, "et il y reste"); CadreBE c = la(h, new BlockPos(0, 2, 1)); h.assertTrue(Math.abs(joules(c) - e) < 12, "courant : " + e + " → " + joules(c)); h.assertTrue(c.poses().stream().anyMatch(x -> x.pose.id().endsWith("folle") && x.pose.x() > 32), "il n'a pas tourné après la porte"); h.succeed(); });
+    }
+    /** Sa puce le conduit : un appui, deux blocs, un quart de tour ; arrivé, elle fait autre chose. */
+    @GameTest(template = "vide", timeoutTicks = 200) public static void une_puce_le_conduit(GameTestHelper h) {
+        CadreBE b = roues(h, A.south()); Plan p = Plan.neuf(32); p.nom = "Conduit"; for (String s : List.of("xiao_c3", "pogo", "led_rgb", "bouton")) h.assertTrue(p.ajouter(s), s);
+        p.blocs.addAll(List.of(new Plan.Bloc(Programme.Sorte.BOUTON, 0, 0, 0, List.of(1, 2)), new Plan.Bloc(Programme.Sorte.AVANCER, 2, 0, 0, List.of()), new Plan.Bloc(Programme.Sorte.TOURNER, 1, 0, 0, List.of()), new Plan.Bloc(Programme.Sorte.ARRIVE, 0, 0, 0, List.of(4)), new Plan.Bloc(Programme.Sorte.LUMIERE, 0, 0, 0, List.of()))); h.assertTrue(Plan.refus(p) == null, "" + Plan.refus(p)); String k = Plans.inscrire(p, false); Pose[] t = {null};
+        for (int y = 11; y > 2 && t[0] == null; y--) for (int x = 28; x < 36 && t[0] == null; x++) for (int z = 28; z < 36 && t[0] == null; z++) { Pose q = new Pose(k, x, y, z, 8); if (b.ajouter(q)) { Posee w = b.trouver(q); if (b.relies(b.trouver(GAUCHE())).stream().anyMatch(n -> n.p() == w)) t[0] = q; else b.retirer(w); } } h.assertTrue(t[0] != null, "la puce n'est pas reliée");
+        h.startSequence().thenExecuteAfter(3, () -> { h.assertTrue(non(b).isEmpty(), non(b)); h.assertFalse(b.trouver(t[0]).brille(), "allumée avant"); Programme.evenement(b, b.trouver(t[0]), Programme.Sorte.BOUTON, 0); }).thenExecuteAfter(50, () -> { ici(h, A.north(), 7, "deux blocs"); CadreBE c = la(h, A.north()); h.assertTrue(c.poses().stream().anyMatch(x -> x.pose.id().endsWith("folle") && x.pose.x() > 32), "pas tourné"); h.assertTrue(c.poses().stream().filter(x -> x.pose.id().equals(k)).findFirst().get().brille(), "arrivé, elle ne le sait pas"); h.succeed(); });
+    }
 }

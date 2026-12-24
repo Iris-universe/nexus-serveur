@@ -9,7 +9,6 @@ import net.minecraft.client.renderer.*;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.*;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -18,21 +17,21 @@ import org.joml.*;
 
 /**
  * Le trajet d'un robot : son bloc a déjà sauté, ses pièces glissent de l'ancien au nouveau. Ses roues tournent de ce qu'elles roulent, ses pattes vont en alternance.
- * Pendant ce temps le décor ne le montre pas ; à l'arrivée il le reprend, et on le dessine encore un instant : jamais d'image sans lui.
+ * Le décor ne le montre jamais, même arrêté : il se refait trop lentement, on verrait le robot en double au départ.
  */
 public final class Robots {
     /** Le trajet se montre deux tours en retard : le bloc suivant arrive avant que celui-ci soit fini, rien ne saccade. */ private static final int RETARD = 2, RESTE = 4;
+    /** Il ne va nulle part. */ private static final CadreBE.Va LA = new CadreBE.Va(0, 1, 0, 0, 0, 0, false);
     private static final class Vue { List<BakedQuad> corps, leds; List<CadreBE.Vu> appuis; } private static final Map<CadreBE, Vue> TOUS = new WeakHashMap<>();
     static void quitter() { TOUS.keySet().removeIf(Bascule::reste); }
-    public static void suivre(CadreBE b) { if (b.va == null) TOUS.remove(b); else TOUS.put(b, new Vue()); }
+    public static void suivre(CadreBE b) { if (b.roule()) TOUS.put(b, new Vue()); else TOUS.remove(b); }
     /** Le milieu de la jante, en mm. */ private static final double RAYON = .032;
 
     static void dessin(RenderLevelStageEvent e) {
         if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES || TOUS.isEmpty()) return; Minecraft mc = Minecraft.getInstance(); if (mc.level == null) return; Vec3 cam = e.getCamera().getPosition(); PoseStack ps = e.getPoseStack(); var buf = mc.renderBuffers().bufferSource(); boolean un = false;
         for (CadreBE b : List.copyOf(TOUS.keySet())) {
-            if (b.isRemoved() || b.va == null) { TOUS.remove(b); continue; } if (b.getLevel() != mc.level) continue; var va = b.va; double t = mc.level.getGameTime() - va.t0() - RETARD + e.getPartialTick().getGameTimeDeltaPartialTick(false);
-            if (t >= va.duree() && !b.arrive) { b.arrive = true; b.requestModelDataUpdate(); mc.level.sendBlockUpdated(b.getBlockPos(), b.getBlockState(), b.getBlockState(), Block.UPDATE_ALL_IMMEDIATE); } if (t >= va.duree() + RESTE) { TOUS.remove(b); continue; }
-            BlockPos o = b.getBlockPos(); if (Vec3.atCenterOf(o).distanceToSqr(cam) > 96 * 96) continue; un = true; double p = java.lang.Math.clamp(t / va.duree(), 0, 1); robot(mc, ps, buf, b, TOUS.get(b), va, p, java.lang.Math.clamp((t - va.duree()) / RESTE, 0, 1), cam);
+            if (b.isRemoved()) { TOUS.remove(b); continue; } if (b.getLevel() != mc.level) continue; var va = b.va == null ? LA : b.va; double t = mc.level.getGameTime() - va.t0() - RETARD + e.getPartialTick().getGameTimeDeltaPartialTick(false); if (t >= va.duree()) b.arrive = true;
+            BlockPos o = b.getBlockPos(); if (Vec3.atCenterOf(o).distanceToSqr(cam) > 96 * 96 || !e.getFrustum().isVisible(new net.minecraft.world.phys.AABB(o).inflate(1))) continue; un = true; double p = java.lang.Math.clamp(t / va.duree(), 0, 1); robot(mc, ps, buf, b, TOUS.get(b), va, p, java.lang.Math.clamp((t - va.duree()) / RESTE, 0, 1), cam);
         }
         if (un) buf.endBatch(RenderType.cutout());
     }
@@ -44,7 +43,7 @@ public final class Robots {
         ps.pushPose(); ps.translate(o.getX() + d.x - cam.x, o.getY() + d.y - cam.y, o.getZ() + d.z - cam.z); if (va.quart() != 0) { ps.translate(.5, 0, .5); ps.mulPose(com.mojang.math.Axis.YP.rotationDegrees((float) (90 * va.quart() * (1 - p)))); ps.translate(-.5, 0, -.5); }
         VertexConsumer c = buf.getBuffer(RenderType.cutout()); for (BakedQuad q : v.corps) { float s = mc.level.getShade(q.getDirection(), q.isShade()); c.putBulkData(ps.last(), q, s, s, s, 1, l, OverlayTexture.NO_OVERLAY, true); } for (BakedQuad q : v.leds) c.putBulkData(ps.last(), q, 1, 1, 1, 1, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, true);
         for (var x : v.appuis) appui(ps, c, x, va, p, fin, l);
-        ps.translate(-o.getX(), -o.getY(), -o.getZ()); for (Posee x : b.poses()) if (x.reglage.contains("fore")) Convois.automate(mc, ps, buf, b, x, mc.level.getGameTime(), 0); ps.popPose();
+        ps.translate(-o.getX(), -o.getY(), -o.getZ()); if (!b.arrive) for (Posee x : b.poses()) if (x.reglage.contains("fore")) Convois.automate(mc, ps, buf, b, x, mc.level.getGameTime(), 0); ps.popPose();
     }
     private static boolean mobile(Pose p) { return (p.bion().accueil() == 7 || p.bion().accueil() == 8) && Boites.brutes(p.id()) != null; }
     /** Une roue ou une patte, là où elle est sur lui : ce qu'elle parcourt vient du trajet, ou du quart de tour. */
