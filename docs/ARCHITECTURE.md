@@ -657,10 +657,33 @@ Le mod donne un rendu à `minecraft:overworld` (`ciel.json`, écrit par `outils/
 - `univers: true` : chaque autre univers joignable est un astre à sa couleur (`Horizon` envoie la liste toutes les 5 s).
 - `ambiance` : quelques lueurs et sons, rares.
 - `variantes` : d'autres ciels au choix du joueur. **`/ciel`** les liste, `/ciel trame` change, `/ciel normal` rend celui du jeu. C'est dans la config du joueur, pour lui seul. `brouillard.part` et `lumiere.nuit` (la nuit un peu plus claire dehors, jamais dans une grotte) partent avec.
+- **L'aurore** (`Horizon`, `client/Aurore`) : une porte qui s'ouvre quelque part lève trois rideaux à la couleur de l'autre univers, 90 s, pour tout le monde. Pendant ce temps les radios portent deux fois plus loin dans le monde de base (`Liaison.lien` ; ni câble ni contact), comme pendant une vraie : l'air renvoie les ondes. Les barres de signal le montrent, rien ne s'écrit. `/nexus aurore` en lève une pour voir.
 - **Profondeur des volumes** : `voute_forme.vsh` écrit `z = w - 0.05`, soit une projection deux fois plus loin que la vraie. Un logarithme par sommet ne s'interpole pas pareil sur deux faces parallèles : elles se mélangeaient.
 - Avec un shaderpack d'Iris allumé, c'est son ciel qu'on voit.
 - Sans carte graphique (tout au processeur, 1280 × 720) : environ 15 ms par image de plus que le ciel du jeu.
 - Essayer : `outils/essai-ciel.sh`.
+
+## Les minerais et le silicium (`Matieres`, `outils/minerais.py`)
+
+Trois minerais, choisis d'après ce que les composants demandent en vrai, et qu'aucun mod du modpack n'apporte. Étiquettes `c:` partout : un autre mod qui en a est accepté dans les recettes.
+
+| | Où (chunks neufs) | Pioche | Sert à |
+|---|---|---|---|
+| Étain | y −16 à 96, surtout vers 40 | pierre | soudure, cartes, contacts |
+| Lithium | y −40 à 48, surtout vers 4 | fer | batteries |
+| Néodyme | y −80 à 16, surtout vers −32 | fer | aimants |
+| Silicium | pas un minerai : sable ou quartz au haut fourneau | | puces, LED |
+
+- Un minerai : la pierre du jeu, un dessin mat, et une couche d'éclats éclairée à 9 (`neoforge_data`), donc visible dans le noir sans éclairer autour.
+- Les recettes `matiere_*` s'ajoutent ; aucune ancienne ne change. Fortune et toucher de soie marchent. Foreuse, trieuse et comptoir les connaissent par leurs étiquettes.
+- Un `biome_modifier` les ajoute : **un chunk déjà créé ne change jamais**, et retirer le mod n'abîme que ces blocs.
+- Là où le jeu triche : la fonte donne du métal pur en dix secondes ; le vrai lithium vient surtout de saumures, et une plaquette de silicium demande une usine.
+
+## Les ruines (`outils/ruines.py`)
+
+Quatre structures rares sur les chunks neufs du monde de base (étiquette de biomes `nexus:ruines`), écrites en `.nbt` par le script : antenne, atelier, cubion géant à demi enterré, portail éteint. Une de chaque tous les 500 à 700 blocs environ, jamais près d'un village.
+- Elles n'ont que des pièces du mod, donc pareilles en solo et partout. Leurs bions sont vrais : on les démonte ou on les rallume. Le cadre du portail se complète et marche.
+- Butin : `loot_table/ruines`. Les trouver : `/locate structure #nexus:ruines` (opérateur).
 
 ## Le chemin d'un joueur (`Progres`, `data/nexus/advancement`, `outils/essai-survie.sh`)
 

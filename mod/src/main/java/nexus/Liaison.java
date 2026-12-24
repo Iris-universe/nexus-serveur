@@ -152,7 +152,7 @@ public final class Liaison {
     private static boolean enFace(Pose p, Vec3 v) { var c = p.bion().connecteurs(); if (c.isEmpty()) return true; Vec3 d = Vec3.atLowerCornerOf(Rot.tourner(p.rot(), c.get(0).vers()).getOpposite().getNormal()); double k = d.dot(v); return k > 0 && v.subtract(d.scale(k)).length() < .02; }
     private static Lien lien(ServerLevel l, Poste b, Onde x, Onde y, Vec3 o) {
         if (x == null || y == null) return null; if (x.cable()) return o.distanceTo(b.ou()) > x.portee ? null : new Lien(l, b, x.genre, x.bits, x.ms, 4);
-        Vec3 v = b.ou(); double p = Math.min(x.portee, y.portee), d = o.distanceTo(v); if (d > p) return null; if (x.contact()) return new Lien(l, b, x.genre, Math.min(x.bits, y.bits), x.ms, 4); if (d > 1.5) d += (double) Math.max(x.mur, y.mur) * murs(l, o, v); if (d > p) return null;
+        Vec3 v = b.ou(); double p = Math.min(x.portee, y.portee) * (!x.contact() && Horizon.aurore(l) ? 2 : 1), d = o.distanceTo(v); if (d > p) return null; if (x.contact()) return new Lien(l, b, x.genre, Math.min(x.bits, y.bits), x.ms, 4); if (d > 1.5) d += (double) Math.max(x.mur, y.mur) * murs(l, o, v); if (d > p) return null;
         int n = Math.clamp((int) Math.ceil(4 * (1 - d / p)), 1, 4); return new Lien(l, b, x.genre, Math.max(1, Math.min(x.bits, y.bits) * PART[n - 1] / 100), x.ms, n);
     }
     private record Entre(ServerLevel l, Vec3 a, Vec3 b) {} private record Compte(int n, long fin) {}

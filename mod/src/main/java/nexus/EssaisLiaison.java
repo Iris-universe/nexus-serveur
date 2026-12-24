@@ -50,6 +50,11 @@ public class EssaisLiaison {
             h.assertTrue(bits(h, tous, B, x[1], 50) > 0 && bits(h, tous, B, x[1], 61) == 0, "Wi-Fi : 60 m"); h.assertTrue(bits(h, tous, C, x[2], 150) > 0 && bits(h, tous, C, x[2], 150) < 6000, "LoRa à 150 : " + bits(h, tous, C, x[2], 150));
             for (int y = 2; y < 5; y++) for (BlockPos q : List.of(A, C)) h.setBlock(q.atY(y), Blocks.STONE); h.assertTrue(bits(h, tous, A, x[0], 22) == 0, "trois murs n'arrêtent pas le Bluetooth"); h.assertTrue(bits(h, tous, C, x[2], 151) > 0, "trois murs arrêtent LoRa"); h.succeed(); });
     }
+    /** L'aurore lève l'air : deux fois plus loin, et rien de plus une fois partie. */
+    @GameTest(template = "vide", timeoutTicks = 100, batch = "aurore") public static void l_aurore_porte_les_ondes(GameTestHelper h) {
+        Posee x = radio(h, A, "wifi", 33); var tous = Liaison.Postes.de(h.getLevel()).tous;
+        h.startSequence().thenExecuteAfter(5, () -> { h.assertTrue(bits(h, tous, A, x, 90) == 0, "Wi-Fi à 90 sans aurore"); Horizon.essai(h.getLevel(), true); try { h.assertTrue(bits(h, tous, A, x, 90) > 0, "l'aurore ne porte pas"); h.assertTrue(bits(h, tous, A, x, 121) == 0, "elle porte trop loin"); } finally { Horizon.essai(h.getLevel(), false); } h.assertTrue(bits(h, tous, A, x, 90) == 0, "elle reste"); h.succeed(); });
+    }
     private static long bits(GameTestHelper h, Map<BlockPos, List<Liaison.Poste>> tous, BlockPos p, Posee x, int haut) {
         BlockPos q = h.absolutePos(p).above(haut); tous.put(q, List.of(new Liaison.Poste(q, x.pose, Liaison.canal(x.reglage), ""))); try { return Liaison.liens(h.getLevel(), poste(h, p, x)).stream().filter(l -> l.vers().pos().equals(q)).mapToLong(Liaison.Lien::bits).findFirst().orElse(0); } finally { tous.remove(q); }
     }
