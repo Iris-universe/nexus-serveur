@@ -55,6 +55,7 @@ public class EssaisEnergie {
         .thenExecuteAfter(110, () -> { h.assertTrue(noeud(h, c).circuit.saute && !on(b, lampes.get(0)), "vide, le pic passe encore : " + joules(h, c)); h.succeed(); });
     }
     @GameTest(template = "vide") public static void le_froid_et_le_chaud_genent_les_accus(GameTestHelper h) {
+        h.assertFalse(net.minecraft.core.registries.BuiltInRegistries.BLOCK.containsKey(Registre.id("chaleur")), "un bloc fantôme pour les pièces à chaleur");
         int[] r = {1000, 40, 8}; h.assertTrue(Arrays.equals(Chaleur.accus(r, "li", 20), new int[]{40, 8}) && Arrays.equals(Chaleur.accus(r, "li", -10), new int[]{20, 2}) && Arrays.equals(Chaleur.accus(r, "li", 60), new int[]{40, 4}), "lithium"); h.assertTrue(Arrays.equals(Chaleur.accus(r, "fer", 60), new int[]{40, 8}) && Arrays.equals(Chaleur.accus(r, "fer", -10), new int[]{20, 2}) && Arrays.equals(Chaleur.accus(r, "condo", -10), new int[]{40, 8}), "les autres");
         for (String non : List.of("{\"volts\":9}", "{\"geste\":\"danse\"}", "{\"reserve\":{\"joules\":1,\"sort\":1,\"entre\":1,\"chimie\":\"or\"}}", "{\"secteur\":true,\"chaud\":{\"watts\":1}}")) { boolean refus = false; try { Machines.Role.lire(com.google.gson.JsonParser.parseString(non).getAsJsonObject()); } catch (IllegalStateException e) { refus = true; } h.assertTrue(refus, "accepté : " + non); } h.succeed();
     }
