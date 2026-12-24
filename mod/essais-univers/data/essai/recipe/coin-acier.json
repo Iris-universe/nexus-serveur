@@ -1,0 +1,25 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "item": "minecraft:iron_nugget"
+  },
+  {
+   "item": "minecraft:iron_nugget"
+  },
+  {
+   "item": "nexus:coque"
+  },
+  {
+   "item": "nexus:aimant"
+  }
+ ],
+ "result": {
+  "id": "nexus:piece",
+  "count": 4,
+  "components": {
+   "nexus:piece": "essai:coin-acier"
+  }
+ }
+}

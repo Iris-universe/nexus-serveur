@@ -1,0 +1,2 @@
+{"rang":73,"nom":"Imprimante en cubion","effet":"Un cadre, une poutre qui monte, un plateau qui avance. Relie sa prise à du courant, puis clique sur la tête.","mots":"imprimer, impression 3d, ender 3, portique, filament, plastique, bobine","blocs":[
+ {"o":[0,0,0],"pieces":[{"id":"essai:cadre-448","c":[18,0,18],"rot":8},{"id":"essai:plateau-224","c":[25,5,25],"rot":8},{"id":"essai:poutre-448","c":[18,24,30],"rot":8},{"id":"essai:tete","c":[30,22,30],"rot":8},{"id":"essai:bobine","c":[46,22,29],"rot":20},{"id":"essai:secteur","c":[46,0,24],"rot":20}]}]}

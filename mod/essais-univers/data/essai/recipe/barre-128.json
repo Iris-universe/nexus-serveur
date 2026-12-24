@@ -1,0 +1,21 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "type": "neoforge:components",
+   "items": "nexus:piece",
+   "components": {
+    "nexus:piece": "essai:barre-1m"
+   },
+   "strict": false
+  }
+ ],
+ "result": {
+  "id": "nexus:piece",
+  "count": 8,
+  "components": {
+   "nexus:piece": "essai:barre-128"
+  }
+ }
+}

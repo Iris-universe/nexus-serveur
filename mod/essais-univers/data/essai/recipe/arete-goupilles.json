@@ -1,0 +1,19 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "item": "nexus:coque"
+  },
+  {
+   "item": "minecraft:iron_nugget"
+  }
+ ],
+ "result": {
+  "id": "nexus:piece",
+  "count": 4,
+  "components": {
+   "nexus:piece": "essai:arete-goupilles"
+  }
+ }
+}

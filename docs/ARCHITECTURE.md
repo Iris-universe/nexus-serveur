@@ -401,6 +401,7 @@ Capacité `imprimer@1`. **Aucun bloc imprimante** : la machine est ce qui se tro
 |---|---|---|
 | une tête | `tete` | la même |
 | de quoi la déplacer | `portique` | les deux faces tuyau (A et B) ; la buse descend au bout de quatre câbles |
+| (facultatif) un plateau qui avance | `portique` avec `"lit": true` : la poutre ne fait que monter, le plateau va et vient à sa place, avec ce qui sort dessus (`imp.lit`) | non |
 | un plateau dessous | `plateau` | posé dans le bloc du dessous |
 | du filament | `bobine` | la même, dans le cubion |
 | du courant | bion secteur + câble | une face batterie suffit (60 W) |
@@ -574,6 +575,10 @@ Le joueur monte ce qu'il veut dans un bloc ; des roues ou des pattes clipsées d
 - **La manette** : accroupi sur un robot, elle l'apprend (`rb.id`, gardé par la pièce qui le porte). Elle le retrouve à 32 blocs, 128 avec un bion radio.
 - **Une porte** ouverte dans le même jeu se passe comme un bloc de plus. Vers une autre machine, il s'arrête devant.
 - **Le jeu triche** : il va de bloc en bloc et par quarts de tour ; une patte de 12 cm ne monterait pas un mètre ; la vitesse est la même quel que soit le poids ; la charge sans fil du xerbot passe par une bobine Qi de 5 W, ici par ce que la batterie accepte. Un écran ou un projecteur se redessine à l'arrivée, pas pendant le trajet.
+
+### L'acier et les cadres (`outils/pieces-acier.py`)
+
+Aucun Java : `ossature` fait tout. `coin-acier` (16 mm) + `arete-goupilles` (96 mm) = 128 : huit et douze font la cage d'un cubion, qui se démonte pièce par pièce ; ce qu'une arête reliait se coupe avec elle. `barre-1m` et `barre-128` font les charpentes plus grandes. Dans une cage faite à la main, un bion doit toucher une arête ou un coin pour y être relié (dans un vrai `cubion`, il suffit d'être dedans).
 
 ## Projeter sur les surfaces (`Projection`, `client/Projecteurs`, `shaders/core/projection`)
 

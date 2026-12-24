@@ -84,7 +84,7 @@ public final class Chaine extends SavedData {
     static void verifier(ServerLevel l, Collection<BlockPos> blocs) {
         Chaine c = de(l); if (!c.lignes.isEmpty()) { Set<BlockPos> s = new HashSet<>(blocs); for (Ligne x : List.copyOf(c.lignes.values())) if (s.contains(x.pos) && !(l.getBlockEntity(x.pos) instanceof CadreBE b && b.trouver(x.pose) != null)) c.dissoudre(l, x, true); }
         // ce qui ne travaille plus pour une ligne se dessine de nouveau comme le reste
-        for (BlockPos p : blocs) if (l.getBlockEntity(p) instanceof CadreBE b) { boolean un = false; for (Posee q : b.poses()) { var r = Univers.role(q.pose.id()); if (!q.reglage.getBoolean("bouge") || r == null || r.bout() == null && !r.imprime() || tient(l, p, q.pose) || r.axes() != null && b.relies(q).stream().anyMatch(n -> n.p().reglage.contains("imp"))) continue; q.reglage.remove("bouge"); un = true; } if (un) b.rafraichir(); }
+        for (BlockPos p : blocs) if (l.getBlockEntity(p) instanceof CadreBE b) { boolean un = false; for (Posee q : b.poses()) { var r = Univers.role(q.pose.id()); if (!q.reglage.getBoolean("bouge") || r == null || r.bout() == null && !r.imprime() || tient(l, p, q.pose) || (r.axes() != null || r.plateau()) && b.relies(q).stream().anyMatch(n -> n.p().reglage.contains("imp"))) continue; q.reglage.remove("bouge"); un = true; } if (un) b.rafraichir(); }
     }
     private void dissoudre(ServerLevel l, Ligne x, boolean jeter) {
         if (x == null) return; x.vider(); if (jeter) for (ItemStack s : x.sortie) Block.popResource(l, x.pos, s); lignes.remove(x.cle); reveils.remove(x); aMontrer.remove(x); caisses.values().removeIf(v -> v == x); x.caisses.forEach(l::invalidateCapabilities); dire(l, x, new CompoundTag()); setDirty();
