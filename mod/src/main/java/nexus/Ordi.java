@@ -122,7 +122,9 @@ public final class Ordi {
     private static Path dossier(MinecraftServer s, String quoi) { return s.getWorldPath(LevelResource.ROOT).resolve(quoi); }
     static void demarrer(MinecraftServer s) {
         Thread[] f = new Thread[2]; rempli = System.nanoTime(); fils = f; for (int i = 0; i < 2; i++) { f[i] = new Thread(Ordi::tourner, "nexus-ordi-" + i); f[i].setDaemon(true); f[i].setPriority(Thread.MIN_PRIORITY); f[i].start(); }
-        disques = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "nexus-disques"); t.setDaemon(true); return t; }); long n = 0; try (var l = Files.newDirectoryStream(dossier(s, "nexus_disques"), "*.nxd")) { for (Path p : l) n += Files.size(p); } catch (IOException e) { /* aucun disque encore */ } Disque.PRIS.set(n); Demenage.demarrer(dossier(s, "nexus_disques")); Disque.plafond = (long) regle.disques << 20;
+        disques = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "nexus-disques"); t.setDaemon(true); return t; }); long n = 0; try (var l = Files.newDirectoryStream(dossier(s, "nexus_disques"), "*.nxd")) { for (Path p : l) n += Files.size(p); } catch (IOException e) { /* aucun disque encore */ } Disque.PRIS.set(n); Demenage.demarrer(dossier(s, "nexus_disques"));
+        // un ordinateur figé et jamais rouvert ne garde pas sa mémoire pour toujours : les 64 derniers ; les autres redémarreront, leurs fichiers sont sur leur disque
+        Path g = dossier(s, "nexus_ordis"); disques.execute(() -> { try (var l = Files.list(g)) { l.filter(p -> p.toString().endsWith(".gel")).sorted(Comparator.comparingLong((Path p) -> -p.toFile().lastModified())).skip(64).forEach(p -> p.toFile().delete()); } catch (IOException e) { /* aucun */ } }); Disque.plafond = (long) regle.disques << 20;
     }
     /** Le serveur s'arrête : chaque machine est figée comme elle est, et reprendra là. */
     static void arreter() {
