@@ -61,14 +61,14 @@ final class Voute {
         float[] m = maintenant(l, p); float temps = (l.getGameTime() % 1_728_000 + p) / 20f, clair = m[21];
         RenderSystem.depthMask(false); RenderSystem.disableBlend(); RenderSystem.disableCull(); RenderSystem.setShaderColor(1, 1, 1, 1); fond(dome, m); trace(cube, dome, vue, projection);
         Matrix4f tourne = new Matrix4f().rotateY(-Mth.HALF_PI).rotateX(l.getTimeOfDay(p) * Mth.TWO_PI), ciel = new Matrix4f(vue).mul(tourne), fixe = new Matrix4f(); RenderSystem.enableBlend(); RenderSystem.blendFuncSeparate(770, 1, 1, 0); trait.safeGetUniform("Temps").set(temps % 4000);
-        float entre = java.lang.Math.max(0, m[16] + .25f * (1 - m[16] - m[17]));
+        boolean vide = o.has("vide"); float entre = vide ? 1 : java.lang.Math.max(0, m[16] + .25f * (1 - m[16] - m[17]));
         lumiere(voile, ciel, tourne, projection, entre * clair); lumiere(etoiles, ciel, tourne, projection, entre * clair); lumiere(traits, ciel, tourne, projection, entre * clair);
         if (filet != null) lumiere(filet, vue, fixe, projection, part(o.getAsJsonObject("trame"), m) * (.35f + .65f * clair)); int i = 0; for (VertexBuffer a : arches) lumiere(a, vue, fixe, projection, part(o.getAsJsonArray("arches").get(i++).getAsJsonObject(), m) * (.35f + .65f * clair));
         lumiere(soleil, ciel, tourne, projection, clair); lumiere(lunes[l.getMoonPhase() & 7], ciel, tourne, projection, clair);
         if (univers) for (Lointains.Monde w : Lointains.liste()) lumiere(w.forme(), vue, fixe, projection, (.35f + .65f * m[16]) * (.4f + .6f * clair) * w.force());
         float lever = univers ? Aurore.force() * (.3f + .7f * m[16]) * (.4f + .6f * clair) : 0; if (lever > .004f) { int c = Lointains.teinte; trait.safeGetUniform("Tourne").set(fixe); RenderSystem.setShaderColor((c >> 16 & 255) / 255f, (c >> 8 & 255) / 255f, (c & 255) / 255f, lever); trace(Aurore.forme(), trait, new Matrix4f(vue).rotateY(.12f * Mth.sin(temps * .06f)), projection); RenderSystem.setShaderColor(1, 1, 1, 1); }
         if (!solides.isEmpty()) {
-            RenderSystem.disableBlend(); RenderSystem.enableDepthTest(); RenderSystem.depthFunc(GL11.GL_LEQUAL); RenderSystem.depthMask(true); RenderSystem.enableCull(); fond(forme, m); forme.safeGetUniform("Nuit").set(m[16]); forme.safeGetUniform("Brume").set(900f * (1 - .55f * l.getRainLevel(p)));
+            RenderSystem.disableBlend(); RenderSystem.enableDepthTest(); RenderSystem.depthFunc(GL11.GL_LEQUAL); RenderSystem.depthMask(true); RenderSystem.enableCull(); fond(forme, m); forme.safeGetUniform("Nuit").set(m[16]); forme.safeGetUniform("Brume").set(vide ? -1f : 900f * (1 - .55f * l.getRainLevel(p)));
             for (Solide s : solides) { Matrix4f q = place(s, temps); forme.safeGetUniform("Modele").set(q); trace(s.v, forme, vue, projection); } RenderSystem.depthMask(false);
         }
         VertexBuffer.unbind(); RenderSystem.defaultBlendFunc(); RenderSystem.disableBlend(); RenderSystem.enableCull(); RenderSystem.depthMask(true); return true;

@@ -1,0 +1,13 @@
+{
+ "type": "essai:orbite",
+ "generator": {
+  "type": "minecraft:flat",
+  "settings": {
+   "biome": "essai:orbite",
+   "layers": [],
+   "features": false,
+   "lakes": false,
+   "structure_overrides": []
+  }
+ }
+}

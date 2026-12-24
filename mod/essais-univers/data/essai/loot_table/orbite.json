@@ -1,0 +1,87 @@
+{
+ "type": "minecraft:chest",
+ "pools": [
+  {
+   "rolls": 1,
+   "entries": [
+    {
+     "type": "minecraft:item",
+     "name": "nexus:piece",
+     "functions": [
+      {
+       "function": "minecraft:set_components",
+       "components": {
+        "nexus:piece": "essai:propulseur"
+       }
+      },
+      {
+       "function": "minecraft:set_count",
+       "count": 4
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "rolls": 1,
+   "entries": [
+    {
+     "type": "minecraft:item",
+     "name": "nexus:piece",
+     "functions": [
+      {
+       "function": "minecraft:set_components",
+       "components": {
+        "nexus:piece": "essai:face-amarrage"
+       }
+      },
+      {
+       "function": "minecraft:set_count",
+       "count": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "rolls": 1,
+   "entries": [
+    {
+     "type": "minecraft:item",
+     "name": "nexus:piece",
+     "functions": [
+      {
+       "function": "minecraft:set_components",
+       "components": {
+        "nexus:piece": "essai:viseur-etoiles"
+       }
+      },
+      {
+       "function": "minecraft:set_count",
+       "count": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "rolls": 2,
+   "entries": [
+    {
+     "type": "minecraft:item",
+     "name": "minecraft:amethyst_shard",
+     "functions": [
+      {
+       "function": "minecraft:set_count",
+       "count": {
+        "type": "minecraft:uniform",
+        "min": 2,
+        "max": 5
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -9,6 +9,7 @@ import java.util.*;
  *   "soleil", "lune": {"couleur", "taille"} · "liens": des étoiles reliées par des traits · "voile": deux couleurs, une bande de brume la nuit
  *   "trame": {"couleur", "maille": 1 à 4, "jour", "nuit"} : un filet tendu sur tout le ciel · "arches": des anneaux au loin
  *   "formes": {nom: des boîtes [x0, y0, z0, x1, y1, z1, "#rrvvbb", 1 si elle s'allume]} · "tuyaux" et "silhouettes" : posés dans le ciel, en trois dimensions, loin de tout
+ *   "vide": true : pas d'air. Les étoiles se voient toujours, rien ne se perd dans la brume, et le soleil éclaire seul ce qui flotte au loin
  *   "univers": true : les autres univers se voient au loin · "ambiance": lueurs qui flottent et sons rares
  * `variantes` (à côté de `ciel`) : d'autres ciels pour la même dimension ; chacun choisit le sien, « /ciel ».
  * Le mod apporte celui du monde de base (`ciel.json`) ; un univers qui en dit un autre le remplace.
@@ -25,6 +26,7 @@ final class Ciel {
         if (!c.has("heures")) return; JsonObject h = new JsonObject(), dit = c.getAsJsonObject("heures"); Rendus.exiger(dit.has("jour") && dit.has("nuit"), "heures : il faut « jour » et « nuit »");
         for (String k : HEURES) if (dit.has(k)) { JsonObject x = dit.getAsJsonObject(k), y = new JsonObject(); for (String q : List.of("haut", "horizon", "bas")) y.addProperty(q, Rendus.couleur(x, q)); for (String q : List.of("nuage", "lueur")) if (x.has(q)) y.addProperty(q, Rendus.couleur(x, q)); y.addProperty("force", Rendus.nombre(x, "force", 0, 0, 1)); h.add(k, y); } n.add("heures", h);
         for (String k : List.of("soleil", "lune")) if (c.has(k)) { JsonObject x = c.getAsJsonObject(k), y = new JsonObject(); y.addProperty("couleur", Rendus.couleur(x, "couleur")); y.addProperty("taille", Rendus.nombre(x, "taille", 8, 1, 40)); n.add(k, y); }
+        if (c.has("vide") && c.get("vide").getAsBoolean()) n.addProperty("vide", true);
         n.addProperty("liens", (int) Rendus.nombre(c, "liens", 0, 0, 400)); if (c.has("lien")) n.addProperty("lien", Rendus.couleur(c, "lien"));
         if (c.has("voile")) { JsonArray v = c.getAsJsonArray("voile"), w = new JsonArray(); Rendus.exiger(v.size() == 2, "voile : deux couleurs"); for (JsonElement e : v) { JsonObject x = new JsonObject(); x.add("c", e); w.add(Rendus.couleur(x, "c")); } n.add("voile", w); }
         if (c.has("trame")) { JsonObject x = c.getAsJsonObject("trame"), y = new JsonObject(); y.addProperty("couleur", Rendus.couleur(x, "couleur")); y.addProperty("maille", (int) Rendus.nombre(x, "maille", 3, 1, 4)); part(x, y); n.add("trame", y); }

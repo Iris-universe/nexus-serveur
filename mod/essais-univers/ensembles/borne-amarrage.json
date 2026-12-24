@@ -1,0 +1,2 @@
+{"rang":81,"nom":"Borne d'amarrage","effet":"Un port et des panneaux : un engin s'y amarre et refait le plein.","mots":"espace, amarrage, dock, station, recharge, port, orbite","blocs":[
+ {"o":[0,0,0],"pieces":[{"id":"cubion","c":[28,28,1],"rot":8},{"id":"essai:face-amarrage","c":[28,28,0],"rot":8},{"id":"essai:panneau-depliant","c":[28,36,1],"rot":4},{"id":"cubion","c":[28,28,9],"rot":8},{"id":"essai:panneau-depliant","c":[28,28,17],"rot":12},{"id":"essai:pile-lifepo4","c":[30,29,3],"rot":8,"r":"{J:28000}"},{"id":"essai:face-bouclier","c":[28,28,16],"rot":12}]}]}

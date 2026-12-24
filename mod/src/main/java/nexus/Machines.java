@@ -32,7 +32,7 @@ public final class Machines extends SavedData {
         /** Le nœud qu'elle a dans le réseau ; null : elle ne fait que prendre, ou agir. */
         Courant.Genre genre() { return secteur ? Courant.Genre.CADRE : soleil ? Courant.Genre.PANNEAU : combustible > 0 ? Courant.Genre.GENERATEUR : reserve != null ? Courant.Genre.BATTERIE : portail ? Courant.Genre.PORTAIL : nature.chaud() != null ? Courant.Genre.CHALEUR : null; }
         /** Elle garde de l'énergie : reprise en main, elle part avec. */ boolean garde() { return combustible > 0 || reserve != null; }
-        /** Le courant se voit sur elle : elle s'allume avec lui, et pas avec un signal. */ boolean voyant() { return produit > 0 || nature.chaud() != null || nature.douze() > 0 || combustible > 0 || reserve != null || lampe > 0 || interrupteur || redstone || portail || sceau || automate() || projecteur != null; }
+        /** Le courant se voit sur elle : elle s'allume avec lui, et pas avec un signal. */ boolean voyant() { return produit > 0 || nature.chaud() != null || nature.douze() > 0 || combustible > 0 || reserve != null || lampe > 0 || interrupteur || redstone || portail || sceau || automate() || projecteur != null || nature.deplie().equals("tiges"); }
         /** Une face qui fait un travail toute seule. */ boolean automate() { return tapis != null || seule(); }
         /** Elle a son interrupteur et ses rendez-vous (Automate). */ boolean seule() { return foreuse != null || pince || poseuse || comptoir || !nature.geste().isEmpty(); }
         /** Un clic ou un signal l'arrête et la relance. */ boolean commandee() { return seule() && !nature.geste().equals("aimant") || projecteur != null; }
@@ -183,9 +183,11 @@ public final class Machines extends SavedData {
     }
     /** Ce panneau voit-il le ciel ? À plat, et rien au-dessus, pas même un bout de pièce : un vrai panneau à l'ombre d'un poteau ne donne presque plus rien. */
     static boolean soleil(ServerLevel l, Borne o) {
-        if (!(l.getBlockEntity(o.pos()) instanceof CadreBE b)) return false; Posee p = b.trouver(o); if (p == null || Rot.tourner(p.pose.rot(), Direction.UP) != Direction.UP || !ciel(l, o.pos())) return false; AABB a = p.pose.boite();
+        if (!(l.getBlockEntity(o.pos()) instanceof CadreBE b)) return false; Posee p = b.trouver(o); if (p == null) return false; if (Espace.est(l)) return !couvert(l, b, p); if ((p.pose.bion().plaque() ? p.pose.dir() : Rot.tourner(p.pose.rot(), Direction.UP)) != Direction.UP || !ciel(l, o.pos())) return false; AABB a = p.pose.boite();
         if (couvre(b, p, a, a.maxY)) return false; int haut = l.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, o.pos().getX(), o.pos().getZ()); for (var q = o.pos().mutable().move(Direction.UP); q.getY() < haut; q.move(Direction.UP)) if (l.getBlockState(q).getBlock() instanceof CadreBlock && l.getBlockEntity(q) instanceof CadreBE c && couvre(c, null, a, 0)) return false; return true;
     }
+    /** Dans le vide le soleil vient de partout où rien ne le cache : un bloc plein collé devant sa face, ou une pièce posée dessus. */
+    private static boolean couvert(ServerLevel l, CadreBE b, Posee p) { Direction d = p.pose.bion().plaque() ? p.pose.dir() : Rot.tourner(p.pose.rot(), Direction.UP); BlockPos q = b.getBlockPos().relative(d); if (l.isLoaded(q) && l.getBlockState(q).canOcclude()) return true; for (Posee o : b.poses()) if (o != p && !o.pose.cage() && p.pose.touche(o.pose, d, 0)) return true; return false; }
     private static boolean couvre(CadreBE b, Posee sauf, AABB a, double y) { for (Posee q : b.poses()) { AABB c = q.pose.boite(); if (q != sauf && !q.pose.cage() && c.minY >= y - 1e-4 && c.minX < a.maxX - 1e-3 && c.maxX > a.minX + 1e-3 && c.minZ < a.maxZ - 1e-3 && c.maxZ > a.minZ + 1e-3) return true; } return false; }
 
     private Machine ligne(BlockPos p, String cle) { for (Machine m : parBloc.getOrDefault(p, Set.of())) if (m.ligne.equals(cle)) return m; return null; }

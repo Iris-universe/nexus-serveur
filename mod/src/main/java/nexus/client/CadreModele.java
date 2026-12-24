@@ -79,6 +79,7 @@ public class CadreModele extends BakedModelWrapper<BakedModel> implements IDynam
             List<BakedQuad> brut = bruts(p.id() + (on ? "_on" : ""));
             if (brut.isEmpty()) brut = bruts(p.id());
             if (caches != 0) brut = brut.stream().filter(q -> q.getTintIndex() < Clips.MARQUE || (caches >> q.getTintIndex() - Clips.MARQUE & 1) == 0).toList();
+            if (p.bion().accueil() == 11 || p.bion().accueil() == 13) brut = brut.stream().filter(q -> q.getTintIndex() != 3).toList();   // la partie pliée : Ailes
             return placer(teindre(brut, teinte, p.id().equals("cubion")), p, seule, cases);
         });
     }

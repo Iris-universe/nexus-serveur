@@ -120,7 +120,7 @@ public class Porte extends Entity {
         return Voisins.refus(vers, sorte);
     }
     static Vec3 surface(ServerLevel l, double x, double z) {
-        BlockPos p = BlockPos.containing(x, 0, z); l.getChunk(p); int y = l.dimensionType().hasCeiling() ? sousPlafond(l, p) : l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ());
+        if (Espace.est(l)) return Espace.quai(l, x, z); BlockPos p = BlockPos.containing(x, 0, z); l.getChunk(p); int y = l.dimensionType().hasCeiling() ? sousPlafond(l, p) : l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ());
         if (y <= l.getMinBuildHeight()) y = Math.max(l.getMinBuildHeight() + 1, l.getSeaLevel()); return new Vec3(p.getX() + .5, y, p.getZ() + .5);
     }
     private static int sousPlafond(ServerLevel l, BlockPos p) { for (int y = l.getMinBuildHeight() + l.getLogicalHeight() - 6; y > l.getMinBuildHeight() + 2; y--) { BlockPos q = p.atY(y); if (l.getBlockState(q).isAir() && l.getBlockState(q.above()).isAir() && l.getBlockState(q.below()).blocksMotion()) return y; } return 64; }

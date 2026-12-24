@@ -158,7 +158,7 @@ public class Courant extends SavedData {
     /** À chaque tick, presque toujours trois comparaisons. */
     static void tour(ServerLevel l) {
         Courant c = de(l); if (c.accorder) c.accorder(); if (c.noeuds.isEmpty() && c.aRefaire.isEmpty()) return;
-        boolean j = l.dimensionType().hasSkyLight() && l.isDay();
+        boolean j = Espace.est(l) || l.dimensionType().hasSkyLight() && l.isDay();
         if (j != c.jour) { c.jour = j; for (Circuit x : c.circuits) if (x.noeuds.stream().anyMatch(n -> n.genre == Genre.PANNEAU)) c.aRefaire.add(x); }
         if (l.getGameTime() >= c.prochain) for (Circuit x : c.circuits) if (x.prochain <= l.getGameTime()) c.aRefaire.add(x);
         c.aJour(l); Portail.tour(l, c);

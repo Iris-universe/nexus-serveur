@@ -583,6 +583,19 @@ Le joueur monte ce qu'il veut dans un bloc ; des roues ou des pattes clipsées d
 - **Une porte** ouverte dans le même jeu se passe comme un bloc de plus. Vers une autre machine, il s'arrête devant.
 - **Le jeu triche** : il va de bloc en bloc et par quarts de tour ; une patte de 12 cm ne monterait pas un mètre ; la vitesse est la même quel que soit le poids ; la charge sans fil du xerbot passe par une bobine Qi de 5 W, ici par ce que la batterie accepte. Un écran ou un projecteur se redessine à l'arrivée, pas pendant le trajet.
 
+## Dans l'espace (`Espace`, `Amarrage`, `Robot.voler`, `client/Ailes`, `outils/pieces-espace.py`, capacité `vol@1`)
+
+Un engin est un robot (plus haut) qui a des propulseurs au lieu de roues. Tout ce qui vaut pour un robot vaut pour lui : manette, blocs « Avancer » et « Tourner », portes, rien de perdu ni de doublé.
+
+- **Une dimension sans pesanteur** : `"espace": {"atelier:orbite": {"champ": true, "quai": [5, 64, 5], "station": {"structure": "atelier:orbite", "ou": [0, 63, -4]}}}` dans `univers.json`. Gens, bêtes et objets y flottent ; saut monte, accroupi descend, un plancher tout proche retient. Le soleil ne s'y couche pas. Sous le bas du monde, on rentre chez soi : personne n'y reste coincé.
+- **La station** est posée par le mod, une fois par monde, au premier passage. Pas une structure du jeu : il la tournerait au hasard, et le quai où arrivent les portes avec. Démontée, elle ne revient pas.
+- **`"appui": {"type": "gaz"}`** (60 bouffées), **`"ion"`** (du courant, de plus en plus vite), **`"coupleur"`** (tourne, si `champ`). Un propulseur pousse à l'opposé de sa tuyère. Une poussée lance l'engin, il file ensuite sans rien dépenser ; la poussée contraire l'arrête. Avec un `viseur-etoiles` il freine seul dès qu'on lâche. Sans rien pour tourner, il ne tourne pas. Au sol : « Trop lourd ici ».
+- **L'amarrage** (`"amarrage": true`) : deux faces l'une devant l'autre se calent au millimètre, puis courant, données et gaz passent. Le port fixe doit être au ras du bord de son bloc. Un ordre de bouger lâche tout. Au sol aussi, à la même hauteur. Le gaz revient aussi hors de l'espace.
+- **`"deplie": "ailes"` ou `"tiges"`** : les boîtes marquées 3 s'ouvrent quand la pièce marche (`client/Ailes`). Elles ne prennent pas de place : un panneau ouvert peut frôler un mur. Un panneau qui se déplie ne fait pas de mur avec ses voisins.
+- **Le ciel** : `"vide": true` dans `ciel` montre les étoiles à toute heure, sans brume, et n'éclaire que du côté du soleil.
+- Une structure écrite par un outil doit mettre `"liens": 2` dans chaque cadre, sinon ses pièces passent pour posées avant les connecteurs et tout ce qui se touche se relie.
+- **Le jeu triche** : il va de bloc en bloc ; un vrai propulseur ionique mettrait des mois ; un vrai port de cubion demande un guidage au millimètre ; la station n'a pas d'orbite, c'est le décor qui est peint ; une bouffée de 10 mN ne lancerait pas 2 kg à 2,5 m/s ; on y respire.
+
 ### L'acier et les cadres (`outils/pieces-acier.py`)
 
 Aucun Java : `ossature` fait tout. `coin-acier` (16 mm) + `arete-goupilles` (96 mm) = 128 : huit et douze font la cage d'un cubion, qui se démonte pièce par pièce ; ce qu'une arête reliait se coupe avec elle. `barre-1m` et `barre-128` font les charpentes plus grandes. Dans une cage faite à la main, un bion doit toucher une arête ou un coin pour y être relié (dans un vrai `cubion`, il suffit d'être dedans).

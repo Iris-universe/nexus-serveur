@@ -122,11 +122,13 @@ public record Connecteur(float x, float y, float z, Direction vers, int taille) 
      * Un signal passe-t-il de l'une à l'autre ? Entre deux bions : seulement par leurs connecteurs. Une ossature (cage, convoyeur, mât…) relie ce
      * qui la touche, des faces côte à côte font un mur, et une pièce vissée tient à la sienne. Ce qui était posé avant les connecteurs reste relié comme avant.
      */
-    static boolean lies(Posee a, Posee b, Direction d) {
-        Pose p = a.pose, q = b.pose; if (d == null ? !p.colle(q) : !p.touche(q, d, Pose.N)) return false; if (a.ancien && b.ancien) return true;
-        var m = p.bion(); var n = q.bion(); if (m == null || n == null) return false; if (p.cage() || q.cage() || m.ossature() || n.ossature() || m.plaque() && n.plaque()) return true;
+    static boolean lies(Posee a, Posee b, Direction d) {   // un panneau qui se déplie ne fait pas de mur : l'aile d'un engin à quai frôle celle de la station
+        Pose p = a.pose, q = b.pose; if (d == null ? !p.colle(q) : !p.touche(q, d, Pose.N)) return false; if (a.ancien && b.ancien) return true; if (Amarrage.lies(a, b, d) instanceof Boolean port) return port;
+        var m = p.bion(); var n = q.bion(); if (m == null || n == null) return false; if (p.cage() || q.cage() || m.ossature() || n.ossature() || m.plaque() && n.plaque() && !deplie(m) && !deplie(n)) return true;
         return clipses(a, b, d) || d == null && (p.montee() || q.montee()) && (Montage.prevue(List.of(a), q) || Montage.prevue(List.of(b), p));
     }
+
+    private static boolean deplie(Catalogue.Bion m) { return m.accueil() == 11 || m.accueil() == 13; }
 
     // --- le viser -------------------------------------------------------------------------------------------------------------------------------
     /** Où cette pièce se clipserait : la pose, dans le bloc qui la contient. null : pas de connecteur là, ou rien en face. */

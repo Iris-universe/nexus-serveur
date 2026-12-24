@@ -6,7 +6,7 @@ V=/tmp/nexus-vue; mkdir -p $V; R="python3 ../outils/rcon.py 26391 essai"
 case "$1" in
   demarrer)
     mkdir -p runs/serveur runs/client; echo eula=true > runs/serveur/eula.txt
-    printf 'online-mode=false\nserver-port=26390\nserver-ip=127.0.0.1\nlevel-type=minecraft\\:flat\nspawn-protection=0\ngamemode=creative\nview-distance=6\nsimulation-distance=5\nenforce-secure-profile=false\nallow-flight=true\ngenerate-structures=false\nenable-rcon=true\nrcon.port=26391\nrcon.password=essai\n' > runs/serveur/server.properties
+    printf 'online-mode=false\nserver-port=26390\nserver-ip=127.0.0.1\nlevel-type=minecraft\\:flat\nspawn-protection=0\ngamemode=creative\nview-distance=6\nsimulation-distance=5\nenforce-secure-profile=false\nallow-flight=true\ngenerate-structures='"${STRUCTURES:-false}"'\nenable-rcon=true\nrcon.port=26391\nrcon.password=essai\n' > runs/serveur/server.properties
     printf 'tutorialStep:none\nonboardAccessibility:false\nskipMultiplayerWarning:true\njoinedFirstServer:true\nmaxFps:20\nrenderDistance:6\ngraphicsMode:0\nguiScale:2\nsoundCategory_master:0.0\nlang:fr_fr\npauseOnLostFocus:false\nrenderClouds:"false"\n' > runs/client/options.txt
     Xvfb :93 -screen 0 1280x720x24 >/dev/null 2>&1 & echo $! > $V/pids
     nice ./gradlew ${GRADLE:---daemon} --offline runServer --console=plain > $V/serveur.log 2>&1 & echo $! >> $V/pids

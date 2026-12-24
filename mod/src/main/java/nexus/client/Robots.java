@@ -21,7 +21,7 @@ import org.joml.*;
  */
 public final class Robots {
     /** Le trajet se montre deux tours en retard : le bloc suivant arrive avant que celui-ci soit fini, rien ne saccade. */ private static final int RETARD = 2, RESTE = 4;
-    /** Il ne va nulle part. */ private static final CadreBE.Va LA = new CadreBE.Va(0, 1, 0, 0, 0, 0, false);
+    /** Il ne va nulle part. */ private static final CadreBE.Va LA = new CadreBE.Va(0, 1, 0, 0, 0, 0, false, false, 0, 0, 0);
     private static final class Vue { List<BakedQuad> corps, leds; List<CadreBE.Vu> appuis; } private static final Map<CadreBE, Vue> TOUS = new WeakHashMap<>();
     static void quitter() { TOUS.keySet().removeIf(Bascule::reste); }
     public static void suivre(CadreBE b) { if (b.roule()) TOUS.put(b, new Vue()); else TOUS.remove(b); }
@@ -31,18 +31,18 @@ public final class Robots {
         if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES || TOUS.isEmpty()) return; Minecraft mc = Minecraft.getInstance(); if (mc.level == null) return; Vec3 cam = e.getCamera().getPosition(); PoseStack ps = e.getPoseStack(); var buf = mc.renderBuffers().bufferSource(); boolean un = false;
         for (CadreBE b : List.copyOf(TOUS.keySet())) {
             if (b.isRemoved()) { TOUS.remove(b); continue; } if (b.getLevel() != mc.level) continue; var va = b.va == null ? LA : b.va; double t = mc.level.getGameTime() - va.t0() - RETARD + e.getPartialTick().getGameTimeDeltaPartialTick(false); if (t >= va.duree()) b.arrive = true;
-            BlockPos o = b.getBlockPos(); if (Vec3.atCenterOf(o).distanceToSqr(cam) > 96 * 96 || !e.getFrustum().isVisible(new net.minecraft.world.phys.AABB(o).inflate(1))) continue; un = true; double p = java.lang.Math.clamp(t / va.duree(), 0, 1); robot(mc, ps, buf, b, TOUS.get(b), va, p, java.lang.Math.clamp((t - va.duree()) / RESTE, 0, 1), cam);
+            BlockPos o = b.getBlockPos(); if (Vec3.atCenterOf(o).distanceToSqr(cam) > 160 * 160 || !e.getFrustum().isVisible(new net.minecraft.world.phys.AABB(o).inflate(1))) continue; un = true; double p = java.lang.Math.clamp(t / va.duree(), 0, 1); robot(mc, ps, buf, b, TOUS.get(b), va, p, java.lang.Math.clamp((t - va.duree()) / RESTE, 0, 1), cam);
         }
         if (un) buf.endBatch(RenderType.cutout());
     }
     /** Où il en est de son trajet : en montant, il se hausse d'abord ; en descendant, il avance d'abord. */
-    private static Vec3 ou(CadreBE.Va va, double p) { double h = va.dy() == 0 ? p : va.dy() < 0 ? java.lang.Math.max(0, p * 1.8 - .8) : java.lang.Math.min(1, p * 1.8), y = va.dy() == 0 ? p : va.dy() < 0 ? java.lang.Math.min(1, p * 1.6) : java.lang.Math.max(0, p * 1.8 - .8); return new Vec3(va.dx() * (1 - h), va.dy() * (1 - y), va.dz() * (1 - h)); }
+    private static Vec3 ou(CadreBE.Va va, double p) { if (va.vole()) return new Vec3(va.dx() + va.ox() / 64., va.dy() + va.oy() / 64., va.dz() + va.oz() / 64.).scale(1 - p); double h = va.dy() == 0 ? p : va.dy() < 0 ? java.lang.Math.max(0, p * 1.8 - .8) : java.lang.Math.min(1, p * 1.8), y = va.dy() == 0 ? p : va.dy() < 0 ? java.lang.Math.min(1, p * 1.6) : java.lang.Math.max(0, p * 1.8 - .8); return new Vec3(va.dx() * (1 - h), va.dy() * (1 - y), va.dz() * (1 - h)); }
     private static void robot(Minecraft mc, PoseStack ps, MultiBufferSource.BufferSource buf, CadreBE b, Vue v, CadreBE.Va va, double p, double fin, Vec3 cam) {
         if (v.corps == null) { List<CadreBE.Vu> corps = new ArrayList<>(); v.appuis = new ArrayList<>(); for (var x : b.vus()) (mobile(x.pose()) ? v.appuis : corps).add(x); v.leds = new ArrayList<>(); v.corps = CadreModele.monde(corps, v.leds); }
         BlockPos o = b.getBlockPos(); Vec3 d = ou(va, p); int l = LevelRenderer.getLightColor(mc.level, BlockPos.containing(o.getX() + .5 + d.x, o.getY() + .2 + java.lang.Math.max(0, d.y), o.getZ() + .5 + d.z));
         ps.pushPose(); ps.translate(o.getX() + d.x - cam.x, o.getY() + d.y - cam.y, o.getZ() + d.z - cam.z); if (va.quart() != 0) { ps.translate(.5, 0, .5); ps.mulPose(com.mojang.math.Axis.YP.rotationDegrees((float) (90 * va.quart() * (1 - p)))); ps.translate(-.5, 0, -.5); }
         VertexConsumer c = buf.getBuffer(RenderType.cutout()); for (BakedQuad q : v.corps) { float s = mc.level.getShade(q.getDirection(), q.isShade()); c.putBulkData(ps.last(), q, s, s, s, 1, l, OverlayTexture.NO_OVERLAY, true); } for (BakedQuad q : v.leds) c.putBulkData(ps.last(), q, 1, 1, 1, 1, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, true);
-        for (var x : v.appuis) appui(ps, c, x, va, p, fin, l);
+        for (var x : v.appuis) appui(ps, c, x, va, p, fin, l); for (Posee x : b.poses()) if (Ailes.est(x.pose)) Ailes.piece(ps, c, b, x, CadreModele.seule(x.pose, b.vus()), l);
         ps.translate(-o.getX(), -o.getY(), -o.getZ()); if (!b.arrive) for (Posee x : b.poses()) if (x.reglage.contains("fore")) Convois.automate(mc, ps, buf, b, x, mc.level.getGameTime(), 0); ps.popPose();
     }
     private static boolean mobile(Pose p) { return (p.bion().accueil() == 7 || p.bion().accueil() == 8) && Boites.brutes(p.id()) != null; }
@@ -63,23 +63,23 @@ public final class Robots {
     public static void vu(Reseau.RobotVu v) { Minecraft mc = Minecraft.getInstance(); if (mc.screen instanceof Manette m) m.v = v; else if (v.ouvre() && mc.screen == null) mc.setScreen(new Manette(v)); }
     /** Les touches pour marcher le conduisent ; en bas, sans assombrir : on le regarde rouler. */
     static final class Manette extends Ecrans.Base {
-        private Reseau.RobotVu v; private int marche, tourne, tours;
-        Manette(Reseau.RobotVu v) { super("Robot", 176, 104); this.v = v; }
+        private Reseau.RobotVu v; private int marche, tourne, monte, tours;
+        Manette(Reseau.RobotVu v) { super("Robot", 176, 104); this.v = v; } private boolean vole() { return v.gaz() >= 0; }
         @Override protected void init() { super.init(); gy = height - haut - 26; }
         @Override public void renderBackground(GuiGraphics g, int mx, int my, float p) { g.fill(gx, gy, gx + larg, gy + haut, Ecrans.NUIT); g.renderOutline(gx, gy, larg, haut, Ecrans.TRAIT); g.fill(gx, gy, gx + larg, gy + 1, Ecrans.VIF); }
         private static boolean tenue(KeyMapping k) { return k.getKey().getType() == InputConstants.Type.KEYSYM && InputConstants.isKeyDown(Minecraft.getInstance().getWindow().getWindow(), k.getKey().getValue()); }
-        private void dire(int m, int t) { if (m == marche && t == tourne && (m == 0 && t == 0 || ++tours % 10 != 0)) return; marche = m; tourne = t; PacketDistributor.sendToServer(new Reseau.RobotOrdre(m, t, false, false)); }
-        private int sm, st; private void outils() { PacketDistributor.sendToServer(new Reseau.RobotOrdre(0, 0, true, false)); }
-        /** Espace : ses outils, bras ou foreuse. */ @Override public boolean keyPressed(int k, int s, int m) { if (minecraft.options.keyJump.matches(k, s) && v.outils() > 0) { outils(); return true; } return super.keyPressed(k, s, m); }
-        @Override public void tick() { var o = minecraft.options; int m = (tenue(o.keyUp) ? 1 : 0) - (tenue(o.keyDown) ? 1 : 0), t = (tenue(o.keyRight) ? 1 : 0) - (tenue(o.keyLeft) ? 1 : 0); dire(m != 0 ? m : sm, t != 0 ? t : st); }
-        @Override public boolean mouseReleased(double x, double y, int b) { sm = st = 0; return super.mouseReleased(x, y, b); }
-        @Override public void removed() { PacketDistributor.sendToServer(new Reseau.RobotOrdre(0, 0, false, true)); super.removed(); }
-        private void touche(GuiGraphics g, int mx, int my, int x, int y, String t, int m, int r) { bouton(g, mx, my, gx + x, gy + y, 50, 24, t, true, m != 0 && marche == m || r != 0 && tourne == r, () -> { sm = m; st = r; dire(m, r); }); }
+        private void dire(int m, int t, int h) { if (m == marche && t == tourne && h == monte && (m == 0 && t == 0 && h == 0 || ++tours % 10 != 0)) return; marche = m; tourne = t; monte = h; PacketDistributor.sendToServer(new Reseau.RobotOrdre(m, t, h, false, false)); }
+        private int sm, st, sh; private void outils() { PacketDistributor.sendToServer(new Reseau.RobotOrdre(0, 0, 0, true, false)); }
+        /** Espace : ses outils, bras ou foreuse. */ @Override public boolean keyPressed(int k, int s, int m) { if (!vole() && minecraft.options.keyJump.matches(k, s) && v.outils() > 0) { outils(); return true; } return super.keyPressed(k, s, m); }
+        @Override public void tick() { var o = minecraft.options; int m = (tenue(o.keyUp) ? 1 : 0) - (tenue(o.keyDown) ? 1 : 0), t = (tenue(o.keyRight) ? 1 : 0) - (tenue(o.keyLeft) ? 1 : 0); int h = !vole() ? 0 : (tenue(o.keyJump) ? 1 : 0) - (tenue(o.keyShift) ? 1 : 0); dire(m != 0 ? m : sm, t != 0 ? t : st, h != 0 ? h : sh); }
+        @Override public boolean mouseReleased(double x, double y, int b) { sm = st = sh = 0; return super.mouseReleased(x, y, b); }
+        @Override public void removed() { PacketDistributor.sendToServer(new Reseau.RobotOrdre(0, 0, 0, false, true)); super.removed(); }
+        private void touche(GuiGraphics g, int mx, int my, int x, int y, String t, int m, int r, int h) { bouton(g, mx, my, gx + x, gy + y, 50, 24, t, true, m != 0 && marche == m || r != 0 && tourne == r || h != 0 && monte == h, () -> { sm = m; st = r; sh = h; dire(m, r, h); }); }
         @Override void dessin(GuiGraphics g, int mx, int my) {
-            t(g, "Robot", gx + 10, gy + 9, Ecrans.CLAIR); if (v.charge() >= 0) droite(g, v.charge() + " %", gx + larg - 10, gy + 9, v.charge() > 15 ? Ecrans.GRIS : Ecrans.VIF);
-            touche(g, mx, my, 63, 24, "Avance", 1, 0); touche(g, mx, my, 9, 51, "◀ Tourne", 0, -1); touche(g, mx, my, 63, 51, "Recule", -1, 0); touche(g, mx, my, 117, 51, "Tourne ▶", 0, 1);
-            if (v.outils() > 0) bouton(g, mx, my, gx + 117, gy + 24, 50, 24, "Outils", true, v.outils() == 2, this::outils);
-            serre(g, v.mot().isEmpty() ? "Tes touches pour marcher le conduisent" : v.mot(), gx + 10, gy + 86, 156, v.mot().isEmpty() ? Ecrans.GRIS : Ecrans.VIF);
+            t(g, vole() ? "Engin · gaz " + v.gaz() + " %" : "Robot", gx + 10, gy + 9, vole() && v.gaz() < 15 ? Ecrans.VIF : Ecrans.CLAIR); if (v.charge() >= 0) droite(g, v.charge() + " %", gx + larg - 10, gy + 9, v.charge() > 15 ? Ecrans.GRIS : Ecrans.VIF);
+            touche(g, mx, my, 63, 24, "Avance", 1, 0, 0); touche(g, mx, my, 9, 51, "◀ Tourne", 0, -1, 0); touche(g, mx, my, 63, 51, "Recule", -1, 0, 0); touche(g, mx, my, 117, 51, "Tourne ▶", 0, 1, 0); if (vole()) { touche(g, mx, my, 9, 24, "▼ Descend", 0, 0, -1); touche(g, mx, my, 117, 24, "▲ Monte", 0, 0, 1); }
+            if (v.outils() > 0 && !vole()) bouton(g, mx, my, gx + 117, gy + 24, 50, 24, "Outils", true, v.outils() == 2, this::outils);
+            serre(g, v.mot().isEmpty() ? (vole() ? "Tes touches, saut et accroupi le conduisent" : "Tes touches pour marcher le conduisent") : v.mot(), gx + 10, gy + 86, 156, v.mot().isEmpty() ? Ecrans.GRIS : Ecrans.VIF);
         }
     }
     private Robots() {}

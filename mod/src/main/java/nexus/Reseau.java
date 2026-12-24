@@ -219,15 +219,15 @@ public final class Reseau {
     }
 
     /** Un robot qu'on pilote : ce qui l'empêche de bouger, ou "" ; sa charge en %, ou -1 sans batterie. */
-    public record RobotVu(boolean ouvre, String mot, int charge, /** 0 il n'a pas d'outil, 1 arrêtés, 2 en marche. */ int outils) implements CustomPacketPayload {
+    public record RobotVu(boolean ouvre, String mot, int charge, /** 0 il n'a pas d'outil, 1 arrêtés, 2 en marche. */ int outils, /** Dans l'espace : ce qu'il lui reste de gaz, sur 100 ; -1 : il roule. */ int gaz) implements CustomPacketPayload {
         static final Type<RobotVu> T = Reseau.type("robot");
-        static final StreamCodec<ByteBuf, RobotVu> C = StreamCodec.composite(ByteBufCodecs.BOOL, RobotVu::ouvre, ByteBufCodecs.stringUtf8(128), RobotVu::mot, ByteBufCodecs.VAR_INT, RobotVu::charge, ByteBufCodecs.VAR_INT, RobotVu::outils, RobotVu::new);
+        static final StreamCodec<ByteBuf, RobotVu> C = StreamCodec.composite(ByteBufCodecs.BOOL, RobotVu::ouvre, ByteBufCodecs.stringUtf8(128), RobotVu::mot, ByteBufCodecs.VAR_INT, RobotVu::charge, ByteBufCodecs.VAR_INT, RobotVu::outils, ByteBufCodecs.VAR_INT, RobotVu::gaz, RobotVu::new);
         @Override public Type<RobotVu> type() { return T; }
     }
     /** Ce que tiennent ses touches, redit tant qu'elles sont tenues. fin : il pose la manette. */
-    public record RobotOrdre(int marche, int tourne, /** Ses outils font l'inverse. */ boolean outils, boolean fin) implements CustomPacketPayload {
+    public record RobotOrdre(int marche, int tourne, int monte, /** Ses outils font l'inverse. */ boolean outils, boolean fin) implements CustomPacketPayload {
         static final Type<RobotOrdre> T = Reseau.type("robot_ordre");
-        static final StreamCodec<ByteBuf, RobotOrdre> C = StreamCodec.composite(ByteBufCodecs.VAR_INT, RobotOrdre::marche, ByteBufCodecs.VAR_INT, RobotOrdre::tourne, ByteBufCodecs.BOOL, RobotOrdre::outils, ByteBufCodecs.BOOL, RobotOrdre::fin, RobotOrdre::new);
+        static final StreamCodec<ByteBuf, RobotOrdre> C = StreamCodec.composite(ByteBufCodecs.VAR_INT, RobotOrdre::marche, ByteBufCodecs.VAR_INT, RobotOrdre::tourne, ByteBufCodecs.VAR_INT, RobotOrdre::monte, ByteBufCodecs.BOOL, RobotOrdre::outils, ByteBufCodecs.BOOL, RobotOrdre::fin, RobotOrdre::new);
         @Override public Type<RobotOrdre> type() { return T; }
     }
 

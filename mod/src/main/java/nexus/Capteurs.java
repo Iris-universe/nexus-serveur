@@ -34,7 +34,8 @@ public final class Capteurs {
         THERMIQUE(12, "°C", new Quoi("Le plus chaud", -30, 1200, 60, true)), MAGNETO(3, "", new Quoi("Fer tout près (%)", 0, 100, 20, true), new Quoi("Cap (°)", 0, 359, 180, true)),
         AIR(4, "", new Quoi("Température (°C)", -30, 60, 25, true), new Quoi("Humidité (%)", 0, 100, 80, true), new Quoi("CO₂ (ppm)", 400, 5000, 1000, true), new Quoi("Altitude (m)", -64, 320, 100, true)),
         LUMIERE(1, "", new Quoi("Jour", 0, 15, 7, false), new Quoi("Toute lumière", 0, 15, 7, false)),
-        SOL(4, "", new Quoi("Eau du sol (%)", 0, 100, 40, false), new Quoi("Récolte mûre (%)", 0, 100, 80, true));
+        SOL(4, "", new Quoi("Eau du sol (%)", 0, 100, 40, false), new Quoi("Récolte mûre (%)", 0, 100, 80, true)),
+        ETOILES(3, "", new Quoi("Voit les étoiles", 0, 1, 1, true), new Quoi("Cap (°)", 0, 359, 180, true));
         final int portee; final String unite; final List<Quoi> quois; Genre(int p, String u, Quoi... q) { portee = p; unite = u; quois = List.of(q); }
         /** Il fait une image : plus lourd, donc deux fois moins souvent. */ boolean image() { return this == CAMERA || this == THERMIQUE || this == DISTANCE || this == LIDAR; }
     }
@@ -71,7 +72,7 @@ public final class Capteurs {
     }
     static void mesurer(ServerLevel l, CadreBE b, Posee x, Regle r) {
         boolean ecran = r.genre.image() && l.hasNearbyAlivePlayer(b.getBlockPos().getX(), b.getBlockPos().getY(), b.getBlockPos().getZ(), 24) && b.relies(x).stream().anyMatch(n -> n.p().pose.bion().leds() > 0 || Affiche.de(n.p().pose) != null);
-        var n = lire(l, Oeil.de(b.getBlockPos(), x.pose, r.genre == Genre.LIDAR), r, quoi(r, x), ecran); Valeurs.dire(b, x, n); if (b.isRemoved() || b.trouver(x.pose) != x) return; boolean v = passe(r, x, n.v()); if (!x.reglage.contains(Valeurs.VRAI) || v != x.reglage.getBoolean(Valeurs.VRAI)) { Robot.sourd = Robot.loin(r); try { Valeurs.tenir(b, x, v); } finally { Robot.sourd = false; } }
+        var n = lire(l, Oeil.de(b.getBlockPos(), x.pose, r.genre == Genre.LIDAR), r, quoi(r, x), ecran); Valeurs.dire(b, x, n); if (b.isRemoved() || b.trouver(x.pose) != x) return; boolean v = passe(r, x, n.v()); if (!x.reglage.contains(Valeurs.VRAI) || v != x.reglage.getBoolean(Valeurs.VRAI)) { Robot.sourd = Robot.loin(r) || r.genre == Genre.ETOILES; try { Valeurs.tenir(b, x, v); } finally { Robot.sourd = false; } }
     }
     // ce qu'on lui a réglé : `quoi`, `seuil`, `sous`
     static int quoi(Regle r, Posee x) { return Math.clamp(x.reglage.getInt("quoi"), 0, r.genre.quois.size() - 1); }
@@ -127,12 +128,17 @@ public final class Capteurs {
                 var la = autour(l, o.ou, n); int air = degres(l, ici); int[] m = {-99}; byte[] im = image(8, .52, o, v -> { int c = chaud(l, rayon(l, o.ou, v, n, Onde.VUE, la), air); m[0] = Math.max(m[0], c); return chaleur(c <= 40 ? (c - air) / 60.0 : .5 + c / 1500.0); });
                 yield new Valeurs.Lecture(m[0], m[0] <= 60 ? m[0] : 60 + m[0] / 30.0, !ecran ? null : t -> t == 8 ? im : grossir(im));
             }
-            case MAGNETO -> { if (quoi == 1) { int c = o.vers.y != 0 ? 0 : Math.floorMod(Math.round((float) Math.toDegrees(Math.atan2(o.vers.x, -o.vers.z))), 360); yield new Valeurs.Lecture(c, c / 3.6); } int f = fer(l, o.ou, n); yield new Valeurs.Lecture(f, f); }
+            case MAGNETO -> { if (quoi == 1) { int c = cap(o); yield new Valeurs.Lecture(c, c / 3.6); } int f = fer(l, o.ou, n); yield new Valeurs.Lecture(f, f); }
             case AIR -> { int v = switch (quoi) { case 0 -> degres(l, ici); case 1 -> l.isRainingAt(ici.above()) ? 100 : Math.round(100 * Math.clamp(l.getBiome(ici).value().getModifiedClimateSettings().downfall(), 0, 1)); case 2 -> gaz(l, o.ou, ici, n); default -> ici.getY(); }; yield new Valeurs.Lecture(v, pct(q, v)); }
             case LUMIERE -> { BlockPos p = ici; int v = Math.max(0, l.getBrightness(LightLayer.SKY, p) - l.getSkyDarken()); if (quoi == 1) v = Math.max(v, l.getBrightness(LightLayer.BLOCK, p)); if (!l.dimensionType().hasSkyLight() && quoi == 0) v = 0; yield new Valeurs.Lecture(v, v / .15); }
+            case ETOILES -> { int v = !ciel(l, o, ici) ? 0 : quoi == 0 ? 1 : cap(o); yield new Valeurs.Lecture(v, pct(q, v)); }
             case SOL -> { int v = champ(l, ici, n, quoi == 1); yield new Valeurs.Lecture(v, v); }
         };
     }
+    private static int cap(Oeil o) { return o.vers.y != 0 ? 0 : Math.floorMod(Math.round((float) Math.toDegrees(Math.atan2(o.vers.x, -o.vers.z))), 360); }
+    /** Rien juste devant lui, et le noir derrière : l'espace, ou une nuit claire. */
+    private static boolean ciel(ServerLevel l, Oeil o, BlockPos ici) { return (Espace.est(l) || l.isNight() && !l.isRaining() && o.vers.y >= 0 && l.canSeeSky(ici)) && rayon(l, o.ou, o.vers, 3, Onde.VUE, List.of()).bloc == null; }
+    static boolean etoiles(ServerLevel l, BlockPos b, Posee p) { Oeil o = Oeil.de(b, p.pose, false); return ciel(l, o, BlockPos.containing(o.ou)); }
     private static int cm(double m) { return (int) Math.round(100 * m); }
     private static double pct(Quoi q, int v) { return 100.0 * (v - q.min) / (q.max - q.min); }
     /** Le radar ne passe pas le métal. */

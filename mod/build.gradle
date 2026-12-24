@@ -9,7 +9,7 @@ neoForge {
     runs {
         client { client(); gameDirectory = file('runs/client'); programArguments.addAll '--username', 'Essai', '--width', '1280', '--height', '720', '--quickPlayMultiplayer', '127.0.0.1:26390' }
         server { server(); gameDirectory = file('runs/serveur'); programArgument '--nogui' }
-        essais { type = 'gameTestServer'; systemProperty 'neoforge.enabledGameTestNamespaces', System.getenv('ESSAIS') ?: 'nexus,ordi'; systemProperty 'nexus.nid.lieux', '100000'; systemProperty 'nexus.nid.mesure', 'true'; systemProperty 'nexus.univers', file('essais-univers').path }
+        essais { type = 'gameTestServer'; systemProperty 'neoforge.enabledGameTestNamespaces', 'nexus,ordi'; systemProperty 'nexus.nid.lieux', '100000'; systemProperty 'nexus.nid.mesure', 'true'; systemProperty 'nexus.univers', file('essais-univers').path; systemProperty 'nexus.essais', System.getenv('ESSAIS') ?: '' }
     }
     mods { nexus { sourceSet sourceSets.main } }
 }
