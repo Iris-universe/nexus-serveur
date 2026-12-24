@@ -208,6 +208,7 @@ public final class Ordi {
     static String etat() {
         StringBuilder s = new StringBuilder(MARCHES.size() + " ordinateur(s) allumé(s), " + CPU.get() / 1_000_000 + " ms de processeur en tout, disques " + (Disque.PRIS.get() >> 10) + " Ko"); for (Marche m : MARCHES) { Unite u = m.unite; s.append("\n· ").append(m.cle.pos.toShortString()).append(" : ").append(m.plan.mo()).append(" Mo, ").append(m.plan.hz() / 1_000_000).append(" MHz, ").append(m.ecrans.size()).append(" écran(s), ").append(u == null ? "démarre" : (m.dort ? "en veille" : "en marche") + ", " + u.cpu / 1_000_000 + " ms, " + u.instructions() / 1_000_000 + " M instructions"); } return s.toString();
     }
+    static int allumerAutour(ServerLevel l, BlockPos o) { int n = 0; for (BlockPos p : BlockPos.betweenClosed(o.offset(-24, -4, -24), o.offset(24, 4, 24))) if (l.getBlockEntity(p) instanceof CadreBE b) for (Posee x : List.copyOf(b.poses())) if (est(x, "boitier") && allumer(new Cle(l, p.immutable(), x.pose))) n++; return n; }
     /** Pour les essais : taper à sa place, et lire sa prise série. */
     static void taper(Marche m, String t) { m.unite.demandes.add(() -> t.codePoints().forEach(m.unite::ecrire)); }
     static String serie(Marche m) { m.verrou.lock(); try { return m.unite == null ? "" : m.unite.dit(); } finally { m.verrou.unlock(); } }
