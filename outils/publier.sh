@@ -16,6 +16,8 @@ for i in $(seq 60); do nexus-mc cmd list | grep -q "There are 0 of" && break; [ 
 nexus-mc sauver; serveur/installer.sh
 mkdir -p dist; python3 outils/pack.py mrpack "dist/nexus-$V.mrpack"; [ ! -e ~/.config/nexus-site ] || python3 outils/pack.py site "$(cat ~/.config/nexus-site)"
 [ ! -e ~/.config/nexus-site ] || install -Dm644 "dist/nexus-$V.mrpack" "$(cat ~/.config/nexus-site).dl/Nexus.mrpack"  # lien fixe, épinglé sur Discord
+# le Linux des ordinateurs est sous GPL : ses sources, au même endroit que le modpack
+if [ -e ~/.config/nexus-site ]; then L="$(cat ~/.config/nexus-site).dl"; O=$(find ordi -type f | sort | xargs sha256sum | sha256sum | cut -c1-16); [ "$(cat "$L/.linux-sources" 2>/dev/null)" = "$O" ] || { ordi/sources.sh "$L/Nexus-linux-sources.tar" && echo "$O" > "$L/.linux-sources"; }; fi
 git add -A; git commit -qm "$V : $N
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>" || true

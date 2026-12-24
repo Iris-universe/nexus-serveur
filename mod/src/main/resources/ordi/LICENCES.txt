@@ -1,0 +1,12 @@
+Ce système est fait de logiciels libres :
+  Linux 6.6.166 (GPL-2.0)     le noyau
+  BusyBox 1.36.1 (GPL-2.0)    les commandes
+  GNU nano 8.3 (GPL-3.0)      l'éditeur
+  OpenSBI 1.5.1 (BSD-2)       l'amorce
+  musl 1.2.5 (MIT)            la bibliothèque C
+  ncurses 6.5 (MIT-X11)       les menus en texte
+  Lua 5.4.7 (MIT)             le langage lua
+  MicroPython 1.24.1 (MIT)    le langage python
+Sources exactes, corrections et recettes : Nexus-linux-sources.tar, à côté du
+téléchargement du modpack (même adresse). La machine : Sedna (MIT).
+Aucune garantie, dans la limite permise par la loi.

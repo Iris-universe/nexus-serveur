@@ -84,6 +84,7 @@ D'où elle vient (**X** = catalogue du xerboxion, **I** = ses idées), et où el
 | Xion (Bluetooth + Wi-Fi + LoRa + 5G) | X | 0.52.0 : prend l'onde la plus rapide qui arrive |
 | NFC | X | déjà là : bion NFC et badge |
 | Prise USB-A | X | 0.52.0 |
+| Ordinateur en vraies pièces, avec un vrai Linux | I | 0.62.0, 18 pièces et l'ensemble `ordinateur-complet` ; portable, vieux PC et bureau ensuite |
 | Dock de clés USB | I | 0.52.0 |
 | Deux faces reliées sans fil | I | 0.52.0 : les données seulement, chaque côté a son courant |
 | Prises USB-C, RJ45, HDMI, I2C | X | 0.53.0, avec leurs câbles |

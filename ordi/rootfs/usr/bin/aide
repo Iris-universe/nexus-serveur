@@ -7,4 +7,5 @@ La machine     free -m   df -h   top   uname -a   dmesg
 Éteindre       poweroff            Redémarrer   reboot
 Deux terminaux de plus : Alt+F2, Alt+F3
 Un deuxième disque arrive dans /media/disque2
+Licences       cat /usr/share/licences.txt
 F

@@ -580,6 +580,23 @@ Le joueur monte ce qu'il veut dans un bloc ; des roues ou des pattes clipsées d
 
 Aucun Java : `ossature` fait tout. `coin-acier` (16 mm) + `arete-goupilles` (96 mm) = 128 : huit et douze font la cage d'un cubion, qui se démonte pièce par pièce ; ce qu'une arête reliait se coupe avec elle. `barre-1m` et `barre-128` font les charpentes plus grandes. Dans une cage faite à la main, un bion doit toucher une arête ou un coin pour y être relié (dans un vrai `cubion`, il suffit d'être dedans).
 
+## Les ordinateurs (`Ordi`, `Unite`, `Cadran`, `Souris`, `Disque`, `client/Ordis`, `client/OrdiEcran`, `outils/pieces-ordi.py`, dossier `ordi/`, capacité `ordi@1`)
+
+Une tour, de vraies pièces dedans, et **un vrai Linux** qui tourne sur un processeur RISC-V émulé en Java ([Sedna](https://github.com/fnuecke/sedna), MIT). Rien n'est dessiné à la main à l'écran : ce qu'on voit est la mémoire d'image de la machine.
+
+- **Une pièce dit son rôle** dans son fichier : `"ordi": {"role": "ram", "mo": 32, "watts": 2}`. Rôles : `boitier`, `panneau`, `carte-mere`, `cpu` (`mhz`), `ventirad`, `ram` et `disque` (`mo`), `alim`, `gpu`, `wifi`, `ventilo`, `ecran` (`zone` : son image sur la façade, en mm), `clavier`, `souris`. Une pièce nouvelle ne demande pas de code.
+- **Le montage** est celui des autres pièces (`prises`, `accroches`), plus un `cran` : le détrompeur, un seul sens possible. `parois` dit quels côtés d'une pièce creuse sont en tôle : on ne vise et on ne monte rien au travers, ni à travers un panneau posé.
+- **Allumer** : un clic sur la façade. `Montee.lire` regarde ce qui est vraiment monté. Pas de courant : rien. 2 bips : processeur, 3 : mémoire, 4 : disque, 6 : trop de machines allumées dans ce monde, 1 : tout va bien. Un clic de plus éteint proprement ; un autre coupe.
+- **Chaque pièce compte** : la mémoire est celle que Linux voit ; les MHz sont ceux du processeur ; sans ventirad il chauffe en 15 s, fume et tourne quatre fois moins vite ; sans ventilateur, un quart de moins au bout d'un moment ; la carte graphique passe de 640 × 400 à 1024 × 640 et ouvre un deuxième écran. Une pièce retirée allumé : il s'arrête là, ce qui n'était pas écrit est perdu (5 s au plus).
+- **Écran, clavier, souris** se branchent en USB-C, à la chaîne si on veut. Un clic dessus et on tape ; l'écran se voit à 32 blocs, par tous.
+- **Un disque** (`Disque`) = l'image livrée avec le mod, commune, plus les blocs de 4 Ko changés, dans `monde/nexus_disques/ID.nxd`. La pièce porte l'ID : le système et les fichiers la suivent. Le fichier peut venir d'ailleurs : tout y est vérifié à l'ouverture. Une copie du mode créatif dont l'original tourne reçoit un disque neuf.
+- **Serveur arrêté, bloc déchargé** : la machine est figée dans `monde/nexus_ordis/CARTE.gel` et reprend au même endroit, à la bonne heure.
+- **Le bac** : la machine n'a ni accès aux fichiers, ni aucun réseau de l'hôte ; elle ne connaît que son disque, son écran, son clavier et sa souris. Elle tourne hors du fil du jeu, sur deux fils de faible priorité qui se partagent un crédit de temps. Plafonds dans `univers.json` : `"ordis": {"machines": 8, "mo": 256, "coeurs": 1, "disques": 2048}` (au plus 16, 512, 2, 16384). Personne à 48 blocs : elle dort et ne coûte rien.
+- **Mesuré** (4 cœurs, 24/12) : démarrage en 2 à 4 s ; au repos quelques centièmes de cœur ; 8 PC à fond, 0,7 cœur en tout et 2 à 3 ms par tour de jeu ; environ 70 Mo de mémoire par PC de 64 Mo. `/nexus ordis` montre chacun.
+- **Le Linux** : `ordi/construire.sh` le refait des sources officielles (noyau, BusyBox, nano, Lua, MicroPython), empreintes dans `sources.txt`. Il est sous GPL : `ordi/sources.sh` fait l'archive à poser à côté du modpack, à refaire à chaque changement de `ordi/`. Rien ne vient d'OpenComputers II ; deux petits correctifs du noyau viennent de la version de Buildroot de l'auteur de Sedna (GPL-2.0).
+- **Pour un autre objet** (dock, poste de travail) : `Ordi.branches` suit les câbles depuis n'importe quelle pièce qui a une accroche `usb-c`.
+- Là où le jeu triche : des disques de 64 et 128 Mo au lieu de gigaoctets, 50 MHz ; l'amorce et le noyau sont fournis par le jeu, pas lus sur le disque ; les câbles internes sont sous-entendus ; la carte Wi-Fi se voit dans Linux mais n'a encore personne à qui parler.
+
 ## Projeter sur les surfaces (`Projection`, `client/Projecteurs`, `shaders/core/projection`)
 
 Capacité `projection@1`. `"machine": {"watts": 10, "projecteur": {"ouverture": 40, "portee": 8, "lumens": 20}}` : la pièce éclaire droit devant elle (le nord de sa forme), tant qu'elle a du courant. Un clic ou un signal l'arrête et la relance ; sur un tuyau, il faut une face batterie dans le cubion.
