@@ -61,8 +61,10 @@ public final class Serrure {
     static final int CARTES = 32;
     /** Le numéro de cette carte, tiré à son premier usage. Une pile n'en garde qu'une : pas deux cartes du même numéro. */
     static long numero(ServerPlayer j, ItemStack s) {
-        CompoundTag t = donnees(s); if (t.contains("carte") && s.getCount() == 1) return t.getLong("carte"); if (s.getCount() > 1) { ItemStack r = s.split(s.getCount() - 1); CompoundTag u = donnees(r); u.remove("carte"); if (u.isEmpty()) r.remove(Registre.DONNEES.get()); else garder(r, u); Registre.donner(j, r); }
-        long n = t.contains("carte") ? t.getLong("carte") : j.getRandom().nextLong(); t.putLong("carte", n); garder(s, t); return n;
+        CompoundTag t = donnees(s); if (t.contains("carte") && s.getCount() == 1) return t.getLong("carte");
+        ItemStack r = s.getCount() > 1 ? s.split(s.getCount() - 1) : ItemStack.EMPTY; long n = t.contains("carte") ? t.getLong("carte") : j.getRandom().nextLong(); t.putLong("carte", n); garder(s, t);
+        if (!r.isEmpty()) { CompoundTag u = donnees(r); u.remove("carte"); if (u.isEmpty()) r.remove(Registre.DONNEES.get()); else garder(r, u); Registre.donner(j, r); }   // après : sans numéro, le reste se recollerait à celle en main
+        return n;
     }
     /** Le bion NFC n'a appris aucune carte : tout badge l'allume, une main aussi. Sinon, les siennes seulement. */
     static boolean libre(Posee lecteur) { return lecteur.reglage.getLongArray("cartes").length == 0; }
