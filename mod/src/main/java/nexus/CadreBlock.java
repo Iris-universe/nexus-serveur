@@ -126,14 +126,14 @@ public class CadreBlock extends BaseEntityBlock {
         Level l = j.level(); if (!j.mayBuild() || j.isSpectator() || Deplacement.verrou(l, p) || !j.canInteractWithBlock(p, 1) || !l.isLoaded(p) || !l.mayInteract(j, p) || !(l.getBlockEntity(p) instanceof CadreBE b)) return; Posee v = b.trouver(quoi); if (v == null) return;
         boolean ok = b.tourner(v, vise, plus); l.playSound(null, p, ok ? SoundEvents.COPPER_TRAPDOOR_CLOSE : SoundEvents.CHAIN_HIT, SoundSource.BLOCKS, .6f, ok ? 1.7f : .7f);
     }
-    /** Clic gauche : la pièce visée, seule. Même une frame garnie : le reste tient en place. */
+    /** Clic gauche : la pièce visée, seule. Même une frame garnie : le reste tient en place. Un vêtement part avec ses bions : rien d'autre ne les tenait. */
     static void decrocher(ServerPlayer j, BlockPos p, Pose quoi) {
         Level l = j.level();
         if (!j.mayBuild() || Deplacement.verrou(l, p) || !j.canInteractWithBlock(p, 1) || !l.isLoaded(p) || !l.mayInteract(j, p) || !(l.getBlockEntity(p) instanceof CadreBE b)) return;
         Posee vu = b.trouver(quoi); ItemStack o; if (Serrure.tient(j, b, vu)) return;
         // accroupi sur une frame : elle s'ouvre en deux (vide seulement)
         if (vu != null && j.isShiftKeyDown() && Montage.moitie(quoi.id()) != null) { o = b.separer(vu); if (o.isEmpty()) { l.playSound(null, p, SoundEvents.CHAIN_HIT, SoundSource.BLOCKS, 0.5f, 0.7f); return; } }
-        else { Imprimante.avant(b, vu); o = b.retirerSeule(vu); }
+        else { Imprimante.avant(b, vu); o = vu != null && vu.pose.bion() != null && vu.pose.bion().accueil() >= Tenue.ACCUEIL ? b.retirer(vu) : b.retirerSeule(vu); }
         if (o.isEmpty()) return;
         bruit(l, p);
         if (!j.hasInfiniteMaterials()) Registre.donner(j, o);
