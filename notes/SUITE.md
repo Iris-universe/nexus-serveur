@@ -1,3 +1,3 @@
-0.53.0 · Des prises, des câbles et un testeur vert ou rouge
-- 🔌 **USB-C, Ethernet, HDMI, I2C** : un bout, puis l’autre, et le câble se tend tout seul
-- 🧪 **Testeur de câbles**, deux bions qui se parlent à travers l’air, et un coffre où les données entrent sans ressortir
+0.54.0 · Des bions qui pensent ensemble
+- 🧠 **Bion agent** : écris-lui « quand il fait nuit, allume ». Colle-lui des cerveaux, il retient plus
+- 📍 **64 broches derrière une face** : plante tes LED et tes boutons où tu veux

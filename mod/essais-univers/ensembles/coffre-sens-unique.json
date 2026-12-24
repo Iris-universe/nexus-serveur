@@ -1,0 +1,2 @@
+{"rang":21,"nom":"Coffre à sens unique","effet":"Deux mémoires : celle de devant envoie à celle de derrière, et rien n'en ressort jamais.","mots":"diode, sécurité, sauvegarde, mémoire, sens unique, coffre, copie, espion","blocs":[
+ {"o":[0,0,0],"pieces":[{"id":"essai:memoire","c":[25,0,18],"rot":8},{"id":"essai:batterie","c":[24,0,22],"rot":8,"r":"{J:408000}"},{"id":"essai:sens-envoi","c":[25,0,26],"rot":8},{"id":"essai:sens-arrivee","c":[25,0,27],"rot":8},{"id":"essai:batterie","c":[24,0,28],"rot":8,"r":"{J:408000}"},{"id":"essai:memoire","c":[25,0,32],"rot":8}]}]}

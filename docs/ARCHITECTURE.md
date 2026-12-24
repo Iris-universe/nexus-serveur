@@ -187,7 +187,24 @@ Ce qui touche communique déjà par ses connecteurs. `Liaison` relie ce qui ne s
 - **UWB** : une balise dans la poche, même canal, à moins de 3 m, allume le bion posé. **GPS** : sa place, à l'air libre, donnée à ceux qui l'entendent.
 - **Rien ne tourne** : les liens se calculent au moment d'un signal ; les murs sont retenus cinq secondes.
 
-Là où le jeu triche : ces chiffres sont des ordres de grandeur en champ libre, pas des mesures ; un bloc de verre ou de laine ne coûte rien ; le morceau de terrain absent de la mémoire compte comme de l'air ; deux envois ne se gênent pas ; entre deux pièces qui se touchent, 40 Mbit/s pour toutes ; une mémoire de 32 Go s'arrête à 16 fichiers. **Le courant ne passe jamais par les ondes** : chaque côté a le sien.
+### Les câbles, le testeur, la bobine, le sens unique (`client/Cordons`, `outils/pieces-cables.py`)
+| | Longueur | Débit | |
+|---|---|---|---|
+| USB-C | 3 m | 5 Gbit/s | |
+| Ethernet (RJ45) | 100 m | 1 Gbit/s | |
+| HDMI | 10 m | 18 Gbit/s | un signal, pas de fichiers |
+| I2C (Qwiic) | 1 m | 400 kbit/s | |
+| Bobine | 8 cm, face à face | 10 kbit/s | sans contact |
+| Sens unique | 4 cm, face à face | 1 Mbit/s | ne revient jamais |
+
+- **Un câble, ce sont deux pièces** : ses bouts. Le premier attend, le second pareil le trouve ; leur clé reste, même débranchés. Chaque bout garde où est l'autre (`bout`) et dessine sa moitié. Les murs ne comptent pas. Trop loin : il ne relie plus.
+- **`tiroir`** : un câble dont on ne sait rien. Cassé, charge seulement, USB 2 ou USB 3, tiré de sa clé, donc toujours le même.
+- **`testeur`** : les deux bouts du même câble dans ses prises. Vert, les données passent ; rouge, non ; le nombre de LED dit comme il charge. C'est le vrai prototype : un anneau de 12 LED, qui sert d'écran et de charge.
+- **La bobine est l'adaptateur contacts / induction** : contacts derrière, anneau devant. Elle ne donne pas de courant à l'autre côté.
+- **`sens`** : 1 n'envoie que, 2 ne reçoit que. Une LED et un œil : rien d'électrique ne les relie, donc aucun retour possible, ni signal, ni fichier, ni courant.
+- **Bobine et sens unique** ne regardent pas le canal, seulement ce qui est droit devant, à 2 cm près de côté.
+
+Là où le jeu triche : ces chiffres sont des ordres de grandeur en champ libre, pas des mesures ; un bloc de verre ou de laine ne coûte rien ; un câble se dessine en ligne droite, à travers les murs ; il ne porte pas de courant (c'est le câble du secteur qui le fait) ; le morceau de terrain absent de la mémoire compte comme de l'air ; deux envois ne se gênent pas ; entre deux pièces qui se touchent, 40 Mbit/s pour toutes ; une mémoire de 32 Go s'arrête à 16 fichiers. **Le courant ne passe jamais par les ondes** : chaque côté a le sien.
 
 **Le guide du téléphone** (`Telephone`, onglet Infos) : toutes les pièces de l'endroit et ce qu'elles font, lues du catalogue ; rien à tenir à jour, une pièce ajoutée y est.
 

@@ -17,7 +17,7 @@ public record Montage(List<Point> accroches, List<Point> prises, boolean creux, 
     /** Où, en mm depuis le coin de la pièce au repos, et vers où ça regarde. */
     public record Point(String type, float x, float y, float z, Direction vers) {}
     static final Montage RIEN = new Montage(List.of(), List.of(), false, "");
-    static final int MAX = 32;
+    static final int MAX = 64;
     /** Le cubion tout fait du mod : six feuillures, une par côté, à 3 mm du bord (plan de la frame 128). */
     static Montage du(String id) {
         if (!id.equals("cubion")) return RIEN; List<Point> l = new ArrayList<>();

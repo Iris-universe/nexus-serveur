@@ -86,12 +86,12 @@ D'où elle vient (**X** = catalogue du xerboxion, **I** = ses idées), et où el
 | Prise USB-A | X | 0.52.0 |
 | Dock de clés USB | I | 0.52.0 |
 | Deux faces reliées sans fil | I | 0.52.0 : les données seulement, chaque côté a son courant |
-| Prises USB-C, RJ45, HDMI, I2C | X | à venir |
+| Prises USB-C, RJ45, HDMI, I2C | X | 0.53.0, avec leurs câbles |
 | Breadboard, 64 broches derrière une face | X, I | à venir |
-| Testeur de câbles | I | à venir |
-| Bions qui se parlent par bobine | I | à venir |
-| Adaptateur contacts / induction | I | à venir |
-| Données à sens unique | I | à venir |
+| Testeur de câbles | I | 0.53.0 : vert ou rouge, et 12 LED pour la charge |
+| Bions qui se parlent par bobine | I | 0.53.0 : 8 cm, 10 kbit/s |
+| Adaptateur contacts / induction | I | 0.53.0 : c'est la bobine, contacts derrière. Les données seulement : 1 W au mieux en vrai, pas assez pour alimenter |
+| Données à sens unique | I | 0.53.0 : une LED et un œil |
 | Bions qui pensent ensemble | I | à venir |
 | Bion agent | I | à venir |
 | Connecteur de face | X | déjà là : sur chaque face libre d'un bion |

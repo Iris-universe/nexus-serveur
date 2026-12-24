@@ -1,0 +1,2 @@
+{"rang":22,"nom":"Testeur de câbles","effet":"Branche les deux bouts d'un câble. Vert : les données passent. Rouge : non.","mots":"câble, usb, tester, rouge, vert, charge, données, ethernet, tiroir","blocs":[
+ {"o":[0,0,0],"pieces":[{"id":"essai:testeur-cables","c":[24,0,30],"rot":8},{"id":"essai:batterie","c":[32,0,30],"rot":8,"r":"{J:408000}"}]}]}

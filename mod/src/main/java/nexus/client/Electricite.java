@@ -29,21 +29,22 @@ public final class Electricite {
         }
         return q;
     }
-    static void cable(PoseStack ps, VertexConsumer v, Level l, Vec3 o, Vec3 a, Vec3 b, double fin, int c) {
+    static void cable(PoseStack ps, VertexConsumer v, Level l, Vec3 o, Vec3 a, Vec3 b, double fin, int c) { cable(ps, v, l, o, a, b, fin, c, R); }
+    static void cable(PoseStack ps, VertexConsumer v, Level l, Vec3 o, Vec3 a, Vec3 b, double fin, int c, float rayon) {
         TextureAtlasSprite s = NexusClient.image("blanc"); float u = s.getU(.5f), w = s.getV(.5f); var m = ps.last();
         Vec3 dir = b.subtract(a).normalize(), cote = Math.abs(dir.y) > .95 ? new Vec3(1, 0, 0) : dir.cross(new Vec3(0, 1, 0)).normalize(), haut = cote.cross(dir).normalize(); Vec3[] k = {cote.add(haut), haut.subtract(cote), cote.add(haut).reverse(), cote.subtract(haut)};
         int n = Math.max(2, (int) Math.min(SEG * 2, a.distanceTo(b) * fin + 2)); Vec3 p = a;
         for (int i = 1; i <= n; i++) {
             Vec3 q = pose(l, a.lerp(b, fin * i / n), point(a, b, fin * i / n)); int lum = LevelRenderer.getLightColor(l, BlockPos.containing(q));
             for (int f = 0; f < 4; f++) {
-                Vec3 x = k[f].scale(R), y = k[(f + 1) % 4].scale(R), nn = x.add(y).normalize(); float ombre = .7f + .3f * (float) nn.y;
+                Vec3 x = k[f].scale(rayon), y = k[(f + 1) % 4].scale(rayon), nn = x.add(y).normalize(); float ombre = .7f + .3f * (float) nn.y;
                 int cc = 0xFF000000 | (int) ((c >> 16 & 255) * ombre) << 16 | (int) ((c >> 8 & 255) * ombre) << 8 | (int) ((c & 255) * ombre);
                 for (Vec3 z : new Vec3[]{p.add(x), q.add(x), q.add(y), p.add(y)}) { Vec3 r = z.subtract(o); v.addVertex(m, (float) r.x, (float) r.y, (float) r.z).setColor(cc).setUv(u, w).setOverlay(OverlayTexture.NO_OVERLAY).setLight(lum).setNormal(m, (float) nn.x, (float) nn.y, (float) nn.z); }
             }
             p = q;
         }
     }
-    private static RenderType matiere() { return RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS); }
+    static RenderType matiere() { return RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS); }
     static class Cables implements BlockEntityRenderer<ElecBE> {
         @Override public void render(ElecBE e, float p, PoseStack ps, MultiBufferSource b, int l, int o) {
             if (e.liens.isEmpty() || e.getLevel() == null) return; Vec3 a = e.genre().attache(e.getBlockPos()), z = Vec3.atLowerCornerOf(e.getBlockPos()); VertexConsumer v = b.getBuffer(matiere());
@@ -62,7 +63,7 @@ public final class Electricite {
     }
     /** Le bout qu'on tient : orange s'il peut arriver là, rouge si c'est trop loin. */
     static void bout(RenderLevelStageEvent e) {
-        if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) return; Minecraft mc = Minecraft.getInstance(); if (mc.player == null || mc.level == null) return; entreBions(e, mc);
+        if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) return; Minecraft mc = Minecraft.getInstance(); if (mc.player == null || mc.level == null) return; entreBions(e, mc); Cordons.dessiner(e, mc);
         ItemStack s = mc.player.getMainHandItem().getItem() instanceof CableItem ? mc.player.getMainHandItem() : mc.player.getOffhandItem(); GlobalPos d = s.get(Registre.DEBUT.get());
         if (d == null || d.dimension() != mc.level.dimension() ) return; Vec3 de = Courant.attache(mc.level, d.pos(), s.getOrDefault(Registre.DEBUT_N.get(), 0)); if (de == null) return;
         float t = e.getPartialTick().getGameTimeDeltaPartialTick(false); Vec3 a = de, cam = e.getCamera().getPosition(), b;

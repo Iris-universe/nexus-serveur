@@ -92,6 +92,10 @@ E = {
   "blocs": [bloc(0, 0, 0, batterie(24, 0, 30), p("face-sans-fil", 25, 0, 29, r='{paire:"*"}'), p("bion_interface", 30, 1, 31)), bloc(3, 0, 0, batterie(24, 0, 30), p("face-sans-fil", 25, 0, 29, r='{paire:"*"}'), p("bion_lumiere", 30, 1, 31))]},
  "stockage-wifi": {"nom": "Stockage en Wi-Fi", "effet": "Une mémoire, un dock de clés, une radio. Poses-en deux : elles s'envoient livres, cartes et plans.", "mots": "mémoire, fichier, clé usb, stockage, wifi, livre, carte, plan, copier, envoyer, données, dock",
   "blocs": [bloc(0, 0, 0, batterie(24, 0, 30), p("wifi", 30, 0, 30), p("memoire", 34, 0, 30), p("dock-cles", 16, 0, 30))]},
+ "coffre-sens-unique": {"nom": "Coffre à sens unique", "effet": "Deux mémoires : celle de devant envoie à celle de derrière, et rien n'en ressort jamais.", "mots": "diode, sécurité, sauvegarde, mémoire, sens unique, coffre, copie, espion",
+  "blocs": [bloc(0, 0, 0, p("memoire", 25, 0, 18), batterie(24, 0, 22), p("sens-envoi", 25, 0, 26), p("sens-arrivee", 25, 0, 27), batterie(24, 0, 28), p("memoire", 25, 0, 32))]},
+ "poste-testeur": {"nom": "Testeur de câbles", "effet": "Branche les deux bouts d'un câble. Vert : les données passent. Rouge : non.", "mots": "câble, usb, tester, rouge, vert, charge, données, ethernet, tiroir",
+  "blocs": [bloc(0, 0, 0, p("testeur-cables", 24, 0, 30), batterie(32, 0, 30))]},
 }
 D = U / "ensembles"; D.mkdir(exist_ok=True)
 for i, (k, e) in enumerate(E.items()): (D / f"{k}.json").write_text(json.dumps({"rang": i + 1, **e}, ensure_ascii=False, separators=(",", ":")).replace('{"o":', '\n {"o":').replace('],"roulants"', '],\n "roulants"') + "\n")

@@ -38,6 +38,9 @@ Java 1.21.1, NeoForge. Tout le code d'ici est libre (MIT).
 | **Bions radio** | Bluetooth 30 m, Wi-Fi 60 m, LoRa 2 km mais très lent, 5G par les antennes du jeu : un signal ou un fichier passe entre deux du même canal. Clic droit : qui on entend, à quel débit |
 | **Face sans fil** | colle-la une fois à une autre : ce qui touche l'une commande ce qui touche l'autre, jusqu'à 100 m |
 | **Mémoire, clé USB, dock** | tends-leur un livre signé, une carte ou un plan : ils le copient, l'envoient et le réimpriment |
+| **Prises et câbles** | USB-C 3 m, Ethernet 100 m, HDMI 10 m, I2C 1 m : pose un bout, puis l'autre |
+| **Testeur de câbles** | les deux bouts d'un câble du tiroir dans ses prises : vert, les données passent ; rouge, non |
+| **Bobine, sens unique** | deux bobines face à face se parlent sans se toucher ; le sens unique laisse entrer et jamais ressortir |
 | **Guide** | téléphone, Infos, « Guide des pièces » : ce que fait chaque pièce, et si elle marche en vrai |
 | **Téléphone** | clic droit : web, infos, textos, objets. Barres orange : réseau du jeu ; vertes : vrai internet. Ton compte reste sur ta machine |
 | **Bion info** | une vraie donnée (météo, heure…) et un seuil : quand c'est vrai, il allume son cubion |

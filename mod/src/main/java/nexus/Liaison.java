@@ -27,21 +27,26 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class Liaison {
     // --- ce qu'une pièce sait faire ------------------------------------------------------------------------------------------------------
     /** @param portee en blocs, sans rien entre les deux @param mur ce que coûte chaque bloc plein, en blocs @param bits par seconde, tout près @param ms le retard */
-    public record Onde(String genre, int portee, int mur, long bits, int ms) {
-        static Onde lire(JsonObject o) { String g = Univers.texte(o, "genre", ""); if (!GENRES.containsKey(g)) throw new IllegalStateException("liaison : genre parmi " + GENRES.keySet()); return new Onde(g, n(o, "portee", 0, 4096), n(o, "mur", 0, 256), n(o, "bits", 1, 1_000_000_000), n(o, "ms", 0, 10_000)); }
+    /** sens : 0 les deux, 1 elle ne fait qu'envoyer, 2 que recevoir. */ public record Onde(String genre, double portee, int mur, long bits, int ms, int sens) {
+        static Onde lire(JsonObject o) { String g = Univers.texte(o, "genre", ""); if (!GENRES.containsKey(g)) throw new IllegalStateException("liaison : genre parmi " + GENRES.keySet()); double p = o.has("portee") ? o.get("portee").getAsDouble() : 0; if (!(p >= 0 && p <= 4096)) throw new IllegalStateException("liaison : portee de 0 à 4096"); long b = o.has("bits") ? o.get("bits").getAsLong() : 1; if (b < 1 || b > 100_000_000_000L) throw new IllegalStateException("liaison : bits de 1 à 100 milliards"); return new Onde(g, p, n(o, "mur", 0, 256), b, n(o, "ms", 0, 10_000), n(o, "sens", 0, 2)); }
+        /** Elle passe de tout près, à qui est en face : pas de canal. */ boolean contact() { return genre.equals("bobine") || genre.equals("lumiere"); }
+        boolean cable() { return CABLES.contains(genre); }
     }
     /** @param stock octets d'une mémoire ; 0 : ce n'en est pas une */
-    record Fiche(List<Onde> ondes, Onde paire, long stock, boolean gps) {
+    /** @param tiroir un câble dont on ne sait rien avant de le tester @param testeur ses prises comparent les deux bouts d'un câble */
+    record Fiche(List<Onde> ondes, Onde paire, long stock, boolean gps, boolean tiroir, boolean testeur) {
+        boolean canal() { for (Onde o : ondes) if (!o.contact()) return true; return false; } boolean cable() { return paire != null && paire.cable(); }
         boolean parle() { return !ondes.isEmpty() || paire != null; }
         Onde onde(String g) { for (Onde o : ondes) if (o.genre.equals(g)) return o; return null; }
         static Fiche lire(JsonObject o) {
             List<Onde> l = new ArrayList<>(); for (JsonElement e : Univers.liste(o, "ondes")) l.add(Onde.lire(e.getAsJsonObject())); if (l.size() > 8) throw new IllegalStateException("liaison : 8 ondes au plus");
-            return new Fiche(List.copyOf(l), o.has("paire") ? Onde.lire(o.getAsJsonObject("paire")) : null, o.has("stock") ? Math.clamp(o.get("stock").getAsLong(), 1, 1L << 50) : 0, o.has("gps") && o.get("gps").getAsBoolean());
+            return new Fiche(List.copyOf(l), o.has("paire") ? Onde.lire(o.getAsJsonObject("paire")) : null, o.has("stock") ? Math.clamp(o.get("stock").getAsLong(), 1, 1L << 50) : 0, vrai(o, "gps"), vrai(o, "tiroir"), vrai(o, "testeur"));
         }
-        Fiche avec(Fiche f) { List<Onde> l = new ArrayList<>(ondes); for (Onde o : f.ondes) if (onde(o.genre) == null) l.add(o); return new Fiche(List.copyOf(l), paire != null ? paire : f.paire, stock + f.stock, gps || f.gps); }
+        Fiche avec(Fiche f) { List<Onde> l = new ArrayList<>(ondes); for (Onde o : f.ondes) if (onde(o.genre) == null) l.add(o); return new Fiche(List.copyOf(l), paire != null ? paire : f.paire, stock + f.stock, gps || f.gps, false, false); }
     }
-    private static final Fiche RIEN = new Fiche(List.of(), null, 0, false);
-    public static final Map<String, String> GENRES = new LinkedHashMap<>(); static { GENRES.put("5g", "5G"); GENRES.put("wifi", "Wi-Fi"); GENRES.put("uwb", "UWB"); GENRES.put("ble", "Bluetooth"); GENRES.put("espnow", "Sans fil"); GENRES.put("lora", "LoRa"); }
+    private static final Fiche RIEN = new Fiche(List.of(), null, 0, false, false, false); private static boolean vrai(JsonObject o, String k) { return o.has(k) && o.get(k).getAsBoolean(); }
+    public static final Map<String, String> GENRES = new LinkedHashMap<>(); static { GENRES.put("5g", "5G"); GENRES.put("wifi", "Wi-Fi"); GENRES.put("uwb", "UWB"); GENRES.put("ble", "Bluetooth"); GENRES.put("espnow", "Sans fil"); GENRES.put("lora", "LoRa"); GENRES.put("bobine", "Bobine"); GENRES.put("lumiere", "Lumière"); GENRES.put("usb-c", "USB-C"); GENRES.put("rj45", "Ethernet"); GENRES.put("hdmi", "HDMI"); GENRES.put("i2c", "I²C"); }
+    private static final Set<String> CABLES = Set.of("usb-c", "rj45", "hdmi", "i2c");
     private static int n(JsonObject o, String k, int min, int max) { int v = o.has(k) ? o.get(k).getAsInt() : min; if (v < min || v > max) throw new IllegalStateException("liaison : " + k + " de " + min + " à " + max); return v; }
     /** Celles des composants (catalogue.json) : un bion inventé sait faire ce que savent ses composants. */ private static final Map<String, Fiche> COMPOSANTS = new HashMap<>();
     static void composant(String id, JsonObject o) { if (o.has("liaison")) COMPOSANTS.put(id, Fiche.lire(o.getAsJsonObject("liaison"))); }
@@ -71,16 +76,36 @@ public final class Liaison {
     /** Les pièces de ce bloc ont changé, ou il revient en mémoire. */
     static void noter(CadreBE b) {
         if (!suivi(b.getLevel())) return; ServerLevel l = (ServerLevel) b.getLevel(); List<Poste> n = null;
-        for (Posee x : b.poses()) if (de(x.pose.id()) instanceof Fiche f && f.parle()) { if (f.paire != null) { if (x.reglage.getString("paire").equals(NEUVE)) marier(l, b, x); coller(b, x); } if (n == null) n = new ArrayList<>(); n.add(poste(b.getBlockPos(), x)); }
-        poser(l, b.getBlockPos(), n);
+        for (Posee x : b.poses()) if (de(x.pose.id()) instanceof Fiche f && f.parle()) { if (f.paire != null) { if (f.cable() && x.reglage.getString("paire").isEmpty()) x.reglage.putString("paire", NEUVE); if (x.reglage.getString("paire").equals(NEUVE)) marier(l, b, x); if (!f.cable()) coller(b, x); } if (n == null) n = new ArrayList<>(); n.add(poste(b.getBlockPos(), x)); }
+        poser(l, b.getBlockPos(), n); for (Posee x : b.poses()) if (de(x.pose.id()) instanceof Fiche f && f.testeur) { TESTEURS.add(b); juger(b, x); }
     }
     static void parti(ServerLevel l, BlockPos p) { if (suivi(l)) poser(l, p, null); }
-    private static void poser(ServerLevel l, BlockPos p, List<Poste> n) { Postes o = Postes.de(l); if (Objects.equals(o.tous.get(p), n)) return; if (n == null) o.tous.remove(p); else o.tous.put(p.immutable(), n); o.setDirty(); }
+    private static void poser(ServerLevel l, BlockPos p, List<Poste> n) { Postes o = Postes.de(l); var avant = o.tous.get(p); if (Objects.equals(avant, n)) return; if (n == null) o.tous.remove(p); else o.tous.put(p.immutable(), n); o.setDirty(); Set<String> c = new HashSet<>(); for (var e : Arrays.asList(avant, n)) if (e != null) for (Poste x : e) if (x.paire.length() > 1 && de(x.pose.id()) instanceof Fiche f && f.cable()) c.add(x.paire); for (String k : c) tendre(l, k); }
     /** Vendues par deux dans un ensemble : chacune prend la clé de la plus proche qui attend aussi. */ private static final String NEUVE = "*";
     private static void marier(ServerLevel l, CadreBE b, Posee x) {
-        Vec3 o = ou(b.getBlockPos(), x.pose); Poste m = null; for (var e : Postes.de(l).tous.values()) for (Poste q : e) if (q.paire.equals(NEUVE) && !(q.pos.equals(b.getBlockPos()) && q.pose.equals(x.pose)) && q.ou().distanceTo(o) < 16 && (m == null || q.ou().distanceTo(o) < m.ou().distanceTo(o))) m = q;
+        Vec3 o = ou(b.getBlockPos(), x.pose); Poste m = null; for (var e : Postes.de(l).tous.values()) for (Poste q : e) if (q.paire.equals(NEUVE) && !(q.pos.equals(b.getBlockPos()) && q.pose.equals(x.pose)) && q.pose.id().equals(x.pose.id()) && q.ou().distanceTo(o) < (de(x.pose.id()).cable() ? de(x.pose.id()).paire.portee : 16) && (m == null || q.ou().distanceTo(o) < m.ou().distanceTo(o))) m = q;
         if (m == null || !l.isLoaded(m.pos) || !(l.getBlockEntity(m.pos) instanceof CadreBE v) || !(v.trouver(m.pose) instanceof Posee y)) return; String k = UUID.randomUUID().toString().substring(0, 13); x.reglage.putString("paire", k); y.reglage.putString("paire", k); b.setChanged(); v.setChanged(); if (v != b) noter(v);
     }
+    // --- les câbles : deux bouts et leur clé. Chaque bout sait où est l'autre, pour se dessiner
+    private static void tendre(ServerLevel l, String k) {
+        List<Poste> d = new ArrayList<>(); for (var e : Postes.de(l).tous.values()) for (Poste q : e) if (q.paire.equals(k)) d.add(q); boolean ok = d.size() == 2 && d.get(0).ou().distanceTo(d.get(1).ou()) <= de(d.get(0).pose.id()).paire.portee;
+        for (int i = 0; i < d.size(); i++) { Poste q = d.get(i); if (!l.isLoaded(q.pos) || !(l.getBlockEntity(q.pos) instanceof CadreBE b) || !(b.trouver(q.pose) instanceof Posee x)) continue; int[] la = new int[0]; if (ok) { Poste o = d.get(1 - i); Vec3 v = o.pose.boite().getCenter(); la = new int[]{o.pos.getX(), o.pos.getY(), o.pos.getZ(), (int) (v.x * 1024), (int) (v.y * 1024), (int) (v.z * 1024)}; }
+            if (Arrays.equals(la, x.reglage.getIntArray("bout"))) continue; if (ok) x.reglage.putIntArray("bout", la); else x.reglage.remove("bout"); b.setChanged(); b.rafraichir(); }
+    }
+    /** Ce que cache un câble du tiroir : 0 cassé, 1 charge seulement, 2 USB 2, 3 USB 3 ; tiré de sa clé, donc toujours le même. */
+    static int nature(String k) { return Math.floorMod(k.hashCode() * 31 >> 4, 4); }
+    private static Onde vraie(Fiche f, String k) { Onde o = f.paire; if (o == null || !f.tiroir) return o; int n = nature(k); return n < 2 ? null : new Onde(o.genre, o.portee, o.mur, n == 2 ? 480_000_000 : 5_000_000_000L, o.ms, o.sens); }
+    /** Le courant arrive ou part sans que ses pièces changent : relus une fois par seconde. */ private static final Set<CadreBE> TESTEURS = Collections.newSetFromMap(new WeakHashMap<>());
+    private static void rejuger() { TESTEURS.removeIf(b -> b.isRemoved() || b.poses().stream().noneMatch(x -> de(x.pose.id()) instanceof Fiche f && f.testeur)); for (CadreBE b : List.copyOf(TESTEURS)) if (b.getLevel() instanceof ServerLevel l && l.isLoaded(b.getBlockPos())) for (Posee x : List.copyOf(b.poses())) if (de(x.pose.id()) instanceof Fiche f && f.testeur) juger(b, x); }
+    /** Le testeur : deux bouts du même câble dans ses prises. verdict 0 rien, 1 cassé, 2 charge seulement, 3 USB 2, 4 bon à fond ; led : combien de LED, donc comme il charge. */
+    private static void juger(CadreBE b, Posee t) {
+        Map<String, Posee> vus = new HashMap<>(); int v = 0, led = 0; for (Posee x : b.poses()) if (de(x.pose.id()) instanceof Fiche f && f.cable() && Montage.prevue(List.of(t), x.pose)) { String k = x.reglage.getString("paire"); if (k.length() < 2 || vus.put(k, x) == null) continue; v = f.tiroir ? nature(k) + 1 : 4; led = v == 1 ? 1 : f.tiroir ? 3 + Math.floorMod(k.hashCode(), 9) : 12; }
+        if (!alimente(b, t)) v = led = 0; if (t.reglage.getInt("verdict") == v && t.reglage.getInt("led") == led) return; if (v == 0) { t.reglage.remove("verdict"); t.reglage.remove("led"); } else { t.reglage.putInt("verdict", v); t.reglage.putInt("led", led); b.getLevel().playSound(null, b.getBlockPos(), v > 2 ? SoundEvents.NOTE_BLOCK_CHIME.value() : SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.BLOCKS, .7f, v > 2 ? 1.6f : .7f); } b.setChanged(); b.rafraichir();
+    }
+    /** Le milieu et le tour de ses 12 LED, dans le bloc. */
+    public static List<Vec3> anneau(Pose p) { double[] t = Rot.tourner(p.rot(), 0, 1, 0); Vec3 c = p.boite().getCenter(); int[] m = p.bion().enMm(); double h = m[1] / 2048.; List<Vec3> l = new ArrayList<>(); for (int i = 0; i < 12; i++) { double a = Math.PI * i / 6; double[] v = Rot.tourner(p.rot(), Math.sin(a) * .0117, h, -Math.cos(a) * .0117); l.add(c.add(v[0], v[1], v[2])); } return l; }
+    private static final String[] VERDICTS = {"Branche les deux bouts d'un câble", "Cassé", "Charge seulement", "Données : USB 2", "Données : à fond"};
+
     /** Deux faces sans fil qui se touchent n'en font plus qu'une, où qu'elles aillent : elles se donnent leur clé par le contact, jamais dans l'air. */
     private static void coller(CadreBE b, Posee x) {
         BlockPos p = b.getBlockPos(); for (int i = -1; i < 6; i++) {
@@ -108,18 +133,21 @@ public final class Liaison {
             if (!suivi(w)) continue;
             for (var e : Postes.de(w).tous.values()) for (Poste b : e) {
                 if (w == l && b.pos.equals(a.pos) && b.pose.equals(a.pose) || !(de(b.pose.id()) instanceof Fiche g)) continue; Lien m = null;
-                if (w == l && f.paire != null && g.paire != null && !a.paire.isEmpty() && a.paire.equals(b.paire)) m = lien(l, b, f.paire, g.paire, o);
-                if (a.canal == b.canal) for (Onde x : f.ondes) if (g.onde(x.genre) instanceof Onde y) {
-                    Lien k = null; if (x.genre.equals("5g")) { var c = moi.reseau() < 0 ? null : Toile.chemin(w, b.ou()); if (c != null && c.reseau() == moi.reseau()) { int n = Math.min(c.barres(), moi.barres()); k = new Lien(w, b, "5g", Math.min(x.bits, y.bits) * PART[n - 1] / 100, x.ms, n); } }
-                    else if (w == l) k = lien(l, b, x, y, o); if (k != null && (m == null || k.bits > m.bits)) m = k;
+                if (w == l && f.paire != null && g.paire != null && !a.paire.isEmpty() && a.paire.equals(b.paire)) m = lien(l, b, vraie(f, a.paire), vraie(g, b.paire), o);
+                for (Onde x : f.ondes) if ((x.contact() || a.canal == b.canal) && x.sens != 2 && g.onde(x.genre) instanceof Onde y && y.sens != 1) {
+                    Lien k = null; if (x.genre.equals("5g") && moi != null) { var c = moi.reseau() < 0 ? null : Toile.chemin(w, b.ou()); if (c != null && c.reseau() == moi.reseau()) { int n = Math.min(c.barres(), moi.barres()); k = new Lien(w, b, "5g", Math.min(x.bits, y.bits) * PART[n - 1] / 100, x.ms, n); } }
+                    else if (w == l && (!x.contact() || enFace(a.pose, b.ou().subtract(o)) && enFace(b.pose, o.subtract(b.ou())))) k = lien(l, b, x, y, o); if (k != null && (m == null || k.bits > m.bits)) m = k;
                 }
                 if (m != null) r.add(m);
             }
         }
         return r;
     }
+    /** Le devant d'une bobine ou d'un œil est à l'opposé de ses contacts ; l'autre doit être là, bien en face. */
+    private static boolean enFace(Pose p, Vec3 v) { var c = p.bion().connecteurs(); if (c.isEmpty()) return true; Vec3 d = Vec3.atLowerCornerOf(Rot.tourner(p.rot(), c.get(0).vers()).getOpposite().getNormal()); double k = d.dot(v); return k > 0 && v.subtract(d.scale(k)).length() < .02; }
     private static Lien lien(ServerLevel l, Poste b, Onde x, Onde y, Vec3 o) {
-        Vec3 v = b.ou(); double p = Math.min(x.portee, y.portee), d = o.distanceTo(v); if (d > p) return null; if (d > 1.5) d += (double) Math.max(x.mur, y.mur) * murs(l, o, v); if (d > p) return null;
+        if (x == null || y == null) return null; if (x.cable()) return o.distanceTo(b.ou()) > x.portee ? null : new Lien(l, b, x.genre, x.bits, x.ms, 4);
+        Vec3 v = b.ou(); double p = Math.min(x.portee, y.portee), d = o.distanceTo(v); if (d > p) return null; if (x.contact()) return new Lien(l, b, x.genre, Math.min(x.bits, y.bits), x.ms, 4); if (d > 1.5) d += (double) Math.max(x.mur, y.mur) * murs(l, o, v); if (d > p) return null;
         int n = Math.clamp((int) Math.ceil(4 * (1 - d / p)), 1, 4); return new Lien(l, b, x.genre, Math.max(1, Math.min(x.bits, y.bits) * PART[n - 1] / 100), x.ms, n);
     }
     private record Entre(ServerLevel l, Vec3 a, Vec3 b) {} private record Compte(int n, long fin) {}
@@ -135,7 +163,7 @@ public final class Liaison {
     private static final class Vague { final Set<Posee> vus = Collections.newSetFromMap(new IdentityHashMap<>()); final Boolean etat; final int ticks; int sauts; Vague(Boolean e, int t) { etat = e; ticks = t; } }
     private record Arrivee(long t, long n, ServerLevel l, Poste vers, Vague v, int essais) {}
     private static final PriorityQueue<Arrivee> FILE = new PriorityQueue<>(Comparator.comparingLong(Arrivee::t).thenComparingLong(Arrivee::n)); private static long numero; private static Vague courante; private static final int FILE_MAX = 4096, SAUTS = 256;
-    static void vider() { FILE.clear(); MURS.clear(); ENVOIS.clear(); PRES.clear(); FICHES.clear(); courante = null; }
+    static void vider() { FILE.clear(); MURS.clear(); ENVOIS.clear(); PRES.clear(); FICHES.clear(); TESTEURS.clear(); courante = null; }
     /** Ces pièces viennent de recevoir un signal : celles qui parlent le répètent. */
     static void partir(List<CadreBE.Noeud> g, Boolean etat, int ticks) {
         Vague v = courante; for (var n : g) if (de(n.p().pose.id()) instanceof Fiche f && f.parle()) {
@@ -152,7 +180,7 @@ public final class Liaison {
     }
     static void tour(MinecraftServer s) {
         long t = s.overworld().getGameTime(); for (int i = 0; i < 512 && !FILE.isEmpty() && FILE.peek().t <= t; i++) arriver(FILE.poll(), t);
-        if (!ENVOIS.isEmpty()) ENVOIS.removeIf(e -> e.avancer(t)); if (t % 10 == 4) approcher(s, t);
+        if (!ENVOIS.isEmpty()) ENVOIS.removeIf(e -> e.avancer(t)); if (t % 10 == 4) approcher(s, t); if (t % 20 == 9) rejuger();
     }
 
     // --- UWB : il mesure la distance au décimètre, donc il sait qui s'approche --------------------------------------------------------------------------
@@ -211,7 +239,7 @@ public final class Liaison {
         while (!q.isEmpty() && n++ < 64 && r.size() < 16) {
             Etape e = q.poll(); if (e.g.stream().anyMatch(m -> vus.contains(m.p()))) continue; for (var m : e.g) vus.add(m.p());
             for (var m : e.g) { Fiche f = de(m.p().pose.id()); if (f == null || !alimente(m.be(), m.p())) continue; if (f.stock > 0 && m.p() != x) r.add(new Trajet(e.l, m.be(), m.p(), e.bits, e.ms, e.par, e.barres)); if (!f.parle()) continue;
-                for (Lien k : liens(e.l, poste(m.be().getBlockPos(), m.p()))) { if (!k.l.isLoaded(k.vers.pos)) { reveiller(k.l, k.vers.pos); continue; } Posee y = la(k.l, k.vers); if (y == null || vus.contains(y)) continue; boolean lent = k.bits < e.bits; q.add(new Etape(k.l, ((CadreBE) k.l.getBlockEntity(k.vers.pos)).relies(y), Math.min(e.bits, k.bits), e.ms + k.ms, lent ? k.genre : e.par, lent ? k.barres : e.barres)); } }
+                for (Lien k : liens(e.l, poste(m.be().getBlockPos(), m.p()))) { if (!k.l.isLoaded(k.vers.pos)) { reveiller(k.l, k.vers.pos); continue; } if (k.genre.equals("hdmi")) continue; /* une image, pas des fichiers */ Posee y = la(k.l, k.vers); if (y == null || vus.contains(y)) continue; boolean lent = k.bits < e.bits; q.add(new Etape(k.l, ((CadreBE) k.l.getBlockEntity(k.vers.pos)).relies(y), Math.min(e.bits, k.bits), e.ms + k.ms, lent ? k.genre : e.par, lent ? k.barres : e.barres)); } }
         }
         return r;
     }
@@ -252,7 +280,7 @@ public final class Liaison {
     private static void geste(ServerPlayer j, LiaisonGeste g) {
         var l = j.serverLevel(); if (!l.isLoaded(g.pos) || !j.canInteractWithBlock(g.pos, 2) || !(l.getBlockEntity(g.pos) instanceof CadreBE b) || !(b.trouver(g.pose) instanceof Posee x) || de(x.pose.id()) == null) return; String mot = "";
         if (g.quoi != 0) { if (!j.mayBuild() || !l.mayInteract(j, g.pos) || Deplacement.verrou(l, g.pos)) return; ListTag f = fichiers(x);
-            if (g.quoi == 1 && de(x.pose.id()).ondes.size() > 0) { x.reglage.putInt("canal", Math.clamp(g.a, 1, 99)); b.setChanged(); noter(b); }
+            if (g.quoi == 1 && de(x.pose.id()).canal()) { x.reglage.putInt("canal", Math.clamp(g.a, 1, 99)); b.setChanged(); noter(b); }
             else if (g.quoi == 2) mot = envoyer(j, b, x, g.a, g.b); else if (g.a >= 0 && g.a < f.size()) { if (g.quoi == 3) mot = imprimer(j, f.getCompound(g.a)); else if (g.quoi == 4) { f.remove(g.a); x.reglage.put("fichiers", f); b.setChanged(); } } }
         montrer(j, b, x, false, mot);
     }
@@ -266,15 +294,16 @@ public final class Liaison {
     static LiaisonVu voir(ServerLevel l, CadreBE b, Posee x, boolean ouvre, String mot) {
         Fiche f = de(x.pose.id()); BlockPos p = b.getBlockPos(); Vec3 v = ou(p, x.pose); List<Ligne> r = new ArrayList<>(); boolean marche = alimente(b, x); if (!marche) r.add(new Ligne("Pas de courant", "une batterie, une prise ou un dock", 3, -1));
         if (f.gps) { boolean ciel = Machines.ciel(l, p); r.add(ciel ? new Ligne("Position", (int) Math.floor(v.x) + ", " + (int) Math.floor(v.y) + ", " + (int) Math.floor(v.z) + "  ± 2 m", 2, -1) : new Ligne("Position", "il ne voit pas le ciel", 3, -1)); }
+        if (f.testeur && marche) { int k = x.reglage.getInt("verdict"); r.add(new Ligne(VERDICTS[k], k == 0 ? "" : k == 1 ? "un fil est coupé" : "charge " + x.reglage.getInt("led") + " / 12", k == 0 ? 0 : k > 2 ? 2 : 3, -1)); }
         if (marche && f.parle()) {
-            var k = liens(l, poste(p, x)); k.sort(Comparator.comparingLong(Lien::bits).reversed()); if (f.paire != null) r.add(x.reglage.getString("paire").isEmpty() ? new Ligne("Pas appairée", "colle-la une fois à une autre", 3, -1) : k.isEmpty() ? new Ligne("Appairée", "l'autre est trop loin", 3, -1) : new Ligne("Appairée", "", 2, -1));
+            var k = liens(l, poste(p, x)); k.sort(Comparator.comparingLong(Lien::bits).reversed()); if (f.cable()) r.add(!x.reglage.contains("bout") ? new Ligne("Un seul bout branché", String.format(Locale.FRENCH, "%.0f m au plus", f.paire.portee), 0, -1) : k.isEmpty() ? new Ligne("Rien ne passe", f.tiroir ? "essaie-le au testeur" : "", 3, -1) : new Ligne("Branché", "", 2, -1)); else if (f.paire != null) r.add(x.reglage.getString("paire").isEmpty() ? new Ligne("Pas appairée", "colle-la une fois à une autre", 3, -1) : k.isEmpty() ? new Ligne("Appairée", "l'autre est trop loin", 3, -1) : new Ligne("Appairée", "", 2, -1));
             int n = 0; for (Lien y : k) { if (n++ == 6) { r.add(new Ligne("… et " + (k.size() - 6) + " autres", "", 0, -1)); break; } CadreBE q = y.l.isLoaded(y.vers.pos) && y.l.getBlockEntity(y.vers.pos) instanceof CadreBE z ? z : null; Posee z = q == null ? null : la(y.l, y.vers); String ou = z == null ? "" : lieu(l, v, f, y.l, q, z); r.add(new Ligne(y.vers.pose.bion().nom() + (ou.isEmpty() ? "" : " " + ou), z == null && q != null ? "éteint" : GENRES.get(y.genre) + " · " + debit(y.bits), z == null && q != null ? 0 : 1, y.barres)); }
-            if (k.isEmpty() && f.paire == null) r.add(new Ligne("Personne sur ce canal", "", 0, -1));
+            if (k.isEmpty() && f.paire == null) r.add(f.canal() ? new Ligne("Personne sur ce canal", "", 0, -1) : f.ondes.get(0).sens == 1 ? new Ligne("Personne en face", "", 0, -1) : f.ondes.get(0).sens == 2 ? new Ligne("Il ne fait que recevoir", "", 1, -1) : new Ligne("Rien contre elle", "", 0, -1));
         }
         List<Fichier> fi = new ArrayList<>(); List<Vers> ve = new ArrayList<>(); float part = -1; if (f.stock > 0) {
             for (Tag g : fichiers(x)) { CompoundTag c = (CompoundTag) g; fi.add(new Fichier(c.getString("n"), c.getString("k"), c.getInt("o"))); } for (Trajet t : memoires(l, b, x)) { String ou = lieu(l, v, f, t.l, t.b, t.x); ve.add(new Vers(t.x.pose.bion().nom() + (ou.isEmpty() ? "" : " " + ou) + (t.par.isEmpty() ? " · contact" : " · " + GENRES.get(t.par)), t.bits, t.ms, t.par.isEmpty() ? -1 : t.barres)); }
             long t = l.getServer().overworld().getGameTime(); for (Envoi e : ENVOIS) if (e.la == l && e.pa.equals(p) && e.a.equals(x.pose)) part = Math.clamp((t - e.debut) / (float) (e.fin - e.debut), 0f, 1f); }
-        return new LiaisonVu(ouvre, p, x.pose, x.pose.bion().nom(), f.ondes.isEmpty() ? 0 : canal(x.reglage), r, f.stock, fi, ve, part, mot);
+        return new LiaisonVu(ouvre, p, x.pose, x.pose.bion().nom(), f.canal() ? canal(x.reglage) : 0, r, f.stock, fi, ve, part, mot);
     }
     public static String debit(long b) { return b >= 10_000_000 ? b / 1_000_000 + " Mbit/s" : b >= 1_000_000 ? String.format(Locale.FRENCH, "%.1f Mbit/s", b / 1e6) : b >= 10_000 ? b / 1000 + " kbit/s" : String.format(Locale.FRENCH, "%.1f kbit/s", b / 1e3); }
     public static String poids(long o) { return o >= 1_000_000_000 ? o / 1_000_000_000 + " Go" : o >= 1_000_000 ? o / 1_000_000 + " Mo" : o >= 1000 ? String.format(Locale.FRENCH, "%.1f Ko", o / 1e3) : o + " o"; }
