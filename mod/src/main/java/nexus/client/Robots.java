@@ -80,7 +80,7 @@ public final class Robots {
         private void touche(GuiGraphics g, int mx, int my, int x, int y, String t, int m, int r, int h) { bouton(g, mx, my, gx + x, gy + y, 50, 24, t, true, m != 0 && marche == m || r != 0 && tourne == r || h != 0 && monte == h, () -> { sm = m; st = r; sh = h; dire(m, r, h); }); }
         @Override void dessin(GuiGraphics g, int mx, int my) {
             t(g, v.gaz() > 100 ? "Drone" : vole() ? "Engin · gaz " + v.gaz() + " %" : "Robot", gx + 10, gy + 9, vole() && v.gaz() < 15 ? Ecrans.VIF : Ecrans.CLAIR); if (v.charge() >= 0) droite(g, v.charge() + " %", gx + larg - 10, gy + 9, v.charge() > 15 ? Ecrans.GRIS : Ecrans.VIF);
-            touche(g, mx, my, 63, 24, "Avance", 1, 0, 0); touche(g, mx, my, 9, 51, "◀ Tourne", 0, -1, 0); touche(g, mx, my, 63, 51, "Recule", -1, 0, 0); touche(g, mx, my, 117, 51, "Tourne ▶", 0, 1, 0); if (vole()) { touche(g, mx, my, 9, 24, "▼ Descend", 0, 0, -1); touche(g, mx, my, 117, 24, "▲ Monte", 0, 0, 1); }
+            touche(g, mx, my, 63, 24, "Avance", 1, 0, 0); touche(g, mx, my, 9, 51, "◀ Tourne", 0, -1, 0); touche(g, mx, my, 63, 51, "Recule", -1, 0, 0); touche(g, mx, my, 117, 51, "Tourne ▶", 0, 1, 0); if (vole()) { touche(g, mx, my, 9, 24, "▼ Bas", 0, 0, -1); touche(g, mx, my, 117, 24, "▲ Haut", 0, 0, 1); }
             if (v.outils() > 0 && !vole()) bouton(g, mx, my, gx + 117, gy + 24, 50, 24, "Outils", true, v.outils() == 2, this::outils);
             serre(g, v.mot().isEmpty() ? (vole() ? "Tes touches, saut et accroupi le conduisent" : "Tes touches pour marcher le conduisent") : v.mot(), gx + 10, gy + 86, 156, v.mot().isEmpty() ? Ecrans.GRIS : Ecrans.VIF);
         }
