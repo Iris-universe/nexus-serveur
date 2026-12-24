@@ -52,8 +52,12 @@ public class EssaisTenue {
         Tenue.geste(j, new Tenue.Geste(1, 1, 1)); h.assertTrue(!la(Tenue.relire(j), "lampe").veut && Paquet.contenu(Paquet.de(s)).get(1).reglage.getBoolean("eteint"), "le clic n'arrête pas la lampe"); p = Tenue.relire(j); double avant = p.joules(); Tenue.servir(p, 20, 0); h.assertTrue(p.joules() == avant, "arrêtée, elle consomme");
         j.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY); h.assertTrue(Tenue.relire(j) == null && Tenue.de(j) == null, "enlevée, elle tourne encore"); fin(h, j);
     }
-    @GameTest(template = "vide") public static void le_bouclier_et_le_froid_protegent(GameTestHelper h) {
-        ServerPlayer j = joueur(h); var src = h.getLevel().damageSources(); var p = porte(j, veste(o("face-bouclier", 28, 23, 22, -1))); Tenue.servir(p, 20, 0); float v = j.getHealth(); j.invulnerableTime = 0; j.hurt(src.hotFloor(), 1); h.assertTrue(j.getHealth() == v, "le magma brûle à travers le bouclier");
+    /** Un joueur qui arrive ne craint rien pendant trois secondes : on les attend. */
+    @GameTest(template = "vide", timeoutTicks = 200) public static void le_bouclier_et_le_froid_protegent(GameTestHelper h) {
+        ServerPlayer j = joueur(h); h.runAfterDelay(70, () -> bruler(h, j));
+    }
+    private static void bruler(GameTestHelper h, ServerPlayer j) {
+        var src = h.getLevel().damageSources(); j.setHealth(20); j.clearFire(); var p = porte(j, veste(o("face-bouclier", 28, 23, 22, -1))); Tenue.servir(p, 20, 0); float v = j.getHealth(); j.invulnerableTime = 0; j.hurt(src.hotFloor(), 1); h.assertTrue(j.getHealth() == v, "le magma brûle à travers le bouclier");
         j.invulnerableTime = 0; j.hurt(src.onFire(), 5); float perdu = v - j.getHealth(); h.assertTrue(Math.abs(perdu - 3) < .01, "le feu : " + perdu); j.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY); Tenue.relire(j); j.setHealth(20); j.invulnerableTime = 0; j.hurt(src.onFire(), 5); h.assertTrue(Math.abs(20 - j.getHealth() - 5) < .01, "sans tenue : " + j.getHealth()); fin(h, j);
     }
     @GameTest(template = "vide") public static void la_tenue_toute_prete_marche(GameTestHelper h) {

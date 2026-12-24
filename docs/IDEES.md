@@ -268,5 +268,6 @@ L'universal suit : `resources/data/universal-suit.json`, `resources/papers/unive
 | Biotech, vêtement vivant ; nanobots | X | écartés : aucun principe à montrer, ce serait de la magie |
 | Contrôle par bruits de bouche | X | écarté : le jeu n'écoute pas le micro du joueur |
 | Salle-simulation, six murs-écrans | X | écartée ici : déjà possible avec les écrans et les projecteurs |
-| Module astronaute, Spacecubion, Galaxion | X | écartés : pas d'espace dans ce monde |
+| Module astronaute | X | écarté : la dimension « Orbite » n'étouffe personne, un scaphandre n'y servirait à rien |
+| Galaxion | X | écarté : une échelle de galaxie, aucune pièce ne la montrerait |
 | Économie de chauffage | X | regroupée avec la thermorégulation : au chaud, on mange moins |

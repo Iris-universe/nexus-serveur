@@ -182,6 +182,7 @@ public final class Tenue {
         static final Type<Liste> T = new Type<>(Registre.id("tenue_liste")); static final StreamCodec<RegistryFriendlyByteBuf, Liste> C = StreamCodec.of((b, v) -> b.writeCollection(v.l, (x, m) -> { x.writeByte(m.place); x.writeShort(m.n); x.writeUtf(m.id, 128); x.writeBoolean(m.vif); x.writeBoolean(m.veut); x.writeByte(m.pct); x.writeUtf(m.non, 64); }), b -> new Liste(b.readList(x -> new Ligne(x.readByte(), x.readShort(), x.readUtf(128), x.readBoolean(), x.readBoolean(), x.readByte(), x.readUtf(64)))));
         @Override public Type<Liste> type() { return T; }
     }
+    private static void lister(ServerPlayer j, List<Ligne> l) { if (j.connection != null && j.connection.hasChannel(Liste.T)) PacketDistributor.sendToPlayer(j, new Liste(l)); }
     /** quoi : 0 dis-moi ce que je porte, 1 arrête ou relance celui-là. */
     public record Geste(int quoi, int place, int n) implements CustomPacketPayload {
         static final Type<Geste> T = new Type<>(Registre.id("tenue_geste")); static final StreamCodec<RegistryFriendlyByteBuf, Geste> C = StreamCodec.of((b, v) -> { b.writeByte(v.quoi); b.writeByte(v.place); b.writeShort(v.n); }, b -> new Geste(b.readByte(), b.readByte(), b.readShort())); @Override public Type<Geste> type() { return T; }
@@ -191,9 +192,9 @@ public final class Tenue {
     }
     static List<Ligne> lignes(Porteur p) { List<Ligne> l = new ArrayList<>(); for (Mod m : p.mods) l.add(new Ligne(m.place, m.n, m.p.pose.id(), m.vif, m.veut, m.f.reserve == null ? -1 : (int) Math.round(100 * m.J / m.f.reserve[0]), m.non)); return l; }
     static void geste(ServerPlayer j, Geste g) {
-        Porteur p = relire(j); if (p == null) { PacketDistributor.sendToPlayer(j, new Liste(List.of())); return; }
+        Porteur p = relire(j); if (p == null) { lister(j, List.of()); return; }
         if (g.quoi == 1 && g.place >= 0 && g.place < PLACES) for (Mod m : p.mods) if (m.place == g.place && m.n == g.n && (m.f.genre.charge() || m.f.genre == Genre.DOUZE || m.f.genre == Genre.AIMANT)) { m.veut = !m.veut; noter(p, g.place, (x, r) -> { if (x.f.reserve != null) r.putInt("J", x.ecrit = (int) x.J); if (x.veut) r.remove(NON); else r.putBoolean(NON, true); }); passer(j, false); }
-        PacketDistributor.sendToPlayer(j, new Liste(lignes(p)));
+        lister(j, lignes(p));
     }
     static void brancher(net.neoforged.neoforge.network.registration.PayloadRegistrar r) { var o = r.optional(); o.playToClient(Etat.T, Etat.C, (p, c) -> nexus.client.Tenues.etat(p)); o.playToClient(Vu.T, Vu.C, (p, c) -> nexus.client.Tenues.vu(p)); o.playToClient(Liste.T, Liste.C, (p, c) -> nexus.client.Tenues.liste(p)); o.playToServer(Geste.T, Geste.C, (p, c) -> geste((ServerPlayer) c.player(), p)); }
     private Tenue() {}
