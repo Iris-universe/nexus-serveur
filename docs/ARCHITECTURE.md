@@ -627,6 +627,19 @@ Un univers décide de quoi il a l'air, sans mod : des données, envoyées à l'e
 - **F9** : tout, sans shaders, rien du tout. Pareil dans Mods → Nexus → Config. Revenir à « tout » redonne une chance à ceux qui étaient coupés.
 - **Pas garanti** : le pilote de la carte compile et exécute le reste. Un pilote qui a un défaut peut encore figer l'écran ou fermer le jeu, une fois. Un clignotement gênant n'est pas reconnu : F9.
 
+### Un ciel qui vit avec les heures (`Ciel`, `Horizon`, `client/Voute`, `client/Lointains`, `client/Ambiance`, `outils/ciel.py`)
+
+Le mod donne un rendu à `minecraft:overworld` (`ciel.json`, écrit par `outils/ciel.py`) : en solo, sur un serveur et à travers les portes, sans rien régler. Un univers qui décrit lui-même son `minecraft:overworld` le remplace. Tout est de la donnée, dans `ciel`, donc un univers peut s'en servir :
+- `heures` : quatre palettes (`jour`, `soir`, `nuit`, `aube` ; haut, horizon, bas, nuage, lueur, force), mélangées selon la hauteur du soleil. `soleil`, `lune` (une matrice 6 × 6 qui suit la phase), `etoiles`, `liens` (étoiles reliées), `voile`, `trame`, `arches`.
+- `tuyaux` et `silhouettes` : des volumes à des centaines de blocs, faits de boîtes (`formes`). `tuyau` + `vitesse` : la silhouette glisse dedans. Bâtis une fois, gardés sur la carte.
+- `univers: true` : chaque autre univers joignable est un astre à sa couleur (`Horizon` envoie la liste toutes les 5 s).
+- `ambiance` : quelques lueurs et sons, rares.
+- `variantes` : d'autres ciels au choix du joueur. **`/ciel`** les liste, `/ciel trame` change, `/ciel normal` rend celui du jeu. C'est dans la config du joueur, pour lui seul. `brouillard.part` et `lumiere.nuit` (la nuit un peu plus claire dehors, jamais dans une grotte) partent avec.
+- **Profondeur des volumes** : `voute_forme.vsh` écrit `z = w - 0.05`, soit une projection deux fois plus loin que la vraie. Un logarithme par sommet ne s'interpole pas pareil sur deux faces parallèles : elles se mélangeaient.
+- Avec un shaderpack d'Iris allumé, c'est son ciel qu'on voit.
+- Sans carte graphique (tout au processeur, 1280 × 720) : environ 15 ms par image de plus que le ciel du jeu.
+- Essayer : `outils/essai-ciel.sh`.
+
 ## Le chemin d'un joueur (`Progres`, `data/nexus/advancement`, `outils/essai-survie.sh`)
 
 - **Le premier fil, ce sont les progrès de Minecraft** (touche L). Critère unique `nexus:fait` `{"quoi": "souder"}`, déclenché par `Progres.fait(joueur, quoi)` là où le geste réussit : commander, aimanter, cubion, inventer, monter, souder, imprimer, cabler, ensemble, ouvrir, sceller. Le mod livre les premiers pas ; la suite est dans l'univers (`data/<univers>/advancement`), qui peut accrocher les siens. Leurs `rewards.recipes` remplissent le livre de recettes.

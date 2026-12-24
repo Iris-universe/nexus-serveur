@@ -12,7 +12,7 @@ void main() {
     vec3 d = ou / loin, n = normalize(normale), f = fond(d);
     vec3 ciel = mix(Horizon, Haut, 0.5 + 0.5 * n.y);
     vec3 soleil = mix(vec3(1.0, 0.93, 0.82), Lueur.rgb * 1.25, Lueur.a) * (1.0 - Nuit) * max(dot(n, Soleil), 0.0);
-    vec3 c = teinte.rgb * (ciel * 0.75 + soleil * 0.85 + vec3(0.10, 0.15, 0.20) * Nuit * (0.6 + 0.4 * n.y));
+    vec3 c = teinte.rgb * (ciel * 0.75 + soleil * 0.85 + vec3(0.17, 0.26, 0.34) * Nuit * (0.6 + 0.4 * n.y));
     float b = 1.0 - exp(-loin / Brume);
     b = max(b, 1.0 - smoothstep(0.0, 0.13, d.y));
     c = mix(c, f, b);

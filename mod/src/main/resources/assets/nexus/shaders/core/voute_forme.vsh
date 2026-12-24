@@ -18,5 +18,5 @@ void main() {
     normale = normalize(mat3(Modele) * Normal);
     allume = UV0.x;
     gl_Position = ProjMat * ModelViewMat * p;
-    gl_Position.z = gl_Position.w * (1.0 - 5e-5 * (1.0 - clamp(log(max(length(p.xyz), 8.0) / 8.0) / 5.6, 0.0, 1.0)));
+    gl_Position.z = gl_Position.w - 0.05 * (allume > 0.5 ? 1.006 : 1.0); // projectif : exact sur toute une face, et trois fois plus loin que le vrai
 }

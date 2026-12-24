@@ -7,7 +7,7 @@ uniform vec3 Soleil;
 
 vec3 fond(vec3 d) {
     float e = d.y;
-    vec3 c = e >= 0.0 ? mix(Horizon, Haut, 1.0 - pow(1.0 - min(e, 1.0), 2.4)) : mix(Horizon, Bas, min(1.0, -e * 2.0));
+    vec3 c = e >= 0.0 ? mix(Horizon, Haut, 1.0 - pow(1.0 - min(e, 1.0), 2.4)) : mix(Horizon, Bas, smoothstep(0.12, 0.75, -e));
     float a = dot(d.xz, Soleil.xz) / max(1e-4, length(d.xz) * length(Soleil.xz));
     float g = Lueur.a * pow(max(a * 0.5 + 0.5, 0.0), 4.0) * exp(-max(e, 0.0) * 4.5);
     c = mix(c, Lueur.rgb, g);

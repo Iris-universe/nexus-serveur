@@ -67,7 +67,7 @@ final class Voute {
         lumiere(soleil, ciel, tourne, projection, clair); lumiere(lunes[l.getMoonPhase() & 7], ciel, tourne, projection, clair);
         if (univers) for (Lointains.Monde w : Lointains.liste()) lumiere(w.forme(), vue, fixe, projection, (.35f + .65f * m[16]) * (.4f + .6f * clair) * w.force());
         if (!solides.isEmpty()) {
-            RenderSystem.disableBlend(); RenderSystem.enableDepthTest(); RenderSystem.depthFunc(GL11.GL_LEQUAL); RenderSystem.depthMask(true); RenderSystem.enableCull(); fond(forme, m); forme.safeGetUniform("Nuit").set(m[16]); forme.safeGetUniform("Brume").set(700f * (1 - .55f * l.getRainLevel(p)));
+            RenderSystem.disableBlend(); RenderSystem.enableDepthTest(); RenderSystem.depthFunc(GL11.GL_LEQUAL); RenderSystem.depthMask(true); RenderSystem.enableCull(); fond(forme, m); forme.safeGetUniform("Nuit").set(m[16]); forme.safeGetUniform("Brume").set(900f * (1 - .55f * l.getRainLevel(p)));
             for (Solide s : solides) { Matrix4f q = place(s, temps); forme.safeGetUniform("Modele").set(q); trace(s.v, forme, vue, projection); } RenderSystem.depthMask(false);
         }
         VertexBuffer.unbind(); RenderSystem.defaultBlendFunc(); RenderSystem.disableBlend(); RenderSystem.enableCull(); RenderSystem.depthMask(true); return true;
@@ -149,7 +149,7 @@ final class Voute {
     }
     /** Un tuyau rond à douze pans, avec ses bagues ; coupé en tronçons pour que la brume le mange peu à peu. */
     private static VertexBuffer tuyau(Vector3f de, Vector3f a, float r, int c, int lampe) {
-        BufferBuilder b = volumes(); Vector3f d = new Vector3f(a).sub(de); float n = d.length(); d.div(n); Vector3f u = new Vector3f(d).cross(0, 1, 0).normalize(), w = new Vector3f(u).cross(d); int N = 32; for (int i = 0; i < N; i++) { float x = i * n / N; cylindre(b, de, d, u, w, x, x + n / N, r, c, 0); cylindre(b, de, d, u, w, x + n / N * .46f, x + n / N * .54f, r * 1.22f, melange(c, 0, .25f), 0); if (lampe >= 0) cylindre(b, de, d, u, w, x + n / N * .492f, x + n / N * .508f, r * 1.26f, lampe, 1); } return Rendu.envoyer(b);
+        BufferBuilder b = volumes(); Vector3f d = new Vector3f(a).sub(de); float n = d.length(); d.div(n); Vector3f u = new Vector3f(d).cross(0, 1, 0).normalize(), w = new Vector3f(u).cross(d); int N = 32; for (int i = 0; i < N; i++) { float x = i * n / N; cylindre(b, de, d, u, w, x, x + n / N, r, c, 0); cylindre(b, de, d, u, w, x + n / N * .46f, x + n / N * .54f, r * 1.16f, melange(c, 0, .25f), 0); if (lampe >= 0) cylindre(b, de, d, u, w, x + n / N * .492f, x + n / N * .508f, r * 1.3f, lampe, 1); } return Rendu.envoyer(b);
     }
     private static void cylindre(BufferBuilder b, Vector3f o, Vector3f d, Vector3f u, Vector3f w, float x0, float x1, float r, int c, float on) {
         final int S = 12; for (int s = 0; s < S; s++) { for (int k = 0; k < 4; k++) { float t = (s + (k >= 2 ? 1 : 0)) * Mth.TWO_PI / S; Vector3f n = new Vector3f(u).mul(Mth.cos(t)).fma(Mth.sin(t), w), p = new Vector3f(o).fma(k == 1 || k == 2 ? x1 : x0, d).fma(r, n); b.addVertex(p.x, p.y, p.z).setUv(on, 0).setColor(0xFF000000 | c).setNormal(n.x, n.y, n.z); }
