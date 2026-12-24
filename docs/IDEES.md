@@ -176,14 +176,16 @@ D'où elle vient (**X** = catalogue du xerboxion, **I** = ses idées), et où el
 
 | Idée | Source | État |
 | --- | --- | --- |
-| Moteur N20 et son driver | X | VERSION, `roue-motrice` ; le moteur seul ne ferait rien en jeu, il est vendu avec sa roue |
-| Roue à joint torique, roue de 65 mm | X | VERSION, la même `roue-motrice` : mêmes effets |
-| Roue folle à bille | X | VERSION, `roue-folle` |
-| Châssis de robot, robot à deux roues | X | VERSION, `chassis-robot` et l'ensemble « Robot à roues » |
-| Xerbot : deux roues, tient debout seul, évite les obstacles | X | VERSION : avec un bion gyro il se passe de roue folle, avec un capteur de distance il contourne |
-| Araignée à huit pattes (spiderbot) | X | VERSION, `patte` et l'ensemble « Araignée » |
-| Recharger sans câble par la face du dessous (cubion maximal) | X | VERSION, pour tout robot : posé sur une machine sous tension, ou contre elle |
-| Robot ramasse-mégots | X | avec le bras, version suivante |
+| Moteur N20 et son driver | X | 0.61.0, `roue-motrice` ; le moteur seul ne ferait rien en jeu, il est vendu avec sa roue |
+| Roue à joint torique, roue de 65 mm | X | 0.61.0, la même `roue-motrice` : mêmes effets |
+| Roue folle à bille | X | 0.61.0, `roue-folle` |
+| Châssis de robot, robot à deux roues | X | 0.61.0, `chassis-robot` et l'ensemble « Robot à roues » |
+| Xerbot : deux roues, tient debout seul, évite les obstacles | X | 0.61.0 : avec un bion gyro il se passe de roue folle, avec un capteur de distance il contourne |
+| Araignée à huit pattes (spiderbot) | X | 0.61.0, `patte` et l'ensemble « Araignée » |
+| Recharger sans câble par la face du dessous (cubion maximal) | X | 0.61.0, pour tout robot : posé sur une machine sous tension, ou contre elle |
+| Robot ramasse-mégots | X | 0.61.0, ensemble « Robot à bras » : il ramasse ce qui est devant lui et l'emporte ; reconnaître un mégot demanderait une vraie IA d'image |
+| Bras 3 axes, base rotative, doigt de pince, main | X | 0.61.0, regroupés dans `bras-robot` : posés seuls, un doigt ou une base ne feraient rien |
+| Manette de jeu pour piloter | I | 0.61.0, `manette` : à 32 blocs, 128 avec une radio ; un `bion-joystick` posé le conduit aussi |
 | Cubion sur tuyau (Ø 35, deux couronnes) | I | déjà là depuis le début ; foreuse de galerie depuis la 0.40 |
 | Caméra sur un tube | I | déjà possible : une `bion-camera` dans un cubion sur tuyau, elle l'arrête quand elle voit quelqu'un |
 | Bion porte (demande l'ouverture) | X | déjà là, `servo` et « Porte sans poignée » |
