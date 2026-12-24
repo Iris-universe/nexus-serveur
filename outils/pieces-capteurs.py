@@ -35,7 +35,8 @@ def thermique(): return [b(19.3, 23, .8, 25.4, 18, 1.4, "#3a1c14")] + oeil(32, 3
 def magneto(): return [b(19.3, 19.3, .8, 25.4, 25.4, 1.4, "#aa282e"), b(30.5, 30.5, .4, 3, 3, 1, "#101218"), b(31.2, 36, .3, 1.6, 7, 1, CLAIR), b(29.6, 37.5, .3, 4.8, 1.6, 1, CLAIR), b(31.2, 21, .3, 1.6, 7, 1, ORANGE)]
 def air(): return [b(16, 18 + 7 * i, .6, 32, 3, 1.4, "#0b0d14") for i in range(4)] + [b(30.5, 45.5, .4, 3, 3, 1, "#c4cad8")]
 def lumiere(): return [b(22, 22, .8, 20, 20, 1.2, "#2454aa")] + oeil(32, 32, 7, .1, 1.6, "#eef2fa", 4) + oeil(32, 32, 4, 0, .8, "#ffe9a8", 3)
-REEL = {"distance": "VL53L5CX", "ultrasons": "HC-SR04", "lidar": "LD06", "radar": "LD2410", "camera": "Pi Camera 3", "thermique": "MLX90640", "magneto": "MMC5983", "air": "BME688 + SCD41", "lumiere": "VEML7700"}
+def sol(): return [b(20.5, 0, 9, 23, 26, 1.6, "#101218"), b(23, 3, 8.6, 18, 20, .6, "#2a8a4a"), b(22, 34, .8, 20, 14, 1.4, "#1c5c46"), b(31, 36, .3, 2, 8, .8, VERT), b(27, 40, .3, 4, 2, .8, VERT), b(33, 42, .3, 4, 2, .8, VERT)]
+REEL = {"distance": "VL53L5CX", "ultrasons": "HC-SR04", "lidar": "LD06", "radar": "LD2410", "camera": "Pi Camera 3", "thermique": "MLX90640", "magneto": "MMC5983", "air": "BME688 + SCD41", "lumiere": "VEML7700", "sol": "sonde capacitive v1.2, 98 × 23 mm"}
 BASE = [N + "xiao_c3", N + "coque", N + "aimant"]
 PIECES = {
  "bion-distance": (distance, "Bion distance", "distance", "Un laser mesure à 4 m ce qu'il a devant. Il traverse le verre. Trop près : il allume le cubion.", [M + "amethyst_shard", M + "glass_pane"], 90),
@@ -46,10 +47,13 @@ PIECES = {
  "bion-thermique": (thermique, "Bion thermique", "thermique", "Il voit la chaleur à 12 m : lave, feu, bêtes. Une face matrice montre son image.", [M + "spyglass", M + "blaze_powder"], 200),
  "bion-magneto": (magneto, "Bion magnétomètre", "magneto", "Il sent le fer à 3 m : blocs, minerai, wagonnets, armures. Ou il dit son cap.", [M + "compass"], 80),
  "bion-air": (air, "Bion air", "air", "Température, humidité, CO₂ ou altitude, là où il est.", [M + "copper_grate", M + "glass_bottle"], 120),
- "bion-lumiere-ambiante": (lumiere, "Bion lumière ambiante", "lumiere", "Il mesure la lumière. La nuit, il allume le cubion.", [M + "daylight_detector"], 60)}
+ "bion-lumiere-ambiante": (lumiere, "Bion lumière ambiante", "lumiere", "Il mesure la lumière. La nuit, il allume le cubion.", [M + "daylight_detector"], 60),
+ "bion-sonde": (sol, "Sonde de champ", "sol", "Plantée à 4 blocs d'un champ, elle dit s'il a soif, ou s'il est mûr. Trop sec : elle allume le cubion.", [M + "copper_ingot", M + "wheat_seeds"], 60)}
 for nom, (f, titre, genre, effet, ing, prix) in PIECES.items():
     cotes = COTES if genre != "lidar" else tuple(c for c in COTES if c != "haut"); corps, clips = boitier(64 if genre != "lidar" else 40, cotes)
-    d = {"etiquettes": ["capteur"], "etat": "idee", "nom": titre, "mm": 64, "effet": effet, "reel": REEL[genre], "prix": prix, "puce": "radio", "connecteurs": clips, "mesure": {"genre": genre}, "boites": corps + f() + voyant()}
+    if genre == "sol":   # le boîtier en haut, la lame dessous, comme plantée
+        cotes = ("sud", "est", "ouest", "haut"); corps, clips = boitier(40, cotes); k = len(cotes); corps = [[*x[:1], x[1] + d, *x[2:4], x[4] + d, *x[5:]] for i, x in enumerate(corps) for d in [16 if len(corps) - k <= i < len(corps) - 1 else 24]]; clips = [{**c, "ou": [c["ou"][0], c["ou"][1] + (24 if c["vers"] == "haut" else 16), c["ou"][2]]} for c in clips]
+    d = {"etiquettes": ["capteur"], "etat": "idee", "nom": titre, "mm": 64, "effet": effet, "reel": REEL[genre], "prix": prix, "puce": "radio", "connecteurs": clips, "mesure": {"genre": genre}, "boites": corps + f() + voyant(y=8 if genre != "sol" else 32)}
     for x in d["boites"]: assert all(0 <= x[i] < x[i + 3] <= 64 for i in range(3)), (nom, x)
     assert len(d["boites"]) <= 256 and len(effet) <= 160, nom; ing = BASE + ing; assert len(ing) <= 9 and all(i[len(N):] in CAT["composants"] for i in ing if i.startswith(N)), nom
     (U / f"pieces/{nom}.json").write_text(json.dumps(d, ensure_ascii=False) + "\n"); q = U / f"data/{ID}/recipe/{nom}.json"; q.parent.mkdir(parents=True, exist_ok=True)

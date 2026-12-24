@@ -1,0 +1,2 @@
+{"rang":17,"nom":"Serrure à carte","effet":"Pose-la, un coffre ou une porte contre son pêne. Accroupi avec ta carte NFC sur le lecteur : lui seul l'ouvrira.","mots":"cadenas, serrure, coffre, porte, carte, nfc, badge, fermer, voler, sécurité","blocs":[
+ {"o":[0,0,0],"pieces":[{"id":"cubion","c":[28,0,2],"rot":8},{"id":"essai:cadenas","c":[30,3,0],"rot":8},{"id":"bion_nfc","c":[30,8,4],"rot":12}]}]}

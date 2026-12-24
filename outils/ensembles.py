@@ -8,7 +8,7 @@ from pathlib import Path
 if len(sys.argv) != 2: raise SystemExit(__doc__)
 U = Path(sys.argv[1]); F = U / "univers.json"; O = json.loads(F.read_text()); ID = O["id"]; NORD, SUD, OUEST, EST = 8, 12, 16, 20
 def p(id, x, y, z, rot=NORD, r=None, mm=False): return {"id": id if id in MOD else f"{ID}:{id}", "mm" if mm else "c": [x, y, z], "rot": rot, **({"r": r} if r else {})}
-MOD = {"cubion", "face_matrice", "face_rgb", "face_batterie", "face_tuyau_a", "face_tuyau_b", "bion_interface", "bion_radio"}
+MOD = {"cubion", "face_matrice", "face_rgb", "face_batterie", "face_tuyau_a", "face_tuyau_b", "bion_interface", "bion_radio", "bion_nfc"}
 def bloc(x, y, z, *l): return {"o": [x, y, z], "pieces": list(l)}
 def tuyau(x, y, z): return {"o": [x, y, z], "genre": "tuyau"}
 def cadre(x, y, z): return {"o": [x, y, z], "genre": "anneau"}
@@ -84,6 +84,8 @@ E = {
   "blocs": [bloc(0, 0, 0, batterie(22, 2, 30), p("cubion", 28, 0, 28), p("bion-curseur", 29, 3, 26), p("lampe", 36, 2, 30))]},
  "pupitre-pilotage": {"nom": "Pupitre de pilotage", "effet": "Un joystick, sa radio et un écran. Il pilote les cubions sur tuyau qui ont une radio, à 128 blocs.", "mots": "joystick, manette, piloter, télécommande, radio, cubion, tuyau",
   "blocs": [bloc(0, 0, 0, p("cubion", 28, 0, 28), p("bion-joystick", 30, 2, 26), p("bion_radio", 36, 2, 30), p("face_matrice", 30, 7, 30, 4))]},
+ "coffre-a-carte": {"nom": "Serrure à carte", "effet": "Pose-la, un coffre ou une porte contre son pêne. Accroupi avec ta carte NFC sur le lecteur : lui seul l'ouvrira.", "mots": "cadenas, serrure, coffre, porte, carte, nfc, badge, fermer, voler, sécurité",
+  "blocs": [bloc(0, 0, 0, p("cubion", 28, 0, 2), p("cadenas", 30, 3, 0), p("bion_nfc", 30, 8, 4, SUD))]},
  "usine": {"nom": "Usine complète", "effet": "Sa foreuse contre la roche, un coffre devant la pince du bout : elle mine, trie, fond, vend, achète et range des bions finis.", "mots": "usine, automatique, chaîne, production, miner, mine, minerai, trier, fondre, four, lingot, magasin, vendre, ligne, robot",
   "blocs": usine(), "roulants": [{"o": [0, 0, 0], "vers": "nord", "pieces": [p("face-foreuse", 0, 0, 0), *PILES, *FACES]}]},
 }

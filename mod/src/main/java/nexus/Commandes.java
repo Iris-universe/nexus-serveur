@@ -17,9 +17,11 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class Commandes {
     enum Genre {
         /** Une pression, un signal d'une seconde. */ BOUTON, /** Pareil, et elle tape sa lettre. */ TOUCHE, /** Il tape ce qu'on tape. */ CLAVIER, /** Le doigt donne un point : de gauche à droite, une valeur. */ TRACKPAD,
-        /** Vingt crans par tour ; on appuie dessus pour couper. */ MOLETTE, /** Quatre sens et un bouton, tant qu'on tient. */ JOYSTICK, /** Une valeur là où on le pousse. */ CURSEUR, /** Un toucher allume, un autre éteint. */ TACTILE;
+        /** Vingt crans par tour ; on appuie dessus pour couper. */ MOLETTE, /** Quatre sens et un bouton, tant qu'on tient. */ JOYSTICK, /** Une valeur là où on le pousse. */ CURSEUR, /** Un toucher allume, un autre éteint. */ TACTILE,
+        /** Il compte les pressions et les signaux. */ COMPTEUR, /** Il apprend ce qu'on tape et le refait au signal. */ MACRO, /** Le regard y sert de main. */ REGARD, /** Il parle. */ BUZZER;
+        /** Il a une valeur, qui circule. */ boolean donne() { return this != MACRO && this != REGARD && this != BUZZER; }
         /** Il donne une valeur de 0 à 100, qui reste. */ boolean dose() { return this == TRACKPAD || this == MOLETTE || this == CURSEUR; }
-        /** La molette de la souris agit dessus. */ boolean roule() { return this == MOLETTE || this == CURSEUR || this == TOUCHE; }
+        /** La molette de la souris agit dessus. */ boolean roule() { return this == MOLETTE || this == CURSEUR || this == TOUCHE || this == COMPTEUR || this == BUZZER; }
     }
     static Genre lire(JsonObject o) { try { return Genre.valueOf(Univers.texte(o, "genre", "").toUpperCase(Locale.ROOT)); } catch (IllegalArgumentException e) { throw new IllegalStateException("commande : genre parmi " + Arrays.toString(Genre.values()).toLowerCase(Locale.ROOT)); } }
     private static final Map<String, Optional<Genre>> GENRES = new ConcurrentHashMap<>();
@@ -39,13 +41,13 @@ public final class Commandes {
     private record Tenu(BlockPos pos, Pose pose) {}
     private static final Map<ServerLevel, Map<Tenu, Long>> TENUS = new WeakHashMap<>();
     /** Clic droit tenu : le jeu le répète tous les 4 tours. */ private static final int LACHE = 6;
-    static void vider() { TENUS.clear(); GENRES.clear(); }
+    static void vider() { TENUS.clear(); GENRES.clear(); JEUX.clear(); YEUX.clear(); }
     static void tour(ServerLevel l) {
-        var m = TENUS.get(l); if (m == null || m.isEmpty()) return; long t = l.getGameTime(); List<Tenu> q = new ArrayList<>(); for (var e : m.entrySet()) if (e.getValue() <= t) q.add(e.getKey());
+        if (!JEUX.isEmpty()) jouer(l); if (l.getGameTime() % 4 == 0) regarder(l); var m = TENUS.get(l); if (m == null || m.isEmpty()) return; long t = l.getGameTime(); List<Tenu> q = new ArrayList<>(); for (var e : m.entrySet()) if (e.getValue() <= t) q.add(e.getKey());
         for (Tenu k : q) { m.remove(k); if (l.isLoaded(k.pos) && l.getBlockEntity(k.pos) instanceof CadreBE b && b.trouver(k.pose) instanceof Posee x) lacher(b, x); }
     }
     private static boolean tenir(ServerLevel l, CadreBE b, Posee x) { return TENUS.computeIfAbsent(l, k -> new HashMap<>()).put(new Tenu(b.getBlockPos().immutable(), x.pose), l.getGameTime() + (genre(x.pose.id()) == Genre.CLAVIER ? 12 : LACHE)) != null; }
-    private static void lacher(CadreBE b, Posee x) { Genre g = genre(x.pose.id()); if (g == Genre.JOYSTICK && x.reglage.getInt(Valeurs.VAL) > 0 || g == Genre.CLAVIER) piloter(b, x, 0, 0); if (g != Genre.CLAVIER) Valeurs.dire(b, x, etat(x, 0)); }
+    private static void lacher(CadreBE b, Posee x) { Genre g = genre(x.pose.id()); if (g == Genre.JOYSTICK && x.reglage.getInt(Valeurs.VAL) > 0 || g == Genre.CLAVIER) { piloter(b, x, 0, 0); retenir(b, x, LACHEE); } if (g != Genre.CLAVIER) Valeurs.dire(b, x, etat(x, 0)); }
     /** Où ce point du bloc tombe sur sa façade, de 0 à 1 : de gauche à droite et de bas en haut, vu de devant. */
     static double[] ou(Pose p, Vec3 v) { Vec3 d = v.subtract(p.boite().getCenter()); AABB a = p.boite(); return new double[]{.5 - cote(p, Direction.EAST, d, a), .5 + cote(p, Direction.UP, d, a)}; }
     private static double cote(Pose p, Direction d, Vec3 v, AABB a) { Direction s = Rot.tourner(p.rot(), d); return v.dot(Vec3.atLowerCornerOf(s.getNormal())) / s.getAxis().choose(a.getXsize(), a.getYsize(), a.getZsize()); }
@@ -59,6 +61,10 @@ public final class Commandes {
             case CURSEUR -> doser(b, x, (int) Math.round(100 * Math.clamp((u - .1) / .8, 0, 1)));
             case MOLETTE -> { if (deja(l, x)) return; son(b, true); if (x.reglage.getInt(Valeurs.VAL) > 0) { x.reglage.putInt("garde", x.reglage.getInt(Valeurs.VAL)); doser(b, x, 0); } else doser(b, x, x.reglage.contains("garde") ? x.reglage.getInt("garde") : 100); }
             case TACTILE -> { if (deja(l, x)) return; boolean oui = x.reglage.getInt(Valeurs.VAL) == 0; son(b, oui); Valeurs.dire(b, x, etat(x, oui ? 1 : 0)); Valeurs.tenir(b, x, oui); }
+            case COMPTEUR -> { if (deja(l, x)) return; son(b, true); int n = x.reglage.getInt(Valeurs.VAL); compter(b, x, u > .8 ? 0 : v >= .5 ? n + 1 : n - 1); }
+            case MACRO -> { if (deja(l, x)) return; son(b, true); JEUX.remove(x); if (x.reglage.getBoolean("apprend")) x.reglage.remove("apprend"); else { x.reglage.putBoolean("apprend", true); x.reglage.remove("suite"); x.recu = 0; } b.setChanged(); }
+            case BUZZER -> { if (!deja(l, x)) parler(b, x); }
+            case REGARD -> {}
             case JOYSTICK -> {
                 double a = u - .5, c = v - .5; int k = Math.abs(a) < .16 && Math.abs(c) < .16 ? 5 : Math.abs(c) >= Math.abs(a) ? c > 0 ? 1 : 3 : a > 0 ? 2 : 4; boolean tenait = tenir(l, b, x); if (tenait && x.reglage.getInt(Valeurs.VAL) == k) return;
                 Valeurs.dire(b, x, etat(x, k)); if (k == 5) { son(b, true); b.impulsion(x, 20); return; } diriger(b, x, k);
@@ -71,7 +77,7 @@ public final class Commandes {
     /** La molette de la souris, au-dessus d'un contrôle. */
     static void rouler(ServerPlayer j, Reseau.Rouler r) {
         ServerLevel l = j.serverLevel(); if (!(touche(j, r.pos(), r.pose()) instanceof CadreBE b)) return; Posee x = b.trouver(r.pose()); Genre g = genre(x.pose.id()); if (g == null || !g.roule()) return; int s = Integer.signum(r.sens());
-        if (g == Genre.TOUCHE) { x.reglage.putInt("lettre", Math.floorMod(lettre(x) + s, 36)); b.setChanged(); Valeurs.dire(b, x, etat(x, 0)); } else doser(b, x, Math.clamp(x.reglage.getInt(Valeurs.VAL) + 5 * s, 0, 100));
+        if (g == Genre.TOUCHE) { x.reglage.putInt("lettre", Math.floorMod(lettre(x) + s, 36)); b.setChanged(); Valeurs.dire(b, x, etat(x, 0)); } else if (g == Genre.COMPTEUR) compter(b, x, x.reglage.getInt(Valeurs.VAL) + s); else if (g == Genre.BUZZER) { x.reglage.putInt("dit", Math.floorMod(x.reglage.getInt("dit") + s, Paroles.CHOIX.size())); b.setChanged(); } else doser(b, x, Math.clamp(x.reglage.getInt(Valeurs.VAL) + 5 * s, 0, 100));
         l.playSound(null, r.pos(), SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.BLOCKS, .08f, 1.8f);
     }
     static void touches(ServerPlayer j, Reseau.Taper r) { if (r.touche() < 0 || r.touche() >= TOUCHES || !(touche(j, r.pos(), r.pose()) instanceof CadreBE b)) return; Posee x = b.trouver(r.pose()); if (genre(x.pose.id()) != Genre.CLAVIER) return; son(b, false); taper(b, x, r.touche()); }
@@ -86,14 +92,42 @@ public final class Commandes {
     /** Une touche tapée : les bions inventés l'entendent, une matrice l'écrit, les flèches pilotent, entrée donne un signal. */
     static void taper(CadreBE b, Posee x, int k) {
         for (var n : b.relies(x)) Programme.evenement(n.be(), n.p(), Programme.Sorte.TOUCHE, k); String m = x.reglage.getString("mot");
-        if (k >= HAUT) { tenir((ServerLevel) b.getLevel(), b, x); diriger(b, x, k - HAUT + 1); return; } if (genre(x.pose.id()) != Genre.CLAVIER) return;
+        if (k < HAUT) retenir(b, x, k); if (k >= HAUT) { tenir((ServerLevel) b.getLevel(), b, x); diriger(b, x, k - HAUT + 1); return; } if (genre(x.pose.id()) != Genre.CLAVIER) return;
         if (k == ENTREE) { b.impulsion(x, 40); m = ""; } else if (k == EFFACER) m = m.isEmpty() ? m : m.substring(0, m.length() - 1); else { m += k == ESPACE ? " " : nom(k); if (m.length() > MOT) m = m.substring(m.length() - MOT); }
         x.reglage.putString("mot", m); b.setChanged(); Valeurs.dire(b, x, etat(x, m.length()));
     }
     /** 1 haut, 2 droite, 3 bas, 4 gauche : un cubion sur tuyau avance, recule ou tourne ; en haut les machines marchent, en bas elles s'arrêtent. */
     private static void diriger(CadreBE b, Posee x, int k) {
-        if (genre(x.pose.id()) == Genre.JOYSTICK) for (var n : b.relies(x)) Programme.evenement(n.be(), n.p(), Programme.Sorte.TOUCHE, HAUT + k - 1);
+        retenir(b, x, HAUT + k - 1); if (genre(x.pose.id()) != Genre.CLAVIER) for (var n : b.relies(x)) Programme.evenement(n.be(), n.p(), Programme.Sorte.TOUCHE, HAUT + k - 1);
         piloter(b, x, k == 1 ? 1 : k == 3 ? -1 : 0, k == 2 ? 1 : k == 4 ? -1 : 0); if (k == 1 || k == 3) Automate.commander(b.relies(x), k == 1);
+    }
+    // --- compter, apprendre, regarder, parler ---------------------------------------------------------------------------------------------
+    private static void compter(CadreBE b, Posee x, int n) { Valeurs.dire(b, x, etat(x, Math.clamp(n, 0, 9999))); }
+    private static void parler(CadreBE b, Posee x) { int k = Math.floorMod(x.reglage.getInt("dit"), Paroles.CHOIX.size()); if (k > 0) { Paroles.dire(b, x, List.of(Paroles.CHOIX.get(k))); return; } Integer v = Valeurs.pour(b, x); if (v != null) Paroles.dire(b, x, Paroles.nombre(v)); }
+    /** Son cubion vient de s'allumer. */
+    static void signal(CadreBE b, Posee x) { Genre g = genre(x.pose.id()); if (g == Genre.COMPTEUR) compter(b, x, x.reglage.getInt(Valeurs.VAL) + 1); else if (g == Genre.BUZZER) parler(b, x); else if (g == Genre.MACRO && !x.reglage.getBoolean("apprend") && x.reglage.contains("suite")) JEUX.putIfAbsent(x, new Jeu(b, x)); }
+    /** Une flèche ou un joystick vient d'être lâché. */ static final int LACHEE = 43; private static final int SUITE = 128, ATTENTE = 200;
+    /** Un bion qui apprend, dans la machine où l'on tape : la touche, et combien de tours après la précédente (dix secondes au plus). */
+    private static void retenir(CadreBE b, Posee de, int k) {
+        long t = b.getLevel().getGameTime(); for (var n : b.relies(de)) if (n.p() != de && genre(n.p().pose.id()) == Genre.MACRO && n.p().reglage.getBoolean("apprend")) { int[] s = n.p().reglage.getIntArray("suite"); if (s.length >= SUITE || s.length == 0 && k == LACHEE) continue; s = Arrays.copyOf(s, s.length + 1); s[s.length - 1] = (int) (s.length == 1 ? 0 : Math.clamp(t - n.p().recu, 0, ATTENTE)) << 8 | k; n.p().recu = t; n.p().reglage.putIntArray("suite", s); n.be().setChanged(); }
+    }
+    private static final class Jeu { final CadreBE b; final int[] s; int i; long t; Jeu(CadreBE b, Posee x) { this.b = b; s = x.reglage.getIntArray("suite"); t = b.getLevel().getGameTime() + 1; } }
+    private static final Map<Posee, Jeu> JEUX = new IdentityHashMap<>();
+    /** Il refait la suite, au même rythme. S'il y a un clavier dans la machine, c'est lui qui l'écrit. */
+    private static void jouer(ServerLevel l) {
+        long t = l.getGameTime(); for (Posee x : List.copyOf(JEUX.keySet())) { Jeu q = JEUX.get(x); if (q == null || q.b.getLevel() != l || q.t > t) continue; if (q.b.isRemoved() || q.b.trouver(x.pose) != x) { JEUX.remove(x); continue; }
+            int k = q.s[q.i] & 255; if (k == LACHEE) piloter(q.b, x, 0, 0); else { CadreBE.Noeud c = null; for (var n : q.b.relies(x)) if (genre(n.p().pose.id()) == Genre.CLAVIER) { c = n; break; } if (k >= HAUT) diriger(q.b, x, k - HAUT + 1); else if (c != null) taper(c.be(), c.p(), k); else for (var n : q.b.relies(x)) Programme.evenement(n.be(), n.p(), Programme.Sorte.TOUCHE, k); if (k == ENTREE && c == null) q.b.impulsion(x, 40); }
+            if (++q.i >= q.s.length) { JEUX.remove(x); if (k >= HAUT && k != LACHEE) piloter(q.b, x, 0, 0); } else q.t = t + Math.max(1, q.s[q.i] >> 8); }
+    }
+    private static final Map<ServerLevel, Set<BlockPos>> YEUX = new WeakHashMap<>(); static final int LOIN = 8;
+    static void entrer(ServerLevel l, CadreBE b) { boolean un = false; for (Posee p : b.poses()) un |= genre(p.pose.id()) == Genre.REGARD; var s = YEUX.computeIfAbsent(l, k -> new LinkedHashSet<>()); if (un) s.add(b.getBlockPos().immutable()); else s.remove(b.getBlockPos()); }
+    /** Qui regarde une commande d'une machine à œil, à 8 blocs, et s'accroupit : c'est comme un clic, mains libres. Rien de visé à commander : tout le cubion bascule. */
+    private static void regarder(ServerLevel l) {
+        var s = YEUX.get(l); if (s == null || s.isEmpty()) return; for (ServerPlayer j : l.players()) {
+            if (!j.isShiftKeyDown() || j.isSpectator() || !j.mayBuild()) continue; BlockPos la = null; for (BlockPos p : s) if (p.closerToCenterThan(j.position(), LOIN + 2)) { la = p; break; } if (la == null) continue; Vec3 a = j.getEyePosition(); BlockHitResult h = l.clip(new net.minecraft.world.level.ClipContext(a, a.add(j.getViewVector(1).scale(LOIN)), net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, j));
+            if (h.getType() != HitResult.Type.BLOCK || !(l.getBlockEntity(h.getBlockPos()) instanceof CadreBE b) || !l.mayInteract(j, h.getBlockPos())) continue; Vec3 v = h.getLocation().subtract(Vec3.atLowerCornerOf(h.getBlockPos())); Posee x = b.vise(v, false); if (x == null || b.relies(x).stream().noneMatch(n -> genre(n.p().pose.id()) == Genre.REGARD)) continue;
+            Genre g = genre(x.pose.id()); if (g == Genre.CLAVIER) continue; if (g != null && g != Genre.REGARD) clic(j, b, x, v); else if (!deja(l, x)) { son(b, true); b.basculer(x); }
+        }
     }
     static final int PRES = 4;
     /** Les cubions sur tuyau tout près ; avec un bion radio, tous ceux qui en ont un aussi, à 128 blocs. */
@@ -107,7 +141,7 @@ public final class Commandes {
     static Valeurs.Lecture etat(Posee x, int v) {
         int y = x.reglage.getInt("y"); String mot = x.reglage.getString("mot"); return switch (genre(x.pose.id())) {
             case MOLETTE, CURSEUR -> new Valeurs.Lecture(v, v, null); case TRACKPAD -> new Valeurs.Lecture(v, v, t -> point(t, v, y)); case CLAVIER -> new Valeurs.Lecture(v, 100.0 * v / MOT, t -> Valeurs.ecrit(t, mot)); case TOUCHE -> { String s = nom(lettre(x)); yield new Valeurs.Lecture(v, 100.0 * v, t -> Valeurs.ecrit(t, s)); }
-            case JOYSTICK -> new Valeurs.Lecture(v, 20.0 * v, t -> fleche(t, v)); case BOUTON, TACTILE -> new Valeurs.Lecture(v, 100.0 * v, t -> plein(t, v > 0)); };
+            case JOYSTICK -> new Valeurs.Lecture(v, 20.0 * v, t -> fleche(t, v)); case COMPTEUR -> new Valeurs.Lecture(v, (double) v, null); default -> new Valeurs.Lecture(v, 100.0 * v, t -> plein(t, v > 0)); };
     }
     private static byte[] plein(int t, boolean oui) { byte[] d = new byte[t * t]; int m = t / 4; for (int y = m; y < t - m; y++) for (int x = m; x < t - m; x++) if (oui || y == m || y == t - m - 1 || x == m || x == t - m - 1) d[y * t + x] = (byte) (t == Dessin.COULEURS ? oui ? 0x0C : 0x15 : 0x30); return d; }
     private static byte[] point(int t, int u, int v) { byte[] d = new byte[t * t]; int x = Math.min(t - 1, u * t / 100), y = t - 1 - Math.min(t - 1, v * t / 100); for (int i = 0; i < t; i++) if (t == Dessin.COULEURS) d[y * t + i] = d[i * t + x] = 0x01; d[y * t + x] = (byte) (t == Dessin.COULEURS ? 0x3F : 0x30); return d; }
@@ -116,7 +150,7 @@ public final class Commandes {
         for (int y = 0; y < t; y++) for (int x = 0; x < t; x++) { int a = k == 1 ? y : k == 3 ? t - 1 - y : k == 4 ? x : t - 1 - x, b = k % 2 == 1 ? x : y, h = Math.min(a, m) - t / 8; if (h >= 0 && (a < m ? b >= m - 1 - h && b <= m + h : a < t - t / 8 && Math.abs(2 * b - t + 1) <= t / 4)) d[y * t + x] = c; } return d;
     }
     /** Sous le viseur. */
-    static String texte(Posee x) { int v = x.reglage.getInt(Valeurs.VAL); return switch (genre(x.pose.id())) { case MOLETTE, CURSEUR, TRACKPAD -> v + " %"; case TOUCHE -> nom(lettre(x)); case CLAVIER -> x.reglage.getString("mot"); case TACTILE -> v > 0 ? "allumé" : "éteint"; default -> ""; }; }
+    static String texte(Posee x) { int v = x.reglage.getInt(Valeurs.VAL); return switch (genre(x.pose.id())) { case MOLETTE, CURSEUR, TRACKPAD -> v + " %"; case TOUCHE -> nom(lettre(x)); case CLAVIER -> x.reglage.getString("mot"); case COMPTEUR -> "" + v; case BUZZER -> Paroles.NOMS.get(Math.floorMod(x.reglage.getInt("dit"), Paroles.NOMS.size())); case MACRO -> { int n = 0; for (int k : x.reglage.getIntArray("suite")) if ((k & 255) != LACHEE) n++; yield x.reglage.getBoolean("apprend") ? "apprend · " + n : n == 0 ? "rien appris" : n + (n > 1 ? " touches" : " touche"); } case TACTILE -> v > 0 ? "allumé" : "éteint"; default -> ""; }; }
     /** La machine a changé : ce qui vient de s'y clipser doit suivre aussi. */
     static void redire(CadreBE b, Posee x) { Genre g = genre(x.pose.id()); int v = x.reglage.getInt(Valeurs.VAL); boolean la = x.reglage.contains(Valeurs.VAL); x.reglage.remove(Valeurs.VAL); Valeurs.dire(b, x, etat(x, v)); if (g.dose() && la) { Valeurs.forcer(b, x, v); Valeurs.tenir(b, x, v > 0); } else if (g == Genre.TACTILE && la) Valeurs.tenir(b, x, v > 0); }
     private Commandes() {}

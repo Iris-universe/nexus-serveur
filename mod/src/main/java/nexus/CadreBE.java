@@ -122,7 +122,7 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
     }
     void change() {
         vue = pleine = null; groupes = null; ecoute = -1; setChanged();
-        if (level != null && !level.isClientSide) { Machines.change(this); if (level instanceof ServerLevel s) { Capteurs.entrer(s, this); Valeurs.change(s, worldPosition); } if (vide()) level.removeBlock(worldPosition, false); else rafraichir(); }
+        if (level != null && !level.isClientSide) { Machines.change(this); if (level instanceof ServerLevel s) { Capteurs.entrer(s, this); Commandes.entrer(s, this); Valeurs.change(s, worldPosition); } if (vide()) level.removeBlock(worldPosition, false); else rafraichir(); }
     }
 
     // --- le signal : il suit les connecteurs (Connecteur.lies), d'un bion à l'autre et d'un bloc à l'autre --------------------------
@@ -217,7 +217,7 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
         BlockState s = getBlockState(), v = portail() ? s : s.setValue(CadreBlock.ACTIF, on).setValue(CadreBlock.LUMIERE, lum);   // celle d'un portail : sa charge (Portail)
         if (v != s) level.setBlock(worldPosition, v, Block.UPDATE_ALL);
         level.sendBlockUpdated(worldPosition, s, v, Block.UPDATE_CLIENTS);
-        for (Posee p : allumees) Univers.faire("signal", p.pose.id(), (ServerLevel) level, p.pose.boite().getCenter().add(Vec3.atLowerCornerOf(worldPosition)), null, null, null);
+        for (Posee p : allumees) Commandes.signal(this, p); for (Posee p : allumees) Univers.faire("signal", p.pose.id(), (ServerLevel) level, p.pose.boite().getCenter().add(Vec3.atLowerCornerOf(worldPosition)), null, null, null);
         // un seul rendez-vous à la fois par bloc : court, pour ne jamais rater la plus proche extinction
         if (reste != Long.MAX_VALUE) level.scheduleTick(worldPosition, v.getBlock(), (int) Math.min(reste, 10));
     }
@@ -259,7 +259,7 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
         }
         return f;
     }
-    @Override public void onLoad() { super.onLoad(); if (level != null && level.isClientSide && !cables.isEmpty()) nexus.client.Electricite.suivre(this); if (level != null && level.isClientSide) { nexus.client.Convois.suivre(this); nexus.client.Projecteurs.suivre(this); } if (level != null && level.isClientSide && Imprimante.occupe(poses)) nexus.client.Impression.suivre(this); if (level != null && level.isClientSide && Brasage.occupe(poses)) nexus.client.Soudage.suivre(this); if (level instanceof ServerLevel s && Radio.concerne(this)) Radio.entrer(s, worldPosition); if (level != null && !level.isClientSide) { if (level instanceof ServerLevel s) Capteurs.entrer(s, this); Machines.charge(this); Automate.reveiller(this); Programme.charge(this); Imprimante.charge(this); Brasage.charge(this); if (vide()) level.scheduleTick(worldPosition, getBlockState().getBlock(), 1); } }
+    @Override public void onLoad() { super.onLoad(); if (level != null && level.isClientSide && !cables.isEmpty()) nexus.client.Electricite.suivre(this); if (level != null && level.isClientSide) { nexus.client.Convois.suivre(this); nexus.client.Projecteurs.suivre(this); } if (level != null && level.isClientSide && Imprimante.occupe(poses)) nexus.client.Impression.suivre(this); if (level != null && level.isClientSide && Brasage.occupe(poses)) nexus.client.Soudage.suivre(this); if (level instanceof ServerLevel s && Radio.concerne(this)) Radio.entrer(s, worldPosition); if (level != null && !level.isClientSide) { if (level instanceof ServerLevel s) { Capteurs.entrer(s, this); Commandes.entrer(s, this); } Machines.charge(this); Automate.reveiller(this); Programme.charge(this); Imprimante.charge(this); Brasage.charge(this); if (vide()) level.scheduleTick(worldPosition, getBlockState().getBlock(), 1); } }
     /** Le bion où se branche un câble : le haut de sa forme ; null s'il n'y en a pas. */
     public Vec3 borne(int n) { if (portail()) return accroche(); for (Posee p : poses) if (p.pose.bion() != null && p.pose.bion().secteur() && (n == 0 || Borne.de(worldPosition, p.pose).n() == n)) { AABB b = p.pose.boite(); return new Vec3(worldPosition.getX() + (b.minX + b.maxX) / 2, worldPosition.getY() + b.maxY, worldPosition.getZ() + (b.minZ + b.maxZ) / 2); } return null; }
     /** Le câble tient au connecteur d'une face libre du cadre : devant ou derrière d'abord, jamais dans le passage si on peut. */

@@ -1,0 +1,577 @@
+{
+"voix.0": {
+"sounds": [
+"nexus:voix/0"
+]
+},
+"voix.1": {
+"sounds": [
+"nexus:voix/1"
+]
+},
+"voix.2": {
+"sounds": [
+"nexus:voix/2"
+]
+},
+"voix.3": {
+"sounds": [
+"nexus:voix/3"
+]
+},
+"voix.4": {
+"sounds": [
+"nexus:voix/4"
+]
+},
+"voix.5": {
+"sounds": [
+"nexus:voix/5"
+]
+},
+"voix.6": {
+"sounds": [
+"nexus:voix/6"
+]
+},
+"voix.7": {
+"sounds": [
+"nexus:voix/7"
+]
+},
+"voix.8": {
+"sounds": [
+"nexus:voix/8"
+]
+},
+"voix.9": {
+"sounds": [
+"nexus:voix/9"
+]
+},
+"voix.10": {
+"sounds": [
+"nexus:voix/10"
+]
+},
+"voix.11": {
+"sounds": [
+"nexus:voix/11"
+]
+},
+"voix.12": {
+"sounds": [
+"nexus:voix/12"
+]
+},
+"voix.13": {
+"sounds": [
+"nexus:voix/13"
+]
+},
+"voix.14": {
+"sounds": [
+"nexus:voix/14"
+]
+},
+"voix.15": {
+"sounds": [
+"nexus:voix/15"
+]
+},
+"voix.16": {
+"sounds": [
+"nexus:voix/16"
+]
+},
+"voix.17": {
+"sounds": [
+"nexus:voix/17"
+]
+},
+"voix.18": {
+"sounds": [
+"nexus:voix/18"
+]
+},
+"voix.19": {
+"sounds": [
+"nexus:voix/19"
+]
+},
+"voix.20": {
+"sounds": [
+"nexus:voix/20"
+]
+},
+"voix.21": {
+"sounds": [
+"nexus:voix/21"
+]
+},
+"voix.22": {
+"sounds": [
+"nexus:voix/22"
+]
+},
+"voix.23": {
+"sounds": [
+"nexus:voix/23"
+]
+},
+"voix.24": {
+"sounds": [
+"nexus:voix/24"
+]
+},
+"voix.25": {
+"sounds": [
+"nexus:voix/25"
+]
+},
+"voix.26": {
+"sounds": [
+"nexus:voix/26"
+]
+},
+"voix.27": {
+"sounds": [
+"nexus:voix/27"
+]
+},
+"voix.28": {
+"sounds": [
+"nexus:voix/28"
+]
+},
+"voix.29": {
+"sounds": [
+"nexus:voix/29"
+]
+},
+"voix.30": {
+"sounds": [
+"nexus:voix/30"
+]
+},
+"voix.31": {
+"sounds": [
+"nexus:voix/31"
+]
+},
+"voix.32": {
+"sounds": [
+"nexus:voix/32"
+]
+},
+"voix.33": {
+"sounds": [
+"nexus:voix/33"
+]
+},
+"voix.34": {
+"sounds": [
+"nexus:voix/34"
+]
+},
+"voix.35": {
+"sounds": [
+"nexus:voix/35"
+]
+},
+"voix.36": {
+"sounds": [
+"nexus:voix/36"
+]
+},
+"voix.37": {
+"sounds": [
+"nexus:voix/37"
+]
+},
+"voix.38": {
+"sounds": [
+"nexus:voix/38"
+]
+},
+"voix.39": {
+"sounds": [
+"nexus:voix/39"
+]
+},
+"voix.40": {
+"sounds": [
+"nexus:voix/40"
+]
+},
+"voix.41": {
+"sounds": [
+"nexus:voix/41"
+]
+},
+"voix.42": {
+"sounds": [
+"nexus:voix/42"
+]
+},
+"voix.43": {
+"sounds": [
+"nexus:voix/43"
+]
+},
+"voix.44": {
+"sounds": [
+"nexus:voix/44"
+]
+},
+"voix.45": {
+"sounds": [
+"nexus:voix/45"
+]
+},
+"voix.46": {
+"sounds": [
+"nexus:voix/46"
+]
+},
+"voix.47": {
+"sounds": [
+"nexus:voix/47"
+]
+},
+"voix.48": {
+"sounds": [
+"nexus:voix/48"
+]
+},
+"voix.49": {
+"sounds": [
+"nexus:voix/49"
+]
+},
+"voix.50": {
+"sounds": [
+"nexus:voix/50"
+]
+},
+"voix.51": {
+"sounds": [
+"nexus:voix/51"
+]
+},
+"voix.52": {
+"sounds": [
+"nexus:voix/52"
+]
+},
+"voix.53": {
+"sounds": [
+"nexus:voix/53"
+]
+},
+"voix.54": {
+"sounds": [
+"nexus:voix/54"
+]
+},
+"voix.55": {
+"sounds": [
+"nexus:voix/55"
+]
+},
+"voix.56": {
+"sounds": [
+"nexus:voix/56"
+]
+},
+"voix.57": {
+"sounds": [
+"nexus:voix/57"
+]
+},
+"voix.58": {
+"sounds": [
+"nexus:voix/58"
+]
+},
+"voix.59": {
+"sounds": [
+"nexus:voix/59"
+]
+},
+"voix.60": {
+"sounds": [
+"nexus:voix/60"
+]
+},
+"voix.61": {
+"sounds": [
+"nexus:voix/61"
+]
+},
+"voix.62": {
+"sounds": [
+"nexus:voix/62"
+]
+},
+"voix.63": {
+"sounds": [
+"nexus:voix/63"
+]
+},
+"voix.64": {
+"sounds": [
+"nexus:voix/64"
+]
+},
+"voix.65": {
+"sounds": [
+"nexus:voix/65"
+]
+},
+"voix.66": {
+"sounds": [
+"nexus:voix/66"
+]
+},
+"voix.67": {
+"sounds": [
+"nexus:voix/67"
+]
+},
+"voix.68": {
+"sounds": [
+"nexus:voix/68"
+]
+},
+"voix.69": {
+"sounds": [
+"nexus:voix/69"
+]
+},
+"voix.70": {
+"sounds": [
+"nexus:voix/70"
+]
+},
+"voix.71": {
+"sounds": [
+"nexus:voix/71"
+]
+},
+"voix.72": {
+"sounds": [
+"nexus:voix/72"
+]
+},
+"voix.73": {
+"sounds": [
+"nexus:voix/73"
+]
+},
+"voix.74": {
+"sounds": [
+"nexus:voix/74"
+]
+},
+"voix.75": {
+"sounds": [
+"nexus:voix/75"
+]
+},
+"voix.76": {
+"sounds": [
+"nexus:voix/76"
+]
+},
+"voix.77": {
+"sounds": [
+"nexus:voix/77"
+]
+},
+"voix.78": {
+"sounds": [
+"nexus:voix/78"
+]
+},
+"voix.79": {
+"sounds": [
+"nexus:voix/79"
+]
+},
+"voix.80": {
+"sounds": [
+"nexus:voix/80"
+]
+},
+"voix.81": {
+"sounds": [
+"nexus:voix/81"
+]
+},
+"voix.82": {
+"sounds": [
+"nexus:voix/82"
+]
+},
+"voix.83": {
+"sounds": [
+"nexus:voix/83"
+]
+},
+"voix.84": {
+"sounds": [
+"nexus:voix/84"
+]
+},
+"voix.85": {
+"sounds": [
+"nexus:voix/85"
+]
+},
+"voix.86": {
+"sounds": [
+"nexus:voix/86"
+]
+},
+"voix.87": {
+"sounds": [
+"nexus:voix/87"
+]
+},
+"voix.88": {
+"sounds": [
+"nexus:voix/88"
+]
+},
+"voix.89": {
+"sounds": [
+"nexus:voix/89"
+]
+},
+"voix.90": {
+"sounds": [
+"nexus:voix/90"
+]
+},
+"voix.91": {
+"sounds": [
+"nexus:voix/91"
+]
+},
+"voix.92": {
+"sounds": [
+"nexus:voix/92"
+]
+},
+"voix.93": {
+"sounds": [
+"nexus:voix/93"
+]
+},
+"voix.94": {
+"sounds": [
+"nexus:voix/94"
+]
+},
+"voix.95": {
+"sounds": [
+"nexus:voix/95"
+]
+},
+"voix.96": {
+"sounds": [
+"nexus:voix/96"
+]
+},
+"voix.97": {
+"sounds": [
+"nexus:voix/97"
+]
+},
+"voix.98": {
+"sounds": [
+"nexus:voix/98"
+]
+},
+"voix.99": {
+"sounds": [
+"nexus:voix/99"
+]
+},
+"voix.100": {
+"sounds": [
+"nexus:voix/100"
+]
+},
+"voix.cent": {
+"sounds": [
+"nexus:voix/cent"
+]
+},
+"voix.cents": {
+"sounds": [
+"nexus:voix/cents"
+]
+},
+"voix.mille": {
+"sounds": [
+"nexus:voix/mille"
+]
+},
+"voix.moins": {
+"sounds": [
+"nexus:voix/moins"
+]
+},
+"voix.bonjour": {
+"sounds": [
+"nexus:voix/bonjour"
+]
+},
+"voix.attention": {
+"sounds": [
+"nexus:voix/attention"
+]
+},
+"voix.ouvert": {
+"sounds": [
+"nexus:voix/ouvert"
+]
+},
+"voix.ferme": {
+"sounds": [
+"nexus:voix/ferme"
+]
+},
+"voix.pret": {
+"sounds": [
+"nexus:voix/pret"
+]
+},
+"voix.fini": {
+"sounds": [
+"nexus:voix/fini"
+]
+},
+"voix.quelquun": {
+"sounds": [
+"nexus:voix/quelquun"
+]
+},
+"voix.merci": {
+"sounds": [
+"nexus:voix/merci"
+]
+},
+"voix.alerte": {
+"sounds": [
+"nexus:voix/alerte"
+]
+},
+"voix.pause": {
+"sounds": [
+"nexus:voix/pause"
+]
+}
+}

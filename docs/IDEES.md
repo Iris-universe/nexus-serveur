@@ -21,6 +21,7 @@ D'où elle vient (**X** = catalogue du xerboxion, **I** = ses idées), et où el
 | Gyroscope (ICM-42688-P, BMI270, MPU6050) | X | déjà là, `bion_gyro` : il sent les secousses |
 | Micro (INMP441) | X | déjà là, `bion_micro` ; la face micro du xerboxion fait la même chose |
 | Capteur de courant (SCT013) | I | déjà là : un clic sur un bion secteur montre les watts |
+| Sonde agricole (sol, serre) | X | 0.51.0, `bion-sonde` : eau de la terre labourée, récolte mûre ; l'air et la température sont dans `bion-air` |
 | Flamme (KY-026) | I | 0.49.0, regroupé avec `bion-thermique` |
 
 ## Contrôles
@@ -37,3 +38,24 @@ D'où elle vient (**X** = catalogue du xerboxion, **I** = ses idées), et où el
 | Tactile (touch de l'ESP32) | X | 0.50.0, `bion-tactile` |
 | Choisir quelle lampe allumer | I | 0.50.0 : un contrôle ne commande que ce qui est clipsé avec lui |
 | Bion interface, clic qui allume | I | déjà là, `bion_interface` |
+| Une LED de couleur et un bouton dans le bion interface | I | un cubion + `bion-bouton` + une face RGB : pas de pièce à part |
+
+## Ce qu'on commande et ce qu'on tient
+
+| Idée | Source | État |
+| --- | --- | --- |
+| Cadenas relié au système | I | 0.51.0, `cadenas` : coffre, porte, trappe, portillon ; ensemble « Serrure à carte » |
+| Badge NFC (NTAG215) | X, I | 0.51.0, `carte-nfc` ; le lecteur `bion_nfc` était déjà là, il apprend maintenant ses cartes |
+| Une carte pour plusieurs usages | I | 0.51.0 : la même carte s'apprend sur autant de lecteurs qu'on veut |
+| Bip à la prise, bip au rendu, avec un historique | I | 0.51.0 pour le bip et le compte (lecteur + `bion-compteur`) ; pas d'historique de qui : ce serait suivre des gens |
+| Télécommande pour tout (infrarouge) | I | 0.51.0, `telecommande` : quatre flèches, elle apprend quatre cubions |
+| Émetteur et récepteur infrarouge | X | déjà là, `bion_ir` : l'œil que la télécommande vise |
+| Clavier pilotable | I | 0.51.0, `bion-clavier-pilotable` : il refait ce que tu as tapé |
+| Compteur physique qui fait foi | I | 0.51.0, `bion-compteur` |
+| Buzzer qui parle | I | 0.51.0, `bion-buzzer` ; l'orchestre de notes est écarté : illisible à l'oreille dans le jeu |
+| Bion regard (souris aux yeux) | I | 0.51.0, `bion-regard` : accroupi, regarder un contrôle le presse |
+| Bouger un cube par la pensée | I | écartée : rien à mesurer chez un joueur, ce serait un bouton caché. `bion-regard` en est le plus proche |
+| Une seule carte clavier + souris + clé + Wi-Fi | I | déjà là, `bion_interface` avec un bion radio clipsé |
+| Récepteur sans fil d'un casque | I | écartée : il ne parle qu'à son casque, rien à en faire en jeu |
+| Bion qui reconnaît l'imprimante | I | écartée de ce lot : en jeu, l'imprimante n'a pas de profil à choisir |
+| Testeur de câbles | I | hors de ce lot : c'est un outil d'électronique, pas un capteur ni un contrôle |

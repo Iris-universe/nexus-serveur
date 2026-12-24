@@ -455,7 +455,7 @@ Capacités `face@1`, `tapis@1`, `foreuse@1`, `tri@1`, `pince@1`, `poseuse@1`, `f
 
 ## Les capteurs (`Capteurs`, `Valeurs`, `client/Sonde`, `outils/pieces-capteurs.py`)
 
-Capacité `capteur@1`. `"mesure": {"genre": "distance", "portee": 4}` dans une pièce suffit : elle lit le monde du jeu, montre sa valeur sous le viseur, et un clic ouvre sa jauge (quoi mesurer, seuil, sens). Genres : `distance`, `ultrasons`, `lidar`, `radar`, `camera`, `thermique`, `magneto`, `air`, `lumiere`.
+Capacité `capteur@1`. `"mesure": {"genre": "distance", "portee": 4}` dans une pièce suffit : elle lit le monde du jeu, montre sa valeur sous le viseur, et un clic ouvre sa jauge (quoi mesurer, seuil, sens). Genres : `distance`, `ultrasons`, `lidar`, `radar`, `camera`, `thermique`, `magneto`, `air`, `lumiere`, `sol` (0.51).
 
 - **La valeur circule par les connecteurs** (`Valeurs.dire`) : une matrice montre le nombre, ou l'image de la caméra, de la thermique, du laser et du lidar ; un comparateur la lit de 0 à 15 ; un bion inventé réagit à « Quand la mesure dépasse / passe sous » et « Seulement si la mesure dépasse ».
 - **Le seuil allume** (`Valeurs.tenir`) : comme si on basculait le cubion. Lampes, interrupteurs, faces qui travaillent et radio suivent, seulement au passage du seuil : une main peut reprendre entre-temps. 2 % de jeu, pour ne pas clignoter. Deux capteurs : il suffit d'un.
@@ -474,6 +474,18 @@ Capacité `controle@1`. `"commande": {"genre": "curseur"}` dans une pièce : `bo
 - **Piloter** (`Commandes.piloter`, `CubionTuyau.manette`) : à 4 blocs, ou à 128 si les deux ont un bion radio. Lâché, il s'arrête.
 - **Touches** : 0 à 25 les lettres, 26 à 35 les chiffres, puis espace, entrée, effacer, haut, droite, bas, gauche. « Quand la touche est tapée » les entend, le joystick donne ses flèches.
 - **La molette de la souris** ne change pas d'objet quand on vise un contrôle qui tourne : le serveur le dit (`Lu.roule`).
+
+## Les idées qui s'ajoutent (`Serrure`, `Paroles`, `Commandes`, `outils/pieces-idees.py`, `outils/voix-buzzer.py`)
+
+Capacité `serrure@1`, pour ce qui ferme et ce qu'on tient en main ; les autres genres restent dans `controle@1`.
+
+- **`"serrure": true`** : le pêne touche un coffre, une porte, une trappe ou un portillon. Cubion éteint = fermé, pour l'ouvrir comme pour le casser ; seul celui qui l'a posé le décroche fermé. **Simplifié** : ni les entonnoirs ni les explosions ne sont arrêtés.
+- **`"carte": true`** : un numéro, tiré au premier usage. Un bion NFC sans carte apprise obéit à tous les badges ; accroupi, la première apprise devient la maîtresse et ouvre dix secondes pour en ajouter ou en retirer. 32 au plus.
+- **`"telecommande": true`** : quatre flèches, un cubion à œil infrarouge (`bion_ir`) chacune. Elle le bascule à 16 blocs, s'il n'y a pas de mur ; le verre laisse passer.
+- **`macro`** (clavier pilotable) : retient ce qu'on tape, le retape au signal, y compris les flèches d'un cubion sur tuyau.
+- **`regard`** : accroupi, regarder un contrôle le presse, sans les mains.
+- **`compteur`** : +1 à chaque signal, et il circule comme une mesure. **`buzzer`** : au signal, il dit un mot ou le nombre qui circule (`Paroles`).
+- **La voix** : 115 mots enregistrés une fois avec Piper, voix `fr_FR-siwis`, tirée du corpus SIWIS (CC BY 4.0, Université d'Édimbourg). Ces sons gardent cette licence, le reste du dépôt est en MIT.
 
 ## Projeter sur les surfaces (`Projection`, `client/Projecteurs`, `shaders/core/projection`)
 

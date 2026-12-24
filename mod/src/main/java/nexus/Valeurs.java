@@ -26,7 +26,7 @@ public final class Valeurs {
     private static Optional<Capteurs.Regle> chercher(String id) {
         if (!Univers.ici(id)) return Optional.empty(); var d = Univers.connue(id); if (d == null) return Optional.empty(); if (!d.brut().has("mesure")) return Optional.empty(); return Optional.of(Capteurs.Regle.lire(d.brut().getAsJsonObject("mesure")));
     }
-    static boolean source(Posee p) { return capteur(p.pose.id()) != null || Commandes.genre(p.pose.id()) != null; }
+    static boolean source(Posee p) { return capteur(p.pose.id()) != null || Commandes.genre(p.pose.id()) instanceof Commandes.Genre g && g.donne(); }
     private static boolean suit(Posee p) { return p.reglage.contains(NOIR) || p.reglage.contains(FORCE) || p.reglage.getByte("auto") == NOTRE; }
 
     // --- la dire ------------------------------------------------------------------------------------------------------------------------------------
@@ -72,7 +72,7 @@ public final class Valeurs {
         var s = AREVOIR.get(l); if (s == null || s.isEmpty()) return; List<BlockPos> q = List.copyOf(s); s.clear(); Set<Posee> vus = Collections.newSetFromMap(new IdentityHashMap<>());
         for (BlockPos p : q) if (l.isLoaded(p) && l.getBlockEntity(p) instanceof CadreBE b) for (Posee x : List.copyOf(b.poses())) if ((source(x) || suit(x)) && !vus.contains(x)) {
             var g = b.relies(x); boolean la = false; for (var n : g) { vus.add(n.p()); la |= source(n.p()); }
-            if (la) { for (var n : g) if (Commandes.genre(n.p().pose.id()) != null) Commandes.redire(n.be(), n.p()); else if (source(n.p())) { n.p().reglage.remove(VAL); n.p().reglage.remove(VRAI); } continue; }   // relue au prochain tour de Capteurs, et redite à tous
+            if (la) { for (var n : g) if (Commandes.genre(n.p().pose.id()) instanceof Commandes.Genre c && c.donne()) Commandes.redire(n.be(), n.p()); else if (source(n.p())) { n.p().reglage.remove(VAL); n.p().reglage.remove(VRAI); } continue; }   // relue au prochain tour de Capteurs, et redite à tous
             Set<CadreBE> voir = new LinkedHashSet<>(); for (var n : g) if (suit(n.p())) { CompoundTag r = n.p().reglage; r.remove(NOIR); r.remove(FORCE); if (r.getByte("auto") == NOTRE) { r.remove("auto"); r.remove("dessin"); } n.p().bascule = false; voir.add(n.be()); }
             for (CadreBE c : voir) { c.setChanged(); Machines.change(c); c.rafraichir(); }
         }

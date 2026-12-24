@@ -44,6 +44,11 @@ public class EssaisCapteurs {
         for (int x = 0; x < 5; x++) for (int y = 1; y < 4; y++) h.setBlock(new BlockPos(x, y, 2), Blocks.STONE); vaut(h, lire(h, P, r, 0), 1, 0, "derrière un mur, au radar"); vaut(h, lire(h, Q, c, 1), 0, 0, "derrière un mur, à la caméra");
         for (int x = 0; x < 5; x++) for (int y = 1; y < 4; y++) h.setBlock(new BlockPos(x, y, 2), Blocks.IRON_BLOCK); vaut(h, lire(h, P, r, 0), 0, 0, "derrière du fer"); e.discard(); h.succeed();
     }
+    @GameTest(template = "vide", batch = "capteurs3") public static void la_sonde_lit_le_champ(GameTestHelper h) {
+        BlockPos Q = P.above(2); Posee s = capteur(h, Q, "sonde"); vaut(h, lire(h, Q, s, 0), 100, 0, "sans champ, personne n'a soif"); vaut(h, lire(h, Q, s, 1), 0, 0, "sans champ, rien de mûr"); BlockPos a = new BlockPos(1, 1, 2), b = new BlockPos(3, 1, 2);
+        h.setBlock(a, Blocks.FARMLAND); h.setBlock(b, Blocks.FARMLAND.defaultBlockState().setValue(net.minecraft.world.level.block.FarmBlock.MOISTURE, 7)); vaut(h, lire(h, Q, s, 0), 50, 0, "une sèche, une mouillée");
+        h.setBlock(a.above(), Blocks.WHEAT); h.setBlock(b.above(), Blocks.WHEAT.defaultBlockState().setValue(net.minecraft.world.level.block.CropBlock.AGE, 7)); vaut(h, lire(h, Q, s, 1), 50, 0, "un blé mûr sur deux"); h.succeed();
+    }
     @GameTest(template = "vide", batch = "capteurs3") public static void la_chaleur_le_fer_l_air_et_le_jour(GameTestHelper h) {
         Posee t = capteur(h, P, "thermique"); BlockPos Q = P.west(2); Posee m = capteur(h, Q, "magneto"); int air = lire(h, P, t, 0); h.assertTrue(air < 60, "chaud sans rien : " + air); vaut(h, lire(h, Q, m, 0), 0, 0, "du fer sans fer"); vaut(h, lire(h, Q, m, 1), 0, 0, "cap au nord");
         h.setBlock(P.north(3), Blocks.MAGMA_BLOCK); vaut(h, lire(h, P, t, 0), 200, 0, "le magma"); h.setBlock(Q.north(1), Blocks.IRON_BLOCK); h.assertTrue(lire(h, Q, m, 0) >= 80, "le fer tout contre : " + lire(h, Q, m, 0)); h.setBlock(Q.north(1), Blocks.GOLD_BLOCK); vaut(h, lire(h, Q, m, 0), 0, 0, "l'or n'est pas du fer");

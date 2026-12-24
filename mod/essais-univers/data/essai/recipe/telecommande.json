@@ -1,0 +1,28 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "item": "nexus:xiao_c3"
+  },
+  {
+   "item": "nexus:ir"
+  },
+  {
+   "item": "nexus:bouton"
+  },
+  {
+   "item": "nexus:bouton"
+  },
+  {
+   "item": "nexus:coque"
+  }
+ ],
+ "result": {
+  "id": "nexus:piece",
+  "count": 1,
+  "components": {
+   "nexus:piece": "essai:telecommande"
+  }
+ }
+}

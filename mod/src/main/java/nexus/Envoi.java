@@ -62,7 +62,7 @@ final class Envoi {
     // --- l'outil -------------------------------------------------------------------------------------------------------
     /** Ce qu'il y a au bout du regard, cherché ici et pas chez le joueur : objets par terre compris. */
     static void viser(ServerPlayer j) {
-        ItemStack s = j.getMainHandItem(); if (!outil(s) || j.getCooldowns().isOnCooldown(s.getItem()) || j.isSpectator()) return; ServerLevel l = j.serverLevel(); String id = ((BionItem) s.getItem()).id(s); JsonObject r = Univers.regle("viser", id, Univers.arrivees(l)); if (r == null) return;
+        ItemStack s = j.getMainHandItem(); if (Serrure.utiliser(j, s)) return; if (!outil(s) || j.getCooldowns().isOnCooldown(s.getItem()) || j.isSpectator()) return; ServerLevel l = j.serverLevel(); String id = ((BionItem) s.getItem()).id(s); JsonObject r = Univers.regle("viser", id, Univers.arrivees(l)); if (r == null) return;
         double portee = 6; for (JsonElement e : Univers.liste(r, "fait")) portee = Math.clamp(Univers.nombre(e.getAsJsonObject(), "portee", portee, 32), 1, 32);
         Vec3 a = j.getEyePosition(), b = a.add(j.getViewVector(1).scale(portee)); BlockHitResult h = l.clip(new ClipContext(a, b, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, j)); if (h.getType() != HitResult.Type.MISS) b = h.getLocation();
         Entity vise = null; double pres = Double.MAX_VALUE; for (Entity e : l.getEntities(j, new AABB(a, b).inflate(1), x -> x.isAlive() && !x.isSpectator() && envoyable(x))) { AABB z = e.getBoundingBox().inflate(e instanceof ItemEntity ? .25 : .1); var t = z.contains(a) ? Optional.of(a) : z.clip(a, b); if (t.isPresent() && t.get().distanceToSqr(a) < pres) { pres = t.get().distanceToSqr(a); vise = e; } }

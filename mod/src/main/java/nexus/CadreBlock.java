@@ -80,6 +80,7 @@ public class CadreBlock extends BaseEntityBlock {
         if (l.isClientSide) { if (bouton) nexus.client.Ondes.rouvrir(); if (prend) nexus.client.NexusClient.prendre(); return InteractionResult.SUCCESS; }
         // main vide sur un tapis : l'objet visé d'abord, la pièce ensuite
         if (Automate.tapis(v.pose) && j.getMainHandItem().isEmpty() && !j.isShiftKeyDown() && j.mayBuild()) { Convoi c = Convoi.de((ServerLevel) l); ItemStack o = c.prendre((ServerLevel) l, c.bande(p, v.pose), h.getLocation()); if (!o.isEmpty()) { j.setItemInHand(InteractionHand.MAIN_HAND, o); l.playSound(null, p, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, .3f, 1.4f); return InteractionResult.CONSUME; } }
+        if (bouton && v.pose.id().equals("bion_nfc") && !Serrure.libre(v)) { j.displayClientMessage(Component.literal("Il lui faut sa carte").withColor(0xE65C5C), true); return InteractionResult.CONSUME; }
         if (bouton && Commandes.genre(v.pose.id()) != null) { Commandes.clic((ServerPlayer) j, b, v, h.getLocation().subtract(Vec3.atLowerCornerOf(p))); return InteractionResult.CONSUME; }
         if (bouton && Valeurs.capteur(v.pose.id()) != null && !Programme.cliquable(v.pose.id())) { Capteurs.ouvrir((ServerPlayer) j, p, v, true); return InteractionResult.CONSUME; }
         var role = bouton ? Univers.role(v.pose.id()) : null; if (role != null && role.comptoir()) { Comptoir.clic((ServerPlayer) j, b, v); return InteractionResult.CONSUME; } if (role != null && role.commandee()) { if (j.mayBuild() && l.mayInteract(j, p)) Automate.regler(b, v, Automate.arretee(v)); return InteractionResult.CONSUME; } if (role != null && role.bout() != null) { if (Chaine.ouvrir((ServerPlayer) j, b, v)) return InteractionResult.CONSUME; role = null; bouton = false; prend = j.getMainHandItem().isEmpty(); } if (role != null && (role.imprime() || role.fer() != null)) { if (role.imprime() && Imprimante.ouvrir((ServerPlayer) j, b, v) || Brasage.ouvrir((ServerPlayer) j, b, v)) return InteractionResult.CONSUME; role = null; bouton = false; prend = j.getMainHandItem().isEmpty(); }
@@ -93,7 +94,7 @@ public class CadreBlock extends BaseEntityBlock {
         else if (prend && Etabli.prototype(v.pose.id())) { b.retirer(v); bruit(l, p); }
         else if (prend && v.pose.cage() && Imprimante.occupe(Montage.portees(b.poses(), v))) Imprimante.ouvrir((ServerPlayer) j, b, v);   // elle travaille : on ne l'emporte pas
         else if (prend && !j.isShiftKeyDown() && plateau(v) && Imprimante.dessus((ServerPlayer) j, b, v)) return InteractionResult.CONSUME;
-        else if (prend) { if (!j.mayBuild() || !l.mayInteract(j, p)) return InteractionResult.FAIL; int r = v.pose.rot(); ItemStack o = b.retirer(v); o.set(Registre.ROT.get(), v.pose.bion().plaque() ? 0 : r); j.setItemInHand(InteractionHand.MAIN_HAND, o); bruit(l, p); }
+        else if (prend) { if (!j.mayBuild() || !l.mayInteract(j, p) || Serrure.tient((ServerPlayer) j, b, v)) return InteractionResult.FAIL; int r = v.pose.rot(); ItemStack o = b.retirer(v); o.set(Registre.ROT.get(), v.pose.bion().plaque() ? 0 : r); j.setItemInHand(InteractionHand.MAIN_HAND, o); bruit(l, p); }
         else j.displayClientMessage(Component.literal(v.pose.bion().nom()).withColor(v.pose.bion().couleur()).append(Component.literal(" · " + v.pose.bion().etatEnClair()).withStyle(ChatFormatting.GRAY)), true);
         return InteractionResult.CONSUME;
     }
@@ -108,7 +109,7 @@ public class CadreBlock extends BaseEntityBlock {
     static void decrocher(ServerPlayer j, BlockPos p, Pose quoi) {
         Level l = j.level();
         if (!j.mayBuild() || Deplacement.verrou(l, p) || !j.canInteractWithBlock(p, 1) || !l.isLoaded(p) || !l.mayInteract(j, p) || !(l.getBlockEntity(p) instanceof CadreBE b)) return;
-        Posee vu = b.trouver(quoi); ItemStack o;
+        Posee vu = b.trouver(quoi); ItemStack o; if (Serrure.tient(j, b, vu)) return;
         // accroupi sur une frame : elle s'ouvre en deux (vide seulement)
         if (vu != null && j.isShiftKeyDown() && Montage.moitie(quoi.id()) != null) { o = b.separer(vu); if (o.isEmpty()) { l.playSound(null, p, SoundEvents.CHAIN_HIT, SoundSource.BLOCKS, 0.5f, 0.7f); return; } }
         else { Imprimante.avant(b, vu); o = b.retirerSeule(vu); }

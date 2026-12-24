@@ -88,5 +88,5 @@ Sans serveur ni adresse, `/nexus multivers ouvrir NOM` (ou le menu d'un monde so
 `outils/essai-voyage.py` et `outils/essai-sac.py` rejouent tout avec deux serveurs, un vrai jeu et des pannes.
 
 ## Licences
-Le code et les images de ce dépôt : MIT. Les autres mods gardent leur licence ; aucun n'est recopié ici, `mods.lock.json` ne contient que
+Le code et les images de ce dépôt : MIT. Les sons de la voix (`sounds/voix`) : CC BY 4.0, voix Piper `fr_FR-siwis`, corpus SIWIS. Les autres mods gardent leur licence ; aucun n'est recopié ici, `mods.lock.json` ne contient que
 leurs adresses de téléchargement et leurs empreintes.

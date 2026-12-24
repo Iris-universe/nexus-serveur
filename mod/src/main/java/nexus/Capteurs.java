@@ -33,7 +33,8 @@ public final class Capteurs {
         CAMERA(16, "", new Quoi("Joueurs", 0, 10, 1, true), new Quoi("Bêtes", 0, 10, 1, true), new Quoi("Monstres", 0, 10, 1, true), new Quoi("Objets par terre", 0, 64, 1, true)),
         THERMIQUE(12, "°C", new Quoi("Le plus chaud", -30, 1200, 60, true)), MAGNETO(3, "", new Quoi("Fer tout près (%)", 0, 100, 20, true), new Quoi("Cap (°)", 0, 359, 180, true)),
         AIR(4, "", new Quoi("Température (°C)", -30, 60, 25, true), new Quoi("Humidité (%)", 0, 100, 80, true), new Quoi("CO₂ (ppm)", 400, 5000, 1000, true), new Quoi("Altitude (m)", -64, 320, 100, true)),
-        LUMIERE(1, "", new Quoi("Jour", 0, 15, 7, false), new Quoi("Toute lumière", 0, 15, 7, false));
+        LUMIERE(1, "", new Quoi("Jour", 0, 15, 7, false), new Quoi("Toute lumière", 0, 15, 7, false)),
+        SOL(4, "", new Quoi("Eau du sol (%)", 0, 100, 40, false), new Quoi("Récolte mûre (%)", 0, 100, 80, true));
         final int portee; final String unite; final List<Quoi> quois; Genre(int p, String u, Quoi... q) { portee = p; unite = u; quois = List.of(q); }
         /** Il fait une image : plus lourd, donc deux fois moins souvent. */ boolean image() { return this == CAMERA || this == THERMIQUE || this == DISTANCE || this == LIDAR; }
     }
@@ -128,6 +129,7 @@ public final class Capteurs {
             case MAGNETO -> { if (quoi == 1) { int c = o.vers.y != 0 ? 0 : Math.floorMod(Math.round((float) Math.toDegrees(Math.atan2(o.vers.x, -o.vers.z))), 360); yield new Valeurs.Lecture(c, c / 3.6); } int f = fer(l, o.ou, n); yield new Valeurs.Lecture(f, f); }
             case AIR -> { int v = switch (quoi) { case 0 -> degres(l, ici); case 1 -> l.isRainingAt(ici.above()) ? 100 : Math.round(100 * Math.clamp(l.getBiome(ici).value().getModifiedClimateSettings().downfall(), 0, 1)); case 2 -> gaz(l, o.ou, ici, n); default -> ici.getY(); }; yield new Valeurs.Lecture(v, pct(q, v)); }
             case LUMIERE -> { BlockPos p = ici; int v = Math.max(0, l.getBrightness(LightLayer.SKY, p) - l.getSkyDarken()); if (quoi == 1) v = Math.max(v, l.getBrightness(LightLayer.BLOCK, p)); if (!l.dimensionType().hasSkyLight() && quoi == 0) v = 0; yield new Valeurs.Lecture(v, v / .15); }
+            case SOL -> { int v = champ(l, ici, n, quoi == 1); yield new Valeurs.Lecture(v, v); }
         };
     }
     private static int cm(double m) { return (int) Math.round(100 * m); }
@@ -145,6 +147,12 @@ public final class Capteurs {
     static int degres(ServerLevel l, BlockPos p) { if (l.dimensionType().ultraWarm()) return 55; double c = 2 + 22 * l.getBiome(p).value().getBaseTemperature() - Math.max(0, p.getY() - 80) * .03; if (l.canSeeSky(p)) c -= l.isNight() ? 6 : 0; if (l.isRainingAt(p)) c -= 3; return (int) Math.round(Math.clamp(c, -30, 55)); }
     /** Dehors, 420. Dedans, chacun qui respire et chaque feu en ajoute. */
     private static int gaz(ServerLevel l, Vec3 a, BlockPos p, int n) { if (l.canSeeSky(p)) return 420; int v = 420 + 350 * autour(l, a, n).size(); for (BlockPos q : BlockPos.withinManhattan(p, n, 2, n)) if (l.isLoaded(q)) { BlockState s = l.getBlockState(q); if (s.is(BlockTags.FIRE) || (s.is(BlockTags.CAMPFIRES) || s.getBlock() instanceof AbstractFurnaceBlock) && s.getValue(BlockStateProperties.LIT)) v += 800; } return Math.min(v, 5000); }
+    /** Le champ autour de la sonde : l'eau de sa terre labourée, ou ce qui y est mûr. Sans champ, rien n'a soif et rien n'est mûr. */
+    private static int champ(ServerLevel l, BlockPos p, int n, boolean mur) {
+        int k = 0, v = 0; for (BlockPos q : BlockPos.betweenClosed(p.offset(-n, -2, -n), p.offset(n, 1, n))) { if (!l.isLoaded(q)) continue; BlockState s = l.getBlockState(q);
+            if (!mur && s.getBlock() instanceof FarmBlock) { k++; v += s.getValue(FarmBlock.MOISTURE) * 100 / FarmBlock.MAX_MOISTURE; } else if (mur && s.getBlock() instanceof CropBlock c) { k++; if (c.isMaxAge(s)) v += 100; } }
+        return k == 0 ? mur ? 0 : 100 : v / k;
+    }
     private static int chaud(ServerLevel l, Touche t, int air) {
         if (t.qui != null) return t.qui instanceof Blaze || t.qui instanceof MagmaCube ? 400 : t.qui.isOnFire() ? 300 : t.qui.getType().is(EntityTypeTags.UNDEAD) || t.qui instanceof IronGolem ? air : 37; if (t.bloc == null) return air; BlockState s = t.bloc;
         if (s.getFluidState().is(FluidTags.LAVA)) return 1100; if (s.is(BlockTags.FIRE)) return 800; if (s.is(Blocks.MAGMA_BLOCK)) return 200; boolean feu = s.hasProperty(BlockStateProperties.LIT) && s.getValue(BlockStateProperties.LIT); if (s.is(BlockTags.CAMPFIRES)) return feu ? 600 : air; if (s.getBlock() instanceof AbstractFurnaceBlock) return feu ? 150 : air; if (s.getBlock() instanceof TorchBlock) return 90; if (s.is(BlockTags.ICE)) return -5; if (s.is(BlockTags.SNOW)) return -1; return air;
