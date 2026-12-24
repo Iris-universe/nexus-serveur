@@ -15,8 +15,10 @@ fi
 mkdir $T/mods; sudo cp $D/mods/*.jar $T/mods/ 2>/dev/null || true; sudo chown -R "$(id -u)" $T/mods; rm -f $T/mods/nexus-*.jar
 python3 outils/pack.py serveur $T/mods; rm -f $T/mods/*.retire; cp "$JAR" $T/mods/
 sudo mkdir -p $D/mods; sudo rsync -a --delete $T/mods/ $D/mods/
-# l'univers de ce serveur (un autre dépôt, voir docs/ARCHITECTURE.md) : UNIVERS=dossier, sinon ../univers-atelier s'il est là
-U=${UNIVERS:-../univers-atelier}; [ ! -f "$U/univers.json" ] || { mkdir $T/u; python3 outils/univers.py poser "$U" $T/u; sudo mkdir -p $D/univers; sudo rsync -a --delete $T/u/univers/ $D/univers/; }
+# l'univers de ce serveur (un autre dépôt, voir docs/ARCHITECTURE.md) : UNIVERS=dossier, sinon ce qui est poussé pour ../univers-atelier (pas son dossier : il peut être en retard, ou en plein travail)
+U=${UNIVERS:-../univers-atelier}
+if [ -z "${UNIVERS:-}" ] && [ -e "$U/.git" ]; then git -C "$U" fetch -q origin; mkdir $T/pousse; git -C "$U" archive origin/main | tar x -C $T/pousse; U=$T/pousse; fi
+[ ! -f "$U/univers.json" ] || { mkdir $T/u; python3 outils/univers.py poser "$U" $T/u; sudo mkdir -p $D/univers; sudo rsync -a --delete $T/u/univers/ $D/univers/; }
 echo '-Xms2G -Xmx5G -XX:+UseG1GC -XX:MaxGCPauseMillis=80 -XX:+ParallelRefProcEnabled -XX:+UseStringDeduplication' | sudo tee $D/user_jvm_args.txt >/dev/null
 echo eula=true | sudo tee $D/eula.txt >/dev/null
 sudo test -f $D/server.properties || { sed "s/@PORT@/$PORT/;s/@RCON@/$((PORT+1))/;s/@MDP@/$(openssl rand -hex 16)/" serveur/server.properties | sudo tee $D/server.properties >/dev/null; sudo chmod 600 $D/server.properties; }
