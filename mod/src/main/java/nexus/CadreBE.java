@@ -122,7 +122,7 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
     }
     void change() {
         vue = pleine = null; groupes = null; ecoute = -1; setChanged();
-        if (level != null && !level.isClientSide) { Machines.change(this); Liaison.noter(this); if (level instanceof ServerLevel s) { Capteurs.entrer(s, this); Commandes.entrer(s, this); Valeurs.change(s, worldPosition); } if (vide()) level.removeBlock(worldPosition, false); else rafraichir(); }
+        if (level != null && !level.isClientSide) { Machines.change(this); Liaison.noter(this); Cerveau.noter(this); if (level instanceof ServerLevel s) { Capteurs.entrer(s, this); Commandes.entrer(s, this); Valeurs.change(s, worldPosition); } if (vide()) level.removeBlock(worldPosition, false); else rafraichir(); }
     }
 
     // --- le signal : il suit les connecteurs (Connecteur.lies), d'un bion à l'autre et d'un bloc à l'autre --------------------------
@@ -181,7 +181,7 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
     }
     /** Tout ça s'allume ou s'éteint, et y reste. */
     static void tenir(List<Noeud> l, boolean v) { tenir(l, v, true); }
-    private static void tenir(List<Noeud> l, boolean v, boolean commande) { for (Noeud n : l) { n.p.bascule = v; n.p.jusqua = 0; } if (commande) { Portail.commande(l, v, 0); Automate.commander(l, v); } rafraichir(l); }
+    private static void tenir(List<Noeud> l, boolean v, boolean commande) { for (Noeud n : l) if (!Broches.led(n.p)) { n.p.bascule = v; n.p.jusqua = 0; } if (commande) { Portail.commande(l, v, 0); Automate.commander(l, v); } rafraichir(l); }
     /** Posé sur un dock allumé : le courant arrive tout de suite. */
     private void alimenter(List<Posee> l) {
         if (level == null || level.isClientSide) return; groupes = null; Set<Posee> vus = new HashSet<>();
@@ -204,7 +204,7 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
     static void allumer(List<Noeud> l, int ticks) {
         if (l.isEmpty()) return;
         Portail.commande(l, null, ticks); Automate.commander(l, null); long fin = l.get(0).be.level.getGameTime() + ticks + (contient(l, "face_batterie") ? 600 : 0);
-        for (Noeud n : l) n.p.jusqua = Math.max(n.p.jusqua, fin);
+        for (Noeud n : l) if (!Broches.led(n.p)) n.p.jusqua = Math.max(n.p.jusqua, fin);
         rafraichir(l);
     }
     private static void rafraichir(List<Noeud> l) { Set<CadreBE> s = new LinkedHashSet<>(); for (Noeud n : l) s.add(n.be); for (CadreBE b : s) b.rafraichir(); }
@@ -260,7 +260,7 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
         }
         return f;
     }
-    @Override public void onLoad() { super.onLoad(); if (level != null && level.isClientSide && !cables.isEmpty()) nexus.client.Electricite.suivre(this); if (level != null && level.isClientSide) { nexus.client.Convois.suivre(this); nexus.client.Projecteurs.suivre(this); nexus.client.Cordons.suivre(this); } if (level != null && level.isClientSide && Imprimante.occupe(poses)) nexus.client.Impression.suivre(this); if (level != null && level.isClientSide && Brasage.occupe(poses)) nexus.client.Soudage.suivre(this); if (level instanceof ServerLevel s && Radio.concerne(this)) Radio.entrer(s, worldPosition); if (level != null && !level.isClientSide) { if (level instanceof ServerLevel s) { Capteurs.entrer(s, this); Commandes.entrer(s, this); } Machines.charge(this); Liaison.noter(this); Automate.reveiller(this); Programme.charge(this); Imprimante.charge(this); Brasage.charge(this); if (vide()) level.scheduleTick(worldPosition, getBlockState().getBlock(), 1); } }
+    @Override public void onLoad() { super.onLoad(); if (level != null && level.isClientSide && !cables.isEmpty()) nexus.client.Electricite.suivre(this); if (level != null && level.isClientSide) { nexus.client.Convois.suivre(this); nexus.client.Projecteurs.suivre(this); nexus.client.Cordons.suivre(this); } if (level != null && level.isClientSide && Imprimante.occupe(poses)) nexus.client.Impression.suivre(this); if (level != null && level.isClientSide && Brasage.occupe(poses)) nexus.client.Soudage.suivre(this); if (level instanceof ServerLevel s && Radio.concerne(this)) Radio.entrer(s, worldPosition); if (level != null && !level.isClientSide) { if (level instanceof ServerLevel s) { Capteurs.entrer(s, this); Commandes.entrer(s, this); } Machines.charge(this); Liaison.noter(this); Cerveau.noter(this); Automate.reveiller(this); Programme.charge(this); Imprimante.charge(this); Brasage.charge(this); if (vide()) level.scheduleTick(worldPosition, getBlockState().getBlock(), 1); } }
     /** Le bion où se branche un câble : le haut de sa forme ; null s'il n'y en a pas. */
     public Vec3 borne(int n) { if (portail()) return accroche(); for (Posee p : poses) if (p.pose.bion() != null && p.pose.bion().secteur() && (n == 0 || Borne.de(worldPosition, p.pose).n() == n)) { AABB b = p.pose.boite(); return new Vec3(worldPosition.getX() + (b.minX + b.maxX) / 2, worldPosition.getY() + b.maxY, worldPosition.getZ() + (b.minZ + b.maxZ) / 2); } return null; }
     /** Le câble tient au connecteur d'une face libre du cadre : devant ou derrière d'abord, jamais dans le passage si on peut. */

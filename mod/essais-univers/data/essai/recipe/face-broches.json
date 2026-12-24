@@ -1,0 +1,37 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "item": "nexus:pico"
+  },
+  {
+   "item": "nexus:barrette_f"
+  },
+  {
+   "item": "nexus:barrette_f"
+  },
+  {
+   "item": "nexus:barrette_f"
+  },
+  {
+   "item": "nexus:barrette_f"
+  },
+  {
+   "item": "nexus:coque"
+  },
+  {
+   "item": "nexus:coque"
+  },
+  {
+   "item": "nexus:connecteur"
+  }
+ ],
+ "result": {
+  "id": "nexus:piece",
+  "count": 1,
+  "components": {
+   "nexus:piece": "essai:face-broches"
+  }
+ }
+}

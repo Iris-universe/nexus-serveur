@@ -29,7 +29,9 @@ public final class Programme {
         OBJET(true, "Quand un objet passe", "contact", 0, 0, 0),
         // la valeur d'un capteur du cubion (Valeurs), dans son unité
         MESURE(true, "Quand la mesure dépasse", "contact", -60, 5000, 100), SOUS(true, "Quand la mesure passe sous", "contact", -60, 5000, 100), SI_MESURE(false, "Seulement si la mesure dépasse", "contact", -60, 5000, 100),
-        TOUCHE(true, "Quand la touche est tapée", "contact", 0, 42, 0);
+        TOUCHE(true, "Quand la touche est tapée", "contact", 0, 42, 0),
+        // les broches d'une face ou d'une plaque d'essai du même groupe (Broches)
+        BROCHE_APPUI(true, "Quand on appuie sur la broche", "contact", 1, 64, 1), BROCHE(false, "Allumer la broche", "contact", 1, 64, 1), BROCHE_ETEINT(false, "Éteindre la broche", "contact", 1, 64, 1), BROCHE_INVERSE(false, "Changer la broche", "contact", 1, 64, 1);
         public final boolean quand; public final String nom, besoin; public final int min, max, defaut;
         Sorte(boolean q, String n, String b, int min, int max, int d) { quand = q; nom = n; besoin = b; this.min = min; this.max = max; defaut = d; }
         /** 0 : un départ, 1 : entre les deux, 2 : ce qu'il fait. */ public int partie() { return quand ? 0 : this == ATTENDRE || this == COMPTER || this == SI || this == SI_PORTAIL || this == SI_MESURE ? 1 : 2; }
@@ -37,7 +39,7 @@ public final class Programme {
         static Sorte de(String s) { for (Sorte x : values()) if (x.id().equals(s)) return x; return null; }
         public boolean duree() { return this == ATTENDRE || this == LUMIERE || this == SIGNAL; }
         /** Sa valeur, comme on la lit ; vide : il n'en a pas. */
-        public String valeur(int p) { return switch (this) { case ATTENDRE, SIGNAL -> secondes(p); case LUMIERE -> p == 0 ? "sans fin" : secondes(p); case COMPTER, MESURE, SOUS, SI_MESURE -> "" + p; case SI -> p == 1 ? "allumée" : "éteinte"; case SI_PORTAIL -> List.of("est fermé", "est ouvert", "est chargé", "mène ici", "mène à un monde", "mène ailleurs").get(p); case PORTAIL -> List.of("fermer", "ouvrir", "l'inverse").get(p); case MACHINE -> List.of("arrêter", "en marche", "l'inverse").get(p); case RECOIT, EMETTRE -> "canal " + p; case TOUCHE -> Commandes.nom(p); case NOTE -> List.of("fa♯", "sol", "sol♯", "la", "la♯", "si", "do", "do♯", "ré", "ré♯", "mi", "fa").get(p % 12) + (p >= 12 ? " aigu" : " grave"); default -> ""; }; }
+        public String valeur(int p) { return switch (this) { case ATTENDRE, SIGNAL -> secondes(p); case LUMIERE -> p == 0 ? "sans fin" : secondes(p); case COMPTER, MESURE, SOUS, SI_MESURE -> "" + p; case SI -> p == 1 ? "allumée" : "éteinte"; case SI_PORTAIL -> List.of("est fermé", "est ouvert", "est chargé", "mène ici", "mène à un monde", "mène ailleurs").get(p); case PORTAIL -> List.of("fermer", "ouvrir", "l'inverse").get(p); case MACHINE -> List.of("arrêter", "en marche", "l'inverse").get(p); case BROCHE_APPUI, BROCHE, BROCHE_ETEINT, BROCHE_INVERSE -> "" + p; case RECOIT, EMETTRE -> "canal " + p; case TOUCHE -> Commandes.nom(p); case NOTE -> List.of("fa♯", "sol", "sol♯", "la", "la♯", "si", "do", "do♯", "ré", "ré♯", "mi", "fa").get(p % 12) + (p >= 12 ? " aigu" : " grave"); default -> ""; }; }
         private static String secondes(int p) { return p >= 600 && p % 600 == 0 ? p / 600 + " min" : p % 10 == 0 ? p / 10 + " s" : p / 10 + "," + p % 10 + " s"; }
         String dire(int p) { String v = valeur(p); return v.isEmpty() ? nom : nom + " " + v; }
     }
@@ -99,7 +101,7 @@ public final class Programme {
             // tout ce qui est échu d'un coup ; un vieux rendez-vous déjà servi ne fait rien
             if (prochaine(m) > t) return 0; long[] a = m.getLongArray("a"); List<Long> garde = new ArrayList<>(); for (int i = 0; i + 1 < a.length; i += 2) if (a[i] <= t) { int n = (int) a[i + 1]; if (n >= 0 && n < blocs.size()) file.addAll(blocs.get(n).vers()); } else { garde.add(a[i]); garde.add(a[i + 1]); }
             m.putLongArray("a", garde); if (m.contains("l") && m.getLong("l") <= t) { m.remove("l"); x.vue = 1; }
-        } else for (var n : blocs) if (n.sorte() == r.quand && (r.quand != Sorte.RECOIT && r.quand != Sorte.MESURE && r.quand != Sorte.SOUS && r.quand != Sorte.TOUCHE || n.p() == r.p)) file.addAll(n.vers());
+        } else for (var n : blocs) if (n.sorte() == r.quand && (r.quand != Sorte.RECOIT && r.quand != Sorte.MESURE && r.quand != Sorte.SOUS && r.quand != Sorte.TOUCHE && r.quand != Sorte.BROCHE_APPUI || n.p() == r.p)) file.addAll(n.vers());
         int pas = 0; if (t / 20 != x.seconde) { x.seconde = t / 20; x.pas = 0; }
         while (!file.isEmpty() && pas < PAS_PAR_REVEIL) {
             if (x.pas >= PAS_PAR_SECONDE) { Vec3 v = x.pose.boite().getCenter().add(Vec3.atLowerCornerOf(r.pos)); if (x.pas == PAS_PAR_SECONDE && x.pas++ > 0) r.l.sendParticles(ParticleTypes.SMOKE, v.x, v.y, v.z, 6, .03, .03, .03, .01); break; }   // il chauffe : la suite de cette seconde est perdue
@@ -115,6 +117,9 @@ public final class Programme {
                 case SI_PORTAIL -> { var g = Portail.de(b, x); suite = g != null && g.portail.etat(r.l, g, c.p()); }
                 case PORTAIL -> { var g = Portail.de(b, x); if (g != null) g.portail.presser(r.l, g, c.p() == 2 ? null : (Boolean) (c.p() == 1)); }
                 case MACHINE -> Automate.commander(b.relies(x), c.p() == 2 ? null : (Boolean) (c.p() == 1));
+                case BROCHE -> Broches.mettre(b, x, c.p(), true);
+                case BROCHE_ETEINT -> Broches.mettre(b, x, c.p(), false);
+                case BROCHE_INVERSE -> Broches.mettre(b, x, c.p(), null);
                 case EMETTRE -> Radio.canal(r.l, r.pos, x, c.p());
                 case NOTE -> { if (t >= x.note) { x.note = t + 2; Vec3 v = x.pose.boite().getCenter().add(Vec3.atLowerCornerOf(r.pos)); r.l.playSound(null, v.x, v.y, v.z, SoundEvents.NOTE_BLOCK_BIT.value(), SoundSource.BLOCKS, .5f, (float) Math.pow(2, (c.p() - 12) / 12.0)); r.l.gameEvent(null, GameEvent.NOTE_BLOCK_PLAY, v); } }
                 default -> {}

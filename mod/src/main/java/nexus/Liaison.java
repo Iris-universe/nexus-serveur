@@ -51,13 +51,18 @@ public final class Liaison {
     /** Celles des composants (catalogue.json) : un bion inventé sait faire ce que savent ses composants. */ private static final Map<String, Fiche> COMPOSANTS = new HashMap<>();
     static void composant(String id, JsonObject o) { if (o.has("liaison")) COMPOSANTS.put(id, Fiche.lire(o.getAsJsonObject("liaison"))); }
     private static final Map<String, Fiche> FICHES = new ConcurrentHashMap<>();
-    static void oublier() { FICHES.clear(); } static void oublier(String id) { FICHES.remove(id); }
+    static void oublier() { FICHES.clear(); Cerveau.oublier(); Broches.oublier(); } static void oublier(String id) { FICHES.remove(id); }
     static boolean memoire(String id) { return de(id) instanceof Fiche f && f.stock > 0; }
     /** null : elle ne parle pas et ne garde rien. */
     static Fiche de(String id) { if (id.indexOf(':') < 0) return null; Fiche f = FICHES.computeIfAbsent(id, Liaison::chercher); return f == RIEN ? null : f; }
     private static Fiche chercher(String id) {
         var b = Programme.de(id); if (b != null) { Fiche f = RIEN; for (var c : b.plan().pieces()) if (COMPOSANTS.get(c.id()) instanceof Fiche g) f = f == RIEN ? g : f.avec(g); return f; }
         if (!Univers.ici(id)) return RIEN; JsonObject o = Univers.connue(id).brut(); return o.has("liaison") ? Fiche.lire(o.getAsJsonObject("liaison")) : RIEN;
+    }
+    /** Les groupes que celui-ci atteint tout de suite, par une radio, un câble, une bobine : ce qu'un agent peut appeler. Et lui-même. */
+    static List<List<CadreBE.Noeud>> voisins(ServerLevel l, List<CadreBE.Noeud> g) {
+        List<List<CadreBE.Noeud>> r = new ArrayList<>(); r.add(g); Set<Posee> vus = Collections.newSetFromMap(new IdentityHashMap<>()); for (var n : g) vus.add(n.p());
+        for (var n : g) if (de(n.p().pose.id()) instanceof Fiche f && f.parle() && alimente(n.be(), n.p())) for (Lien k : liens(l, poste(n.be().getBlockPos(), n.p()))) { Posee y = la(k.l, k.vers); if (y == null || !vus.add(y)) continue; var v = ((CadreBE) k.l.getBlockEntity(k.vers.pos)).relies(y); for (var m : v) vus.add(m.p()); r.add(v); } return r;
     }
     static boolean cliquable(String id) { return de(id) != null; }
 
@@ -214,8 +219,8 @@ public final class Liaison {
         if (l.size() >= FICHIERS || p > TOUT || o > de(x.pose.id()).stock) return "Mémoire pleine"; l.add(f.copy()); x.reglage.put("fichiers", l); b.setChanged(); return null;
     }
     /** Ce que reçoit le jeu des autres : les noms, pas le contenu. */
-    static void alleger(CompoundTag t) {
-        ListTag l = t.getList("poses", Tag.TAG_COMPOUND); for (Tag g : l) { CompoundTag p = (CompoundTag) g; if (!p.contains("r") || !p.getCompound("r").contains("fichiers")) continue; CompoundTag r = new CompoundTag(); for (String k : p.getCompound("r").getAllKeys()) if (!k.equals("fichiers")) r.put(k, p.getCompound("r").get(k)); p.put("r", r); }
+    static void alleger(CompoundTag t) { for (String cle : List.of("fichiers", "dit")) {
+        ListTag l = t.getList("poses", Tag.TAG_COMPOUND); for (Tag g : l) { CompoundTag p = (CompoundTag) g; if (!p.contains("r") || !p.getCompound("r").contains(cle)) continue; CompoundTag r = new CompoundTag(); for (String k : p.getCompound("r").getAllKeys()) if (!k.equals(cle)) r.put(k, p.getCompound("r").get(k)); p.put("r", r); } }
     }
     /** Un document tendu à une mémoire y est copié ; il reste dans la main. */
     static boolean copier(ServerPlayer j, CadreBE b, Posee x, ItemStack s) {

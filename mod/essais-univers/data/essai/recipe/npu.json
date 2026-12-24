@@ -1,0 +1,28 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "item": "minecraft:diamond"
+  },
+  {
+   "item": "minecraft:gold_ingot"
+  },
+  {
+   "item": "minecraft:redstone"
+  },
+  {
+   "item": "nexus:coque"
+  },
+  {
+   "item": "nexus:pogo"
+  }
+ ],
+ "result": {
+  "id": "nexus:piece",
+  "count": 1,
+  "components": {
+   "nexus:piece": "essai:npu"
+  }
+ }
+}

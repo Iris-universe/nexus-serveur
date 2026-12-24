@@ -71,9 +71,9 @@ D'où elle vient (**X** = catalogue du xerboxion, **I** = ses idées), et où el
 | Idée | Source | État |
 |---|---|---|
 | Cerveau ESP32-S3 | X | déjà là : composants XIAO S3, C3 et ESP32 de l'établi, un bion inventé les programme |
-| Cerveau Pi Zero 2 W | X | à venir |
-| Cerveau RP2040 | X | à venir (le Pico est déjà là) |
-| Accélérateur IA (NPU) | X | à venir |
+| Cerveau Pi Zero 2 W | X | 0.54.0 : 512 Mo à mettre en commun |
+| Cerveau RP2040 | X | 0.54.0 : composant RP2040-Zero de l'établi, à côté du Pico 2 |
+| Accélérateur IA (NPU) | X | 0.54.0 : plus vite, pas plus malin |
 | Stockage microSD, bion de stockage | X, I | 0.52.0 : bion mémoire, composant microSD |
 | Bluetooth | X | 0.52.0 : 30 m, 1,3 Mbit/s |
 | Wi-Fi | X | 0.52.0 : 60 m, 20 Mbit/s |
@@ -87,11 +87,11 @@ D'où elle vient (**X** = catalogue du xerboxion, **I** = ses idées), et où el
 | Dock de clés USB | I | 0.52.0 |
 | Deux faces reliées sans fil | I | 0.52.0 : les données seulement, chaque côté a son courant |
 | Prises USB-C, RJ45, HDMI, I2C | X | 0.53.0, avec leurs câbles |
-| Breadboard, 64 broches derrière une face | X, I | à venir |
+| Breadboard, 64 broches derrière une face | X, I | 0.54.0 : LED et boutons sur chaque broche, pilotés par un bion programmé |
 | Testeur de câbles | I | 0.53.0 : vert ou rouge, et 12 LED pour la charge |
 | Bions qui se parlent par bobine | I | 0.53.0 : 8 cm, 10 kbit/s |
 | Adaptateur contacts / induction | I | 0.53.0 : c'est la bobine, contacts derrière. Les données seulement : 1 W au mieux en vrai, pas assez pour alimenter |
 | Données à sens unique | I | 0.53.0 : une LED et un œil |
-| Bions qui pensent ensemble | I | à venir |
-| Bion agent | I | à venir |
+| Bions qui pensent ensemble | I | 0.54.0 : la mémoire s'additionne, la vitesse non ; affiché « simulé » |
+| Bion agent | I | 0.54.0 : des règles écrites, pas une vraie IA ; il parle aux autres agents |
 | Connecteur de face | X | déjà là : sur chaque face libre d'un bion |

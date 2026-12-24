@@ -94,6 +94,8 @@ E = {
   "blocs": [bloc(0, 0, 0, batterie(24, 0, 30), p("wifi", 30, 0, 30), p("memoire", 34, 0, 30), p("dock-cles", 16, 0, 30))]},
  "coffre-sens-unique": {"nom": "Coffre à sens unique", "effet": "Deux mémoires : celle de devant envoie à celle de derrière, et rien n'en ressort jamais.", "mots": "diode, sécurité, sauvegarde, mémoire, sens unique, coffre, copie, espion",
   "blocs": [bloc(0, 0, 0, p("memoire", 25, 0, 18), batterie(24, 0, 22), p("sens-envoi", 25, 0, 26), p("sens-arrivee", 25, 0, 27), batterie(24, 0, 28), p("memoire", 25, 0, 32))]},
+ "agents": {"nom": "Agent à quatre cerveaux", "effet": "Écris-lui : quand il fait nuit, allume. À quatre cerveaux, il compte aussi le temps. Tout est simulé.", "mots": "ia, agent, intelligence, robot, cerveau, npu, parler, écrire, lumière, règle",
+  "blocs": [bloc(0, 0, 0, p("bion_lumiere", 9, 1, 25), p("bion-agent", 11, 0, 24), p("cerveau-pi", 19, 0, 24), p("cerveau-pi", 27, 0, 24), p("cerveau-pi", 35, 0, 24), p("npu", 43, 0, 24), batterie(12, 0, 28))]},
  "poste-testeur": {"nom": "Testeur de câbles", "effet": "Branche les deux bouts d'un câble. Vert : les données passent. Rouge : non.", "mots": "câble, usb, tester, rouge, vert, charge, données, ethernet, tiroir",
   "blocs": [bloc(0, 0, 0, p("testeur-cables", 24, 0, 30), batterie(32, 0, 30))]},
 }

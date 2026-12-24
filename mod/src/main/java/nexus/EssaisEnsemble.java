@@ -34,7 +34,7 @@ public class EssaisEnsemble {
     private static double joules(Collection<ItemStack> l) { double n = 0; for (ItemStack s : l) { n += s.getCount() * (double) Paquet.de(s).copyTag().getCompound("r").getInt("J"); for (Posee p : Paquet.contenu(Paquet.de(s))) n += p.reglage.getInt("J"); } return n; }
 
     @GameTest(template = "vide") public static void ils_se_lisent_se_tournent_et_se_relisent(GameTestHelper h) {
-        h.assertTrue(Ensembles.tous().size() == 22, "ensembles : " + Ensembles.tous().keySet());
+        h.assertTrue(Ensembles.tous().size() == 23, "ensembles : " + Ensembles.tous().keySet());
         for (var d : Ensembles.tous().values()) {
             Ensemble e = d.ensemble(); h.assertTrue(e != null, d.id() + " illisible"); CompoundTag t = e.ecrire(); h.assertTrue(Ensemble.lire(t).ecrire().equals(t) && Ensemble.lire(Ensemble.json(e.versJson())).ecrire().equals(t), d.id() + " ne se relit pas pareil");
             for (Direction v : Direction.Plane.HORIZONTAL) { Ensemble f = e.tourner(v); h.assertTrue(f.materiaux().equals(e.materiaux()), d.id() + " tourné : autres pièces"); Ensemble.lire(f.ecrire()); Ensemble g = f.tourner(v.getAxis() == Direction.Axis.X ? v.getOpposite() : v); h.assertTrue(g.ecrire().equals(t), d.id() + " tourné vers " + v + " puis remis : " + g.ecrire() + " au lieu de " + t); }
@@ -74,6 +74,7 @@ public class EssaisEnsemble {
 
     @GameTest(template = "grand", batch = "ensemble1", timeoutTicks = 60) public static void demonter_les_faces_sans_fil(GameTestHelper h) { demonter(h, "faces-sans-fil"); }
     @GameTest(template = "grand", batch = "ensemble1", timeoutTicks = 60) public static void demonter_le_stockage(GameTestHelper h) { demonter(h, "stockage-wifi"); }
+    @GameTest(template = "grand", batch = "ensemble1", timeoutTicks = 60) public static void demonter_l_agent(GameTestHelper h) { demonter(h, "agents"); }
     @GameTest(template = "grand", batch = "ensemble1", timeoutTicks = 60) public static void demonter_le_coffre_a_sens_unique(GameTestHelper h) { demonter(h, "coffre-sens-unique"); }
 
     // --- chacun marche tout de suite ---------------------------------------------------------------------------------------------------------------------
@@ -84,6 +85,9 @@ public class EssaisEnsemble {
     @GameTest(template = "grand", batch = "ensemble7", timeoutTicks = 60) public static void le_coffre_n_envoie_que_dans_un_sens(GameTestHelper h) {
         ServerPlayer j = joueur(h); BlockPos c = poser(h, j, "coffre-sens-unique"); CadreBE a = h.getBlockEntity(c); var m = a.poses().stream().filter(p -> p.pose.id().equals("essai:memoire")).sorted(Comparator.comparingInt(p -> p.pose.z())).toList();
         h.runAfterDelay(4, () -> { int u = Liaison.memoires(h.getLevel(), a, m.get(0)).size(), v = Liaison.memoires(h.getLevel(), a, m.get(1)).size(); h.assertTrue(u + v == 1, "chemins : " + u + " et " + v); partir(j); h.succeed(); });
+    }
+    @GameTest(template = "grand", batch = "ensemble7", timeoutTicks = 60) public static void l_agent_a_ses_quatre_cerveaux(GameTestHelper h) {
+        ServerPlayer j = joueur(h); BlockPos c = poser(h, j, "agents"); CadreBE a = h.getBlockEntity(c); h.runAfterDelay(4, () -> { var e = Cerveau.esprit(a, trouver(a, "bion-agent")); h.assertTrue(e.bions() == 4 && e.niveau() == 3 && e.npu(), "" + e); partir(j); h.succeed(); });
     }
     @GameTest(template = "grand", batch = "ensemble7", timeoutTicks = 60) public static void le_stockage_se_parle(GameTestHelper h) {
         ServerPlayer j = joueur(h); BlockPos c = poser(h, j, "stockage-wifi"); CadreBE a = h.getBlockEntity(c); h.runAfterDelay(4, () -> { h.assertTrue(a.relies(trouver(a, "wifi")).size() == 4, "pas clipsés : " + a.relies(trouver(a, "wifi")).size()); partir(j); h.succeed(); });

@@ -41,6 +41,8 @@ Java 1.21.1, NeoForge. Tout le code d'ici est libre (MIT).
 | **Prises et câbles** | USB-C 3 m, Ethernet 100 m, HDMI 10 m, I2C 1 m : pose un bout, puis l'autre |
 | **Testeur de câbles** | les deux bouts d'un câble du tiroir dans ses prises : vert, les données passent ; rouge, non |
 | **Bobine, sens unique** | deux bobines face à face se parlent sans se toucher ; le sens unique laisse entrer et jamais ressortir |
+| **Bion agent** | écris-lui « allume », « quand il fait nuit, allume ». Des règles, pas une vraie IA. Colle-lui des cerveaux : il comprend plus de choses |
+| **Broches** | des LED et des boutons plantés sur la face à 64 places ou la plaque d'essai, pilotés par un bion programmé |
 | **Guide** | téléphone, Infos, « Guide des pièces » : ce que fait chaque pièce, et si elle marche en vrai |
 | **Téléphone** | clic droit : web, infos, textos, objets. Barres orange : réseau du jeu ; vertes : vrai internet. Ton compte reste sur ta machine |
 | **Bion info** | une vraie donnée (météo, heure…) et un seuil : quand c'est vrai, il allume son cubion |

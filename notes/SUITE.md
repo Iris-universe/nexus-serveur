@@ -1,3 +1,3 @@
-0.54.0 · Des bions qui pensent ensemble
-- 🧠 **Bion agent** : écris-lui « quand il fait nuit, allume ». Colle-lui des cerveaux, il retient plus
-- 📍 **64 broches derrière une face** : plante tes LED et tes boutons où tu veux
+0.55.0 · Le courant devient vrai
+- 🔨 **5 V ou 12 V** : la bonne tension, ou ça chauffe
+- 🔨 **Des accus par chimie**, un servo, un ventilateur, un aimant

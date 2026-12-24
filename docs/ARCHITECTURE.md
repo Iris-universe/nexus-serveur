@@ -206,6 +206,20 @@ Ce qui touche communique déjà par ses connecteurs. `Liaison` relie ce qui ne s
 
 Là où le jeu triche : ces chiffres sont des ordres de grandeur en champ libre, pas des mesures ; un bloc de verre ou de laine ne coûte rien ; un câble se dessine en ligne droite, à travers les murs ; il ne porte pas de courant (c'est le câble du secteur qui le fait) ; le morceau de terrain absent de la mémoire compte comme de l'air ; deux envois ne se gênent pas ; entre deux pièces qui se touchent, 40 Mbit/s pour toutes ; une mémoire de 32 Go s'arrête à 16 fichiers. **Le courant ne passe jamais par les ondes** : chaque côté a le sien.
 
+### Penser ensemble (`Cerveau`, `client/Pensee`, `outils/pieces-cerveaux.py`, capacité `cerveau@1`)
+**Aucune IA ne tourne dans le jeu.** L'agent suit des règles écrites, l'écran dit « simulé ». Ce qui est vrai, c'est la mesure derrière : un modèle coupé entre 1, 2 ou 4 machines a donné environ 4 mots par seconde à chaque fois. Plus de cerveaux, c'est plus de mémoire, donc un modèle plus gros ; pas plus rapide.
+
+- `"cerveau"` dans une pièce : `ram` (Mo mis en commun), `npu` (10 mots/s au lieu de 4, estimé, pas mesuré), `agent` (on peut lui écrire).
+- **Ce qui est collé et a du courant pense ensemble** : 512 Mo, il suit un ordre ; 1 Go, il retient des conditions (nuit, jour, pluie, quelqu'un arrive) et parle aux autres agents ; 2 Go, il compte le temps et enchaîne.
+- **Il agit comme un bouton** : allumer, éteindre, signal, sonner, sur tout ce qui le touche, radios comprises. Huit règles, vérifiées une fois par seconde, là où le terrain est en mémoire.
+- **Deux agents se parlent** par leurs radios, un câble ou une bobine, un seul relais à la fois : un ordre ne tourne pas en rond.
+- La conversation reste dans la pièce ; les autres joueurs ne la reçoivent pas sans l'ouvrir.
+
+Là où le jeu triche : les tailles de modèle sont calculées (0,6 Go par milliard de paramètres, 60 % de la mémoire), un vrai Pi Zero 2 W serait bien plus lent que 4 mots/s, et une attente en cours est oubliée si le serveur redémarre.
+
+### Les broches (`Broches`, capacité `broches@1`)
+Une pièce avec des `accroches` de type `broche` les numérote dans l'ordre : 64 sur la face, 16 sur la plaque d'essai. `"broche": "led"` ou `"bouton"` : ce qui s'y plante. Un bion programmé du même groupe les pilote par son fil DATA (blocs « Quand on appuie sur la broche », « Allumer », « Éteindre », « Changer la broche »). Une LED n'écoute que sa broche. En vrai, le protocole marche au banc : 64 écrites et 64 lues en 5 ms ; pas encore essayé sur une carte.
+
 **Le guide du téléphone** (`Telephone`, onglet Infos) : toutes les pièces de l'endroit et ce qu'elles font, lues du catalogue ; rien à tenir à jour, une pièce ajoutée y est.
 
 ## L'électricité (`Courant`)
