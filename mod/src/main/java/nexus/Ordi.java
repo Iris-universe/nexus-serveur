@@ -28,7 +28,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class Ordi {
     /** Ce qu'une pièce est pour un ordinateur. `mo` : mémoire, ou taille du disque ; `lent` : un disque dur ; `zone` : l'image sur la façade d'un écran (x0, y0, x1, y1, z), en mm. */
     record Role(String quoi, int mo, int mhz, int watts, boolean lent, int[] zone, /** Un portable : ce qu'il devient quand on l'ouvre ou le ferme. */ String autre) {
-        static final Set<String> TOUS = Set.of("boitier", "panneau", "carte-mere", "cpu", "ventirad", "ram", "disque", "alim", "gpu", "wifi", "ventilo", "ecran", "clavier", "souris", "portable", "accu");
+        static final Set<String> TOUS = Set.of("boitier", "panneau", "carte-mere", "cpu", "ventirad", "ram", "disque", "alim", "gpu", "wifi", "ventilo", "ecran", "clavier", "souris", "portable", "accu", "dock");
         static Role lire(JsonObject o) {
             String q = Univers.texte(o, "role", ""); if (!TOUS.contains(q)) throw new IllegalStateException("ordi : role parmi " + new TreeSet<>(TOUS)); int mo = n(o, "mo", 0, 128); if (q.equals("ram") && (mo < 8 || mo > 64 || Integer.bitCount(mo) != 1) || q.equals("disque") && mo != 64 && mo != 128) throw new IllegalStateException("ordi : mo refusé (barrette de 8, 16, 32 ou 64 ; disque de 64 ou 128)");
             int mhz = n(o, "mhz", 0, 50); if ((q.equals("cpu") || q.equals("portable")) && mhz < 10) throw new IllegalStateException("ordi : mhz de 10 à 50"); int[] z = null; if (q.equals("ecran") || q.equals("portable") && o.has("zone")) { var a = Univers.liste(o, "zone"); if (a.size() != 5) throw new IllegalStateException("ordi : zone [x0, y0, x1, y1, z]"); z = new int[5]; for (int i = 0; i < 5; i++) z[i] = Math.clamp(a.get(i).getAsInt(), 0, 1024); }
@@ -84,7 +84,7 @@ public final class Ordi {
 
     /** Ce qui n'est pas de l'ordinateur, au bout de ses câbles : la prise USB d'un groupe de bions. */
     static List<Bout> bouts(Marche m) {
-        List<Bout> r = new ArrayList<>(); CadreBE b = m.cle.cadre(); Posee c = b == null ? null : b.trouver(m.cle.pose); if (c == null) return r; Montee x = Montee.lire(b, c); List<Bout> file = new ArrayList<>(m.ecrans); file.addAll(m.claviers); if (x.gpu != null) file.add(new Bout(b, x.gpu)); file.add(new Bout(b, x.carte));
+        List<Bout> r = new ArrayList<>(); CadreBE b = m.cle.cadre(); Posee c = b == null ? null : b.trouver(m.cle.pose); if (c == null) return r; Montee x = Montee.lire(b, c); List<Bout> file = new ArrayList<>(m.ecrans); file.addAll(m.claviers); file.addAll(m.docks); if (x.gpu != null) file.add(new Bout(b, x.gpu)); file.add(new Bout(b, x.carte));
         for (Bout f : file) if (!f.b.isRemoved()) for (Bout o : branches(m.cle.l, f.b, f.p, false)) if (r.stream().noneMatch(y -> y.p == o.p)) r.add(o); return r;
     }
 
@@ -92,7 +92,7 @@ public final class Ordi {
     private record Envoi(int ecran, boolean neuve, byte[] z, Set<UUID> qui) {}
     static final class Marche {
         private static int suite = 1 + new Random().nextInt(1 << 20); final int id = suite++; final Cle cle; final String signature; final Unite.Plan plan; final String carte; final List<String> noms; volatile Unite unite; volatile String panne; volatile boolean dort; final long depuis; private long eteint; double chaud; final Prise prise = new Prise();
-        final ReentrantLock verrou = new ReentrantLock(); final Queue<Envoi> sorties = new ConcurrentLinkedQueue<>(); List<Bout> ecrans = List.of(), claviers = List.of(), souris = List.of(); final Map<UUID, Integer> mains = new ConcurrentHashMap<>();
+        final ReentrantLock verrou = new ReentrantLock(); final Queue<Envoi> sorties = new ConcurrentLinkedQueue<>(); List<Bout> ecrans = List.of(), claviers = List.of(), souris = List.of(), docks = List.of(); final Map<UUID, Integer> mains = new ConcurrentHashMap<>();
         @SuppressWarnings("unchecked") final Set<UUID>[] voient = new Set[]{Set.of(), Set.of()}; @SuppressWarnings("unchecked") private final Set<UUID>[] prets = new Set[]{ConcurrentHashMap.<UUID>newKeySet(), ConcurrentHashMap.<UUID>newKeySet()}; private final long[] prochaine = new long[2]; private final Deflater zip = new Deflater(4);
         Marche(Cle c, String s, Unite.Plan p, String carte, List<String> noms) { this.noms = noms; cle = c; signature = s; plan = p; this.carte = carte; depuis = c.l.getGameTime(); }
         /** Sur le fil des machines : ce qui a changé à l'écran part pour ceux qui le voient. */
@@ -184,7 +184,7 @@ public final class Ordi {
     /** Ses voyants et ses écrans s'éteignent. */
     private static void eteint(Marche m) {
         CadreBE b = m.cle.cadre(); if (b != null) { boolean touche = false; Posee c = b.trouver(m.cle.pose); if (c != null) c.reglage.remove("marche"); for (Posee p : c == null ? b.poses() : Montee.lire(b, c).toutes()) { if (de(p.pose.id()) == null || de(p.pose.id()).zone != null) continue; touche |= p.reglage.contains("vif"); p.reglage.remove("vif"); p.reglage.remove("W"); } if (touche && !b.vide()) { Machines.change(b); b.rafraichir(); } }
-        for (Bout e : m.ecrans) image(e, "", null); for (Bout e : m.claviers) vif(e, false); for (Bout e : m.souris) vif(e, false); m.cle.l.playSound(null, m.cle.pos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, .25f, .6f);
+        for (Bout e : m.ecrans) image(e, "", null); for (Bout e : m.claviers) vif(e, false); for (Bout e : m.souris) vif(e, false); for (Bout e : m.docks) tirer(e, 0); m.cle.l.playSound(null, m.cle.pos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, .25f, .6f);
     }
     private static void vif(Bout e, boolean oui) { if (e.b.isRemoved() || e.p.reglage.getBoolean("vif") == oui || !e.b.poses().contains(e.p)) return; if (oui) e.p.reglage.putBoolean("vif", true); else e.p.reglage.remove("vif"); e.b.rafraichir(); }
     private static void image(Bout e, String cle, int[] zone) { if (e.b.isRemoved() || !e.b.poses().contains(e.p)) return; CompoundTag r = e.p.reglage; if (r.getString("img").equals(cle)) return; if (cle.isEmpty()) { r.remove("img"); r.remove("zone"); r.remove("vif"); } else { r.putString("img", cle); r.putIntArray("zone", zone); r.putBoolean("vif", true); } e.b.rafraichir(); }
@@ -211,11 +211,18 @@ public final class Ordi {
         if (x.ventirad == null && m.chaud >= 15 && x.cpu != null) { Vec3 v = x.cpu.pose.boite().getCenter().add(Vec3.atLowerCornerOf(m.cle.pos)); m.cle.l.sendParticles(ParticleTypes.SMOKE, v.x, v.y, v.z, 1, .01, .01, .01, 0); }
     }
     private static void brancher(Marche m, Montee x, CadreBE b) {
-        List<Bout> e = new ArrayList<>(), k = new ArrayList<>(), o = new ArrayList<>(), file = new ArrayList<>(); if (x.gpu != null) file.add(new Bout(b, x.gpu)); file.add(new Bout(b, x.carte)); if (de(x.boitier.pose.id()).ouvert()) { Bout y = new Bout(b, x.boitier); e.add(y); k.add(y); o.add(y); } Set<Posee> vus = Collections.newSetFromMap(new IdentityHashMap<>()); vus.addAll(x.toutes());
-        for (int i = 0; i < file.size() && i < 16; i++) for (Bout y : branches(m.cle.l, file.get(i).b, file.get(i).p)) if (vus.add(y.p)) switch (de(y.p.pose.id()).quoi) { case "ecran" -> { e.add(y); file.add(y); } case "clavier" -> { k.add(y); file.add(y); } case "souris" -> o.add(y); default -> {} }
+        List<Bout> e = new ArrayList<>(), k = new ArrayList<>(), o = new ArrayList<>(), d = new ArrayList<>(), file = new ArrayList<>(); if (x.gpu != null) file.add(new Bout(b, x.gpu)); file.add(new Bout(b, x.carte)); if (de(x.boitier.pose.id()).ouvert()) { Bout y = new Bout(b, x.boitier); e.add(y); k.add(y); o.add(y); } Set<Posee> vus = Collections.newSetFromMap(new IdentityHashMap<>()); vus.addAll(x.toutes());
+        for (int i = 0; i < file.size() && i < 16; i++) for (Bout y : branches(m.cle.l, file.get(i).b, file.get(i).p)) if (vus.add(y.p)) switch (de(y.p.pose.id()).quoi) { case "ecran" -> { e.add(y); file.add(y); } case "clavier" -> { k.add(y); file.add(y); } case "souris" -> o.add(y); case "dock" -> { d.add(y); file.add(y); } default -> {} }
         if (e.size() > m.plan.ecrans()) e = e.subList(0, m.plan.ecrans()); for (Bout y : m.ecrans) if (e.stream().noneMatch(z -> z.p == y.p)) image(y, "", null); for (Bout y : m.claviers) if (k.stream().noneMatch(z -> z.p == y.p)) vif(y, false); for (Bout y : m.souris) if (o.stream().noneMatch(z -> z.p == y.p)) vif(y, false);
-        for (int i = 0; i < e.size(); i++) image(e.get(i), m.id + "/" + i, de(e.get(i).p.pose.id()).zone); for (Bout y : k) vif(y, true); for (Bout y : o) vif(y, true); m.ecrans = e; m.claviers = k; m.souris = o;
+        for (int i = 0; i < e.size(); i++) image(e.get(i), m.id + "/" + i, de(e.get(i).p.pose.id()).zone); for (Bout y : k) vif(y, true); for (Bout y : o) vif(y, true); m.ecrans = e; m.claviers = k; m.souris = o; charger(m, x, d);
     }
+    /** Un dock sous tension charge le portable par le même câble, tant qu'il est ouvert. Ce qu'il lui donne se prend sur sa machine à lui. */
+    private static void charger(Marche m, Montee x, List<Bout> d) {
+        for (Bout y : m.docks) if (d.stream().noneMatch(z -> z.p == y.p)) tirer(y, 0); m.docks = d; if (d.isEmpty() || !est(x.boitier, "portable")) return; Posee accu = null; CadreBE b = m.cle.cadre(); for (Posee p : b.poses()) if (est(p, "accu") && Montee.sur(x.boitier, p)) accu = p; if (accu == null) return;
+        Courant c = Courant.de(m.cle.l); var n = c.noeud(Borne.de(m.cle.pos, accu.pose)); if (n == null) return; boolean pris = false;
+        for (Bout y : d) { double w = de(y.p.pose.id()).watts, place = n.reserve() - Courant.maintenant(n, m.cle.l.getGameTime()); boolean oui = !pris && place > (y.p.reglage.getInt("W") > 0 ? 1 : n.reserve() / 100.) && Machines.sous(m.cle.l, y.b.getBlockPos(), y.p.pose); if (oui && y.p.reglage.getInt("W") > 0) c.remplir(m.cle.l, n, w / 2); pris |= oui; tirer(y, oui ? (int) w : 0); }
+    }
+    private static void tirer(Bout d, int w) { if (d.b.isRemoved() || !d.b.poses().contains(d.p)) return; vif(d, w > 0); if (d.p.reglage.getInt("W") == w) return; if (w == 0) d.p.reglage.remove("W"); else d.p.reglage.putInt("W", w); Machines.change(d.b); }
     /** On voit un écran de 32 blocs ; la machine s'endort sur place quand plus personne n'est à 48 blocs. */ private static final double VUE = 32, REVEIL = 48; /** Dans les essais, personne n'est là. */ static boolean eveil;
     private static void regarder(Marche m, MinecraftServer s) {
         boolean pres = eveil; List<Set<UUID>> v = List.of(new HashSet<>(), new HashSet<>());
