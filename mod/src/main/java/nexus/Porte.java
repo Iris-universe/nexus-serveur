@@ -157,6 +157,7 @@ public class Porte extends Entity {
         ServerLevel l = (ServerLevel) level();
         Fermee dit = paire == null ? null : FERMEES.get(paire); if (vers == null || fin > 0 && System.currentTimeMillis() >= fin || dit != null && (dit.de.isEmpty() || dit.de.equals(vers.univers())) || pupitre != null && finie(l)) { eteindre(); return; }
         if (pupitre == null && !libre && sorte().equals(Acces.SIMPLE)) { spawnAtLocation(new ItemStack(Registre.O_PORTE.get())); eteindre(); return; }   // une porte simple d'avant la 0.12 : rendue, à déballer
+        if (tickCount % 20 == 1 && ouverte()) Horizon.porte(vers, l.getServer().overworld().getGameTime());
         if (pupitre != null && tickCount % 5 == 1) { long f = finir(l); if (f != entityData.get(FIN)) entityData.set(FIN, f); }
         if (faible()) { long r = reste(); if (r % 60 == 0) l.playSound(null, getX(), getY() + milieu(), getZ(), SoundEvents.BEACON_DEACTIVATE, SoundSource.BLOCKS, .5f, 1.7f); else if (r % 20 == 0) l.playSound(null, getX(), getY() + milieu(), getZ(), SoundEvents.RESPAWN_ANCHOR_AMBIENT, SoundSource.BLOCKS, .6f, 1.6f); }
         if (pupitre == null && tickCount == 2) Toile.porte(this);

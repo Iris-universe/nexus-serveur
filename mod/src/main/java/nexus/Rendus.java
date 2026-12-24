@@ -15,25 +15,26 @@ import net.neoforged.neoforge.network.PacketDistributor;
  * Le serveur envoie, le jeu dessine. Un décor copié d'une autre machine (Miroir) se dessine avec le rendu de là-bas.
  */
 public final class Rendus {
-    public static final int CORPS_MAX = 8192, DIMENSIONS_MAX = 64;
+    public static final int CORPS_MAX = 16384, DIMENSIONS_MAX = 64;
     private static final org.slf4j.Logger JOURNAL = com.mojang.logging.LogUtils.getLogger();
-    private static volatile Map<String, byte[]> ici = Map.of(); private static final Map<String, byte[]> MIROIRS = new HashMap<>(); private static boolean exige;
+    private static volatile Map<String, byte[]> ici = Map.of(); private static final Map<String, byte[]> MIROIRS = new HashMap<>(); private static boolean exige; private static final String BASE = "minecraft:overworld";
 
     /** Le nom sous lequel le jeu cherche un rendu : la dimension, et la place quand c'est un décor copié. */
     public static String cle(Level l, double x) { String d = l.dimension().location().toString(); return Miroir.cache(d) ? d + "|" + Math.round(x / 512) : d; }
 
     // --- lire -----------------------------------------------------------------------------------------------------------
     /** Tout est relu et réécrit : rien d'inconnu ne passe, chaque nombre a ses bornes. Une erreur dit laquelle. shaders : le texte d'un fichier, ou null si tout est déjà dedans. */
+    static JsonObject ciel(JsonObject c) {
+        JsonObject n = new JsonObject(); if (c.has("nom")) { String t = c.get("nom").getAsString(); n.addProperty("nom", t.substring(0, Math.min(32, t.length()))); } for (String k : List.of("haut", "horizon", "bas", "etoile")) if (c.has(k)) n.addProperty(k, couleur(c, k)); exiger(c.has("haut"), "ciel : il faut « haut »");
+        n.addProperty("etoiles", (int) nombre(c, "etoiles", 0, 0, 2000)); n.addProperty("nuages", c.has("nuages") && c.get("nuages").getAsBoolean()); JsonArray a = new JsonArray(); exiger(Univers.liste(c, "astres").size() <= 4, "ciel : 4 astres au plus");
+        for (JsonElement e : Univers.liste(c, "astres")) { JsonObject x = e.getAsJsonObject(), y = new JsonObject(); y.addProperty("couleur", couleur(x, "couleur")); y.addProperty("taille", nombre(x, "taille", 6, .5, 60)); y.addProperty("azimut", nombre(x, "azimut", 0, -360, 360)); y.addProperty("hauteur", nombre(x, "hauteur", 40, -90, 90)); y.addProperty("anneau", x.has("anneau") && x.get("anneau").getAsBoolean()); a.add(y); }
+        n.add("astres", a); Ciel.suite(c, n); return n;
+    }
     static JsonObject un(JsonObject o, java.util.function.UnaryOperator<String> shaders) {
         JsonObject r = new JsonObject();
-        if (o.has("ciel")) {
-            JsonObject c = o.getAsJsonObject("ciel"), n = new JsonObject(); for (String k : List.of("haut", "horizon", "bas", "etoile")) if (c.has(k)) n.addProperty(k, couleur(c, k)); exiger(c.has("haut"), "ciel : il faut « haut »");
-            n.addProperty("etoiles", (int) nombre(c, "etoiles", 0, 0, 2000)); n.addProperty("nuages", c.has("nuages") && c.get("nuages").getAsBoolean()); JsonArray a = new JsonArray(); exiger(Univers.liste(c, "astres").size() <= 4, "ciel : 4 astres au plus");
-            for (JsonElement e : Univers.liste(c, "astres")) { JsonObject x = e.getAsJsonObject(), y = new JsonObject(); y.addProperty("couleur", couleur(x, "couleur")); y.addProperty("taille", nombre(x, "taille", 6, .5, 60)); y.addProperty("azimut", nombre(x, "azimut", 0, -360, 360)); y.addProperty("hauteur", nombre(x, "hauteur", 40, -90, 90)); y.addProperty("anneau", x.has("anneau") && x.get("anneau").getAsBoolean()); a.add(y); }
-            n.add("astres", a); r.add("ciel", n);
-        }
-        if (o.has("brouillard")) { JsonObject c = o.getAsJsonObject("brouillard"), n = new JsonObject(); n.addProperty("couleur", couleur(c, "couleur")); double d = nombre(c, "debut", -1, -64, 4096), f = nombre(c, "fin", -1, 2, 4096); if (c.has("fin")) { exiger(d < f, "brouillard : debut avant fin"); n.addProperty("debut", c.has("debut") ? d : 0); n.addProperty("fin", f); } r.add("brouillard", n); }
-        if (o.has("lumiere")) { JsonObject c = o.getAsJsonObject("lumiere"), n = new JsonObject(); n.addProperty("teinte", c.has("teinte") ? couleur(c, "teinte") : "#ffffff"); n.addProperty("minimum", nombre(c, "minimum", 0, 0, 1)); r.add("lumiere", n); }
+        if (o.has("ciel")) { r.add("ciel", ciel(o.getAsJsonObject("ciel"))); if (o.has("variantes")) r.add("variantes", Ciel.variantes(o.getAsJsonObject("variantes"))); }
+        if (o.has("brouillard")) { JsonObject c = o.getAsJsonObject("brouillard"), n = new JsonObject(); n.addProperty("couleur", couleur(c, "couleur")); double d = nombre(c, "debut", -1, -64, 4096), f = nombre(c, "fin", -1, 2, 4096); if (c.has("fin")) { exiger(d < f, "brouillard : debut avant fin"); n.addProperty("debut", c.has("debut") ? d : 0); n.addProperty("fin", f); } if (c.has("part")) n.addProperty("part", nombre(c, "part", .6, 0, .99)); r.add("brouillard", n); }
+        if (o.has("lumiere")) { JsonObject c = o.getAsJsonObject("lumiere"), n = new JsonObject(); n.addProperty("teinte", c.has("teinte") ? couleur(c, "teinte") : "#ffffff"); n.addProperty("minimum", nombre(c, "minimum", 0, 0, 1)); if (c.has("nuit")) n.addProperty("nuit", couleur(c, "nuit")); r.add("lumiere", n); }
         String g = o.has("shader") && shaders != null ? shaders.apply(o.get("shader").getAsString()) : o.has("glsl") ? o.get("glsl").getAsString() : null;
         if (g != null) { Glsl.Lu l = Glsl.lire(g); exiger(l.non() == null, "shader : " + l.non()); r.addProperty("glsl", l.texte()); }
         if (o.has("exige") && o.get("exige").getAsBoolean()) r.addProperty("exige", true);
@@ -46,9 +47,9 @@ public final class Rendus {
         try { JsonObject o = JsonParser.parseString(new String(b, StandardCharsets.UTF_8)).getAsJsonObject(); o.remove("shader"); if (o.has("glsl")) { Glsl.Lu l = Glsl.lire(o.get("glsl").getAsString()); if (l.non() != null) { JOURNAL.warn("Shader refusé : {}", l.non()); o.remove("glsl"); } } return un(o, null); }
         catch (RuntimeException e) { JOURNAL.warn("Rendu illisible : {}", e.toString()); return null; }
     }
-    private static String couleur(JsonObject o, String k) { exiger(o.has(k) && o.get(k).getAsString().matches("#[0-9a-fA-F]{6}"), k + " : une couleur « #rrvvbb »"); return o.get(k).getAsString(); }
-    private static double nombre(JsonObject o, String k, double d, double min, double max) { if (!o.has(k)) return d; double v = o.get(k).getAsDouble(); exiger(v >= min && v <= max, k + " : de " + min + " à " + max); return v; }
-    private static void exiger(boolean b, String m) { if (!b) throw new IllegalStateException(m); }
+    static String couleur(JsonObject o, String k) { exiger(o.has(k) && o.get(k).getAsString().matches("#[0-9a-fA-F]{6}"), k + " : une couleur « #rrvvbb »"); return o.get(k).getAsString(); }
+    static double nombre(JsonObject o, String k, double d, double min, double max) { if (!o.has(k)) return d; double v = o.get(k).getAsDouble(); exiger(v >= min && v <= max, k + " : de " + min + " à " + max); return v; }
+    static void exiger(boolean b, String m) { if (!b) throw new IllegalStateException(m); }
     private static byte[] octets(JsonObject o) { return o.toString().getBytes(StandardCharsets.UTF_8); }
 
     /** Le texte de shaders/NOM.glsl, dans le dossier de l'univers qui le demande. */
@@ -66,7 +67,7 @@ public final class Rendus {
     // --- envoyer ---------------------------------------------------------------------------------------------------------
     /** Le nouvel état de l'univers. exige : un jeu qui ne sait pas l'afficher n'entre pas. */
     static void poser(Map<String, JsonObject> m, boolean oblige) {
-        Map<String, byte[]> avant = ici, n = new LinkedHashMap<>(); m.forEach((k, o) -> n.put(k, octets(o))); ici = Collections.unmodifiableMap(n); exige = oblige;
+        Map<String, byte[]> avant = ici, n = new LinkedHashMap<>(); if (!m.containsKey(BASE)) n.put(BASE, octets(un(Ciel.defaut(), null))); m.forEach((k, o) -> n.put(k, octets(o))); ici = Collections.unmodifiableMap(n); exige = oblige;
         n.forEach((k, b) -> { if (!Arrays.equals(b, avant.get(k))) dire(k, b); }); for (String k : avant.keySet()) if (!n.containsKey(k)) dire(k, new byte[0]);
     }
     private static void dire(String k, byte[] b) { MinecraftServer s = Univers.serveur(); if (s != null && s.getPlayerList() != null) for (ServerPlayer j : s.getPlayerList().getPlayers()) dire(j, k, b); }
