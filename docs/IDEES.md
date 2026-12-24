@@ -271,3 +271,8 @@ L'universal suit : `resources/data/universal-suit.json`, `resources/papers/unive
 | Module astronaute | X | écarté : la dimension « Orbite » n'étouffe personne, un scaphandre n'y servirait à rien |
 | Galaxion | X | écarté : une échelle de galaxie, aucune pièce ne la montrerait |
 | Économie de chauffage | X | regroupée avec la thermorégulation : au chaud, on mange moins |
+| Propulsion courte (saut assisté) | X | 0.67.0, `turbine-saut` : 1000 J par saut, donnés par des supercondensateurs. Aucune turbine de cette taille ne lève quelqu'un en vrai : c'est une idée, marquée comme telle |
+| Haptique : sentir une direction | X | 0.67.0, `vibreur` porté avec un `radar` : la ceinture bat du côté d'où ça vient |
+| Couche dehors qui protège | X | 0.67.0, `plaque-acier` : armure contre vitesse |
+| Montre connectée | X | 0.67.0, `bion-montre` : l'heure et la charge de la tenue |
+| Montre qui lit le pouls | X | écartée : le joueur a déjà ses cœurs à l'écran |
