@@ -1,0 +1,2 @@
+{"rang":68,"nom":"Ferme qui boit seule","effet":"Contre une source, tournée vers le champ. La terre sèche : elle arrose. Assez d'eau : elle s'arrête.","mots":"ferme, xerfarm, arroser, pompe, eau, champ, blé, potager, plante, sonde, automatique, rétroaction","blocs":[
+ {"o":[0,0,0],"pieces":[{"id":"cubion","c":[28,0,28],"rot":8},{"id":"essai:pompe","c":[30,2,24],"rot":8},{"id":"essai:bion-sonde","c":[30,8,30],"rot":8},{"id":"essai:batterie","c":[29,1,30],"rot":8,"r":"{J:408000}"}]}]}

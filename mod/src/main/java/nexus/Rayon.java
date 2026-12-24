@@ -16,7 +16,7 @@ import net.minecraft.world.phys.*;
  */
 public final class Rayon {
     public enum Geste {
-        AUCUN, /** Allumé, il tire un trait de lumière droit devant. */ FAISCEAU, /** Un faisceau le touche : sa machine s'allume. */ OEIL, /** Deux yeux sur ses côtés, un faisceau devant : elle calcule avec de la lumière. */ PORTE, /** Elle envoie un mot, bit par bit. */ MESSAGE, /** Son plateau tourne. */ PLATEAU, /** Il se joue. */ RUBIK;
+        AUCUN, /** Allumé, il tire un trait de lumière droit devant. */ FAISCEAU, /** Un faisceau le touche : sa machine s'allume. */ OEIL, /** Deux yeux sur ses côtés, un faisceau devant : elle calcule avec de la lumière. */ PORTE, /** Elle envoie un mot, bit par bit. */ MESSAGE, /** Son plateau tourne. */ PLATEAU, /** Il se joue. */ RUBIK, /** Un nid où on joue avec Tic (NidJeu). */ JEU, /** Un nid à quatre dimensions. */ QUATRE;
         static final Geste[] TOUS = values(); boolean tire() { return this == FAISCEAU || this == PORTE || this == MESSAGE; } boolean optique() { return tire() || this == OEIL; }
         public static Geste de(int i) { return TOUS[Math.clamp(i, 0, TOUS.length - 1)]; }
     }
@@ -81,8 +81,9 @@ public final class Rayon {
     }
     /** Un objet tendu au plateau : il en montre un pareil, l'objet reste en main. Le même encore : le plateau est vide. */
     static void montrer(CadreBE b, Posee p, net.minecraft.world.item.ItemStack s) { String k = Convoi.cle(s); if (k.equals(p.reglage.getString(OBJET))) p.reglage.remove(OBJET); else p.reglage.putString(OBJET, k); b.rafraichir(); }
-    static boolean cliquable(Pose p) { Geste g = de(p); return g == Geste.PORTE || g == Geste.MESSAGE || g == Geste.RUBIK || g == Geste.FAISCEAU || g == Geste.PLATEAU; }
+    static boolean cliquable(Pose p) { Geste g = de(p); return g == Geste.PORTE || g == Geste.MESSAGE || g == Geste.RUBIK || g == Geste.FAISCEAU || g == Geste.PLATEAU || g == Geste.JEU || g == Geste.QUATRE; }
     static void clic(ServerPlayer j, CadreBE b, Posee p, Vec3 dans, Direction cote) {
+        if (de(p.pose) == Geste.JEU) { NidJeu.clic(j, b, p, dans); return; } if (de(p.pose) == Geste.QUATRE) { Nid.dire(j, b.getBlockPos()); return; }
         ServerLevel l = j.serverLevel(); if (!j.mayBuild() || !l.mayInteract(j, b.getBlockPos())) return; long t = l.getGameTime(); CompoundTag r = p.reglage;
         switch (de(p.pose)) {
             case FAISCEAU -> b.basculer(p); case PLATEAU -> { p.bascule = !p.bascule; b.rafraichir(); } case MESSAGE -> { envoyer(b, p, t); b.rafraichir(); }

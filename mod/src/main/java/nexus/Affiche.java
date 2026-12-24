@@ -6,6 +6,7 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.*;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.*;
 import net.minecraft.sounds.*;
 import nexus.Scene.Quoi;
@@ -19,7 +20,7 @@ public final class Affiche {
     public enum Genre {
         /** Une seule couleur à la fois. */ UNI, /** Un dessin, tout allumé ou tout éteint. */ DESSIN, /** Un panneau : on voit ses LED. */ POINTS, /** Un écran. */ IMAGE, /** Lisible au jour, noire la nuit ; elle garde son image sans courant. */ ENCRE, /** Des LED à la file. */ FIL;
         static final Genre[] TOUS = values();
-        public boolean peut(Quoi q) { return switch (this) { case DESSIN -> q == Quoi.DESSIN; case UNI, FIL -> q != Quoi.CIEL && q != Quoi.TEXTE && q != Quoi.COURBE && q != Quoi.DESSIN; case ENCRE -> q == Quoi.HEURE || q == Quoi.TEXTE || q == Quoi.MESURE || q == Quoi.COURBE || q == Quoi.DESSIN || q == Quoi.CIEL; default -> true; }; }
+        public boolean peut(Quoi q) { return switch (this) { case DESSIN -> q == Quoi.DESSIN; case UNI, FIL -> q != Quoi.XER && q != Quoi.PAGE && q != Quoi.CIEL && q != Quoi.TEXTE && q != Quoi.COURBE && q != Quoi.DESSIN; case ENCRE -> q == Quoi.HEURE || q == Quoi.TEXTE || q == Quoi.MESURE || q == Quoi.COURBE || q == Quoi.DESSIN || q == Quoi.CIEL || q == Quoi.XER; case POINTS -> q != Quoi.PAGE; default -> true; }; }
         /** Elle a une image, pas seulement des lumières. */ public boolean image() { return this != UNI && this != FIL; }
     }
     /** @param zone x0 y0 x1 y1 sur sa façade, et sa profondeur, en mm depuis le coin @param leds x y z de chaque LED d'un ruban, à la file @param scene ce qu'elle montre au départ @param lumiere ce qu'elle éclaire autour, de 0 à 15 */
@@ -42,7 +43,7 @@ public final class Affiche {
 
     // --- ses réglages ------------------------------------------------------------------------------------------------------------------
     /** Quoi montrer, sa couleur, son mot, son dessin 16 × 16, éteinte à la main ; ce qui vient d'une source (Valeurs) ; l'heure où l'encre s'est figée ; le film du socle. */
-    public static final String SCENE = "sc", COULEUR = "cl", MOT = "tx", DESSIN = "d16", NUIT = "nuit", VALEUR = "mv", PART = "mp", IMAGE = "mi", GEL = "gel", FILM = "film", HAUTEUR = "fy"; public static final int MOT_MAX = 64;
+    public static final String SCENE = "sc", COULEUR = "cl", MOT = "tx", DESSIN = "d16", NUIT = "nuit", VALEUR = "mv", PART = "mp", IMAGE = "mi", GEL = "gel", FILM = "film", HAUTEUR = "fy", WEB = "web"; public static final int MOT_MAX = 64;
     public static Quoi scene(Dalle f, CompoundTag r) { Quoi q = Quoi.de(r.contains(SCENE) ? r.getByte(SCENE) : f.scene); return f.genre.peut(q) ? q : Quoi.de(f.scene); }
     public static int couleur(Dalle f, CompoundTag r) { return r.contains(COULEUR) ? r.getInt(COULEUR) & 0xFFFFFF : f.couleur; }
     /** Des dessins tout prêts, 16 × 16 ; le premier est là tant que personne n'a peint. Un signe, une couleur (rouge, vert, bleu de 0 à 3). */
@@ -72,13 +73,23 @@ public final class Affiche {
             Posee x = n.p(); Dalle g = de(x.pose); if (g == null) continue; CompoundTag r = x.reglage; boolean moi = x == p; if (g.genre.peut(q)) r.putByte(SCENE, (byte) q.ordinal()); r.putInt(COULEUR, a.couleur() & 0xFFFFFF); if (g.genre.image() && (moi || q == Quoi.TEXTE)) r.putString(MOT, mot);
             if (a.dessin().length == 256 && g.genre.image() && (moi || q == Quoi.DESSIN)) { byte[] d = a.dessin().clone(); for (int i = 0; i < 256; i++) d[i] &= 63; r.putByteArray(DESSIN, d); } allumer(x, a.on(), l); r.remove(FILM); voir.add(n.be());
         }
-        for (CadreBE c : voir) c.rafraichir(); return true;
+        for (CadreBE c : voir) { noter(c); c.rafraichir(); } return true;
     }
     private static void allumer(Posee x, boolean on, ServerLevel l) { x.bascule = on; if (!on) x.jusqua = 0; if (on) x.reglage.remove(NUIT); else x.reglage.putBoolean(NUIT, true); geler(x, on, l); }
     /** L'encre éteinte garde l'heure qu'elle montrait. */
     static void geler(Posee x, boolean on, ServerLevel l) { Dalle f = de(x.pose); if (f == null || f.genre != Genre.ENCRE) return; if (on) x.reglage.remove(GEL); else if (!x.reglage.contains(GEL)) x.reglage.putInt(GEL, (int) (l.getDayTime() % 24000)); }
     /** Posée, elle s'allume, sauf si on l'avait éteinte. */
     static void poser(CadreBE b, List<Posee> l) { for (Posee p : l) if (de(p.pose) != null && !p.reglage.getBoolean(NUIT) || Rayon.de(p.pose) == Rayon.Geste.PLATEAU) p.bascule = true; }
+
+    // --- la vraie page web ----------------------------------------------------------------------------------------------------------------
+    private static final Set<CadreBE> PAGES = Collections.newSetFromMap(new WeakHashMap<>());
+    private static boolean page(Posee p) { Dalle f = de(p.pose); return f != null && scene(f, p.reglage) == Quoi.PAGE; }
+    static void noter(CadreBE b) { if (b.poses().stream().anyMatch(Affiche::page)) PAGES.add(b); }
+    /** Le vrai internet arrive-t-il jusqu'à ces écrans ? Relu toutes les deux secondes ; dit aux jeux quand ça change. */
+    static void tour(MinecraftServer s) {
+        if (s.getTickCount() % 40 != 17 || PAGES.isEmpty()) return; boolean partout = Internet.regle.partout();
+        for (CadreBE b : List.copyOf(PAGES)) { if (b.isRemoved() || b.poses().stream().noneMatch(Affiche::page)) { PAGES.remove(b); continue; } if (!(b.getLevel() instanceof ServerLevel l) || !l.isLoaded(b.getBlockPos())) continue; boolean change = false; for (Posee p : b.poses()) if (page(p)) { boolean w = partout || Toile.chemin(l, Capteurs.milieu(b.getBlockPos(), p)).internet(); if (w != p.reglage.getBoolean(WEB)) { p.reglage.putBoolean(WEB, w); change = true; } } if (change) b.rafraichir(); }
+    }
 
     // --- une valeur lui arrive ----------------------------------------------------------------------------------------------------------
     static boolean suit(Posee p) { return p.reglage.contains(VALEUR); }

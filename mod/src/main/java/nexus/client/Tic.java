@@ -108,15 +108,16 @@ public final class Tic {
     static void dessin(RenderLevelStageEvent e) {
         if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS || !la() || vu.ou() == 3 || vu.genre() == Nid.PROJECTION) return; Minecraft mc = Minecraft.getInstance(); if (mc.level == null) return; glisser();
         PoseStack ps = e.getPoseStack(); Vec3 cam = e.getCamera().getPosition(), c; Direction dir = Direction.NORTH; Pose q = vu.pose(); var buf = mc.renderBuffers().bufferSource();
-        if (vu.ou() == 2) { var t = mc.level.getEntity(vu.entite()); if (t == null || vu.genre() != 3) return; c = t.getPosition(e.getPartialTick().getGameTimeDeltaPartialTick(false)).add(0, .19, 0); }
+        if (vu.ou() == 2) { var t = mc.level.getEntity(vu.entite()); if (t == null || vu.genre() != 3 && vu.genre() != Nid.QUATRE) return; c = t.getPosition(e.getPartialTick().getGameTimeDeltaPartialTick(false)).add(0, .19, 0); }
         else { if (!(mc.level.getBlockEntity(vu.pos()) instanceof CadreBE b) || b.trouver(q) == null || q.bion() == null) return; dir = q.dir(); c = Vec3.atLowerCornerOf(vu.pos()).add((q.mm(Direction.Axis.X) + q.mmMax(Direction.Axis.X)) / 2048., (q.mm(Direction.Axis.Y) + q.mmMax(Direction.Axis.Y)) / 2048., (q.mm(Direction.Axis.Z) + q.mmMax(Direction.Axis.Z)) / 2048.); }
         double loin = c.distanceTo(cam); if (loin > 48) return; Vec3 o = c.subtract(cam); ps.pushPose(); ps.translate(o.x, o.y, o.z);
-        if (vu.genre() == 3) {
+        if (vu.genre() == 3 || vu.genre() == Nid.QUATRE) {
             Vector3f f = vu.ou() == 2 ? new Vector3f(0, 0, 1) : dir.getAxis() == Direction.Axis.Y ? Rot.q(q.rot()).transform(new Vector3f(0, 1, 0)) : new Vector3f(dir.getStepX(), 0, dir.getStepZ()); if (vu.ou() == 1) ps.translate(dir.getStepX() * .072, dir.getStepY() * .072, dir.getStepZ() * .072);
             rayon(buf.getBuffer(RenderType.lightning()), ps.last().pose(), dir, vu.ou() == 1); buf.endBatch(RenderType.lightning()); ps.mulPose(Axis.YP.rotation((float) java.lang.Math.atan2(f.x, f.z))); float k = java.lang.Math.min(vu.gros(), 1400) / 1000f / 1024;
             ps.translate((x - 500) / 500 * .02, (500 - y) / 500 * .012, (z - 500) / 500 * .014); ps.scale(k, -k, k); VertexConsumer v = buf.getBuffer(RenderType.debugQuads()); volume(v, ps.last().pose(), .12f + (float) loin * .05f);
         } else {
             // de face, en mm : x à droite de celui qui regarde, y en bas, z vers lui
+            if (vu.genre() == Nid.JEU) { ps.mulPose(Rot.q(q.rot())); ps.scale(-1 / 1024f, -1 / 1024f, -1 / 1024f); ps.translate((x - 500) / 500 * NidJeu.LARGE, NidJeu.HAUT + (y - 500) / 500 * NidJeu.GRAND, 9.8f + loin * .05f); ps.scale(.36f, .36f, 1); entier(new Peintre(buf.getBuffer(RenderType.debugQuads()), ps.last().pose(), .12f + (float) loin * .03f, 255)); buf.endBatch(RenderType.debugQuads()); ps.popPose(); return; }
             ps.mulPose(Rot.q(q.rot())); float av = q.bion().plaque() ? q.bion().ep() / 2f : q.bion().mm() / 2f; ps.scale(-1 / 1024f, -1 / 1024f, -1 / 1024f); ps.translate(0, 0, av + 1.4f + loin * .05f); VertexConsumer v = buf.getBuffer(RenderType.debugQuads()); Peintre p = new Peintre(v, ps.last().pose(), .3f + (float) loin * .05f, 255); var af = q.bion().affiche(); if (af != null) { var t = q.bion().enMm(); float[] g = af.zone(); ps.translate(t[0] / 2f - (g[0] + g[2]) / 2, t[1] / 2f - (g[1] + g[3]) / 2, 0); p = new Peintre(v, ps.last().pose(), .3f + (float) loin * .05f, 255); dalle(p, af); } else if (vu.genre() == 2) matrice(p, q.bion().leds()); else anneau(p);
         }
         buf.endBatch(RenderType.debugQuads()); ps.popPose();

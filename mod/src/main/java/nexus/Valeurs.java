@@ -78,7 +78,7 @@ public final class Valeurs {
         }
     }
     /** Reprise en main, une pièce oublie ce qu'une source lui faisait faire. */
-    static void effacer(CompoundTag r) { for (String k : new String[]{VAL, PCT, VRAI, NOIR, FORCE}) r.remove(k); Affiche.oublier(r); }
+    static void effacer(CompoundTag r) { for (String k : new String[]{VAL, PCT, VRAI, NOIR, FORCE}) r.remove(k); Affiche.oublier(r); r.remove(Affiche.WEB); }
 
     // --- sur une matrice --------------------------------------------------------------------------------------------------------------------------------
     /** Chiffres de 3 × 5, une ligne par rang. */

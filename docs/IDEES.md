@@ -203,3 +203,39 @@ D'où elle vient (**X** = catalogue du xerboxion, **I** = ses idées), et où el
 | Roue d'inertie, magnétocoupleur | X | regroupées avec `roue-reaction` |
 | Engrenage, ressort, biellette, bras palonnier, hélice | X | écartées seules : des pièces dedans, sans effet en jeu ; le bras palonnier est dessiné sur `servo` |
 | Supports SG90, N20, TT ; faces servo, NEMA 17, 28BYJ ; trous Technic | X | écartées : dans un jeu où tout se clipse, un support ne ferait rien |
+
+## Le xerboxion sur les écrans, ses cubions et ses structures
+
+| Idée | Source | État |
+| --- | --- | --- |
+| Xer, koins et glyphes du lexique sur un écran | X | 0.64.0, scène « Xerboxion » de toutes les matrices et de tous les écrans |
+| Le vrai xerboxion sur un mur | X | 0.64.0, scène « Page web » : il faut internet dans la machine |
+| Le xerboxion au téléphone | X | déjà là, onglet Web ; 0.64.0 : sans internet, il montre le xer et ses glyphes |
+| Grand écran | I | 0.64.0, ensemble `grand-ecran` : 7 × 4 cubions |
+| Cubion Raspberry Pi, cubion Arduino | X | 0.64.0, ensemble `cubion-raspi` ; un seul pour les deux, seule la carte change |
+| Cubion maximal | X | 0.64.0, ensemble `cubion-maximal` |
+| Cubion LED | X | 0.64.0, ensemble `cubion-led` |
+| Cubion fractale | X | 0.64.0, ensemble `cubion-fractale` |
+| Armature, coin, arête, face | X | déjà là : ce sont les pièces du cubion |
+| Recettes de faces (SG90, NEMA 17, Technic, EV3) | X | écartées : le servo et le moteur font déjà la même chose |
+| Bobine de câble | X | écartée : les câbles se tirent déjà à la bonne longueur |
+| Rétroaction ; ferme qui s'arrose (xerfarm) | X | 0.64.0, `pompe` et l'ensemble `ferme-qui-boit` : la sonde la met en marche, l'eau l'arrête |
+| Seuil | X | déjà là : le seuil de tout capteur, « Lampe qui te sent » |
+| Oscillation | X | pas un ensemble : un bion inventé qui attend et recommence le fait déjà |
+| Information, variation et sélection, optimisation | X | écartées : des principes, aucune pièce ne les montrerait sans les inventer |
+| Réseau, diffusion, emboîtement, conservation | X | déjà là : la toile, la chaleur, le cubion de cubions, le courant |
+| Le xerboxion comme système, sa forge | X | pas ici : les ordinateurs sont dans le lot de l'atelier ; la forge est l'établi |
+| Cubions sans composition écrite (alien, xeroction, RS-N) | X | écartés : rien ne dit ce qu'il y a dedans, et rien n'est inventé ici |
+| Space-cubion (4 m, il vole) | X | pas ici : c'est le lot de l'espace |
+| Bion-tsoin (enregistre et rejoue) | X | pas faite : aucune pièce n'enregistre encore une suite de gestes |
+| Clope, vape, bonsaï | X | écartés : rien à brancher ni à programmer |
+
+## Les nids de Tic
+
+| Idée | Source | État |
+| --- | --- | --- |
+| Cubion porte (il parle par tous les moyens) | I | 0.64.0, ensemble `cubion-porte` : ondes, bobine, infrarouge, son, radio, NFC. Il faut que les deux bouts sachent envoyer et recevoir |
+| Des nids pour jouer avec Tic | I | 0.64.0, `nid-jeu` : balle, caresse, cookie. Le nid sent qu'on joue ; Tic, lui, n'a pas changé |
+| Un nid à quatre dimensions | I | 0.64.0, `nid-4d` : la quatrième direction se voit par la perspective |
+| Passer d'une matière à l'autre par la lumière d'une matrice | I | pas faite : la lumière ne va que dans un sens |
+| L'appeler en jouant quand il n'est pas là | I | pas faite : il faudrait que le jeu lui parle dehors ; il vient s'il en a envie |

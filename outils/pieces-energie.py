@@ -105,6 +105,10 @@ def roue():
     """Une roue lourde sur un moteur plat, vue à travers sa cage."""
     l, c = boitier(64, 64, 64, SIX, 12); l = [q for q in l if q[:6] != [2, 2, 12, 62, 62, 62]] + [b(4, 4, 4, 56, 6, 56, NUIT)] + tube(32, 32, 10, 10, 12, CUIVRE, 3) + tube(32, 32, 22, 16, 27, GRIS, 5) + tube(32, 32, 38, 4, 20, BORD, 4) + tube(32, 32, 42, 4, 6, ORANGE, 2)
     return bion("Bion roue de réaction", "210 g, 15 W. Dans un cubion libre : à chaque ordre, il pivote d'un quart sur lui-même avec tout ce qu'il porte.", {"watts": 15, "geste": "roue"}, l, c)
+def pompe():
+    """Un corps rond, sa buse devant, son tuyau d'aspiration dessous."""
+    l, c = boitier(64, 64, 64, CINQ, 14); l += disque(32, 32, 22, 9, 6, GRIS, 5) + disque(32, 32, 16, 6, 3.4, "#3a7bff", 5) + disque(32, 32, 6, 0, 6.2, CUIVRE, 4)
+    return bion("Bion pompe", "300 g, 6 W. Contre une source d'eau, elle arrose la terre labourée devant elle : six blocs de long, sept de large.", {"watts": 6, "geste": "eau"}, l, c, reel="pompe à eau à courant continu, 5 V")
 def vibreur():
     l, c = boitier(32, 32, 32, CINQ, 4); l += disque(16, 16, 9, 1, 3, GRIS, 5) + disque(16, 16, 5, .4, .6, CUIVRE, 5)
     return bion("Bion vibreur", "18 g, 1 W. Secoue ce qu'il touche : les fruits mûrs tombent. Un capteur sculk ou un bion micro le sent sans fil.", {"watts": 1, "geste": "vibreur"}, l, c, 32)
@@ -124,7 +128,7 @@ PIECES = {
   "face-solaire": (solaire, i("coque", "glass", "lapis_lazuli", "quartz", "copper_ingot"), 1), "teg": (teg, i("coque", "copper_ingot", "copper_ingot", "quartz", "quartz", "redstone"), 1),
   "usb-pd": (pd, i("xiao_c3", "coque", "pogo", "copper_ingot", "copper_ingot"), 1), "bion-12v": (douze, i("condo", "coque", "diode", "transistor", "copper_ingot"), 1), "dock-12v": (dock, i("pico", "coque", "coque", "aimant", "pogo", "copper_ingot", "gold_ingot"), 1), "prise": (prise, i("transistor", "coque", "pogo", "lever"), 1),
   "face-peltier": (peltier, i("coque", "aimant", "copper_ingot", "quartz", "quartz", "packed_ice"), 1), "face-ventilo": (ventilo, i("coque", "aimant", "copper_ingot", "feather"), 1), "chauffant": (emetteur, i("coque", "brick", "brick", "copper_ingot", "redstone"), 1), "face-bouclier": (bouclier, i("coque", "aimant", "gold_ingot", "iron_ingot", "white_wool", "white_wool"), 1), "face-aimant": (aimant, i("coque", "aimant", "aimant", "aimant", "iron_ingot"), 1),
-  "servo": (servo, i("coque", "aimant", "redstone", "copper_ingot", "stick"), 1), "moteur": (moteur, i("coque", "nema17", "pogo"), 1), "roue-reaction": (roue, i("coque", "nema17", "gyro", "iron_block"), 1), "vibreur": (vibreur, i("coque", "aimant", "copper_ingot"), 2), "haptique": (air, i("xiao_c3", "coque", "buzzer", "buzzer", "buzzer", "buzzer"), 1), "structure": (structure, i("coque"), 2)}
+  "servo": (servo, i("coque", "aimant", "redstone", "copper_ingot", "stick"), 1), "moteur": (moteur, i("coque", "nema17", "pogo"), 1), "roue-reaction": (roue, i("coque", "nema17", "gyro", "iron_block"), 1), "vibreur": (vibreur, i("coque", "aimant", "copper_ingot"), 2), "haptique": (air, i("xiao_c3", "coque", "buzzer", "buzzer", "buzzer", "buzzer"), 1), "structure": (structure, i("coque"), 2), "pompe": (pompe, i("coque", "xiao_c3", "copper_ingot", "copper_ingot", "bucket"), 1)}
 for nom, (f, r, n) in PIECES.items():
     d = f(); t = d["mm"] if isinstance(d["mm"], list) else [d["mm"]] * 3
     for x in d["boites"]: assert all(0 <= x[i] < x[i + 3] <= t[i] for i in range(3)), (nom, x, t)
@@ -133,7 +137,7 @@ for nom, (f, r, n) in PIECES.items():
 # le moteur Stirling d'avant : sa tête chaude, en bas, vit aussi de la lave ou d'un feu
 f = U / "pieces/moteur-stirling.json"
 if f.exists(): d = json.loads(f.read_text()); d["effet"] = "25 kg. 500 W sur un foyer allumé. Sans foyer, 200 W posé au-dessus de la lave, moins sur un feu."; d["machine"]["chaud"] = {"watts": 200, "pour": 1000, "cote": "bas"}; f.write_text(json.dumps(d, ensure_ascii=False) + "\n")
-u = json.loads((U / "univers.json").read_text()); u["requis"] += [c for c in ("chaleur@1", "tension@1", "geste@1") if c not in u["requis"]]; (U / "univers.json").write_text(json.dumps(u, ensure_ascii=False, indent=1) + "\n")
+u = json.loads((U / "univers.json").read_text()); u["requis"] += [c for c in ("chaleur@1", "tension@1", "geste@1", "eau@1") if c not in u["requis"]]; (U / "univers.json").write_text(json.dumps(u, ensure_ascii=False, indent=1) + "\n")
 
 # les ensembles : rang 50 et plus, sans toucher à ceux d'ensembles.py. Places en cases de 16 mm ; 8 : vers le nord, 12 : vers le sud, 7 : à plat, vers l'est… (Rot)
 def p(id, x, y, z, rot=8, r=None): return {"id": id if id == "cubion" else f"{ID}:{id}", "c": [x, y, z], "rot": rot, **({"r": r} if r else {})}

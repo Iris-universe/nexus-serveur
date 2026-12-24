@@ -15,7 +15,7 @@ final class AfficheEcran extends Ecrans.Base {
     private static final int C = 9; private static boolean tous = true;
     private final BlockPos ou; private final Pose pose; private final Dalle f; private final List<Quoi> scenes = new ArrayList<>(); private Quoi quoi; private int couleur, encre = 060; private byte[] d; private boolean on, trait, peint; private EditBox mot; private String texte; private final Deque<byte[]> avant = new ArrayDeque<>();
     AfficheEcran(BlockPos ou, Posee p) {
-        super(p.pose.bion().nom(), 300, 0); this.ou = ou; pose = p.pose; f = Affiche.de(p.pose); for (Quoi q : Quoi.values()) if (f.genre().peut(q)) scenes.add(q); quoi = Affiche.scene(f, p.reglage); couleur = Affiche.couleur(f, p.reglage); texte = p.reglage.getString(Affiche.MOT); d = Affiche.dessin(p.reglage).clone(); on = p.on; haut = f.genre().image() ? 196 : 144;
+        super(p.pose.bion().nom(), 300, 0); this.ou = ou; pose = p.pose; f = Affiche.de(p.pose); for (Quoi q : Quoi.values()) if (f.genre().peut(q)) scenes.add(q); quoi = Affiche.scene(f, p.reglage); couleur = Affiche.couleur(f, p.reglage); texte = p.reglage.getString(Affiche.MOT); d = Affiche.dessin(p.reglage).clone(); on = p.on; haut = f.genre().image() ? Math.max(196, 32 + 14 * scenes.size()) : 144;
     }
     private void envoyer() { PacketDistributor.sendToServer(new Reseau.Afficher(ou, pose, quoi.ordinal(), couleur, texte, peint ? d.clone() : new byte[0], on, tous)); peint = false; }
     @Override protected void init() {
@@ -26,7 +26,8 @@ final class AfficheEcran extends Ecrans.Base {
         t(g, title.getString(), gx + 10, gy + 9, Ecrans.CLAIR); mot.visible = quoi == Quoi.TEXTE; int y = gy + 24;
         if (scenes.size() > 1) for (Quoi q : scenes) { bouton(g, mx, my, gx + 10, y, 86, 13, q.nom, true, q == quoi, () -> { quoi = q; on = true; envoyer(); }); y += 14; }
         int x = gx + 104; y = gy + (quoi == Quoi.TEXTE ? 44 : 24);
-        if (quoi == Quoi.DESSIN) toile(g, mx, my); else if (f.genre() != Genre.ENCRE && quoi != Quoi.ARC && quoi != Quoi.FEU && !(quoi == Quoi.MESURE && !f.genre().image()) && quoi != Quoi.CIEL) palette(g, mx, my, x, y);
+        if (quoi == Quoi.DESSIN) toile(g, mx, my); else if (f.genre() != Genre.ENCRE && quoi != Quoi.ARC && quoi != Quoi.FEU && !(quoi == Quoi.MESURE && !f.genre().image()) && quoi != Quoi.CIEL && quoi != Quoi.PAGE) palette(g, mx, my, x, y);
+        if (quoi == Quoi.PAGE) { boolean la = Vitre.la(); bouton(g, mx, my, x, y, 184, 18, "Ouvrir la page", la, true, () -> minecraft.setScreen(new Vitre.Ecran())); if (!la) t(g, "Il faut une grande antenne", x, y + 24, Ecrans.GRIS); }
         int b = gy + haut - 24; boolean s = mx >= x && mx < x + 104 && my >= b && my < b + 14; g.renderOutline(x, b + 3, 9, 9, s ? Ecrans.CLAIR : Ecrans.TRAIT); if (tous) g.fill(x + 2, b + 5, x + 7, b + 10, Ecrans.VIF); t(g, "Toute la machine", x + 14, b + 4, s ? Ecrans.CLAIR : Ecrans.GRIS); zones.add(new Zone(x, b, 104, 14, () -> tous = !tous));
         bouton(g, mx, my, gx + larg - 82, b, 70, 15, on ? "Éteindre" : "Allumer", true, !on, () -> { on = !on; envoyer(); });
     }

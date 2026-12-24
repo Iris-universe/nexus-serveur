@@ -1,0 +1,2 @@
+{"rang":67,"nom":"Nid à quatre dimensions","effet":"Tic y a une direction de plus. Une antenne ou un Cubion porte à 30 blocs lui ouvre le chemin.","mots":"tic, nid, 4d, quatre, dimension, tesseract, hypercube, hologramme","blocs":[
+ {"o":[0,0,0],"pieces":[{"id":"cubion","c":[28,0,28],"rot":8},{"id":"essai:nid-4d","c":[28,0,28],"rot":8},{"id":"essai:batterie","c":[29,1,30],"rot":8,"r":"{J:408000}"},{"id":"essai:bluetooth","c":[30,8,30],"rot":8}]}]}

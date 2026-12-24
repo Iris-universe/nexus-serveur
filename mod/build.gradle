@@ -1,5 +1,5 @@
 plugins { id 'java-library'; id 'net.neoforged.moddev' version '2.0.151' }
-version = '0.63.0'
+version = '0.64.0'
 group = 'nexus'
 base { archivesName = 'nexus-neoforge-1.21.1' }
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
@@ -9,7 +9,7 @@ neoForge {
     runs {
         client { client(); gameDirectory = file('runs/client'); programArguments.addAll '--username', 'Essai', '--width', '1280', '--height', '720', '--quickPlayMultiplayer', '127.0.0.1:26390' }
         server { server(); gameDirectory = file('runs/serveur'); programArgument '--nogui' }
-        essais { type = 'gameTestServer'; systemProperty 'neoforge.enabledGameTestNamespaces', System.getenv('ESSAIS') ?: 'nexus,ordi'; systemProperty 'nexus.univers', file('essais-univers').path }
+        essais { type = 'gameTestServer'; systemProperty 'neoforge.enabledGameTestNamespaces', System.getenv('ESSAIS') ?: 'nexus,ordi'; systemProperty 'nexus.nid.lieux', '100000'; systemProperty 'nexus.nid.mesure', 'true'; systemProperty 'nexus.univers', file('essais-univers').path }
     }
     mods { nexus { sourceSet sourceSets.main } }
 }

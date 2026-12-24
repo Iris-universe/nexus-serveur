@@ -23,7 +23,7 @@ import net.minecraft.world.phys.*;
  * Même vie que les autres faces autonomes (Automate) : des rendez-vous, un interrupteur, les mêmes protections que la foreuse.
  */
 final class Actionneur {
-    static final Set<String> GESTES = Set.of("souffle", "froid", "chaud", "servo", "moteur", "roue", "vibreur", "air", "aimant", "bras");
+    static final Set<String> GESTES = Set.of("souffle", "froid", "chaud", "servo", "moteur", "roue", "vibreur", "air", "aimant", "bras", "eau");
     /** Ils font une chose quand on les met en marche, puis se rendorment ; posés, ils attendent. */ private static final Set<String> COUPS = Set.of("moteur", "roue");
     static final TagKey<Item> FER = TagKey.create(Registries.ITEM, Registre.id("aimante"));
     static final int PORTEE = 5;
@@ -40,6 +40,7 @@ final class Actionneur {
             case "souffle" -> { Automate.montrer(b, p, Automate.MINE); yield souffler(l, k.pos(), p.pose, t); }
             case "air" -> { Automate.montrer(b, p, Automate.MINE); yield sentir(l, b, p, c, x, t); }
             case "vibreur" -> { Automate.montrer(b, p, Automate.MINE); secouer(l, c, milieu(k.pos(), p.pose)); yield 40; }
+            case "eau" -> { if (!puise(l, k.pos())) { Automate.montrer(b, p, Automate.VIDE); yield 40; } Automate.montrer(b, p, arroser(l, k.pos(), p.pose) ? Automate.MINE : Automate.VIDE); yield 10; }
             case "froid" -> temps(b, p, x, t, 200, gelable(l, c) || fondable(l, k.pos().relative(p.pose.dir().getOpposite())), () -> { geler(l, c); fondre(l, k.pos().relative(p.pose.dir().getOpposite())); });
             case "chaud" -> { rechauffer(l, c); boolean cuit = !cuire(l, c, true).isEmpty(), fond = fondable(l, c); yield Math.min(40, Math.max(1, temps(b, p, x, t, fond ? 100 : 400, fond || cuit, () -> { if (!fondre(l, c)) cuire(l, c, false); }))); }
             // le temps d'un demi-geste, puis il est fait
@@ -64,6 +65,17 @@ final class Actionneur {
         AABB a = new AABB(p).expandTowards(v.scale(n)).expandTowards(v.scale(-m)).inflate(d.getAxis() == Direction.Axis.X ? 0 : .3, 0, d.getAxis() == Direction.Axis.Z ? 0 : .3);
         for (Entity e : l.getEntitiesOfClass(Entity.class, a, e -> e instanceof ItemEntity || e instanceof ExperienceOrb)) { Vec3 u = e.getDeltaMovement(); if (u.dot(v) < .35) { e.setDeltaMovement(u.add(v.scale(d == Direction.UP ? .13 : .07))); e.hasImpulse = true; e.hurtMarked = true; } un = true; }
         if (n > 0 && t % 10 < 2) { Vec3 o = milieu(p, q).add(v.scale(.3)); l.sendParticles(ParticleTypes.CLOUD, o.x, o.y, o.z, 0, v.x, v.y, v.z, .18); } return un ? 2 : 10;
+    }
+
+    // --- arroser ------------------------------------------------------------------------------------------------------------------------
+    static final int JET = 6, LARGE = 3;
+    /** Son tuyau trempe dans une source, sous elle ou à côté. */
+    private static boolean puise(ServerLevel l, BlockPos p) { for (Direction d : Direction.values()) if (l.isLoaded(p.relative(d)) && l.getFluidState(p.relative(d)).isSource() && l.getFluidState(p.relative(d)).is(net.minecraft.tags.FluidTags.WATER)) return true; return false; }
+    /** La terre labourée devant boit peu à peu : six blocs de long, sept de large, à sa hauteur ou un bloc plus bas. */
+    private static boolean arroser(ServerLevel l, BlockPos p, Pose q) {
+        Direction d = q.dir(); if (d.getAxis() == Direction.Axis.Y) return false; Direction w = d.getClockWise(); boolean un = false; int n = 0; Vec3 o = milieu(p, q).add(Vec3.atLowerCornerOf(d.getNormal()).scale(.1)); l.sendParticles(ParticleTypes.SPLASH, o.x, o.y, o.z, 4, .05, .05, .05, .1);
+        for (int i = 1; i <= JET; i++) for (int k = -LARGE; k <= LARGE; k++) for (int y = 0; y >= -1; y--) { BlockPos c = p.relative(d, i).relative(w, k).above(y); if (!l.isLoaded(c)) continue; BlockState s = l.getBlockState(c); if (!(s.getBlock() instanceof FarmBlock)) continue; un = true; int m = s.getValue(FarmBlock.MOISTURE); if (m < FarmBlock.MAX_MOISTURE && !interdit(l, c)) l.setBlock(c, s.setValue(FarmBlock.MOISTURE, m + 1), 2); if (n++ % 3 == 0) l.sendParticles(ParticleTypes.SPLASH, c.getX() + .5, c.getY() + 1.1, c.getZ() + .5, 2, .3, 0, .3, 0); }
+        if (un) l.playSound(null, p, SoundEvents.WEATHER_RAIN, SoundSource.BLOCKS, .06f, 1.6f); return un;
     }
 
     // --- geler, chauffer --------------------------------------------------------------------------------------------------------------

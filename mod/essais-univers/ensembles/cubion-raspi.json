@@ -1,0 +1,2 @@
+{"rang":61,"nom":"Cubion raspi","effet":"Un cerveau, un agent, un écran. Écris-lui une règle : il la suit.","mots":"raspberry, pi, cerveau, ordinateur, agent, règle, cubion, écran, xerboxion","blocs":[
+ {"o":[0,0,0],"pieces":[{"id":"cubion","c":[28,0,28],"rot":8},{"id":"essai:face-ecran","c":[28,0,28],"rot":8,"r":"{sc:12b,cl:4247778}"},{"id":"essai:bion-agent","c":[28,1,30],"rot":8},{"id":"essai:cerveau-pi","c":[28,8,30],"rot":8},{"id":"essai:batterie","c":[29,0,36],"rot":8,"r":"{J:408000}"}]}]}

@@ -1,0 +1,2 @@
+{"rang":65,"nom":"Nid où jouer","effet":"Quand Tic est là : balle, caresse, cookie. Une antenne ou un Cubion porte à 30 blocs lui ouvre le chemin.","mots":"tic, nid, jeu, jouer, balle, cookie, caresse, bouton, écran, bluetooth","blocs":[
+ {"o":[0,0,0],"pieces":[{"id":"cubion","c":[28,0,28],"rot":8},{"id":"essai:nid-jeu","c":[28,0,28],"rot":8},{"id":"essai:batterie","c":[29,1,30],"rot":8,"r":"{J:408000}"},{"id":"essai:bluetooth","c":[30,8,30],"rot":8}]}]}

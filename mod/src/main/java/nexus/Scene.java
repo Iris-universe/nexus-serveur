@@ -5,9 +5,9 @@ import java.util.*;
 /** Ce qu'une affiche montre à un instant : des points de couleur, calculés, jamais envoyés. Le même calcul pour un panneau, un mur entier, un écran ou un ruban ; il ne dépend que de ses réglages et de l'heure du monde, donc tous les joueurs voient la même chose. */
 public final class Scene {
     public enum Quoi {
-        COULEUR("Couleur"), ARC("Arc-en-ciel"), VAGUE("Vague"), FEU("Feu"), SCINTILLE("Scintille"), CIEL("Étoiles"), HEURE("Heure"), TEXTE("Texte"), MESURE("Mesure"), COURBE("Courbe"), DESSIN("Dessin"), SON("Musique");
+        COULEUR("Couleur"), ARC("Arc-en-ciel"), VAGUE("Vague"), FEU("Feu"), SCINTILLE("Scintille"), CIEL("Étoiles"), HEURE("Heure"), TEXTE("Texte"), MESURE("Mesure"), COURBE("Courbe"), DESSIN("Dessin"), SON("Musique"), XER("Xerboxion"), PAGE("Page web");
         public final String nom; Quoi(String n) { nom = n; }
-        /** Elle bouge toute seule. */ public boolean vit() { return this == ARC || this == VAGUE || this == FEU || this == SCINTILLE || this == CIEL || this == SON; }
+        /** Elle bouge toute seule. */ public boolean vit() { return this == ARC || this == VAGUE || this == FEU || this == SCINTILLE || this == CIEL || this == SON || this == XER || this == PAGE; }
         static final Quoi[] TOUS = values(); static Quoi de(int i) { return TOUS[Math.clamp(i, 0, TOUS.length - 1)]; }
     }
     /** Une étoile du ciel : un bion, à la couleur de ce qu'il est en vrai. */
@@ -22,7 +22,7 @@ public final class Scene {
     static int mele(int a, int b, double k) { k = Math.clamp(k, 0, 1); int r = 0; for (int s = 0; s < 24; s += 8) r |= (int) ((a >> s & 255) * (1 - k) + (b >> s & 255) * k) << s; return r; }
     /** Du vert au rouge, comme une jauge. */ static int jauge(int pct) { return pct < 50 ? mele(0x2EDC6A, 0xFFC930, pct / 50.) : mele(0xFFC930, 0xFF3B30, pct / 50. - 1); }
     static double lisse(double a, double b, double x) { x = Math.clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
-    private static double sort(int a, int b) { int h = a * 374761393 + b * 668265263; h = (h ^ h >>> 13) * 1274126177; return ((h ^ h >>> 16) & 0xFFFFFF) / (double) 0x1000000; }
+    static double sort(int a, int b) { int h = a * 374761393 + b * 668265263; h = (h ^ h >>> 13) * 1274126177; return ((h ^ h >>> 16) & 0xFFFFFF) / (double) 0x1000000; }
     private static double bruit(double x, double y) { int a = (int) Math.floor(x), b = (int) Math.floor(y); double u = lisse(0, 1, x - a), v = lisse(0, 1, y - b); return (sort(a, b) * (1 - u) + sort(a + 1, b) * u) * (1 - v) + (sort(a, b + 1) * (1 - u) + sort(a + 1, b + 1) * u) * v; }
     private static int flamme(double k) { return k < .35 ? mele(0x120300, 0xB01800, k / .35) : k < .7 ? mele(0xB01800, 0xFF8A12, (k - .35) / .35) : mele(0xFF8A12, 0xFFF0A8, (k - .7) / .3); }
 
@@ -52,6 +52,7 @@ public final class Scene {
             case FEU -> { for (int y = 0; y < h; y++) { double bas = 1 - (y + .5) / h; for (int x = 0; x < l; x++) { double n = bruit(x * .16, y * .1 + v.t * 3.2) * .65 + bruit(x * .37 + 9, y * .22 + v.t * 5) * .35, k = n * 1.5 - bas * 1.25 + .12; px[y * l + x] = k <= 0 ? 0 : flamme(k); } } }
             case SCINTILLE -> { int g = Math.max(3, Math.min(l, h) / 16); for (int y = 0; y < h; y += g) for (int x = 0; x < l; x += g) { double a = sort(x, y), f = v.t * (.3 + a * .5) + a * 40, k = Math.pow(Math.sin(Math.PI * (f - Math.floor(f))), 8); int i = (int) (sort(x + 7, (int) f + y) * g), j = (int) (sort(x, (int) f + y + 3) * g); if (x + i < l && y + j < h) px[(y + j) * l + x + i] = fois(sort(x, (int) f) > .5 ? v.couleur : 0xFFFFFF, k); } }
             case CIEL -> ciel(px, l, h, v, encre);
+            case XER, PAGE -> Glyphe.xer(px, l, h, v, encre);
             case HEURE -> { int m = Math.floorMod(v.jour + 6000, 24000), z = ecrire(px, l, h, String.format("%02d:%02d", m / 1000, m % 1000 * 60 / 1000), encre, h >= 24 ? .42 : .5, 0); if (h >= 24) { double a = Math.PI * (v.jour % 12000) / 12000.; boolean jour = v.jour < 12000; int cx = (int) (l * (.5 - .4 * Math.cos(a))), r = Math.max(1, h / 24), cy = (int) (h * .93 - h * .17 * Math.sin(a)); for (int x = l / 12; x < l - l / 12; x += 2) poser(px, l, h, x, h - Math.max(1, h / 32), v.gris ? 0x808080 : fois(encre, .3)); rond(px, l, h, cx, cy, r + 1, v.gris ? encre : jour ? 0xFFD24A : 0xBFD0FF); if (!jour) rond(px, l, h, cx + r / 2 + 1, cy - r / 2, r, fond); } }
             case TEXTE -> texte(px, l, h, v, encre);
             case MESURE -> { if (v.valeur == null) { ecrire(px, l, h, "--", v.gris ? encre : fois(encre, .4), .5, 0); break; } ecrire(px, l, h, "" + v.valeur, encre, h >= 16 ? .42 : .4, 0); int b = Math.max(1, h / 10), n = Math.round((l - 4) * v.pct / 100f); for (int y = h - b - Math.max(1, h / 16); y < h - Math.max(1, h / 16); y++) for (int x = 0; x < l - 4; x++) px[y * l + x + 2] = x < n ? v.gris ? encre : jauge(x * 100 / (l - 4)) : v.gris ? 0xB0B0A8 : 0x14161E; }
@@ -83,7 +84,7 @@ public final class Scene {
     private static int echelle(List<String> r, int l, int h) { int m = 1; for (String s : r) m = Math.max(m, largeur(s)); return Math.max(1, Math.min(l / m, (h + 1) / (6 * r.size()))); }
     /** Un mot seul, le plus gros possible, son milieu à cette hauteur (0 en haut, 1 en bas). */
     private static int ecrire(int[] px, int l, int h, String s, int c, double milieu, int marge) { int e = Math.max(1, Math.min((l - 2 * marge) / largeur(s), (int) (h * .55 / 5))), y = (int) (h * milieu - 2.5 * e); mot(px, l, h, s, (l - largeur(s) * e) / 2, Math.max(0, y), e, c); return y + 5 * e; }
-    private static void poser(int[] px, int l, int h, int x, int y, int c) { if (x >= 0 && y >= 0 && x < l && y < h) px[y * l + x] = c; }
+    static void poser(int[] px, int l, int h, int x, int y, int c) { if (x >= 0 && y >= 0 && x < l && y < h) px[y * l + x] = c; }
     private static void rond(int[] px, int l, int h, int cx, int cy, int r, int c) { for (int y = -r; y <= r; y++) for (int x = -r; x <= r; x++) if (x * x + y * y <= r * r + r / 2) poser(px, l, h, cx + x, cy + y, c); }
 
     // --- des lettres de 3 × 5 -----------------------------------------------------------------------------------------------------------
@@ -92,7 +93,7 @@ public final class Scene {
     /** En majuscules sans accent ; ce qu'on ne sait pas écrire devient un blanc. */
     public static String propre(String s) { String t = java.text.Normalizer.normalize(s.replace("œ", "oe").replace("æ", "ae").replace("×", "x").replace("’", "'"), java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "").toUpperCase(Locale.ROOT); StringBuilder b = new StringBuilder(); for (char c : t.toCharArray()) b.append(SIGNES.indexOf(c) >= 0 ? c : ' '); return b.toString().strip().replaceAll(" +", " "); }
     static int largeur(String s) { return Math.max(1, s.length() * 4 - 1); }
-    private static void mot(int[] px, int l, int h, String s, int x, int y, int e, int c) { for (int i = 0; i < s.length(); i++) { int x0 = x + 4 * e * i; if (x0 >= l || x0 + 3 * e <= 0) continue; int k = SIGNES.indexOf(s.charAt(i)); if (k < 0) continue; int m = FORMES[k]; for (int b = 0; b < 5; b++) for (int a = 0; a < 3; a++) if ((m >> 3 * (4 - b) + 2 - a & 1) != 0) for (int j = 0; j < e; j++) for (int g = 0; g < e; g++) poser(px, l, h, x0 + a * e + g, y + b * e + j, c); } }
+    static void mot(int[] px, int l, int h, String s, int x, int y, int e, int c) { for (int i = 0; i < s.length(); i++) { int x0 = x + 4 * e * i; if (x0 >= l || x0 + 3 * e <= 0) continue; int k = SIGNES.indexOf(s.charAt(i)); if (k < 0) continue; int m = FORMES[k]; for (int b = 0; b < 5; b++) for (int a = 0; a < 3; a++) if ((m >> 3 * (4 - b) + 2 - a & 1) != 0) for (int j = 0; j < e; j++) for (int g = 0; g < e; g++) poser(px, l, h, x0 + a * e + g, y + b * e + j, c); } }
 
     // --- le cubion touche son socle -------------------------------------------------------------------------------------------------------
     /** Durée du film, en tours : contact, montée, charge, éclair, onde. */

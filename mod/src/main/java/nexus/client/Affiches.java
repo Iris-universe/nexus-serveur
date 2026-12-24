@@ -71,7 +71,8 @@ public final class Affiches {
     }
     private static int large(Seule s) { return s.p.pose.bion().enMm()[0]; } private static int haute(Seule s) { return s.p.pose.bion().enMm()[1]; }
     /** Son image va jusqu'au bord de la pièce : elle peut continuer sur la voisine. */
-    private static boolean bord(Seule s) { float[] z = s.f.zone(); return z[0] < 3 && z[1] < 3 && z[2] > large(s) - 3 && z[3] > haute(s) - 3; }
+    /** Pour le xer et la vraie page, des écrans à bord fin se touchent assez : un seul mur, comme en vrai. */
+    private static boolean bord(Seule s) { float[] z = s.f.zone(); var q = Affiche.scene(s.f, s.p.reglage); if ((q == Scene.Quoi.XER || q == Scene.Quoi.PAGE) && z[0] < 8 && z[1] < 8 && z[2] > large(s) - 8 && z[3] > haute(s) - 8) return true; return z[0] < 3 && z[1] < 3 && z[2] > large(s) - 3 && z[3] > haute(s) - 3; }
     /** Où est son milieu, dans le plan de sa façade : u à droite de qui la regarde, v en haut, en mm. */
     private static Coin coin(Seule s, int a, int b) {
         var o = s.point(large(s) / 2f, haute(s) / 2f, 0); var P = s.b.getBlockPos(); double[] c = {P.getX() * 1024. + o.x * 1024, P.getY() * 1024. + o.y * 1024, P.getZ() * 1024. + o.z * 1024}; Vector3f d = s.m.transformDirection(new Vector3f(-1, 0, 0)).normalize(), h = s.m.transformDirection(new Vector3f(0, 1, 0)).normalize(), n = new Vector3f(d).cross(h);
@@ -103,13 +104,21 @@ public final class Affiches {
     /** Repeint ce mur s'il le faut. Rend le temps passé, en nanosecondes. */
     private static long peindre(Mur m, ClientLevel l, double t) {
         Seule c = m.chef(); CompoundTag r = c.p.reglage; var q = Affiche.scene(c.f, r); boolean encre = c.f.genre() == Genre.ENCRE, vit = !encre && (q.vit() || q == Scene.Quoi.TEXTE); if (m.t != null && t - m.peint < 1 / 12. && t >= m.peint) return 0;
-        int jour = r.contains(Affiche.GEL) ? r.getInt(Affiche.GEL) : (int) (l.getDayTime() % 24000), e = Objects.hash(r.contains(Affiche.VALEUR), r.getInt(Affiche.VALEUR), r.getInt(Affiche.PART), Arrays.hashCode(r.getByteArray(Affiche.IMAGE)), q == Scene.Quoi.HEURE ? (int) (jour * 60 / 1000) : 0, q == Scene.Quoi.COURBE ? releve / (encre ? 20 : 1) : 0, encre && q == Scene.Quoi.CIEL ? (int) (t / 5) : 0);
+        int jour = r.contains(Affiche.GEL) ? r.getInt(Affiche.GEL) : (int) (l.getDayTime() % 24000), e = Objects.hash(r.contains(Affiche.VALEUR), r.getInt(Affiche.VALEUR), r.getInt(Affiche.PART), Arrays.hashCode(r.getByteArray(Affiche.IMAGE)), q == Scene.Quoi.HEURE ? (int) (jour * 60 / 1000) : 0, q == Scene.Quoi.COURBE ? releve / (encre ? 20 : 1) : 0, encre && (q == Scene.Quoi.CIEL || q == Scene.Quoi.XER) ? (int) (t / 5) : 0);
         if (m.t != null && !vit && e == m.empreinte) return 0; long a = System.nanoTime(); int w = m.pl(), h = m.ph(); if (m.t == null) m.t = toile(w, h); if (px.length < w * h) px = new int[w * h]; byte[] im = r.getByteArray(Affiche.IMAGE);
         Scene.Vue v = vue(c.f, r, l, encre ? java.lang.Math.floor(t / 5) * 5 + 2.5 : t, q == Scene.Quoi.SON ? Sons.niveaux(c.p) : COURBES.get(m.cle)); if (q == Scene.Quoi.MESURE && im.length > 0) image(px, w, h, im, encre); else Scene.peindre(px, w, h, v);
-        NativeImage n = m.t.t.getPixels(); for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { int k = px[y * w + x]; n.setPixelRGBA(x, y, 0xFF000000 | (k & 255) << 16 | k & 0xFF00 | k >> 16 & 255); } m.t.t.upload(); m.peint = t; m.empreinte = e; return System.nanoTime() - a;
+        verser(m.t, w, h); m.peint = t; m.empreinte = e; return System.nanoTime() - a;
     }
     /** Ce qu'une caméra voit, un clavier écrit : l'image de la source, en grand. */
     private static void image(int[] px, int l, int h, byte[] d, boolean gris) { int n = d.length == 256 ? 16 : 8, c = java.lang.Math.min(l, h); for (int y = 0; y < h; y++) for (int x = 0; x < l; x++) { int a = java.lang.Math.floorDiv((x - (l - c) / 2) * n, c), b = java.lang.Math.floorDiv((y - (h - c) / 2) * n, c), k = a < 0 || b < 0 || a >= n || b >= n ? 0 : Dessin.couleur(d[b * n + a] & 63); px[y * l + x] = !gris ? k : k == 0 ? 0xD8D8D0 : 0x16181C; } }
+
+    private static Toile fiche;
+    /** Le xer et ses glyphes, dans un écran du jeu. */
+    static void xer(net.minecraft.client.gui.GuiGraphics g, int x, int y, int l, int h) {
+        ClientLevel w = Minecraft.getInstance().level; int c = java.lang.Math.min(l, h - 50) - 4; if (w == null || c < 8) return; if (fiche == null) fiche = toile(128, 128); if (px.length < 128 * 128) px = new int[128 * 128];
+        Scene.peindre(px, 128, 128, new Scene.Vue(Scene.Quoi.XER, 0x40D0E2, "", null, null, 0, null, 0, temps(w, 0), List.of(), false)); verser(fiche, 128, 128); g.blit(fiche.id, x + (l - c) / 2, y + java.lang.Math.max(2, (h - 50 - c) / 2), c, c, 0, 0, 128, 128, 128, 128);
+    }
+    private static void verser(Toile t, int w, int h) { NativeImage n = t.t.getPixels(); for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { int k = px[y * w + x]; n.setPixelRGBA(x, y, 0xFF000000 | (k & 255) << 16 | k & 0xFF00 | k >> 16 & 255); } t.t.upload(); }
 
     // --- dessiner ---------------------------------------------------------------------------------------------------------------------
     static double temps(ClientLevel l, float p) { return (l.getGameTime() % 1_728_000 + p) / 20.; }
@@ -117,6 +126,7 @@ public final class Affiches {
         if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) return; Minecraft mc = Minecraft.getInstance(); ClientLevel l = mc.level; if (l == null || CADRES.isEmpty()) return; outils(); if (sale || !seules.isEmpty() && seules.get(0).b.getLevel() != l) ranger(); if (seules.isEmpty()) return; relever(l);
         Vec3 cam = e.getCamera().getPosition(); var f = e.getFrustum(); PoseStack ps = e.getPoseStack(); var buf = mc.renderBuffers().bufferSource(); float partiel = e.getPartialTick().getGameTimeDeltaPartialTick(false); double t = temps(l, partiel); long jeu = l.getGameTime(), reste = BUDGET; List<Mur> vus = new ArrayList<>();
         for (Mur m : murs) if (m.boite.distanceToSqr(cam) < LOIN * LOIN && f.isVisible(m.boite) && (m.chef().p.on || !m.chef().f.genre().image() || garde(m.chef().f))) vus.add(m);
+        Mur web = null; for (Mur m : vus) if (page(m) && m.boite.distanceToSqr(cam) < 32 * 32 && (web == null || m.boite.distanceToSqr(cam) < web.boite.distanceToSqr(cam))) web = m; ResourceLocation vitre = web == null ? null : Vitre.image(web.large / web.l.get(0).f.l(), web.haut / web.l.get(0).f.h()); if (vitre != null) { vus.remove(web); VertexConsumer v = buf.getBuffer(RenderType.text(vitre)); for (int i = 0; i < web.l.size(); i++) panneau(ps, v, cam, l, web, i, false); buf.endBatch(RenderType.text(vitre)); }
         vus.sort(Comparator.comparingDouble(m -> m.t == null ? -1 : m.peint)); for (Mur m : vus) if (reste > 0) reste -= peindre(m, l, t); for (Mur m : PROJETES.values()) if (reste > 0) reste -= peindre(m, l, t);
         for (Mur m : vus) if (m.t != null) { VertexConsumer v = buf.getBuffer(RenderType.text(m.t.id)); for (int i = 0; i < m.l.size(); i++) panneau(ps, v, cam, l, m, i, false); if (m.l.get(0).f.genre() == Genre.POINTS && m.boite.distanceToSqr(cam) < FIN * FIN) { buf.endBatch(RenderType.text(m.t.id)); v = buf.getBuffer(RenderType.text(trame)); for (int i = 0; i < m.l.size(); i++) if (m.l.get(i).boite.distanceToSqr(cam) < FIN * FIN) panneau(ps, v, cam, l, m, i, true); } }
         VertexConsumer v = buf.getBuffer(RenderType.text(blanc));
@@ -126,6 +136,7 @@ public final class Affiches {
         }
         buf.endBatch(RenderType.text(blanc)); for (Mur m : vus) if (m.t != null) buf.endBatch(RenderType.text(m.t.id)); buf.endBatch(RenderType.text(trame));
     }
+    /** La vraie page : choisie, allumée, et le vrai internet arrive jusque-là. */ private static boolean page(Mur m) { Seule c = m.chef(); return c.p.on && Affiche.scene(c.f, c.p.reglage) == Scene.Quoi.PAGE && c.p.reglage.getBoolean(Affiche.WEB); }
     /** Éteinte, on la voit encore. */ private static boolean garde(Dalle f) { return f.genre() == Genre.ENCRE || f.genre() == Genre.DESSIN; }
     private static boolean film(Posee p, long jeu) { if (!p.reglage.contains(Affiche.FILM)) return false; long d = jeu - p.reglage.getLong(Affiche.FILM); return d >= 0 && d < 72 && Affiche.joue(p.pose); }
     /** Devant sa façade, un peu plus loin d'elle quand on s'éloigne : sinon les deux scintillent. */ private static float devant(double loin) { return .25f + (float) loin * .07f; }

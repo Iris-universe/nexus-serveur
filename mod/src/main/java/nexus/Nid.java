@@ -25,9 +25,9 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 public final class Nid {
     // --- ce qu'une pièce a dedans --------------------------------------------------------------------------------------------------
-    /** @param puce elle a un firmware @param radio sa puce capte les antennes @param montre 0 rien, 1 anneau, 2 matrice, 3 hologramme, 4 projecteur */
+    /** @param puce elle a un firmware @param radio sa puce capte les antennes @param montre 0 rien, 1 anneau, 2 matrice, 3 hologramme, 4 projecteur, 5 nid-jeu, 6 quatre dimensions */
     record Puce(boolean puce, boolean radio, int montre, boolean son, boolean mouvement) {}
-    static final int ANNEAU = 1, MATRICE = 2, HOLOGRAMME = 3; public static final int PROJECTION = 4; private static final List<String> MONTRES = List.of("", "anneau", "matrice", "hologramme");
+    static final int ANNEAU = 1, MATRICE = 2, HOLOGRAMME = 3; public static final int PROJECTION = 4, JEU = 5, QUATRE = 6; private static final List<String> MONTRES = List.of("", "anneau", "matrice", "hologramme");
     private static final Puce RIEN = new Puce(false, false, 0, false, false); private static final Map<String, Puce> PUCES = new ConcurrentHashMap<>();
     static Puce puce(String id) { return PUCES.computeIfAbsent(id, Nid::lire); }
     static boolean utile(String id) { return puce(id) != RIEN; }
@@ -35,7 +35,7 @@ public final class Nid {
     private static Puce lire(String id) {
         if (id.equals("cubion_tuyau")) return RIEN; var b = Catalogue.BIONS.get(id); boolean p = false, r = false, s = false, m = false; int v = 0;
         if (b != null) { for (String k : b.recette().keySet()) { var c = Catalogue.PIECES.get(k); p |= !c.puce().isEmpty(); r |= c.puce().equals("radio"); s |= c.sens().equals("son"); m |= c.sens().equals("mouvement"); } v = b.leds() > 0 ? MATRICE : MONTRES.indexOf(Catalogue.MONTRE.getOrDefault(id, "")); }
-        else { var d = Univers.connue(id); if (d == null) return RIEN; JsonObject o = d.brut(); if (o.has("puce")) { p = true; r = o.get("puce").getAsString().equals("radio"); if (o.get("puce").getAsString().equals("non")) p = false; } if (o.has("machine") && o.getAsJsonObject("machine").has("projecteur")) v = PROJECTION; if (o.has("affiche") && List.of("points", "image").contains(Univers.texte(o.getAsJsonObject("affiche"), "genre", ""))) v = MATRICE; var k = Programme.de(id); if (k != null) { s = k.micro(); m = k.gyro(); } }
+        else { var d = Univers.connue(id); if (d == null) return RIEN; JsonObject o = d.brut(); if (o.has("puce")) { p = true; r = o.get("puce").getAsString().equals("radio"); if (o.get("puce").getAsString().equals("non")) p = false; } if (o.has("machine") && o.getAsJsonObject("machine").has("projecteur")) v = PROJECTION; if (o.has("affiche") && List.of("points", "image").contains(Univers.texte(o.getAsJsonObject("affiche"), "genre", ""))) v = MATRICE; String jeu = Univers.texte(o, "rayon", ""); if (jeu.equals("jeu")) v = JEU; if (jeu.equals("quatre")) v = QUATRE; var k = Programme.de(id); if (k != null) { s = k.micro(); m = k.gyro(); } }
         return p || s || m || v > 0 ? new Puce(p, r, v, s, m) : RIEN;
     }
     /** Une pièce d'univers qui ne dit rien : sa recette le dit. C'est écrit dans sa description, donc ça voyage avec elle. */
@@ -67,21 +67,55 @@ public final class Nid {
     }
     /** Un endroit où il peut être en ce moment. `nets` : les réseaux qui y arrivent, par le câble ou par la radio de sa puce. */
     private record Lieu(String nom, ServerLevel l, Vec3 p, Set<Integer> nets, Appareil a, Set<BlockPos> blocs, boolean passerelle, ServerPlayer j, CubionTuyau t) { boolean relie(Set<Integer> n) { return !Collections.disjoint(nets, n); } }
-    private static final int LIEUX_MAX = 4000, OFFERTS = 12; private static List<Lieu> fixes = List.of(); private static boolean sale = true; private static final Set<CubionTuyau> ROULANTS = Collections.newSetFromMap(new WeakHashMap<>());
+    private static final int LIEUX_MAX = Integer.getInteger("nexus.nid.lieux", 4000), OFFERTS = 12; private static List<Lieu> fixes = List.of(); private static boolean sale = true; private static final Set<CubionTuyau> ROULANTS = Collections.newSetFromMap(new WeakHashMap<>());
     static void changer() { sale = true; }
     static void roulant(CubionTuyau t, boolean la) { if (la) ROULANTS.add(t); else ROULANTS.remove(t); }
     private static String suffixe(ServerLevel l) { String d = Acces.nom(l); return d.equals("minecraft:overworld") ? "" : "-" + d.replaceFirst("^.*:", "").replaceAll("[^a-z0-9]", ""); }
     private static List<Lieu> tous(MinecraftServer s) {
-        if (sale) {
-            sale = false; List<Lieu> f = new ArrayList<>(); Map<Courant.Circuit, Integer> seuls = new IdentityHashMap<>();
+        if (sale || s.getTickCount() - relu > 200 || s.getTickCount() < relu) {
+            sale = false; relu = s.getTickCount(); List<Lieu> f = new ArrayList<>(); Map<Courant.Circuit, Integer> seuls = new IdentityHashMap<>();
             for (ServerLevel l : s.getAllLevels()) { if (Miroir.cache(Acces.nom(l))) continue; Courant c = Courant.de(l); for (var m : Machines.de(l).machines) { if (m.appareil == null || f.size() >= LIEUX_MAX) continue; Set<Integer> n = new HashSet<>(); var x = Machines.circuit(c, m); if (x != null) { int r = Toile.parCable(x); n.add(r >= 0 ? r : seuls.computeIfAbsent(x, k -> -2 - seuls.size())); } if (m.appareil.radio) { int r = Toile.chemin(l, m.appareil.p).reseau(); if (r >= 0) n.add(r); } f.add(new Lieu(m.appareil.nom + suffixe(l), l, m.appareil.p, n, m.appareil, m.blocs, m.stations.stream().anyMatch(Machines.Station::ouverte), null, null)); } }
-            fixes = f;
+            relier(s, f); fixes = f;
         }
         List<Lieu> l = new ArrayList<>(fixes);
         for (ServerPlayer j : s.getPlayerList().getPlayers()) if (telephone(j)) { int r = Toile.chemin(j.serverLevel(), j.getEyePosition()).reseau(); l.add(new Lieu("telephone-" + j.getUUID().toString().substring(0, 8), j.serverLevel(), j.getEyePosition(), r < 0 ? Set.of() : Set.of(r), null, Set.of(), false, j, null)); }
         for (CubionTuyau t : ROULANTS) if (!t.isRemoved() && t.level() instanceof ServerLevel w) { boolean p = false, r = false, son = false, mvt = false; int g = 0; List<Vitrine> o = new ArrayList<>(); for (Posee x : t.contenu()) { Puce q = puce(x.pose.id()); p |= q.puce; r |= q.radio; son |= q.son; mvt |= q.mouvement; if (q.montre == PROJECTION) o.add(new Vitrine(t.blockPosition(), x.pose, PROJECTION)); else g = Math.max(g, q.montre); } if (!p) continue; int n = r ? Toile.chemin(w, t.position()).reseau() : -1; String nom = "roulant-" + t.getUUID().toString().substring(0, 8); l.add(new Lieu(nom, w, t.position(), n < 0 ? Set.of() : Set.of(n), new Appareil(nom, t.position(), r, false, false, g == 0 ? null : new Vitrine(t.blockPosition(), null, g), o), Set.of(), false, null, t)); }
         return l;
     }
+    // --- deux appareils qui se parlent sans réseau : radio, bobine, câble, infrarouge, son… dans les deux sens, donc il peut passer ------------------
+    /** Relu toutes les dix secondes si quelqu'un demande : le courant et les canaux changent sans que les pièces bougent. */ private static int relu; /** Par quoi chaque endroit est relié à un autre, pour le dire. */ private static final Map<String, Set<String>> MOYENS = new HashMap<>();
+    static final int OREILLE = 8; private record Bout(int lieu, ServerLevel l, Vec3 ou, Vec3 vers, String quoi) {}
+    private static void relier(MinecraftServer s, List<Lieu> f) {
+        MOYENS.clear(); Map<String, Integer> rang = new HashMap<>(); for (int i = 0; i < f.size(); i++) rang.put(f.get(i).nom, i); Map<Posee, Integer> chez = new IdentityHashMap<>(); Map<Integer, List<CadreBE.Noeud>> groupes = new LinkedHashMap<>(); List<Bout> bouts = new ArrayList<>();
+        for (Lieu x : f) for (BlockPos p : x.blocs) if (x.l.isLoaded(p) && x.l.getBlockEntity(p) instanceof CadreBE b) for (Posee q : b.poses()) {
+            if (chez.containsKey(q) || !parle(q.pose.id())) continue; var g = b.relies(q); Appareil a = monter(g); Integer i = a == null ? null : rang.get(a.nom + suffixe(x.l)); if (i == null) continue; boolean parleur = false, oreille = false; Vec3 voix = null;
+            for (var n : g) { String id = n.p().pose.id(); chez.put(n.p(), i); Vec3 ou = n.p().pose.boite().getCenter().add(Vec3.atLowerCornerOf(n.be().getBlockPos())), vers = Vec3.atLowerCornerOf(n.p().pose.dir().getNormal()); switch (id) { case "bion_ir" -> bouts.add(new Bout(i, x.l, ou, vers, "infrarouge")); case "bion_radio" -> bouts.add(new Bout(i, x.l, ou, vers, "radio")); case "bion_nfc" -> bouts.add(new Bout(i, x.l, ou, vers, "NFC")); default -> { } } oreille |= puce(id).son; if (enceinte(id)) { parleur = true; voix = ou; } }
+            if (parleur && oreille) bouts.add(new Bout(i, x.l, voix, Vec3.ZERO, "son")); if (g.stream().anyMatch(n -> Liaison.de(n.p().pose.id()) instanceof Liaison.Fiche k && k.parle())) groupes.put(i, g);
+        }
+        Map<Long, Set<String>> traits = new HashMap<>();
+        for (var e : groupes.entrySet()) { ServerLevel l = f.get(e.getKey()).l; for (var g : Liaison.voisins(l, e.getValue())) { Integer j = null; for (var n : g) if (chez.get(n.p()) instanceof Integer k) j = k; if (j != null && !j.equals(e.getKey())) traits.computeIfAbsent(trait(e.getKey(), j), k -> new TreeSet<>()).addAll(communs(e.getValue(), g)); } }
+        bouts.sort(Comparator.comparingDouble(b -> b.ou.x)); // rangés d'ouest en est : on ne regarde que ceux à portée
+        for (int i = 0; i < bouts.size(); i++) for (int k = i + 1; k < bouts.size() && bouts.get(k).ou.x - bouts.get(i).ou.x <= Radio.PORTEE; k++) { Bout a = bouts.get(i), b = bouts.get(k); if (a.lieu == b.lieu || a.l != b.l || !a.quoi.equals(b.quoi)) continue; if (atteint(a, b)) traits.computeIfAbsent(trait(a.lieu, b.lieu), x -> new TreeSet<>()).add(a.quoi); if (atteint(b, a)) traits.computeIfAbsent(trait(b.lieu, a.lieu), x -> new TreeSet<>()).add(a.quoi); }
+        if (Boolean.getBoolean("nexus.nid.mesure")) System.out.println("[nexus] nids : " + f.size() + " lieux, " + bouts.size() + " bouts, " + traits.size() + " traits");
+        int[] tete = new int[f.size()]; for (int i = 0; i < tete.length; i++) tete[i] = i;
+        for (var e : traits.entrySet()) { int a = (int) (e.getKey() >> 32), b = (int) (long) e.getKey(); if (a > b || !traits.containsKey(trait(b, a))) continue; for (int i : new int[]{a, b}) MOYENS.computeIfAbsent(f.get(i).nom, k -> new TreeSet<>()).addAll(e.getValue()); tete[tete(tete, a)] = tete(tete, b); }
+        Map<Integer, Set<Integer>> nets = new HashMap<>(); for (int i = 0; i < tete.length; i++) if (MOYENS.containsKey(f.get(i).nom)) nets.computeIfAbsent(tete(tete, i), k -> new HashSet<>(Set.of(-1_000_000 - k))).addAll(f.get(i).nets);
+        for (int i = 0; i < tete.length; i++) if (MOYENS.containsKey(f.get(i).nom)) f.get(i).nets.addAll(nets.get(tete(tete, i)));
+    }
+    private static int tete(int[] t, int i) { while (t[i] != i) i = t[i] = t[t[i]]; return i; }
+    private static long trait(int a, int b) { return (long) a << 32 | b; }
+    private static boolean enceinte(String id) { return id.indexOf(':') > 0 && Univers.connue(id) instanceof Univers.Def d && d.brut().has("son") && d.brut().get("son").isJsonObject() && d.brut().getAsJsonObject("son").has("portee"); }
+    private static boolean parle(String id) { return id.equals("bion_ir") || id.equals("bion_radio") || id.equals("bion_nfc") || enceinte(id) || Liaison.de(id) instanceof Liaison.Fiche k && k.parle(); }
+    private static Set<String> communs(List<CadreBE.Noeud> a, List<CadreBE.Noeud> b) { Set<String> x = moyens(a); x.retainAll(moyens(b)); return x; }
+    private static Set<String> moyens(List<CadreBE.Noeud> g) { Set<String> r = new TreeSet<>(); for (var n : g) if (Liaison.de(n.p().pose.id()) instanceof Liaison.Fiche k) { for (var o : k.ondes()) r.add(Liaison.GENRES.get(o.genre())); if (k.paire() != null) r.add(Liaison.GENRES.get(k.paire().genre())); } return r; }
+    /** De a vers b seulement : l'autre sens se demande à part. */
+    private static boolean atteint(Bout a, Bout b) {
+        Vec3 d = b.ou.subtract(a.ou); double n = d.length(); return switch (a.quoi) { case "radio" -> n <= Radio.PORTEE; case "NFC" -> n < .15; case "son" -> n <= OREILLE;
+            default -> n <= Radio.VUE && n > 1e-3 && d.dot(a.vers) >= .819 * n && a.l.isBlockInLine(new net.minecraft.world.level.ClipBlockStateContext(a.ou, b.ou, z -> z.canOcclude() && !(z.getBlock() instanceof CadreBlock))).getType() == HitResult.Type.MISS; };
+    }
+    /** Pour les essais : par quoi l'appareil posé là est relié à d'autres. */
+    static Set<String> moyens(ServerLevel l, BlockPos p) { sale = true; for (Lieu x : tous(l.getServer())) if (x.l == l && x.blocs.contains(p) && MOYENS.containsKey(x.nom)) return MOYENS.get(x.nom); return Set.of(); }
+
     // --- les projecteurs : ce qu'ils éclairent est l'endroit où il est -------------------------------------------------------------------
     private record Eclaire(Vitrine v, Projection.Terrain t) {} private record Garde(Object cle, long quand, Projection.Terrain t) {}
     private static final Map<Projection.Source, Garde> TERRAINS = new HashMap<>(); /** Ce qui le montre en ce moment. */ private static Eclaire ecran;
@@ -103,7 +137,7 @@ public final class Nid {
     /** `"tic": {"suit": false}` dans univers.json : on ne lui dit pas où est le joueur. */ static volatile boolean suit = true; /** Pour les bancs : quelqu'un, sans vrai joueur. */ static AABB quelquun;
     /** Le joueur le plus proche de lui, et l'endroit de cette surface (ou de ce volume) qui en est le plus près, en ‰. */
     private static JsonObject cible(Lieu c, Eclaire e, int x, int y) {
-        if (!suit || e == null || e.t == null && e.v.genre != HOLOGRAMME) return null; var ou = e.t == null ? null : e.t.eclaire(x, y); Vec3 lui = ou == null ? c.p : ou.p(); List<AABB> gens = new ArrayList<>(); for (ServerPlayer q : c.l.players()) if (!q.isSpectator() && q.isAlive()) gens.add(q.getBoundingBox()); if (quelquun != null) gens.add(quelquun); AABB j = null; double d = 24 * 24; for (AABB q : gens) { double k = q.distanceToSqr(lui); if (k < d) { d = k; j = q; } } if (j == null) return null; JsonObject r = new JsonObject();
+        if (!suit || e == null || e.t == null && e.v.genre != HOLOGRAMME && e.v.genre != QUATRE) return null; var ou = e.t == null ? null : e.t.eclaire(x, y); Vec3 lui = ou == null ? c.p : ou.p(); List<AABB> gens = new ArrayList<>(); for (ServerPlayer q : c.l.players()) if (!q.isSpectator() && q.isAlive()) gens.add(q.getBoundingBox()); if (quelquun != null) gens.add(quelquun); AABB j = null; double d = 24 * 24; for (AABB q : gens) { double k = q.distanceToSqr(lui); if (k < d) { d = k; j = q; } } if (j == null) return null; JsonObject r = new JsonObject();
         if (e.t != null) { double[] p = e.t.pres(j); if (p == null) return null; r.addProperty("x", (int) Math.round(p[0])); r.addProperty("y", (int) Math.round(p[1])); return r; }
         // dans l'hologramme : 40 × 24 × 28 mm, tourné comme il est dessiné (client/Tic)
         Vec3 q = j.getCenter().add(0, j.getYsize() * .4, 0).subtract(c.t != null || e.v.pose == null ? c.p : Vec3.atLowerCornerOf(e.v.pos).add(e.v.pose.boite().getCenter())); org.joml.Vector3f f = new org.joml.Vector3f(0, 0, 1); if (c.t == null && e.v.pose != null) { Direction k = e.v.pose.dir(); f = k.getAxis() == Direction.Axis.Y ? Rot.q(e.v.pose.rot()).transform(new org.joml.Vector3f(0, 1, 0)) : new org.joml.Vector3f(k.getStepX(), 0, k.getStepZ()); }
@@ -139,7 +173,7 @@ public final class Nid {
         if (invite != null) { try { invite.getOutputStream().close(); if (!invite.waitFor(4, TimeUnit.SECONDS)) invite.destroy(); } catch (IOException | InterruptedException e) { invite.destroy(); } }
         if (ecoute != null) { ecoute.stop(0); ((ExecutorService) ecoute.getExecutor()).shutdownNow(); } ecoute = null; vider();
     }
-    private static void vider() { fixes = List.of(); sale = true; COURRIER.clear(); RATES.clear(); PUCES.clear(); ROULANTS.clear(); VUS.clear(); tic = null; dernier = lance = 0; apporte = arret = route = false; invite = null; chez = null; bruits = secousses = 0; sonne = secoue = 0; avant = null; ecran = null; TERRAINS.clear(); }
+    private static void vider() { fixes = List.of(); sale = true; COURRIER.clear(); RATES.clear(); PUCES.clear(); ROULANTS.clear(); VUS.clear(); tic = null; dernier = lance = 0; apporte = arret = route = false; invite = null; chez = null; bruits = secousses = 0; sonne = secoue = 0; avant = null; ecran = null; TERRAINS.clear(); NidJeu.vider(); MOYENS.clear(); relu = 0; }
 
     // --- parler au nid d'à côté : cette machine seulement, avec la clé -------------------------------------------------------------------
     private static void demande(HttpExchange x) {
@@ -179,19 +213,22 @@ public final class Nid {
         int vus = 0; for (ServerPlayer j : serveur.getPlayerList().getPlayers()) if (!j.isSpectator()) for (Lieu x : tous) if ((x.j == j || x.a != null && (x.a.vitrine != null || !x.a.projos.isEmpty()) && x.l == j.level() && x.p.distanceToSqr(j.position()) < 24 * 24) && (cur != null ? x.relie(cur.nets) : x.relie(net))) { vus++; break; } r.addProperty("vus", Math.min(3, vus));
         ecran = ecran(cur, tous); if (cur != null) { sentir(cur, r); if (cur.t != null && cur.t.roule()) { int[] f = cur.t.ticFait(); r.add("moteur", liste(liste("avance", f[0], f[1]), liste("tourne", f[2], f[3]))); if (o.has("bouge")) { int[] v = new int[2]; for (JsonElement e : Univers.liste(o, "bouge")) { JsonArray z = e.getAsJsonArray(); int n = z.get(0).getAsString().equals("avance") ? 0 : z.get(0).getAsString().equals("tourne") ? 1 : -1; if (n >= 0) v[n] = Math.clamp((int) z.get(1).getAsDouble(), -100, 100); } cur.t.tic(v[0], v[1]); } } avant = cur; }
         else if (!la) avant = null;
-        r.addProperty("ecran", cur == null ? "" : cur.j != null ? "x,y" : ecran != null && ecran.t != null ? "x,y" : ecran != null && ecran.v.genre == HOLOGRAMME ? "x,y,z" : ""); tic = la ? new Etat(cur == null ? "" : cur.nom, o.has("montre") && o.get("montre").isJsonObject() ? o.getAsJsonObject("montre") : new JsonObject()) : null;
+        r.addProperty("ecran", cur == null ? "" : cur.j != null ? "x,y" : axes(ecran)); tic = la ? new Etat(cur == null ? "" : cur.nom, o.has("montre") && o.get("montre").isJsonObject() ? o.getAsJsonObject("montre") : new JsonObject()) : null;
         // projeté, il est toujours sur une surface éclairée : là où il n'y en a pas, il revient au bord
-        if (cur != null && tic.montre.has("pos") && tic.montre.get("pos").isJsonObject() && tic.montre.getAsJsonObject("pos") instanceof JsonObject p && p.has("x") && p.has("y") && p.has("z") == (ecran != null && ecran.t == null)) {
+        if (cur != null && tic.montre.has("pos") && tic.montre.get("pos").isJsonObject() && tic.montre.getAsJsonObject("pos") instanceof JsonObject p && p.has("x") && p.has("y") && p.has("z") == axes(ecran).contains("z")) {
             int x = part(p, "x"), y = part(p, "y"); if (ecran != null && ecran.t != null) { double[] z = ecran.t.rentrer(x, y); if (z != null) { JsonObject n = new JsonObject(); n.addProperty("x", x = (int) Math.round(z[0])); n.addProperty("y", y = (int) Math.round(z[1])); r.add("place", n); tic.montre.add("pos", n); }
                 var u = ecran.t.eclaire(x, y); if (u != null) { JsonArray s = r.getAsJsonArray("sens"); s.add(liste("lumiere", ecran.t.nettete(u))); s.add(liste(u.cote() == Direction.UP ? "sol" : u.cote() == Direction.DOWN ? "plafond" : "mur", 100)); } }
             JsonObject k = cible(cur, ecran, x, y); if (k != null) r.add("cible", k); }
-        montrer(cur); return r;
+        montrer(cur); return rendu = r;
     }
+    /** Les directions où il peut bouger ici ; un nid à quatre dimensions en a une de plus, et il s'y débrouille seul. */
+    private static String axes(Eclaire e) { return e == null ? "" : e.t != null ? "x,y" : switch (e.v.genre) { case JEU -> "x,y"; case HOLOGRAMME -> "x,y,z"; case QUATRE -> "x,y,z,w"; default -> ""; }; }
     /** Seulement ce que l'appareil a : un micro, un gyroscope, une radio qui entend les téléphones à 10 m, la main qui le tient. */
     private static void sentir(Lieu c, JsonObject r) {
         JsonArray s = new JsonArray(); sonne = Math.min(100, sonne * .7 + 25 * bruits); secoue = Math.min(100, secoue * .7 + 34 * secousses); bruits = secousses = 0;
+        boolean jeu = c.a != null && c.a.vitrine != null && c.a.vitrine.genre == JEU; if (jeu) s.add(liste("jeu", NidJeu.joie(c.nom))); int joueurs = jeu && NidJeu.joue(c.nom) ? 2 : 0;
         if (c.a != null && c.a.son) s.add(liste("son", (int) sonne)); if (c.a != null && c.a.mouvement) s.add(liste("mouvement", (int) secoue)); if (c.j != null) s.add(liste("personnes", 2));
-        else if (c.a != null && c.a.radio) { int n = 0; for (ServerPlayer j : c.l.players()) if (telephone(j) && j.position().distanceToSqr(c.p) < 100) n++; s.add(liste("telephones", Math.min(100, n))); s.add(liste("personnes", Math.min(100, 2 * n))); }
+        else if (c.a != null && c.a.radio) { int n = 0; for (ServerPlayer j : c.l.players()) if (telephone(j) && j.position().distanceToSqr(c.p) < 100) n++; s.add(liste("telephones", Math.min(100, n))); s.add(liste("personnes", Math.min(100, 2 * n + joueurs))); }
         r.add("sens", s);
     }
     static void entendre(BlockPos p, boolean son) { if (tic != null && avant != null && avant.blocs.contains(p)) if (son) bruits++; else secousses++; }
@@ -217,14 +254,22 @@ public final class Nid {
         if (c != null && m != null && (c.j != null || z != null)) {
             String[] h = Univers.texte(m, "heure", "0:0").split(":"); int min = 0; try { min = Integer.parseInt(h[0]) % 24 * 60 + Integer.parseInt(h[1]) % 60; } catch (RuntimeException e) { /* pas d'heure */ }
             JsonObject p = m.has("pos") && m.get("pos").isJsonObject() ? m.getAsJsonObject("pos") : new JsonObject(); String al = m.has("allure") ? m.get("allure").toString() : "";
-            v = new Reseau.TicVu(c.j != null ? 3 : c.t != null ? 2 : 1, z == null ? BlockPos.ZERO : z.pos, z == null || z.pose == null ? new Pose("nid", 0, 0, 0, 0) : z.pose, c.t != null ? c.t.getId() : 0, z == null ? 0 : z.genre, min, m.has("sec") && m.get("sec").isJsonPrimitive() ? Math.floorMod(m.get("sec").getAsInt(), 60) : 0, court(Univers.texte(m, "humeur", "")), al.length() > 4096 ? "" : al, part(p, "x"), part(p, "y"), part(p, "z"), m.has("gros") && m.get("gros").isJsonPrimitive() ? Math.clamp(m.get("gros").getAsInt(), 1000, 2500) : 1000, ecran == null || ecran.t == null ? Projection.Vue.RIEN : ecran.t.vue); loin = 64 * 64;
+            int gros = m.has("gros") && m.get("gros").isJsonPrimitive() ? Math.clamp(m.get("gros").getAsInt(), 1000, 2500) : 1000, px = part(p, "x"), py = part(p, "y"), pz = part(p, "z");
+            if (z != null && z.genre == QUATRE) { double k = pres4(part(p, "w")); px = (int) (500 + (px - 500) * k); py = (int) (500 + (py - 500) * k); pz = (int) (500 + (pz - 500) * k); gros = (int) (Math.min(gros, 1400) * k); }
+            v = new Reseau.TicVu(c.j != null ? 3 : c.t != null ? 2 : 1, z == null ? BlockPos.ZERO : z.pos, z == null || z.pose == null ? new Pose("nid", 0, 0, 0, 0) : z.pose, c.t != null ? c.t.getId() : 0, z == null ? 0 : z.genre, min, m.has("sec") && m.get("sec").isJsonPrimitive() ? Math.floorMod(m.get("sec").getAsInt(), 60) : 0, court(Univers.texte(m, "humeur", "")), al.length() > 4096 ? "" : al, px, py, pz, gros, ecran == null || ecran.t == null ? Projection.Vue.RIEN : ecran.t.vue); loin = 64 * 64;
         }
         for (ServerPlayer j : serveur.getPlayerList().getPlayers()) { boolean le = v != null && (c.j != null ? c.j == j : j.level() == c.l && j.position().distanceToSqr(c.p) < loin) && j.connection.hasChannel(Reseau.TicVu.T); if (le) { PacketDistributor.sendToPlayer(j, v); VUS.add(j.getUUID()); } else if (VUS.remove(j.getUUID()) && j.connection.hasChannel(Reseau.TicVu.T)) PacketDistributor.sendToPlayer(j, Reseau.TicVu.RIEN); }
     }
+    /** La quatrième direction, vue d'ici : plus il est près de nous dans celle-là, plus tout est grand. La même perspective que d'une boîte en volume à une feuille. */
+    public static double pres4(int w) { return .45 + .75 * w / 1000; }
+    /** Est-il sur cette pièce-là ? Sa place en ‰, sinon null. */
+    static int[] ici(ServerLevel l, BlockPos p, Pose q) { if (tic == null || avant == null || ecran == null || avant.l != l || !ecran.v.pos.equals(p) || !q.equals(ecran.v.pose) || !tic.montre.has("pos") || !tic.montre.get("pos").isJsonObject()) return null; var o = tic.montre.getAsJsonObject("pos"); return new int[]{part(o, "x"), part(o, "y")}; }
+    /** Le nom de l'appareil qui a cette pièce ; vide : aucun. */
+    static String nom(ServerLevel l, BlockPos p, Pose q) { for (Lieu x : tous(l.getServer())) if (x.l == l && x.a != null && x.a.vitrine != null && x.a.vitrine.pos.equals(p) && q.equals(x.a.vitrine.pose)) return x.nom; return ""; }
     private static String court(String s) { return s.length() > 60 ? s.substring(0, 60) : s; }
     private static int part(JsonObject p, String k) { return (int) Math.clamp(Univers.nombre(p, k, 500, 1000), 0, 1000); }
     /** Le nid d'à côté s'est tu : on ne montre plus rien. */
-    static void tour(MinecraftServer s) { if (s.getTickCount() % 40 == 31) eveiller(); if (tic != null && s.getTickCount() % 40 == 11 && System.currentTimeMillis() - dernier > 8000) { tic = null; montrer(null); } }
+    static void tour(MinecraftServer s) { NidJeu.tour(s); if (s.getTickCount() % 40 == 31) eveiller(); if (tic != null && s.getTickCount() % 40 == 11 && System.currentTimeMillis() - dernier > 8000) { tic = null; montrer(null); } }
 
     // --- dire où on en est --------------------------------------------------------------------------------------------------------------------
     static String etat() {
@@ -235,11 +280,13 @@ public final class Nid {
     private static String dehors() { String u = Univers.texte(chez, "univers", "?"); var v = Voisins.voisin(u); int s = (int) Univers.nombre(chez, "vu", 0, 1e9); String nom = "« " + (v == null || v.nom.isEmpty() ? Origine.court(u) : v.nom) + " »"; return chez.get("route").getAsBoolean() ? "Tic est entre ici et " + nom + " : on attend la réponse de là-bas" : "Tic est dans l'univers " + nom + (s < 180 ? "" : ", dernières nouvelles il y a " + (s < 7200 ? s / 60 + " min" : s / 3600 + " h")); }
     /** Clic droit sur un nid. */
     static void dire(ServerPlayer j, BlockPos p) {
-        Lieu c = null; for (Lieu x : tous(j.server)) if (x.blocs.contains(p) && x.l == j.level()) c = x; Lieu q = c; boolean la = c != null && tic != null && tic.lieu.equals(c.nom), net = c != null && !apporte && c.relie(Toile.dehors()), porte = c != null && Toile.passages(j.server).stream().anyMatch(x -> q.relie(x.reseaux()));
-        String m = la ? "Tic est ici" : ecoute == null ? "Pas de nid ici" : chez != null ? dehors() : c == null || c.nets.isEmpty() ? "Pas de réseau : il faut un câble, ou une antenne pas trop loin" : net ? "Relié au vrai internet : Tic peut venir" : porte ? "Relié à une porte vers un autre univers : Tic peut passer" : "Relié : il manque une porte vers un autre univers" + (apporte ? "" : ", ou une grande antenne"); j.displayClientMessage(Component.literal(m).withColor(la || net || porte ? 0x46BE78 : 0xFF9A3D), true);
+        Lieu c = null; for (Lieu x : tous(j.server)) if (x.blocs.contains(p) && x.l == j.level()) c = x; Lieu q = c; var par = c == null ? null : MOYENS.get(c.nom); boolean la = c != null && tic != null && tic.lieu.equals(c.nom), net = c != null && !apporte && c.relie(Toile.dehors()), porte = c != null && Toile.passages(j.server).stream().anyMatch(x -> q.relie(x.reseaux()));
+        String m = la ? "Tic est ici" : ecoute == null ? "Pas de nid ici" : chez != null ? dehors() : c == null || c.nets.isEmpty() ? "Pas de réseau : il faut un câble, ou une antenne pas trop loin" : net ? "Relié au vrai internet : Tic peut venir" : porte ? "Relié à une porte vers un autre univers : Tic peut passer" : "Relié : il manque une porte vers un autre univers" + (apporte ? "" : ", ou une grande antenne"); if (par != null) m += " · par " + String.join(", ", par); j.displayClientMessage(Component.literal(m).withColor(la || net || porte ? 0x46BE78 : 0xFF9A3D), true);
     }
+    private static JsonObject rendu; /** Pour les bancs : une balle droit sur lui, comme avec le doigt. */
+    static int essaiBalle() { if (ecran == null || avant == null || ecran.v.genre != JEU || !(avant.l.getBlockEntity(ecran.v.pos) instanceof CadreBE b) || !(b.trouver(ecran.v.pose) instanceof Posee p)) return 0; int[] t = ici(avant.l, ecran.v.pos, ecran.v.pose); if (t == null) return 0; NidJeu.lancer(avant.l, b, p, NidJeu.vers(t[0], t[1], t, false, avant.l.getGameTime()), avant.nom, 25); return 1; }
     /** Pour les bancs d'essai. */
-    static String essai() { JsonObject o = new JsonObject(); o.addProperty("tic", tic == null ? "" : tic.lieu); o.addProperty("ici", tic != null); o.addProperty("demandes", demandes); if (ecran != null) { o.addProperty("ecran", ecran.v.genre); if (ecran.t != null && tic != null && tic.montre.has("pos") && tic.montre.get("pos").isJsonObject()) { var p = tic.montre.getAsJsonObject("pos"); var q = ecran.t.eclaire(part(p, "x"), part(p, "y")); if (q != null) { o.add("place", liste(q.p().x, q.p().y, q.p().z)); o.addProperty("cote", q.cote().getName()); } } } JsonArray a = new JsonArray(); Set<Integer> n = Toile.dehors(); for (Lieu x : tous(serveur)) { JsonObject y = new JsonObject(); y.addProperty("nom", x.nom); y.addProperty("net", x.relie(n)); y.addProperty("relie", !x.nets.isEmpty()); a.add(y); } o.add("lieux", a); return o.toString(); }
+    static String essai() { JsonObject o = new JsonObject(); o.addProperty("tic", tic == null ? "" : tic.lieu); o.addProperty("ici", tic != null); o.addProperty("demandes", demandes); if (rendu != null) { o.add("axes", rendu.get("ecran")); o.add("sens", rendu.get("sens")); } if (tic != null) o.add("pos", tic.montre.get("pos")); if (ecran != null) { o.addProperty("ecran", ecran.v.genre); if (ecran.t != null && tic != null && tic.montre.has("pos") && tic.montre.get("pos").isJsonObject()) { var p = tic.montre.getAsJsonObject("pos"); var q = ecran.t.eclaire(part(p, "x"), part(p, "y")); if (q != null) { o.add("place", liste(q.p().x, q.p().y, q.p().z)); o.addProperty("cote", q.cote().getName()); } } } JsonArray a = new JsonArray(); Set<Integer> n = Toile.dehors(); for (Lieu x : tous(serveur)) { JsonObject y = new JsonObject(); y.addProperty("nom", x.nom); y.addProperty("net", x.relie(n)); y.addProperty("relie", !x.nets.isEmpty()); a.add(y); } o.add("lieux", a); return o.toString(); }
     /** Pour les essais du mod : les appareils d'un monde. */
     static List<Appareil> appareils(ServerLevel l) { return Machines.de(l).machines.stream().map(m -> m.appareil).filter(Objects::nonNull).toList(); }
     private Nid() {}

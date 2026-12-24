@@ -19,13 +19,12 @@ import org.lwjgl.glfw.GLFW;
 public final class Telephone extends Ecrans.Base {
     public static final String ACCUEIL = System.getProperty("nexus.telephone", "https://xerboxion.org/"); private static final int LARGEUR_PAGE = 412; // celle d'un vrai téléphone, en points
     /** Ce que le navigateur sait faire ; à part, pour que le jeu démarre sans MCEF. */
-    interface Page { boolean pret(); String panne(); void taille(int l, int h, double zoom); void dessiner(GuiGraphics g, int x, int y, int l, int h); void aller(String u); void retour(); void recharger(); void souris(int x, int y); void bouton(int x, int y, int b, boolean bas); void molette(int x, int y, double d); void touche(int k, int s, int m, boolean bas); void lettre(char c, int m); void fermer(); }
+    interface Page { boolean pret(); String panne(); void taille(int l, int h, double zoom); void dessiner(GuiGraphics g, int x, int y, int l, int h); void aller(String u); void retour(); void recharger(); void souris(int x, int y); void bouton(int x, int y, int b, boolean bas); void molette(int x, int y, double d); void touche(int k, int s, int m, boolean bas); void lettre(char c, int m); void fermer(); /** Son image dans la carte graphique ; 0 : pas encore. */ int texture(); }
     private static Page page;
-    /** Le navigateur d'un ordinateur a servi : le téléphone retrouve sa page, ou tout se ferme. */ static void rendre(Page p) { if (page == null) p.fermer(); p.aller(chez == null ? ACCUEIL : chez); }
     static boolean possible() { return ModList.get().isLoaded("mcef"); }
     public static void ouvrir() { Minecraft.getInstance().setScreen(new Telephone()); }
     /** On quitte le monde : la page se ferme, son adresse reste. */
-    static void quitter() { if (page != null) { page.fermer(); if (chez != null) page.aller(ACCUEIL); page = null; } capte = VIDE; onglet = 0; lus = 0; chez = null; }
+    static void quitter() { Vitre.quitter(); if (page != null) { page.fermer(); if (chez != null) page.aller(ACCUEIL); page = null; } capte = VIDE; onglet = 0; lus = 0; chez = null; }
 
     // --- le réseau ---------------------------------------------------------------------------------------------------------------
     private static final Reseau.NetVu VIDE = new Reseau.NetVu(false, 0, false, false, "", "", "", List.of(), List.of(), List.of()); private static final GlobalPos NULLE = GlobalPos.of(net.minecraft.world.level.Level.OVERWORLD, BlockPos.ZERO);
@@ -35,7 +34,7 @@ public final class Telephone extends Ecrans.Base {
     private static void demander(int quoi, String t, GlobalPos p) { PacketDistributor.sendToServer(new Reseau.NetGeste(quoi, t, p)); }
     private static boolean enMain() { var j = Minecraft.getInstance().player; return j != null && j.isHolding(s -> s.getItem() instanceof TelephoneItem); }
     /** En main et rangé : une demande toutes les deux secondes, pour les barres. */
-    static void tour(net.neoforged.neoforge.client.event.ClientTickEvent.Post e) { if (enMain() && ++age % 40 == 1 && Minecraft.getInstance().screen == null) demander(0, "", NULLE); if (!enMain()) age = 0; }
+    static void tour(net.neoforged.neoforge.client.event.ClientTickEvent.Post e) { if (possible()) Vitre.tour(); if (enMain() && ++age % 40 == 1 && Minecraft.getInstance().screen == null) demander(0, "", NULLE); if (!enMain()) age = 0; }
     static void barres(GuiGraphics g) { var mc = Minecraft.getInstance(); if (!enMain() || mc.screen != null || mc.options.hideGui) return; int x = g.guiWidth() / 2 + 98, y = g.guiHeight() - 5; Antennes.barres(g, x, y, capte.barres(), couleur()); Tic.coin(g, x + 16, y + 2); if (capte.barres() == 0) g.drawString(mc.font, "×", x + 13, y - 8, Antennes.ROUGE, true); }
     private static int couleur() { return web() ? Ecrans.VERT : Ecrans.VIF; }
     /** Vert : le vrai internet est au bout. Orange : le réseau du jeu seulement. */
@@ -49,7 +48,7 @@ public final class Telephone extends Ecrans.Base {
         minecraft.setScreen(new ConfirmScreen(oui -> { if (oui) { try { Files.createDirectories(accords().getParent()); Files.writeString(accords(), accord() + "\n", StandardOpenOption.CREATE, StandardOpenOption.APPEND); } catch (IOException e) { /* redemandé la prochaine fois */ } aller(u); } minecraft.setScreen(this); },
             Component.literal("Ouvrir la page de cet univers ?"), Component.literal(u + "\n\nElle est choisie par « " + capte.univers() + " » et s'ouvre dans ton jeu, comme dans un navigateur."), Component.literal("Ouvrir"), Component.literal("Non")));
     }
-    private void aller(String u) { chez = u; onglet = 0; if (page == null && possible()) page = Chromium.creer(); if (page != null) page.aller(u); }
+    private void aller(String u) { chez = u; onglet = 0; if (page == null && possible()) page = Chromium.creer("telephone"); if (page != null) page.aller(u); }
     /** https et un vrai nom : l'univers ne peut pas viser la box ou l'imprimante du joueur. */
     private static boolean sure(String u) { try { return !u.isEmpty() && Internet.accepte(u); } catch (RuntimeException e) { return false; } }
 
@@ -62,7 +61,7 @@ public final class Telephone extends Ecrans.Base {
         demander(1, "", NULLE);
         haut = height - 16; larg = Math.min(width - 16, (haut - 26) * 9 / 18 + 10); super.init(); ex = gx + 5; ey = gy + 9; el = larg - 10; eh = haut - 42; texte = null; if (onglet == 2) { texte = new EditBox(font, ex + 2, ey + eh - 15, el - 22, 13, Component.empty()); texte.setMaxLength(120); texte.setValue(brouillon); texte.setResponder(s -> brouillon = s); addRenderableWidget(texte); setInitialFocus(texte); }
         if (onglet == 4) { texte = new EditBox(font, ex + 2, ey + 2, el - 4, 13, Component.empty()); texte.setMaxLength(40); texte.setHint(Component.literal("Chercher")); texte.setValue(cherche); texte.setResponder(s -> { cherche = s; defile = 0; }); addRenderableWidget(texte); setInitialFocus(texte); }
-        if (page == null && possible() && web()) page = Chromium.creer(); if (page != null) { double e = minecraft.getWindow().getGuiScale(); int l = (int) (el * e); page.taille(l, (int) (eh * e), l / (double) LARGEUR_PAGE); }
+        if (page == null && possible() && web()) page = Chromium.creer("telephone"); if (page != null) { double e = minecraft.getWindow().getGuiScale(); int l = (int) (el * e); page.taille(l, (int) (eh * e), l / (double) LARGEUR_PAGE); }
     }
     @Override public void renderBackground(GuiGraphics g, int mx, int my, float p) {
         g.fill(gx + 2, gy, gx + larg - 2, gy + haut, 0xFF15171F); g.fill(gx, gy + 2, gx + larg, gy + haut - 2, 0xFF15171F); g.renderOutline(gx + 1, gy + 1, larg - 2, haut - 2, 0xFF3A3F52); Antennes.barres(g, gx + larg - 18, gy + 8, capte.barres(), couleur()); g.fill(ex, ey, ex + el, ey + eh, 0xFF05060A);
@@ -74,13 +73,13 @@ public final class Telephone extends Ecrans.Base {
         if (onglet == 4) { guide(g, mx, my); return; }
         if (onglet == 1) bouton(g, mx, my, ex, gy + haut - 16, el, 13, "Guide des pièces", true, false, () -> { onglet = 4; rebuildWidgets(); });
         if (onglet > 0) { liste(g, mx, my); return; }
-        if (!web()) { milieu(g, capte.barres() == 0 ? "Pas de réseau ici. Il faut une antenne allumée, pas trop loin." : "Le réseau du jeu marche, mais rien ne le relie au vrai internet : il faut une grande antenne."); return; }
+        if (!web()) { Affiches.xer(g, ex, ey, el, eh); milieu(g, capte.barres() == 0 ? "Pas de réseau ici. Il faut une antenne allumée, pas trop loin." : "Le réseau du jeu marche, mais rien ne le relie au vrai internet : il faut une grande antenne."); return; }
         String mot = !possible() ? "Pas de navigateur dans ce jeu" : page == null || !page.pret() ? "Le téléphone démarre…" : page.panne(); boolean la = mot == null;
         if (la) page.dessiner(g, ex, ey, el, eh); else { int y = ey + eh / 2 - 30; for (var l : font.split(Component.literal(mot), el - 12)) { g.drawString(font, l, ex + (el - font.width(l)) / 2, y, Ecrans.CLAIR, false); y += 11; }
             if (page != null && page.pret()) bouton(g, mx, my, ex + 10, y + 8, el - 20, 17, "Réessayer", true, true, page::recharger); else if (!possible()) bouton(g, mx, my, ex + 10, y + 8, el - 20, 17, "Ouvrir ailleurs", true, true, () -> ConfirmLinkScreen.confirmLinkNow(this, ACCUEIL)); }
         int b = (el - 8) / 3, y = gy + haut - 16; boolean p = page != null && page.pret(); bouton(g, mx, my, ex, y, b, 13, "◀", p, false, () -> page.retour()); bouton(g, mx, my, ex + b + 4, y, b, 13, "●", p, false, () -> { chez = null; page.aller(ACCUEIL); }); bouton(g, mx, my, ex + 2 * b + 8, y, b, 13, "↻", p, false, () -> page.recharger());
     }
-    private void milieu(GuiGraphics g, String mot) { int y = ey + eh / 2 - 24; for (var l : font.split(Component.literal(mot), el - 12)) { g.drawString(font, l, ex + (el - font.width(l)) / 2, y, Ecrans.CLAIR, false); y += 11; } }
+    private void milieu(GuiGraphics g, String mot) { int y = onglet == 0 && !web() ? ey + eh - 48 : ey + eh / 2 - 24; for (var l : font.split(Component.literal(mot), el - 12)) { g.drawString(font, l, ex + (el - font.width(l)) / 2, y, Ecrans.CLAIR, false); y += 11; } }
     static String il_y_a(int s) { return s < 60 ? "à l'instant" : s < 3600 ? "il y a " + s / 60 + " min" : "il y a " + s / 3600 + " h"; }
     /** Toutes les pièces d'ici et ce qu'elles font, sans réseau : lues du catalogue, rien à tenir à jour. Un clic ouvre la ligne. */
     private void guide(GuiGraphics g, int mx, int my) {

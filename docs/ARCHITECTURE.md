@@ -297,6 +297,13 @@ Tic est un vrai petit programme qui voyage d'appareil en appareil, hors du jeu a
 - Limites : le nid ne sait pas où regarde une personne. Un générateur et une batterie n'ont pas de puce, donc pas de nid ; le pupitre a un Pico, donc un nid par fil.
 - Essais, avec un Tic d'essai dans un réseau coupé du monde : `outils/essai-tic-dehors.py` (les deux nids sans Minecraft : pannes au hasard, univers qui ment), `outils/essai-nid.py` (dans le jeu), `outils/essai-projecteur.py` (projeté, et vers le joueur), et `cargo test` dans `lien/`.
 
+### Passer de proche en proche, jouer, quatre dimensions (`Nid.relier`, `NidJeu`, `outils/pieces-nids.py`, capacité `jeu@1`)
+
+- `Nid.relier` : deux appareils à puce qui s'entendent **dans les deux sens** partagent leurs réseaux, et un à eux (numéro sous -1 000 000). Les ondes, câbles et bobines viennent de `Liaison.voisins` ; `bion_radio` à `Radio.PORTEE`, `bion_ir` face à face sans mur, `bion_nfc` presque collés, une enceinte et un micro de chaque côté à 8 blocs. Relu quand une pièce change, sinon toutes les dix secondes, et seulement si un nid demande.
+- `rayon: "jeu"` (`nid-jeu`) : il bouge sur « x,y ». Un clic envoie une balle ; son arc est une formule (`NidJeu.Lancer`), la même au serveur et au jeu, donc un seul réglage à envoyer. Le nid donne le sens `jeu` (0 à 100, oublié en cinq minutes). Rien n'est changé chez Tic.
+- `rayon: "quatre"` (`nid-4d`) : il bouge sur « x,y,z,w ». Le serveur le projette (`Nid.pres4`) avant de l'envoyer, et `client/Rayons` dessine la boîte avec la même formule.
+- Essais sans Tic : `EssaisNids`. Avec un Tic d'essai, réseau coupé : `outils/essai-nids.py`.
+
 ## Le multivers sans serveur (`Lien`, `Multivers`, dossier `lien/`)
 
 - **Un univers est sa clé publique.** La clé privée reste dans `nexus/cles/` sur la machine, jamais dans le monde ni dans git : donner son monde ne donne pas son identité. L'`id` finit par 8 caractères de la clé. Le premier vu avec un nom le garde.
@@ -626,6 +633,14 @@ Tout ce qui montre de la lumière est une seule mécanique, capacité `affiche@1
 - Une valeur (`Valeurs`) arrive par les connecteurs : scènes « Mesure » et « Courbe » ; un curseur dose la lumière. Une affiche ne donne pas de redstone.
 - `"socle": true` : un cubion posé dessus lance le film (`Affiche.contact`), joué par tout ce qui s'allume dans la machine.
 - Un projecteur montre l'écran allumé de sa machine (`Affiches.projetees`).
+
+### Le xerboxion sur un écran (`Glyphe`, `client/Vitre`, `outils/ensembles-xerboxion.py`)
+
+- Scène `xer` : quatre koins aux coins, le xer au milieu, et un mot du lexique toutes les 5 s, qui se trace puis s'écrit. Les tracés de `Glyphe` sont ceux du lexique du xerboxion ; un mot sans glyphe n'est pas inventé. Elle marche sur tout ce qui a des points, l'encre comprise.
+- Scène `page` : la vraie page xerboxion.org, posée sur le mur. Il faut internet dans la machine (`Affiche.tour` le vérifie toutes les deux secondes et écrit `web` dans le réglage) et MCEF chez le joueur ; sinon le mur montre le xer. Une seule page ouverte à la fois, celle du mur le plus proche à moins de 32 blocs, fermée après 10 s sans la voir. Un clic, « Ouvrir la page » : on s'en sert en grand.
+- Le téléphone sans internet montre le xer dans son onglet Web.
+- `Scene.Quoi` est gardé par son rang : une scène neuve se met toujours à la fin.
+- `outils/ensembles-xerboxion.py UNIVERS` : le grand écran et les cubions du catalogue qui sont des assemblages de pièces déjà là.
 
 ## La musique (`Son`, `client/Sons`, `client/SonEcran`, `outils/pieces-son.py`)
 
