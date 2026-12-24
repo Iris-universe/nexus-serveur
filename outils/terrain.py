@@ -42,7 +42,7 @@ for c in chunks(monde):
         if avant[k] != empreinte(c): change.append(k)
         if mien: suspects.append(k)
         continue
-    neufs += 1; n += mien; ruines += [(x[6:], c["xPos"] * 16 + 8, c["zPos"] * 16 + 8) for x, e in c.get("structures", {}).get("starts", {}).items() if x.startswith("nexus:") and e.get("id") != "INVALID"]
-print(f"{len(avant)} anciens chunks : {len(change)} ont bougé (eau, plantes, joueur…), {len(suspects)} ont reçu un minerai {suspects[:5]}"); print(f"{neufs} neufs")
+    neufs += 1; n += mien; ruines += [(x[6:], *struct.unpack(">6i", e["Children"][0]["BB"])) for x, e in c.get("structures", {}).get("starts", {}).items() if x.startswith("nexus:") and e.get("id") != "INVALID"]
+print(f"{len(avant)} anciens chunks : {len(change)} ont bougé (eau, plantes, joueur…) {change[:12]}, {len(suspects)} ont reçu un minerai {suspects[:5]}"); print(f"{neufs} neufs")
 for k, x in n.most_common(): h = sorted(hauts[k]); print(f"  {k} : {x / max(1, neufs):.1f} par chunk, y {h[0]} à {h[-1]}, milieu {h[len(h) // 2]}")
-for r in ruines: print("  ruine", *r)
+for r in ruines: print("  ruine", r[0], "au milieu de", (r[1] + r[4]) // 2, (r[2] + r[5]) // 2, (r[3] + r[6]) // 2)

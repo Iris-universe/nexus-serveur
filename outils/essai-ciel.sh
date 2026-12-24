@@ -16,7 +16,7 @@ case "$1" in
   jeu) client; attendre ;;
   cmd) shift; $R "$@" ;;
   taper) xdotool key t; sleep 1; xdotool type --delay 40 "$2"; sleep .5; xdotool key Return; sleep 2 ;;
-  vue) set -- "$1" "$2" "$(echo "$3" | sed -E 's/^([-0-9]+) sol\+([0-9]+) ([-0-9]+) (.*)/\1 0 \3 positioned over motion_blocking run tp Essai ~ ~\2 ~ \4/')" "${4:-}"; case "$3" in *over*) $R "execute in minecraft:overworld positioned $3" >/dev/null ;; *) $R "execute in minecraft:overworld run tp Essai $3" >/dev/null ;; esac; [ -z "$4" ] || $R "time set $4" >/dev/null;  sleep ${ATTENDRE:-3}; ffmpeg -loglevel error -y -f x11grab -video_size ${RES:-1280x720} -i :93 -frames:v 1 "$V/$2.png" ;;
+  vue) set -- "$1" "$2" "$(echo "$3" | sed -E 's/^([-0-9]+) sol\+([0-9]+) ([-0-9]+) (.*)/\1 0 \3 positioned over motion_blocking run tp Essai ~ ~\2 ~ \4/')" "${4:-}"; case "$3" in *over*) O=$3; X=${O%% *}; Z=$(echo "$O" | cut -d" " -f3); $R "execute in minecraft:overworld run tp Essai $X 200 $Z" >/dev/null; for i in $(seq 20); do sleep .7; $R "execute in minecraft:overworld positioned $O" | grep -q Tele && break; done ;; *) $R "execute in minecraft:overworld run tp Essai $3" >/dev/null ;; esac; [ -z "$4" ] || $R "time set $4" >/dev/null;  sleep ${ATTENDRE:-3}; ffmpeg -loglevel error -y -f x11grab -video_size ${RES:-1280x720} -i :93 -frames:v 1 "$V/$2.png" ;;
   planche) shift; n=$1; shift; python3 - "$V" "$n" "$@" <<'P'
 import sys; from PIL import Image
 v, n, *l = sys.argv[1:]; f = [Image.open(f"{v}/{x}.png").convert("RGB") for x in l]; c = 2 if len(f) > 1 else 1; w, h = f[0].size; o = Image.new("RGB", (w * c, h * -(-len(f) // c)))
