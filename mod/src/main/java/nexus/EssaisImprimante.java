@@ -16,7 +16,8 @@ import net.neoforged.neoforge.gametest.*;
 @PrefixGameTestTemplate(false)
 public class EssaisImprimante {
     private static final BlockPos P = new BlockPos(2, 1, 2); private static final int NORD = Rot.de(Direction.NORTH), ROUGE = 0xE25C3E;
-    private static ServerPlayer joueur(GameTestHelper h) { ServerPlayer j = h.makeMockServerPlayerInLevel(); j.setGameMode(GameType.SURVIVAL); j.getInventory().clearContent(); Vec3 v = h.absoluteVec(Vec3.atBottomCenterOf(P.north())); j.setPos(v.x, v.y, v.z); return j; }
+    /** Seul sur place : un joueur laissé par un essai d'avant, au même endroit, pousserait celui-ci sur le plateau. */
+    private static ServerPlayer joueur(GameTestHelper h) { for (ServerPlayer x : List.copyOf(h.getLevel().players())) partir(x); ServerPlayer j = h.makeMockServerPlayerInLevel(); j.setGameMode(GameType.SURVIVAL); j.getInventory().clearContent(); Vec3 v = h.absoluteVec(Vec3.atBottomCenterOf(P.north())); j.setPos(v.x, v.y, v.z); return j; }
     private static void partir(ServerPlayer j) { j.server.getPlayerList().remove(j); }
     private static CustomData filament(int teinte, int g) { CompoundTag t = new CompoundTag(), r = new CompoundTag(); r.putInt("teinte", teinte); r.putInt("g", g); t.put("r", r); return CustomData.of(t); }
     private static Posee monter(GameTestHelper h, CadreBE c, String id, CustomData d) { var b = Catalogue.bion(id); for (var l : Montage.places(c.poses(), b)) { Pose p = Montage.monter(b, l, 0); if (p != null && Montage.libre(c.poses(), p) && c.ajouter(p, d)) return c.trouver(p); } throw new GameTestAssertException(id + " ne se monte pas"); }

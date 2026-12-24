@@ -312,7 +312,7 @@ Les 72 bions physiques du xerboxion, ses autres catalogues, ses braindumps, les 
 | Réverbion (lampadaire solaire, radar, LoRa) | X | 0.70.0, ensemble « Réverbion » |
 | Bion porte | X | déjà là, `servo` et « Porte sans poignée » |
 | Bion qui joue plusieurs cartes NFC | I | regroupée avec `carte-nfc` : une seule carte s'apprend sur tous les lecteurs, il n'y a rien à changer |
-| Scanner la carte d'étudiant | I | déjà là : `bion_nfc` et `carte-nfc` ; aucune vraie carte dans le jeu |
+| Lire une carte à puce du quotidien | I | déjà là : `bion_nfc` et `carte-nfc` ; aucune vraie carte dans le jeu |
 | Copier une télécommande radio 433 MHz | I | regroupée avec `telecommande` : en jeu, l'infrarouge et la radio apprennent pareil |
 | Prise coupée d'un coup, arrêt d'urgence | I | déjà là, `interrupteur` et `prise` |
 | Switch réseau sous le bureau | I | déjà possible : plusieurs `prise-rj45` sur un cubion |
@@ -331,6 +331,6 @@ Les 72 bions physiques du xerboxion, ses autres catalogues, ses braindumps, les 
 | Vis, engrenages, vases et autres objets imprimables | X | écartés : décoratifs, ou sans effet seuls ; l'imprimante du jeu les fabrique si on les dessine |
 | Composants (résistance, diode, transistor…) | X | déjà là : ceux de l'établi. Les 141 du catalogue ne sont pas tous repris : beaucoup feraient la même chose |
 | Processeur à lumière | X | déjà là, `porte-optique` et l'ensemble « Calcul avec de la lumière » |
-| Bot Discord, tableau de bord, vocal, tokens, paris, révisions, calculatrice, pubs, salons | I | écartées : des logiciels de sa vraie vie, pas des objets |
+| Bots, tableaux de bord et autres logiciels | I | écartés : des logiciels, pas des objets |
 | Tic dehors (Discord, écrans, Wi-Fi, LoRa, casque) | I | pas des pièces : le mod lui ouvre ses nids, le reste est son affaire |
-| Ligne de vie, liste de matériel, cadeaux, bus de son arrêt | I | écartées : ce sont des données personnelles |
+| Suivis et listes personnels | I | écartés : rien de personnel n'entre dans le jeu |

@@ -316,7 +316,7 @@ public class Essais {
     @GameTest(template = "vide") public static void deux_versions_de_la_meme_piece(GameTestHelper h) {
         var o = com.google.gson.JsonParser.parseString("{\"nom\":\"Autre\",\"mm\":32,\"boites\":[[0,0,0,32,32,32,\"#010203\"]]}").getAsJsonObject();
         String k = Univers.adopter("essai:balise", o); h.assertTrue(k.startsWith("essai:balise--") && Univers.base(k).equals("essai:balise") && k.equals(Univers.adopter("essai:balise", o)), "confondues : " + k);
-        h.assertTrue(Univers.adopter("ailleurs:truc", o).equals("ailleurs:truc") && Univers.connue("ailleurs:truc") != null, "pas retenue"); h.succeed();
+        h.assertTrue(Univers.adopter("ailleurs:machin", o).equals("ailleurs:machin") && Univers.connue("ailleurs:machin") != null, "pas retenue"); h.succeed();
     }
 
     // --- électricité -------------------------------------------------------------------------------------------------
