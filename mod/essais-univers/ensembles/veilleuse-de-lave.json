@@ -1,0 +1,2 @@
+{"rang":50,"nom":"Veilleuse de lave","effet":"Sa plaque de cuivre contre de la lave : elle éclaire jour et nuit, sans rien brûler.","mots":"lampe, lumière, lave, chaleur, seebeck, électricité, gratuit, nether","blocs":[
+ {"o":[0,0,0],"pieces":[{"id":"essai:teg","c":[30,0,1],"rot":8},{"id":"essai:lampe","c":[34,0,0],"rot":8},{"id":"essai:pile-lifepo4","c":[28,0,1],"rot":8}]}]}

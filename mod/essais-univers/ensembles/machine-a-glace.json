@@ -1,0 +1,2 @@
+{"rang":51,"nom":"Machine à glace","effet":"De l'eau devant sa face bleue : dix secondes plus tard, de la glace.","mots":"glace, froid, geler, peltier, congélateur, frigo, eau","blocs":[
+ {"o":[0,0,0],"pieces":[{"id":"cubion","c":[24,0,0],"rot":8},{"id":"essai:face-peltier","c":[24,0,0],"rot":8},{"id":"essai:batterie","c":[32,0,2],"rot":8,"r":"{J:408000}"},{"id":"essai:usb-pd","c":[38,0,2],"rot":8}]}]}

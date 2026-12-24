@@ -70,6 +70,10 @@ public class EssaisEnsemble {
     @GameTest(template = "grand", batch = "ensemble1", timeoutTicks = 60) public static void demonter_le_cubion(GameTestHelper h) { demonter(h, "cubion-tuyau"); }
     @GameTest(template = "grand", batch = "ensemble1", timeoutTicks = 60) public static void demonter_l_usine(GameTestHelper h) { demonter(h, "usine"); }
     @GameTest(template = "grand", batch = "ensemble1", timeoutTicks = 60) public static void demonter_la_foreuse(GameTestHelper h) { demonter(h, "foreuse-de-galerie"); }
+    @GameTest(template = "grand", batch = "ensemble1", timeoutTicks = 60) public static void demonter_la_veilleuse(GameTestHelper h) { demonter(h, "veilleuse-de-lave"); }
+    @GameTest(template = "grand", batch = "ensemble1", timeoutTicks = 60) public static void demonter_la_glace(GameTestHelper h) { demonter(h, "machine-a-glace"); }
+    @GameTest(template = "grand", batch = "ensemble1", timeoutTicks = 60) public static void demonter_la_porte(GameTestHelper h) { demonter(h, "porte-sans-poignee"); }
+    @GameTest(template = "grand", batch = "ensemble1", timeoutTicks = 60) public static void demonter_l_aimant(GameTestHelper h) { demonter(h, "aimant-a-fer"); }
     @GameTest(template = "grand", batch = "ensemble1", timeoutTicks = 60) public static void demonter_le_coin_energie(GameTestHelper h) { demonter(h, "coin-energie"); }
 
     @GameTest(template = "grand", batch = "ensemble1", timeoutTicks = 60) public static void demonter_les_faces_sans_fil(GameTestHelper h) { demonter(h, "faces-sans-fil"); }
@@ -167,5 +171,25 @@ public class EssaisEnsemble {
         // il part avec la description de chacune de ses pièces ; une pièce inconnue : l'objet attend, intact
         CompoundTag defs = new CompoundTag(); Voyage.emballer((CompoundTag) e.objet().save(h.getLevel().registryAccess()), defs); for (String k : e.materiaux().keySet()) if (k.contains(":")) h.assertTrue(defs.contains(k), k + " ne voyage pas : " + defs.getAllKeys());
         ItemStack s = e.objet(); CompoundTag t = Paquet.de(s).copyTag(); String brut = t.toString().replace("essai:tete", "ailleurs:tete"); try { t = net.minecraft.nbt.TagParser.parseTag(brut); } catch (com.mojang.brigadier.exceptions.CommandSyntaxException y) { throw new IllegalStateException(y); } s.set(Registre.DONNEES.get(), CustomData.of(t)); h.assertTrue(Ensemble.de(s) == null && s.getHoverName().getString().equals("Imprimante 3D sur tuyau") && Paquet.de(s).copyTag().toString().contains("ailleurs:tete"), "une pièce inconnue l'abîme"); h.succeed();
+    }
+
+    // énergie, chaleur et gestes (outils/pieces-energie.py)
+    private static boolean porte(GameTestHelper h, BlockPos p) { return h.getBlockState(p).getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN); }
+    @GameTest(template = "vide", batch = "ensembleA", timeoutTicks = 200) public static void la_lave_eclaire(GameTestHelper h) {
+        ServerPlayer j = joueur(h); BlockPos o = poser(h, j, "veilleuse-de-lave"); h.setBlock(o.north(), Blocks.LAVA_CAULDRON); CadreBE c = h.getBlockEntity(o);
+        h.runAfterDelay(6, () -> { h.assertTrue(vif(c, "lampe"), "la lampe est éteinte"); partir(j); h.succeed(); });
+    }
+    @GameTest(template = "vide", batch = "ensembleB", timeoutTicks = 400) public static void la_machine_a_glace_gele(GameTestHelper h) {
+        ServerPlayer j = joueur(h); BlockPos o = poser(h, j, "machine-a-glace"), e = o.north(); for (Direction d : List.of(Direction.NORTH, Direction.EAST, Direction.WEST, Direction.DOWN)) h.setBlock(e.relative(d), Blocks.STONE); h.setBlock(e, Blocks.WATER);
+        h.runAfterDelay(250, () -> { h.assertBlockPresent(Blocks.ICE, e); partir(j); h.succeed(); });
+    }
+    @GameTest(template = "vide", batch = "ensembleC", timeoutTicks = 300) public static void la_porte_sans_poignee(GameTestHelper h) {
+        ServerPlayer j = joueur(h); BlockPos o = poser(h, j, "porte-sans-poignee"), p = o.north(); h.setBlock(p.below(), Blocks.STONE); h.setBlock(o.south().below(), Blocks.STONE); h.setBlock(p, Blocks.OAK_TRAPDOOR); net.minecraft.world.entity.Entity[] c = {null};
+        h.startSequence().thenExecuteAfter(20, () -> { h.assertFalse(porte(h, p), "elle s'ouvre seule"); c[0] = h.spawnWithNoFreeWill(net.minecraft.world.entity.EntityType.PIG, o.south()); }).thenExecuteAfter(40, () -> { h.assertTrue(porte(h, p), "elle ne s'ouvre pas"); c[0].discard(); })
+        .thenExecuteAfter(40, () -> { h.assertTrue(porte(h, p), "elle se referme sans personne"); h.spawnWithNoFreeWill(net.minecraft.world.entity.EntityType.PIG, o.south()); }).thenExecuteAfter(40, () -> { h.assertFalse(porte(h, p), "elle ne se ferme pas"); partir(j); h.succeed(); });
+    }
+    @GameTest(template = "vide", batch = "ensembleD", timeoutTicks = 500) public static void l_aimant_range_le_fer(GameTestHelper h) {
+        ServerPlayer j = joueur(h); BlockPos o = poser(h, j, "aimant-a-fer"); h.setBlock(o.south(), Blocks.CHEST); h.setBlock(o.north().below(), Blocks.STONE); ItemEntity f = h.spawnItem(net.minecraft.world.item.Items.IRON_INGOT, Vec3.atLowerCornerOf(o.north()).add(.5, .1, .5)); f.setDeltaMovement(Vec3.ZERO);
+        h.succeedWhen(() -> { var c = (net.minecraft.world.level.block.entity.BaseContainerBlockEntity) h.getBlockEntity(o.south()); h.assertTrue(c.countItem(net.minecraft.world.item.Items.IRON_INGOT) == 1, "pas de fer au coffre"); partir(j); });
     }
 }

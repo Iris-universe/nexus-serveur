@@ -134,3 +134,19 @@ for nom, (f, r, n) in PIECES.items():
 f = U / "pieces/moteur-stirling.json"
 if f.exists(): d = json.loads(f.read_text()); d["effet"] = "25 kg. 500 W sur un foyer allumé. Sans foyer, 200 W posé au-dessus de la lave, moins sur un feu."; d["machine"]["chaud"] = {"watts": 200, "pour": 1000, "cote": "bas"}; f.write_text(json.dumps(d, ensure_ascii=False) + "\n")
 u = json.loads((U / "univers.json").read_text()); u["requis"] += [c for c in ("chaleur@1", "tension@1", "geste@1") if c not in u["requis"]]; (U / "univers.json").write_text(json.dumps(u, ensure_ascii=False, indent=1) + "\n")
+
+# les ensembles : rang 50 et plus, sans toucher à ceux d'ensembles.py. Places en cases de 16 mm ; 8 : vers le nord, 12 : vers le sud, 7 : à plat, vers l'est… (Rot)
+def p(id, x, y, z, rot=8, r=None): return {"id": id if id == "cubion" else f"{ID}:{id}", "c": [x, y, z], "rot": rot, **({"r": r} if r else {})}
+def accus(x, y, z): return p("batterie", x, y, z, 8, "{J:408000}")
+E = {
+ "veilleuse-de-lave": {"nom": "Veilleuse de lave", "effet": "Sa plaque de cuivre contre de la lave : elle éclaire jour et nuit, sans rien brûler.", "mots": "lampe, lumière, lave, chaleur, seebeck, électricité, gratuit, nether",
+  "blocs": [{"o": [0, 0, 0], "pieces": [p("teg", 30, 0, 1), p("lampe", 34, 0, 0), p("pile-lifepo4", 28, 0, 1)]}]},
+ "machine-a-glace": {"nom": "Machine à glace", "effet": "De l'eau devant sa face bleue : dix secondes plus tard, de la glace.", "mots": "glace, froid, geler, peltier, congélateur, frigo, eau",
+  "blocs": [{"o": [0, 0, 0], "pieces": [p("cubion", 24, 0, 0), p("face-peltier", 24, 0, 0), accus(32, 0, 2), p("usb-pd", 38, 0, 2)]}]},
+ "porte-sans-poignee": {"nom": "Porte sans poignée", "effet": "Colle son bras à une porte en bois. Passe devant l'autre bout : elle s'ouvre. Repasse : elle se ferme.", "mots": "porte, automatique, ouvrir, fermer, servo, capteur, main, haptique, trappe",
+  "blocs": [{"o": [0, 0, 0], "pieces": [p("servo", 30, 0, 0), p("usb-pd", 30, 0, 4), accus(24, 0, 4), p("haptique", 30, 0, 8, 12)]}]},
+ "aimant-a-fer": {"nom": "Aimant à fer", "effet": "Il attire le fer qui traîne à trois blocs et laisse le reste. Un coffre au bout du tapis le range.", "mots": "aimant, fer, trier, ramasser, tapis roulant, coffre, ferme à golems, magnétique",
+  "blocs": [{"o": [0, 0, 0], "pieces": [*(q for i in range(8) for q in (p("cubion", 24, 0, 8 * i), p("face-tapis", 24, 7, 8 * i, 4))), p("face-aimant", 24, 0, 0), accus(32, 0, 2)]}]},
+}
+(U / "ensembles").mkdir(exist_ok=True)
+for n, (k, e) in enumerate(E.items()): (U / f"ensembles/{k}.json").write_text(json.dumps({"rang": 50 + n, **e}, ensure_ascii=False, separators=(",", ":")).replace('{"o":', '\n {"o":') + "\n"); print(f"✓ ensemble {k}")
