@@ -66,7 +66,9 @@ public final class Ordi {
         List<Posee> toutes() { List<Posee> l = new ArrayList<>(); for (Posee p : Arrays.asList(boitier, carte, alim, cpu, ventirad, gpu, wifi, ventilo)) if (p != null && (l.isEmpty() || p != boitier)) l.add(p); l.addAll(rams); l.addAll(disques); return l; }
         /** Tout ce qui l'arrête net si ça change : pas le ventirad ni les ventilateurs, qu'on peut enlever en marche. */
         String signature() { StringBuilder s = new StringBuilder(); for (Posee p : toutes()) if (p == boitier || p != ventirad && p != ventilo) s.append(p.pose).append(Arrays.toString(new int[]{p.pose.mm(Direction.Axis.X), p.pose.mm(Direction.Axis.Y), p.pose.mm(Direction.Axis.Z)})).append(p.reglage.getString("disque")).append(';'); return s.toString(); }
-        int mo() { int n = 0; for (Posee p : rams) n += de(p.pose.id()).mo; return n; }
+        int mo() { int n = 0; for (Posee p : rams) n += use(p) ? de(p.pose.id()).mo / 2 : de(p.pose.id()).mo; return n; }
+        int mhz() { int n = de(cpu.pose.id()).mhz; return use(cpu) ? n * 3 / 5 : n; }
+        /** Une vieille pièce : la moitié d'une barrette ne répond plus, un processeur fatigué va moins vite. */ private static boolean use(Posee p) { return p.reglage.getBoolean("use"); }
         int watts() { int w = 0; for (Posee p : toutes()) w += de(p.pose.id()).watts; return w; }
     }
 
@@ -150,7 +152,7 @@ public final class Ordi {
         if (x.carte.reglage.getString("ordi").isEmpty()) x.carte.reglage.putString("ordi", neuf()); List<String> noms = new ArrayList<>(); List<Integer> tailles = new ArrayList<>(); List<Boolean> lents = new ArrayList<>();
         for (Posee d : x.disques) { if (noms.size() == 2) break; String k = d.reglage.getString("disque"); if (k.isEmpty() || !k.matches("[a-z0-9]{8,32}") || !OUVERTS.add(Disque.nom(k))) { k = neuf(); OUVERTS.add(Disque.nom(k)); d.reglage.putString("disque", k); } noms.add(k); tailles.add(de(d.pose.id()).mo); lents.add(de(d.pose.id()).lent); }   // une copie dont l'original tourne déjà : un disque neuf
         String carte = x.carte.reglage.getString("ordi"); byte[] mac = null; if (x.wifi != null) { int h = (x.wifi.reglage.getString("mac").isEmpty() ? carte : x.wifi.reglage.getString("mac")).hashCode(); mac = new byte[]{0x5E, (byte) 0xD0, (byte) (h >> 24), (byte) (h >> 16), (byte) (h >> 8), (byte) h}; }
-        boolean gpu = x.gpu != null; Unite.Plan plan = new Unite.Plan(mo, de(x.cpu.pose.id()).mhz * 1_000_000, gpu || est(boitier, "portable") ? 2 : 1, gpu ? 1024 : 640, gpu ? 640 : 400, mac, true, "ordi"); Marche m = new Marche(c, x.signature(), plan, carte, noms); m.dort = true; MARCHES.add(m); boitier.reglage.putBoolean("marche", true); x.alim.reglage.putInt("W", x.watts()); for (Posee p : x.toutes()) p.reglage.putBoolean("vif", true); Machines.change(b); b.rafraichir(); brancher(m, x, b);
+        boolean gpu = x.gpu != null; Unite.Plan plan = new Unite.Plan(mo, x.mhz() * 1_000_000, gpu || est(boitier, "portable") ? 2 : 1, gpu ? 1024 : 640, gpu ? 640 : 400, mac, true, "ordi"); Marche m = new Marche(c, x.signature(), plan, carte, noms); m.dort = true; MARCHES.add(m); boitier.reglage.putBoolean("marche", true); x.alim.reglage.putInt("W", x.watts()); for (Posee p : x.toutes()) p.reglage.putBoolean("vif", true); Machines.change(b); b.rafraichir(); brancher(m, x, b);
         MinecraftServer s = c.l.getServer(); Path dd = dossier(s, "nexus_disques"), gel = dossier(s, "nexus_ordis").resolve(carte + ".gel");
         disques.execute(() -> { List<Disque> l = new ArrayList<>(); Unite u = null; boolean repris = false; try {
             for (int i = 0; i < noms.size(); i++) { l.add(Disque.ouvrir(dd, noms.get(i), tailles.get(i))); l.get(i).lent = lents.get(i); } u = new Unite(plan, l);

@@ -5,6 +5,8 @@ NORD, SUD, OUEST, EST, HAUT, BAS = 8, 12, 16, 20, 4, 0
 def st(x): b = x.encode(); return struct.pack(">H", len(b)) + b
 def tag(v):
     if isinstance(v, tuple) and v[0] == "o": return 7, struct.pack(">i", len(v[1])) + bytes(x & 255 for x in v[1])   # des octets
+    if isinstance(v, tuple) and v[0] == "i": return 11, struct.pack(f">i{len(v[1])}i", len(v[1]), *v[1])   # des entiers
+    if isinstance(v, tuple) and v[0] == "b": return 1, bytes([v[1] & 255])
     if isinstance(v, tuple) and v[0] == "l": return 4, struct.pack(">q", v[1])
     if isinstance(v, int): return 3, struct.pack(">i", v)
     if isinstance(v, str): return 8, st(v)
@@ -95,15 +97,17 @@ BUTIN = {
  "atelier": [(2, [it("xiao_s3"), it("xiao_c3", 1, 2, 2), it("pico"), it("led", 1, 3, 2), it("micro"), it("gyro")]), (3, [it("coque", 2, 6, 3), it("aimant", 2, 8, 3), it("lingot_etain", 1, 4, 2), it("vis_m2", 4, 12, 2), it("minecraft:bread", 1, 3)])],
  "geant": [(2, [it("lingot_neodyme", 2, 5, 2), it("lingot_lithium", 2, 5, 2), it("silicium", 2, 6, 2), it("batterie", 1, 2)]), (1, [it("face_matrice"), it("face_rgb"), it("bion_lumiere"), it("cubion")])],
  "portail": [(1, [it("anneau", 2, 4)]), (2, [it("minecraft:ender_pearl", 1, 2, 2), it("batterie", 1, 2, 2), it("neodyme_brut", 1, 4, 2), it("minecraft:amethyst_shard", 2, 6, 2), it("cable", 2, 6, 2)])]}
+def structure(p, taille, blocs):
+    """Un fichier de structure de Minecraft."""
+    pal, l = [], []
+    for (x, y, z), (nom, props, nbt) in sorted(blocs.items()):
+        e = {"Name": nom, **({"Properties": props} if props else {})}
+        if e not in pal: pal.append(e)
+        l.append({"pos": [x, y, z], "state": pal.index(e), **({"nbt": nbt} if nbt else {})})
+    p.parent.mkdir(parents=True, exist_ok=True); p.write_bytes(gzip.compress(b"\x0a\0\0" + tag({"DataVersion": 3955, "size": list(taille), "palette": pal, "blocks": l, "entities": []})[1], mtime=0))
 def faire(js, D):
     for i, (n, (f, espace, ecart, dy)) in enumerate(RUINES.items()):
-        for v in range(1 if n == "geant" else 2):   # deux usures différentes
-            taille, blocs = f(random.Random(f"{n}{v}"))[:2]; pal, l = [], []
-            for (x, y, z), (nom, props, nbt) in sorted(blocs.items()):
-                e = {"Name": nom, **({"Properties": props} if props else {})}
-                if e not in pal: pal.append(e)
-                l.append({"pos": [x, y, z], "state": pal.index(e), **({"nbt": nbt} if nbt else {})})
-            p = D / f"structure/ruines/{n}_{v}.nbt"; p.parent.mkdir(parents=True, exist_ok=True); p.write_bytes(gzip.compress(b"\x0a\0\0" + tag({"DataVersion": 3955, "size": list(taille), "palette": pal, "blocks": l, "entities": []})[1], mtime=0))
+        for v in range(1 if n == "geant" else 2): structure(D / f"structure/ruines/{n}_{v}.nbt", *f(random.Random(f"{n}{v}"))[:2])   # deux usures différentes
         V = range(1 if n == "geant" else 2)
         js(D / f"worldgen/template_pool/ruines/{n}.json", {"name": f"nexus:ruines/{n}", "fallback": "minecraft:empty", "elements": [{"weight": 1, "element": {"element_type": "minecraft:single_pool_element", "location": f"nexus:ruines/{n}_{v}", "projection": "rigid", "processors": "minecraft:empty"}} for v in V]})
         js(D / f"worldgen/structure/{n}.json", {"type": "minecraft:jigsaw", "biomes": "#nexus:ruines", "step": "surface_structures", "spawn_overrides": {}, "terrain_adaptation": "none" if n == "geant" else "beard_thin", "start_pool": f"nexus:ruines/{n}", "size": 1, "start_height": {"absolute": dy}, "project_start_to_heightmap": "WORLD_SURFACE_WG", "max_distance_from_center": 32, "use_expansion_hack": False})
