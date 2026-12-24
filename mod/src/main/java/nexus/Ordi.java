@@ -115,7 +115,7 @@ public final class Ordi {
     private static Path dossier(MinecraftServer s, String quoi) { return s.getWorldPath(LevelResource.ROOT).resolve(quoi); }
     static void demarrer(MinecraftServer s) {
         Thread[] f = new Thread[2]; rempli = System.nanoTime(); fils = f; for (int i = 0; i < 2; i++) { f[i] = new Thread(Ordi::tourner, "nexus-ordi-" + i); f[i].setDaemon(true); f[i].setPriority(Thread.MIN_PRIORITY); f[i].start(); }
-        disques = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "nexus-disques"); t.setDaemon(true); return t; }); long n = 0; try (var l = Files.newDirectoryStream(dossier(s, "nexus_disques"), "*.nxd")) { for (Path p : l) n += Files.size(p); } catch (IOException e) { /* aucun disque encore */ } Disque.PRIS.set(n); Disque.plafond = (long) regle.disques << 20;
+        disques = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "nexus-disques"); t.setDaemon(true); return t; }); long n = 0; try (var l = Files.newDirectoryStream(dossier(s, "nexus_disques"), "*.nxd")) { for (Path p : l) n += Files.size(p); } catch (IOException e) { /* aucun disque encore */ } Disque.PRIS.set(n); Demenage.demarrer(dossier(s, "nexus_disques")); Disque.plafond = (long) regle.disques << 20;
     }
     /** Le serveur s'arrête : chaque machine est figée comme elle est, et reprendra là. */
     static void arreter() {
@@ -149,8 +149,10 @@ public final class Ordi {
         CadreBE b = c.cadre(); Posee boitier = c.boitier(); if (b == null || boitier == null || disques == null || marche(c.l, c.pos, c.pose) != null) return false; Montee x = Montee.lire(b, boitier); boitier.reglage.remove("marche"); b.setChanged();
         if (x.alim == null || x.carte == null || !Machines.sous(c.l, c.pos, x.alim.pose)) return false; if (x.cpu == null) { bips(c, 2); return false; } if (x.rams.isEmpty()) { bips(c, 3); return false; } if (x.disques.isEmpty()) { bips(c, 4); return false; }
         int mo = Math.min(128, x.mo()), pris = 0; for (Marche m : MARCHES) pris += m.plan.mo(); if (MARCHES.size() >= regle.machines || pris + mo > regle.mo) { bips(c, 6); return false; }
+        // un disque venu d'un autre univers : ses fichiers arrivent d'abord, puis il démarre
+        for (Posee d : x.disques.subList(0, Math.min(2, x.disques.size()))) if (Demenage.loin(d.reglage)) { CompoundTag avant = d.reglage.copy(); Demenage.venir(c.l.getServer(), avant, n -> { CadreBE z = c.cadre(); Posee q = z == null ? null : z.trouver(d.pose); if (q == null || !q.reglage.getString("disque").equals(avant.getString("disque"))) return; if (n == null) { bips(c, 4); return; } q.reglage.putString("disque", n); q.reglage.putString("chez", Origine.publique()); z.setChanged(); allumer(c); }); return true; }
         if (x.carte.reglage.getString("ordi").isEmpty()) x.carte.reglage.putString("ordi", neuf()); List<String> noms = new ArrayList<>(); List<Integer> tailles = new ArrayList<>(); List<Boolean> lents = new ArrayList<>();
-        for (Posee d : x.disques) { if (noms.size() == 2) break; String k = d.reglage.getString("disque"); if (k.isEmpty() || !k.matches("[a-z0-9]{8,32}") || !OUVERTS.add(Disque.nom(k))) { k = neuf(); OUVERTS.add(Disque.nom(k)); d.reglage.putString("disque", k); } noms.add(k); tailles.add(de(d.pose.id()).mo); lents.add(de(d.pose.id()).lent); }   // une copie dont l'original tourne déjà : un disque neuf
+        for (Posee d : x.disques) { if (noms.size() == 2) break; String k = d.reglage.getString("disque"); if (!k.isEmpty() && k.matches("[a-z0-9]{8,32}") && !ouvert(k)) { k = Demenage.rentrer(dossier(c.l.getServer(), "nexus_disques"), k); d.reglage.putString("disque", k); } d.reglage.putString("chez", Origine.publique()); if (k.isEmpty() || !k.matches("[a-z0-9]{8,32}") || !OUVERTS.add(Disque.nom(k))) { k = neuf(); OUVERTS.add(Disque.nom(k)); d.reglage.putString("disque", k); } noms.add(k); tailles.add(de(d.pose.id()).mo); lents.add(de(d.pose.id()).lent); }   // une copie dont l'original tourne déjà : un disque neuf
         String carte = x.carte.reglage.getString("ordi"); byte[] mac = null; if (x.wifi != null) { int h = (x.wifi.reglage.getString("mac").isEmpty() ? carte : x.wifi.reglage.getString("mac")).hashCode(); mac = new byte[]{0x5E, (byte) 0xD0, (byte) (h >> 24), (byte) (h >> 16), (byte) (h >> 8), (byte) h}; }
         boolean gpu = x.gpu != null; Unite.Plan plan = new Unite.Plan(mo, x.mhz() * 1_000_000, gpu || est(boitier, "portable") ? 2 : 1, gpu ? 1024 : 640, gpu ? 640 : 400, mac, true, "ordi"); Marche m = new Marche(c, x.signature(), plan, carte, noms); m.dort = true; MARCHES.add(m); boitier.reglage.putBoolean("marche", true); x.alim.reglage.putInt("W", x.watts()); for (Posee p : x.toutes()) p.reglage.putBoolean("vif", true); Machines.change(b); b.rafraichir(); brancher(m, x, b);
         MinecraftServer s = c.l.getServer(); Path dd = dossier(s, "nexus_disques"), gel = dossier(s, "nexus_ordis").resolve(carte + ".gel");
@@ -161,7 +163,10 @@ public final class Ordi {
         } catch (IOException | RuntimeException | OutOfMemoryError e) { com.mojang.logging.LogUtils.getLogger().warn("Un ordinateur ne démarre pas : {}", e.toString()); if (u != null) u.fermer(); for (Disque d : l) d.close(); m.panne = "" + e.getMessage(); } });
         return true;
     }
-    private static String neuf() { return UUID.randomUUID().toString().replace("-", "").substring(0, 16); }
+    /** Sur le fil des disques, après tout ce qui s'y ferme encore. */
+    static <T> T disque(Callable<T> c) throws Exception { ExecutorService d = disques; if (d == null) throw new IOException("arrêté"); return d.submit(c).get(10, TimeUnit.SECONDS); }
+    static boolean ouvert(String id) { return OUVERTS.contains(Disque.nom(id)); }
+    static String neuf() { return UUID.randomUUID().toString().replace("-", "").substring(0, 16); }
     /** Plus de courant, une pièce arrachée, ou Linux s'est éteint : tout s'arrête là. Ce qui n'était pas encore écrit sur le disque est perdu, comme en vrai. */
     static void couper(Marche m) {
         if (!MARCHES.remove(m)) return; liberer(m); if (m.unite != null) m.unite.arretee = true; if (disques != null) disques.execute(() -> { m.verrou.lock(); try { fermer(m); } finally { m.verrou.unlock(); } });

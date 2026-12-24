@@ -119,7 +119,7 @@ public final class Voyage {
                 Voisins.Voisin v = Voisins.tous().stream().filter(x -> x.id.equals(a.univers())).findFirst().orElse(null);
                 if (v != null) {
                     var r = Voisins.demander(v, "/voyageur", b);
-                    if (r.code() == 200) { Sortis.livre(t.getCompound("donnees"), v.signe()); Files.delete(p); return; }
+                    if (r.code() == 200) { Demenage.partir(t.getCompound("donnees")); Sortis.livre(t.getCompound("donnees"), v.signe()); Files.delete(p); return; }
                     if (r.code() == 409) { rendre(p, t, r.texte()); return; }
                     d = true;
                 }

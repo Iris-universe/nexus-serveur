@@ -37,6 +37,13 @@ final class Disque implements BlockDevice {
         Path p = dossier.resolve(nom(id)); Files.createDirectories(dossier); if (Files.exists(p)) return new Disque(p, dossier); Base b = livree(mo); garderBase(b, dossier);
         ByteBuffer t = ByteBuffer.allocate(TETE + 4 * b.blocs.length); t.putInt(MAGIE).putInt(b.blocs.length).put(HexFormat.of().parseHex(b.id)).putLong(0); t.rewind(); Path q = dossier.resolve(nom(id) + ".p"); try (var c = FileChannel.open(q, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE)) { while (t.hasRemaining()) c.write(t); } Files.move(q, p, StandardCopyOption.ATOMIC_MOVE); PRIS.addAndGet(Files.size(p)); return new Disque(p, dossier);
     }
+    /** Le plus gros fichier possible : l'en-tête, les cases, et tous les blocs changés. */ static final long PLUS_GRAND = TETE + 4L * BLOCS + (long) BLOCS * BLOC;
+    /** L'empreinte de sa base, lue dans l'en-tête. */
+    static String baseDe(Path p) throws IOException { try (var i = Files.newInputStream(p)) { byte[] t = i.readNBytes(TETE); if (t.length < TETE || ByteBuffer.wrap(t).getInt() != MAGIE) throw new IOException("pas un disque"); return HexFormat.of().formatHex(t, 8, 16); } }
+    static boolean connue(String id, Path dossier) { try { base(id, dossier); return true; } catch (IOException e) { return false; } }
+    /** Une base venue d'ailleurs : gardée si elle est bien celle qu'elle dit. */
+    static void adopter(Path q, String id, Path dossier) throws IOException { Base b = lire(Files.newInputStream(q)); if (!b.id.equals(id)) throw new IOException("base fausse"); garderBase(b, dossier); }
+    static void verifier(Path p, Path dossier) throws IOException { new Disque(p, dossier).close(); }
     private Disque(Path p, Path dossier) throws IOException {
         fichier = p; f = FileChannel.open(p, StandardOpenOption.READ, StandardOpenOption.WRITE);
         try {
