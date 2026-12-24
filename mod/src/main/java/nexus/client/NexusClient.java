@@ -50,7 +50,7 @@ public class NexusClient {
             : k.id().equals(Registre.id("tuyau")) && !k.variant().equals("inventory") ? new TuyauModele(m) : k.id().equals(Registre.id("cubion")) && k.variant().equals("inventory") ? new CadreModele.Contenu(m) : k.id().equals(Registre.id("ensemble")) && k.variant().equals("inventory") ? new EnsembleVue.EnMain(m) : k.id().equals(Registre.id("piece")) && k.variant().equals("inventory") ? new Boites.EnMain(m) : k.variant().equals("inventory") && Catalogue.BIONS.containsKey(k.id().getPath()) && Catalogue.BIONS.get(k.id().getPath()).leds() > 0 ? new Matrice.EnMain(new Clips.EnMain(m, Catalogue.BIONS.get(k.id().getPath())), Catalogue.BIONS.get(k.id().getPath())) : k.variant().equals("inventory") && Catalogue.BIONS.containsKey(k.id().getPath()) && !Catalogue.BIONS.get(k.id().getPath()).connecteurs().isEmpty() ? new Clips.EnMain(m, Catalogue.BIONS.get(k.id().getPath())) : m));
         bus.addListener((ModelEvent.BakingCompleted e) -> CadreModele.recharger(e.getModels()));
         bus.addListener(Projecteurs::nuanceur); bus.addListener(Voute::nuanceurs);
-        bus.addListener((RegisterKeyMappingsEvent e) -> { e.register(ZOOM); e.register(REGARDER); e.register(QUART); e.register(Rendu.TOUCHE); });
+        bus.addListener((RegisterKeyMappingsEvent e) -> { e.register(ZOOM); e.register(REGARDER); e.register(QUART); e.register(Rendu.TOUCHE); e.register(Tenues.TOUCHE); }); Tenues.brancher(bus, NeoForge.EVENT_BUS); bus.addListener((RegisterGuiLayersEvent e) -> e.registerBelow(VanillaGuiLayers.CROSSHAIR, Registre.id("visiere"), (g, t) -> Tenues.visiere(g)));
         bus.addListener((RegisterGuiLayersEvent e) -> e.registerAbove(VanillaGuiLayers.CROSSHAIR, Registre.id("visee"), (g, t) -> etiquette(g))); bus.addListener((RegisterGuiLayersEvent e) -> e.registerAbove(VanillaGuiLayers.HOTBAR, Registre.id("barres"), (g, t) -> Telephone.barres(g)));
         bus.addListener((EntityRenderersEvent.RegisterRenderers e) -> {
             e.registerEntityRenderer(Registre.VAISSEAU.get(), VaisseauVu::new);
@@ -60,7 +60,7 @@ public class NexusClient {
             e.registerBlockEntityRenderer(Registre.ETAL_BE.get(), c -> new EtalVu(c.getItemRenderer()));
         });
         var jeu = NeoForge.EVENT_BUS;
-        jeu.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> { Boites.quitter(); Telephone.quitter(); Tic.quitter(); Impression.quitter(); Soudage.quitter(); Lignes.quitter(); Convois.quitter(); Robots.quitter(); Ailes.quitter(); Projecteurs.quitter(); Affiches.quitter(); Ordis.quitter(); Sons.quitter(); Rayons.quitter(); Electricite.quitter(); });
+        jeu.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> { Boites.quitter(); Telephone.quitter(); Tic.quitter(); Impression.quitter(); Soudage.quitter(); Lignes.quitter(); Convois.quitter(); Robots.quitter(); Ailes.quitter(); Projecteurs.quitter(); Affiches.quitter(); Ordis.quitter(); Sons.quitter(); Rayons.quitter(); Tenues.quitter(); Electricite.quitter(); });
         // Immersive Portals se vide à un changement de monde ordinaire et n'est prêt qu'à l'image suivante : la réponse à un clic de bloc arrivée entre les deux ferait sortir le joueur
         if (net.neoforged.fml.ModList.get().isLoaded("immersive_portals_core")) try {
             var pret = java.lang.invoke.MethodHandles.publicLookup().findStatic(Class.forName("qouteall.imm_ptl.core.ClientWorldLoader"), "initializeIfNeeded", java.lang.invoke.MethodType.methodType(void.class));

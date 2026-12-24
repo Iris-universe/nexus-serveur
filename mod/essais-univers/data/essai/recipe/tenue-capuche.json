@@ -1,0 +1,28 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "item": "minecraft:leather_helmet"
+  },
+  {
+   "item": "minecraft:honeycomb"
+  },
+  {
+   "item": "nexus:pogo"
+  },
+  {
+   "item": "nexus:aimant"
+  },
+  {
+   "item": "minecraft:copper_ingot"
+  }
+ ],
+ "result": {
+  "id": "nexus:piece",
+  "count": 1,
+  "components": {
+   "nexus:piece": "essai:tenue-capuche"
+  }
+ }
+}

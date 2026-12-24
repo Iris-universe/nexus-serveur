@@ -108,17 +108,17 @@ final class Boites {
                     var q = quads(id, false, true); if (q == null) return m; if (mon) { int non = Clips.absents(Catalogue.bion(id), reg); q = new ArrayList<>(q); q.removeIf(x -> x.getTintIndex() >= Clips.MARQUE && (non >> x.getTintIndex() - Clips.MARQUE & 1) != 0); q.addAll(Clips.montage(Catalogue.bion(id), reg)); } q = CadreModele.teindre(q, teinte, false);
                     var tr = QuadTransformers.applying(new com.mojang.math.Transformation(new org.joml.Matrix4f().translate(.5f, .5f, .5f).scale(.62f * 128 / Catalogue.bion(id).mm())));
                     if (!dedans.isEmpty()) { q = new ArrayList<>(q); var t = Catalogue.bion(id).enMm(); var ici = QuadTransformers.applying(new com.mojang.math.Transformation(new org.joml.Matrix4f().translate(-t[0] / 256f, -t[1] / 256f, -t[2] / 256f))); for (Posee p : dedans) for (BakedQuad x : CadreModele.quads(p.pose, false, false, Pose.CUBION, CadreModele.teinte(p.reglage))) q.add(ici.process(x)); }
-                    v = new Forme(originalModel, q.stream().map(tr::process).toList(), Circuit.de(id) != null || id.endsWith("-brasee")); VUS.put(cle, v); return v;
+                    v = new Forme(originalModel, q.stream().map(tr::process).toList(), Circuit.de(id) != null || id.endsWith("-brasee")); ((Forme) v).porte = Tenue.place(s) >= 0; VUS.put(cle, v); return v;
                 }
             };
         }
     }
     static final class Forme extends BakedModelWrapper<BakedModel> {
-        private final List<BakedQuad> quads; private final boolean circuit; /** Vu de trois quarts, grossi d'autant dans une case d'inventaire ; 0 : comme les autres objets. */ float gui;
+        private final List<BakedQuad> quads; private final boolean circuit; /** Un vêtement : sur la tête, Tenues le dessine, pas le jeu. */ boolean porte; /** Vu de trois quarts, grossi d'autant dans une case d'inventaire ; 0 : comme les autres objets. */ float gui;
         Forme(BakedModel b, List<BakedQuad> q, boolean circuit) { super(b); quads = q; this.circuit = circuit; }
         @Override public List<BakedQuad> getQuads(BlockState s, Direction c, RandomSource r) { return c == null ? quads : List.of(); }
         @Override public List<BakedQuad> getQuads(BlockState s, Direction c, RandomSource r, ModelData d, RenderType t) { return getQuads(s, c, r); }
-        @Override public BakedModel applyTransform(net.minecraft.world.item.ItemDisplayContext t, com.mojang.blaze3d.vertex.PoseStack ps, boolean g) {
+        @Override public BakedModel applyTransform(net.minecraft.world.item.ItemDisplayContext t, com.mojang.blaze3d.vertex.PoseStack ps, boolean g) { if (porte && t == net.minecraft.world.item.ItemDisplayContext.HEAD) { ps.scale(0, 0, 0); return this; }
             // une icône de circuit se regarde de dessus, pas par la tranche
             if (circuit && t == net.minecraft.world.item.ItemDisplayContext.GUI) { ps.mulPose(new org.joml.Quaternionf().rotationX(1.1f).rotateY(-.35f)); ps.scale(1.35f, 1.35f, 1.35f); } else if (gui > 0 && t == net.minecraft.world.item.ItemDisplayContext.GUI) { ps.mulPose(new org.joml.Quaternionf().rotationX((float) Math.PI / 6).rotateY((float) Math.PI * 1.25f)); ps.scale(gui, gui, gui); } else super.applyTransform(t, ps, g); return this; }
         @Override public List<BakedModel> getRenderPasses(ItemStack s, boolean f) { return List.of(this); }

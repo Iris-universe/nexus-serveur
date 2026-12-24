@@ -41,7 +41,8 @@
   "ordi@1",
   "jeu@1",
   "eau@1",
-  "vol@1"
+  "vol@1",
+  "tenue@1"
  ],
  "arrivees": {
   "minecraft:stick": {

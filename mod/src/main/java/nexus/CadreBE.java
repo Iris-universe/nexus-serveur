@@ -67,12 +67,13 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
         Posee mieux = null; double dm = 1e-4;
         for (Posee p : poses) {
             double d = 1;
-            if (p.pose.cage() && !cagesPleines) for (int[] b : Forme.vues(p.pose)) d = Math.min(d, new AABB(b[0] / 128.0, b[1] / 128.0, b[2] / 128.0, b[3] / 128.0, b[4] / 128.0, b[5] / 128.0).distanceToSqr(v));
+            if (p.pose.cage() && !(cagesPleines && pleine(p.pose))) for (int[] b : Forme.vues(p.pose)) d = Math.min(d, new AABB(b[0] / 128.0, b[1] / 128.0, b[2] / 128.0, b[3] / 128.0, b[4] / 128.0, b[5] / 128.0).distanceToSqr(v));
             else d = p.pose.boite().distanceToSqr(v);
             if (d < dm - 1e-9 || mieux != null && Math.abs(d - dm) <= 1e-9 && p.pose.volume() < mieux.pose.volume()) { dm = d; mieux = p; }
         }
         return mieux;
     }
+    /** Un vêtement se vise toujours par sa vraie forme : ses bions se clipsent dehors, sur le tissu. */ private static boolean pleine(Pose p) { return p.bion() == null || p.bion().accueil() < Tenue.ACCUEIL; }
     Posee trouver(Borne b) { for (Posee o : poses) if (Borne.de(b.pos(), o.pose).equals(b)) return o; return null; }
     public Posee trouver(Pose p) { for (Posee o : poses) if (o.pose.equals(p)) return o; return null; }
     /** Reprend une pose. Une cage part avec tout ce qu'elle contient. */
@@ -276,7 +277,7 @@ public class CadreBE extends BlockEntity implements GameEventListener.Provider<C
         VoxelShape f = cagesPleines ? pleine : vue;
         if (f == null) {
             List<int[]> l = new ArrayList<>();
-            for (Posee p : poses) if (cagesPleines && p.pose.cage()) l.add(Forme.boite(p.pose)); else l.addAll(Forme.vues(p.pose));
+            for (Posee p : poses) if (cagesPleines && p.pose.cage() && pleine(p.pose)) l.add(Forme.boite(p.pose)); else l.addAll(Forme.vues(p.pose));
             f = Forme.de(l);
             if (cagesPleines) pleine = f; else vue = f;
         }
