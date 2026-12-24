@@ -618,6 +618,22 @@ Un engin est un robot (plus haut) qui a des propulseurs au lieu de roues. Tout c
 - Une structure écrite par un outil doit mettre `"liens": 2` dans chaque cadre, sinon ses pièces passent pour posées avant les connecteurs et tout ce qui se touche se relie.
 - **Le jeu triche** : il va de bloc en bloc ; un vrai propulseur ionique mettrait des mois ; un vrai port de cubion demande un guidage au millimètre ; la station n'a pas d'orbite, c'est le décor qui est peint ; une bouffée de 10 mN ne lancerait pas 2 kg à 2,5 m/s ; on y respire.
 
+## Copier et découper une forme (`Scan`, `outils/pieces-scan.py`, capacité `scan@1`)
+
+- **Geste `scan`** : trois secondes, puis la forme de ce qui est devant : une pièce de son bloc, sinon ce qui se tient à moins de 3 blocs, 16 × 16 × 16 au plus, sans le sol naturel. Jusqu'à 200 mm, copie à la vraie taille ; au-dessus, réduite à 128 (une bobine y suffit). Gardée dans son réglage `scan`. Une imprimante à 8 blocs ou moins la propose (clé `scan:…`), au prix du filament.
+- La copie est une **forme** (`Modele`, 256 boîtes) : jamais ce que fait la pièce, ni ce qu'il y a dans un coffre.
+- **Geste `laser`** : une planche, une dalle, de la laine, du cuir ou du papier, au sol ou dans le coffre d'en face, devient des plaques de 128 au dessin 16 × 16 d'une face branchée avec lui, sinon le côté ajouré d'un cubion. Ce qui ne tient à rien tombe : il ne garde que le plus gros morceau. `"face": true` dans un `Modele` : un connecteur derrière.
+- **Le jeu triche** : un vrai scan demande de tourner autour de l'objet ; 40 W électriques, c'est une diode de 5 W de lumière, plusieurs minutes par plaque.
+
+## Le baby-foot (`BabyFoot`, `client/Baby`, `outils/pieces-baby.py`, capacité `baby@1`)
+
+- `"machine": {"jeu": "baby-foot"}` : une moitié de table. Deux bout à bout, à la même hauteur, font un jeu ; la moitié qui regarde le nord ou l'ouest est la rouge, et c'est sa place qui nomme la partie.
+- **Le serveur joue** (`BabyFoot.Partie`, sans rien du monde, donc essayable seule) : dix petits pas par tour, un message par tour à 32 blocs. Le jeu de chacun dessine entre deux messages. Un client n'envoie que « ma barre va là » et « je tire » : la vitesse des barres est bornée chez le serveur.
+- Toutes les barres d'un camp glissent ensemble : une souris suffit. Sans adversaire, un robot joue, avec du retard et des erreurs. Une partie sans joueur s'arrête et ne coûte plus rien.
+- Un but tiré d'une barre de cinq est refusé. Les 24 derniers tours sont gardés : après un but, ils repassent quatre fois plus lentement. Dix buts gagnent.
+- Chaque moitié garde les buts de son camp (`reglage.buts`) et envoie un signal à son bout.
+- **Le jeu triche** : quatre mains tiendraient huit barres une par une ; la balle ne quitte jamais le plateau.
+
 ### L'acier et les cadres (`outils/pieces-acier.py`)
 
 Aucun Java : `ossature` fait tout. `coin-acier` (16 mm) + `arete-goupilles` (96 mm) = 128 : huit et douze font la cage d'un cubion, qui se démonte pièce par pièce ; ce qu'une arête reliait se coupe avec elle. `barre-1m` et `barre-128` font les charpentes plus grandes. Dans une cage faite à la main, un bion doit toucher une arête ou un coin pour y être relié (dans un vrai `cubion`, il suffit d'être dedans).
@@ -665,6 +681,7 @@ Tout ce qui montre de la lumière est une seule mécanique, capacité `affiche@1
 - `genre` : `uni` (une couleur), `dessin`, `points` (on voit les LED), `image` (écran), `encre` (se lit au jour, garde son image éteinte), `fil` (ruban : `"leds": [[x, y, z]…]`, 64 au plus, et `"taille"`).
 - Le serveur ne garde que le réglage. L'image est calculée par chaque jeu (`Scene`, sans rien du jeu dedans) à partir du réglage et de l'heure du monde : tout le monde voit la même, rien n'est envoyé.
 - Des panneaux pareils, dans le même plan, bord à bord et réglés pareil : un seul mur, une seule texture. Douze images par seconde, 3 ms par image du jeu, seulement ce qu'on voit.
+- **Trois corps** : cinq orbites à trois masses égales qui reviennent à leur départ, calculées une fois chez le joueur (`Scene.chemin`), le pas raccourcit quand deux corps se frôlent. Le calcul est vrai, seules les couleurs sont choisies.
 - Une valeur (`Valeurs`) arrive par les connecteurs : scènes « Mesure » et « Courbe » ; un curseur dose la lumière. Une affiche ne donne pas de redstone.
 - `"socle": true` : un cubion posé dessus lance le film (`Affiche.contact`), joué par tout ce qui s'allume dans la machine.
 - Un projecteur montre l'écran allumé de sa machine (`Affiches.projetees`).

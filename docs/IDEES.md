@@ -198,7 +198,6 @@ D'où elle vient (**X** = catalogue du xerboxion, **I** = ses idées), et où el
 | Gabarits de coupe et de perçage | I | écartés : en jeu, la coupe est une recette |
 | Plateau tournant | I | 0.59.0, `face-lego` |
 | Support GoPro pour tube | I | écarté seul : une `bion-camera` se clipse déjà dans un cubion sur tuyau |
-| Bras qui joue au baby-foot | I | pas ici : il n'y a pas de baby-foot dans le jeu ; `bras-robot` prend et pose |
 | Propulseurs à gaz froid | X | 0.65.0, `propulseur` : 60 bouffées, il lance l'engin puis l'engin file seul |
 | Propulseur ionique | X | 0.65.0, `propulseur-ionique` : lent au départ, le plus rapide ensuite |
 | Roue d'inertie | X | déjà là, `roue-reaction` ; depuis la 0.65.0, c'est elle qui tourne un engin en orbite |
@@ -208,6 +207,7 @@ D'où elle vient (**X** = catalogue du xerboxion, **I** = ses idées), et où el
 | Panneau déplié | X | 0.65.0, `panneau-depliant` : 12 W, deux ailes qui s'ouvrent |
 | Amarrage de cubions (papier « cubion-docking ») | X | 0.65.0, `face-amarrage`, réduite à une face de 128 ; marche aussi pour un robot au sol |
 | Cubion de l'espace, engin et station | X | 0.65.0, ensembles « Engin spatial » et « Borne d'amarrage », dimension « Orbite » |
+| Bras qui joue au baby-foot | I | 0.68.0, c'est le robot d'en face quand on joue seul : il tient les barres, pas de bras à part |
 | Bion vide (chambre à vide) | X | écartée : rien dans le jeu ne se comporte autrement dans le vide |
 | Engrenage, ressort, biellette, bras palonnier, hélice | X | écartées seules : des pièces dedans, sans effet en jeu ; le bras palonnier est dessiné sur `servo` |
 | Supports SG90, N20, TT ; faces servo, NEMA 17, 28BYJ ; trous Technic | X | écartées : dans un jeu où tout se clipse, un support ne ferait rien |
@@ -281,3 +281,16 @@ L'universal suit : `resources/data/universal-suit.json`, `resources/papers/unive
 | Couche dehors qui protège | X | 0.67.0, `plaque-acier` : armure contre vitesse |
 | Montre connectée | X | 0.67.0, `bion-montre` : l'heure et la charge de la tenue |
 | Montre qui lit le pouls | X | écartée : le joueur a déjà ses cœurs à l'écran |
+
+## Jouer, copier, découper
+
+| Idée | Source | État |
+| --- | --- | --- |
+| Baby-foot, barres qui tournent dans la simulation | I | 0.68.0, `baby-foot` : deux moitiés, huit barres, une balle calculée par le serveur |
+| VAR au baby-foot | I | 0.68.0, le ralenti après chaque but, et le but du milieu refusé |
+| Arbitre et compteur de buts | I | 0.68.0, chaque bout envoie un signal par but ; un `bion-compteur` les garde |
+| Tournoi commun au baby-foot | I | écarté : à deux ou contre le robot ; un tournoi se joue entre joueurs, sans tableau dans le mod |
+| Scanner 3D (outil scan3d) | I | 0.68.0, `scanner-3d` : la forme de ce qui est devant, à imprimer |
+| Laser et découpe (outil laser-cubion) | I | 0.68.0, `laser-decoupe` : des plaques au dessin d'une face |
+| Fraiseuse CNC | I | déjà là, `fraise` ; le laser fait les plaques, elle fait les circuits |
+| Trois corps | I | 0.68.0, une scène de plus pour toutes les faces qui affichent |

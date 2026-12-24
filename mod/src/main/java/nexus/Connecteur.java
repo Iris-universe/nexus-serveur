@@ -123,7 +123,7 @@ public record Connecteur(float x, float y, float z, Direction vers, int taille) 
      * qui la touche, des faces côte à côte font un mur, et une pièce vissée tient à la sienne. Ce qui était posé avant les connecteurs reste relié comme avant.
      */
     static boolean lies(Posee a, Posee b, Direction d) {   // un panneau qui se déplie ne fait pas de mur : l'aile d'un engin à quai frôle celle de la station
-        Pose p = a.pose, q = b.pose; if (d == null ? !p.colle(q) : !p.touche(q, d, Pose.N)) return false; if (a.ancien && b.ancien) return true; if (Amarrage.lies(a, b, d) instanceof Boolean port) return port;
+        Pose p = a.pose, q = b.pose; if (d == null ? !p.colle(q) : !p.touche(q, d, Pose.N)) return false; if (a.ancien && b.ancien) return true; if (BabyFoot.est(p) && BabyFoot.est(q)) return false; /* chaque moitié signale à son bout */ if (Amarrage.lies(a, b, d) instanceof Boolean port) return port;
         var m = p.bion(); var n = q.bion(); if (m == null || n == null) return false; if (p.cage() || q.cage() || m.ossature() || n.ossature() || m.plaque() && n.plaque() && !deplie(m) && !deplie(n)) return true;
         return clipses(a, b, d) || d == null && (p.montee() || q.montee()) && (Montage.prevue(List.of(a), q) || Montage.prevue(List.of(b), p));
     }

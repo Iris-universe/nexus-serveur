@@ -1,0 +1,2 @@
+{"rang":84,"nom":"Scanner sur cubion","effet":"Mets quelque chose devant, clique sur le scanner. Puis ouvre une imprimante juste à côté : la copie y est.","mots":"scan, scanner, copier, 3d, miniature, maquette, objet","blocs":[
+ {"o":[0,0,0],"pieces":[{"id":"cubion","c":[28,0,28],"rot":8},{"id":"essai:pile-18650","c":[31,1,31],"rot":8,"r":"{J:44000}"},{"id":"essai:scanner-3d","c":[30,2,26],"rot":8,"r":"{arret:1b}"}]}]}

@@ -70,12 +70,14 @@ public final class Imprimante {
     static int duree(int[] tete, int g) { return duree(tete[2], g); }
     public static int duree(int vitesse, int g) { return Math.clamp(FIXE + (long) g * vitesse / 50, FIXE, LONG_MAX); }
     /** Ce qu'on propose à ce joueur : les plans de son sac, puis les pièces d'ici. */
-    private static List<Reseau.Imprimable> liste(ServerPlayer j, int[] tete) {
+    private static List<Reseau.Imprimable> liste(ServerPlayer j, Hote h, int[] tete) {
         List<Reseau.Imprimable> l = new ArrayList<>(); var sac = j.getInventory();
         for (int i = 0; i < sac.items.size() && l.size() < 64; i++) { Plan p = Plan.deballer(Etabli.PlanItem.octets(sac.items.get(i))); if (p != null) { int g = p.prevoir(j.server, null) ? (int) Math.ceil(p.plastique()) : 1; l.add(new Reseau.Imprimable("plan:" + i, p.nom, g, duree(tete, g), p.mm)); } }
+        for (var x : Scan.pres(h.monde(), ici(h))) l.add(new Reseau.Imprimable(x.cle(), x.modele().nom(), x.modele().grammes(), duree(tete, x.modele().grammes()), Arrays.stream(x.modele().mm()).max().getAsInt()));
         for (String k : Univers.imprimables()) { var b = Catalogue.bion(k); int g = grammes(Univers.connue(k).brut()); if (l.size() < 256) l.add(new Reseau.Imprimable(k, b.nom(), g, duree(tete, g), b.mm())); }
         return l;
     }
+    private static BlockPos ici(Hote h) { return h instanceof Bloc b ? b.pos : ((Roulant) h).e.blockPosition(); }
     private static List<Reseau.Imprimable> circuits(int[] tete) { List<Reseau.Imprimable> l = new ArrayList<>(); for (String k : Univers.circuits()) { Circuit c = Circuit.de(k); if (l.size() < 256) l.add(new Reseau.Imprimable(k, Catalogue.bion(k).nom(), c.pastilles.size(), duree(tete[2], c), Math.max(c.mm[0], c.mm[1]))); } return l; }
     /** La pièce à faire, dans cette teinte ; un texte : pourquoi non. */
     private static Object travail(ServerPlayer j, String quoi, int teinte) {
@@ -137,6 +139,7 @@ public final class Imprimante {
     static String lancer(ServerPlayer j, Hote h, String quoi, int bobine, Modele m, Trace d) {
         Posee t = h.posee(); var role = t == null ? null : Univers.role(t.pose.id()); if (role == null || role.tete() == null) return "Il lui faut une tête"; if (occupe(List.of(t))) return "Elle travaille déjà"; if (h instanceof Bloc k && Chaine.tient(k.monde, k.pos, k.tete)) return "Elle travaille pour la ligne"; if (role.fraise()) return tailler(j, h, t, quoi, d);
         var l = bobines(h); if (l.isEmpty()) return "Il lui faut une bobine"; Posee b = l.get(Math.clamp(bobine, 0, l.size() - 1)); String non = h.courant(watts(h)); if (non != null) return non;
+        if (m == null && quoi.startsWith("scan:")) { for (var x : Scan.pres(h.monde(), ici(h))) if (x.cle().equals(quoi)) m = x.modele(); if (m == null) return "Ce scanner n'est plus là"; }
         Travail tr; Univers.Def neuve = null;
         if (m == null) { Object w = travail(j, quoi, couleur(b)); if (w instanceof String s) return s; tr = (Travail) w; }
         else { non = m.refus(); if (non == null) non = Modele.plein(j, m); if (non != null) return non; CompoundTag r = new CompoundTag(); r.putInt("teinte", couleur(b)); tr = new Travail(Modele.id(m), m.grammes(), r); }
@@ -226,7 +229,7 @@ public final class Imprimante {
     private static void montrer(ServerPlayer j, Hote h, String mot, boolean ouvre) {
         Posee t = h.posee(); if (t == null || !j.connection.hasChannel(Reseau.ImprimanteVu.T)) return; int[] tete = Univers.role(t.pose.id()).tete(); CompoundTag i = t.reglage.getCompound("imp"); boolean on = !i.isEmpty(); List<Integer> b = new ArrayList<>(); for (Posee p : bobines(h)) { b.add(couleur(p)); b.add(reste(p)); }
         boolean fraise = tete[3] == 1; String manque = on ? i.getString("mot") : fraise ? !(h instanceof Bloc k) ? "Une fraise veut un portique bien rigide" : plaque(k) instanceof String s ? s : Objects.requireNonNullElse(h.courant(watts(h)), "") : h.portee() == null ? h instanceof Roulant ? "Il lui faut ses deux faces tuyau, A et B" : "Rien ne la déplace : monte-la sous un portique" : b.isEmpty() ? "Il lui faut une bobine" : Objects.requireNonNullElse(h.courant(watts(h)), "");
-        PacketDistributor.sendToPlayer(j, new Reseau.ImprimanteVu(ouvre, h instanceof Roulant r ? r.e.getId() : -1, h instanceof Bloc k ? k.pos : BlockPos.ZERO, h.tete(), ouvre ? fraise ? circuits(tete) : liste(j, tete) : List.of(), b, on ? Catalogue.bion(i.getString("id")) == null ? i.getString("id") : Catalogue.bion(i.getString("id")).nom() : "", on ? fait(i, h.monde().getGameTime()) : 0, on ? i.getInt("duree") : 0, manque, mot, fraise ? 0 : tete[2]));
+        PacketDistributor.sendToPlayer(j, new Reseau.ImprimanteVu(ouvre, h instanceof Roulant r ? r.e.getId() : -1, h instanceof Bloc k ? k.pos : BlockPos.ZERO, h.tete(), ouvre ? fraise ? circuits(tete) : liste(j, h, tete) : List.of(), b, on ? Catalogue.bion(i.getString("id")) == null ? i.getString("id") : Catalogue.bion(i.getString("id")).nom() : "", on ? fait(i, h.monde().getGameTime()) : 0, on ? i.getInt("duree") : 0, manque, mot, fraise ? 0 : tete[2]));
     }
     /** quoi : 0 relire, 1 imprimer, 2 arrêter, 3 ouvrir. */
     static void geste(ServerPlayer j, Reseau.ImprimanteGeste g) {

@@ -31,6 +31,7 @@ public record Modele(String nom, int[] mm, int[] n, byte[] boites) {
     /** Une boîte en mm : x0 y0 z0 x1 y1 z1. */
     public float[] boite(int i) { float[] f = new float[6]; for (int k = 0; k < 6; k++) f[k] = Math.min(mm[k % 3], Math.round(boites[i * 6 + k] * 100f * mm[k % 3] / n[k % 3]) / 100f); return f; }
     public int nombre() { return boites.length / 6; }
+    /** 128 × 128 × 16, comme ce que rend le laser : elle se clipse sur le côté d'un cubion. */ boolean face() { return mm[0] == 128 && mm[1] == 128 && mm[2] == 16; }
     String empreinte() { ByteArrayOutputStream o = new ByteArrayOutputStream(); o.writeBytes((nom + "\n" + Arrays.toString(mm) + Arrays.toString(n)).getBytes(StandardCharsets.UTF_8)); o.writeBytes(boites); return Univers.empreinte(o.toByteArray()).substring(0, 16); }
 
     // --- une pièce de ce monde ---------------------------------------------------------------------------------------------------------
@@ -46,7 +47,7 @@ public record Modele(String nom, int[] mm, int[] n, byte[] boites) {
     static JsonObject piece(JsonObject brut) {
         Modele m = lire(brut); String auteur = Plan.propre(Univers.texte(brut, "auteur", ""), 32); JsonObject o = new JsonObject(); o.addProperty("nom", m.nom); o.addProperty("etat", "idee"); JsonArray t = new JsonArray(), e = new JsonArray(), l = new JsonArray(); for (int x : m.mm) t.add(x); o.add("mm", t); e.add("modele"); o.add("etiquettes", e);
         o.addProperty("effet", m.mm[0] + " × " + m.mm[2] + " × " + m.mm[1] + " mm, " + m.grammes() + " g" + (auteur.isEmpty() ? "" : ". Par " + auteur));
-        for (int i = 0; i < m.nombre(); i++) { JsonArray b = new JsonArray(); for (float f : m.boite(i)) b.add(f); b.add(BASE); b.add(2); l.add(b); } o.add("boites", l); o.add("modele", m.json(auteur)); return o;
+        for (int i = 0; i < m.nombre(); i++) { JsonArray b = new JsonArray(); for (float f : m.boite(i)) b.add(f); b.add(BASE); b.add(2); l.add(b); } o.add("boites", l); if (m.face()) { o.addProperty("face", true); JsonObject c = new JsonObject(); c.addProperty("vers", "sud"); JsonArray ou = new JsonArray(); ou.add(64); ou.add(64); ou.add(16); c.add("ou", ou); c.addProperty("taille", 64); JsonArray cs = new JsonArray(); cs.add(c); o.add("connecteurs", cs); } o.add("modele", m.json(auteur)); return o;
     }
     static String plein(net.minecraft.server.level.ServerPlayer j, Modele m) {
         if (Plans.regle.fabriquer().equals("personne") || Plans.regle.fabriquer().equals("admins") && !j.hasPermissions(2)) return "Cet univers n'accepte pas tes fichiers"; if (Univers.connue(id(m)) != null) return null;
@@ -112,7 +113,7 @@ public record Modele(String nom, int[] mm, int[] n, byte[] boites) {
     private static double lg(double[] v) { return Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); }
     private static int borne(double v, int n) { return Math.clamp((int) Math.floor(v), 0, n - 1); }
     /** Des boîtes les plus grandes possible, sans chevauchement ; null : il en faut trop. */
-    private static byte[] regrouper(BitSet s, int[] n) {
+    static byte[] regrouper(BitSet s, int[] n) {
         s = (BitSet) s.clone(); ByteArrayOutputStream o = new ByteArrayOutputStream(); int f = 0;
         for (int i = s.nextSetBit(0); i >= 0; i = s.nextSetBit(i)) {
             if (++f > BOITES_MAX) return null; int[] a = {i % n[0], i / n[0] / n[2], i / n[0] % n[2]}, b = {a[0] + 1, a[1] + 1, a[2] + 1};

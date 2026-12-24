@@ -20,7 +20,7 @@ public final class Affiche {
     public enum Genre {
         /** Une seule couleur à la fois. */ UNI, /** Un dessin, tout allumé ou tout éteint. */ DESSIN, /** Un panneau : on voit ses LED. */ POINTS, /** Un écran. */ IMAGE, /** Lisible au jour, noire la nuit ; elle garde son image sans courant. */ ENCRE, /** Des LED à la file. */ FIL;
         static final Genre[] TOUS = values();
-        public boolean peut(Quoi q) { return switch (this) { case DESSIN -> q == Quoi.DESSIN; case UNI, FIL -> q != Quoi.XER && q != Quoi.PAGE && q != Quoi.CIEL && q != Quoi.TEXTE && q != Quoi.COURBE && q != Quoi.DESSIN; case ENCRE -> q == Quoi.HEURE || q == Quoi.TEXTE || q == Quoi.MESURE || q == Quoi.COURBE || q == Quoi.DESSIN || q == Quoi.CIEL || q == Quoi.XER; case POINTS -> q != Quoi.PAGE; default -> true; }; }
+        public boolean peut(Quoi q) { return switch (this) { case DESSIN -> q == Quoi.DESSIN; case UNI, FIL -> q != Quoi.XER && q != Quoi.PAGE && q != Quoi.CORPS && q != Quoi.CIEL && q != Quoi.TEXTE && q != Quoi.COURBE && q != Quoi.DESSIN; case ENCRE -> q == Quoi.HEURE || q == Quoi.TEXTE || q == Quoi.MESURE || q == Quoi.COURBE || q == Quoi.DESSIN || q == Quoi.CIEL || q == Quoi.XER; case POINTS -> q != Quoi.PAGE; default -> true; }; }
         /** Elle a une image, pas seulement des lumières. */ public boolean image() { return this != UNI && this != FIL; }
     }
     /** @param zone x0 y0 x1 y1 sur sa façade, et sa profondeur, en mm depuis le coin @param leds x y z de chaque LED d'un ruban, à la file @param scene ce qu'elle montre au départ @param lumiere ce qu'elle éclaire autour, de 0 à 15 */

@@ -23,8 +23,8 @@ import net.minecraft.world.phys.*;
  * Même vie que les autres faces autonomes (Automate) : des rendez-vous, un interrupteur, les mêmes protections que la foreuse.
  */
 final class Actionneur {
-    static final Set<String> GESTES = Set.of("souffle", "froid", "chaud", "servo", "moteur", "roue", "vibreur", "air", "aimant", "bras", "eau");
-    /** Ils font une chose quand on les met en marche, puis se rendorment ; posés, ils attendent. */ private static final Set<String> COUPS = Set.of("moteur", "roue");
+    static final Set<String> GESTES = Set.of("souffle", "froid", "chaud", "servo", "moteur", "roue", "vibreur", "air", "aimant", "bras", "eau", "scan", "laser");
+    /** Ils font une chose quand on les met en marche, puis se rendorment ; posés, ils attendent. */ private static final Set<String> COUPS = Set.of("moteur", "roue", "scan", "laser");
     static final TagKey<Item> FER = TagKey.create(Registries.ITEM, Registre.id("aimante"));
     static final int PORTEE = 5;
 
@@ -35,6 +35,7 @@ final class Actionneur {
         if ((COUPS.contains(g) || g.equals("servo")) && !p.reglage.contains("vu")) { p.reglage.putBoolean("vu", false); dormir(b, p); Automate.montrer(b, p, Automate.ARRET); return -1; }
         boolean marche = !Automate.arretee(p); if (!marche && !(g.equals("servo") && p.reglage.getBoolean("vu"))) { x.fin = 0; if (!COUPS.contains(g) || p.reglage.getInt("fore") == Automate.MINE) Automate.montrer(b, p, Automate.ARRET); return -1; }
         if (!Machines.sous(l, k.pos(), p.pose)) { x.fin = 0; Automate.montrer(b, p, Nature.manque(b, p) != null ? Automate.TENSION : Automate.ARRET); return -1; }
+        if (g.equals("scan") || g.equals("laser")) return Scan.avancer(l, b, p, x, t);
         BlockPos c = Automate.cible(k.pos(), p.pose); if (!g.equals("roue") && (!l.isLoaded(c) || !Foreuse.libre(b, p))) { Automate.montrer(b, p, Automate.VIDE); return 40; }
         return switch (g) {
             case "souffle" -> { Automate.montrer(b, p, Automate.MINE); yield souffler(l, k.pos(), p.pose, t); }

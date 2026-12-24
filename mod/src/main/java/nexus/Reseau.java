@@ -225,6 +225,17 @@ public final class Reseau {
         @Override public Type<RobotVu> type() { return T; }
     }
     /** Ce que tiennent ses touches, redit tant qu'elles sont tenues. fin : il pose la manette. */
+    /** Une partie de baby-foot, un tour : où en sont la balle, les barres des deux camps et leur angle. ouvre : le camp de celui qui commence à jouer, ou -1. */
+    public record BabyVu(BlockPos pos, int ouvre, int phase, float u, float v, float rouge, float bleu, float angleR, float angleB) implements CustomPacketPayload {
+        static final Type<BabyVu> T = Reseau.type("baby");
+        static final StreamCodec<ByteBuf, BabyVu> C = StreamCodec.of((b, x) -> { b.writeLong(x.pos.asLong()); b.writeByte(x.ouvre); b.writeByte(x.phase); for (float f : new float[]{x.u, x.v, x.rouge, x.bleu, x.angleR, x.angleB}) b.writeFloat(f); }, b -> new BabyVu(BlockPos.of(b.readLong()), b.readByte(), b.readByte(), b.readFloat(), b.readFloat(), b.readFloat(), b.readFloat(), b.readFloat(), b.readFloat()));
+        @Override public Type<BabyVu> type() { return T; }
+    }
+    public record BabyGeste(BlockPos pos, float glisse, boolean tir, boolean fin) implements CustomPacketPayload {
+        static final Type<BabyGeste> T = Reseau.type("baby_geste");
+        static final StreamCodec<ByteBuf, BabyGeste> C = StreamCodec.of((b, x) -> { b.writeLong(x.pos.asLong()); b.writeFloat(x.glisse); b.writeBoolean(x.tir); b.writeBoolean(x.fin); }, b -> new BabyGeste(BlockPos.of(b.readLong()), b.readFloat(), b.readBoolean(), b.readBoolean()));
+        @Override public Type<BabyGeste> type() { return T; }
+    }
     public record RobotOrdre(int marche, int tourne, int monte, /** Ses outils font l'inverse. */ boolean outils, boolean fin) implements CustomPacketPayload {
         static final Type<RobotOrdre> T = Reseau.type("robot_ordre");
         static final StreamCodec<ByteBuf, RobotOrdre> C = StreamCodec.composite(ByteBufCodecs.VAR_INT, RobotOrdre::marche, ByteBufCodecs.VAR_INT, RobotOrdre::tourne, ByteBufCodecs.VAR_INT, RobotOrdre::monte, ByteBufCodecs.BOOL, RobotOrdre::outils, ByteBufCodecs.BOOL, RobotOrdre::fin, RobotOrdre::new);
@@ -520,6 +531,7 @@ public final class Reseau {
         r.playToClient(PortailVu.T, PortailVu.C, (p, c) -> nexus.client.Voyages.pupitre(p));
         r.playToServer(PortailGeste.T, PortailGeste.C, (p, c) -> Portail.geste((ServerPlayer) c.player(), p));
         r.playToServer(Telecommande.T, Telecommande.C, (p, c) -> { if (c.player().level().getEntity(p.entite) instanceof CubionTuyau x && c.player().mayBuild() && c.player().distanceToSqr(x) < 400) x.ordre((ServerPlayer) c.player(), p.quoi); });
+        r.playToClient(BabyVu.T, BabyVu.C, (p, c) -> nexus.client.Baby.vu(p)); r.playToServer(BabyGeste.T, BabyGeste.C, (p, c) -> BabyFoot.geste((ServerPlayer) c.player(), p));
         r.playToClient(RobotVu.T, RobotVu.C, (p, c) -> nexus.client.Robots.vu(p)); r.playToServer(RobotOrdre.T, RobotOrdre.C, (p, c) -> Robot.geste((ServerPlayer) c.player(), p));
         r.playToClient(MagasinVu.T, MagasinVu.C, (p, c) -> nexus.client.Ecrans.magasin(p));
         r.playToClient(EtalVu.T, EtalVu.C, (p, c) -> nexus.client.Ecrans.etal(p));

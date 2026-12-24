@@ -34,7 +34,7 @@ public class EssaisEnsemble {
     private static double joules(Collection<ItemStack> l) { double n = 0; for (ItemStack s : l) { n += s.getCount() * (double) Paquet.de(s).copyTag().getCompound("r").getInt("J"); for (Posee p : Paquet.contenu(Paquet.de(s))) n += p.reglage.getInt("J"); } return n; }
 
     @GameTest(template = "vide") public static void ils_se_lisent_se_tournent_et_se_relisent(GameTestHelper h) {
-        h.assertTrue(Ensembles.tous().size() >= 32, "ensembles : " + Ensembles.tous().keySet());
+        h.assertTrue(Ensembles.tous().size() >= 35, "ensembles : " + Ensembles.tous().keySet());
         for (var d : Ensembles.tous().values()) {
             Ensemble e = d.ensemble(); h.assertTrue(e != null, d.id() + " illisible"); CompoundTag t = e.ecrire(); h.assertTrue(Ensemble.lire(t).ecrire().equals(t) && Ensemble.lire(Ensemble.json(e.versJson())).ecrire().equals(t), d.id() + " ne se relit pas pareil");
             for (Direction v : Direction.Plane.HORIZONTAL) { Ensemble f = e.tourner(v); h.assertTrue(f.materiaux().equals(e.materiaux()), d.id() + " tourné : autres pièces"); Ensemble.lire(f.ecrire()); Ensemble g = f.tourner(v.getAxis() == Direction.Axis.X ? v.getOpposite() : v); h.assertTrue(g.ecrire().equals(t), d.id() + " tourné vers " + v + " puis remis : " + g.ecrire() + " au lieu de " + t); }

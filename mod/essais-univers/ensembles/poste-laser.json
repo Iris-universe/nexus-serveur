@@ -1,0 +1,2 @@
+{"rang":85,"nom":"Poste de découpe laser","effet":"Un coffre de planches devant, clique sur le laser : il en sort des plaques à ton dessin. Peins la face pour le changer.","mots":"laser, découpe, bois, plaque, façade, dessin, svg","blocs":[
+ {"o":[0,0,0],"pieces":[{"id":"cubion","c":[28,0,28],"rot":8},{"id":"essai:pile-lifepo4","c":[30,0,30],"rot":8,"r":"{J:28000}"},{"id":"essai:laser-decoupe","c":[30,2,24],"rot":8,"r":"{arret:1b}"},{"id":"essai:face-dessin","c":[28,8,28],"rot":4}]}]}

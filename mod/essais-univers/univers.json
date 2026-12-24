@@ -42,7 +42,9 @@
   "jeu@1",
   "eau@1",
   "vol@1",
-  "tenue@1"
+  "tenue@1",
+  "scan@1",
+  "baby@1"
  ],
  "arrivees": {
   "minecraft:stick": {

@@ -39,7 +39,7 @@ public final class Machines extends SavedData {
         private static boolean vrai(JsonObject o, String k) { return o.has(k) && o.get(k).getAsBoolean(); }
         private static int n(JsonObject o, String k, int d, int min, int max) { int v = o.has(k) ? o.get(k).getAsInt() : d; if (v < min || v > max) throw new IllegalStateException("machine : " + k + " de " + min + " à " + max); return v; }
         boolean relais() { return portee > 0 || passerelle; }
-        boolean bouton() { return nature.appui() != null || tapis == null && !nature.geste().equals("aimant") && (secteur || voyant() || relais() || donnee || etabli != null || imprime() || fer != null || bout != null && (regie() || bout.quoi().equals("caisse"))); }
+        boolean bouton() { return nature.appui() != null || !nature.jeu().isEmpty() || tapis == null && !nature.geste().equals("aimant") && (secteur || voyant() || relais() || donnee || etabli != null || imprime() || fer != null || bout != null && (regie() || bout.quoi().equals("caisse"))); }
         boolean regie() { return bout != null && bout.regie(); }
         /** Un bout d'imprimante. */ boolean imprime() { return tete != null || axes != null || plateau || cuivre; }
         /** Sa tête porte une fraise : elle taille au lieu d'imprimer. */ boolean fraise() { return tete != null && tete[3] == 1; }
