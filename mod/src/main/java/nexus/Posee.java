@@ -33,7 +33,7 @@ public final class Posee {
         if (bascule) t.putBoolean("b", true);
         if (ancien) t.putBoolean("a", true); if (mixte) t.putBoolean("m", true);
         if (jusqua > 0) t.putLong("j", jusqua);
-        if (!reglage.isEmpty()) t.put("r", reglage);
+        if (!reglage.isEmpty()) t.put("r", reglage.copy()); // le réseau et le disque lisent ce paquet plus tard, sur un autre fil, pendant que la pièce continue de changer
         return t;
     }
     public static Posee de(CompoundTag t) { return lire(t); }
