@@ -42,12 +42,13 @@ def visiere():
     l = [b(0, 224, 8, 384, 256, 32, NUIT), b(0, 0, 0, 384, 6, 10, BORD), b(0, 6, 0, 6, 224, 10, BORD), b(378, 6, 0, 384, 224, 10, BORD), b(6, 218, 0, 378, 224, 10, BORD), b(14, 20, 3, 370, 22, 5, CYAN, 1), b(14, 202, 3, 370, 204, 5, CYAN, 1), b(300, 236, 6, 340, 244, 8, CYAN, 1)]
     l += [b(6 + 62 * k, 6, 5, 8 + 62 * k, 218, 6, "#2a7f8c") for k in range(1, 6)]
     return {"nom": "Bion visière", "etat": "idee", "mm": [384, 256, 32], "effet": "85 g, 1 W. Devant tes yeux : la charge, la température, et ce que disent tes capteurs. Il lui faut un cerveau.", "connecteurs": [c("sud", 192, 240, 32)], "tenue": {"genre": "visiere", "watts": 1}, "boites": l}
+PRIX = {"tenue-capuche": 90, "tenue-veste": 160, "tenue-pantalon": 120, "bion-visiere": 130}
 def i(*l): return [(N if k in CAT["composants"] else M) + k for k in l]
 PIECES = {"tenue-capuche": (capuche, i("leather_helmet", "honeycomb", "pogo", "aimant", "copper_ingot")), "tenue-veste": (haut, i("leather_chestplate", "honeycomb", "honeycomb", "pogo", "pogo", "aimant", "copper_ingot")), "tenue-pantalon": (bas, i("leather_leggings", "honeycomb", "honeycomb", "pogo", "aimant", "copper_ingot")), "bion-visiere": (visiere, i("coque", "plexi", "ecran", "xiao_c3", "pogo"))}
 for nom, (f, r) in PIECES.items():
     d = f(); t = d["mm"]
     for x in d["boites"]: assert all(0 <= x[k] < x[k + 3] <= t[k] for k in range(3)), (nom, x, t)
-    assert len(d["connecteurs"]) <= 32 and len(d["effet"]) <= 160, (nom, len(d["connecteurs"]), len(d["effet"])); (U / f"pieces/{nom}.json").write_text(json.dumps({"etiquettes": [], **d}, ensure_ascii=False) + "\n")
+    assert len(d["connecteurs"]) <= 32 and len(d["effet"]) <= 160, (nom, len(d["connecteurs"]), len(d["effet"])); (U / f"pieces/{nom}.json").write_text(json.dumps({"etiquettes": ["tenue"], **d, "prix": PRIX[nom]}, ensure_ascii=False) + "\n")
     q = U / f"data/{ID}/recipe/{nom}.json"; q.parent.mkdir(parents=True, exist_ok=True); q.write_text(json.dumps({"type": M + "crafting_shapeless", "category": "misc", "ingredients": [{"item": k} for k in r], "result": {"id": N + "piece", "count": 1, "components": {N + "piece": f"{ID}:{nom}"}}}, indent=1) + "\n"); print(f"✓ {nom} : {len(d['boites'])} boîtes, {len(d['connecteurs'])} connecteurs")
 u = json.loads((U / "univers.json").read_text()); u["requis"] += [k for k in ("tenue@1",) if k not in u["requis"]]; (U / "univers.json").write_text(json.dumps(u, ensure_ascii=False, indent=1) + "\n")
 
