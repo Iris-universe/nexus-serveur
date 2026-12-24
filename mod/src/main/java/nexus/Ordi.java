@@ -93,7 +93,7 @@ public final class Ordi {
     static final class Marche {
         private static int suite = 1 + new Random().nextInt(1 << 20); final int id = suite++; final Cle cle; final String signature; final Unite.Plan plan; final String carte; final List<String> noms; volatile Unite unite; volatile String panne; volatile boolean dort; final long depuis; private long eteint; double chaud; final Prise prise = new Prise();
         final ReentrantLock verrou = new ReentrantLock(); final Queue<Envoi> sorties = new ConcurrentLinkedQueue<>(); List<Bout> ecrans = List.of(), claviers = List.of(), souris = List.of(); final Map<UUID, Integer> mains = new ConcurrentHashMap<>();
-        @SuppressWarnings("unchecked") final Set<UUID>[] voient = new Set[]{Set.of(), Set.of()}; @SuppressWarnings("unchecked") private final Set<UUID>[] prets = new Set[]{new HashSet<UUID>(), new HashSet<UUID>()}; private final long[] prochaine = new long[2]; private final Deflater zip = new Deflater(4);
+        @SuppressWarnings("unchecked") final Set<UUID>[] voient = new Set[]{Set.of(), Set.of()}; @SuppressWarnings("unchecked") private final Set<UUID>[] prets = new Set[]{ConcurrentHashMap.<UUID>newKeySet(), ConcurrentHashMap.<UUID>newKeySet()}; private final long[] prochaine = new long[2]; private final Deflater zip = new Deflater(4);
         Marche(Cle c, String s, Unite.Plan p, String carte, List<String> noms) { this.noms = noms; cle = c; signature = s; plan = p; this.carte = carte; depuis = c.l.getGameTime(); }
         /** Sur le fil des machines : ce qui a changé à l'écran part pour ceux qui le voient. */
         private void peindre(Unite u) {
@@ -220,7 +220,8 @@ public final class Ordi {
     private static void regarder(Marche m, MinecraftServer s) {
         boolean pres = eveil; List<Set<UUID>> v = List.of(new HashSet<>(), new HashSet<>());
         for (ServerPlayer j : m.cle.l.players()) { double d = j.position().distanceTo(Vec3.atCenterOf(m.cle.pos)); pres |= d < REVEIL; for (int i = 0; i < m.ecrans.size(); i++) if (j.position().distanceTo(Vec3.atCenterOf(m.ecrans.get(i).b.getBlockPos())) < VUE) { v.get(i).add(j.getUUID()); pres = true; } }
-        for (int i = 0; i < 2; i++) if (!m.voient[i].equals(v.get(i))) m.voient[i] = Set.copyOf(v.get(i)); m.mains.keySet().removeIf(u -> !v.get(0).contains(u) && !v.get(1).contains(u)); if (m.unite == null) return; if (m.dort && pres) m.unite.reprendre(); m.dort = !pres && System.getProperty("nexus.essai.voyage") == null;
+        // parti : il est oublié ici, même si la machine s'endort dans le même tour ; à son retour, l'image entière
+        for (int i = 0; i < 2; i++) { m.prets[i].retainAll(v.get(i)); if (!m.voient[i].equals(v.get(i))) m.voient[i] = Set.copyOf(v.get(i)); } m.mains.keySet().removeIf(u -> !v.get(0).contains(u) && !v.get(1).contains(u)); if (m.unite == null) return; if (m.dort && pres) m.unite.reprendre(); m.dort = !pres && System.getProperty("nexus.essai.voyage") == null;
     }
 
     // --- s'en servir -------------------------------------------------------------------------------------------------------------------------------------

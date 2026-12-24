@@ -125,7 +125,7 @@ def portable(ouvert):
             o += [b(0, 20, 214, LP, 212, 10, "#3a4050"), b(6, 24, 213, LP - 12, 202, 1, NOIR), b(156, 227, 212.6, 8, 2.4, 1, FOND)]
             return piece("Portable ouvert", [LP, 240, PP], "Un clic sur l'écran : tu écris. Pousse le dos de l'écran : il se ferme et s'endort.", {"role": "portable", "mhz": 25, "watts": 18, "zone": [16, 34, LP - 16, 214, 212], "autre": "@portable"}, o, creux=True, coque=COQUE + [[0, 20, 212, LP, 232, PP]], accroches=PRISES, machine={"secteur": True})
         o += [b(0, 20, 0, LP, 1, PP, NOIR), b(0, 21, 0, LP, 11, PP, "#3a4050"), b(146, 31.5, 100, 28, .5, 28, ORANGE)]
-        return piece("Ordinateur portable", [LP, 32, PP], "Un clic l'ouvre. Retourné, tout se change par le dessous : batterie, mémoire, disque. Fermé, il dort ; accroupi, tu l'emportes.", {"role": "portable", "mhz": 25, "watts": 18, "autre": "@portable-ouvert"}, o, creux=True, coque=[[0, 14, 0, LP, 32, PP], *COQUE[1:]], accroches=PRISES, machine={"secteur": True})
+        return piece("Ordinateur portable", [LP, 32, PP], "Un clic l'ouvre. R en main le retourne : batterie, mémoire et disque se changent par le dessous. Fermé, il dort ; accroupi, tu l'emportes.", {"role": "portable", "mhz": 25, "watts": 18, "autre": "@portable-ouvert"}, o, creux=True, coque=[[0, 14, 0, LP, 32, PP], *COQUE[1:]], accroches=PRISES, machine={"secteur": True})
     def g(): d = f(); d["ordi"]["autre"] = ID_ + ":" + d["ordi"]["autre"][1:]; return d
     return g
 def sodimm(mo, teinte):

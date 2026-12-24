@@ -67,7 +67,7 @@ public class NexusClient {
             jeu.addListener((ClientPlayerNetworkEvent.Clone e) -> { try { pret.invokeExact(); } catch (Throwable x) { com.mojang.logging.LogUtils.getLogger().warn("Immersive Portals", x); } });
         } catch (ReflectiveOperationException e) { com.mojang.logging.LogUtils.getLogger().warn("Immersive Portals a changé", e); }
         jeu.addListener((net.neoforged.neoforge.event.entity.player.ItemTooltipEvent e) -> { Object[] l = Origine.ligne(e.getItemStack()); if (l != null) e.getToolTip().add(Math.min(1, e.getToolTip().size()), net.minecraft.network.chat.Component.literal((String) l[0]).withColor((int) l[1])); });
-        jeu.addListener(Maison::pause); Bascule.brancher(jeu); jeu.addListener(Electricite::bout); jeu.addListener(NexusClient::fantome); jeu.addListener(NexusClient::molette); jeu.addListener(EnsembleVue::dessin); jeu.addListener(Ordis::dessin); jeu.addListener(EnsembleVue::molette); jeu.addListener(NexusClient::contour); jeu.addListener(NexusClient::decrocher); jeu.addListener(NexusClient::tour); jeu.addListener(Telephone::tour); jeu.addListener(Ondes::tour); jeu.addListener(Ondes::dessin); jeu.addListener(Tic::dessin); jeu.addListener(Impression::dessin); jeu.addListener(Soudage::dessin); jeu.addListener(Lignes::dessin); jeu.addListener(Convois::dessin); jeu.addListener(Robots::dessin); jeu.addListener(Projecteurs::dessin); jeu.addListener(Affiches::dessin); jeu.addListener(Sons::tour); jeu.addListener(Rayons::dessin); jeu.addListener((ScreenEvent.Render.Post e) -> { if (e.getScreen() instanceof Telephone t) t.tic(e.getGuiGraphics()); });
+        jeu.addListener(Maison::pause); Bascule.brancher(jeu); jeu.addListener(Electricite::bout); jeu.addListener(NexusClient::fantome); jeu.addListener(NexusClient::relacher); jeu.addListener(NexusClient::molette); jeu.addListener(EnsembleVue::dessin); jeu.addListener(Ordis::dessin); jeu.addListener(EnsembleVue::molette); jeu.addListener(NexusClient::contour); jeu.addListener(NexusClient::decrocher); jeu.addListener(NexusClient::tour); jeu.addListener(Telephone::tour); jeu.addListener(Ondes::tour); jeu.addListener(Ondes::dessin); jeu.addListener(Tic::dessin); jeu.addListener(Impression::dessin); jeu.addListener(Soudage::dessin); jeu.addListener(Lignes::dessin); jeu.addListener(Convois::dessin); jeu.addListener(Robots::dessin); jeu.addListener(Projecteurs::dessin); jeu.addListener(Affiches::dessin); jeu.addListener(Sons::tour); jeu.addListener(Rayons::dessin); jeu.addListener((ScreenEvent.Render.Post e) -> { if (e.getScreen() instanceof Telephone t) t.tic(e.getGuiGraphics()); });
         jeu.addListener((ViewportEvent.ComputeFov e) -> { if (e.usedConfiguredFov()) e.setFOV(e.getFOV() * approche()); });
         jeu.addListener((CalculatePlayerTurnEvent e) -> { if (zoom < .98f) e.setMouseSensitivity(e.getMouseSensitivity() * finesse); });
         jeu.addListener((ScreenEvent.Render.Post e) -> { if (e.getScreen() instanceof net.minecraft.client.gui.screens.TitleScreen t) e.getGuiGraphics().drawString(Minecraft.getInstance().font, "Nexus " + Nexus.version(), 2, 2, 0xFFFF9A3D); });
@@ -94,13 +94,17 @@ public class NexusClient {
     /** Le serveur va mettre un bion dans la main : dès qu'il y est, gros plan. */
     public static void prendre() { attendre = 20; }
     private static void tour(ClientTickEvent.Post e) {
-        Minecraft mc = Minecraft.getInstance(); if (!mc.options.keyAttack.isDown()) tenu = false;
+        Minecraft mc = Minecraft.getInstance(); if (!mc.options.keyAttack.isDown()) tenu = false; if (!mc.options.keyUse.isDown()) pose = false; if (aPoser != null) { if (mc.player != null) PacketDistributor.sendToServer(aPoser); aPoser = null; }
         if (mc.player == null) return;
         ItemStack s = mc.player.getMainHandItem(); boolean bion = s.getItem() instanceof BionItem b && b.bion(s) != null;
         if (attendre > 0) { attendre--; if (bion && mc.screen == null) { attendre = 0; mc.setScreen(new GrosPlan(s)); } }
-        while (QUART.consumeClick()) if (mc.screen == null) { boolean plus = !mc.player.isShiftKeyDown(); if (bion && CadreBlock.enMain(mc.player)) tourner(mc.player, plus); else if (!(s.getItem() instanceof EnsembleItem) && mc.hitResult instanceof BlockHitResult h && h.getType() == HitResult.Type.BLOCK) { Posee v = vise(h); if (v != null) PacketDistributor.sendToServer(new Reseau.Quart(h.getBlockPos(), v.pose, h.getDirection().get3DDataValue(), plus)); } }
+        while (QUART.consumeClick()) if (mc.screen == null) { boolean plus = !mc.player.isShiftKeyDown(); if (bion && plat(((BionItem) s.getItem()).bion(s))) retourner(s); else if (bion && CadreBlock.enMain(mc.player)) tourner(mc.player, plus); else if (!(s.getItem() instanceof EnsembleItem) && mc.hitResult instanceof BlockHitResult h && h.getType() == HitResult.Type.BLOCK) { Posee v = vise(h); if (v != null) PacketDistributor.sendToServer(new Reseau.Quart(h.getBlockPos(), v.pose, h.getDirection().get3DDataValue(), plus)); } }
         while (REGARDER.consumeClick()) if (bion && mc.screen == null) mc.setScreen(new GrosPlan(s));
     }
+    /** Une pièce d'univers creuse et plate : un portable. Le client ne connaît pas son rôle. */
+    private static boolean plat(nexus.Catalogue.Bion b) { int[] mm = b.boiteMm(); return b.venue() && b.creux() && mm[1] * 4 < Math.min(mm[0], mm[2]); }
+    /** Sens dessus dessous : ses pièces sont dessous. */
+    private static void retourner(ItemStack s) { int r = Rot.proche(Rot.q(Grille.orientation(s, Minecraft.getInstance().player)).rotateX((float) Math.PI)); s.set(Registre.ROT.get(), r); PacketDistributor.sendToServer(new Reseau.Tourner(r)); }
     /** Molette + accroupi, un bion en main : un quart de tour (une face tourne sur elle-même). */
     private static void molette(InputEvent.MouseScrollingEvent e) {
         LocalPlayer j = Minecraft.getInstance().player; if (j != null && Minecraft.getInstance().screen == null && !j.isShiftKeyDown() && Sonde.rouler(e.getScrollDeltaY() > 0)) { e.setCanceled(true); return; }
@@ -124,10 +128,15 @@ public class NexusClient {
         if (mc.level.getBlockState(h.getBlockPos()).is(Registre.TUYAU.get()) && ((BionItem) mc.player.getMainHandItem().getItem()).id(mc.player.getMainHandItem()).equals("cubion")) return null;   // autour du tuyau, pas à côté
         return Grille.viser(mc.level, h, mc.player.getViewVector(1), mc.player, mc.player.getMainHandItem(), mc.player.isShiftKeyDown());
     }
+    /** La dernière pièce posée, le clic encore appuyé se répète main vide : il ne la reprend pas, ni n'appuie dessus. */
+    private static boolean pose;
+    /** Envoyée en fin de tour, après le clic de Minecraft : avant lui, la main déjà vide au serveur, ce clic la reprenait. */
+    private static Reseau.Poser aPoser;
+    private static void relacher(InputEvent.InteractionKeyMappingTriggered e) { if (e.isUseItem() && pose && Minecraft.getInstance().player.getMainHandItem().isEmpty()) { e.setSwingHand(false); e.setCanceled(true); } }
     public static InteractionResult poser() {
         Grille.Cible t = cible();
         if (t == null || !t.ok()) return InteractionResult.FAIL;
-        PacketDistributor.sendToServer(new Reseau.Poser(t.pos(), t.pose())); return InteractionResult.SUCCESS;
+        aPoser = new Reseau.Poser(t.pos(), t.pose()); pose = true; return InteractionResult.SUCCESS;
     }
     private static Posee vise(BlockHitResult h) {
         Minecraft mc = Minecraft.getInstance();
