@@ -1,0 +1,25 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "item": "nexus:nema17"
+  },
+  {
+   "item": "nexus:coque"
+  },
+  {
+   "item": "nexus:coque"
+  },
+  {
+   "item": "minecraft:yellow_dye"
+  }
+ ],
+ "result": {
+  "id": "nexus:piece",
+  "count": 1,
+  "components": {
+   "nexus:piece": "essai:face-lego"
+  }
+ }
+}

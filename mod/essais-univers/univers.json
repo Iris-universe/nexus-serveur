@@ -35,7 +35,8 @@
   "son@1",
   "chaleur@1",
   "tension@1",
-  "geste@1"
+  "geste@1",
+  "rayon@1"
  ],
  "arrivees": {
   "minecraft:stick": {

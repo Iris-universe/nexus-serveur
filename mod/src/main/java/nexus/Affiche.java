@@ -78,7 +78,7 @@ public final class Affiche {
     /** L'encre éteinte garde l'heure qu'elle montrait. */
     static void geler(Posee x, boolean on, ServerLevel l) { Dalle f = de(x.pose); if (f == null || f.genre != Genre.ENCRE) return; if (on) x.reglage.remove(GEL); else if (!x.reglage.contains(GEL)) x.reglage.putInt(GEL, (int) (l.getDayTime() % 24000)); }
     /** Posée, elle s'allume, sauf si on l'avait éteinte. */
-    static void poser(CadreBE b, List<Posee> l) { for (Posee p : l) if (de(p.pose) != null && !p.reglage.getBoolean(NUIT)) p.bascule = true; }
+    static void poser(CadreBE b, List<Posee> l) { for (Posee p : l) if (de(p.pose) != null && !p.reglage.getBoolean(NUIT) || Rayon.de(p.pose) == Rayon.Geste.PLATEAU) p.bascule = true; }
 
     // --- une valeur lui arrive ----------------------------------------------------------------------------------------------------------
     static boolean suit(Posee p) { return p.reglage.contains(VALEUR); }

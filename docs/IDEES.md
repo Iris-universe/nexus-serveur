@@ -118,6 +118,11 @@ D'où elle vient (**X** = catalogue du xerboxion, **I** = ses idées), et où el
 | Cubion enceinte, caisson bass-reflex | X, I | 0.55.0, `caisson` : 64 blocs ; une seule pièce pour les deux |
 | Kion de son, file de sons | X, I | 0.55.0, `bion-musique` : il copie les disques |
 | Matrice qui danse sur la musique | I | 0.55.0, scène « Musique » : mesurée sur le son joué, pas inventée |
+| Face Lego qui tourne en présentoir | I | 0.59.0, `face-lego` : le plateau du vrai plan, 104 mm et 112 tenons ; il montre un objet pareil, sans le prendre |
+| Vrais tenons Lego dans le motif | I | 0.59.0, `plaque-tenons` : tout ce qu'on y pose est relié. La face de 64 à 8 plaques reste un plan : en jeu, elle ferait comme la plaque de 64 |
+| Rubik en bions | I | 0.59.0, `rubik-bions` : 2 × 2 × 2, 152 mm ; les huit bions de 64 dans ses cages ne se retirent pas en jeu |
+| Message par lumière | I | 0.59.0, `bion-message` et `bion-oeil` : dix bits par seconde, comme le vrai essai |
+| Logique optique | I | 0.59.0, `porte-optique` et `bion-faisceau` : les deux, au moins un, un seul, aucun, mémoire. Aucun vrai bion n'existe |
 | LED 5 mm, LED 0805 | X | déjà là : composants de l'établi et `led-broche` |
 | Cubion LED, ledion, face hublot | X | écartées : ce sont des lampes, la face unie et la face écran font déjà la même chose |
 | Cubion audio-vidéo | X | écartée : c'est un ensemble (« Chaîne et son mur de musique »), pas une pièce |

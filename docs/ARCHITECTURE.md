@@ -584,6 +584,15 @@ Tout ce qui montre de la lumière est une seule mécanique, capacité `affiche@1
 
 Capacité `son@1` : `"son": {"lecteur": true}` ou `"son": {"portee": 16}` (blocs, 4 à 64). Un disque tendu est copié : la file ne contient que des noms, aucun objet ne s'y perd ni ne s'y double. Le serveur garde la file, le rang et l'heure de début ; la suite se calcule (`Son.cours`), rien ne tourne. Chaque jeu joue un seul son par lecteur, au haut-parleur le plus proche, et prend le morceau en route. Il mesure seize notes au passage (`Sons.Flux`) : c'est la scène « Musique ». Un signal : lecture ou pause ; un interrupteur tenu : il joue tant qu'il est allumé.
 
+## La lumière qui parle, le plateau, le Rubik (`Rayon`, `client/Rayons`, `outils/pieces-rayons.py`)
+
+Capacité `rayon@1` : `"rayon"` parmi `faisceau`, `oeil`, `porte`, `message`, `plateau`, `rubik`.
+
+- Les faisceaux sont lancés cinq fois par seconde, seulement là où il y en a, à 32 blocs (`Capteurs.rayon` : le verre laisse passer, un mur ou un être vivant coupe). Le serveur écrit leur longueur dans la pièce ; rien ne part tant qu'elle ne change pas.
+- Un œil ne voit que par sa façade. Une porte a deux yeux sur ses côtés (`Rayon.Calcul`) et ne suit que la lumière : un signal de sa machine ne lui fait rien.
+- Un message : huit bits par lettre, dix par seconde. Coupé pendant qu'une lettre passe, elle devient « ? ». Les écrans de la machine qui reçoit l'écrivent.
+- Le plateau retient le nom d'un objet, pas l'objet. Le Rubik garde 24 couleurs ; la pièce cuite dans le décor est cachée, `client/Rayons` la dessine pour que ses couches tournent.
+
 ## Les ensembles (`Ensemble`, `Ensembles`, `EnsembleItem`, `EnsembleRecette`, `client/EnsembleVue`, `client/EnsembleEcran`, `client/Jei`, `outils/ensembles.py`)
 
 Capacité `ensemble@1`. **Une machine entière dans un seul objet, et rien de spécial une fois posée** : le mod sait la tenir, la poser, la reprendre en plan ; l'univers dit lesquelles existent.

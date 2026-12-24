@@ -18,7 +18,7 @@ public final class Paquet {
         return s;
     }
     /** Repris en main, un bion inventé redémarre : ses compteurs et ses attentes ne suivent pas, et ses pareils s'empilent. */
-    private static CompoundTag propre(Posee p) { CompoundTag t = p.reglage.copy(); for (String k : List.of("m", "imp", "bouge", "chaud", "ouvert", "signal", "arret", "fore", "t0", "vu", "compte", "client", "val", "pct", "vr", "noir", "force", "md", "me", "sgt", "sgc", "mv", "mp", "mi", "gel", "film", "fy", "maitre", "apprend", "doigts", "ecoute")) t.remove(k); if (t.contains("sceau")) t.getCompound("sceau").remove("la"); return t; }
+    private static CompoundTag propre(Posee p) { CompoundTag t = p.reglage.copy(); for (String k : List.of("m", "imp", "bouge", "chaud", "ouvert", "signal", "arret", "fore", "t0", "vu", "compte", "client", "val", "pct", "vr", "noir", "force", "md", "me", "sgt", "sgc", "ray", "vif", "vu", "ent", "env", "envt", "recu", "casse", "quart", "mv", "mp", "mi", "gel", "film", "fy", "maitre", "apprend", "doigts", "ecoute")) t.remove(k); if (t.contains("sceau")) t.getCompound("sceau").remove("la"); return t; }
     public static List<Posee> ouvrir(Pose p, CustomData d) {
         CompoundTag t = d.copyTag(); List<Posee> l = new ArrayList<>(List.of(new Posee(p, t.getCompound("r")))); if (p.bion() == null) return l; int[] mm = p.bion().boiteMm(), pose = tournee(mm, p.rot());
         for (Posee o : contenu(d)) l.add(new Posee(Rot.tourner(o.pose, p.rot(), mm, pose).bouger(p.x(), p.y(), p.z()), o.reglage));

@@ -112,6 +112,12 @@ E = {
   "blocs": [bloc(x, 0, 0, p("guirlande", 0, 0, 0)) for x in range(3)]},
  "chaine-hifi": {"nom": "Chaîne et son mur de musique", "effet": "Tends un disque au bion musique. Les LED montrent ce que tu entends, des graves aux aigus.", "mots": "musique, son, enceinte, haut-parleur, disque, égaliseur, spectre, caisson, jukebox, led",
   "blocs": [bloc(0, 0, 0, p("caisson", 16, 0, 28), p("cubion", 24, 0, 28), p("face-hp", 24, 0, 28), p("cubion", 32, 0, 28), p("face-hp", 32, 0, 28), p("caisson", 40, 0, 28), *(q for x in range(4) for q in (p("cubion", 16 + 8 * x, 8, 28), p("face-matrice-64", 16 + 8 * x, 8, 28, r='{sc:11b,cl:10509567}'))), p("bion-musique", 30, 16, 30))]},
+ "calcul-optique": {"nom": "Calcul avec de la lumière", "effet": "Deux faisceaux, une porte, une lampe au bout. Clic sur un faisceau : l'allumer. Clic sur la porte : changer le calcul.", "mots": "logique, optique, laser, faisceau, porte, et, ou, ordinateur, calcul, lumière",
+  "blocs": [bloc(0, 0, 0, p("cubion", 28, 0, 0), p("bion-oeil", 31, 0, 8, SUD), p("bion_lumiere", 30, 8, 2), p("porte-optique", 31, 0, 40), p("bion-faisceau", 8, 0, 40, EST), p("bion-faisceau", 54, 0, 40, OUEST))]},
+ "message-lumiere": {"nom": "Message par lumière", "effet": "Tape un mot au clavier, puis entrée : l'écran d'en face l'écrit, lettre par lettre.", "mots": "message, lumière, morse, led, texte, clavier, écran, envoyer, laser",
+  "blocs": [bloc(0, 0, 0, p("cubion", 28, 0, 0), p("bion-oeil", 31, 0, 8, SUD), p("petit-ecran", 31, 4, 8, SUD), p("cubion", 28, 0, 56), p("bion-message", 31, 0, 54), p("bion-clavier", 28, 4, 54))]},
+ "presentoir": {"nom": "Présentoir qui tourne", "effet": "Tends-lui un objet. Le curseur règle sa vitesse.", "mots": "présentoir, lego, tourner, vitrine, montrer, plateau, moteur, exposition",
+  "blocs": [bloc(0, 0, 0, p("cubion", 28, 0, 28), p("face-lego", 28, 7, 28, 4), p("bion-curseur", 29, 3, 26))]},
 }
 D = U / "ensembles"; D.mkdir(exist_ok=True)
 for i, (k, e) in enumerate(E.items()): (D / f"{k}.json").write_text(json.dumps({"rang": i + 1, **e}, ensure_ascii=False, separators=(",", ":")).replace('{"o":', '\n {"o":').replace('],"roulants"', '],\n "roulants"') + "\n")
