@@ -190,10 +190,10 @@ D'où elle vient (**X** = catalogue du xerboxion, **I** = ses idées), et où el
 | Caméra sur un tube | I | déjà possible : une `bion-camera` dans un cubion sur tuyau, elle l'arrête quand elle voit quelqu'un |
 | Bion porte (demande l'ouverture) | X | déjà là, `servo` et « Porte sans poignée » |
 | Ascenseur | X | écarté : un cubion monte bien le long d'un tuyau vertical, mais à 128 mm il ne porte que ses pièces, personne ne monte dessus |
-| Imprimante façon Ender 3 en cubion | I | 0.62.0, `cadre-448`, `poutre-448`, `plateau-224` et l'ensemble « Imprimante en cubion » ; ses cinq bions (cadre, carte, hôte, œil, prise) : le cadre et la prise y sont, une `bion-camera` et un `cerveau-pi` se posent contre le cadre |
-| Coins en acier, aimants 8 × 5 × 3, câble serré sans braser | I | 0.62.0, `coin-acier` : le signal passe par les coins ; le câble intérieur ne ferait rien de plus en jeu |
-| Arêtes imprimées, goupilles en métal à la place des tenons | I | 0.62.0, `arete-goupilles`, imprimable |
-| Barre carrée de 10 mm | I | 0.62.0, `barre-1m`, sciée en huit `barre-128` ; en acier : sa version en alu serait la même en jeu |
+| Imprimante façon Ender 3 en cubion | I | 0.63.0, `cadre-448`, `poutre-448`, `plateau-224` et l'ensemble « Imprimante en cubion » ; ses cinq bions (cadre, carte, hôte, œil, prise) : le cadre et la prise y sont, une `bion-camera` et un `cerveau-pi` se posent contre le cadre |
+| Coins en acier, aimants 8 × 5 × 3, câble serré sans braser | I | 0.63.0, `coin-acier` : le signal passe par les coins ; le câble intérieur ne ferait rien de plus en jeu |
+| Arêtes imprimées, goupilles en métal à la place des tenons | I | 0.63.0, `arete-goupilles`, imprimable |
+| Barre carrée de 10 mm | I | 0.63.0, `barre-1m`, sciée en huit `barre-128` ; en acier : sa version en alu serait la même en jeu |
 | Gabarits de coupe et de perçage | I | écartés : en jeu, la coupe est une recette |
 | Plateau tournant | I | 0.59.0, `face-lego` |
 | Support GoPro pour tube | I | écarté seul : une `bion-camera` se clipse déjà dans un cubion sur tuyau |
