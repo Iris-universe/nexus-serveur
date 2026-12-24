@@ -31,7 +31,9 @@ public final class Programme {
         MESURE(true, "Quand la mesure dépasse", "contact", -60, 5000, 100), SOUS(true, "Quand la mesure passe sous", "contact", -60, 5000, 100), SI_MESURE(false, "Seulement si la mesure dépasse", "contact", -60, 5000, 100),
         TOUCHE(true, "Quand la touche est tapée", "contact", 0, 42, 0),
         // les broches d'une face ou d'une plaque d'essai du même groupe (Broches)
-        BROCHE_APPUI(true, "Quand on appuie sur la broche", "contact", 1, 64, 1), BROCHE(false, "Allumer la broche", "contact", 1, 64, 1), BROCHE_ETEINT(false, "Éteindre la broche", "contact", 1, 64, 1), BROCHE_INVERSE(false, "Changer la broche", "contact", 1, 64, 1);
+        BROCHE_APPUI(true, "Quand on appuie sur la broche", "contact", 1, 64, 1), BROCHE(false, "Allumer la broche", "contact", 1, 64, 1), BROCHE_ETEINT(false, "Éteindre la broche", "contact", 1, 64, 1), BROCHE_INVERSE(false, "Changer la broche", "contact", 1, 64, 1),
+        // un robot (Robot) : à la suite, l'un après l'autre
+        ARRIVE(true, "Quand il est arrivé", "contact", 0, 0, 0), BLOQUE(true, "Quand il est bloqué", "contact", 0, 0, 0), AVANCER(false, "Avancer", "contact", -64, 64, 3), TOURNER(false, "Tourner", "contact", -1, 2, 1);
         public final boolean quand; public final String nom, besoin; public final int min, max, defaut;
         Sorte(boolean q, String n, String b, int min, int max, int d) { quand = q; nom = n; besoin = b; this.min = min; this.max = max; defaut = d; }
         /** 0 : un départ, 1 : entre les deux, 2 : ce qu'il fait. */ public int partie() { return quand ? 0 : this == ATTENDRE || this == COMPTER || this == SI || this == SI_PORTAIL || this == SI_MESURE ? 1 : 2; }
@@ -39,7 +41,7 @@ public final class Programme {
         static Sorte de(String s) { for (Sorte x : values()) if (x.id().equals(s)) return x; return null; }
         public boolean duree() { return this == ATTENDRE || this == LUMIERE || this == SIGNAL; }
         /** Sa valeur, comme on la lit ; vide : il n'en a pas. */
-        public String valeur(int p) { return switch (this) { case ATTENDRE, SIGNAL -> secondes(p); case LUMIERE -> p == 0 ? "sans fin" : secondes(p); case COMPTER, MESURE, SOUS, SI_MESURE -> "" + p; case SI -> p == 1 ? "allumée" : "éteinte"; case SI_PORTAIL -> List.of("est fermé", "est ouvert", "est chargé", "mène ici", "mène à un monde", "mène ailleurs").get(p); case PORTAIL -> List.of("fermer", "ouvrir", "l'inverse").get(p); case MACHINE -> List.of("arrêter", "en marche", "l'inverse").get(p); case BROCHE_APPUI, BROCHE, BROCHE_ETEINT, BROCHE_INVERSE -> "" + p; case RECOIT, EMETTRE -> "canal " + p; case TOUCHE -> Commandes.nom(p); case NOTE -> List.of("fa♯", "sol", "sol♯", "la", "la♯", "si", "do", "do♯", "ré", "ré♯", "mi", "fa").get(p % 12) + (p >= 12 ? " aigu" : " grave"); default -> ""; }; }
+        public String valeur(int p) { return switch (this) { case ATTENDRE, SIGNAL -> secondes(p); case LUMIERE -> p == 0 ? "sans fin" : secondes(p); case COMPTER, MESURE, SOUS, SI_MESURE -> "" + p; case SI -> p == 1 ? "allumée" : "éteinte"; case SI_PORTAIL -> List.of("est fermé", "est ouvert", "est chargé", "mène ici", "mène à un monde", "mène ailleurs").get(p); case PORTAIL -> List.of("fermer", "ouvrir", "l'inverse").get(p); case MACHINE -> List.of("arrêter", "en marche", "l'inverse").get(p); case BROCHE_APPUI, BROCHE, BROCHE_ETEINT, BROCHE_INVERSE -> "" + p; case AVANCER -> p == 0 ? "s'arrête" : p < 0 ? "recule de " + -p : p + (p > 1 ? " blocs" : " bloc"); case TOURNER -> List.of("à gauche", "au hasard", "à droite", "demi-tour").get(p + 1); case RECOIT, EMETTRE -> "canal " + p; case TOUCHE -> Commandes.nom(p); case NOTE -> List.of("fa♯", "sol", "sol♯", "la", "la♯", "si", "do", "do♯", "ré", "ré♯", "mi", "fa").get(p % 12) + (p >= 12 ? " aigu" : " grave"); default -> ""; }; }
         private static String secondes(int p) { return p >= 600 && p % 600 == 0 ? p / 600 + " min" : p % 10 == 0 ? p / 10 + " s" : p / 10 + "," + p % 10 + " s"; }
         String dire(int p) { String v = valeur(p); return v.isEmpty() ? nom : nom + " " + v; }
     }
@@ -47,12 +49,12 @@ public final class Programme {
 
     // --- les plans qui marchent ici --------------------------------------------------------------------------------------------------------
     /** Ce qu'on demande sans arrêt à un plan, calculé une fois. `quand` : les départs qu'il a, un bit chacun. */
-    record Bion(Plan plan, int quand, int eclat, boolean micro, boolean gyro, boolean radio) { boolean a(Sorte s) { return (quand & 1 << s.ordinal()) != 0; } }
+    record Bion(Plan plan, long quand, int eclat, boolean micro, boolean gyro, boolean radio) { boolean a(Sorte s) { return (quand & 1L << s.ordinal()) != 0; } }
     private static final Map<String, Bion> BIONS = new ConcurrentHashMap<>();
     /** Un circuit sans puce ne se programme pas : son bouton coupe ou passe le courant. */
     private static Plan seul(Plan p) { if (!p.blocs.isEmpty() || !p.direct().equals("bouton")) return p; Plan q = p.copie(); q.blocs.add(new Plan.Bloc(Sorte.BOUTON, 0, 0, 0, List.of(1))); q.blocs.add(p.fait("lumiere") ? new Plan.Bloc(Sorte.LUMIERE, 10, 0, 0, List.of()) : new Plan.Bloc(Sorte.NOTE, 12, 0, 0, List.of())); return q; }
     /** Ce qu'il montre au repos : 1 éteint, 2 allumé. */ static byte repos(String id) { Bion b = de(id); return (byte) (b != null && b.plan.direct().equals("toujours") ? 2 : 1); }
-    static void inscrire(String id, Plan de) { Liaison.oublier(id); Plan p = seul(de); int q = 0; for (var b : p.blocs) if (b.sorte().quand) q |= 1 << b.sorte().ordinal(); boolean e = q != 0; BIONS.put(id, new Bion(p, q, p.eclat(), p.sens("son"), p.sens("mouvement"), (q & 1 << Sorte.RECOIT.ordinal()) != 0)); }
+    static void inscrire(String id, Plan de) { Liaison.oublier(id); Plan p = seul(de); long q = 0; for (var b : p.blocs) if (b.sorte().quand) q |= 1L << b.sorte().ordinal(); boolean e = q != 0; BIONS.put(id, new Bion(p, q, p.eclat(), p.sens("son"), p.sens("mouvement"), (q & 1L << Sorte.RECOIT.ordinal()) != 0)); }
     static void oublier() { BIONS.clear(); Liaison.oublier(); }
     static void oublier(String id) { BIONS.remove(id); Liaison.oublier(id); }
     /** null : pas un bion inventé, ou un que cet univers ne fait pas marcher. */
@@ -86,6 +88,13 @@ public final class Programme {
     /** Un bloc revient en mémoire : ses attentes reprennent. */
     static void charge(CadreBE b) { if (b.getLevel() instanceof ServerLevel l) for (Posee x : b.poses()) if (de(x.pose.id()) != null && x.reglage.contains("m")) { long t = prochaine(x.reglage.getCompound("m")); if (t < Long.MAX_VALUE) prevoir(l, b.getBlockPos().immutable(), x.pose, null, 0, t); } }
     private static long prochaine(CompoundTag m) { long t = m.contains("l") ? m.getLong("l") : Long.MAX_VALUE; long[] a = m.getLongArray("a"); for (int i = 0; i < a.length; i += 2) t = Math.min(t, a[i]); return t; }
+    /** Il conduit un robot : un simple signal n'y touche plus. */
+    static boolean conduit(String id) { Bion b = de(id); if (b != null) for (var c : b.plan.blocs) if (c.sorte() == Sorte.AVANCER || c.sorte() == Sorte.TOURNER) return true; return false; }
+    /** Son bloc a changé de place (Robot) : ce qui l'attendait le suit. Une attente est relue quand le nouveau bloc arrive ; sur place, tout de suite. */
+    static void deplacer(ServerLevel l, BlockPos de, ServerLevel w, BlockPos vers, Map<Posee, Posee> neuves) {
+        if (FILE.isEmpty()) return; List<Reveil> l0 = new ArrayList<>(); for (var i = FILE.iterator(); i.hasNext(); ) { Reveil r = i.next(); if (r.l == l && r.pos.equals(de)) { i.remove(); l0.add(r); } }
+        for (Reveil r : l0) for (var e : neuves.entrySet()) if (e.getKey().pose.equals(r.pose)) FILE.add(new Reveil(r.t, r.n, w, vers.immutable(), e.getValue().pose, r.quand, r.p));
+    }
     static void tour(MinecraftServer s) {
         if (FILE.isEmpty()) return; long t = s.overworld().getGameTime(), fin = numero; int reste = PAS_PAR_TOUR; List<Reveil> apres = new ArrayList<>();
         while (reste > 0 && !FILE.isEmpty() && FILE.peek().t <= t) { Reveil r = FILE.poll(); if (r.n >= fin) { apres.add(r); continue; } reste -= 1 + jouer(r, t); }   // né pendant ce tour : au prochain
@@ -117,6 +126,8 @@ public final class Programme {
                 case SI_PORTAIL -> { var g = Portail.de(b, x); suite = g != null && g.portail.etat(r.l, g, c.p()); }
                 case PORTAIL -> { var g = Portail.de(b, x); if (g != null) g.portail.presser(r.l, g, c.p() == 2 ? null : (Boolean) (c.p() == 1)); }
                 case MACHINE -> Automate.commander(b.relies(x), c.p() == 2 ? null : (Boolean) (c.p() == 1));
+                case AVANCER -> Robot.ordre(b, x, 0, c.p());
+                case TOURNER -> Robot.ordre(b, x, 1, c.p());
                 case BROCHE -> Broches.mettre(b, x, c.p(), true);
                 case BROCHE_ETEINT -> Broches.mettre(b, x, c.p(), false);
                 case BROCHE_INVERSE -> Broches.mettre(b, x, c.p(), null);

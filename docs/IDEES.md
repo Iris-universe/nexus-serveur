@@ -171,3 +171,24 @@ D'où elle vient (**X** = catalogue du xerboxion, **I** = ses idées), et où el
 | Aimant de face | X | 0.57.0, `face-aimant` : n'attire que le fer |
 | Bion de structure (vide) | X | 0.57.0, `structure` |
 | Dock de clés USB | I | pas ici : lot des connecteurs et du stockage |
+
+## Ce qui bouge
+
+| Idée | Source | État |
+| --- | --- | --- |
+| Moteur N20 et son driver | X | VERSION, `roue-motrice` ; le moteur seul ne ferait rien en jeu, il est vendu avec sa roue |
+| Roue à joint torique, roue de 65 mm | X | VERSION, la même `roue-motrice` : mêmes effets |
+| Roue folle à bille | X | VERSION, `roue-folle` |
+| Châssis de robot, robot à deux roues | X | VERSION, `chassis-robot` et l'ensemble « Robot à roues » |
+| Xerbot : deux roues, tient debout seul, évite les obstacles | X | VERSION : avec un bion gyro il se passe de roue folle, avec un capteur de distance il contourne |
+| Araignée à huit pattes (spiderbot) | X | VERSION, `patte` et l'ensemble « Araignée » |
+| Recharger sans câble par la face du dessous (cubion maximal) | X | VERSION, pour tout robot : posé sur une machine sous tension, ou contre elle |
+| Robot ramasse-mégots | X | avec le bras, version suivante |
+| Cubion sur tuyau (Ø 35, deux couronnes) | I | déjà là depuis le début ; foreuse de galerie depuis la 0.40 |
+| Caméra sur un tube | I | déjà possible : une `bion-camera` dans un cubion sur tuyau, elle l'arrête quand elle voit quelqu'un |
+| Bion porte (demande l'ouverture) | X | déjà là, `servo` et « Porte sans poignée » |
+| Ascenseur | X | déjà possible : un cubion sur un tuyau vertical, et on monte dessus |
+| Propulseurs, propulseur ionique, bion vide | X | écartées : dans l'espace seulement, rien à pousser ici |
+| Roue d'inertie, magnétocoupleur | X | regroupées avec `roue-reaction` |
+| Engrenage, ressort, biellette, bras palonnier, hélice | X | écartées seules : des pièces dedans, sans effet en jeu ; le bras palonnier est dessiné sur `servo` |
+| Supports SG90, N20, TT ; faces servo, NEMA 17, 28BYJ ; trous Technic | X | écartées : dans un jeu où tout se clipse, un support ne ferait rien |

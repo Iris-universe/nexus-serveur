@@ -18,7 +18,7 @@ import net.neoforged.neoforge.items.IItemHandler;
  * Une pièce se pose comme à la main, avec les mêmes règles (Grille) : elle va tout droit jusqu'à ce qu'elle touche, et s'y clipse. Contre une autre pièce, elle ne la pose que reliée ; sinon elle attend.
  */
 final class Poseuse {
-    private static boolean bloc(ItemStack s) { return s.getItem() instanceof BlockItem && !(s.getItem() instanceof BionItem); }
+    static boolean bloc(ItemStack s) { return s.getItem() instanceof BlockItem && !(s.getItem() instanceof BionItem); }
     /** Une pièce qui se pose sur la grille : bion, face, cubion et ce qu'il contient. */
     private static boolean piece(ItemStack s) { return s.getItem() instanceof BionItem i && i.bion(s) != null && i.bion(s).surGrille(); }
     static boolean prend(ItemStack s) { return bloc(s) || piece(s); }
@@ -29,10 +29,10 @@ final class Poseuse {
         if (piece(s.get(0))) return monter(l, b, p, s);
         BlockPos c = Automate.cible(b.getBlockPos(), p.pose); if (!l.isLoaded(c)) return 40; BlockState avant = l.getBlockState(c); if (!avant.canBeReplaced()) { Automate.montrer(b, p, Automate.PLEINE); return 40; }
         FakePlayer j = Automate.main(l); if (Foreuse.ferme(l, c, j)) { Automate.montrer(b, p, Automate.INTERDIT); return 40; } if (!Foreuse.libre(b, p)) { Automate.montrer(b, p, Automate.DUR); return 40; }
-        Direction d = p.pose.dir(); placer(j, Vec3.atCenterOf(b.getBlockPos()), d);
-        ItemStack un = s.get(0).copyWithCount(1); j.setItemInHand(InteractionHand.MAIN_HAND, un); boolean fait; try { fait = un.useOn(new UseOnContext(l, j, InteractionHand.MAIN_HAND, un, new BlockHitResult(Vec3.atCenterOf(c), d.getOpposite(), c, true))).consumesAction() && un.isEmpty(); } finally { j.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY); }
-        if (!fait) { Automate.montrer(b, p, Automate.DUR); return 20; } s.get(0).shrink(1); Automate.garder(l, b, p, s); Automate.montrer(b, p, Automate.MINE); b.rafraichir(); return 10;
+        if (!poserBloc(l, b.getBlockPos(), c, p.pose.dir(), s.get(0).copyWithCount(1))) { Automate.montrer(b, p, Automate.DUR); return 20; } s.get(0).shrink(1); Automate.garder(l, b, p, s); Automate.montrer(b, p, Automate.MINE); b.rafraichir(); return 10;
     }
+    /** Un bloc, posé là comme à la main. Faux : il n'y tient pas. */
+    static boolean poserBloc(ServerLevel l, BlockPos de, BlockPos c, Direction d, ItemStack un) { FakePlayer j = Automate.main(l); placer(j, Vec3.atCenterOf(de), d); j.setItemInHand(InteractionHand.MAIN_HAND, un); try { return un.useOn(new UseOnContext(l, j, InteractionHand.MAIN_HAND, un, new BlockHitResult(Vec3.atCenterOf(c), d.getOpposite(), c, true))).consumesAction() && un.isEmpty(); } finally { j.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY); } }
     private static void placer(FakePlayer j, Vec3 oeil, Direction d) { j.setPos(oeil.x, oeil.y - j.getEyeHeight(), oeil.z); j.setYRot(d.getAxis() == Direction.Axis.Y ? 0 : d.toYRot()); j.setYHeadRot(j.getYRot()); j.setXRot(d == Direction.UP ? -90 : d == Direction.DOWN ? 90 : 0); }
     /** Jusqu'où elle tend une pièce, en blocs. */ static final double PORTEE = 1;
     /** Une pièce : elle avance tout droit depuis la face jusqu'à toucher. Son avant regarde la poseuse, son haut est celui de la poseuse. */

@@ -57,6 +57,7 @@ public final class Capteurs {
     static final int RYTHME = 10, PAR_TOUR = 200;
     private static final Map<ServerLevel, Map<BlockPos, Long>> TOUS = new WeakHashMap<>();
     static void entrer(ServerLevel l, CadreBE b) { boolean un = false; for (Posee p : b.poses()) un |= Valeurs.capteur(p.pose.id()) != null; var m = TOUS.computeIfAbsent(l, k -> new LinkedHashMap<>()); if (un) m.putIfAbsent(b.getBlockPos().immutable(), l.getGameTime() + 1 + Math.floorMod(b.getBlockPos().hashCode(), RYTHME)); else m.remove(b.getBlockPos()); }
+    /** Il vient de changer de bloc : il regarde tout de suite. */ static void vite(ServerLevel l, BlockPos p) { var m = TOUS.get(l); if (m != null) m.computeIfPresent(p, (k, v) -> l.getGameTime() + 1); }
     static void vider() { TOUS.clear(); }
     static int nombre(ServerLevel l) { return TOUS.getOrDefault(l, Map.of()).size(); }
     static void tour(ServerLevel l) {
@@ -64,13 +65,13 @@ public final class Capteurs {
         if (dus.size() > PAR_TOUR) dus.sort(Comparator.comparingLong(m::get));
         for (BlockPos p : dus) {
             if (reste <= 0) break; if (!l.isLoaded(p) || !(l.getBlockEntity(p) instanceof CadreBE b)) { m.remove(p); continue; } m.put(p, t + RYTHME); boolean un = false;
-            for (Posee x : List.copyOf(b.poses())) { Regle r = Valeurs.capteur(x.pose.id()); if (r == null) continue; un = true; if (b.trouver(x.pose) != x) continue; boolean neuf = !x.reglage.contains(Valeurs.VAL); if (r.genre.image() && !neuf && t / RYTHME % 2 != 0) continue; reste -= r.genre.image() ? 4 : 1; mesurer(l, b, x, r); }
+            for (Posee x : List.copyOf(b.poses())) { Regle r = Valeurs.capteur(x.pose.id()); if (r == null) continue; un = true; if (b.trouver(x.pose) != x) continue; boolean neuf = !x.reglage.contains(Valeurs.VAL); if (r.genre.image() && !neuf && t / RYTHME % 2 != 0 && Robot.de(b) == null) continue; reste -= r.genre.image() ? 4 : 1; mesurer(l, b, x, r); }
             if (!un) m.remove(p);
         }
     }
     static void mesurer(ServerLevel l, CadreBE b, Posee x, Regle r) {
         boolean ecran = r.genre.image() && l.hasNearbyAlivePlayer(b.getBlockPos().getX(), b.getBlockPos().getY(), b.getBlockPos().getZ(), 24) && b.relies(x).stream().anyMatch(n -> n.p().pose.bion().leds() > 0 || Affiche.de(n.p().pose) != null);
-        var n = lire(l, Oeil.de(b.getBlockPos(), x.pose, r.genre == Genre.LIDAR), r, quoi(r, x), ecran); Valeurs.dire(b, x, n); if (b.isRemoved() || b.trouver(x.pose) != x) return; boolean v = passe(r, x, n.v()); if (!x.reglage.contains(Valeurs.VRAI) || v != x.reglage.getBoolean(Valeurs.VRAI)) Valeurs.tenir(b, x, v);
+        var n = lire(l, Oeil.de(b.getBlockPos(), x.pose, r.genre == Genre.LIDAR), r, quoi(r, x), ecran); Valeurs.dire(b, x, n); if (b.isRemoved() || b.trouver(x.pose) != x) return; boolean v = passe(r, x, n.v()); if (!x.reglage.contains(Valeurs.VRAI) || v != x.reglage.getBoolean(Valeurs.VRAI)) { Robot.sourd = Robot.loin(r); try { Valeurs.tenir(b, x, v); } finally { Robot.sourd = false; } }
     }
     // ce qu'on lui a réglé : `quoi`, `seuil`, `sous`
     static int quoi(Regle r, Posee x) { return Math.clamp(x.reglage.getInt("quoi"), 0, r.genre.quois.size() - 1); }

@@ -558,6 +558,21 @@ Trois capacités, toutes dans `machine` : `tension@1`, `chaleur@1`, `geste@1`. R
 - **Protégé** : tout geste qui change un bloc demande à `Foreuse.ferme`, comme une foreuse.
 - **Le jeu triche** : la lave ne refroidit pas ; un vrai module Seebeck fondrait contre elle ; un Peltier de 30 W mettrait des heures à geler un mètre cube ; l'aimant porte à trois blocs ; une roue de réaction ne ferait que pencher un cubion posé ; un condensateur ne perd rien au repos. Les accus ne s'usent pas.
 
+## Ce qui roule et ce qui marche (`Robot`, `client/Robots`, `outils/pieces-robots.py`, capacité `robot@1`)
+
+Le joueur monte ce qu'il veut dans un bloc ; des roues ou des pattes clipsées dessous en font un robot. Rien n'est propre à un modèle.
+
+- **`"machine": {"appui": {"type": "roue", "watts": 2}}`** : `roue` (motrice), `folle` ou `patte`. Le devant de la pièce est son côté dehors.
+- **Pas une entité** : tout le bloc saute au bloc suivant en un seul tour (`Robot.sauter`), ses pièces passent d'un `CadreBE` à l'autre, énergie comprise. Elles sont toujours dans un bloc et un seul : rien à perdre ni à doubler. Capteurs, programmes, radio et foreuses marchent sans rien savoir. En passant d'un terrain à l'autre, les deux sont écrits sur le disque tout de suite.
+- **Le trajet se dessine chez le joueur** (`CadreBE.Va`, `client/Robots`) : le décor cache le bloc, ses pièces glissent de l'ancien au nouveau avec deux tours de retard. Les boîtes marquées 3 tournent (roue) ou vont en alternance (patte).
+- **Ce qu'il lui faut** (`Robot.examiner`, seule règle) : une roue motrice de chaque côté, de quoi ne pas basculer (roue folle, deuxième essieu ou bion gyro), ou deux pattes de chaque côté ; une batterie ; tenir dans un bloc, sans câble ni pièce posée à côté. L'écran dit ce qui manque.
+- **Son devant** est là où regarde son premier capteur, sa pince ou sa foreuse ; sinon, là où regardait celui qui le conduit.
+- **Ses ordres** : à la main (clic sur une roue, les touches pour marcher), un joystick à 4 blocs ou par radio, ou les blocs « Avancer » et « Tourner », qui se suivent (16 au plus), avec « Quand il est arrivé » et « Quand il est bloqué ». Un simple signal le fait partir tout droit, un autre l'arrête ; s'il porte un capteur de distance qui regarde devant, il contourne ce qu'il voit, sinon il s'arrête contre. Il n'a aucun autre comportement.
+- **Une roue** s'arrête au bord d'un trou et devant une marche ; **une patte** passe un bloc de haut ou de bas. Devant quelqu'un, les deux s'arrêtent.
+- **Sa batterie** se remplit sans câble à l'arrêt contre une machine sous tension, ou posé dessus.
+- **Une porte** ouverte dans le même jeu se passe comme un bloc de plus. Vers une autre machine, il s'arrête devant.
+- **Le jeu triche** : il va de bloc en bloc et par quarts de tour ; une patte de 12 cm ne monterait pas un mètre ; la vitesse est la même quel que soit le poids ; la charge sans fil du xerbot passe par une bobine Qi de 5 W, ici par ce que la batterie accepte. Un écran ou un projecteur se redessine à l'arrivée, pas pendant le trajet.
+
 ## Projeter sur les surfaces (`Projection`, `client/Projecteurs`, `shaders/core/projection`)
 
 Capacité `projection@1`. `"machine": {"watts": 10, "projecteur": {"ouverture": 40, "portee": 8, "lumens": 20}}` : la pièce éclaire droit devant elle (le nord de sa forme), tant qu'elle a du courant. Un clic ou un signal l'arrête et la relance ; sur un tuyau, il faut une face batterie dans le cubion.

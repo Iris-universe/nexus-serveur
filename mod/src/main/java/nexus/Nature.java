@@ -10,14 +10,14 @@ import net.minecraft.core.Direction;
  */
 record Nature(/** 12 : elle ne marche qu'avec du 12 V, et ne prend rien sans lui. */ int volts, /** Watts de 12 V qu'elle donne au plus à sa machine. */ int douze,
               /** Elle fait du courant avec un écart de température : watts au plus, degrés qu'il faut pour ça. null : non. */ int[] chaud, /** Le côté qu'elle chauffe, sur sa forme au repos ; l'autre est le froid. */ Direction cote,
-              /** "li", "fer" ou "condo". */ String chimie, /** Elle garde sa machine à bonne température, et arrête les explosions. */ boolean abri, /** Un geste (Actionneur), ou "". */ String geste, /** Un signal, une radio ou un infrarouge la commande. */ boolean telecommande) {
-    static final Nature RIEN = new Nature(5, 0, null, Direction.NORTH, "li", false, "", false);
+              /** "li", "fer" ou "condo". */ String chimie, /** Elle garde sa machine à bonne température, et arrête les explosions. */ boolean abri, /** Un geste (Actionneur), ou "". */ String geste, /** Un signal, une radio ou un infrarouge la commande. */ boolean telecommande, /** Une roue ou une patte (Robot). null : non. */ Robot.Appui appui) {
+    static final Nature RIEN = new Nature(5, 0, null, Direction.NORTH, "li", false, "", false, null);
     static Nature lire(JsonObject o) {
         int v = n(o, "volts", 5, 5, 12); if (v != 5 && v != 12) throw new IllegalStateException("machine : volts 5 ou 12"); JsonObject c = o.has("chaud") ? o.getAsJsonObject("chaud") : null;
         Direction d = c == null ? Direction.NORTH : Connecteur.cote(Univers.texte(c, "cote", "nord")); if (d == null) throw new IllegalStateException("chaud : cote = nord, sud, est, ouest, haut ou bas");
         String chimie = o.has("reserve") ? Univers.texte(o.getAsJsonObject("reserve"), "chimie", "li") : "li", g = Univers.texte(o, "geste", "");
         if (!Set.of("li", "fer", "condo").contains(chimie)) throw new IllegalStateException("reserve : chimie = li, fer ou condo"); if (!g.isEmpty() && !Actionneur.GESTES.contains(g)) throw new IllegalStateException("machine : geste parmi " + String.join(", ", new TreeSet<>(Actionneur.GESTES)));
-        return new Nature(v, n(o, "douze", 0, 0, 1000), c == null ? null : new int[]{n(c, "watts", 1, 1, 1_000_000), n(c, "pour", 250, 1, 2000)}, d, chimie, o.has("abri") && o.get("abri").getAsBoolean(), g, o.has("telecommande") && o.get("telecommande").getAsBoolean());
+        return new Nature(v, n(o, "douze", 0, 0, 1000), c == null ? null : new int[]{n(c, "watts", 1, 1, 1_000_000), n(c, "pour", 250, 1, 2000)}, d, chimie, o.has("abri") && o.get("abri").getAsBoolean(), g, o.has("telecommande") && o.get("telecommande").getAsBoolean(), o.has("appui") ? Robot.Appui.lire(o.getAsJsonObject("appui")) : null);
     }
     private static int n(JsonObject o, String k, int d, int min, int max) { int v = o.has(k) ? o.get(k).getAsInt() : d; if (v < min || v > max) throw new IllegalStateException("machine : " + k + " de " + min + " à " + max); return v; }
     boolean condo() { return chimie.equals("condo"); }

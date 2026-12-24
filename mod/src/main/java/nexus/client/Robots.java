@@ -1,0 +1,87 @@
+package nexus.client;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.vertex.*;
+import java.util.*;
+import net.minecraft.client.*;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.*;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.*;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+import nexus.*;
+import org.joml.*;
+
+/**
+ * Le trajet d'un robot : son bloc a déjà sauté, ses pièces glissent de l'ancien au nouveau. Ses roues tournent de ce qu'elles roulent, ses pattes vont en alternance.
+ * Pendant ce temps le décor ne le montre pas ; à l'arrivée il le reprend, et on le dessine encore un instant : jamais d'image sans lui.
+ */
+public final class Robots {
+    /** Le trajet se montre deux tours en retard : le bloc suivant arrive avant que celui-ci soit fini, rien ne saccade. */ private static final int RETARD = 2, RESTE = 4;
+    private static final class Vue { List<BakedQuad> corps, leds; List<CadreBE.Vu> appuis; } private static final Map<CadreBE, Vue> TOUS = new WeakHashMap<>();
+    static void quitter() { TOUS.keySet().removeIf(Bascule::reste); }
+    public static void suivre(CadreBE b) { if (b.va == null) TOUS.remove(b); else TOUS.put(b, new Vue()); }
+    /** Le milieu de la jante, en mm. */ private static final double RAYON = .032;
+
+    static void dessin(RenderLevelStageEvent e) {
+        if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES || TOUS.isEmpty()) return; Minecraft mc = Minecraft.getInstance(); if (mc.level == null) return; Vec3 cam = e.getCamera().getPosition(); PoseStack ps = e.getPoseStack(); var buf = mc.renderBuffers().bufferSource(); boolean un = false;
+        for (CadreBE b : List.copyOf(TOUS.keySet())) {
+            if (b.isRemoved() || b.va == null) { TOUS.remove(b); continue; } if (b.getLevel() != mc.level) continue; var va = b.va; double t = mc.level.getGameTime() - va.t0() - RETARD + e.getPartialTick().getGameTimeDeltaPartialTick(false);
+            if (t >= va.duree() && !b.arrive) { b.arrive = true; b.requestModelDataUpdate(); mc.level.sendBlockUpdated(b.getBlockPos(), b.getBlockState(), b.getBlockState(), Block.UPDATE_ALL_IMMEDIATE); } if (t >= va.duree() + RESTE) { TOUS.remove(b); continue; }
+            BlockPos o = b.getBlockPos(); if (Vec3.atCenterOf(o).distanceToSqr(cam) > 96 * 96) continue; un = true; double p = java.lang.Math.clamp(t / va.duree(), 0, 1); robot(mc, ps, buf, b, TOUS.get(b), va, p, java.lang.Math.clamp((t - va.duree()) / RESTE, 0, 1), cam);
+        }
+        if (un) buf.endBatch(RenderType.cutout());
+    }
+    /** Où il en est de son trajet : en montant, il se hausse d'abord ; en descendant, il avance d'abord. */
+    private static Vec3 ou(CadreBE.Va va, double p) { double h = va.dy() == 0 ? p : va.dy() < 0 ? java.lang.Math.max(0, p * 1.8 - .8) : java.lang.Math.min(1, p * 1.8), y = va.dy() == 0 ? p : va.dy() < 0 ? java.lang.Math.min(1, p * 1.6) : java.lang.Math.max(0, p * 1.8 - .8); return new Vec3(va.dx() * (1 - h), va.dy() * (1 - y), va.dz() * (1 - h)); }
+    private static void robot(Minecraft mc, PoseStack ps, MultiBufferSource.BufferSource buf, CadreBE b, Vue v, CadreBE.Va va, double p, double fin, Vec3 cam) {
+        if (v.corps == null) { List<CadreBE.Vu> corps = new ArrayList<>(); v.appuis = new ArrayList<>(); for (var x : b.vus()) (mobile(x.pose()) ? v.appuis : corps).add(x); v.leds = new ArrayList<>(); v.corps = CadreModele.monde(corps, v.leds); }
+        BlockPos o = b.getBlockPos(); Vec3 d = ou(va, p); int l = LevelRenderer.getLightColor(mc.level, BlockPos.containing(o.getX() + .5 + d.x, o.getY() + .2 + java.lang.Math.max(0, d.y), o.getZ() + .5 + d.z));
+        ps.pushPose(); ps.translate(o.getX() + d.x - cam.x, o.getY() + d.y - cam.y, o.getZ() + d.z - cam.z); if (va.quart() != 0) { ps.translate(.5, 0, .5); ps.mulPose(com.mojang.math.Axis.YP.rotationDegrees((float) (90 * va.quart() * (1 - p)))); ps.translate(-.5, 0, -.5); }
+        VertexConsumer c = buf.getBuffer(RenderType.cutout()); for (BakedQuad q : v.corps) { float s = mc.level.getShade(q.getDirection(), q.isShade()); c.putBulkData(ps.last(), q, s, s, s, 1, l, OverlayTexture.NO_OVERLAY, true); } for (BakedQuad q : v.leds) c.putBulkData(ps.last(), q, 1, 1, 1, 1, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, true);
+        for (var x : v.appuis) appui(ps, c, x, va, p, fin, l);
+        ps.translate(-o.getX(), -o.getY(), -o.getZ()); for (Posee x : b.poses()) if (x.reglage.contains("fore")) Convois.automate(mc, ps, buf, b, x, mc.level.getGameTime(), 0); ps.popPose();
+    }
+    private static boolean mobile(Pose p) { return (p.bion().accueil() == 7 || p.bion().accueil() == 8) && Boites.brutes(p.id()) != null; }
+    /** Une roue ou une patte, là où elle est sur lui : ce qu'elle parcourt vient du trajet, ou du quart de tour. */
+    private static void appui(PoseStack ps, VertexConsumer c, CadreBE.Vu x, CadreBE.Va va, double p, double fin, int l) {
+        Pose q = x.pose(); Vec3 m = q.boite().getCenter(), dehors = Vec3.atLowerCornerOf(q.dir().getNormal()), v; double n; int[] mm = q.bion().enMm();
+        if (va.quart() != 0) { Vec3 r = new Vec3(m.x - .5, 0, m.z - .5); v = new Vec3(0, -va.quart(), 0).cross(r); n = r.length() * java.lang.Math.PI / 2; v = v.lengthSqr() < 1e-6 ? Vec3.ZERO : v.normalize(); } else { v = new Vec3(-va.dx(), 0, -va.dz()); n = v.length(); }
+        ps.pushPose(); ps.translate(m.x, m.y, m.z); ps.mulPose(Rot.q(q.rot())); Impression.piece(c, ps.last(), q.id(), -1, false, l);
+        if (q.bion().accueil() == 8) {
+            // la hanche est au bout qui se clipse ; deux pattes voisines, ou face à face, ne sont jamais en l'air ensemble
+            Direction.Axis a = q.dir().getClockWise().getAxis(); int rang = java.lang.Math.floorDiv(q.min(a), java.lang.Math.max(1, q.dim(a))) + (q.dir().getAxisDirection() == Direction.AxisDirection.POSITIVE ? 1 : 0); double k = va.quart() != 0 ? 1 : 2, th = 2 * java.lang.Math.PI * (k * p + (rang & 1) / 2.), force = (1 - fin) * (va.suit() ? 1 : java.lang.Math.min(1, p * 5));
+            double sens = new Vec3(0, 1, 0).cross(dehors).dot(v); ps.translate(0, 0, mm[2] / 2048.); ps.mulPose(com.mojang.math.Axis.YP.rotationDegrees((float) (-sens * 20 * java.lang.Math.sin(th) * force))); ps.mulPose(com.mojang.math.Axis.XP.rotationDegrees((float) (16 * (1 - java.lang.Math.cos(th)) / 2 * force))); ps.translate(0, 0, -mm[2] / 2048.);
+        } else { double tours = java.lang.Math.round(n / (2 * java.lang.Math.PI * RAYON) * 4) / 4., sens = new Vec3(0, 1, 0).cross(v).dot(dehors.scale(-1)); ps.mulPose(com.mojang.math.Axis.ZP.rotationDegrees((float) (360 * tours * p * java.lang.Math.signum(java.lang.Math.round(sens * 10))))); }
+        Impression.piece(c, ps.last(), q.id(), -1, true, l); ps.popPose();
+    }
+
+    // --- le piloter -------------------------------------------------------------------------------------------------------------------------------
+    public static void vu(Reseau.RobotVu v) { Minecraft mc = Minecraft.getInstance(); if (mc.screen instanceof Manette m) m.v = v; else if (v.ouvre() && mc.screen == null) mc.setScreen(new Manette(v)); }
+    /** Les touches pour marcher le conduisent ; en bas, sans assombrir : on le regarde rouler. */
+    static final class Manette extends Ecrans.Base {
+        private Reseau.RobotVu v; private int marche, tourne, tours;
+        Manette(Reseau.RobotVu v) { super("Robot", 176, 104); this.v = v; }
+        @Override protected void init() { super.init(); gy = height - haut - 26; }
+        @Override public void renderBackground(GuiGraphics g, int mx, int my, float p) { g.fill(gx, gy, gx + larg, gy + haut, Ecrans.NUIT); g.renderOutline(gx, gy, larg, haut, Ecrans.TRAIT); g.fill(gx, gy, gx + larg, gy + 1, Ecrans.VIF); }
+        private static boolean tenue(KeyMapping k) { return k.getKey().getType() == InputConstants.Type.KEYSYM && InputConstants.isKeyDown(Minecraft.getInstance().getWindow().getWindow(), k.getKey().getValue()); }
+        private void dire(int m, int t) { if (m == marche && t == tourne && (m == 0 && t == 0 || ++tours % 10 != 0)) return; marche = m; tourne = t; PacketDistributor.sendToServer(new Reseau.RobotOrdre(m, t, false, false)); }
+        private int sm, st; private void outils() { PacketDistributor.sendToServer(new Reseau.RobotOrdre(0, 0, true, false)); }
+        /** Espace : ses outils, bras ou foreuse. */ @Override public boolean keyPressed(int k, int s, int m) { if (minecraft.options.keyJump.matches(k, s) && v.outils() > 0) { outils(); return true; } return super.keyPressed(k, s, m); }
+        @Override public void tick() { var o = minecraft.options; int m = (tenue(o.keyUp) ? 1 : 0) - (tenue(o.keyDown) ? 1 : 0), t = (tenue(o.keyRight) ? 1 : 0) - (tenue(o.keyLeft) ? 1 : 0); dire(m != 0 ? m : sm, t != 0 ? t : st); }
+        @Override public boolean mouseReleased(double x, double y, int b) { sm = st = 0; return super.mouseReleased(x, y, b); }
+        @Override public void removed() { PacketDistributor.sendToServer(new Reseau.RobotOrdre(0, 0, false, true)); super.removed(); }
+        private void touche(GuiGraphics g, int mx, int my, int x, int y, String t, int m, int r) { bouton(g, mx, my, gx + x, gy + y, 50, 24, t, true, m != 0 && marche == m || r != 0 && tourne == r, () -> { sm = m; st = r; dire(m, r); }); }
+        @Override void dessin(GuiGraphics g, int mx, int my) {
+            t(g, "Robot", gx + 10, gy + 9, Ecrans.CLAIR); if (v.charge() >= 0) droite(g, v.charge() + " %", gx + larg - 10, gy + 9, v.charge() > 15 ? Ecrans.GRIS : Ecrans.VIF);
+            touche(g, mx, my, 63, 24, "Avance", 1, 0); touche(g, mx, my, 9, 51, "◀ Tourne", 0, -1); touche(g, mx, my, 63, 51, "Recule", -1, 0); touche(g, mx, my, 117, 51, "Tourne ▶", 0, 1);
+            if (v.outils() > 0) bouton(g, mx, my, gx + 117, gy + 24, 50, 24, "Outils", true, v.outils() == 2, this::outils);
+            serre(g, v.mot().isEmpty() ? "Tes touches pour marcher le conduisent" : v.mot(), gx + 10, gy + 86, 156, v.mot().isEmpty() ? Ecrans.GRIS : Ecrans.VIF);
+        }
+    }
+    private Robots() {}
+}

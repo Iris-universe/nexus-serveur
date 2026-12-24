@@ -47,17 +47,17 @@ public final class Serrure {
 
     // --- en main ----------------------------------------------------------------------------------------------------------------------------
     /** Carte ou télécommande en main, un coffre ou une porte s'ouvrent quand même. */
-    static boolean laisse(ServerLevel l, BlockPos p, String id) { return (a(id, "carte") || a(id, "telecommande")) && ouvrable(l, p); }
+    static boolean laisse(ServerLevel l, BlockPos p, String id) { return (a(id, "carte") || a(id, "telecommande") || a(id, "manette")) && ouvrable(l, p); }
     /** Vrai : c'était une carte ou une télécommande, l'objet a déjà servi. */
     static boolean utiliser(ServerPlayer j, ItemStack s) {
-        if (!(s.getItem() instanceof BionItem i)) return false; String id = i.id(s); boolean carte = a(id, "carte"), tele = !carte && a(id, "telecommande"); if (!carte && !tele) return false; if (j.getCooldowns().isOnCooldown(s.getItem()) || j.isSpectator()) return true; j.getCooldowns().addCooldown(s.getItem(), 8);
-        if (carte) presenter(j, s); else zapper(j, s); return true;
+        if (!(s.getItem() instanceof BionItem i)) return false; String id = i.id(s); boolean carte = a(id, "carte"), tele = !carte && a(id, "telecommande"), man = !carte && !tele && a(id, "manette"); if (!carte && !tele && !man) return false; if (j.getCooldowns().isOnCooldown(s.getItem()) || j.isSpectator()) return true; j.getCooldowns().addCooldown(s.getItem(), 8);
+        if (carte) presenter(j, s); else if (man) Robot.manette(j, s); else zapper(j, s); return true;
     }
-    private record Vise(CadreBE be, Posee p) {}
-    private static Vise viser(ServerPlayer j, double n) { ServerLevel l = j.serverLevel(); Vec3 a = j.getEyePosition(), d = j.getViewVector(1); var h = l.clip(new net.minecraft.world.level.ClipContext(a, a.add(d.scale(n)), net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, j)); return h.getType() == HitResult.Type.BLOCK && l.getBlockEntity(h.getBlockPos()) instanceof CadreBE b && b.vise(h.getLocation().subtract(Vec3.atLowerCornerOf(h.getBlockPos())), false) instanceof Posee p ? new Vise(b, p) : null; }
+    record Vise(CadreBE be, Posee p) {}
+    static Vise viser(ServerPlayer j, double n) { ServerLevel l = j.serverLevel(); Vec3 a = j.getEyePosition(), d = j.getViewVector(1); var h = l.clip(new net.minecraft.world.level.ClipContext(a, a.add(d.scale(n)), net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, j)); return h.getType() == HitResult.Type.BLOCK && l.getBlockEntity(h.getBlockPos()) instanceof CadreBE b && b.vise(h.getLocation().subtract(Vec3.atLowerCornerOf(h.getBlockPos())), false) instanceof Posee p ? new Vise(b, p) : null; }
     private static CompoundTag donnees(ItemStack s) { return Paquet.de(s).copyTag(); }
-    private static void garder(ItemStack s, CompoundTag t) { s.set(Registre.DONNEES.get(), CustomData.of(t)); }
-    private static void dire(ServerPlayer j, String s) { j.displayClientMessage(Component.literal(s), true); }
+    static void garder(ItemStack s, CompoundTag t) { s.set(Registre.DONNEES.get(), CustomData.of(t)); }
+    static void dire(ServerPlayer j, String s) { j.displayClientMessage(Component.literal(s), true); }
 
     // --- la carte ---------------------------------------------------------------------------------------------------------------------------
     static final int CARTES = 32;

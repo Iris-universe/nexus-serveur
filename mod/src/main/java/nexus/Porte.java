@@ -183,10 +183,12 @@ public class Porte extends Entity {
     }
     /** Pour un cubion sur tuyau : son tuyau s'arrête devant un portail ; où reprend-il, tout droit derrière le double ? null : nulle part, ou sur une autre machine. */
     record Suite(ServerLevel monde, BlockPos pos) {}
-    static Suite derriere(Level l, BlockPos ici, Direction d) {
+    static Suite derriere(Level l, BlockPos ici, Direction d) { Suite s = suite(l, ici, d); return s != null && s.monde.getBlockState(s.pos).getBlock() instanceof TuyauBlock ? s : null; }
+    /** Le bloc de l'autre côté du cadre, chargé ; dans le même jeu seulement. */
+    static Suite suite(Level l, BlockPos ici, Direction d) {
         if (d.getAxis() == Direction.Axis.Y || !(l instanceof ServerLevel)) return null; Vec3 c = Vec3.atCenterOf(ici.relative(d));
         for (Porte p : l.getEntitiesOfClass(Porte.class, new AABB(ici.relative(d)))) { if (!p.grande() || !p.ouverte() || p.vers == null || !p.vers.ici() || !p.getBoundingBox().contains(c) || Math.abs(p.normale().dot(Vec3.atLowerCornerOf(d.getNormal()))) < .9) continue;
-            ServerLevel w = l.getServer().getLevel(p.vers.cle()); if (w == null || !w.hasChunkAt(BlockPos.containing(p.vers.x(), 0, p.vers.z()))) continue; BlockPos q = BlockPos.containing(arrivee(w, p.vers).add(c.subtract(p.position()))).relative(d); if (w.isLoaded(q) && w.getBlockState(q).getBlock() instanceof TuyauBlock) return new Suite(w, q); }
+            ServerLevel w = l.getServer().getLevel(p.vers.cle()); if (w == null || !w.hasChunkAt(BlockPos.containing(p.vers.x(), 0, p.vers.z()))) continue; BlockPos q = BlockPos.containing(arrivee(w, p.vers).add(c.subtract(p.position()))).relative(d); if (w.isLoaded(q)) return new Suite(w, q); }
         return null;
     }
     private void regarder(ServerLevel l) {

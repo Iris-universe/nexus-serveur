@@ -110,7 +110,7 @@ public final class Commandes {
     /** 1 haut, 2 droite, 3 bas, 4 gauche : un cubion sur tuyau avance, recule ou tourne ; en haut les machines marchent, en bas elles s'arrêtent. */
     private static void diriger(CadreBE b, Posee x, int k) {
         retenir(b, x, HAUT + k - 1); if (genre(x.pose.id()) != Genre.CLAVIER) for (var n : b.relies(x)) Programme.evenement(n.be(), n.p(), Programme.Sorte.TOUCHE, HAUT + k - 1);
-        piloter(b, x, k == 1 ? 1 : k == 3 ? -1 : 0, k == 2 ? 1 : k == 4 ? -1 : 0); if (k == 1 || k == 3) Automate.commander(b.relies(x), k == 1);
+        piloter(b, x, k == 1 ? 1 : k == 3 ? -1 : 0, k == 2 ? 1 : k == 4 ? -1 : 0); if ((k == 1 || k == 3) && !Robot.est(b)) Automate.commander(b.relies(x), k == 1);
     }
     // --- compter, apprendre, regarder, parler ---------------------------------------------------------------------------------------------
     private static void compter(CadreBE b, Posee x, int n) { Valeurs.dire(b, x, etat(x, Math.clamp(n, 0, 9999))); }
@@ -122,7 +122,9 @@ public final class Commandes {
     private static void retenir(CadreBE b, Posee de, int k) {
         long t = b.getLevel().getGameTime(); for (var n : b.relies(de)) if (n.p() != de && genre(n.p().pose.id()) == Genre.MACRO && n.p().reglage.getBoolean("apprend")) { int[] s = n.p().reglage.getIntArray("suite"); if (s.length >= SUITE || s.length == 0 && k == LACHEE) continue; s = Arrays.copyOf(s, s.length + 1); s[s.length - 1] = (int) (s.length == 1 ? 0 : Math.clamp(t - n.p().recu, 0, ATTENTE)) << 8 | k; n.p().recu = t; n.p().reglage.putIntArray("suite", s); n.be().setChanged(); }
     }
-    private static final class Jeu { final CadreBE b; final int[] s; int i; long t; Jeu(CadreBE b, Posee x) { this.b = b; s = x.reglage.getIntArray("suite"); t = b.getLevel().getGameTime() + 1; } }
+    /** Son bloc a changé de place (Robot) : ce qu'il rejoue continue. */
+    static void deplacer(CadreBE a, CadreBE b, Map<Posee, Posee> neuves) { for (Posee x : List.copyOf(JEUX.keySet())) if (JEUX.get(x).b == a && neuves.get(x) instanceof Posee n) { Jeu q = JEUX.remove(x); q.b = b; JEUX.put(n, q); } }
+    private static final class Jeu { CadreBE b; final int[] s; int i; long t; Jeu(CadreBE b, Posee x) { this.b = b; s = x.reglage.getIntArray("suite"); t = b.getLevel().getGameTime() + 1; } }
     private static final Map<Posee, Jeu> JEUX = new IdentityHashMap<>();
     /** Il refait la suite, au même rythme. S'il y a un clavier dans la machine, c'est lui qui l'écrit. */
     private static void jouer(ServerLevel l) {
@@ -143,7 +145,7 @@ public final class Commandes {
     static final int PRES = 4;
     /** Les cubions sur tuyau tout près ; avec un bion radio, tous ceux qui en ont un aussi, à 128 blocs. */
     static void piloter(CadreBE b, Posee x, int marche, int tourne) {
-        boolean radio = CadreBE.contient(b.relies(x), "bion_radio"); Vec3 o = Capteurs.milieu(b.getBlockPos(), x); int n = radio ? Radio.PORTEE : PRES;
+        boolean radio = CadreBE.contient(b.relies(x), "bion_radio"); Vec3 o = Capteurs.milieu(b.getBlockPos(), x); int n = radio ? Radio.PORTEE : PRES; Robot.piloter((ServerLevel) b.getLevel(), o, radio, marche, tourne);
         for (CubionTuyau c : ((ServerLevel) b.getLevel()).getEntitiesOfClass(CubionTuyau.class, new AABB(o, o).inflate(n), c -> { double d = c.distanceToSqr(o); return d <= PRES * PRES || radio && c.radio() && d <= n * n; })) c.manette(marche, tourne);
     }
 

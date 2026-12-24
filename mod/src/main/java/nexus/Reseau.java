@@ -218,6 +218,19 @@ public final class Reseau {
         @Override public Type<Mains> type() { return T; }
     }
 
+    /** Un robot qu'on pilote : ce qui l'empêche de bouger, ou "" ; sa charge en %, ou -1 sans batterie. */
+    public record RobotVu(boolean ouvre, String mot, int charge, /** 0 il n'a pas d'outil, 1 arrêtés, 2 en marche. */ int outils) implements CustomPacketPayload {
+        static final Type<RobotVu> T = Reseau.type("robot");
+        static final StreamCodec<ByteBuf, RobotVu> C = StreamCodec.composite(ByteBufCodecs.BOOL, RobotVu::ouvre, ByteBufCodecs.stringUtf8(128), RobotVu::mot, ByteBufCodecs.VAR_INT, RobotVu::charge, ByteBufCodecs.VAR_INT, RobotVu::outils, RobotVu::new);
+        @Override public Type<RobotVu> type() { return T; }
+    }
+    /** Ce que tiennent ses touches, redit tant qu'elles sont tenues. fin : il pose la manette. */
+    public record RobotOrdre(int marche, int tourne, /** Ses outils font l'inverse. */ boolean outils, boolean fin) implements CustomPacketPayload {
+        static final Type<RobotOrdre> T = Reseau.type("robot_ordre");
+        static final StreamCodec<ByteBuf, RobotOrdre> C = StreamCodec.composite(ByteBufCodecs.VAR_INT, RobotOrdre::marche, ByteBufCodecs.VAR_INT, RobotOrdre::tourne, ByteBufCodecs.BOOL, RobotOrdre::outils, ByteBufCodecs.BOOL, RobotOrdre::fin, RobotOrdre::new);
+        @Override public Type<RobotOrdre> type() { return T; }
+    }
+
     /** La télécommande d'un cubion sur tuyau : a avance, r recule, s stop, g et d tournent, m monter dessus. Les lettres du vrai programme. */
     public record Telecommande(int entite, char quoi) implements CustomPacketPayload {
         static final Type<Telecommande> T = Reseau.type("telecommande");
@@ -507,6 +520,7 @@ public final class Reseau {
         r.playToClient(PortailVu.T, PortailVu.C, (p, c) -> nexus.client.Voyages.pupitre(p));
         r.playToServer(PortailGeste.T, PortailGeste.C, (p, c) -> Portail.geste((ServerPlayer) c.player(), p));
         r.playToServer(Telecommande.T, Telecommande.C, (p, c) -> { if (c.player().level().getEntity(p.entite) instanceof CubionTuyau x && c.player().mayBuild() && c.player().distanceToSqr(x) < 400) x.ordre((ServerPlayer) c.player(), p.quoi); });
+        r.playToClient(RobotVu.T, RobotVu.C, (p, c) -> nexus.client.Robots.vu(p)); r.playToServer(RobotOrdre.T, RobotOrdre.C, (p, c) -> Robot.geste((ServerPlayer) c.player(), p));
         r.playToClient(MagasinVu.T, MagasinVu.C, (p, c) -> nexus.client.Ecrans.magasin(p));
         r.playToClient(EtalVu.T, EtalVu.C, (p, c) -> nexus.client.Ecrans.etal(p));
         r.playToServer(Commander.T, Commander.C, (p, c) -> { ServerPlayer j = (ServerPlayer) c.player(); if (pres(j)) ouvrirMagasin(j, dire(Magasin.commander(j, p.panier, p.x, p.z), "Commande partie")); });

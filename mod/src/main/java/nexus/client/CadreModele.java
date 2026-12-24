@@ -34,9 +34,13 @@ public class CadreModele extends BakedModelWrapper<BakedModel> implements IDynam
         if (cote != null) return List.of();
         List<CadreBE.Vu> vus = d.get(CadreBE.VUS);
         if (vus == null) return List.of();
+        return monde(vus, null);
+    }
+    /** Tout ce qu'un bloc montre. leds : où mettre à part ce qui brille ; null : avec le reste. */
+    static List<BakedQuad> monde(List<CadreBE.Vu> vus, List<BakedQuad> leds) {
         List<BakedQuad> l = new ArrayList<>();
         var caches = caches(vus);
-        for (var v : vus) if (!caches.contains(v) && !v.reglage().contains("imp") && !v.reglage().contains("bouge") && !v.reglage().contains("bra") && nexus.Rayon.de(v.pose()) != nexus.Rayon.Geste.RUBIK) { boolean s1 = seule(v.pose(), vus); l.addAll(quads(v.pose(), v.on(), s1, Pose.N, teinte(v.reglage()), v.clips().caches() | Clips.absents(v.pose().bion(), v.reglage()))); if (v.reglage().contains("mon")) l.addAll(placer(Clips.montage(v.pose().bion(), v.reglage()), v.pose(), s1, Pose.N)); if (!v.clips().joints().isEmpty()) Clips.joints(l, v.clips().joints(), v.on()); if (!v.clips().pattes().isEmpty()) Clips.pattes(l, v.clips().pattes()); if (v.on() && v.pose().bion().leds() > 0) l.addAll(placer(Matrice.leds(v.pose().bion().leds(), v.reglage()), v.pose(), s1, Pose.N)); }
+        for (var v : vus) if (!caches.contains(v) && !v.reglage().contains("imp") && !v.reglage().contains("bouge") && !v.reglage().contains("bra") && nexus.Rayon.de(v.pose()) != nexus.Rayon.Geste.RUBIK) { boolean s1 = seule(v.pose(), vus); l.addAll(quads(v.pose(), v.on(), s1, Pose.N, teinte(v.reglage()), v.clips().caches() | Clips.absents(v.pose().bion(), v.reglage()))); if (v.reglage().contains("mon")) l.addAll(placer(Clips.montage(v.pose().bion(), v.reglage()), v.pose(), s1, Pose.N)); if (!v.clips().joints().isEmpty()) Clips.joints(l, v.clips().joints(), v.on()); if (!v.clips().pattes().isEmpty()) Clips.pattes(l, v.clips().pattes()); if (v.on() && v.pose().bion().leds() > 0) (leds == null ? l : leds).addAll(placer(Matrice.leds(v.pose().bion().leds(), v.reglage()), v.pose(), s1, Pose.N)); }
         return l;
     }
     /** Un cubion fermé sur ses six côtés ne montre plus son intérieur : inutile de le dessiner. */

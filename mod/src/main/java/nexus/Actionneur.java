@@ -23,14 +23,14 @@ import net.minecraft.world.phys.*;
  * Même vie que les autres faces autonomes (Automate) : des rendez-vous, un interrupteur, les mêmes protections que la foreuse.
  */
 final class Actionneur {
-    static final Set<String> GESTES = Set.of("souffle", "froid", "chaud", "servo", "moteur", "roue", "vibreur", "air", "aimant");
+    static final Set<String> GESTES = Set.of("souffle", "froid", "chaud", "servo", "moteur", "roue", "vibreur", "air", "aimant", "bras");
     /** Ils font une chose quand on les met en marche, puis se rendorment ; posés, ils attendent. */ private static final Set<String> COUPS = Set.of("moteur", "roue");
     static final TagKey<Item> FER = TagKey.create(Registries.ITEM, Registre.id("aimante"));
     static final int PORTEE = 5;
 
     /** Dans combien de ticks la réveiller ; -1 : quand quelque chose change. */
     static int avancer(ServerLevel l, CadreBE b, Posee p, Automate.Cle k, Automate.Etat x, long t) {
-        var r = Univers.role(p.pose.id()); String g = r.nature().geste(); if (g.equals("aimant")) return aimant(l, b, p, k);
+        var r = Univers.role(p.pose.id()); String g = r.nature().geste(); if (g.equals("aimant")) return aimant(l, b, p, k); if (g.equals("bras")) return Bras.avancer(l, b, p, k, x, t);
         // au premier réveil, un servo ou un moteur ne bouge pas : il attend qu'on le lui dise
         if ((COUPS.contains(g) || g.equals("servo")) && !p.reglage.contains("vu")) { p.reglage.putBoolean("vu", false); dormir(b, p); Automate.montrer(b, p, Automate.ARRET); return -1; }
         boolean marche = !Automate.arretee(p); if (!marche && !(g.equals("servo") && p.reglage.getBoolean("vu"))) { x.fin = 0; if (!COUPS.contains(g) || p.reglage.getInt("fore") == Automate.MINE) Automate.montrer(b, p, Automate.ARRET); return -1; }
