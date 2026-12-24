@@ -3,9 +3,13 @@ cat <<'F'
 Des fichiers   ls   cd DOSSIER   cat FICHIER   cp   mv   rm   mkdir
 Écrire         nano texte.txt      Ctrl+O enregistre, Ctrl+X sort
 Programmer     lua   python   sh   (python est MicroPython)
+Un bion en USB  bion   bion lire   bion ecrire FICHIER   bion aide
+Le réseau      voisins   ping   telnet   wget   nc   (Wi-Fi, 64 m, entre
+               ordinateurs du jeu ; pas d'Internet dans ce Linux)
 La machine     free -m   df -h   top   uname -a   dmesg
 Éteindre       poweroff            Redémarrer   reboot
-Deux terminaux de plus : Alt+F2, Alt+F3
+Deux terminaux de plus : Alt+F2, Alt+F3 ; le bureau : Alt+F1
+Fenêtres       F12 passe à la suivante
 Un deuxième disque arrive dans /media/disque2
 Licences       cat /usr/share/licences.txt
 F

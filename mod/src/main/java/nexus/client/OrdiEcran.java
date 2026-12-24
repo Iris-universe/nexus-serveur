@@ -15,7 +15,9 @@ public final class OrdiEcran extends Screen {
     public static void ouvrir(Ordi.Ouvre o) { Minecraft mc = Minecraft.getInstance(); if (mc.screen == null) mc.setScreen(new OrdiEcran(o)); }
     private void dire(int quoi, int a, int b) { PacketDistributor.sendToServer(new Ordi.Geste(o.id(), quoi, a, b)); }
     @Override public boolean isPauseScreen() { return false; }
-    @Override public void removed() { dire(6, 0, 0); }
+    /** Une page s'ouvre par-dessus : il reste assis là. */ boolean garde;
+    @Override protected void init() { garde = false; }
+    @Override public void removed() { if (!garde) dire(6, 0, 0); }
     @Override public void renderBackground(GuiGraphics g, int mx, int my, float p) { renderTransparentBackground(g); }
     @Override public void render(GuiGraphics g, int mx, int my, float p) {
         super.render(g, mx, my, p); double e = minecraft.getWindow().getGuiScale(); float w = (float) (width * e), h = (float) (height * e - 26 * e), q = Math.min(w / o.l(), h / o.h()); q = q >= 1 ? (float) Math.floor(q) : q; k = (float) (q / e); x0 = Math.round((width - o.l() * k) / 2 * e) / (float) e; y0 = Math.round((height - 10 - o.h() * k) / 2 * e) / (float) e;

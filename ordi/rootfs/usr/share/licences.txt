@@ -7,6 +7,7 @@ Ce système est fait de logiciels libres :
   ncurses 6.5 (MIT-X11)       les menus en texte
   Lua 5.4.7 (MIT)             le langage lua
   MicroPython 1.24.1 (MIT)    le langage python
+  bureau (GPL-2.0)            fenêtres, fichiers, éditeur ; sa fonte vient de Linux
 Sources exactes, corrections et recettes : Nexus-linux-sources.tar, à côté du
 téléchargement du modpack (même adresse). La machine : Sedna (MIT).
 Aucune garantie, dans la limite permise par la loi.

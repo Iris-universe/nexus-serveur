@@ -1,0 +1,4 @@
+#!/bin/sh
+# voisins : les ordinateurs à portée de Wi-Fi, et moi
+[ -e /sys/class/net/eth0 ] || { echo "pas de carte Wi-Fi"; exit 1; }
+echo "moi   $(ip -4 -o addr show eth0 | awk '{sub("/.*","",$4); print $4}')"; bion reseau

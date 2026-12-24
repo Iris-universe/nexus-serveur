@@ -21,7 +21,8 @@ public final class Telephone extends Ecrans.Base {
     /** Ce que le navigateur sait faire ; à part, pour que le jeu démarre sans MCEF. */
     interface Page { boolean pret(); String panne(); void taille(int l, int h, double zoom); void dessiner(GuiGraphics g, int x, int y, int l, int h); void aller(String u); void retour(); void recharger(); void souris(int x, int y); void bouton(int x, int y, int b, boolean bas); void molette(int x, int y, double d); void touche(int k, int s, int m, boolean bas); void lettre(char c, int m); void fermer(); }
     private static Page page;
-    private static boolean possible() { return ModList.get().isLoaded("mcef"); }
+    /** Le navigateur d'un ordinateur a servi : le téléphone retrouve sa page, ou tout se ferme. */ static void rendre(Page p) { if (page == null) p.fermer(); p.aller(chez == null ? ACCUEIL : chez); }
+    static boolean possible() { return ModList.get().isLoaded("mcef"); }
     public static void ouvrir() { Minecraft.getInstance().setScreen(new Telephone()); }
     /** On quitte le monde : la page se ferme, son adresse reste. */
     static void quitter() { if (page != null) { page.fermer(); if (chez != null) page.aller(ACCUEIL); page = null; } capte = VIDE; onglet = 0; lus = 0; chez = null; }

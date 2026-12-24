@@ -6,6 +6,8 @@ mount -o remount,rw,noatime,commit=5 /
 loadkmap < /usr/share/clavier.kmap
 n=$(sed -n 's/.*nom=\([a-z0-9-]*\).*/\1/p' /proc/cmdline); [ -s /etc/hostname ] && n=$(cat /etc/hostname); hostname "${n:-ordi}"
 ip link set lo up 2>/dev/null
+# une carte Wi-Fi : son adresse vient de son numéro (10.77.x.y), sans rien demander à personne. Seulement les ordinateurs du jeu à portée
+[ -e /sys/class/net/eth0 ] && { m=$(cat /sys/class/net/eth0/address); y=$((0x${m##*:})); m=${m%:*}; [ $y = 0 ] && y=1; [ $y = 255 ] && y=254; ip addr add 10.77.$((0x${m##*:})).$y/16 dev eth0; ip link set eth0 up; }
 [ -b /dev/vdb ] && mount -o noatime /dev/vdb /media/disque2
 for s in /etc/init.d/S*; do [ -x "$s" ] && "$s" start; done
 [ -x /root/.demarrage ] && /root/.demarrage &

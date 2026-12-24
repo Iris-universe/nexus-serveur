@@ -19,7 +19,8 @@ racine() {
   cp "$S/busybox/busybox" "$r/bin/"; ${X}strip "$r/bin/busybox"; tr '\n' '\0' < <("$ICI/liens.sh" "$S/busybox") | while IFS= read -r -d '' l; do [ -e "$r$l" ] || ln -s /bin/busybox "$r$l"; done
   cp "$S/lua/src/lua" "$S/nano/src/nano" "$r/usr/bin/"; cp "$S/micropython/ports/unix/build-standard/micropython" "$r/usr/bin/"; ln -s micropython "$r/usr/bin/python"; ${X}strip "$r"/usr/bin/{lua,nano,micropython}
   python3 "$ICI/clavier.py" "$r/usr/share/clavier.kmap" "$R/clavier.txt"
-  for c in "$ICI"/programmes/*.c; do [ -e "$c" ] && "$CCM" $PLAT -Wall -o "$r/usr/bin/$(basename "$c" .c)" "$c" -lm; done
+  { echo 'static const unsigned char fonte[4096] = {'; sed 's,/\*.*\*/,,' "$S/linux/lib/fonts/font_8x16.c" | grep -oE '0x[0-9a-fA-F]{2}\b' | tail -4096 | tr '\n' ','; echo '};'; } > "$S/fonte.h"
+  for c in "$ICI"/programmes/*.c; do [ -e "$c" ] && "$CCM" $PLAT -Wall -Wno-misleading-indentation -Wno-format-truncation -I"$S" -o "$r/usr/bin/$(basename "$c" .c)" "$c" -lm; done
   cp -r "$ICI"/rootfs/. "$r/"; chmod +x "$r"/etc/init.d/* "$r"/usr/bin/* "$r"/sbin/* 2>/dev/null || true; ls -laL "$r/usr/bin" "$r/bin/busybox" | awk '$5>20000{print $5,$9}' | sort -n | tail; du -sh "$r"
   # deux tailles : la même chose, plus ou moins de place. Les blocs vides ne pèsent rien une fois comprimés
   for t in 64 128; do rm -f "$S/disque-$t.img"; SOURCE_DATE_EPOCH=1798070400 fakeroot sh -c "chown -R 0:0 '$r'; mknod '$r/dev/console' c 5 1; mknod '$r/dev/null' c 1 3; mke2fs -q -t ext4 -b 1024 -L systeme -U 6e657875-7300-4f52-4449-000000000$(printf %03d $t) -E hash_seed=6e657875-7300-4f52-4449-000000000001,lazy_itable_init=0,lazy_journal_init=0 -O ^metadata_csum,^64bit,^huge_file -J size=1 -m 1 -N 8192 -d '$r' '$S/disque-$t.img' ${t}M; rm '$r/dev/console' '$r/dev/null'"; gzip -9nc "$S/disque-$t.img" > "$R/disque-$t.gz"; done; ls -la "$R"; }

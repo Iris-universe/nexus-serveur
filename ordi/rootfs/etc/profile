@@ -1,4 +1,8 @@
 export PATH=/sbin:/usr/sbin:/bin:/usr/bin:/root/bin HOME=/root EDITOR=nano TERM=linux LANG=fr_CH.UTF-8 TZ=CET-1CEST,M3.5.0,M10.5.0/3 LUA_INIT=
 export PS1='\[\e[1;35m\]\h\[\e[0m\] \[\e[1;36m\]\w\[\e[0m\] $ '
 alias ll='ls -la' ls='ls --color=auto'; cd
+# le premier terminal ouvre le bureau ; on le quitte pour un terminal tout simple par : killall bureau
+[ "$SHLVL" = 1 ] && [ "$(tty)" = /dev/tty1 ] && [ -z "$BUREAU" ] && bureau
 [ "$SHLVL" = 1 ] && { printf '\033c'; cat /etc/motd 2>/dev/null; }
+[ -n "$BUREAU" ] && [ ! -e /run/salut ] && { : > /run/salut; cat /etc/motd; }
+true

@@ -75,16 +75,23 @@ public final class Ordi {
     // --- ce qui est branché -------------------------------------------------------------------------------------------------------------------
     record Bout(CadreBE b, Posee p) {}
     /** Ce qui est au bout des câbles de cette pièce, dans l'ordre de ses prises. */
-    private static List<Bout> branches(ServerLevel l, CadreBE b, Posee p) {
+    private static List<Bout> branches(ServerLevel l, CadreBE b, Posee p) { return branches(l, b, p, true); }
+    private static List<Bout> branches(ServerLevel l, CadreBE b, Posee p, boolean ordi) {
         List<Bout> r = new ArrayList<>(); if (p.pose.bion() == null) return r; for (Montage.Point a : p.pose.bion().montage().accroches()) { if (!a.type().equals("usb-c")) continue; double[] v = Montage.point(p.pose, a);
-            for (Posee c : b.poses()) { if (!c.pose.montee() || c.reglage.getString("paire").length() < 3 || c.pose.boite().inflate(.003).distanceToSqr(new Vec3(v[0], v[1], v[2]).scale(1 / 1024.)) > 1e-7 || !Montage.prevue(List.of(p), c.pose)) continue; if (Liaison.autre(l, b, c) instanceof Bout o) for (Posee q : o.b.poses()) if (q != o.p && de(q.pose.id()) != null && Montage.prevue(List.of(q), o.p.pose)) { r.add(new Bout(o.b, q)); break; } } }
+            for (Posee c : b.poses()) { if (!c.pose.montee() || c.reglage.getString("paire").length() < 3 || c.pose.boite().inflate(.003).distanceToSqr(new Vec3(v[0], v[1], v[2]).scale(1 / 1024.)) > 1e-7 || !Montage.prevue(List.of(p), c.pose)) continue; if (Liaison.autre(l, b, c) instanceof Bout o) for (Posee q : o.b.poses()) if (q != o.p && de(q.pose.id()) != null == ordi && Montage.prevue(List.of(q), o.p.pose)) { r.add(new Bout(o.b, q)); break; } } }
         return r;
+    }
+
+    /** Ce qui n'est pas de l'ordinateur, au bout de ses câbles : la prise USB d'un groupe de bions. */
+    static List<Bout> bouts(Marche m) {
+        List<Bout> r = new ArrayList<>(); CadreBE b = m.cle.cadre(); Posee c = b == null ? null : b.trouver(m.cle.pose); if (c == null) return r; Montee x = Montee.lire(b, c); List<Bout> file = new ArrayList<>(m.ecrans); file.addAll(m.claviers); if (x.gpu != null) file.add(new Bout(b, x.gpu)); file.add(new Bout(b, x.carte));
+        for (Bout f : file) if (!f.b.isRemoved()) for (Bout o : branches(m.cle.l, f.b, f.p, false)) if (r.stream().noneMatch(y -> y.p == o.p)) r.add(o); return r;
     }
 
     // --- une machine allumée ----------------------------------------------------------------------------------------------------------------------
     private record Envoi(int ecran, boolean neuve, byte[] z, Set<UUID> qui) {}
     static final class Marche {
-        private static int suite = 1 + new Random().nextInt(1 << 20); final int id = suite++; final Cle cle; final String signature; final Unite.Plan plan; final String carte; final List<String> noms; volatile Unite unite; volatile String panne; volatile boolean dort; final long depuis; private long eteint; double chaud;
+        private static int suite = 1 + new Random().nextInt(1 << 20); final int id = suite++; final Cle cle; final String signature; final Unite.Plan plan; final String carte; final List<String> noms; volatile Unite unite; volatile String panne; volatile boolean dort; final long depuis; private long eteint; double chaud; final Prise prise = new Prise();
         final ReentrantLock verrou = new ReentrantLock(); final Queue<Envoi> sorties = new ConcurrentLinkedQueue<>(); List<Bout> ecrans = List.of(), claviers = List.of(), souris = List.of(); final Map<UUID, Integer> mains = new ConcurrentHashMap<>();
         @SuppressWarnings("unchecked") final Set<UUID>[] voient = new Set[]{Set.of(), Set.of()}; @SuppressWarnings("unchecked") private final Set<UUID>[] prets = new Set[]{new HashSet<UUID>(), new HashSet<UUID>()}; private final long[] prochaine = new long[2]; private final Deflater zip = new Deflater(4);
         Marche(Cle c, String s, Unite.Plan p, String carte, List<String> noms) { this.noms = noms; cle = c; signature = s; plan = p; this.carte = carte; depuis = c.l.getGameTime(); }
@@ -109,7 +116,7 @@ public final class Ordi {
     private static ExecutorService disques;
     private static void tourner() {
         while (fils != null) { boolean encore = false; synchronized (CREDIT) { long t = System.nanoTime(); CREDIT.set(Math.min(50_000_000, CREDIT.get() + (long) ((t - rempli) * regle.coeurs))); rempli = t; }
-            for (Marche m : MARCHES) { Unite u = m.unite; if (u == null || m.dort || u.arretee || !m.verrou.tryLock()) continue; try { if (CREDIT.get() <= 0) break; long p = u.tranche(4_000_000); CREDIT.addAndGet(-p); CPU.addAndGet(p); m.peindre(u); encore |= u.retard(); } catch (Throwable e) { com.mojang.logging.LogUtils.getLogger().error("Un ordinateur s'est arrêté", e); u.arretee = true; } finally { m.verrou.unlock(); } }
+            for (Marche m : MARCHES) { Unite u = m.unite; if (u == null || m.dort || u.arretee || !m.verrou.tryLock()) continue; try { if (CREDIT.get() <= 0) break; long p = u.tranche(4_000_000); CREDIT.addAndGet(-p); CPU.addAndGet(p); m.prise.lire(u); m.prise.trames(u); m.peindre(u); encore |= u.retard(); } catch (Throwable e) { com.mojang.logging.LogUtils.getLogger().error("Un ordinateur s'est arrêté", e); u.arretee = true; } finally { m.verrou.unlock(); } }
             if (!encore || CREDIT.get() <= 0) try { Thread.sleep(3); } catch (InterruptedException e) { return; } }
     }
     private static Path dossier(MinecraftServer s, String quoi) { return s.getWorldPath(LevelResource.ROOT).resolve(quoi); }
@@ -190,10 +197,10 @@ public final class Ordi {
         if (!BIPS.isEmpty()) BIPS.entrySet().removeIf(e -> { long t = e.getKey().l.getGameTime() - e.getValue()[1]; if (t % 5 == 0 && t / 5 < e.getValue()[0]) e.getKey().l.playSound(null, e.getKey().pos, SoundEvents.NOTE_BLOCK_BIT.value(), SoundSource.BLOCKS, .35f, 1.8f); return t > 40; });
         for (Marche m : MARCHES) {
             for (Envoi e; (e = m.sorties.poll()) != null; ) { var v = new Image(m.id, e.ecran, m.plan.l(), m.plan.h(), e.neuve, e.z); for (UUID u : e.qui) if (s.getPlayerList().getPlayer(u) instanceof ServerPlayer j && j.connection.hasChannel(Image.T)) PacketDistributor.sendToPlayer(j, v); }
-            if ((m.cle.l.getGameTime() + m.id) % 10 != 0) continue;
+            m.prise.tour(m); if ((m.cle.l.getGameTime() + m.id) % 10 != 0) continue;
             if (!m.cle.l.isLoaded(m.cle.pos)) { MARCHES.remove(m); liberer(m); figer(m); continue; } CadreBE b = m.cle.cadre(); Posee c = b == null ? null : b.trouver(m.cle.pose); if (c == null) { couper(m); continue; } Montee x = Montee.lire(b, c); long age = m.cle.l.getGameTime() - m.depuis;
             if (m.panne != null) { couper(m); bips(m.cle, 4); continue; } if (m.unite != null && m.unite.arretee || age > 40 && !Machines.sous(m.cle.l, m.cle.pos, x.alim.pose)) { couper(m); continue; }
-            brancher(m, x, b); chaleur(m, x); regarder(m, s);
+            brancher(m, x, b); chaleur(m, x); regarder(m, s); m.prise.regarder(m);
         }
     }
     /** Sans ventirad il chauffe en un quart de minute, et freine pour ne pas griller ; sans ventilateur, un peu, et plus tard. */
@@ -211,7 +218,7 @@ public final class Ordi {
     private static void regarder(Marche m, MinecraftServer s) {
         boolean pres = eveil; List<Set<UUID>> v = List.of(new HashSet<>(), new HashSet<>());
         for (ServerPlayer j : m.cle.l.players()) { double d = j.position().distanceTo(Vec3.atCenterOf(m.cle.pos)); pres |= d < REVEIL; for (int i = 0; i < m.ecrans.size(); i++) if (j.position().distanceTo(Vec3.atCenterOf(m.ecrans.get(i).b.getBlockPos())) < VUE) { v.get(i).add(j.getUUID()); pres = true; } }
-        for (int i = 0; i < 2; i++) if (!m.voient[i].equals(v.get(i))) m.voient[i] = Set.copyOf(v.get(i)); m.mains.keySet().removeIf(u -> !v.get(0).contains(u) && !v.get(1).contains(u)); if (m.unite == null) return; if (m.dort && pres) m.unite.reprendre(); m.dort = !pres;
+        for (int i = 0; i < 2; i++) if (!m.voient[i].equals(v.get(i))) m.voient[i] = Set.copyOf(v.get(i)); m.mains.keySet().removeIf(u -> !v.get(0).contains(u) && !v.get(1).contains(u)); if (m.unite == null) return; if (m.dort && pres) m.unite.reprendre(); m.dort = !pres && System.getProperty("nexus.essai.voyage") == null;
     }
 
     // --- s'en servir -------------------------------------------------------------------------------------------------------------------------------------
@@ -248,6 +255,6 @@ public final class Ordi {
         static final Type<Geste> T = new Type<>(Registre.id("ordi_geste")); static final StreamCodec<RegistryFriendlyByteBuf, Geste> C = StreamCodec.of((b, v) -> { b.writeVarInt(v.id); b.writeByte(v.quoi); b.writeVarInt(v.a); b.writeVarInt(v.b); }, b -> new Geste(b.readVarInt(), b.readByte(), b.readVarInt(), b.readVarInt()));
         @Override public Type<Geste> type() { return T; }
     }
-    static void brancher(net.neoforged.neoforge.network.registration.PayloadRegistrar r) { var o = r.optional(); o.playToClient(Image.T, Image.C, (p, c) -> nexus.client.Ordis.recevoir(p)); o.playToClient(Ouvre.T, Ouvre.C, (p, c) -> nexus.client.OrdiEcran.ouvrir(p)); o.playToServer(Geste.T, Geste.C, (p, c) -> geste((ServerPlayer) c.player(), p)); }
+    static void brancher(net.neoforged.neoforge.network.registration.PayloadRegistrar r) { var o = r.optional(); o.playToClient(Image.T, Image.C, (p, c) -> nexus.client.Ordis.recevoir(p)); o.playToClient(Ouvre.T, Ouvre.C, (p, c) -> nexus.client.OrdiEcran.ouvrir(p)); o.playToClient(Prise.Page.T, Prise.Page.C, (p, c) -> nexus.client.Navigateur.proposer(p)); o.playToServer(Geste.T, Geste.C, (p, c) -> geste((ServerPlayer) c.player(), p)); }
     private Ordi() {}
 }

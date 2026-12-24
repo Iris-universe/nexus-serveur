@@ -1,0 +1,28 @@
+#!/bin/sh
+# bion : le programme d'un bion branché en USB-C, par la prise du jeu (/dev/hvc0).
+P=${BION_PRISE:-/dev/hvc0}
+usage() { cat <<'F'
+bion                       les bions branchés
+bion lire [N]              le programme du bion N (le premier si rien)
+bion ecrire FICHIER [N]    lui donne ce programme
+bion aide                  ce que ce bion sait faire
+Un programme : une étape par ligne, chacune mène à la suivante.
+  bouton                   un départ : quand on appuie
+    note 12
+    attendre 0.5           en secondes
+    lumiere 2
+Une étiquette et une flèche pour sauter : « a: note 5 », « attendre 1 -> a ».
+F
+}
+demander() { # la demande sur l'entrée ; « ok » et ses lignes, ou l'erreur
+  k=0; until mkdir /run/bion.verrou 2>/dev/null; do k=$((k+1)); [ $k -gt 8 ] && break; sleep 1; done; trap "rmdir /run/bion.verrou 2>/dev/null" EXIT; exec 3<>"$P" || { echo "pas de prise ici" >&2; return 1; }; stty -F "$P" raw -echo 2>/dev/null
+  while read -t 0 -r x <&3; do read -r x <&3; done; cat >&3
+  read -t 5 -r e <&3 || { echo "la prise ne répond pas" >&2; return 1; }; [ "$e" = ok ] || r=1; [ "$e" = ok ] || echo "${e#non }" >&2
+  while IFS= read -t 5 -r l <&3 && [ "$l" != . ]; do printf '%s\n' "$l"; done; exec 3<&-; return ${r:-0}; }
+case ${1:-} in
+  "") echo bions | demander | awk '{print NR "  " $0} END {if (!NR) print "aucun : relie la prise USB-C d'"'"'un bion à l'"'"'ordinateur"}';;
+  lire|aide) echo "$1 ${2:-}" | demander;;
+  ecrire) [ -r "${2:-}" ] || { echo "bion ecrire FICHIER [N]" >&2; exit 1; }; { echo "ecrire ${3:-}"; cat "$2"; echo; echo .; } | demander && echo "programmé";;
+  reseau) echo reseau | demander;; web) echo "web ${2:-}" | demander;;
+  *) usage;;
+esac
