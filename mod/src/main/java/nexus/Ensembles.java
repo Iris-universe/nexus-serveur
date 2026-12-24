@@ -68,7 +68,7 @@ public final class Ensembles {
     private static double cout(String k, Map<String, List<net.minecraft.world.item.crafting.CraftingRecipe>> r, Map<String, Double> vus, Set<String> pile) {
         Double la = vus.get(k); if (la != null) return la; int p = Catalogue.prix(k); if (p > 0) return p; var b = Catalogue.BIONS.get(k); if (b != null && !b.recette().isEmpty()) return b.cout();
         if (k.startsWith("minecraft:")) { Integer v = Magasin.RACHAT.get(k.substring(10)); if (v != null) return v; if (!r.containsKey(k) || pile.size() > 6) return 1; }
-        if (!pile.add(k)) return 1e9; double mieux = 1e9;
+        if (Magasin.RACHAT.get("nexus:" + k) instanceof Integer v) return v; if (!pile.add(k)) return 1e9; double mieux = 1e9;
         for (var x : r.getOrDefault(k, List.of())) { double t = 0; for (var g : x.getIngredients()) { if (g.isEmpty()) continue; double m = 1e9; for (ItemStack s : g.getItems()) m = Math.min(m, cout(nomDe(s), r, vus, pile)); t += m; if (t >= mieux * 64) break; } mieux = Math.min(mieux, t / Math.max(1, x.getResultItem(Univers.serveur().registryAccess()).getCount())); }
         pile.remove(k); if (mieux >= 1e9) return k.startsWith("minecraft:") ? 1 : 0; mieux = Math.max(1, mieux); if (pile.isEmpty()) vus.put(k, mieux); return mieux;
     }

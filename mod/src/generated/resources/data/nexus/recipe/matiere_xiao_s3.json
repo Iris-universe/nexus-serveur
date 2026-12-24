@@ -1,0 +1,31 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "tag": "c:silicon"
+  },
+  {
+   "tag": "c:silicon"
+  },
+  {
+   "tag": "c:ingots/copper"
+  },
+  {
+   "tag": "c:ingots/tin"
+  },
+  {
+   "tag": "c:dusts/redstone"
+  },
+  {
+   "tag": "c:nuggets/iron"
+  },
+  {
+   "tag": "c:nuggets/gold"
+  }
+ ],
+ "result": {
+  "id": "nexus:xiao_s3",
+  "count": 1
+ }
+}

@@ -32,5 +32,18 @@
  "key.nexus.regarder": "Inspect held bion",
  "key.nexus.rendus": "Universe visuals: all, no shaders, none",
  "nexus.configuration.rendus": "Universe visuals",
- "nexus.configuration.rendus.tooltip": "TOUT: sky, fog, light and shaders. SANS_SHADERS: simple visuals. AUCUN: like the base game."
+ "nexus.configuration.rendus.tooltip": "TOUT: sky, fog, light and shaders. SANS_SHADERS: simple visuals. AUCUN: like the base game.",
+ "block.nexus.minerai_etain": "Tin Ore",
+ "block.nexus.minerai_etain_profond": "Deepslate Tin Ore",
+ "item.nexus.etain_brut": "Raw Tin",
+ "item.nexus.lingot_etain": "Tin Ingot",
+ "block.nexus.minerai_lithium": "Lithium Ore",
+ "block.nexus.minerai_lithium_profond": "Deepslate Lithium Ore",
+ "item.nexus.lithium_brut": "Raw Lithium",
+ "item.nexus.lingot_lithium": "Lithium Ingot",
+ "block.nexus.minerai_neodyme": "Neodymium Ore",
+ "block.nexus.minerai_neodyme_profond": "Deepslate Neodymium Ore",
+ "item.nexus.neodyme_brut": "Raw Neodymium",
+ "item.nexus.lingot_neodyme": "Neodymium Ingot",
+ "item.nexus.silicium": "Silicon wafer"
 }

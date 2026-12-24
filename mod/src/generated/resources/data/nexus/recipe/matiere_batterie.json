@@ -1,0 +1,22 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "tag": "c:ingots/lithium"
+  },
+  {
+   "tag": "c:ingots/copper"
+  },
+  {
+   "tag": "c:ingots/iron"
+  },
+  {
+   "item": "minecraft:paper"
+  }
+ ],
+ "result": {
+  "id": "nexus:batterie",
+  "count": 2
+ }
+}

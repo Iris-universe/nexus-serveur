@@ -1,0 +1,13 @@
+{
+ "type": "minecraft:blasting",
+ "category": "misc",
+ "group": "lingot_neodyme",
+ "ingredient": {
+  "tag": "c:ores/neodymium"
+ },
+ "result": {
+  "id": "nexus:lingot_neodyme"
+ },
+ "experience": 0.7,
+ "cookingtime": 100
+}

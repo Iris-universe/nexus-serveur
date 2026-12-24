@@ -1,0 +1,13 @@
+{
+ "type": "minecraft:blasting",
+ "category": "misc",
+ "ingredient": {
+  "tag": "c:gems/quartz"
+ },
+ "result": {
+  "id": "nexus:silicium",
+  "count": 2
+ },
+ "experience": 0.3,
+ "cookingtime": 200
+}

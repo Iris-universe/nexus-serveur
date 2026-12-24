@@ -1,0 +1,19 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "tag": "c:ingots/tin"
+  },
+  {
+   "tag": "c:ingots/copper"
+  },
+  {
+   "tag": "c:nuggets/gold"
+  }
+ ],
+ "result": {
+  "id": "nexus:pogo",
+  "count": 2
+ }
+}

@@ -1,0 +1,10 @@
+{
+ "type": "neoforge:add_features",
+ "biomes": "#minecraft:is_overworld",
+ "features": [
+  "nexus:minerai_etain",
+  "nexus:minerai_lithium",
+  "nexus:minerai_neodyme"
+ ],
+ "step": "underground_ores"
+}

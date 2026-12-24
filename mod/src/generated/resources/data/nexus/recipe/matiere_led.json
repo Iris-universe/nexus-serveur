@@ -1,0 +1,22 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "tag": "c:silicon"
+  },
+  {
+   "tag": "c:ingots/copper"
+  },
+  {
+   "tag": "c:ingots/tin"
+  },
+  {
+   "tag": "c:glass_blocks/cheap"
+  }
+ ],
+ "result": {
+  "id": "nexus:led",
+  "count": 1
+ }
+}

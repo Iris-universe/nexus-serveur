@@ -1,0 +1,13 @@
+{
+ "type": "minecraft:smelting",
+ "category": "misc",
+ "group": "lingot_lithium",
+ "ingredient": {
+  "tag": "c:raw_materials/lithium"
+ },
+ "result": {
+  "id": "nexus:lingot_lithium"
+ },
+ "experience": 0.7,
+ "cookingtime": 200
+}

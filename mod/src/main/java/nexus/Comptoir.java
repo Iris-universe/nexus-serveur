@@ -40,7 +40,7 @@ final class Comptoir {
     private static ItemStack prendre(ServerLevel l, CadreBE b, Posee p, ItemStack s, boolean essai) {
         ItemStack r = s.copy(); Ligne x = ligne(l, b, p); if (x != null) { r = x.mettre(r, essai); if (!essai && r.getCount() < s.getCount()) Chaine.de(l).reveiller(x); } if (r.isEmpty()) return ItemStack.EMPTY; UUID u = compte(p); var id = BuiltInRegistries.ITEM.getKey(r.getItem());
         if (u != null && r.getComponentsPatch().isEmpty()) {
-            if (gravat(r)) return ItemStack.EMPTY; Integer v = id.getNamespace().equals("minecraft") ? Magasin.RACHAT.get(id.getPath()) : null;
+            if (gravat(r)) return ItemStack.EMPTY; Integer v = Magasin.rachat(id);
             if (v != null) { Banque q = Banque.de(l.getServer()); int n = (int) Math.min(r.getCount(), Math.max(0, q.resteAVendre(u, jour(l)) / v)); if (n > 0) { if (!essai) { q.vendu(u, jour(l), (long) n * v); Automate.reveiller(b); } r.shrink(n); if (r.isEmpty()) return ItemStack.EMPTY; } }
         }
         List<ItemStack> g = Automate.soute(p); int avant = g.stream().mapToInt(ItemStack::getCount).sum(), n = r.getCount(); Ligne.ranger(g, r); if (g.size() <= BACS) { if (!essai) Automate.garder(l, b, p, g); return ItemStack.EMPTY; }

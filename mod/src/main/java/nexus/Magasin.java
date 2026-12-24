@@ -18,6 +18,7 @@ public final class Magasin {
     static {
         RACHAT.put("copper_ingot", 1); RACHAT.put("redstone", 1); RACHAT.put("lapis_lazuli", 1); RACHAT.put("quartz", 1); RACHAT.put("iron_ingot", 2); RACHAT.put("amethyst_shard", 2);
         RACHAT.put("gold_ingot", 5); RACHAT.put("emerald", 20); RACHAT.put("diamond", 40);
+        RACHAT.put("nexus:lingot_etain", 2); RACHAT.put("nexus:silicium", 2); RACHAT.put("nexus:lingot_lithium", 4); RACHAT.put("nexus:lingot_neodyme", 6);
     }
     /** Vaisseaux en l'air (perdus à l'arrêt du serveur, pas la commande : elle reste dans la banque). */
     private static final Set<UUID> EN_VOL = new HashSet<>();
@@ -39,10 +40,13 @@ public final class Magasin {
         b.setDirty(); Progres.fait(j, "commander");
         return null;
     }
+    /** Le nom court pour un objet du jeu, le nom complet pour un autre. */
+    public static Item rachete(String id) { return BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(id)); }
+    static Integer rachat(net.minecraft.resources.ResourceLocation id) { return RACHAT.get(id.getNamespace().equals("minecraft") ? id.getPath() : id.toString()); }
     public static String vendre(ServerPlayer j, String id) {
         Integer p = RACHAT.get(id);
         if (p == null) return "Pas racheté ici";
-        Item it = BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(id));
+        Item it = rachete(id);
         Banque b = Banque.de(j.server);
         long jour = j.server.overworld().getDayTime() / 24000;
         int max = (int) Math.min(64, b.resteAVendre(j.getUUID(), jour) / p);

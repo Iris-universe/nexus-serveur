@@ -32,5 +32,18 @@
  "key.nexus.regarder": "Regarder ce que j'ai en main",
  "key.nexus.rendus": "Rendus des univers : tout, sans shaders, aucun",
  "nexus.configuration.rendus": "Rendus des univers",
- "nexus.configuration.rendus.tooltip": "TOUT : ciel, brouillard, lumière et shaders. SANS_SHADERS : le rendu simple. AUCUN : comme le jeu de base."
+ "nexus.configuration.rendus.tooltip": "TOUT : ciel, brouillard, lumière et shaders. SANS_SHADERS : le rendu simple. AUCUN : comme le jeu de base.",
+ "block.nexus.minerai_etain": "Minerai d'étain",
+ "block.nexus.minerai_etain_profond": "Minerai profond d'étain",
+ "item.nexus.etain_brut": "Étain brut",
+ "item.nexus.lingot_etain": "Lingot d'étain",
+ "block.nexus.minerai_lithium": "Minerai de lithium",
+ "block.nexus.minerai_lithium_profond": "Minerai profond de lithium",
+ "item.nexus.lithium_brut": "Lithium brut",
+ "item.nexus.lingot_lithium": "Lingot de lithium",
+ "block.nexus.minerai_neodyme": "Minerai de néodyme",
+ "block.nexus.minerai_neodyme_profond": "Minerai profond de néodyme",
+ "item.nexus.neodyme_brut": "Néodyme brut",
+ "item.nexus.lingot_neodyme": "Lingot de néodyme",
+ "item.nexus.silicium": "Plaquette de silicium"
 }

@@ -97,7 +97,7 @@ public final class Ecrans {
             }
             else for (var e : Magasin.RACHAT.entrySet()) {
                 int x = gx + 8 + i % 2 * 109, y = gy + 27 + i / 2 * 24; i++;
-                ItemStack s = objet("minecraft", e.getKey());
+                ItemStack s = new ItemStack(Magasin.rachete(e.getKey()));
                 carte(g, mx, my, x, y, s, s.getHoverName().getString(), e.getValue() + " cr", minecraft.player.getInventory().countItem(s.getItem()));
                 zones.add(new Zone(x, y, 106, 23, () -> PacketDistributor.sendToServer(new Reseau.Vendre(e.getKey()))));
             }
