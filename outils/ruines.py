@@ -1,6 +1,6 @@
 """Les ruines du nexus dans le monde de base : antenne abandonnée, atelier en ruine, cubion géant à demi enterré, portail éteint. Écrites en .nbt, appelées par ressources.py.
 Rares, posées sur la surface des chunks neufs ; seulement des pièces du mod, donc pareil en solo et sur tous les serveurs. Chacune a de quoi servir : à réparer, à démonter, ou dans son tonneau."""
-import gzip, random, struct
+import gzip, math, random, struct
 NORD, SUD, OUEST, EST, HAUT, BAS = 8, 12, 16, 20, 4, 0
 def st(x): b = x.encode(); return struct.pack(">H", len(b)) + b
 def tag(v):
@@ -53,26 +53,28 @@ def atelier(r):
     b[3, 3, 3] = B("exposed_copper_bulb", lit=False, powered=False)
     return (L, 5, P), b
 def geant(r):
-    """Un cubion de onze blocs, penché dans la terre : douze barres claires, des faces sombres dont une matrice qui luit encore. On y entre par la face cassée."""
-    b = {}; N = 11; S = 7   # S : sa part enterrée
+    """Un cubion de quinze blocs tombé du ciel, penché et planté dans la terre : douze barres claires, des faces sombres, une matrice qui luit encore. Une brèche au sud, au ras du sol, et dedans un plancher de terre."""
+    b = {}; N, S, R = 21, 8, 7.5; m = (N - 1) / 2; ax, az = math.radians(17), math.radians(13); sol = S - 1
     for x in range(N):
         for y in range(N):
             for z in range(N):
-                bords = sum(v in (0, N - 1) for v in (x, y, z)); yy = y
-                if bords >= 2: b[x, yy, z] = B("quartz_block" if r.random() < .75 else "calcite" if r.random() < .6 else "diorite")
-                elif bords == 1: b[x, yy, z] = B(r.choice(("gray_concrete", "gray_concrete", "gray_concrete", "cyan_terracotta", "deepslate_tiles")))
-                else: b[x, yy, z] = B("air")
-    for i in range(4):   # la matrice, au nord, au-dessus du sol
-        for j in range(2): b[2 + 2 * i, 7 + 2 * j, 0] = B("verdant_froglight" if (i + j) % 3 else "ochre_froglight", axis="y") if r.random() < .8 else B("gray_stained_glass")
-    for x in range(3, 8):   # le toit crevé, et de quoi descendre
-        for z in range(4, 9):
-            if (x - 5) ** 2 + (z - 6) ** 2 < 6: b[x, N - 1, z] = B("air")
-    for y in range(1, N): b[5, y, 9] = B("weathered_copper_grate", waterlogged=False) if y < N - 1 else b[5, y, 9]; b[5, y, 8] = B("ladder", facing="north", waterlogged=False)
-    for x in range(1, N - 1):
-        for z in range(1, N - 1):
-            if r.random() < .35: b[x, 1, z] = B(r.choice(("coarse_dirt", "gravel", "moss_carpet", "rooted_dirt")))
-    b[2, 1, 2] = tonneau("geant"); b[8, 1, 2] = tonneau("geant"); b[5, 1, 3] = B("chiseled_copper"); b[5, 2, 3] = cadre(*cubion(28, 0, 28, ("bion_interface", 1, 0, 0, NORD), ("bion_radio", 2, 0, 4, NORD))); b[3, 1, 6] = cadre(pose("face_matrice_16", 16, 0, 20), pose("bion_ir", 40, 0, 30)); b[8, 1, 7] = cadre(pose("dock", 20, 0, 20))
-    for x, z in ((1, 8), (9, 1)): b[x, 1, z] = B("verdant_froglight", axis="y")
+                X, Y, Z = x - m, y - m, z - m; Y, Z = Y * math.cos(ax) + Z * math.sin(ax), Z * math.cos(ax) - Y * math.sin(ax); X, Y = X * math.cos(az) + Y * math.sin(az), Y * math.cos(az) - X * math.sin(az)
+                d = sorted(R - abs(v) for v in (X, Y, Z))
+                if d[0] < 0: continue
+                if d[1] < 2: b[x, y, z] = B("quartz_block" if r.random() < .8 else "calcite" if r.random() < .6 else "diorite")
+                elif d[0] < 1.25:
+                    u, v = X + 5, Y + 5
+                    if Z < 0 and R + Z < 1.25 and u % 3 < 1.9 and v % 3 < 1.9 and 0 <= u < 11 and 0 <= v < 11: b[x, y, z] = B("ochre_froglight" if (u // 3 + v // 3) % 4 == 1 else "verdant_froglight", axis="y") if (u // 3 * 5 + v // 3 * 3) % 7 else B("gray_stained_glass")
+                    else: b[x, y, z] = B(r.choice(("gray_concrete", "gray_concrete", "gray_concrete", "cyan_terracotta", "deepslate_tiles")))
+                elif y <= sol: b[x, y, z] = B(r.choice(("coarse_dirt", "rooted_dirt", "gravel", "moss_block")) if y == sol else "dirt")
+                else: b[x, y, z] = B("air")
+    M = int(m)
+    for x in range(M - 2, M + 3):   # la brèche
+        for y in range(sol + 1, sol + 5):
+            for z in range(M + 3, N):
+                if (x, y, z) in b and abs(x - M) + (y - sol - 1) < 4 + (z % 2): b[x, y, z] = B("air")
+    for x, z in ((M - 3, M + 2), (M + 3, M - 2)): b[x, sol, z] = B("verdant_froglight", axis="y")
+    f = sol + 1; b[M - 3, f, M - 3] = tonneau("geant"); b[M + 3, f, M - 3] = tonneau("geant"); b[M, f, M - 3] = B("chiseled_copper"); b[M, f + 1, M - 3] = cadre(*cubion(28, 0, 28, ("bion_interface", 1, 0, 0, NORD), ("bion_radio", 2, 0, 4, NORD))); b[M - 2, f, M] = cadre(pose("face_matrice_16", 16, 0, 20))
     return (N, N, N), b, S
 def portail(r):
     """Un cadre de portail 3 × 3 dont il manque des blocs. Complété, et branché, il se rallume comme un neuf."""
@@ -86,7 +88,7 @@ def portail(r):
             if (x in (2, 6) or y in (1, 5)) and (x, y) not in ((6, 4), (6, 5), (5, 5), (2, 5)): b[x, y, 2] = A
     b[7, 1, 3] = A; b[8, 1, 1] = B("exposed_copper_bulb", lit=False, powered=False); b[1, 1, 3] = tonneau("portail"); b[0, 1, 2] = B("amethyst_cluster", facing="up", waterlogged=False); b[6, 1, 1] = B("small_amethyst_bud", facing="up", waterlogged=False)
     return (9, 6, 5), b
-RUINES = {"antenne": (antenne, 30, 12, 0), "atelier": (atelier, 34, 14, 0), "geant": (geant, 44, 18, -7), "portail": (portail, 40, 16, 0)}   # espacement, écart, décalage en hauteur
+RUINES = {"antenne": (antenne, 30, 12, 0), "atelier": (atelier, 34, 14, 0), "geant": (geant, 44, 18, -8), "portail": (portail, 40, 16, 0)}   # espacement, écart, décalage en hauteur
 def it(n, bas=1, haut=1, poids=1): return {"type": "minecraft:item", "name": n if ":" in n else "nexus:" + n, "weight": poids, "functions": [{"function": "minecraft:set_count", "count": {"type": "minecraft:uniform", "min": bas, "max": haut}}]}
 BUTIN = {
  "antenne": [(1, [it("radio_rx"), it("radio_tx")]), (3, [it("etain_brut", 2, 5, 3), it("minecraft:copper_ingot", 3, 8, 3), it("cable", 2, 6, 2), it("xiao_c3", 1, 1, 1)])],
