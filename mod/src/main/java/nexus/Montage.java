@@ -13,7 +13,8 @@ import net.minecraft.world.phys.*;
  * @param creux une frame : on monte des pièces dedans, elles partent avec elle
  * @param fait ce que deviennent deux exemplaires montés ensemble (deux demi-frames font un cubion), ou vide
  */
-public record Montage(List<Point> accroches, List<Point> prises, boolean creux, String fait) {
+public record Montage(List<Point> accroches, List<Point> prises, boolean creux, String fait, /** Ses côtés pleins, quand elle est creuse : de la tôle, on ne prend rien au travers. */ Set<Direction> parois) {
+    Montage(List<Point> accroches, List<Point> prises, boolean creux, String fait) { this(accroches, prises, creux, fait, Set.of()); }
     /** Où, en mm depuis le coin de la pièce au repos, et vers où ça regarde. `cran` : le côté qui doit tomber sur celui de l'autre (un détrompeur) ; null : elle se monte dans les quatre sens. */
     public record Point(String type, float x, float y, float z, Direction vers, Direction cran) { Point(String type, float x, float y, float z, Direction vers) { this(type, x, y, z, vers, null); } }
     static final Montage RIEN = new Montage(List.of(), List.of(), false, "");
@@ -25,7 +26,7 @@ public record Montage(List<Point> accroches, List<Point> prises, boolean creux, 
     }
     static Montage lire(JsonObject o, List<Integer> t) {
         boolean creux = o.has("creux") && o.get("creux").getAsBoolean(); String fait = Univers.texte(o, "fait", ""); if (!fait.isEmpty() && !fait.equals("cubion") && !Univers.COMPLET.matcher(fait).matches()) throw new IllegalStateException("fait : nom refusé");
-        return new Montage(points(o, "accroches", t), points(o, "prises", t), creux, fait);
+        Set<Direction> pleins = EnumSet.noneOf(Direction.class); if (Univers.liste(o, "parois").size() > 6) throw new IllegalStateException("parois : 6 au plus"); for (JsonElement e : Univers.liste(o, "parois")) if (cote(e.getAsString()) instanceof Direction d) pleins.add(d); else throw new IllegalStateException("parois : nord|sud|est|ouest|haut|bas"); return new Montage(points(o, "accroches", t), points(o, "prises", t), creux, fait, pleins);
     }
     private static List<Point> points(JsonObject o, String k, List<Integer> t) {
         List<Point> l = new ArrayList<>(); if (Univers.liste(o, k).size() > MAX) throw new IllegalStateException(k + " : " + MAX + " au plus");
@@ -40,11 +41,11 @@ public record Montage(List<Point> accroches, List<Point> prises, boolean creux, 
     private static Direction cote(String s) { return Direction.byName(switch (s) { case "nord" -> "north"; case "sud" -> "south"; case "est" -> "east"; case "ouest" -> "west"; case "haut" -> "up"; case "bas" -> "down"; default -> ""; }); }
     void ecrire(ByteBuf b) {
         for (var l : List.of(accroches, prises)) { b.writeByte(l.size()); for (Point p : l) { ByteBufCodecs.stringUtf8(48).encode(b, p.type); b.writeFloat(p.x); b.writeFloat(p.y); b.writeFloat(p.z); b.writeByte(p.vers.get3DDataValue() | (p.cran == null ? 0 : p.cran.get3DDataValue() + 1 << 4)); } }
-        b.writeBoolean(creux); ByteBufCodecs.stringUtf8(128).encode(b, fait);
+        int n = creux ? 1 : 0; for (Direction d : parois) n |= 2 << d.get3DDataValue(); b.writeByte(n); ByteBufCodecs.stringUtf8(128).encode(b, fait);
     }
     static Montage lire(ByteBuf b) {
         List<List<Point>> l = new ArrayList<>(); for (int k = 0; k < 2; k++) { int n = Math.min(b.readUnsignedByte(), MAX); List<Point> m = new ArrayList<>(); for (int i = 0; i < n; i++) { String t = ByteBufCodecs.stringUtf8(48).decode(b); float x = b.readFloat(), y = b.readFloat(), z = b.readFloat(); int d = b.readUnsignedByte(); m.add(new Point(t, x, y, z, Direction.from3DDataValue(d & 15), d >> 4 == 0 ? null : Direction.from3DDataValue((d >> 4) - 1))); } l.add(List.copyOf(m)); }
-        return new Montage(l.get(0), l.get(1), b.readBoolean(), ByteBufCodecs.stringUtf8(128).decode(b));
+        int n = b.readUnsignedByte(); Set<Direction> p = EnumSet.noneOf(Direction.class); for (Direction d : Direction.values()) if ((n & 2 << d.get3DDataValue()) != 0) p.add(d); return new Montage(l.get(0), l.get(1), (n & 1) != 0, ByteBufCodecs.stringUtf8(128).decode(b), p);
     }
 
     // --- le calcul, le même dans le monde, dans les mains, chez le joueur et sur le serveur ---------------------------------------
@@ -76,11 +77,20 @@ public record Montage(List<Point> accroches, List<Point> prises, boolean creux, 
     static Pose viser(List<Posee> poses, Catalogue.Bion b, Vec3 a, Vec3 regard, int tour) {
         Pose mieux = null; double dm = 1e9;
         for (Place l : places(poses, b)) {
-            Vec3 d = new Vec3(l.x, l.y, l.z).scale(1 / 1024.0).subtract(a); double t = Math.max(0, d.dot(regard)), e = d.subtract(regard.scale(t)).length(); if (e > .09 || t > .45) continue;
+            Vec3 d = new Vec3(l.x, l.y, l.z).scale(1 / 1024.0).subtract(a); double t = Math.max(0, d.dot(regard)), e = d.subtract(regard.scale(t)).length(); if (e > .09 || t > .45 || mure(poses, a.subtract(regard.scale(.01)), new Vec3(l.x, l.y, l.z).scale(1 / 1024.0))) continue;
             Pose p = monter(b, l, tour); if (p == null) continue; double s = e + t * .25 + (libre(poses, p) ? 0 : 1); if (s < dm) { dm = s; mieux = p; }
         }
         return mieux;
     }
+    /** Entre ce qu'on touche et cette place, la tôle d'un boîtier, ou une grande plaque mince qui le ferme. */
+    private static boolean mure(List<Posee> poses, Vec3 a, Vec3 v) {
+        for (Posee o : poses) { var b = o.pose.bion(); if (b == null || !o.pose.cage() || b.montage().parois.isEmpty() || !o.pose.boite().inflate(1e-3).contains(v)) continue; AABB c = o.pose.boite();
+            for (Direction w : b.montage().parois) { Direction d = Rot.tourner(o.pose.rot(), w); if (croise(cote(c, d), a, v)) return true; }
+            for (Posee q : poses) if (q != o && q.pose.bion() != null && c.inflate(1e-3).contains(q.pose.boite().getCenter())) { int[] m = q.pose.bion().enMm().clone(); Arrays.sort(m); if (m[0] <= 4 && m[1] >= 200 && croise(q.pose.boite(), a, v)) return true; } }
+        return false;
+    }
+    private static AABB cote(AABB c, Direction d) { double e = 2 / 1024.0; return switch (d) { case WEST -> new AABB(c.minX, c.minY, c.minZ, c.minX + e, c.maxY, c.maxZ); case EAST -> new AABB(c.maxX - e, c.minY, c.minZ, c.maxX, c.maxY, c.maxZ); case DOWN -> new AABB(c.minX, c.minY, c.minZ, c.maxX, c.minY + e, c.maxZ); case UP -> new AABB(c.minX, c.maxY - e, c.minZ, c.maxX, c.maxY, c.maxZ); case NORTH -> new AABB(c.minX, c.minY, c.minZ, c.maxX, c.maxY, c.minZ + e); case SOUTH -> new AABB(c.minX, c.minY, c.maxZ - e, c.maxX, c.maxY, c.maxZ); }; }
+    /** La place est sur la plaque elle-même : elle ne la cache pas. */ private static boolean croise(AABB b, Vec3 a, Vec3 v) { return !b.inflate(2 / 1024.0).contains(v) && (b.contains(a) || b.clip(a, v).isPresent()); }
     /** Est-ce vraiment une place prévue ? Le serveur ne croit pas la position envoyée. */
     static boolean prevue(List<Posee> poses, Pose p) { for (Place l : places(poses, p.bion())) for (int t = 0; t < 4; t++) if (p.equals(monter(p.bion(), l, t))) return true; return false; }
     /** Ce qui part avec cette cage : ce qu'elle contient, et pour une moitié de frame tout ce qui tient dessus, même si ça dépasse. */

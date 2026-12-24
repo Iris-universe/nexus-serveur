@@ -25,7 +25,7 @@ final class Forme extends VoxelShape {
         return new Forme(d, c);
     }
     static int[] boite(Pose p) { int[] b = new int[6]; for (Direction.Axis a : Direction.Axis.values()) { b[a.ordinal()] = Math.floorDiv(p.montee() ? p.mm(a) : p.min(a) * 16, 8); b[a.ordinal() + 3] = Math.ceilDiv(p.montee() ? p.mmMax(a) : p.max(a) * 16, 8); } return b; }
-    /** Ce qu'on voit d'une pose : 12 barres de 8 mm pour une cage, sinon la boîte pleine. */
+    /** Ce qu'on voit d'une pose : 12 barres de 8 mm pour une cage, et ses côtés pleins, sinon la boîte pleine. */
     static List<int[]> vues(Pose p) {
         int[] b = boite(p);
         if (!p.cage()) return List.of(b);
@@ -33,6 +33,7 @@ final class Forme extends VoxelShape {
         for (int a = 0; a < 3; a++) for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++) {
             int u = (a + 1) % 3, v = (a + 2) % 3; int[] c = b.clone(); c[u] = i == 0 ? b[u] : b[u + 3] - 1; c[u + 3] = c[u] + 1; c[v] = j == 0 ? b[v] : b[v + 3] - 1; c[v + 3] = c[v] + 1; l.add(c);
         }
+        if (p.bion() != null) for (Direction d : p.bion().montage().parois()) { Direction e = Rot.tourner(p.rot(), d); int k = e.getAxis().ordinal(); int[] c = b.clone(); if (e.getAxisDirection() == Direction.AxisDirection.POSITIVE) c[k] = b[k + 3] - 1; else c[k + 3] = b[k] + 1; l.add(c); }
         return l;
     }
 }

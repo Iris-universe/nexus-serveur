@@ -47,6 +47,12 @@ public class EssaisOrdi {
     }
     private static void relier(GameTestHelper h, BlockPos a, Posee alim) { BlockPos q = a.above(); for (Posee p : be(h, q).poses()) if (p.pose.id().endsWith("secteur")) { String non = Courant.de(h.getLevel()).relier(Borne.de(h.absolutePos(q), p.pose), Borne.de(h.absolutePos(a), alim.pose)); h.assertTrue(non == null || non.equals("Déjà relié"), "câble refusé : " + non); } }
 
+    /** Panneau fermé, on ne prend ni ne monte rien au travers ; ouvert, oui. */
+    @GameTest(template = "vide") public static void la_tole_arrete_la_main(GameTestHelper h) {
+        Pc x = tour(h, A, VIDE, false); CadreBE b = be(h, A); var ssd = new Pose("essai:ssd-64", 0, 0, 0, NORD).bion(); var c = x.boitier.pose.boite(); var est = new net.minecraft.world.phys.Vec3(-1, 0, 0); var a = new net.minecraft.world.phys.Vec3(c.maxX, c.minY + 54 / 1024., c.minZ + 78 / 1024.);
+        h.assertTrue(Montage.viser(b.poses(), ssd, a, est, 0) != null, "ouvert, le disque ne va pas"); Posee p = monter(h, A, x.boitier, "tour-panneau", 0, VIDE); h.assertTrue(Montage.viser(b.poses(), ssd, a, est, 0) == null, "monté à travers le panneau");
+        h.assertTrue(b.vise(new net.minecraft.world.phys.Vec3(c.maxX, c.getCenter().y, c.getCenter().z), false) == p, "le panneau ne se prend pas"); h.assertTrue(b.vise(new net.minecraft.world.phys.Vec3(c.getCenter().x, c.getCenter().y, c.minZ), false) == x.boitier, "la façade n'arrête pas la main"); h.succeed();
+    }
     @GameTest(template = "vide", timeoutTicks = 5000, batch = "ordi2") public static void le_disque_emporte_les_fichiers(GameTestHelper h) {
         Pc x = tour(h, A, VIDE, true), y = tour(h, B, VIDE, false); courant(h, A, x.alim); courant(h, B, y.alim); ItemStack[] s = {null};
         h.startSequence().thenIdle(12).thenExecute(() -> bouton(h, A, x.boitier)).thenWaitUntil(() -> pret(h, marche(h, A, x.boitier)))
@@ -58,9 +64,9 @@ public class EssaisOrdi {
         .thenWaitUntil(() -> { var m = marche(h, B, y.boitier); attendre(h, dit(m, "bonjour") && dit(m, "1042") && dit(m, "2048"), "le fichier n'a pas suivi : " + LU.get(m)); }).thenExecute(() -> Ordi.couper(marche(h, B, y.boitier))).thenSucceed();
     }
     @GameTest(template = "vide", timeoutTicks = 5000, batch = "ordi3") public static void ecran_clavier_souris_se_branchent(GameTestHelper h) {
-        Pc x = tour(h, A, VIDE, true); courant(h, A, x.alim); Posee g = monter(h, A, x.carte, "carte-graphique", 0, VIDE), e = met(h, C, new Pose("essai:ecran-24", 4, 0, 40, NORD), VIDE), k = met(h, C, new Pose("essai:clavier-ordi", 4, 0, 10, NORD), VIDE), o = met(h, C, new Pose("essai:souris-ordi", 40, 0, 10, NORD), VIDE);
+        Pc x = tour(h, A, VIDE, true); courant(h, A, x.alim); monter(h, A, x.carte, "memoire-16", 1, VIDE); monter(h, A, x.carte, "carte-wifi", 0, VIDE); monter(h, A, x.boitier, "ventilateur-120", 0, VIDE); monter(h, A, x.boitier, "tour-panneau", 0, VIDE); Posee g = monter(h, A, x.carte, "carte-graphique", 0, VIDE), e = met(h, C, new Pose("essai:ecran-24", 4, 0, 40, NORD), VIDE), k = met(h, C, new Pose("essai:clavier-ordi", 4, 0, 10, NORD), VIDE), o = met(h, C, new Pose("essai:souris-ordi", 40, 0, 10, NORD), VIDE);
         CustomData[] c = {r("{paire:\"a" + h.getLevel().getRandom().nextLong() + "\"}"), r("{paire:\"b" + h.getLevel().getRandom().nextLong() + "\"}"), r("{paire:\"c" + h.getLevel().getRandom().nextLong() + "\"}")}; monter(h, A, g, "cable-usb-c", 0, c[0]); Posee pe = monter(h, C, e, "cable-usb-c", 0, c[0]); monter(h, C, e, "cable-usb-c", 1, c[1]); monter(h, C, k, "cable-usb-c", 0, c[1]); monter(h, C, e, "cable-usb-c", 2, c[2]); monter(h, C, o, "cable-usb-c", 0, c[2]);
-        h.startSequence().thenIdle(12).thenExecute(() -> { bouton(h, A, x.boitier); var m = marche(h, A, x.boitier); h.assertTrue(m != null && m.plan.ecrans() == 2 && m.plan.l() == 1024, "la carte graphique ne change rien"); h.assertTrue(m.ecrans.size() == 1 && m.claviers.size() == 1 && m.souris.size() == 1, "branchés : " + m.ecrans.size() + " " + m.claviers.size() + " " + m.souris.size()); h.assertTrue(e.reglage.getString("img").equals(m.id + "/0"), "l'écran n'a pas d'image"); be(h, C).retirerSeule(pe); })
+        h.startSequence().thenIdle(12).thenExecute(() -> { bouton(h, A, x.boitier); var m = marche(h, A, x.boitier); h.assertTrue(m != null && m.plan.ecrans() == 2 && m.plan.l() == 1024 && m.plan.mo() == 48, "la carte graphique ne change rien"); h.assertTrue(m.ecrans.size() == 1 && m.claviers.size() == 1 && m.souris.size() == 1, "branchés : " + m.ecrans.size() + " " + m.claviers.size() + " " + m.souris.size()); h.assertTrue(e.reglage.getString("img").equals(m.id + "/0"), "l'écran n'a pas d'image"); be(h, C).retirerSeule(pe); })
         .thenIdle(12).thenExecute(() -> { var m = marche(h, A, x.boitier); h.assertTrue(m.ecrans.isEmpty() && m.claviers.isEmpty() && !e.reglage.contains("img"), "débranché, il montre encore"); Ordi.couper(m); }).thenSucceed();
     }
 }

@@ -30,7 +30,7 @@ def boitier():
     o += [b(x - 2, 3, z, 2, 70, 12, BORD) for x in (17, 60, 103) for z in (30, 112)]                       # la cage à disques
     acc = [a("ordi-carte", CM[0], CM[1] + 122, CM[2] + 122, "est", "haut"), a("ordi-panneau", L - 4, H / 2, P / 2, "est", "haut"), a("ordi-alim", 100, 3, P - 72, "haut", "sud"), a("ordi-ventilo", L / 2, 290, 3, "sud", "haut")]
     acc += [a("ordi-baie", x, 54, 78, "est", "nord") for x in (17, 60, 103)]
-    return piece("Boîtier de tour", [L, H, P], "Ouvre le panneau, monte les pièces. Un clic sur la façade l'allume ou l'éteint ; accroupi, tu l'emportes entier.", {"role": "boitier"}, o, creux=True, accroches=acc)
+    return piece("Boîtier de tour", [L, H, P], "Ouvre le panneau, monte les pièces. Un clic sur la façade l'allume ou l'éteint ; accroupi, tu l'emportes entier.", {"role": "boitier"}, o, creux=True, parois=["nord", "ouest", "haut", "bas"], accroches=acc)
 def panneau():
     h, p = H - 8, P - 8; o = [b(0, 0, 0, 3, h, p, TOLE), b(3, 6, 6, .8, h - 12, p - 12, FOND)] + [b(3, 60 + 14 * i, 60, 1, 6, 150, NOIR) for i in range(12)] + [b(3, h / 2 - 30, p - 26, 1, 60, 12, BORD)]
     return piece("Panneau de tour", [4, h, p], "Le côté de la tour : enlève-le pour voir dedans.", {"role": "panneau"}, o, prises=[a("ordi-panneau", 0, h / 2, p / 2, "ouest", "haut")])
@@ -39,12 +39,12 @@ def panneau():
 def carte():
     e = 2; o = [b(0, 0, 0, e, 244, 244, VERTPCB)] + [b(e, y, z, .4, 5, 5, DOR) for y in (4, 122, 235) for z in (4, 150)]
     o += [b(e, 146, 146, 5, 52, 52, CLAIR), b(e, 152, 152, 6, 40, 40, NOIR)]                                               # le socle du processeur
-    for z in (106, 122): o += [b(e, 108, z - 3, 5, 134, 6, NOIR), b(e, 103, z - 3, 8, 5, 6, GRIS), b(e, 239, z - 3, 8, 5, 6, GRIS)]                # deux fentes de mémoire
-    o += [b(e, 78, 79, 8, 8, 122, BLEU), b(e, 40, 176, 8, 8, 40, NOIR), b(e, 16, 176, 8, 6, 40, GRIS)]                                                 # la fente graphique, la petite, une de plus
+    for z in (103, 117): o += [b(e, 108, z - 3, 5, 134, 6, NOIR), b(e, 103, z - 3, 8, 5, 6, GRIS), b(e, 239, z - 3, 8, 5, 6, GRIS)]                # deux fentes de mémoire
+    o += [b(e, 78, 79, 8, 8, 122, BLEU), b(e, 30, 176, 8, 8, 40, NOIR), b(e, 10, 176, 8, 6, 40, GRIS)]                                                 # la fente graphique, la petite, une de plus
     o += [b(e, 100, 226, 8, 90, 18, GRIS), b(e, 204, 226, 8, 30, 18, BORD)] + [b(e + 1.2, 112 + 22 * i - 5.5, 243, 5.4, 11, 1, CLAIR) for i in range(4)] + [b(e + 2.2, 112 + 22 * i - 4.2, 243.4, 3.2, 8.4, .6, NOIR) for i in range(4)]
     o += [b(e, 200, 140, 6, 12, 60, GRIS), b(e, 140, 204, 6, 60, 14, GRIS), b(e, 30, 30, 5, 34, 34, GRIS), b(e, 70, 20, 8, 50, 9, NOIR), b(e, 8, 60, 7, 6, 24, "#d84a4a"), b(e, 10, 12, 6, 14, 14, "#c9ccd6"), b(e, 230, 20, 1.6, 4, 4, VERT, 1), b(e, 222, 20, 1.6, 4, 4, ORANGE, 1)]
     o += [b(e, 206 + 4 * (i % 2), 150 + 12 * i, 7, 4, 7, "#20242e") for i in range(4)]
-    acc = [a("ordi-cpu", 8, 172, 172, "est", "haut")] + [a("ordi-ram", 4, 175, z, "est", "haut") for z in (106, 122)] + [a("ordi-gpu", 4, 82, 143, "est", "sud"), a("ordi-wifi", 4, 44, 196, "est", "sud")] + [a("usb-c", 5, 112 + 22 * i, 244, "sud") for i in range(4)]
+    acc = [a("ordi-cpu", 8, 172, 172, "est", "haut")] + [a("ordi-ram", 4, 175, z, "est", "haut") for z in (103, 117)] + [a("ordi-gpu", 4, 82, 143, "est", "sud"), a("ordi-wifi", 4, 34, 196, "est", "sud")] + [a("usb-c", 5, 112 + 22 * i, 244, "sud") for i in range(4)]
     return piece("Carte mère", [10, 244, 244], "Tout s'y branche : processeur, deux barrettes, carte graphique, Wi-Fi. Quatre USB-C derrière ; à elle seule, un écran en 640 × 400.", {"role": "carte-mere", "watts": 15}, o, prises=[a("ordi-carte", 0, 122, 122, "ouest", "haut")], accroches=acc)
 def cpu(mhz, teinte):
     def f():
