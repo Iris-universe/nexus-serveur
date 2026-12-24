@@ -82,14 +82,14 @@ public final class Tenues {
     }
 
     // --- le temps : la lampe éclaire vraiment, la touche ouvre l'écran ------------------------------------------------------------------------------------------
-    private static ClientLevel la; private static int age; private static boolean saut;
+    private static ClientLevel la; private static int age; private static boolean enAir, saut;
     private static void tour(ClientTickEvent.Post e) {
         Minecraft mc = Minecraft.getInstance(); if (mc.level != la) { la = mc.level; LAMPES.clear(); CHAUDS.clear(); VUS.keySet().removeIf(k -> la == null || la.getEntity(k) == null); } if (la == null || mc.player == null) return; age++;
         while (TOUCHE.consumeClick()) if (mc.screen == null) mc.setScreen(new Ecran());
         for (var v : VUS.values()) { Entity x = la.getEntity(v.qui()); BlockPos avant = LAMPES.get(v.qui()), ici = x == null || v.lumiere() == 0 ? null : lampe(x, avant); if (Objects.equals(avant, ici)) continue; if (ici != null) { la.setBlock(ici, Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, v.lumiere()), 20); LAMPES.put(v.qui(), ici); } else LAMPES.remove(v.qui()); if (avant != null && !LAMPES.containsValue(avant)) eteindre(avant); }
         if (age % 5 == 0) regarder(mc);
         // un deuxième appui sur saut, en l'air : ses propulseurs
-        boolean s = mc.options.keyJump.isDown(); if (s && !saut && mc.screen == null && !mc.player.onGround() && moi.a(Genre.ELAN) && !mc.player.getAbilities().flying) PacketDistributor.sendToServer(new Tenue.Geste(2, 0, 0)); saut = s;
+        boolean s = mc.options.keyJump.isDown(); if (s && !saut && mc.screen == null && enAir && !mc.player.onGround() && moi.a(Genre.ELAN) && !mc.player.getAbilities().flying) PacketDistributor.sendToServer(new Tenue.Geste(2, 0, 0)); saut = s; enAir = !mc.player.onGround();   // au tour où il quitte le sol, ce n'est encore que son premier saut
     }
     /** Le bloc d'air où il porte sa lumière : à ses yeux, sinon à ses pieds. Seul ce jeu le voit. */
     private static BlockPos lampe(Entity x, BlockPos avant) { for (BlockPos p : List.of(BlockPos.containing(x.getEyePosition()), x.blockPosition())) if (la.isLoaded(p) && (la.getBlockState(p).isAir() || LAMPES.containsValue(p) && la.getBlockState(p).is(Blocks.LIGHT))) return p; return null; }
