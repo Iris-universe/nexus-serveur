@@ -88,12 +88,16 @@ public class CadreModele extends BakedModelWrapper<BakedModel> implements IDynam
         for (BakedQuad q : l) { if (!tout && q.getTintIndex() != 2) { o.add(q); continue; } int[] v = q.getVertices().clone(); for (int i = 0; i < 4; i++) { int a = v[i * 8 + 3], c = tout ? teinte : melange((a & 255) << 16 | a & 0xFF00 | a >> 16 & 255, teinte); v[i * 8 + 3] = a & 0xFF000000 | (c & 255) << 16 | c & 0xFF00 | c >> 16 & 255; } o.add(new BakedQuad(v, -1, q.getDirection(), q.getSprite(), q.isShade(), q.hasAmbientOcclusion())); }
         return o;
     }
-    private static List<BakedQuad> placer(List<BakedQuad> brut, Pose p, boolean seule, int cases) {
-        float e = Pose.CUBION / (float) cases, u = Pose.N / (float) cases;
-        Quaternionf q = Rot.q(p.rot()); var c = p.boite().getCenter();
-        Matrix4f m = new Matrix4f().translate((float) c.x * u, (float) c.y * u, (float) c.z * u).rotate(q).scale(e);
+    /** De son repère (milieu à l'origine, 128 mm = 1) à celui de son bloc. */
+    static Matrix4f place(Pose p, boolean seule, int cases) {
+        float e = Pose.CUBION / (float) cases, u = Pose.N / (float) cases; var c = p.boite().getCenter();
+        Matrix4f m = new Matrix4f().translate((float) c.x * u, (float) c.y * u, (float) c.z * u).rotate(Rot.q(p.rot())).scale(e);
         if (seule) m.translate(0, 0, (16 - p.bion().ep()) / 128f);
         else if (p.montee() && p.bion().plaque()) m.translate(0, 0, (8 - p.bion().ep() / 2f) / 128f);   // son dessin est mesuré depuis le milieu de sa case
+        return m;
+    }
+    private static List<BakedQuad> placer(List<BakedQuad> brut, Pose p, boolean seule, int cases) {
+        Quaternionf q = Rot.q(p.rot()); Matrix4f m = place(p, seule, cases);
         IQuadTransformer tr = QuadTransformers.applying(new Transformation(m));
         List<BakedQuad> l = new ArrayList<>(brut.size());
         for (BakedQuad o : brut) {

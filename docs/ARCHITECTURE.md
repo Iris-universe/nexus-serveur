@@ -556,6 +556,21 @@ Capacité `projection@1`. `"machine": {"watts": 10, "projecteur": {"ouverture": 
 - Coût : `-Dnexus.projection.mesure=true` l'écrit dans le journal du client toutes les 200 images.
 - Limites : l'image ne se pose pas sur les gens ni les bêtes, seulement leur ombre ; huit projecteurs dessinés à la fois, à 48 blocs ; un pack de shaders peut la cacher.
 
+## Les affiches (`Affiche`, `Scene`, `client/Affiches`, `client/AfficheEcran`, `outils/pieces-affichage.py`)
+
+Tout ce qui montre de la lumière est une seule mécanique, capacité `affiche@1`. Une pièce le devient avec `"affiche": {"genre": "points", "points": [64, 64], "zone": [x0, y0, x1, y1, profondeur], "scene": "ciel", "couleur": "#ffffff", "lumiere": 13}`.
+
+- `genre` : `uni` (une couleur), `dessin`, `points` (on voit les LED), `image` (écran), `encre` (se lit au jour, garde son image éteinte), `fil` (ruban : `"leds": [[x, y, z]…]`, 64 au plus, et `"taille"`).
+- Le serveur ne garde que le réglage. L'image est calculée par chaque jeu (`Scene`, sans rien du jeu dedans) à partir du réglage et de l'heure du monde : tout le monde voit la même, rien n'est envoyé.
+- Des panneaux pareils, dans le même plan, bord à bord et réglés pareil : un seul mur, une seule texture. Douze images par seconde, 3 ms par image du jeu, seulement ce qu'on voit.
+- Une valeur (`Valeurs`) arrive par les connecteurs : scènes « Mesure » et « Courbe » ; un curseur dose la lumière. Une affiche ne donne pas de redstone.
+- `"socle": true` : un cubion posé dessus lance le film (`Affiche.contact`), joué par tout ce qui s'allume dans la machine.
+- Un projecteur montre l'écran allumé de sa machine (`Affiches.projetees`).
+
+## La musique (`Son`, `client/Sons`, `client/SonEcran`, `outils/pieces-son.py`)
+
+Capacité `son@1` : `"son": {"lecteur": true}` ou `"son": {"portee": 16}` (blocs, 4 à 64). Un disque tendu est copié : la file ne contient que des noms, aucun objet ne s'y perd ni ne s'y double. Le serveur garde la file, le rang et l'heure de début ; la suite se calcule (`Son.cours`), rien ne tourne. Chaque jeu joue un seul son par lecteur, au haut-parleur le plus proche, et prend le morceau en route. Il mesure seize notes au passage (`Sons.Flux`) : c'est la scène « Musique ». Un signal : lecture ou pause ; un interrupteur tenu : il joue tant qu'il est allumé.
+
 ## Les ensembles (`Ensemble`, `Ensembles`, `EnsembleItem`, `EnsembleRecette`, `client/EnsembleVue`, `client/EnsembleEcran`, `client/Jei`, `outils/ensembles.py`)
 
 Capacité `ensemble@1`. **Une machine entière dans un seul objet, et rien de spécial une fois posée** : le mod sait la tenir, la poser, la reprendre en plan ; l'univers dit lesquelles existent.

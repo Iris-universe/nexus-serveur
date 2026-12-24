@@ -69,7 +69,7 @@ public final class Capteurs {
         }
     }
     static void mesurer(ServerLevel l, CadreBE b, Posee x, Regle r) {
-        boolean ecran = r.genre.image() && l.hasNearbyAlivePlayer(b.getBlockPos().getX(), b.getBlockPos().getY(), b.getBlockPos().getZ(), 24) && b.relies(x).stream().anyMatch(n -> n.p().pose.bion().leds() > 0);
+        boolean ecran = r.genre.image() && l.hasNearbyAlivePlayer(b.getBlockPos().getX(), b.getBlockPos().getY(), b.getBlockPos().getZ(), 24) && b.relies(x).stream().anyMatch(n -> n.p().pose.bion().leds() > 0 || Affiche.de(n.p().pose) != null);
         var n = lire(l, Oeil.de(b.getBlockPos(), x.pose, r.genre == Genre.LIDAR), r, quoi(r, x), ecran); Valeurs.dire(b, x, n); if (b.isRemoved() || b.trouver(x.pose) != x) return; boolean v = passe(r, x, n.v()); if (!x.reglage.contains(Valeurs.VRAI) || v != x.reglage.getBoolean(Valeurs.VRAI)) Valeurs.tenir(b, x, v);
     }
     // ce qu'on lui a réglé : `quoi`, `seuil`, `sous`

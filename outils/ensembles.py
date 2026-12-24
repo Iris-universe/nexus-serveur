@@ -98,6 +98,20 @@ E = {
   "blocs": [bloc(0, 0, 0, p("bion_lumiere", 9, 1, 25), p("bion-agent", 11, 0, 24), p("cerveau-pi", 19, 0, 24), p("cerveau-pi", 27, 0, 24), p("cerveau-pi", 35, 0, 24), p("npu", 43, 0, 24), batterie(12, 0, 28))]},
  "poste-testeur": {"nom": "Testeur de câbles", "effet": "Branche les deux bouts d'un câble. Vert : les données passent. Rouge : non.", "mots": "câble, usb, tester, rouge, vert, charge, données, ethernet, tiroir",
   "blocs": [bloc(0, 0, 0, p("testeur-cables", 24, 0, 30), batterie(32, 0, 30))]},
+ "mur-de-led": {"nom": "Mur de LED", "effet": "Huit matrices, une seule image : le ciel de tous les bions. Clic : l'heure, un mot, un dessin…", "mots": "matrice, led, mur, écran, géant, étoiles, ciel, texte, affichage, panneau",
+  "blocs": [bloc(0, 0, 0, *(q for y in range(2) for x in range(4) for q in (p("cubion", 16 + 8 * x, 8 * y, 28), p("face-matrice-64", 16 + 8 * x, 8 * y, 28))))]},
+ "lampe-ecran": {"nom": "Lampe-écran", "effet": "Un écran d'une seule couleur. Le curseur la dose, un clic sur l'écran change la couleur.", "mots": "lampe, écran, lumière, couleur, ambiance, variateur, curseur",
+  "blocs": [bloc(0, 0, 0, p("cubion", 28, 0, 28), p("face-ecran", 28, 0, 28, r='{sc:0b,cl:16757575}'), p("bion-curseur", 29, 8, 30, 4))]},
+ "courbe-lumiere": {"nom": "Écran et son capteur", "effet": "La lumière qu'il fait ici, en courbe. Remplace le capteur, la courbe change.", "mots": "écran, capteur, courbe, graphique, mesure, valeur, lumière, tableau de bord",
+  "blocs": [bloc(0, 0, 0, p("cubion", 28, 0, 28), p("face-ecran", 28, 0, 28, r='{sc:9b}'), p("bion-lumiere-ambiante", 30, 8, 30))]},
+ "cinema": {"nom": "Petit cinéma", "effet": "Ce que montre l'écran part en grand sur le mur d'en face. Dans le noir.", "mots": "cinéma, projecteur, écran, image, mur, film, projeter, beamer",
+  "blocs": [bloc(0, 0, 0, p("cubion", 28, 0, 28), p("face-projecteur", 28, 0, 28), p("face-ecran", 28, 0, 35, SUD, '{sc:5b}'), batterie(36, 0, 30))]},
+ "cubion-sur-socle": {"nom": "Cubion et son socle", "effet": "Reprends le cubion, repose-le sur son socle : regarde.", "mots": "socle, dock, animation, énergie, lumière, cubion, charge, aimant, rgb",
+  "blocs": [bloc(0, 0, 0, p("socle-lumineux", 27, 0, 27), p("cubion", 28, 1, 28), p("face-couleur", 28, 1, 28), p("face-dessin", 35, 1, 28, EST), p("face-couleur", 28, 1, 35, SUD), p("face-dessin", 28, 1, 28, OUEST))]},
+ "guirlandes": {"nom": "Guirlande de trois mètres", "effet": "Quarante-huit ampoules. Clic : scintille, vague, arc-en-ciel, une couleur.", "mots": "guirlande, noël, sapin, ampoule, led, lumière, fête, décoration",
+  "blocs": [bloc(x, 0, 0, p("guirlande", 0, 0, 0)) for x in range(3)]},
+ "chaine-hifi": {"nom": "Chaîne et son mur de musique", "effet": "Tends un disque au bion musique. Les LED montrent ce que tu entends, des graves aux aigus.", "mots": "musique, son, enceinte, haut-parleur, disque, égaliseur, spectre, caisson, jukebox, led",
+  "blocs": [bloc(0, 0, 0, p("caisson", 16, 0, 28), p("cubion", 24, 0, 28), p("face-hp", 24, 0, 28), p("cubion", 32, 0, 28), p("face-hp", 32, 0, 28), p("caisson", 40, 0, 28), *(q for x in range(4) for q in (p("cubion", 16 + 8 * x, 8, 28), p("face-matrice-64", 16 + 8 * x, 8, 28, r='{sc:11b,cl:10509567}'))), p("bion-musique", 30, 16, 30))]},
 }
 D = U / "ensembles"; D.mkdir(exist_ok=True)
 for i, (k, e) in enumerate(E.items()): (D / f"{k}.json").write_text(json.dumps({"rang": i + 1, **e}, ensure_ascii=False, separators=(",", ":")).replace('{"o":', '\n {"o":').replace('],"roulants"', '],\n "roulants"') + "\n")

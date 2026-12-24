@@ -1,0 +1,31 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "item": "nexus:xiao_s3"
+  },
+  {
+   "item": "nexus:led"
+  },
+  {
+   "item": "nexus:led"
+  },
+  {
+   "item": "nexus:led"
+  },
+  {
+   "item": "nexus:led"
+  },
+  {
+   "item": "nexus:coque"
+  }
+ ],
+ "result": {
+  "id": "nexus:piece",
+  "count": 1,
+  "components": {
+   "nexus:piece": "essai:face-matrice-64"
+  }
+ }
+}

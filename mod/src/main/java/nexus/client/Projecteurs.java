@@ -39,7 +39,7 @@ public final class Projecteurs {
     // --- ce qu'on projette ------------------------------------------------------------------------------------------------------------------
     /** Une image à projeter : sa texture, sa place et sa demi-taille dans le cadre (-1 à 1) de `chef`. Les `autres` montrent la même, à la même place du monde. */
     public record Image(int texture, float s, float t, float large, float haut, Source chef, List<Source> autres) {}
-    /** Qui a une image pour les projecteurs d'ici, à cet instant ? Tic en est un ; une vidéo ou un plan s'ajoute ici. */
+    /** Qui a une image pour les projecteurs d'ici, à cet instant ? Tic en est un ; un écran de la même machine aussi (Affiches) ; une vidéo ou un plan s'ajoute ici. */
     public interface Montreur { /** null : rien à montrer. */ Image image(ClientLevel l); }
     public static final List<Montreur> MONTREURS = new ArrayList<>(List.of(l -> Tic.projete()));
 
@@ -211,7 +211,7 @@ public final class Projecteurs {
         if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES || CADRES.isEmpty() && TUYAUX.isEmpty() || shader == null) return; Minecraft mc = Minecraft.getInstance(); ClientLevel l = mc.level; if (l == null) return; long n0 = System.nanoTime();
         Vec3 cam = e.getCamera().getPosition(); float partiel = e.getPartialTick().getGameTimeDeltaPartialTick(false); var la = allumes(l, cam, partiel); long t = l.getGameTime(); if (la.isEmpty() && FAISCEAUX.isEmpty()) return;
         FAISCEAUX.values().removeIf(f -> { if (la.containsKey(f.source) || t - f.vu < 40 && t >= f.vu) return false; f.fermer(); return true; }); Map<Source, Image> images = new HashMap<>(); Map<Source, Foyer> refs = new HashMap<>();
-        for (Montreur m : MONTREURS) { Image i = m.image(l); Foyer ref = i == null ? null : la.get(cle(i.chef)); if (ref == null) continue; images.put(cle(i.chef), i); refs.put(cle(i.chef), ref); for (Source s : i.autres) if (la.containsKey(cle(s)) && images.putIfAbsent(cle(s), i) == null) refs.put(cle(s), ref); }
+        List<Image> quoi = new ArrayList<>(); for (Montreur m : MONTREURS) if (m.image(l) instanceof Image i) quoi.add(i); quoi.addAll(Affiches.projetees(l, la.keySet())); for (Image i : quoi) { Foyer ref = la.get(cle(i.chef)); if (ref == null || images.putIfAbsent(cle(i.chef), i) != null) continue; refs.put(cle(i.chef), ref); for (Source s : i.autres) if (la.containsKey(cle(s)) && images.putIfAbsent(cle(s), i) == null) refs.put(cle(s), ref); }
         var ordre = la.entrySet().stream().sorted(Comparator.comparingDouble(x -> x.getValue().o().distanceToSqr(cam))).limit(MAX).toList(); boolean pret = false;
         for (var x : ordre) {
             Faisceau f = FAISCEAUX.computeIfAbsent(x.getKey(), Faisceau::new); f.vu = t; Foyer ref = refs.get(x.getKey()); f.suivre(l, x.getValue(), ref == x.getValue() ? null : ref); if (f.nv + f.nc == 0 || !e.getFrustum().isVisible(f.zone)) continue; long n1 = System.nanoTime(); f.ombres(l, partiel); tOmbres += System.nanoTime() - n1;

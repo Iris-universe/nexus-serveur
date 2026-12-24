@@ -95,3 +95,29 @@ D'où elle vient (**X** = catalogue du xerboxion, **I** = ses idées), et où el
 | Bions qui pensent ensemble | I | 0.54.0 : la mémoire s'additionne, la vitesse non ; affiché « simulé » |
 | Bion agent | I | 0.54.0 : des règles écrites, pas une vraie IA ; il parle aux autres agents |
 | Connecteur de face | X | déjà là : sur chaque face libre d'un bion |
+
+## Affichage et son
+
+| Idée | Source | État |
+| --- | --- | --- |
+| Face RGB d'une seule couleur | X, I | 0.55.0, `face-couleur` ; un prototype existe |
+| Faces dessins lumineuses | X, I | 0.55.0, `face-dessin` : 16 × 16, à peindre |
+| Matrice 64 × 64 | X, I | 0.55.0, `face-matrice-64` : panneau P2, 128 mm ; en P3 il ferait 192 mm |
+| Mur de matrices, murs-écrans | X, I | 0.55.0 : bord à bord et réglées pareil, elles font une seule image |
+| Écran à étoiles | I | 0.55.0, scène « Étoiles » : une étoile par bion du catalogue |
+| Écran (ST7701S, 7 pouces) | X | 0.55.0, `face-ecran` |
+| Lampe-écran, cube chill | X, I | 0.55.0, scène « Couleur » d'une face écran, et l'ensemble du même nom |
+| Petit écran (OLED, ST7789) | X | 0.55.0, `petit-ecran` ; une seule pièce, les deux modules font la même chose |
+| Encre électronique | X | 0.55.0, `face-encre` : se lit au jour, garde son image éteinte |
+| Ruban LED, LED WS2812B | X, I | 0.55.0, `ruban-led` |
+| Guirlande programmable | I | 0.55.0, `guirlande` |
+| Animation quand le cubion touche son socle | I | 0.55.0, `socle-lumineux` ; le dock et le dock plat la lancent aussi |
+| Projecteur | X | déjà là, `face-projecteur` ; 0.55.0 : il projette l'écran de sa machine |
+| Haut-parleur (28 mm, MAX98357) | X | 0.55.0, `haut-parleur` : 16 blocs |
+| Face haut-parleur | X | 0.55.0, `face-hp` : 32 blocs |
+| Cubion enceinte, caisson bass-reflex | X, I | 0.55.0, `caisson` : 64 blocs ; une seule pièce pour les deux |
+| Kion de son, file de sons | X, I | 0.55.0, `bion-musique` : il copie les disques |
+| Matrice qui danse sur la musique | I | 0.55.0, scène « Musique » : mesurée sur le son joué, pas inventée |
+| LED 5 mm, LED 0805 | X | déjà là : composants de l'établi et `led-broche` |
+| Cubion LED, ledion, face hublot | X | écartées : ce sont des lampes, la face unie et la face écran font déjà la même chose |
+| Cubion audio-vidéo | X | écartée : c'est un ensemble (« Chaîne et son mur de musique »), pas une pièce |

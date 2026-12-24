@@ -117,7 +117,7 @@ public final class Tic {
             ps.translate((x - 500) / 500 * .02, (500 - y) / 500 * .012, (z - 500) / 500 * .014); ps.scale(k, -k, k); VertexConsumer v = buf.getBuffer(RenderType.debugQuads()); volume(v, ps.last().pose(), .12f + (float) loin * .05f);
         } else {
             // de face, en mm : x à droite de celui qui regarde, y en bas, z vers lui
-            ps.mulPose(Rot.q(q.rot())); float av = q.bion().plaque() ? q.bion().ep() / 2f : q.bion().mm() / 2f; ps.scale(-1 / 1024f, -1 / 1024f, -1 / 1024f); ps.translate(0, 0, av + 1.4f + loin * .05f); VertexConsumer v = buf.getBuffer(RenderType.debugQuads()); Peintre p = new Peintre(v, ps.last().pose(), .3f + (float) loin * .05f, 255); if (vu.genre() == 2) matrice(p, q.bion().leds()); else anneau(p);
+            ps.mulPose(Rot.q(q.rot())); float av = q.bion().plaque() ? q.bion().ep() / 2f : q.bion().mm() / 2f; ps.scale(-1 / 1024f, -1 / 1024f, -1 / 1024f); ps.translate(0, 0, av + 1.4f + loin * .05f); VertexConsumer v = buf.getBuffer(RenderType.debugQuads()); Peintre p = new Peintre(v, ps.last().pose(), .3f + (float) loin * .05f, 255); var af = q.bion().affiche(); if (af != null) { var t = q.bion().enMm(); float[] g = af.zone(); ps.translate(t[0] / 2f - (g[0] + g[2]) / 2, t[1] / 2f - (g[1] + g[3]) / 2, 0); p = new Peintre(v, ps.last().pose(), .3f + (float) loin * .05f, 255); dalle(p, af); } else if (vu.genre() == 2) matrice(p, q.bion().leds()); else anneau(p);
         }
         buf.endBatch(RenderType.debugQuads()); ps.popPose();
     }
@@ -129,11 +129,13 @@ public final class Tic {
     private static void lueur(VertexConsumer v, Matrix4f m, Vector3f n, Vector3f u, Vector3f w, float h, float r, int[] s, int a) { v.addVertex(m, n.x * h + (u.x * s[0] + w.x * s[1]) * r, n.y * h + (u.y * s[0] + w.y * s[1]) * r, n.z * h + (u.z * s[0] + w.z * s[1]) * r).setColor(90, 200, 255, a); }
     /** Ses LED : son contour, ses yeux, ses aiguilles. En rouge seulement, tout ce qui compte est allumé, le reste éteint. */
     static int[] leds(int n, Allure a, int minutes, boolean dort) {
-        int[] d = new int[n * n]; boolean rouge = n > 8; for (int i = 0; i < d.length; i++) { int c = i % n, l = i / n; boolean b = c == 0 || l == 0 || c == n - 1 || l == n - 1, coin = (c == 0 || c == n - 1) && (l == 0 || l == n - 1); d[i] = b ? !a.carre && coin ? 0 : a.corps : rouge ? 0 : ombre(a.cadran, 20); }
+        int[] d = new int[n * n]; boolean rouge = n == 16; for (int i = 0; i < d.length; i++) { int c = i % n, l = i / n; boolean b = c == 0 || l == 0 || c == n - 1 || l == n - 1, coin = (c == 0 || c == n - 1) && (l == 0 || l == n - 1); d[i] = b ? !a.carre && coin ? 0 : a.corps : rouge ? 0 : ombre(a.cadran, 20); }
         float m = (n - 1) / 2f; int[][] g = {{minutes % 60 * 6, rouge ? 0xFF0000 : 0x9650FF}, {minutes % 720 / 2, rouge ? 0xFF0000 : 0xE5483C}}; for (int i = 0; i < 2; i++) { float r = (i == 0 ? .72f : .45f) * m, w = g[i][0] * Mth.DEG_TO_RAD; for (float t = 0; t <= r; t += .25f) d[java.lang.Math.round(m - Mth.cos(w) * t) * n + java.lang.Math.round(m + Mth.sin(w) * t)] = g[i][1]; }
         int k = n / 8; for (int s = 0; s < 2; s++) for (int i = 0; i < k * k; i++) if (!dort || i / k == k - 1) d[(2 * k + i / k) * n + (s == 0 ? 2 * k : n - 3 * k) + i % k] = 0xFFFFFF; if (rouge) for (int i = 0; i < d.length; i++) if (d[i] != 0) d[i] = 0xFF2A22; return d;
     }
     private static void matrice(Peintre p, int n) { float e = n == 8 ? 7.75f : 7.5f, r = e * n / 2; p.boite(-r, -r, r, r, 0x0B0D14); int[] d = leds(n, allure, vu.minutes(), vu.humeur().contains("dort")); float z = p.z; for (int i = 0; i < d.length; i++) if (d[i] != 0) { p.z = z; p.rond((i % n - (n - 1) / 2f) * e, (i / n - (n - 1) / 2f) * e, 3.3f, 3.3f, d[i]); } }
+    /** Sur un panneau de LED ou un écran : des points de la taille des siens, sur fond noir. */
+    private static void dalle(Peintre p, nexus.Affiche.Dalle f) { float l = f.zone()[2] - f.zone()[0], h = f.zone()[3] - f.zone()[1], e = java.lang.Math.min(l, h) / 32; p.boite(-l / 2, -h / 2, l / 2, h / 2, 0x0B0D14); int[] d = leds(32, allure, vu.minutes(), vu.humeur().contains("dort")); float z = p.z; for (int i = 0; i < d.length; i++) if (d[i] != 0) { p.z = z; float x = (i % 32 - 16) * e, y = (i / 32 - 16) * e; p.boite(x, y, x + e, y + e, d[i]); } }
     /** Douze LED : l'heure, les minutes, et sa couleur autour. */
     private static void anneau(Peintre p) { int h = vu.minutes() / 60 % 12, m = vu.minutes() % 60 / 5; float z = p.z; for (int i = 0; i < 12; i++) { float a = i * Mth.PI / 6; p.z = z; p.rond(Mth.sin(a) * 35, -Mth.cos(a) * 35, 4, 4, i == h ? 0xFFFFFF : i == m ? 0x9650FF : allure.corps); } }
 

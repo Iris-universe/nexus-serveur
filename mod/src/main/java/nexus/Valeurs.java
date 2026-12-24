@@ -20,14 +20,14 @@ public final class Valeurs {
 
     // --- qui est une source ---------------------------------------------------------------------------------------------------------------------
     private static final Map<String, Optional<Capteurs.Regle>> REGLES = new ConcurrentHashMap<>();
-    static void oublier() { REGLES.clear(); }
+    static void oublier() { REGLES.clear(); Affiche.vider(); }
     /** Ce que cette pièce mesure : `mesure` dans son fichier. null : rien, ou elle vient d'un univers qui ne marche pas ici. */
     static Capteurs.Regle capteur(String id) { if (id.indexOf(':') < 0) return null; return REGLES.computeIfAbsent(id, Valeurs::chercher).orElse(null); }
     private static Optional<Capteurs.Regle> chercher(String id) {
         if (!Univers.ici(id)) return Optional.empty(); var d = Univers.connue(id); if (d == null) return Optional.empty(); if (!d.brut().has("mesure")) return Optional.empty(); return Optional.of(Capteurs.Regle.lire(d.brut().getAsJsonObject("mesure")));
     }
     static boolean source(Posee p) { return capteur(p.pose.id()) != null || Commandes.genre(p.pose.id()) instanceof Commandes.Genre g && g.donne(); }
-    private static boolean suit(Posee p) { return p.reglage.contains(NOIR) || p.reglage.contains(FORCE) || p.reglage.getByte("auto") == NOTRE; }
+    private static boolean suit(Posee p) { return p.reglage.contains(NOIR) || p.reglage.contains(FORCE) || p.reglage.getByte("auto") == NOTRE || Affiche.suit(p); }
 
     // --- la dire ------------------------------------------------------------------------------------------------------------------------------------
     /** Une source a une nouvelle valeur : tout ce qui est relié l'apprend, seulement si elle a changé. */
@@ -35,7 +35,7 @@ public final class Valeurs {
         boolean neuve = !p.reglage.contains(VAL); int avant = p.reglage.getInt(VAL), pa = p.reglage.getInt(PCT); boolean image = n.image != null;
         if (!neuve && avant == n.v && pa == n.pct && !image) return; ServerLevel l = (ServerLevel) b.getLevel(); p.reglage.putInt(VAL, n.v); p.reglage.putInt(PCT, n.pct); if (neuve || avant != n.v || pa != n.pct) b.setChanged();
         List<CadreBE.Noeud> g = b.relies(p); Set<CadreBE> voir = new LinkedHashSet<>();
-        for (var x : g) if (x.p().pose.bion().leds() > 0 && proche(g, x) == p) montrer(x, n, voir);
+        for (var x : g) { var f = Affiche.de(x.p().pose); if (f != null ? proche(g, x) == p : x.p().pose.bion().leds() > 0 && proche(g, x) == p) { if (f == null) montrer(x, n, voir); else Affiche.valeur(x, f, n, Commandes.genre(p.pose.id()) == Commandes.Genre.CLAVIER, voir); } }
         if (neuve || avant != n.v) for (var x : g) Programme.mesure(x.be(), x.p(), neuve ? n.v : avant, n.v);
         for (CadreBE c : voir) c.rafraichir(); if (pa * 15 / 100 != n.pct * 15 / 100 || neuve) l.updateNeighbourForOutputSignal(b.getBlockPos(), b.getBlockState().getBlock());
     }
@@ -50,10 +50,10 @@ public final class Valeurs {
     static void tenir(CadreBE b, Posee p, boolean oui) {
         p.reglage.putBoolean(VRAI, oui); List<CadreBE.Noeud> g = b.relies(p); boolean v = oui || g.stream().anyMatch(x -> x.p() != p && source(x.p()) && x.p().reglage.getBoolean(VRAI));
         Set<CadreBE> relire = new LinkedHashSet<>(); for (var x : g) { var r = Univers.role(x.p().pose.id()); if (r == null) continue; if (r.lampe() > 0 && x.p().reglage.getBoolean(NOIR) == v) { if (v) x.p().reglage.remove(NOIR); else x.p().reglage.putBoolean(NOIR, true); relire.add(x.be()); } if (r.interrupteur()) Machines.basculer(x.be(), x.p(), !v); }
-        boolean change = g.stream().anyMatch(x -> x.p().bascule != v && x.p().reglage.getByte("auto") == 0); if (change) { b.basculerVers(p, v); for (var x : g) if (x.p().reglage.getByte("auto") == NOTRE && !x.p().bascule) { x.p().bascule = true; relire.add(x.be()); } if (v) Radio.emettre((ServerLevel) b.getLevel(), g, 40); } for (CadreBE c : relire) { c.setChanged(); Machines.change(c); c.rafraichir(); } b.setChanged();
+        boolean change = g.stream().anyMatch(x -> x.p().bascule != v && x.p().reglage.getByte("auto") == 0 && !Affiche.compte(x.p())); if (change) { b.basculerVers(p, v); for (var x : g) if ((x.p().reglage.getByte("auto") == NOTRE || Affiche.compte(x.p()) && !x.p().reglage.getBoolean(Affiche.NUIT)) && !x.p().bascule) { x.p().bascule = true; relire.add(x.be()); } if (v) Radio.emettre((ServerLevel) b.getLevel(), g, 40); } for (CadreBE c : relire) { c.setChanged(); Machines.change(c); c.rafraichir(); } b.setChanged();
     }
     /** Les lampes de sa machine, à tant de % : lumière et watts. */
-    static void forcer(CadreBE b, Posee p, int v) { Set<CadreBE> l = new LinkedHashSet<>(); for (var x : b.relies(p)) { var r = Univers.role(x.p().pose.id()); if (r == null || r.lampe() == 0 || part(x.p()) == v && x.p().reglage.contains(FORCE)) continue; x.p().reglage.putInt(FORCE, v); l.add(x.be()); } for (CadreBE c : l) { c.setChanged(); Machines.change(c); c.rafraichir(); } }
+    static void forcer(CadreBE b, Posee p, int v) { Set<CadreBE> l = new LinkedHashSet<>(); for (var x : b.relies(p)) { var r = Univers.role(x.p().pose.id()); if ((r == null || r.lampe() == 0) && Affiche.de(x.p().pose) == null && Son.portee(x.p().pose) == 0 || part(x.p()) == v && x.p().reglage.contains(FORCE)) continue; x.p().reglage.putInt(FORCE, v); l.add(x.be()); } for (CadreBE c : l) { c.setChanged(); Machines.change(c); c.rafraichir(); } }
     /** Ce qui reste de courant à une lampe suivie, de 0 à 100. */
     static int part(Posee p) { return p.reglage.getBoolean(NOIR) ? 0 : p.reglage.contains(FORCE) ? Math.clamp(p.reglage.getInt(FORCE), 0, 100) : 100; }
     /** Une lampe éclaire et prend selon sa part ; le reste ne change pas. */
@@ -73,12 +73,12 @@ public final class Valeurs {
         for (BlockPos p : q) if (l.isLoaded(p) && l.getBlockEntity(p) instanceof CadreBE b) for (Posee x : List.copyOf(b.poses())) if ((source(x) || suit(x)) && !vus.contains(x)) {
             var g = b.relies(x); boolean la = false; for (var n : g) { vus.add(n.p()); la |= source(n.p()); }
             if (la) { for (var n : g) if (Commandes.genre(n.p().pose.id()) instanceof Commandes.Genre c && c.donne()) Commandes.redire(n.be(), n.p()); else if (source(n.p())) { n.p().reglage.remove(VAL); n.p().reglage.remove(VRAI); } continue; }   // relue au prochain tour de Capteurs, et redite à tous
-            Set<CadreBE> voir = new LinkedHashSet<>(); for (var n : g) if (suit(n.p())) { CompoundTag r = n.p().reglage; r.remove(NOIR); r.remove(FORCE); if (r.getByte("auto") == NOTRE) { r.remove("auto"); r.remove("dessin"); } n.p().bascule = false; voir.add(n.be()); }
+            Set<CadreBE> voir = new LinkedHashSet<>(); for (var n : g) if (suit(n.p())) { CompoundTag r = n.p().reglage; r.remove(NOIR); r.remove(FORCE); Affiche.oublier(r); if (r.getByte("auto") == NOTRE) { r.remove("auto"); r.remove("dessin"); } n.p().bascule = Affiche.de(n.p().pose) != null && !r.getBoolean(Affiche.NUIT); voir.add(n.be()); }
             for (CadreBE c : voir) { c.setChanged(); Machines.change(c); c.rafraichir(); }
         }
     }
     /** Reprise en main, une pièce oublie ce qu'une source lui faisait faire. */
-    static void effacer(CompoundTag r) { for (String k : new String[]{VAL, PCT, VRAI, NOIR, FORCE}) r.remove(k); }
+    static void effacer(CompoundTag r) { for (String k : new String[]{VAL, PCT, VRAI, NOIR, FORCE}) r.remove(k); Affiche.oublier(r); }
 
     // --- sur une matrice --------------------------------------------------------------------------------------------------------------------------------
     /** Chiffres de 3 × 5, une ligne par rang. */

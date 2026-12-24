@@ -62,6 +62,10 @@ public class CadreBlock extends BaseEntityBlock {
             if (l.isClientSide) return ItemInteractionResult.SUCCESS; int k = !j.mayBuild() ? 0 : Machines.nourrir(b, v, f, j.isShiftKeyDown() ? m.getCount() : 1); if (k < 1) return ItemInteractionResult.CONSUME;
             ItemStack reste = m.getCraftingRemainingItem(); if (!j.hasInfiniteMaterials()) { m.shrink(k); if (!reste.isEmpty()) Registre.donner(j, reste.copyWithCount(k)); } l.playSound(null, p, SoundEvents.FIRECHARGE_USE, SoundSource.BLOCKS, .35f, 1.4f); return ItemInteractionResult.CONSUME;
         }
+        // un disque tendu à un lecteur : son morceau s'ajoute à la file, le disque reste en main
+        if (h == InteractionHand.MAIN_HAND && Son.disque(m) != null && l.getBlockEntity(p) instanceof CadreBE b && b.vise(r.getLocation().subtract(Vec3.atLowerCornerOf(p)), false) instanceof Posee v && Son.lecteur(v.pose)) {
+            if (!l.isClientSide && j.mayBuild() && l.mayInteract(j, p)) l.playSound(null, p, Son.copier(b, v, m) ? SoundEvents.ITEM_FRAME_ADD_ITEM : SoundEvents.CHAIN_HIT, SoundSource.BLOCKS, .5f, 1.3f); return ItemInteractionResult.sidedSuccess(l.isClientSide);
+        }
         // un livre, une carte, un plan tendu à une mémoire : il y est copié
         if (h == InteractionHand.MAIN_HAND && (m.is(net.minecraft.world.item.Items.WRITTEN_BOOK) || m.is(net.minecraft.world.item.Items.FILLED_MAP) || m.is(Registre.PLAN.get()) || m.is(Registre.PLAN_ENSEMBLE.get())) && l.getBlockEntity(p) instanceof CadreBE b && b.vise(r.getLocation().subtract(Vec3.atLowerCornerOf(p)), false) instanceof Posee v && v.pose.bion().accueil() == 6) {
             if (l instanceof ServerLevel && j.mayBuild() && l.mayInteract(j, p)) Liaison.copier((ServerPlayer) j, b, v, m); return ItemInteractionResult.sidedSuccess(l.isClientSide);
@@ -80,6 +84,8 @@ public class CadreBlock extends BaseEntityBlock {
         Posee v = b.vise(h.getLocation().subtract(Vec3.atLowerCornerOf(p)), false);
         if (v == null) return InteractionResult.PASS;
         if (!j.isShiftKeyDown() && v.pose.bion().leds() > 0) { if (l.isClientSide) nexus.client.NexusClient.dessiner(p, v); return InteractionResult.sidedSuccess(l.isClientSide); }
+        if (!j.isShiftKeyDown() && Son.lecteur(v.pose)) { if (l.isClientSide) nexus.client.NexusClient.ecouter(p, v); return InteractionResult.sidedSuccess(l.isClientSide); }
+        if (!j.isShiftKeyDown() && Affiche.de(v.pose) != null) { if (l.isClientSide) nexus.client.NexusClient.afficher(p, v); return InteractionResult.sidedSuccess(l.isClientSide); }
         boolean bouton = !j.isShiftKeyDown() && v.pose.bion().bouton(); boolean prend = !bouton && j.getMainHandItem().isEmpty();
         if (l.isClientSide) { if (bouton) nexus.client.Ondes.rouvrir(); if (prend) nexus.client.NexusClient.prendre(); return InteractionResult.SUCCESS; }
         // main vide sur un tapis : l'objet visé d'abord, la pièce ensuite

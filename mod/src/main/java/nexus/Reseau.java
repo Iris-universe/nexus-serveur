@@ -91,11 +91,11 @@ public final class Reseau {
     }
 
     /** Les pièces des univers, sans leur apparence : le jeu demande celles qu'il n'a pas. */
-    public record PieceVue(String id, String nom, String etat, String effet, List<Integer> taille, boolean bouton, boolean outil, boolean secteur, Montage montage, String empreinte, /** Au magasin ; 0 : pas à vendre. */ int prix, List<Connecteur> connecteurs, boolean ossature, boolean foyer, /** Une face de cubion : son épaisseur ; 0 : non. */ int ep, int accueil, Projection.Lampe lampe) {
+    public record PieceVue(String id, String nom, String etat, String effet, List<Integer> taille, boolean bouton, boolean outil, boolean secteur, Montage montage, String empreinte, /** Au magasin ; 0 : pas à vendre. */ int prix, List<Connecteur> connecteurs, boolean ossature, boolean foyer, /** Une face de cubion : son épaisseur ; 0 : non. */ int ep, int accueil, Projection.Lampe lampe, Affiche.Dalle affiche, int son) {
         static final StreamCodec<ByteBuf, PieceVue> C = StreamCodec.of((b, p) -> {
             for (String s : new String[]{p.id, p.nom, p.etat, p.effet, p.empreinte}) ByteBufCodecs.stringUtf8(256).encode(b, s);
-            for (int i = 0; i < 3; i++) b.writeShort(p.taille.get(i)); b.writeBoolean(p.bouton); b.writeBoolean(p.outil); b.writeBoolean(p.secteur); p.montage.ecrire(b); ByteBufCodecs.VAR_INT.encode(b, p.prix); Connecteur.ecrire(b, p.connecteurs); b.writeBoolean(p.ossature); b.writeBoolean(p.foyer); b.writeByte(p.ep); b.writeByte(p.accueil); Projection.Lampe.ecrire(b, p.lampe);
-        }, b -> { var c = ByteBufCodecs.stringUtf8(256); String i = c.decode(b), n = c.decode(b), e = c.decode(b), f = c.decode(b), h = c.decode(b); return new PieceVue(i, n, e, f, List.of(mm(b), mm(b), mm(b)), b.readBoolean(), b.readBoolean(), b.readBoolean(), Montage.lire(b), h, ByteBufCodecs.VAR_INT.decode(b), Connecteur.lire(b), b.readBoolean(), b.readBoolean(), Math.clamp(b.readByte(), 0, 16), b.readByte(), Projection.Lampe.lire(b)); });
+            for (int i = 0; i < 3; i++) b.writeShort(p.taille.get(i)); b.writeBoolean(p.bouton); b.writeBoolean(p.outil); b.writeBoolean(p.secteur); p.montage.ecrire(b); ByteBufCodecs.VAR_INT.encode(b, p.prix); Connecteur.ecrire(b, p.connecteurs); b.writeBoolean(p.ossature); b.writeBoolean(p.foyer); b.writeByte(p.ep); b.writeByte(p.accueil); Projection.Lampe.ecrire(b, p.lampe); Affiche.Dalle.ecrire(b, p.affiche); b.writeByte(p.son);
+        }, b -> { var c = ByteBufCodecs.stringUtf8(256); String i = c.decode(b), n = c.decode(b), e = c.decode(b), f = c.decode(b), h = c.decode(b); return new PieceVue(i, n, e, f, List.of(mm(b), mm(b), mm(b)), b.readBoolean(), b.readBoolean(), b.readBoolean(), Montage.lire(b), h, ByteBufCodecs.VAR_INT.decode(b), Connecteur.lire(b), b.readBoolean(), b.readBoolean(), Math.clamp(b.readByte(), 0, 16), b.readByte(), Projection.Lampe.lire(b), Affiche.Dalle.lire(b), Math.clamp(b.readByte(), -1, 64)); });
         private static int mm(ByteBuf b) { return Math.clamp(b.readShort(), 1, 1024); }
     }
     public record Pieces(List<PieceVue> liste) implements CustomPacketPayload {
@@ -390,6 +390,18 @@ public final class Reseau {
         static final Type<ClavierVu> T = Reseau.type("clavier"); static final StreamCodec<ByteBuf, ClavierVu> C = StreamCodec.composite(BlockPos.STREAM_CODEC, ClavierVu::pos, Pose.C, ClavierVu::pose, COURT, ClavierVu::mot, ClavierVu::new);
         @Override public Type<ClavierVu> type() { return T; }
     }
+    /** Ce qu'une affiche doit montrer (Affiche). dessin : vide, ou 16 × 16. tous : toute sa machine. */
+    public record Afficher(BlockPos pos, Pose pose, int scene, int couleur, String mot, byte[] dessin, boolean on, boolean tous) implements CustomPacketPayload {
+        static final Type<Afficher> T = Reseau.type("afficher");
+        static final StreamCodec<ByteBuf, Afficher> C = StreamCodec.of((b, a) -> { BlockPos.STREAM_CODEC.encode(b, a.pos); Pose.C.encode(b, a.pose); b.writeByte(a.scene).writeInt(a.couleur); COURT.encode(b, a.mot); ByteBufCodecs.byteArray(256).encode(b, a.dessin); b.writeBoolean(a.on); b.writeBoolean(a.tous); },
+            b -> new Afficher(BlockPos.STREAM_CODEC.decode(b), Pose.C.decode(b), b.readByte(), b.readInt(), COURT.decode(b), ByteBufCodecs.byteArray(256).decode(b), b.readBoolean(), b.readBoolean()));
+        @Override public Type<Afficher> type() { return T; }
+    }
+    /** Commander un lecteur (Son.agir). */
+    public record Sonner(BlockPos pos, Pose pose, int quoi, int n) implements CustomPacketPayload {
+        static final Type<Sonner> T = Reseau.type("sonner"); static final StreamCodec<ByteBuf, Sonner> C = StreamCodec.composite(BlockPos.STREAM_CODEC, Sonner::pos, Pose.C, Sonner::pose, ByteBufCodecs.VAR_INT, Sonner::quoi, ByteBufCodecs.VAR_INT, Sonner::n, Sonner::new);
+        @Override public Type<Sonner> type() { return T; }
+    }
     public record Taper(BlockPos pos, Pose pose, int touche) implements CustomPacketPayload {
         static final Type<Taper> T = Reseau.type("taper"); static final StreamCodec<ByteBuf, Taper> C = StreamCodec.composite(BlockPos.STREAM_CODEC, Taper::pos, Pose.C, Taper::pose, ByteBufCodecs.VAR_INT, Taper::touche, Taper::new);
         @Override public Type<Taper> type() { return T; }
@@ -504,6 +516,8 @@ public final class Reseau {
         r.playToServer(Tourner.T, Tourner.C, (p, c) -> { ItemStack s = c.player().getMainHandItem(); if (s.getItem() instanceof BionItem) s.set(Registre.ROT.get(), Math.floorMod(p.rot, 24)); else if (s.is(Registre.ENSEMBLE.get())) { if ((p.rot & 3) == 0) s.remove(Registre.ROT.get()); else s.set(Registre.ROT.get(), p.rot & 3); } });
         r.playToServer(Poser.T, Poser.C, (p, c) -> BionItem.poser((ServerPlayer) c.player(), p.pos, p.pose));
         r.playToServer(Dessiner.T, Dessiner.C, (p, c) -> Dessin.recevoir((ServerPlayer) c.player(), p));
+        r.playToServer(Sonner.T, Sonner.C, (p, c) -> Son.recevoir((ServerPlayer) c.player(), p));
+        r.playToServer(Afficher.T, Afficher.C, (p, c) -> Affiche.recevoir((ServerPlayer) c.player(), p));
         r.playToServer(Monter.T, Monter.C, (p, c) -> Monture.geste((ServerPlayer) c.player(), p)); r.playToClient(MonterVu.T, MonterVu.C, (p, c) -> nexus.client.GrosPlan.vu(p));
         r.playToServer(Quart.T, Quart.C, (p, c) -> CadreBlock.tourner((ServerPlayer) c.player(), p.pos, p.pose, net.minecraft.core.Direction.from3DDataValue(Math.floorMod(p.vise, 6)), p.plus));
         r.playToServer(Retirer.T, Retirer.C, (p, c) -> CadreBlock.decrocher((ServerPlayer) c.player(), p.pos, p.pose));
