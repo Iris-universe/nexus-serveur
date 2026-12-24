@@ -199,15 +199,15 @@ D'où elle vient (**X** = catalogue du xerboxion, **I** = ses idées), et où el
 | Plateau tournant | I | 0.59.0, `face-lego` |
 | Support GoPro pour tube | I | écarté seul : une `bion-camera` se clipse déjà dans un cubion sur tuyau |
 | Bras qui joue au baby-foot | I | pas ici : il n'y a pas de baby-foot dans le jeu ; `bras-robot` prend et pose |
-| Propulseurs à gaz froid | X | @V, `propulseur` : 60 bouffées, il lance l'engin puis l'engin file seul |
-| Propulseur ionique | X | @V, `propulseur-ionique` : lent au départ, le plus rapide ensuite |
-| Roue d'inertie | X | déjà là, `roue-reaction` ; depuis la @V, c'est elle qui tourne un engin en orbite |
-| Magnétocoupleur | X | @V, `magnetocoupleur` : tourne sans gaz ni roue, quatre fois plus lentement, près d'une planète seulement |
-| Viseur d'étoiles | X | @V, `viseur-etoiles` : sans lui, un engin ne sait pas s'arrêter ; au sol, un cap les nuits claires |
-| Antenne déployable | X | @V, `antenne-deployable` : la manette porte à 256 blocs |
-| Panneau déplié | X | @V, `panneau-depliant` : 12 W, deux ailes qui s'ouvrent |
-| Amarrage de cubions (papier « cubion-docking ») | X | @V, `face-amarrage`, réduite à une face de 128 ; marche aussi pour un robot au sol |
-| Cubion de l'espace, engin et station | X | @V, ensembles « Engin spatial » et « Borne d'amarrage », dimension « Orbite » |
+| Propulseurs à gaz froid | X | 0.65.0, `propulseur` : 60 bouffées, il lance l'engin puis l'engin file seul |
+| Propulseur ionique | X | 0.65.0, `propulseur-ionique` : lent au départ, le plus rapide ensuite |
+| Roue d'inertie | X | déjà là, `roue-reaction` ; depuis la 0.65.0, c'est elle qui tourne un engin en orbite |
+| Magnétocoupleur | X | 0.65.0, `magnetocoupleur` : tourne sans gaz ni roue, quatre fois plus lentement, près d'une planète seulement |
+| Viseur d'étoiles | X | 0.65.0, `viseur-etoiles` : sans lui, un engin ne sait pas s'arrêter ; au sol, un cap les nuits claires |
+| Antenne déployable | X | 0.65.0, `antenne-deployable` : la manette porte à 256 blocs |
+| Panneau déplié | X | 0.65.0, `panneau-depliant` : 12 W, deux ailes qui s'ouvrent |
+| Amarrage de cubions (papier « cubion-docking ») | X | 0.65.0, `face-amarrage`, réduite à une face de 128 ; marche aussi pour un robot au sol |
+| Cubion de l'espace, engin et station | X | 0.65.0, ensembles « Engin spatial » et « Borne d'amarrage », dimension « Orbite » |
 | Bion vide (chambre à vide) | X | écartée : rien dans le jeu ne se comporte autrement dans le vide |
 | Engrenage, ressort, biellette, bras palonnier, hélice | X | écartées seules : des pièces dedans, sans effet en jeu ; le bras palonnier est dessiné sur `servo` |
 | Supports SG90, N20, TT ; faces servo, NEMA 17, 28BYJ ; trous Technic | X | écartées : dans un jeu où tout se clipse, un support ne ferait rien |
@@ -234,7 +234,7 @@ D'où elle vient (**X** = catalogue du xerboxion, **I** = ses idées), et où el
 | Réseau, diffusion, emboîtement, conservation | X | déjà là : la toile, la chaleur, le cubion de cubions, le courant |
 | Le xerboxion comme système, sa forge | X | pas ici : les ordinateurs sont dans le lot de l'atelier ; la forge est l'établi |
 | Cubions sans composition écrite (alien, xeroction, RS-N) | X | écartés : rien ne dit ce qu'il y a dedans, et rien n'est inventé ici |
-| Space-cubion (4 m, il vole) | X | pas ici : c'est le lot de l'espace |
+| Space-cubion (4 m, il vole) | X | 0.65.0, en petit : `engin-spatial` ; à 4 m il ne tiendrait plus dans un bloc, donc plus de robot |
 | Bion-tsoin (enregistre et rejoue) | X | pas faite : aucune pièce n'enregistre encore une suite de gestes |
 | Clope, vape, bonsaï | X | écartés : rien à brancher ni à programmer |
 
