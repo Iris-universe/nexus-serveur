@@ -479,7 +479,7 @@ Capacité `controle@1`. `"commande": {"genre": "curseur"}` dans une pièce : `bo
 
 Capacité `serrure@1`, pour ce qui ferme et ce qu'on tient en main ; les autres genres restent dans `controle@1`.
 
-- **`"serrure": true`** : le pêne touche un coffre, une porte, une trappe ou un portillon. Cubion éteint = fermé, pour l'ouvrir comme pour le casser ; seul celui qui l'a posé le décroche fermé. **Simplifié** : ni les entonnoirs ni les explosions ne sont arrêtés.
+- **`"serrure": true`** : le pêne touche un coffre, une porte, une trappe ou un portillon. Cubion éteint = fermé, pour l'ouvrir comme pour le casser ; seul celui qui l'a posé le décroche fermé. **Simplifié** : ni les entonnoirs ni les explosions ne sont arrêtés. Voulu : un cadenas posé sur le coffre d'un autre n'est pas définitif, une TNT ou un admin l'enlève.
 - **`"carte": true`** : un numéro, tiré au premier usage. Un bion NFC sans carte apprise obéit à tous les badges ; accroupi, la première apprise devient la maîtresse et ouvre dix secondes pour en ajouter ou en retirer. 32 au plus.
 - **`"telecommande": true`** : quatre flèches, un cubion à œil infrarouge (`bion_ir`) chacune. Elle le bascule à 16 blocs, s'il n'y a pas de mur ; le verre laisse passer.
 - **`macro`** (clavier pilotable) : retient ce qu'on tape, le retape au signal, y compris les flèches d'un cubion sur tuyau.
