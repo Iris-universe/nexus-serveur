@@ -13,14 +13,14 @@ import li.cil.sedna.api.memory.MemoryMap;
  */
 final class Cadran implements MemoryMappedDevice {
     static final int CARREAU = 16; private static final VarHandle S = MethodHandles.byteArrayViewVarHandle(short[].class, ByteOrder.LITTLE_ENDIAN), I = MethodHandles.byteArrayViewVarHandle(int[].class, ByteOrder.LITTLE_ENDIAN), L = MethodHandles.byteArrayViewVarHandle(long[].class, ByteOrder.LITTLE_ENDIAN);
-    final int l, h; final byte[] image; private final byte[] vu; private final boolean[] sale; private final int taille; private boolean change;
+    final int l, h; final byte[] image; private final byte[] vu; private final boolean[] sale; private final int taille; private boolean change; /** Un programme y a dessiné autre chose que du noir. */ volatile boolean sert;
     Cadran(int l, int h) { if (l % CARREAU != 0 || h % CARREAU != 0 || l * h > 1 << 20) throw new IllegalArgumentException(l + " × " + h); this.l = l; this.h = h; image = new byte[l * h * 2]; vu = new byte[image.length]; sale = new boolean[h / CARREAU]; taille = (image.length + 4095) & ~4095; }
     @Override public int getLength() { return taille; }
     @Override public long load(int o, int t) { int n = 1 << t; if (o < 0 || o + n > image.length) return 0; return switch (t) { case 0 -> image[o]; case 1 -> (short) S.get(image, o); case 2 -> (int) I.get(image, o); default -> (long) L.get(image, o); }; }
-    @Override public void store(int o, long v, int t) { int n = 1 << t; if (o < 0 || o + n > image.length) return; switch (t) { case 0 -> image[o] = (byte) v; case 1 -> S.set(image, o, (short) v); case 2 -> I.set(image, o, (int) v); default -> L.set(image, o, v); } sale[o / (l * 2 * CARREAU)] = true; change = true; }
+    @Override public void store(int o, long v, int t) { int n = 1 << t; if (o < 0 || o + n > image.length) return; switch (t) { case 0 -> image[o] = (byte) v; case 1 -> S.set(image, o, (short) v); case 2 -> I.set(image, o, (int) v); default -> L.set(image, o, v); } sale[o / (l * 2 * CARREAU)] = true; change = true; if (v != 0) sert = true; }
     boolean change() { return change; }
-    void noir() { Arrays.fill(image, (byte) 0); Arrays.fill(sale, true); change = true; }
-    /** Rejoue une image gardée. */ void remettre(byte[] b) { System.arraycopy(b, 0, image, 0, Math.min(b.length, image.length)); Arrays.fill(sale, true); change = true; }
+    void noir() { sert = false; Arrays.fill(image, (byte) 0); Arrays.fill(sale, true); change = true; }
+    /** Rejoue une image gardée. */ void remettre(byte[] b) { System.arraycopy(b, 0, image, 0, Math.min(b.length, image.length)); for (byte x : b) if (x != 0) { sert = true; break; } Arrays.fill(sale, true); change = true; }
 
     /** Les carreaux qui ont changé depuis la dernière fois : numéro (2 octets) puis ses points. null : rien. `tout` : l'image entière telle qu'envoyée. */
     byte[] carreaux(boolean tout) {

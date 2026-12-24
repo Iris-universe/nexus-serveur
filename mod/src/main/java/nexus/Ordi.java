@@ -95,6 +95,7 @@ public final class Ordi {
         final ReentrantLock verrou = new ReentrantLock(); final Queue<Envoi> sorties = new ConcurrentLinkedQueue<>(); List<Bout> ecrans = List.of(), claviers = List.of(), souris = List.of(), docks = List.of(); final Map<UUID, Integer> mains = new ConcurrentHashMap<>();
         @SuppressWarnings("unchecked") final Set<UUID>[] voient = new Set[]{Set.of(), Set.of()}; @SuppressWarnings("unchecked") private final Set<UUID>[] prets = new Set[]{ConcurrentHashMap.<UUID>newKeySet(), ConcurrentHashMap.<UUID>newKeySet()}; private final long[] prochaine = new long[2]; private final Deflater zip = new Deflater(4);
         Marche(Cle c, String s, Unite.Plan p, String carte, List<String> noms) { this.noms = noms; cle = c; signature = s; plan = p; this.carte = carte; depuis = c.l.getGameTime(); }
+        /** Ce que montre son écran i : le deuxième recopie le premier tant qu'aucun programme n'écrit dans le sien. */ int vue(int i) { Unite u = unite; return i == 1 && (u == null || u.cadrans.length < 2 || !u.cadrans[1].sert) ? 0 : i; }
         /** Sur le fil des machines : ce qui a changé à l'écran part pour ceux qui le voient. */
         private void peindre(Unite u) {
             long t = System.nanoTime(); for (int i = 0; i < u.cadrans.length; i++) {
@@ -214,7 +215,7 @@ public final class Ordi {
         List<Bout> e = new ArrayList<>(), k = new ArrayList<>(), o = new ArrayList<>(), d = new ArrayList<>(), file = new ArrayList<>(); if (x.gpu != null) file.add(new Bout(b, x.gpu)); file.add(new Bout(b, x.carte)); if (de(x.boitier.pose.id()).ouvert()) { Bout y = new Bout(b, x.boitier); e.add(y); k.add(y); o.add(y); } Set<Posee> vus = Collections.newSetFromMap(new IdentityHashMap<>()); vus.addAll(x.toutes());
         for (int i = 0; i < file.size() && i < 16; i++) for (Bout y : branches(m.cle.l, file.get(i).b, file.get(i).p)) if (vus.add(y.p)) switch (de(y.p.pose.id()).quoi) { case "ecran" -> { e.add(y); file.add(y); } case "clavier" -> { k.add(y); file.add(y); } case "souris" -> o.add(y); case "dock" -> { d.add(y); file.add(y); } default -> {} }
         if (e.size() > m.plan.ecrans()) e = e.subList(0, m.plan.ecrans()); for (Bout y : m.ecrans) if (e.stream().noneMatch(z -> z.p == y.p)) image(y, "", null); for (Bout y : m.claviers) if (k.stream().noneMatch(z -> z.p == y.p)) vif(y, false); for (Bout y : m.souris) if (o.stream().noneMatch(z -> z.p == y.p)) vif(y, false);
-        for (int i = 0; i < e.size(); i++) image(e.get(i), m.id + "/" + i, de(e.get(i).p.pose.id()).zone); for (Bout y : k) vif(y, true); for (Bout y : o) vif(y, true); m.ecrans = e; m.claviers = k; m.souris = o; charger(m, x, d);
+        for (int i = 0; i < e.size(); i++) image(e.get(i), m.id + "/" + m.vue(i), de(e.get(i).p.pose.id()).zone); for (Bout y : k) vif(y, true); for (Bout y : o) vif(y, true); m.ecrans = e; m.claviers = k; m.souris = o; charger(m, x, d);
     }
     /** Un dock sous tension charge le portable par le même câble, tant qu'il est ouvert. Ce qu'il lui donne se prend sur sa machine à lui. */
     private static void charger(Marche m, Montee x, List<Bout> d) {
@@ -226,7 +227,7 @@ public final class Ordi {
     /** On voit un écran de 32 blocs ; la machine s'endort sur place quand plus personne n'est à 48 blocs. */ private static final double VUE = 32, REVEIL = 48; /** Dans les essais, personne n'est là. */ static boolean eveil;
     private static void regarder(Marche m, MinecraftServer s) {
         boolean pres = eveil; List<Set<UUID>> v = List.of(new HashSet<>(), new HashSet<>());
-        for (ServerPlayer j : m.cle.l.players()) { double d = j.position().distanceTo(Vec3.atCenterOf(m.cle.pos)); pres |= d < REVEIL; for (int i = 0; i < m.ecrans.size(); i++) if (j.position().distanceTo(Vec3.atCenterOf(m.ecrans.get(i).b.getBlockPos())) < VUE) { v.get(i).add(j.getUUID()); pres = true; } }
+        for (ServerPlayer j : m.cle.l.players()) { double d = j.position().distanceTo(Vec3.atCenterOf(m.cle.pos)); pres |= d < REVEIL; for (int i = 0; i < m.ecrans.size(); i++) if (j.position().distanceTo(Vec3.atCenterOf(m.ecrans.get(i).b.getBlockPos())) < VUE) { v.get(m.vue(i)).add(j.getUUID()); pres = true; } }
         // parti : il est oublié ici, même si la machine s'endort dans le même tour ; à son retour, l'image entière
         for (int i = 0; i < 2; i++) { m.prets[i].retainAll(v.get(i)); if (!m.voient[i].equals(v.get(i))) m.voient[i] = Set.copyOf(v.get(i)); } m.mains.keySet().removeIf(u -> !v.get(0).contains(u) && !v.get(1).contains(u)); if (m.unite == null) return; if (m.dort && pres) m.unite.reprendre(); m.dort = !pres && System.getProperty("nexus.essai.voyage") == null;
     }
@@ -235,7 +236,7 @@ public final class Ordi {
     static boolean clic(ServerPlayer j, CadreBE b, Posee x, Direction face) {
         Role r = de(x.pose.id()); if (r == null || !r.cliquable()) return false; ServerLevel l = j.serverLevel();
         if (r.portable()) { boolean droit = Rot.tourner(x.pose.rot(), Direction.UP) == Direction.UP, peut = j.mayBuild() && l.mayInteract(j, b.getBlockPos()); if (!r.ouvert()) { if (droit && peut) ouvrir(l, b, x); return true; } if (face == x.pose.dir().getOpposite()) { if (peut) fermer(l, b, x); return true; } if (marche(l, b.getBlockPos(), x.pose) == null) { if (peut) bouton(l, b, x); return true; } } if (r.quoi.equals("boitier")) { if (face == x.pose.dir() && j.mayBuild() && l.mayInteract(j, b.getBlockPos())) bouton(l, b, x); return true; }
-        for (Marche m : MARCHES) { int i = -1; for (int k = 0; k < m.ecrans.size(); k++) if (m.ecrans.get(k).p == x) i = k; for (Bout y : m.claviers) if (y.p == x) i = 0; for (Bout y : m.souris) if (y.p == x) i = 0; if (i < 0) continue; if (l.mayInteract(j, b.getBlockPos()) && j.connection.hasChannel(Ouvre.T)) { m.mains.put(j.getUUID(), i); PacketDistributor.sendToPlayer(j, new Ouvre(m.id, i, m.plan.l(), m.plan.h(), !m.claviers.isEmpty(), !m.souris.isEmpty())); } return true; }
+        for (Marche m : MARCHES) { int i = -1; for (int k = 0; k < m.ecrans.size(); k++) if (m.ecrans.get(k).p == x) i = k; for (Bout y : m.claviers) if (y.p == x) i = 0; for (Bout y : m.souris) if (y.p == x) i = 0; if (i < 0) continue; i = m.vue(i); if (l.mayInteract(j, b.getBlockPos()) && j.connection.hasChannel(Ouvre.T)) { m.mains.put(j.getUUID(), i); PacketDistributor.sendToPlayer(j, new Ouvre(m.id, i, m.plan.l(), m.plan.h(), !m.claviers.isEmpty(), !m.souris.isEmpty())); } return true; }
         l.playSound(null, b.getBlockPos(), SoundEvents.STONE_BUTTON_CLICK_OFF, SoundSource.BLOCKS, .2f, 1.8f); return true;
     }
     /** Une touche, une lettre, la souris : quoi 0 lettre, 1 touche enfoncée, 2 relâchée, 3 la souris va en (a, b) sur 32767, 4 bouton a enfoncé (b = 1) ou lâché, 5 molette, 6 il s'en va. */
