@@ -3,6 +3,8 @@
 cd "$(dirname "$0")/.." || exit 1; S=/tmp/nexus-inst/serveur; V=/tmp/nexus-vue; mkdir -p $V
 export PATH=/usr/lib/jvm/java-21-openjdk-amd64/bin:$PATH
 pkill -f 'nexus-client/mc'; python3 outils/rcon.py 26391 essai stop 2>/dev/null; sleep 2
+# un serveur d'essai bloqué (univers refusé au démarrage) n'écoute plus rcon et garde le monde verrouillé
+for p in $(fuser $S/world/session.lock 2>/dev/null); do [ "$(readlink /proc/$p/cwd)" = "$S" ] && kill "$p" && for i in $(seq 20); do kill -0 "$p" 2>/dev/null || break; sleep .5; [ "$i" = 20 ] && kill -9 "$p"; done; done
 python3 outils/pack.py serveur $S/mods >/dev/null || exit 1; rm -f $S/mods/*.retire $S/mods/nexus-*; cp "$(ls -t mod/build/libs/nexus-*.jar | head -1)" $S/mods/
 U=${UNIVERS:-../univers-atelier}; [ ! -f "$U/univers.json" ] || python3 outils/univers.py poser "$U" $S || exit 1
 (cd $S; setsid nohup nice ./run.sh nogui > /tmp/nexus-inst/boot.log 2>&1 < /dev/null &)
