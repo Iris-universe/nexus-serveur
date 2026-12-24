@@ -1,4 +1,3 @@
-0.58.0 · Des minerais utiles
-- 🔨 **Étain, lithium, néodyme** : pour la soudure, les batteries et les aimants. Ils brillent un peu dans le noir
-- 🔨 **Le silicium** des puces, fondu depuis le sable ou le quartz
-- 🔨 **Des ruines à trouver** : antenne, atelier, portail éteint, cubion géant à moitié enterré
+0.59.0 · Des ruines et des aurores
+- 🔨 **Des ruines à trouver** : antenne, atelier, portail éteint, cubion géant échoué
+- 🔨 **Une aurore** quand une porte s'ouvre quelque part. Les radios portent alors deux fois plus loin
