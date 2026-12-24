@@ -33,6 +33,8 @@ public final class Univers {
     record Def(Catalogue.Bion bion, List<String> etiquettes, byte[] boites, String empreinte, JsonObject brut) {}
     /** Ce que ce monde sait dessiner : ses pièces, celles qu'il inclut, et toutes celles qui y sont un jour passées. */
     private static final Map<String, Def> CONNUES = new LinkedHashMap<>();
+    /** Mémorisées par ce monde mais illisibles par ce mod (écrites par un plus récent) : inconnues ici, gardées telles quelles pour lui. */
+    private static final Map<String, JsonObject> ILLISIBLES = new LinkedHashMap<>();
     /** Celles qui marchent ici : les siennes et les incluses. */
     private static final Set<String> ICI = new HashSet<>();
     /** id ou #étiquette → ce que cet univers en fait, à la place de leur effet d'origine. */
@@ -78,8 +80,8 @@ public final class Univers {
     static boolean idBon(String i) { return NOM.matcher(i).matches() && !i.equals("nexus") && !i.equals("minecraft"); }
     static void demarrer(MinecraftServer s) {
         serveur = s;
-        CONNUES.clear(); registre = s.getWorldPath(LevelResource.ROOT).resolve("data/nexus_connues.json");
-        if (Files.exists(registre)) for (var e : lire(registre).entrySet()) { Def d = def(e.getKey(), e.getValue().getAsJsonObject()); CONNUES.put(e.getKey(), d); }
+        CONNUES.clear(); ILLISIBLES.clear(); registre = s.getWorldPath(LevelResource.ROOT).resolve("data/nexus_connues.json");
+        if (Files.exists(registre)) for (var e : lire(registre).entrySet()) { JsonObject o = e.getValue().getAsJsonObject(); try { CONNUES.put(e.getKey(), def(e.getKey(), o)); } catch (RuntimeException x) { ILLISIBLES.put(e.getKey(), o); com.mojang.logging.LogUtils.getLogger().warn("Nexus : pièce mémorisée illisible, laissée de côté : {}", x.getMessage()); } }
         Ensembles.demarrer(s); Plans.demarrer(s, CONNUES); charger();
     }
     /** Relit le dossier. Tout est vérifié avant de remplacer quoi que ce soit. */
@@ -165,7 +167,7 @@ public final class Univers {
     /** Une pièce posée ne disparaît jamais parce que son fichier a disparu : le monde garde la description de tout ce qu'il a connu. */
     private static void retenir() {
         if (registre == null) return;
-        JsonObject o = new JsonObject(); CONNUES.forEach((k, d) -> { if (!Plans.est(d) && !Modele.est(d) && !Electronique.est(d) && !Trace.est(d) && !Ouvrage.est(d) || ICI.contains(k) && !k.contains(":plan-") && !k.contains(":circuit-") && !k.contains(Ouvrage.LIBRE) && !Modele.est(d) && !Etabli.prototype(k)) o.add(k, d.brut); }); byte[] b = o.toString().getBytes(StandardCharsets.UTF_8);
+        JsonObject o = new JsonObject(); CONNUES.forEach((k, d) -> { if (!Plans.est(d) && !Modele.est(d) && !Electronique.est(d) && !Trace.est(d) && !Ouvrage.est(d) || ICI.contains(k) && !k.contains(":plan-") && !k.contains(":circuit-") && !k.contains(Ouvrage.LIBRE) && !Modele.est(d) && !Etabli.prototype(k)) o.add(k, d.brut); }); ILLISIBLES.forEach((k, x) -> { if (!CONNUES.containsKey(k)) o.add(k, x); }); byte[] b = o.toString().getBytes(StandardCharsets.UTF_8);
         try {
             if (Files.exists(registre) && Arrays.equals(Files.readAllBytes(registre), b)) return;
             Files.createDirectories(registre.getParent()); Path t = registre.resolveSibling("nexus_connues.tmp"); Files.write(t, b); Files.move(t, registre, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
