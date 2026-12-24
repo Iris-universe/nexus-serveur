@@ -545,6 +545,19 @@ Capacité `serrure@1`, pour ce qui ferme et ce qu'on tient en main ; les autres 
 - **`compteur`** : +1 à chaque signal, et il circule comme une mesure. **`buzzer`** : au signal, il dit un mot ou le nombre qui circule (`Paroles`).
 - **La voix** : 115 mots enregistrés une fois avec Piper, voix `fr_FR-siwis`, tirée du corpus SIWIS (CC BY 4.0, Université d'Édimbourg). Ces sons gardent cette licence, le reste du dépôt est en MIT.
 
+## Tension, chaleur et gestes (`Nature`, `Chaleur`, `Actionneur`, `outils/pieces-energie.py`)
+
+Trois capacités, toutes dans `machine` : `tension@1`, `chaleur@1`, `geste@1`. Rien n'est propre à une pièce.
+
+- **5 et 12 V** : `"volts": 12` dit qu'une pièce demande du 12 V, `"douze": 36` combien de watts de 12 V elle en donne à sa machine. Sans assez de 12 V, la pièce ne s'allume pas et ne prend rien ; rien ne grille jamais. Un clic dit ce qui manque (`Nature.manque`). Le 12 V reste dans sa machine : un câble n'en transporte pas.
+- **La chaleur ne se propage pas** (`Chaleur`) : elle est lue quand une machine est relue ou qu'un voisin change. Le lieu a son climat (le même que le bion air), la lave, le feu et la glace ont leur température au toucher.
+- **`"chaud": {"watts": 10, "pour": 250, "cote": "nord"}`** : du courant avec l'écart entre ce côté et l'opposé, au prorata. Un ventilateur dans la même machine : un quart de plus. Un Stirling sur son foyer ne compte pas deux fois.
+- **`"chimie"`** d'une réserve : `li` (gelé, moitié moins de force ; trop chaud, charge deux fois plus lente), `fer` (la chaleur ne le gêne pas), `condo` (rien ne le gêne ; il ne donne que ce que les autres réserves ne peuvent pas donner, puis se remplit sur elles). `"abri": true` tient toute la machine à 20 °C et arrête les explosions.
+- **`"geste"`** : `souffle`, `froid`, `chaud`, `servo`, `moteur`, `roue`, `vibreur`, `air`, `aimant`. Une face qui travaille comme les autres (`Automate`) : clic, signal, seuil d'un capteur ou « Commander les machines ». Moteur et roue font un quart de tour par ordre puis se rendorment ; un servo garde sa position.
+- **`"telecommande": true`** sur un interrupteur : un signal le bascule, donc une radio ou un infrarouge aussi.
+- **Protégé** : tout geste qui change un bloc demande à `Foreuse.ferme`, comme une foreuse.
+- **Le jeu triche** : la lave ne refroidit pas ; un vrai module Seebeck fondrait contre elle ; un Peltier de 30 W mettrait des heures à geler un mètre cube ; l'aimant porte à trois blocs ; une roue de réaction ne ferait que pencher un cubion posé ; un condensateur ne perd rien au repos. Les accus ne s'usent pas.
+
 ## Projeter sur les surfaces (`Projection`, `client/Projecteurs`, `shaders/core/projection`)
 
 Capacité `projection@1`. `"machine": {"watts": 10, "projecteur": {"ouverture": 40, "portee": 8, "lumens": 20}}` : la pièce éclaire droit devant elle (le nord de sa forme), tant qu'elle a du courant. Un clic ou un signal l'arrête et la relance ; sur un tuyau, il faut une face batterie dans le cubion.

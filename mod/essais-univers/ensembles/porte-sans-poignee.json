@@ -1,2 +1,2 @@
 {"rang":52,"nom":"Porte sans poignée","effet":"Colle son bras à une porte en bois. Passe devant l'autre bout : elle s'ouvre. Repasse : elle se ferme.","mots":"porte, automatique, ouvrir, fermer, servo, capteur, main, haptique, trappe","blocs":[
- {"o":[0,0,0],"pieces":[{"id":"essai:servo","c":[30,0,0],"rot":8},{"id":"essai:usb-pd","c":[30,0,4],"rot":8},{"id":"essai:batterie","c":[24,0,4],"rot":8,"r":"{J:408000}"},{"id":"essai:haptique","c":[30,0,8],"rot":12}]}]}
+ {"o":[0,0,0],"pieces":[{"id":"essai:servo","c":[30,0,0],"rot":8},{"id":"essai:batterie","c":[29,0,4],"rot":8,"r":"{J:408000}"},{"id":"essai:usb-pd","c":[25,0,4],"rot":8},{"id":"essai:haptique","c":[30,0,8],"rot":12}]}]}

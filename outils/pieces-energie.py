@@ -144,7 +144,7 @@ E = {
  "machine-a-glace": {"nom": "Machine à glace", "effet": "De l'eau devant sa face bleue : dix secondes plus tard, de la glace.", "mots": "glace, froid, geler, peltier, congélateur, frigo, eau",
   "blocs": [{"o": [0, 0, 0], "pieces": [p("cubion", 24, 0, 0), p("face-peltier", 24, 0, 0), accus(32, 0, 2), p("usb-pd", 38, 0, 2)]}]},
  "porte-sans-poignee": {"nom": "Porte sans poignée", "effet": "Colle son bras à une porte en bois. Passe devant l'autre bout : elle s'ouvre. Repasse : elle se ferme.", "mots": "porte, automatique, ouvrir, fermer, servo, capteur, main, haptique, trappe",
-  "blocs": [{"o": [0, 0, 0], "pieces": [p("servo", 30, 0, 0), p("usb-pd", 30, 0, 4), accus(24, 0, 4), p("haptique", 30, 0, 8, 12)]}]},
+  "blocs": [{"o": [0, 0, 0], "pieces": [p("servo", 30, 0, 0), accus(29, 0, 4), p("usb-pd", 25, 0, 4), p("haptique", 30, 0, 8, 12)]}]},
  "aimant-a-fer": {"nom": "Aimant à fer", "effet": "Il attire le fer qui traîne à trois blocs et laisse le reste. Un coffre au bout du tapis le range.", "mots": "aimant, fer, trier, ramasser, tapis roulant, coffre, ferme à golems, magnétique",
   "blocs": [{"o": [0, 0, 0], "pieces": [*(q for i in range(8) for q in (p("cubion", 24, 0, 8 * i), p("face-tapis", 24, 7, 8 * i, 4))), p("face-aimant", 24, 0, 0), accus(32, 0, 2)]}]},
 }

@@ -121,3 +121,48 @@ D'où elle vient (**X** = catalogue du xerboxion, **I** = ses idées), et où el
 | LED 5 mm, LED 0805 | X | déjà là : composants de l'établi et `led-broche` |
 | Cubion LED, ledion, face hublot | X | écartées : ce sont des lampes, la face unie et la face écran font déjà la même chose |
 | Cubion audio-vidéo | X | écartée : c'est un ensemble (« Chaîne et son mur de musique »), pas une pièce |
+
+## Énergie
+
+| Idée | Source | État |
+| --- | --- | --- |
+| Batterie LiPo 2×2 | X | déjà là, `face_batterie` : même cellule plate, sur une face |
+| Face batterie | I | déjà là, `face_batterie` |
+| Cellule 18650 | X | 0.57.0, `pile-18650` ; l'ancienne `batterie` en a neuf |
+| Cellule LiFePO4 | X | 0.57.0, `pile-lifepo4` : moins d'énergie, plus de force, ne craint pas la chaleur |
+| Supercondensateur | X | 0.57.0, `supercondo` : il prend les pics |
+| Panneau solaire sur une face | X | 0.57.0, `face-solaire` ; le grand était déjà là, `panneau-solaire` |
+| Chargeur USB-C PD | X | 0.57.0, `usb-pd` : 5 V, et 36 W de 12 V |
+| Générateur thermoélectrique (Seebeck) | X | 0.57.0, `teg` ; sur la chaleur du corps il donne 0,05 W : trop peu pour servir en jeu, donc lave et feu |
+| Moteur Stirling | I | déjà là ; depuis la 0.57.0 il vit aussi de la lave |
+| Dock en 5 et 12 V | I | 0.57.0, `dock-12v` : le 12 V seulement à qui le demande |
+| 12 V fait depuis le 5 V (MT3608) | I | 0.57.0, `bion-12v` |
+| Connecteur 5 + 12 V | I | 0.57.0, dans la règle des machines ; pas une pièce de plus, il aurait le même effet |
+| Prises allumées à distance | I | 0.57.0, `prise` avec un bion radio ou infrarouge |
+| Couper une prise après deux heures | I | déjà possible : « Commander les machines » après une attente |
+| Usure des accus | X | écartée : remplacer ses accus serait une corvée |
+| Courant sans fil par bobine | I | pas ici : lot des connecteurs |
+
+## Chaleur
+
+| Idée | Source | État |
+| --- | --- | --- |
+| Peltier | X | 0.57.0, `face-peltier` et l'ensemble « Machine à glace » |
+| Ventilateur | X | 0.57.0, `face-ventilo` |
+| Émetteur infrarouge céramique (chaleur) | X | 0.57.0, `chauffant` |
+| Bouclier thermique (MLI) | X | 0.57.0, `face-bouclier` : garde les accus tièdes, arrête les explosions |
+
+## Actionneurs et structure
+
+| Idée | Source | État |
+| --- | --- | --- |
+| Servo 9 g | X | 0.57.0, `servo` et l'ensemble « Porte sans poignée » |
+| Moteur | X | 0.57.0, `moteur` : tourne le bloc devant lui |
+| Roue de réaction (se tourner sur soi) | X | 0.57.0, `roue-reaction` ; tenir debout sur un coin reste dehors, un cubion se pose toujours à plat |
+| Vibreur (LRA) | X | 0.57.0, `vibreur` |
+| Haptique dans l'air (ultrasons 40 kHz) | X | 0.57.0, `haptique` : un bouton dans l'air ; il ne repousse rien, en vrai non plus |
+| Faces trackpad à retour haptique | X | déjà possible : `bion-trackpad` et `vibreur` sur le même cubion |
+| Émetteur infrarouge (télécommande) | I | déjà là, `bion_ir` |
+| Aimant de face | X | 0.57.0, `face-aimant` : n'attire que le fer |
+| Bion de structure (vide) | X | 0.57.0, `structure` |
+| Dock de clés USB | I | pas ici : lot des connecteurs et du stockage |
