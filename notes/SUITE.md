@@ -1,2 +1,3 @@
 Ensuite
-- 💡 **Un seul câble** : le portable, l'écran, le clavier et la souris sur un dock
+- 💡 D'autres bions et cubions du xerboxion, par petites versions
+- 💡 Dis ce que tu voudrais porter, brancher ou fabriquer

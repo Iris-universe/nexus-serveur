@@ -281,6 +281,8 @@ L'universal suit : `resources/data/universal-suit.json`, `resources/papers/unive
 | Couche dehors qui protège | X | 0.67.0, `plaque-acier` : armure contre vitesse |
 | Montre connectée | X | 0.67.0, `bion-montre` : l'heure et la charge de la tenue |
 | Montre qui lit le pouls | X | écartée : le joueur a déjà ses cœurs à l'écran |
+| Dock USB-C du portable, un seul câble | X, I | 0.69.0, `dock-usb-c` |
+| Poste de travail en bions | X, I | 0.69.0, ensemble `poste-de-travail` ; le portable en vraies pièces est là depuis la 0.63.0 |
 
 ## Jouer, copier, découper
 
