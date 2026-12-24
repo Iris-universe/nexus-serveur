@@ -163,7 +163,7 @@ public record Ensemble(String nom, String effet, String mots, List<Bloc> blocs, 
     }
     /** Tout, ou rien. */
     static boolean poser(ServerPlayer j, ItemStack s, BlockHitResult h) {
-        ServerLevel l = j.serverLevel(); Cible c = viser(l, j, s, h); if (c == null || !c.ok() || !j.mayBuild()) return false; if (!c.e.poser(l, c.coin, x -> { if (!j.hasInfiniteMaterials()) Registre.donner(j, x); })) return false; for (Bloc b : c.e.blocs) if (l.getBlockEntity(c.coin.offset(b.ou)) instanceof CadreBE k) Comptoir.signer(k, j);
+        ServerLevel l = j.serverLevel(); Cible c = viser(l, j, s, h); if (c == null || !c.ok() || !j.mayBuild()) return false; if (!c.e.poser(l, c.coin, x -> { if (!j.hasInfiniteMaterials()) Registre.donner(j, x); })) return false; for (Bloc b : c.e.blocs) if (l.getBlockEntity(c.coin.offset(b.ou)) instanceof CadreBE k) { Comptoir.signer(k, j); Serrure.signer(k, j); }
         BlockPos p = h.getBlockPos(); l.playSound(null, p, SoundEvents.COPPER_PLACE, SoundSource.BLOCKS, 1, .9f); l.playSound(null, p, SoundEvents.COPPER_TRAPDOOR_CLOSE, SoundSource.BLOCKS, .7f, 1.5f); l.gameEvent(j, net.minecraft.world.level.gameevent.GameEvent.BLOCK_PLACE, p); s.consume(1, j); return true;
     }
     /** Déjà tourné, la place déjà vérifiée. rendre : ce qui n'a pas pu se brancher. */

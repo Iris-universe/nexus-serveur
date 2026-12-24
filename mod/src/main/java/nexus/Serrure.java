@@ -40,8 +40,10 @@ public final class Serrure {
     }
     static void signer(CadreBE b, ServerPlayer j) { for (Posee p : b.poses()) if (est(p) && !p.reglage.hasUUID("maitre")) { p.reglage.putUUID("maitre", j.getUUID()); b.setChanged(); } }
     private static boolean maitre(Posee p, net.minecraft.world.entity.player.Player j) { return !p.reglage.hasUUID("maitre") || j != null && (p.reglage.getUUID("maitre").equals(j.getUUID()) || j.hasPermissions(2)); }
-    /** Fermé, seul celui qui l'a posé le décroche, ou emporte ce qui le porte. */
-    static boolean tient(ServerPlayer j, CadreBE b, Posee v) { if (v == null) return false; List<Posee> l = new ArrayList<>(List.of(v)); if (v.pose.cage()) l.addAll(Montage.portees(b.poses(), v)); for (Posee x : l) if (!x.on && est(x) && !maitre(x, j)) { non(j.serverLevel(), b.getBlockPos(), j, "Fermé"); return true; } return false; }
+    /** Une machine fermée ne change pas sous d'autres mains : ni pièce décrochée, ni bouton ajouté. */
+    static boolean garde(ServerPlayer j, CadreBE b, Posee v) { for (var n : b.relies(v)) if (!n.p().on && est(n.p()) && !maitre(n.p(), j)) { non(j.serverLevel(), b.getBlockPos(), j, "Fermé"); return true; } return false; }
+    /** Fermé, seul celui qui l'a posé le décroche, ou touche à sa machine. */
+    static boolean tient(ServerPlayer j, CadreBE b, Posee v) { if (v == null) return false; if (garde(j, b, v)) return true; List<Posee> l = new ArrayList<>(List.of(v)); if (v.pose.cage()) l.addAll(Montage.portees(b.poses(), v)); for (Posee x : l) if (!x.on && est(x) && !maitre(x, j)) { non(j.serverLevel(), b.getBlockPos(), j, "Fermé"); return true; } return false; }
 
     // --- en main ----------------------------------------------------------------------------------------------------------------------------
     /** Vrai : c'était une carte ou une télécommande, l'objet a déjà servi. */

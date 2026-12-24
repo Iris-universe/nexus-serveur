@@ -45,6 +45,7 @@ public class BionItem extends Item {
         if (!(m.getItem() instanceof BionItem b) || !b.id(m).equals(p.id()) || !j.mayBuild() || !j.canInteractWithBlock(pos, 1) || Deplacement.verrou(l, pos) || !Grille.possible(l, pos, p, j, m)) return false;
         if (!(l.getBlockEntity(pos) instanceof CadreBE) && !l.setBlock(pos, Registre.CADRE.get().defaultBlockState(), 11)) return false;
         if (!(l.getBlockEntity(pos) instanceof CadreBE c) || !c.ajouter(p, Paquet.de(m))) return false;
+        if (Serrure.garde(j, c, c.trouver(p))) { c.retirer(c.trouver(p)); return false; }
         if (p.montee() || Connecteur.accroche(l, pos, p, Monture.reglage(m))) { c.fondre(p); if (!p.cage()) Progres.fait(j, "aimanter"); l.playSound(null, pos, SoundEvents.COPPER_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 0.7f, 1.9f); } else l.playSound(null, pos, SoundEvents.COPPER_PLACE, SoundSource.BLOCKS, 0.8f, 1.3f);
         Comptoir.signer(c, j); Serrure.signer(c, j); l.gameEvent(j, GameEvent.BLOCK_PLACE, pos);
         for (Posee k : c.poses()) if (k.pose.id().equals("cubion") && !Montage.portees(c.poses(), k).isEmpty()) { Progres.fait(j, "cubion"); break; }

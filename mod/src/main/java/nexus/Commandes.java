@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.*;
+import net.minecraft.nbt.*;
 import net.minecraft.server.level.*;
 import net.minecraft.sounds.*;
 import net.minecraft.world.level.Level;
@@ -18,8 +19,8 @@ public final class Commandes {
     enum Genre {
         /** Une pression, un signal d'une seconde. */ BOUTON, /** Pareil, et elle tape sa lettre. */ TOUCHE, /** Il tape ce qu'on tape. */ CLAVIER, /** Le doigt donne un point : de gauche à droite, une valeur. */ TRACKPAD,
         /** Vingt crans par tour ; on appuie dessus pour couper. */ MOLETTE, /** Quatre sens et un bouton, tant qu'on tient. */ JOYSTICK, /** Une valeur là où on le pousse. */ CURSEUR, /** Un toucher allume, un autre éteint. */ TACTILE,
-        /** Il compte les pressions et les signaux. */ COMPTEUR, /** Il apprend ce qu'on tape et le refait au signal. */ MACRO, /** Le regard y sert de main. */ REGARD, /** Il parle. */ BUZZER;
-        /** Il a une valeur, qui circule. */ boolean donne() { return this != MACRO && this != REGARD && this != BUZZER; }
+        /** Il compte les pressions et les signaux. */ COMPTEUR, /** Il apprend ce qu'on tape et le refait au signal. */ MACRO, /** Le regard y sert de main. */ REGARD, /** Il parle. */ BUZZER, /** Il reconnaît un doigt. */ EMPREINTE;
+        /** Il a une valeur, qui circule. */ boolean donne() { return this != MACRO && this != REGARD && this != BUZZER && this != EMPREINTE; }
         /** Il donne une valeur de 0 à 100, qui reste. */ boolean dose() { return this == TRACKPAD || this == MOLETTE || this == CURSEUR; }
         /** La molette de la souris agit dessus. */ boolean roule() { return this == MOLETTE || this == CURSEUR || this == TOUCHE || this == COMPTEUR || this == BUZZER; }
     }
@@ -65,11 +66,21 @@ public final class Commandes {
             case MACRO -> { if (deja(l, x)) return; son(b, true); JEUX.remove(x); if (x.reglage.getBoolean("apprend")) x.reglage.remove("apprend"); else { x.reglage.putBoolean("apprend", true); x.reglage.remove("suite"); x.recu = 0; } b.setChanged(); }
             case BUZZER -> { if (!deja(l, x)) parler(b, x); }
             case REGARD -> {}
+            case EMPREINTE -> { if (!deja(l, x)) doigt(j, b, x); }
             case JOYSTICK -> {
                 double a = u - .5, c = v - .5; int k = Math.abs(a) < .16 && Math.abs(c) < .16 ? 5 : Math.abs(c) >= Math.abs(a) ? c > 0 ? 1 : 3 : a > 0 ? 2 : 4; boolean tenait = tenir(l, b, x); if (tenait && x.reglage.getInt(Valeurs.VAL) == k) return;
                 Valeurs.dire(b, x, etat(x, k)); if (k == 5) { son(b, true); b.impulsion(x, 20); return; } diriger(b, x, k);
             }
         }
+    }
+    static final int DOIGTS = 32;
+    /** Le premier doigt est le maître. Accroupi, il ouvre dix secondes : les doigts qui se posent alors s'apprennent, ou s'oublient s'il les connaît. */
+    private static void doigt(ServerPlayer j, CadreBE b, Posee x) {
+        ListTag l = x.reglage.getList("doigts", Tag.TAG_INT_ARRAY); long t = j.level().getGameTime(); IntArrayTag moi = NbtUtils.createUUID(j.getUUID()); int k = l.indexOf(moi); boolean ouvert = x.reglage.getLong("ecoute") > t; String s;
+        if (l.isEmpty()) { l.add(moi); x.reglage.put("doigts", l); s = "Ton doigt est le maître"; } else if (k == 0 && j.isShiftKeyDown()) { x.reglage.putLong("ecoute", t + 200); s = "Au suivant : 10 s"; }
+        else if (ouvert && k != 0) { if (k > 0) l.remove(k); else if (l.size() < DOIGTS) l.add(moi); x.reglage.put("doigts", l); x.reglage.remove("ecoute"); s = k > 0 ? "Oublié" : l.contains(moi) ? "Appris" : "Il est plein"; }
+        else if (k < 0) { b.getLevel().playSound(null, b.getBlockPos(), net.minecraft.sounds.SoundEvents.CHEST_LOCKED, net.minecraft.sounds.SoundSource.BLOCKS, .5f, 1.4f); j.displayClientMessage(net.minecraft.network.chat.Component.literal("Doigt inconnu").withColor(0xE65C5C), true); return; } else { son(b, true); b.impulsion(x, 60); return; }
+        son(b, true); b.setChanged(); j.displayClientMessage(net.minecraft.network.chat.Component.literal(s), true);
     }
     /** Un clic tenu ne compte qu'une fois. */
     private static boolean deja(ServerLevel l, Posee x) { long t = l.getGameTime(); boolean d = t - x.presse < LACHE; x.presse = t; return d; }
@@ -150,7 +161,7 @@ public final class Commandes {
         for (int y = 0; y < t; y++) for (int x = 0; x < t; x++) { int a = k == 1 ? y : k == 3 ? t - 1 - y : k == 4 ? x : t - 1 - x, b = k % 2 == 1 ? x : y, h = Math.min(a, m) - t / 8; if (h >= 0 && (a < m ? b >= m - 1 - h && b <= m + h : a < t - t / 8 && Math.abs(2 * b - t + 1) <= t / 4)) d[y * t + x] = c; } return d;
     }
     /** Sous le viseur. */
-    static String texte(Posee x) { int v = x.reglage.getInt(Valeurs.VAL); return switch (genre(x.pose.id())) { case MOLETTE, CURSEUR, TRACKPAD -> v + " %"; case TOUCHE -> nom(lettre(x)); case CLAVIER -> x.reglage.getString("mot"); case COMPTEUR -> "" + v; case BUZZER -> Paroles.NOMS.get(Math.floorMod(x.reglage.getInt("dit"), Paroles.NOMS.size())); case MACRO -> { int n = 0; for (int k : x.reglage.getIntArray("suite")) if ((k & 255) != LACHEE) n++; yield x.reglage.getBoolean("apprend") ? "apprend · " + n : n == 0 ? "rien appris" : n + (n > 1 ? " touches" : " touche"); } case TACTILE -> v > 0 ? "allumé" : "éteint"; default -> ""; }; }
+    static String texte(Posee x) { int v = x.reglage.getInt(Valeurs.VAL); return switch (genre(x.pose.id())) { case MOLETTE, CURSEUR, TRACKPAD -> v + " %"; case TOUCHE -> nom(lettre(x)); case CLAVIER -> x.reglage.getString("mot"); case COMPTEUR -> "" + v; case BUZZER -> Paroles.NOMS.get(Math.floorMod(x.reglage.getInt("dit"), Paroles.NOMS.size())); case MACRO -> { int n = 0; for (int k : x.reglage.getIntArray("suite")) if ((k & 255) != LACHEE) n++; yield x.reglage.getBoolean("apprend") ? "apprend · " + n : n == 0 ? "rien appris" : n + (n > 1 ? " touches" : " touche"); } case TACTILE -> v > 0 ? "allumé" : "éteint"; case EMPREINTE -> { int n = x.reglage.getList("doigts", Tag.TAG_INT_ARRAY).size(); yield n == 0 ? "pose ton doigt" : n + (n > 1 ? " doigts" : " doigt"); } default -> ""; }; }
     /** La machine a changé : ce qui vient de s'y clipser doit suivre aussi. */
     static void redire(CadreBE b, Posee x) { Genre g = genre(x.pose.id()); int v = x.reglage.getInt(Valeurs.VAL); boolean la = x.reglage.contains(Valeurs.VAL); x.reglage.remove(Valeurs.VAL); Valeurs.dire(b, x, etat(x, v)); if (g.dose() && la) { Valeurs.forcer(b, x, v); Valeurs.tenir(b, x, v > 0); } else if (g == Genre.TACTILE && la) Valeurs.tenir(b, x, v > 0); }
     private Commandes() {}

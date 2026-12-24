@@ -34,6 +34,11 @@ D'où elle vient (**X** = catalogue du xerboxion, **I** = ses idées), et où el
 | Trackpad (Azoteq IQS5xx) | X | 0.50.0, `bion-trackpad` |
 | Molette, knob (EC11, KY-040) | X | 0.50.0, `bion-molette` : une seule pièce |
 | Joystick (2 axes + bouton), manette | X | 0.50.0, `bion-joystick` ; la manette = le « Pupitre de pilotage » |
+| Interrupteur à bascule, à glissière | X | regroupé avec `bion-tactile` : un toucher allume, un autre éteint |
+| Croix de quatre flèches | X | regroupée avec `bion-joystick` |
+| Sélecteur de 0 à 16, potentiomètre à axe | X | regroupés avec `bion-molette` |
+| Pavé 3 × 4 | X | regroupé avec `bion-clavier` |
+| Compteur de buts (barrière infrarouge) | X | `bion-distance` + `bion-compteur` sur le même cubion |
 | Curseur (potentiomètre à glissière) | X | 0.50.0, `bion-curseur` |
 | Tactile (touch de l'ESP32) | X | 0.50.0, `bion-tactile` |
 | Choisir quelle lampe allumer | I | 0.50.0 : un contrôle ne commande que ce qui est clipsé avec lui |
@@ -50,6 +55,7 @@ D'où elle vient (**X** = catalogue du xerboxion, **I** = ses idées), et où el
 | Bip à la prise, bip au rendu, avec un historique | I | 0.51.0 pour le bip et le compte (lecteur + `bion-compteur`) ; pas d'historique de qui : ce serait suivre des gens |
 | Télécommande pour tout (infrarouge) | I | 0.51.0, `telecommande` : quatre flèches, elle apprend quatre cubions |
 | Émetteur et récepteur infrarouge | X | déjà là, `bion_ir` : l'œil que la télécommande vise |
+| Lecteur d'empreinte (la clé qui te reconnaît) | X | 0.51.0, `bion-empreinte` : il reconnaît le joueur ; le visage est écarté, il ferait la même chose |
 | Clavier pilotable | I | 0.51.0, `bion-clavier-pilotable` : il refait ce que tu as tapé |
 | Compteur physique qui fait foi | I | 0.51.0, `bion-compteur` |
 | Buzzer qui parle | I | 0.51.0, `bion-buzzer` ; l'orchestre de notes est écarté : illisible à l'oreille dans le jeu |
