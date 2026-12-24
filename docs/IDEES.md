@@ -316,7 +316,7 @@ Les 72 bions physiques du xerboxion, ses autres catalogues, ses braindumps, les 
 | Copier une télécommande radio 433 MHz | I | regroupée avec `telecommande` : en jeu, l'infrarouge et la radio apprennent pareil |
 | Prise coupée d'un coup, arrêt d'urgence | I | déjà là, `interrupteur` et `prise` |
 | Switch réseau sous le bureau | I | déjà possible : plusieurs `prise-rj45` sur un cubion |
-| Fil de secours pour le Pi | I | déjà possible : deux chemins vers la même machine, le jeu prend celui qui marche |
+| Fil de secours pour le Pi | I | déjà là : entre deux machines, la liaison prend toute seule le chemin le plus rapide qui marche, câble ou radio |
 | Page web, prochain bus, boissons qui défilent sur un écran | I | déjà possible : scènes « Page web », « Texte » et le bion info |
 | Un œil sur tout | I | déjà possible : `bion-camera` et la scène « Page web » |
 | Cubion de rangement | X | déjà là, `caisse` et `comptoir` |

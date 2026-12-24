@@ -67,7 +67,7 @@ for nom, (f, titre, mm, effet, ing, n, plus) in PIECES.items():
     q = U / f"data/{ID}/recipe/{nom}.json"; q.parent.mkdir(parents=True, exist_ok=True); q.write_text(json.dumps({"type": M + "crafting_shapeless", "category": "misc", "ingredients": [{"item": x} for x in ing], "result": {"id": N + "piece", "count": n, "components": {N + "piece": f"{ID}:{nom}"}}}, indent=1) + "\n"); print(f"✓ {nom} : {len(l)} boîtes, {len(effet)} signes")
 u = json.loads((U / "univers.json").read_text()); u["requis"] += [c for c in ("drone@1", "frappe@1") if c not in u["requis"]]; (U / "univers.json").write_text(json.dumps(u, ensure_ascii=False, indent=1) + "\n")
 
-def p(id, x, y, z, rot=8, r=None): return {"id": id if id in ("cubion", "nid") or id.startswith("bion_") else f"{ID}:{id}", "c": [x, y, z], "rot": rot, **({"r": r} if r else {})}
+def p(id, x, y, z, rot=8, r=None): return {"id": id if id in ("cubion", "nid") or id.startswith(("bion_", "face_")) else f"{ID}:{id}", "c": [x, y, z], "rot": rot, **({"r": r} if r else {})}
 PLEIN = "{J:408000}"
 E = {
  "drone": (75, "Drone", "Clique sur une hélice : tes touches, saut et accroupi le pilotent. Lâche-le, il se pose. Quarante minutes de vol.", "drone, voler, hélice, quadricoptère, air, piloter, robot, cubion, xerbot",
@@ -78,7 +78,7 @@ E = {
   [([0, 0, 0], [p("coussin-air", 26, 0, 26), p("cubion", 28, 3, 28), p("batterie", 29, 4, 30, 8, PLEIN), p("bion_radio", 30, 11, 30)])]),
  "mur-de-son": (34, "Mur de son", "Quatre caissons en bois et un bion musique. Tends-lui un disque : tout le village l'entend.", "caisson, basse, son, musique, enceinte, haut-parleur, mur, bois, concert, sound system",
   [([0, 0, 0], [p("caisson-256", x, y, 24) for y in (0, 16) for x in (16, 32)] + [p("bion-musique", 30, 32, 27), p("bion_lumiere", 23, 32, 27), p("bion_lumiere", 39, 32, 27)])]),
- "reverbion": (35, "Réverbion", "Le soleil le remplit. La nuit, il éclaire quand quelqu'un approche, et sa radio LoRa le relie aux autres.", "réverbère, lampadaire, solaire, lampe, rue, radar, lora, éclairage, autonome, présence",
-  [([0, 0, 0], [p("mat", 28, 0, 28), p("lora", 24, 30, 30)]), ([0, 1, 0], [p("batterie", 29, 0, 30, 8, PLEIN), p("lampe", 35, 0, 30), p("bion-radar", 25, 0, 30), p("panneau-solaire", 16, 4, 16)])])}
+ "reverbion": (35, "Réverbion", "Le soleil le remplit. Il éclaire quand quelqu'un approche, et sa radio LoRa prévient les autres, à 2 km.", "réverbère, lampadaire, solaire, lampe, rue, radar, lora, éclairage, autonome, présence",
+  [([0, 0, 0], [p("mat", 28, 0, 28), p("lora", 24, 30, 30)]), ([0, 1, 0], [p("cubion", 28, 0, 28), p("face_rgb", 28, 0, 28), p("face_rgb", 28, 0, 35, 12), p("batterie", 29, 1, 30, 8, PLEIN), p("bion-radar", 24, 2, 30), p("panneau-solaire", 16, 8, 16)])])}
 (U / "ensembles").mkdir(exist_ok=True)
 for k, (r, nom, effet, mots, blocs) in E.items(): (U / f"ensembles/{k}.json").write_text(json.dumps({"rang": r, "nom": nom, "effet": effet, "mots": mots, "blocs": [{"o": o, "pieces": l} for o, l in blocs]}, ensure_ascii=False, separators=(",", ":")).replace('{"o":', '\n {"o":') + "\n"); print(f"✓ ensemble {k}")

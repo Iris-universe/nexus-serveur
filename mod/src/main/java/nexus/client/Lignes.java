@@ -59,7 +59,7 @@ public final class Lignes {
     static void dessin(RenderLevelStageEvent e) {
         if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES || VUES.isEmpty()) return; Minecraft mc = Minecraft.getInstance(); if (mc.level == null) { VUES.clear(); return; } Vec3 cam = e.getCamera().getPosition(); PoseStack ps = e.getPoseStack(); var buf = mc.renderBuffers().bufferSource(); boolean un = false; float partiel = e.getPartialTick().getGameTimeDeltaPartialTick(false);
         for (var it = VUES.values().iterator(); it.hasNext(); ) {
-            Vue w = it.next(); double loin = Vec3.atCenterOf(w.pos).distanceToSqr(cam); if (loin > 80 * 80) { if (!mc.level.isLoaded(w.pos)) it.remove(); continue; } if (!(mc.level.getBlockEntity(w.pos) instanceof CadreBE b) || b.trouver(w.pose) == null) continue; AABB zone = new AABB(w.pos); for (Poste p : w.postes) zone = zone.minmax(new AABB(p.p, p.p).inflate(1)); if (!e.getFrustum().isVisible(zone)) continue;
+            Vue w = it.next(); double loin = Vec3.atCenterOf(w.pos).distanceToSqr(cam); if (loin > 80 * 80) { if (!mc.level.isLoaded(w.pos)) it.remove(); continue; } if (!(mc.level.getBlockEntity(w.pos) instanceof CadreBE b) || w.pose.bion() == null || b.trouver(w.pose) == null) continue; AABB zone = new AABB(w.pos); for (Poste p : w.postes) zone = zone.minmax(new AABB(p.p, p.p).inflate(1)); if (!e.getFrustum().isVisible(zone)) continue;
             un = true; double T = w.heure(mc.level.getGameTime(), partiel); ps.pushPose(); ps.translate(-cam.x, -cam.y, -cam.z); ligne(mc, w, T, ps, buf, loin < 40 * 40); ps.popPose();
         }
         if (un) buf.endBatch(RenderType.cutout());
