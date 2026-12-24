@@ -1,0 +1,18 @@
+{
+ "structures": [
+  {
+   "structure": "nexus:antenne",
+   "weight": 1
+  }
+ ],
+ "placement": {
+  "type": "minecraft:random_spread",
+  "spacing": 30,
+  "separation": 12,
+  "salt": 41017,
+  "exclusion_zone": {
+   "other_set": "minecraft:villages",
+   "chunk_count": 5
+  }
+ }
+}

@@ -226,6 +226,7 @@ N = {"cadre": ("Cubion", "Cubion"), "colis": ("Colis", "Parcel"), "etal": ("Éta
 for k, (f, e) in N.items(): fr[f"block.nexus.{k}"] = f; en[f"block.nexus.{k}"] = e
 for k, f, e in (("vaisseau", "Vaisseau", "Ship"), ("cubion_tuyau", "Cubion sur tuyau", "Pipe cubion")): fr[f"entity.nexus.{k}"] = f; en[f"entity.nexus.{k}"] = e
 for k, f, e in (("key.categories.nexus", "Nexus", "Nexus"), ("key.nexus.zoom", "Voir de près", "Zoom"), ("key.nexus.quart", "Quart de tour (en main ou posé)", "Quarter turn (held or placed)"), ("key.nexus.regarder", "Regarder ce que j'ai en main", "Inspect held bion"), ("key.nexus.rendus", "Rendus des univers : tout, sans shaders, aucun", "Universe visuals: all, no shaders, none"), ("nexus.configuration.rendus", "Rendus des univers", "Universe visuals"), ("nexus.configuration.rendus.tooltip", "TOUT : ciel, brouillard, lumière et shaders. SANS_SHADERS : le rendu simple. AUCUN : comme le jeu de base.", "TOUT: sky, fog, light and shaders. SANS_SHADERS: simple visuals. AUCUN: like the base game.")): fr[k] = f; en[k] = e
+import ruines; ruines.faire(js, D)
 from minerais import faire; faire(js, sauver, A, D, fr, en, S)
 js(A / "lang/fr_fr.json", fr); js(A / "lang/en_us.json", en)
 print(len(list(S.rglob("*.*"))), "fichiers")
