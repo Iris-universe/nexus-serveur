@@ -37,7 +37,8 @@
   "tension@1",
   "geste@1",
   "rayon@1",
-  "robot@1"
+  "robot@1",
+  "ordi@1"
  ],
  "arrivees": {
   "minecraft:stick": {

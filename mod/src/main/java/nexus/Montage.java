@@ -14,8 +14,8 @@ import net.minecraft.world.phys.*;
  * @param fait ce que deviennent deux exemplaires montés ensemble (deux demi-frames font un cubion), ou vide
  */
 public record Montage(List<Point> accroches, List<Point> prises, boolean creux, String fait) {
-    /** Où, en mm depuis le coin de la pièce au repos, et vers où ça regarde. */
-    public record Point(String type, float x, float y, float z, Direction vers) {}
+    /** Où, en mm depuis le coin de la pièce au repos, et vers où ça regarde. `cran` : le côté qui doit tomber sur celui de l'autre (un détrompeur) ; null : elle se monte dans les quatre sens. */
+    public record Point(String type, float x, float y, float z, Direction vers, Direction cran) { Point(String type, float x, float y, float z, Direction vers) { this(type, x, y, z, vers, null); } }
     static final Montage RIEN = new Montage(List.of(), List.of(), false, "");
     static final int MAX = 64;
     /** Le cubion tout fait du mod : six feuillures, une par côté, à 3 mm du bord (plan de la frame 128). */
@@ -30,25 +30,26 @@ public record Montage(List<Point> accroches, List<Point> prises, boolean creux, 
     private static List<Point> points(JsonObject o, String k, List<Integer> t) {
         List<Point> l = new ArrayList<>(); if (Univers.liste(o, k).size() > MAX) throw new IllegalStateException(k + " : " + MAX + " au plus");
         for (JsonElement e : Univers.liste(o, k)) {
-            JsonObject p = e.getAsJsonObject(); JsonArray a = p.getAsJsonArray("ou"); String type = Univers.texte(p, "type", ""); Direction d = Direction.byName(switch (Univers.texte(p, "vers", "")) { case "nord" -> "north"; case "sud" -> "south"; case "est" -> "east"; case "ouest" -> "west"; case "haut" -> "up"; case "bas" -> "down"; default -> ""; });
+            JsonObject p = e.getAsJsonObject(); JsonArray a = p.getAsJsonArray("ou"); String type = Univers.texte(p, "type", ""); Direction d = cote(Univers.texte(p, "vers", "")), cran = cote(Univers.texte(p, "cran", "")); if (d != null && cran != null && cran.getAxis() == d.getAxis()) throw new IllegalStateException(k + " : le cran est de côté");
             if (d == null || a == null || a.size() != 3 || !type.matches("[a-z0-9_:-]{1,48}")) throw new IllegalStateException(k + " : {\"type\", \"ou\": [x, y, z], \"vers\": nord|sud|est|ouest|haut|bas}");
             float[] v = new float[3]; for (int i = 0; i < 3; i++) { v[i] = a.get(i).getAsFloat(); if (!(v[i] >= -64 && v[i] <= t.get(i) + 64)) throw new IllegalStateException(k + " : point trop loin de la pièce"); }
-            l.add(new Point(type, v[0], v[1], v[2], d));
+            l.add(new Point(type, v[0], v[1], v[2], d, cran));
         }
         return List.copyOf(l);
     }
+    private static Direction cote(String s) { return Direction.byName(switch (s) { case "nord" -> "north"; case "sud" -> "south"; case "est" -> "east"; case "ouest" -> "west"; case "haut" -> "up"; case "bas" -> "down"; default -> ""; }); }
     void ecrire(ByteBuf b) {
-        for (var l : List.of(accroches, prises)) { b.writeByte(l.size()); for (Point p : l) { ByteBufCodecs.stringUtf8(48).encode(b, p.type); b.writeFloat(p.x); b.writeFloat(p.y); b.writeFloat(p.z); b.writeByte(p.vers.get3DDataValue()); } }
+        for (var l : List.of(accroches, prises)) { b.writeByte(l.size()); for (Point p : l) { ByteBufCodecs.stringUtf8(48).encode(b, p.type); b.writeFloat(p.x); b.writeFloat(p.y); b.writeFloat(p.z); b.writeByte(p.vers.get3DDataValue() | (p.cran == null ? 0 : p.cran.get3DDataValue() + 1 << 4)); } }
         b.writeBoolean(creux); ByteBufCodecs.stringUtf8(128).encode(b, fait);
     }
     static Montage lire(ByteBuf b) {
-        List<List<Point>> l = new ArrayList<>(); for (int k = 0; k < 2; k++) { int n = Math.min(b.readUnsignedByte(), MAX); List<Point> m = new ArrayList<>(); for (int i = 0; i < n; i++) m.add(new Point(ByteBufCodecs.stringUtf8(48).decode(b), b.readFloat(), b.readFloat(), b.readFloat(), Direction.from3DDataValue(b.readByte()))); l.add(List.copyOf(m)); }
+        List<List<Point>> l = new ArrayList<>(); for (int k = 0; k < 2; k++) { int n = Math.min(b.readUnsignedByte(), MAX); List<Point> m = new ArrayList<>(); for (int i = 0; i < n; i++) { String t = ByteBufCodecs.stringUtf8(48).decode(b); float x = b.readFloat(), y = b.readFloat(), z = b.readFloat(); int d = b.readUnsignedByte(); m.add(new Point(t, x, y, z, Direction.from3DDataValue(d & 15), d >> 4 == 0 ? null : Direction.from3DDataValue((d >> 4) - 1))); } l.add(List.copyOf(m)); }
         return new Montage(l.get(0), l.get(1), b.readBoolean(), ByteBufCodecs.stringUtf8(128).decode(b));
     }
 
     // --- le calcul, le même dans le monde, dans les mains, chez le joueur et sur le serveur ---------------------------------------
     /** Une accroche d'une pièce posée : le point en mm dans le bloc, et sa direction. */
-    record Place(Posee sur, Point accroche, double x, double y, double z, Direction vers) {}
+    record Place(Posee sur, Point accroche, double x, double y, double z, Direction vers) { /** Où tombe son détrompeur, si elle en a un. */ Direction cran() { return accroche.cran == null ? null : Rot.tourner(sur.pose.rot(), accroche.cran); } }
     static double[] point(Pose p, Point a) {
         int[] t = p.bion().enMm(); double[] v = Rot.tourner(p.rot(), a.x - t[0] / 2.0, a.y - t[1] / 2.0, a.z - t[2] / 2.0); var c = p.boite().getCenter();
         return new double[]{c.x * 1024 + v[0], c.y * 1024 + v[1], c.z * 1024 + v[2]};
@@ -62,7 +63,7 @@ public record Montage(List<Point> accroches, List<Point> prises, boolean creux, 
     static Pose monter(Catalogue.Bion b, Place l, int tour) {
         for (Point p : b.montage().prises) {
             if (!p.type.equals(l.accroche.type)) continue; int k = 0;
-            for (int r = 0; r < 24; r++) if (Rot.tourner(r, p.vers) == l.vers.getOpposite() && k++ == (tour & 3)) {
+            for (int r = 0; r < 24; r++) if (Rot.tourner(r, p.vers) == l.vers.getOpposite() && (p.cran == null || l.cran() == null ? k++ == (tour & 3) : Rot.tourner(r, p.cran) == l.cran())) {
                 int[] t = b.enMm(); double[] v = Rot.tourner(r, p.x - t[0] / 2.0, p.y - t[1] / 2.0, p.z - t[2] / 2.0); double[] c = {l.x - v[0], l.y - v[1], l.z - v[2]}; int[] m = new int[3];
                 for (var a : Direction.Axis.values()) m[a.ordinal()] = (int) Math.round(c[a.ordinal()] - Rot.dim(r, t, a) / 2.0);
                 return Pose.exacte(b.id(), m[0], m[1], m[2], r);

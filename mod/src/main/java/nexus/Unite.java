@@ -60,6 +60,7 @@ final class Unite {
         long p = System.nanoTime() - t0; cpu += p; return p;
     }
     /** Ce qui sort de sa prise série (l'amorce, et /dev/ttyS0) : pour les essais. */ private final StringBuilder dit = new StringBuilder(); String dit() { String s = dit.toString(); dit.setLength(0); return s; }
+    /** Il lui reste du temps à rattraper. */ boolean retard() { return !arretee && du > 8000; }
     private void voler(long c) { if (CYCLES != null && c > 0) CYCLES.set(carte.getCpu(), (long) CYCLES.get(carte.getCpu()) + c); }
     /** Elle repart d'une pause : le temps de la pause ne compte pas. */ void reprendre() { avant = System.nanoTime(); }
     /** Le bouton marche : Linux le reçoit et s'éteint proprement. */ void eteindre() { carte.getSystemController().requestPowerOff(); }

@@ -1,0 +1,25 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "item": "minecraft:stone_button"
+  },
+  {
+   "item": "minecraft:stone_button"
+  },
+  {
+   "item": "minecraft:redstone"
+  },
+  {
+   "item": "nexus:pogo"
+  }
+ ],
+ "result": {
+  "id": "nexus:piece",
+  "count": 1,
+  "components": {
+   "nexus:piece": "essai:souris-ordi"
+  }
+ }
+}

@@ -1,0 +1,66 @@
+package nexus;
+
+import java.util.*;
+import net.minecraft.core.*;
+import net.minecraft.gametest.framework.*;
+import net.minecraft.nbt.*;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
+import net.neoforged.neoforge.gametest.*;
+
+/** Les ordinateurs : chaque pièce compte, un vrai Linux démarre, et le disque emporte ses fichiers. La machine vit au rythme de l'horloge, pas des tours du jeu : ces essais l'attendent. */
+@GameTestHolder("ordi")
+@PrefixGameTestTemplate(false)
+public class EssaisOrdi {
+    private static final int NORD = Rot.de(Direction.NORTH); private static final BlockPos A = new BlockPos(1, 1, 1), B = new BlockPos(3, 1, 1), C = new BlockPos(1, 1, 3);
+    private static CustomData r(String snbt) { try { CompoundTag t = new CompoundTag(); t.put("r", TagParser.parseTag(snbt)); return CustomData.of(t); } catch (Exception e) { throw new IllegalStateException(e); } }
+    private static CadreBE be(GameTestHelper h, BlockPos p) { if (!(h.getBlockState(p).getBlock() instanceof CadreBlock)) h.setBlock(p, Registre.CADRE.get()); return h.getBlockEntity(p); }
+    private static Posee met(GameTestHelper h, BlockPos p, Pose q, CustomData d) { CadreBE b = be(h, p); h.assertTrue(b.ajouter(q, d), "ne se pose pas : " + q); return b.trouver(q); }
+    /** Monte cette pièce à sa place, la i-ème. */
+    private static Posee monter(GameTestHelper h, BlockPos p, Posee sur, String id, int i, CustomData d) { var b = new Pose("essai:" + id, 0, 0, 0, NORD).bion(); h.assertTrue(b != null, "pas de " + id); var l = Montage.places(List.of(sur), b); h.assertTrue(l.size() > i, id + " ne va pas dans " + sur.pose); Pose q = Montage.monter(b, l.get(i), 0); h.assertTrue(q != null && Montage.libre(be(h, p).poses(), q), "pas la place pour " + id + " : " + q); return met(h, p, q, d); }
+    private record Pc(Posee boitier, Posee carte, Posee alim, Posee cpu, Posee ventirad, Posee ram, Posee ssd) {}
+    private static final CustomData VIDE = CustomData.EMPTY;
+    private static Pc tour(GameTestHelper h, BlockPos p, CustomData ssd, boolean disque) {
+        Ordi.eveil = true; Posee c = met(h, p, new Pose("essai:tour-boitier", 20, 0, 20, NORD), VIDE), m = monter(h, p, c, "carte-mere", 0, VIDE), a = monter(h, p, c, "alimentation", 0, VIDE), u = monter(h, p, m, "processeur-50", 0, VIDE), v = monter(h, p, u, "ventirad", 0, VIDE), r = monter(h, p, m, "memoire-32", 0, VIDE), d = disque ? monter(h, p, c, "ssd-64", 0, ssd) : null; return new Pc(c, m, a, u, v, r, d);
+    }
+    /** Une batterie posée contre une prise de courant, tirée jusqu'à l'alimentation. */
+    private static void courant(GameTestHelper h, BlockPos p, Posee alim) {
+        BlockPos q = p.above(); met(h, q, new Pose("essai:batterie", 24, 0, 30, NORD), r("{J:400000}")); met(h, q, new Pose("essai:secteur", 30, 0, 30, NORD), VIDE); h.runAfterDelay(4, () -> relier(h, p, alim));
+    }
+    private static void bouton(GameTestHelper h, BlockPos p, Posee c) { Ordi.bouton(h.getLevel(), be(h, p), c); }
+    private static Ordi.Marche marche(GameTestHelper h, BlockPos p, Posee c) { return Ordi.marche(h.getLevel(), h.absolutePos(p), c.pose); }
+    /** Attend au rythme de l'horloge. */ private static void attendre(GameTestHelper h, boolean ok, String quoi) { if (ok) return; try { Thread.sleep(10); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } h.fail(quoi); }
+    private static final Map<Ordi.Marche, StringBuilder> LU = new WeakHashMap<>();
+    private static boolean dit(Ordi.Marche m, String mot) { StringBuilder s = LU.computeIfAbsent(m, k -> new StringBuilder()); s.append(Ordi.serie(m)); return s.indexOf(mot) >= 0; }
+    /** L'invite est là : on lui fait dire un mot sur la prise série. */
+    private static void pret(GameTestHelper h, Ordi.Marche m) { attendre(h, m != null && m.unite != null, "pas démarré"); if (h.getTick() % 40 == 0) Ordi.taper(m, "\necho pret$((40+2)) > /dev/ttyS0\n"); attendre(h, dit(m, "pret42"), "Linux ne répond pas"); }
+
+    @GameTest(template = "vide", timeoutTicks = 5000, batch = "ordi1") public static void chaque_piece_compte(GameTestHelper h) {
+        Pc x = tour(h, A, VIDE, false); CadreBE b = be(h, A); bouton(h, A, x.boitier); h.assertTrue(marche(h, A, x.boitier) == null, "il démarre sans courant"); courant(h, A, x.alim);
+        h.startSequence().thenIdle(12).thenExecute(() -> { h.assertTrue(Machines.sous(h.getLevel(), h.absolutePos(A), x.alim.pose), "l'alimentation n'a pas de courant"); bouton(h, A, x.boitier); h.assertTrue(marche(h, A, x.boitier) == null, "il démarre sans disque"); monter(h, A, x.boitier, "ssd-64", 0, VIDE);
+            for (Posee p : List.of(x.ram, x.cpu, x.alim)) { List<ItemStack> l = new ArrayList<>(); if (p == x.cpu) l.add(b.retirerSeule(x.ventirad)); ItemStack s = b.retirerSeule(p); bouton(h, A, x.boitier); h.assertTrue(marche(h, A, x.boitier) == null, "il démarre sans " + p.pose.id()); h.assertTrue(b.ajouter(p.pose, Paquet.de(s)), "ne se remet pas"); if (p == x.cpu) h.assertTrue(b.ajouter(x.ventirad.pose, VIDE), "ventirad"); } })
+        .thenIdle(12).thenExecute(() -> { relier(h, A, x.alim); }).thenIdle(12).thenExecute(() -> { bouton(h, A, x.boitier); h.assertTrue(marche(h, A, x.boitier) != null, "complet, il ne démarre pas"); h.assertTrue(b.trouver(x.boitier.pose).reglage.getBoolean("vif"), "son voyant est éteint"); })
+        .thenWaitUntil(() -> pret(h, marche(h, A, x.boitier))).thenExecute(() -> { Ordi.Marche m = marche(h, A, x.boitier); Ordi.taper(m, "echo m$(grep -c MemTotal /proc/meminfo)-$(awk '/MemTotal/{print int($2/1024)}' /proc/meminfo)m > /dev/ttyS0\n"); })
+        .thenWaitUntil(() -> { Ordi.Marche m = marche(h, A, x.boitier); attendre(h, dit(m, "m1-28m") || dit(m, "m1-27m"), "ce n'est pas la mémoire montée : " + LU.get(m)); })
+        // une barrette arrachée : il s'éteint, et on n'en a qu'une
+        .thenExecute(() -> { ItemStack s = b.retirerSeule(b.trouver(x.ram.pose)); h.assertTrue(s.getCount() == 1 && marche(h, A, x.boitier) == null, "une barrette arrachée ne l'arrête pas"); h.assertFalse(b.trouver(x.boitier.pose).reglage.contains("vif"), "éteint, son voyant brille"); h.assertFalse(Paquet.de(s).copyTag().toString().contains("vif"), "la pièce reste marquée"); h.succeed(); }).thenSucceed();
+    }
+    private static void relier(GameTestHelper h, BlockPos a, Posee alim) { BlockPos q = a.above(); for (Posee p : be(h, q).poses()) if (p.pose.id().endsWith("secteur")) { String non = Courant.de(h.getLevel()).relier(Borne.de(h.absolutePos(q), p.pose), Borne.de(h.absolutePos(a), alim.pose)); h.assertTrue(non == null || non.equals("Déjà relié"), "câble refusé : " + non); } }
+
+    @GameTest(template = "vide", timeoutTicks = 5000, batch = "ordi2") public static void le_disque_emporte_les_fichiers(GameTestHelper h) {
+        Pc x = tour(h, A, VIDE, true), y = tour(h, B, VIDE, false); courant(h, A, x.alim); courant(h, B, y.alim); ItemStack[] s = {null};
+        h.startSequence().thenIdle(12).thenExecute(() -> bouton(h, A, x.boitier)).thenWaitUntil(() -> pret(h, marche(h, A, x.boitier)))
+        .thenExecute(() -> { Ordi.taper(marche(h, A, x.boitier), "echo 'bonjour é' > lettre.txt; echo range$((40+2)) > /dev/ttyS0\n"); })
+        .thenWaitUntil(() -> { var m = marche(h, A, x.boitier); attendre(h, dit(m, "range42"), "il n'écrit pas : " + LU.get(m)); }).thenExecute(() -> bouton(h, A, x.boitier))   // le bouton : Linux range et s'éteint
+        .thenWaitUntil(() -> attendre(h, marche(h, A, x.boitier) == null, "il ne s'éteint pas"))
+        .thenExecute(() -> { s[0] = be(h, A).retirerSeule(be(h, A).trouver(x.ssd.pose)); h.assertTrue(Paquet.de(s[0]).copyTag().getCompound("r").getString("disque").length() == 16, "le disque a perdu son nom : " + Paquet.de(s[0])); bouton(h, A, x.boitier); h.assertTrue(marche(h, A, x.boitier) == null, "il démarre sans son disque"); monter(h, B, y.boitier, "ssd-64", 1, Paquet.de(s[0])); bouton(h, B, y.boitier); })
+        .thenWaitUntil(() -> pret(h, marche(h, B, y.boitier))).thenExecute(() -> Ordi.taper(marche(h, B, y.boitier), "cat lettre.txt > /dev/ttyS0; python -c 'print(6*7+1000)' > /dev/ttyS0; lua -e 'print(2^11)' > /dev/ttyS0\n"))
+        .thenWaitUntil(() -> { var m = marche(h, B, y.boitier); attendre(h, dit(m, "bonjour") && dit(m, "1042") && dit(m, "2048"), "le fichier n'a pas suivi : " + LU.get(m)); }).thenExecute(() -> Ordi.couper(marche(h, B, y.boitier))).thenSucceed();
+    }
+    @GameTest(template = "vide", timeoutTicks = 5000, batch = "ordi3") public static void ecran_clavier_souris_se_branchent(GameTestHelper h) {
+        Pc x = tour(h, A, VIDE, true); courant(h, A, x.alim); Posee g = monter(h, A, x.carte, "carte-graphique", 0, VIDE), e = met(h, C, new Pose("essai:ecran-24", 4, 0, 40, NORD), VIDE), k = met(h, C, new Pose("essai:clavier-ordi", 4, 0, 10, NORD), VIDE), o = met(h, C, new Pose("essai:souris-ordi", 40, 0, 10, NORD), VIDE);
+        CustomData[] c = {r("{paire:\"a" + h.getLevel().getRandom().nextLong() + "\"}"), r("{paire:\"b" + h.getLevel().getRandom().nextLong() + "\"}"), r("{paire:\"c" + h.getLevel().getRandom().nextLong() + "\"}")}; monter(h, A, g, "cable-usb-c", 0, c[0]); Posee pe = monter(h, C, e, "cable-usb-c", 0, c[0]); monter(h, C, e, "cable-usb-c", 1, c[1]); monter(h, C, k, "cable-usb-c", 0, c[1]); monter(h, C, e, "cable-usb-c", 2, c[2]); monter(h, C, o, "cable-usb-c", 0, c[2]);
+        h.startSequence().thenIdle(12).thenExecute(() -> { bouton(h, A, x.boitier); var m = marche(h, A, x.boitier); h.assertTrue(m != null && m.plan.ecrans() == 2 && m.plan.l() == 1024, "la carte graphique ne change rien"); h.assertTrue(m.ecrans.size() == 1 && m.claviers.size() == 1 && m.souris.size() == 1, "branchés : " + m.ecrans.size() + " " + m.claviers.size() + " " + m.souris.size()); h.assertTrue(e.reglage.getString("img").equals(m.id + "/0"), "l'écran n'a pas d'image"); be(h, C).retirerSeule(pe); })
+        .thenIdle(12).thenExecute(() -> { var m = marche(h, A, x.boitier); h.assertTrue(m.ecrans.isEmpty() && m.claviers.isEmpty() && !e.reglage.contains("img"), "débranché, il montre encore"); Ordi.couper(m); }).thenSucceed();
+    }
+}

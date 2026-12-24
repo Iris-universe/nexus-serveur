@@ -50,7 +50,22 @@ def usine():
     ligne = bloc(2, 0, 0, *(p("convoyeur", 16 * i, 0, 18) for i in range(4)), p("regie", 0, 0, 14, r='{modele:{bion:"bion_interface"}}'), p("fer", 4, 0, 12), p("bras", 10, 0, 14), p("bras", 30, 0, 14), p("bras", 50, 0, 14), p("prise-test", 54, 0, 14), p("caisse", 58, 0, 12), *machine(20, 26, "tete"),
         batterie(44, 0, 14), p("cubion", 44, 0, 6), p("cubion", 52, 0, 3), p("face-pince", 59, 0, 3, EST + 1))
     return quart([tuyau(0, 0, 0), quai, ligne], 1)
+def montees(base, l):
+    """Des pièces montées à leur place. l : (nom, pièce, sur quoi (nom), quelle accroche, réglage). base : les coins déjà connus, en mm."""
+    lire = lambda n: json.loads((U / f"pieces/{n}.json").read_text()); r, ou = [], {k: list(v) for k, v in base.items()}
+    for nom, piece, (sur, quoi), i, reglage in l:
+        d = lire(piece); q = d["prises"][0]; a = [x for x in lire(quoi)["accroches"] if x["type"] == q["type"]][i]; c = [round(ou[sur][k] + a["ou"][k] - q["ou"][k]) for k in range(3)]; ou[nom] = c; r.append(p(piece, *c, r=reglage, mm=True))
+    return r
+def usb(sur, quoi, i, n): return (f"{sur}{i}", "cable-usb-c", (sur, quoi), i, '{paire:"*%d"}' % n)
+def ordinateur():
+    """La tour à gauche de qui s'assoit (à l'est), son écran, son clavier et sa souris à côté, deux batteries derrière. Le devant regarde le nord."""
+    T, E_, C, S = (256, 0, 400), (240, 0, 640), (288, 0, 304), (176, 0, 320); g = lambda n, c: p(n, *(v // 16 for v in c)); t = ("t", "tour-boitier"); m = ("m", "carte-mere"); v = ("g", "carte-graphique")
+    tour = [g("tour-boitier", T), *montees({"t": T}, [("m", "carte-mere", t, 0, None), ("a", "alimentation", t, 0, None), ("d", "ssd-64", t, 0, None), ("v", "ventilateur-120", t, 0, None), ("c", "processeur-50", m, 0, None), ("r", "ventirad", ("c", "processeur-50"), 0, None), ("r1", "memoire-32", m, 0, None), ("r2", "memoire-32", m, 1, None), ("g", "carte-graphique", m, 0, None), ("w", "carte-wifi", m, 0, None), ("p", "tour-panneau", t, 0, None), usb(*v, 0, 1)])]
+    bureau = [g("ecran-24", E_), g("clavier-ordi", C), g("souris-ordi", S), *montees({"e": E_, "k": C, "s": S}, [usb("e", "ecran-24", 0, 1), usb("e", "ecran-24", 1, 2), usb("k", "clavier-ordi", 0, 2), usb("e", "ecran-24", 2, 3), usb("s", "souris-ordi", 0, 3)])]
+    return {"blocs": [bloc(0, 0, 0, *bureau), bloc(1, 0, 0, *tour, p("secteur", 40, 0, 30), batterie(44, 0, 30), batterie(50, 0, 30))], "cables": [[1, 13, 1, 2]]}
 E = {
+ "ordinateur-complet": {"nom": "Ordinateur complet", "effet": "Une tour montée, un écran, un clavier, une souris. Un clic sur la façade l'allume, un clic sur l'écran : tu écris.", "mots": "ordinateur, pc, tour, linux, écran, clavier, souris, terminal, programmer, informatique",
+  **ordinateur()},
  "poste-a-souder": {"nom": "Poste à souder", "effet": "Un fer, son tapis, de l'étain et du courant : pose tes composants et soude.", "mots": "souder, soudure, braser, fer à souder, étain, électronique",
   "blocs": [bloc(0, 0, 0, p("tapis", 24, 0, 23), p("fer", 24, 0, 35), p("etain", 30, 0, 35), batterie(32, 0, 35))]},
  "imprimante-tuyau": {"nom": "Imprimante 3D sur tuyau", "effet": "Un cubion qui roule sur son tuyau et imprime sur le plateau dessous.", "mots": "imprimer, impression 3d, filament, plastique, bobine",

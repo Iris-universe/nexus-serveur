@@ -515,7 +515,7 @@ public final class Reseau {
         r.playToClient(Partir.T, Partir.C, (p, c) -> nexus.client.Bascule.partir(p, c.connection())); r.playToClient(Approche.T, Approche.C, (p, c) -> nexus.client.Bascule.approcher(p.adresse, c.connection())); r.playToServer(Rate.T, Rate.C, (p, c) -> Passager.rate((ServerPlayer) c.player()));
         r.configurationToClient(Attente.T, Attente.C, (p, c) -> nexus.client.Bascule.attente(c)); r.configurationToServer(Franchir.T, Franchir.C, (p, c) -> { String non = Passager.presenter(((net.minecraft.server.network.ServerCommonPacketListenerImpl) c.listener()).getOwner().getId(), p.sac); if (non != null) c.disconnect(net.minecraft.network.chat.Component.literal(non)); else c.finishCurrentTask(Porche.T); });
         r.executesOn(net.neoforged.neoforge.network.registration.HandlerThread.NETWORK).playToClient(Sacoche.T, Sacoche.C, (p, c) -> nexus.client.Bascule.sac(p.sac));
-        Liaison.brancher(r); Cerveau.brancher(r); r.playToClient(CourantVu.T, CourantVu.C, (p, c) -> nexus.client.Electricite.vu(p));
+        Liaison.brancher(r); Ordi.brancher(r); Cerveau.brancher(r); r.playToClient(CourantVu.T, CourantVu.C, (p, c) -> nexus.client.Electricite.vu(p));
         r.playToServer(CourantGeste.T, CourantGeste.C, (p, c) -> courant((ServerPlayer) c.player(), p));
         r.playToClient(PortailVu.T, PortailVu.C, (p, c) -> nexus.client.Voyages.pupitre(p));
         r.playToServer(PortailGeste.T, PortailGeste.C, (p, c) -> Portail.geste((ServerPlayer) c.player(), p));

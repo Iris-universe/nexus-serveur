@@ -9,13 +9,16 @@ neoForge {
     runs {
         client { client(); gameDirectory = file('runs/client'); programArguments.addAll '--username', 'Essai', '--width', '1280', '--height', '720', '--quickPlayMultiplayer', '127.0.0.1:26390' }
         server { server(); gameDirectory = file('runs/serveur'); programArgument '--nogui' }
-        essais { type = 'gameTestServer'; systemProperty 'neoforge.enabledGameTestNamespaces', 'nexus'; systemProperty 'nexus.univers', file('essais-univers').path }
+        essais { type = 'gameTestServer'; systemProperty 'neoforge.enabledGameTestNamespaces', System.getenv('ESSAIS') ?: 'nexus,ordi'; systemProperty 'nexus.univers', file('essais-univers').path }
     }
     mods { nexus { sourceSet sourceSets.main } }
 }
 repositories { exclusiveContent { forRepository { maven { url = 'https://api.modrinth.com/maven' } } ; filter { includeGroup 'maven.modrinth' } } }
 dependencies { compileOnly 'maven.modrinth:mcef:2.1.6-1.21.1' } // le navigateur du téléphone, facultatif
 dependencies { compileOnly 'maven.modrinth:jei:19.76.1.484' } // facultatif aussi : client/Jei
+repositories { mavenCentral() }
+// les ordinateurs : Sedna, une machine RISC-V en Java (MIT, Florian Nücke), et Ceres, qui la range. Dans le mod ; le reste de ce qu'il leur faut est déjà dans le jeu
+dependencies { jarJar(implementation('li.cil.sedna:sedna:5.4.1')) { transitive = false }; jarJar(implementation('li.cil.ceres:ceres:0.0.7')) { transitive = false }; additionalRuntimeClasspath('li.cil.sedna:sedna:5.4.1') { transitive = false }; additionalRuntimeClasspath('li.cil.ceres:ceres:0.0.7') { transitive = false } }
 sourceSets.main.resources.srcDir 'src/generated/resources'
 sourceSets.main.resources.srcDir '../lien/dist' // nexus-lien compilé : lien/construire.sh (sans lui le mod marche, mais ne s'ouvre pas au multivers)
 processResources { inputs.property 'v', version; filesMatching('META-INF/neoforge.mods.toml') { expand v: version } }
