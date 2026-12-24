@@ -42,12 +42,12 @@ public final class Robots {
         BlockPos o = b.getBlockPos(); Vec3 d = ou(va, p); int l = LevelRenderer.getLightColor(mc.level, BlockPos.containing(o.getX() + .5 + d.x, o.getY() + .2 + java.lang.Math.max(0, d.y), o.getZ() + .5 + d.z));
         ps.pushPose(); ps.translate(o.getX() + d.x - cam.x, o.getY() + d.y - cam.y, o.getZ() + d.z - cam.z); if (va.quart() != 0) { ps.translate(.5, 0, .5); ps.mulPose(com.mojang.math.Axis.YP.rotationDegrees((float) (90 * va.quart() * (1 - p)))); ps.translate(-.5, 0, -.5); }
         VertexConsumer c = buf.getBuffer(RenderType.cutout()); for (BakedQuad q : v.corps) { float s = mc.level.getShade(q.getDirection(), q.isShade()); c.putBulkData(ps.last(), q, s, s, s, 1, l, OverlayTexture.NO_OVERLAY, true); } for (BakedQuad q : v.leds) c.putBulkData(ps.last(), q, 1, 1, 1, 1, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, true);
-        for (var x : v.appuis) appui(ps, c, x, va, p, fin, l); for (Posee x : b.poses()) if (Ailes.est(x.pose)) Ailes.piece(ps, c, b, x, CadreModele.seule(x.pose, b.vus()), l);
+        boolean vol = fin < 1 && va.vole() || mc.level.getBlockState(o.below()).canBeReplaced(); for (var x : v.appuis) appui(ps, c, x, va, p, fin, l, vol); for (Posee x : b.poses()) if (Ailes.est(x.pose)) Ailes.piece(ps, c, b, x, CadreModele.seule(x.pose, b.vus()), l);
         ps.translate(-o.getX(), -o.getY(), -o.getZ()); if (!b.arrive) for (Posee x : b.poses()) if (x.reglage.contains("fore")) Convois.automate(mc, ps, buf, b, x, mc.level.getGameTime(), 0); ps.popPose();
     }
-    private static boolean mobile(Pose p) { return (p.bion().accueil() == 7 || p.bion().accueil() == 8) && Boites.brutes(p.id()) != null; }
+    private static boolean mobile(Pose p) { return (p.bion().accueil() == 7 || p.bion().accueil() == 8 || p.bion().accueil() == 15) && Boites.brutes(p.id()) != null; }
     /** Une roue ou une patte, là où elle est sur lui : ce qu'elle parcourt vient du trajet, ou du quart de tour. */
-    private static void appui(PoseStack ps, VertexConsumer c, CadreBE.Vu x, CadreBE.Va va, double p, double fin, int l) {
+    private static void appui(PoseStack ps, VertexConsumer c, CadreBE.Vu x, CadreBE.Va va, double p, double fin, int l, /** Il est en l'air. */ boolean vol) {
         Pose q = x.pose(); Vec3 m = q.boite().getCenter(), dehors = Vec3.atLowerCornerOf(q.dir().getNormal()), v; double n; int[] mm = q.bion().enMm();
         if (va.quart() != 0) { Vec3 r = new Vec3(m.x - .5, 0, m.z - .5); v = new Vec3(0, -va.quart(), 0).cross(r); n = r.length() * java.lang.Math.PI / 2; v = v.lengthSqr() < 1e-6 ? Vec3.ZERO : v.normalize(); } else { v = new Vec3(-va.dx(), 0, -va.dz()); n = v.length(); }
         ps.pushPose(); ps.translate(m.x, m.y, m.z); ps.mulPose(Rot.q(q.rot())); Impression.piece(c, ps.last(), q.id(), -1, false, l);
@@ -55,6 +55,9 @@ public final class Robots {
             // la hanche est au bout qui se clipse ; deux pattes voisines, ou face à face, ne sont jamais en l'air ensemble
             Direction.Axis a = q.dir().getClockWise().getAxis(); int rang = java.lang.Math.floorDiv(q.min(a), java.lang.Math.max(1, q.dim(a))) + (q.dir().getAxisDirection() == Direction.AxisDirection.POSITIVE ? 1 : 0); double k = va.quart() != 0 ? 1 : 2, th = 2 * java.lang.Math.PI * (k * p + (rang & 1) / 2.), force = (1 - fin) * (va.suit() ? 1 : java.lang.Math.min(1, p * 5));
             double sens = new Vec3(0, 1, 0).cross(dehors).dot(v); ps.translate(0, 0, mm[2] / 2048.); ps.mulPose(com.mojang.math.Axis.YP.rotationDegrees((float) (-sens * 20 * java.lang.Math.sin(th) * force))); ps.mulPose(com.mojang.math.Axis.XP.rotationDegrees((float) (16 * (1 - java.lang.Math.cos(th)) / 2 * force))); ps.translate(0, 0, -mm[2] / 2048.);
+        } else if (q.bion().accueil() == 15) {
+            // elle tourne tant qu'il est en l'air ; deux voisines vont en sens contraire
+            Minecraft mc = Minecraft.getInstance(); if (vol) ps.mulPose(com.mojang.math.Axis.YP.rotationDegrees((mc.level.getGameTime() % 360 + mc.getTimer().getGameTimeDeltaPartialTick(false)) * 97 * (q.dir().getAxis() == Direction.Axis.X ? 1 : -1)));
         } else { double tours = java.lang.Math.round(n / (2 * java.lang.Math.PI * RAYON) * 4) / 4., sens = new Vec3(0, 1, 0).cross(v).dot(dehors.scale(-1)); ps.mulPose(com.mojang.math.Axis.ZP.rotationDegrees((float) (360 * tours * p * java.lang.Math.signum(java.lang.Math.round(sens * 10))))); }
         Impression.piece(c, ps.last(), q.id(), -1, true, l); ps.popPose();
     }
@@ -76,7 +79,7 @@ public final class Robots {
         @Override public void removed() { PacketDistributor.sendToServer(new Reseau.RobotOrdre(0, 0, 0, false, true)); super.removed(); }
         private void touche(GuiGraphics g, int mx, int my, int x, int y, String t, int m, int r, int h) { bouton(g, mx, my, gx + x, gy + y, 50, 24, t, true, m != 0 && marche == m || r != 0 && tourne == r || h != 0 && monte == h, () -> { sm = m; st = r; sh = h; dire(m, r, h); }); }
         @Override void dessin(GuiGraphics g, int mx, int my) {
-            t(g, vole() ? "Engin · gaz " + v.gaz() + " %" : "Robot", gx + 10, gy + 9, vole() && v.gaz() < 15 ? Ecrans.VIF : Ecrans.CLAIR); if (v.charge() >= 0) droite(g, v.charge() + " %", gx + larg - 10, gy + 9, v.charge() > 15 ? Ecrans.GRIS : Ecrans.VIF);
+            t(g, v.gaz() > 100 ? "Drone" : vole() ? "Engin · gaz " + v.gaz() + " %" : "Robot", gx + 10, gy + 9, vole() && v.gaz() < 15 ? Ecrans.VIF : Ecrans.CLAIR); if (v.charge() >= 0) droite(g, v.charge() + " %", gx + larg - 10, gy + 9, v.charge() > 15 ? Ecrans.GRIS : Ecrans.VIF);
             touche(g, mx, my, 63, 24, "Avance", 1, 0, 0); touche(g, mx, my, 9, 51, "◀ Tourne", 0, -1, 0); touche(g, mx, my, 63, 51, "Recule", -1, 0, 0); touche(g, mx, my, 117, 51, "Tourne ▶", 0, 1, 0); if (vole()) { touche(g, mx, my, 9, 24, "▼ Descend", 0, 0, -1); touche(g, mx, my, 117, 24, "▲ Monte", 0, 0, 1); }
             if (v.outils() > 0 && !vole()) bouton(g, mx, my, gx + 117, gy + 24, 50, 24, "Outils", true, v.outils() == 2, this::outils);
             serre(g, v.mot().isEmpty() ? (vole() ? "Tes touches, saut et accroupi le conduisent" : "Tes touches pour marcher le conduisent") : v.mot(), gx + 10, gy + 86, 156, v.mot().isEmpty() ? Ecrans.GRIS : Ecrans.VIF);

@@ -20,7 +20,7 @@ public final class Son {
     /** La file, le rang en cours, l'heure de son début (absent : en pause), les tours déjà joués pendant la pause, le volume, et le dernier signal reçu. */
     public static final String FILE = "mu", RANG = "mr", DEBUT = "md", PAUSE = "me", VOLUME = "vo", TENU = "sgt", COUP = "sgc"; public static final int MAX = 16;
     /** Ce que dit le fichier d'une pièce : -1 un lecteur, sinon la portée d'un haut-parleur ; 0 : ni l'un ni l'autre. */
-    static int lire(com.google.gson.JsonObject o) { if (!o.has("son")) return 0; var s = o.getAsJsonObject("son"); if (s.has("lecteur") && s.get("lecteur").getAsBoolean()) return -1; int p = (int) Univers.nombre(s, "portee", 16, 64); if (p < 4) throw new IllegalStateException("son : portee de 4 à 64"); return p; }
+    static int lire(com.google.gson.JsonObject o) { if (!o.has("son")) return 0; var s = o.getAsJsonObject("son"); if (s.has("lecteur") && s.get("lecteur").getAsBoolean()) return -1; int p = (int) Univers.nombre(s, "portee", 16, 128); if (p < 4) throw new IllegalStateException("son : portee de 4 à 128"); return p; }
     public static boolean lecteur(Pose p) { return p.bion() != null && p.bion().son() < 0; } public static int portee(Pose p) { return p.bion() == null ? 0 : Math.max(0, p.bion().son()); }
     public static List<String> file(CompoundTag r) { List<String> l = new ArrayList<>(); for (Tag t : r.getList(FILE, Tag.TAG_STRING)) l.add(t.getAsString()); return l; }
     public static boolean joue(CompoundTag r) { return r.contains(DEBUT); }

@@ -1,0 +1,34 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "item": "nexus:coque"
+  },
+  {
+   "item": "nexus:coque"
+  },
+  {
+   "item": "minecraft:redstone"
+  },
+  {
+   "item": "minecraft:copper_ingot"
+  },
+  {
+   "item": "minecraft:dried_kelp"
+  },
+  {
+   "item": "minecraft:dried_kelp"
+  },
+  {
+   "item": "minecraft:iron_nugget"
+  }
+ ],
+ "result": {
+  "id": "nexus:piece",
+  "count": 2,
+  "components": {
+   "nexus:piece": "essai:chenille"
+  }
+ }
+}

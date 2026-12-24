@@ -1,0 +1,28 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "item": "nexus:xiao_c3"
+  },
+  {
+   "item": "nexus:coque"
+  },
+  {
+   "item": "nexus:aimant"
+  },
+  {
+   "item": "nexus:bouton"
+  },
+  {
+   "item": "minecraft:amethyst_shard"
+  }
+ ],
+ "result": {
+  "id": "nexus:piece",
+  "count": 1,
+  "components": {
+   "nexus:piece": "essai:bion-tsoin"
+  }
+ }
+}

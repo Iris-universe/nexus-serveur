@@ -1,0 +1,40 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "item": "nexus:coque"
+  },
+  {
+   "item": "minecraft:oak_planks"
+  },
+  {
+   "item": "minecraft:oak_planks"
+  },
+  {
+   "item": "minecraft:oak_planks"
+  },
+  {
+   "item": "minecraft:oak_planks"
+  },
+  {
+   "item": "minecraft:iron_ingot"
+  },
+  {
+   "item": "minecraft:copper_block"
+  },
+  {
+   "item": "minecraft:paper"
+  },
+  {
+   "item": "nexus:aimant"
+  }
+ ],
+ "result": {
+  "id": "nexus:piece",
+  "count": 1,
+  "components": {
+   "nexus:piece": "essai:caisson-256"
+  }
+ }
+}

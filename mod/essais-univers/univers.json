@@ -44,7 +44,9 @@
   "vol@1",
   "tenue@1",
   "scan@1",
-  "baby@1"
+  "baby@1",
+  "drone@1",
+  "frappe@1"
  ],
  "arrivees": {
   "minecraft:stick": {

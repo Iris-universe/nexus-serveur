@@ -1,0 +1,2 @@
+{"rang":77,"nom":"Aéroglisseur","effet":"Clique sur son coussin pour le conduire. Il passe du sol à l'eau sans s'arrêter.","mots":"aéroglisseur, hovercraft, eau, bateau, coussin d'air, glisser, véhicule, robot","blocs":[
+ {"o":[0,0,0],"pieces":[{"id":"essai:coussin-air","c":[26,0,26],"rot":8},{"id":"cubion","c":[28,3,28],"rot":8},{"id":"essai:batterie","c":[29,4,30],"rot":8,"r":"{J:408000}"},{"id":"bion_radio","c":[30,11,30],"rot":8}]}]}

@@ -111,6 +111,7 @@ public class CadreBlock extends BaseEntityBlock {
         if (bouton && Liaison.cliquable(v.pose.id()) && !Programme.cliquable(v.pose.id())) { Liaison.ouvrir((ServerPlayer) j, b, v); return InteractionResult.CONSUME; }
         if (bouton && v.pose.id().equals("nid")) { Nid.dire((ServerPlayer) j, p); return InteractionResult.CONSUME; }
         if (bouton && Programme.cliquable(v.pose.id())) { Programme.evenement(b, v, Programme.Sorte.BOUTON, 0); Programme.evenement(b, v, Programme.Sorte.BADGE, 0); l.playSound(null, p, SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.BLOCKS, 0.4f, 1.6f); return InteractionResult.CONSUME; }
+        if (!bouton && !j.isShiftKeyDown() && !Etabli.prototype(v.pose.id()) && Commandes.frapper((ServerPlayer) j, b, v, h.getLocation().subtract(Vec3.atLowerCornerOf(p)), h.getDirection())) return InteractionResult.CONSUME;
         if (bouton) { if (v.pose.bion().venue()) { Univers.faire("utiliser", v.pose.id(), (ServerLevel) l, h.getLocation(), j, b, v); return InteractionResult.CONSUME; } if ((v.pose.id().equals("bion_interface") || v.pose.id().equals("dock") || v.pose.id().equals("bion_lumiere"))) b.basculer(v); else b.impulsion(v, 40); l.playSound(null, p, SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.BLOCKS, 0.4f, 1.6f); }
         else if (prend && Etabli.prototype(v.pose.id())) { b.retirer(v); bruit(l, p); }
         else if (prend && v.pose.cage() && Imprimante.occupe(Montage.portees(b.poses(), v))) Imprimante.ouvrir((ServerPlayer) j, b, v);   // elle travaille : on ne l'emporte pas

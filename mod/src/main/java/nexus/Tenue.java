@@ -33,7 +33,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 public final class Tenue {
     static final int RYTHME = 10, ECRIRE = 100, PLACES = 3; private static final double DT = RYTHME / 20.0;
-    /** L'accueil d'un vêtement (Catalogue.Bion) : 10 la tête, 11 le haut, 12 le bas. */ public static final int ACCUEIL = 10;
+    /** L'accueil d'un vêtement (Catalogue.Bion) : 20 la tête, 21 le haut, 22 le bas ; en dessous de 20, ce sont les autres gestes. */ public static final int ACCUEIL = 20;
     private static final List<String> OU = List.of("tete", "haut", "bas"); private static final EquipmentSlot[] CASES = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS};
     /** Dans l'ordre où le courant est servi. pense : il faut un cerveau pour le lire ou le régler. */
     public enum Genre {

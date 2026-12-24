@@ -20,9 +20,9 @@ import net.neoforged.neoforge.network.PacketDistributor;
  * Il n'a aucun comportement à lui : un ordre du programme, d'une manette, ou « tout droit » au signal ; s'il porte un capteur de distance qui regarde devant, il contourne.
  */
 final class Robot {
-    /** Ce qui le porte ou le pousse : "roue" (motrice), "folle" ou "patte" au sol ; "gaz" ou "ion" dans le vide, "coupleur" pour y tourner. Et ce qu'il prend. */
+    /** Ce qui le porte ou le pousse : "roue" (motrice), "folle", "patte" ou "chenille" au sol ; "coussin" au sol et sur l'eau ; "helice" dans l'air ; "gaz" ou "ion" dans le vide, "coupleur" pour y tourner. Et ce qu'il prend. */
     record Appui(String type, int watts) {
-        static Appui lire(JsonObject o) { String t = Univers.texte(o, "type", ""); int w = o.has("watts") ? o.get("watts").getAsInt() : 0; if (!Set.of("roue", "folle", "patte", "gaz", "ion", "coupleur").contains(t) || w < 0 || w > 1000) throw new IllegalStateException("appui : type = roue, folle, patte, gaz, ion ou coupleur ; watts de 0 à 1000"); return new Appui(t, w); }
+        static Appui lire(JsonObject o) { String t = Univers.texte(o, "type", ""); int w = o.has("watts") ? o.get("watts").getAsInt() : 0; if (!Set.of("roue", "folle", "patte", "chenille", "coussin", "helice", "gaz", "ion", "coupleur").contains(t) || w < 0 || w > 1000) throw new IllegalStateException("appui : type = roue, folle, patte, chenille, coussin, helice, gaz, ion ou coupleur ; watts de 0 à 1000"); return new Appui(t, w); }
         boolean moteur() { return !type.equals("folle"); } /** Un propulseur : il pousse à l'opposé de sa tuyère. */ boolean vole() { return type.equals("gaz") || type.equals("ion"); }
     }
     static Appui appui(Posee p) { return Univers.role(p.pose.id()) instanceof Machines.Role r ? r.nature().appui() : null; }
@@ -99,11 +99,11 @@ final class Robot {
     }
     /** Une antenne déployée porte deux fois plus loin qu'un bion radio ; repliée, elle ne sert à rien. */ static final int ANTENNE = 256;
     private static int portee(CadreBE b) { for (Posee p : b.poses()) if (p.on && Univers.role(p.pose.id()) instanceof Machines.Role q && q.nature().deplie().equals("tiges")) return ANTENNE; return b.a("bion_radio") ? Radio.PORTEE : VUE; }
-    private static Reseau.RobotVu vue(R r, boolean ouvre) { double e = 0, p = 0; if (r.l.getBlockEntity(r.pos) instanceof CadreBE b) { String non = examiner(r, b, null).non; if (!non.isEmpty() || !r.ordre() && r.elan == null && r.main < r.l.getGameTime()) r.mot = non; for (Posee x : b.poses()) if (reserve(x) > 0) { e += joules(r.l, b, x); p += reserve(x); } } return new Reseau.RobotVu(ouvre, r.mot, p == 0 ? -1 : (int) Math.ceil(100 * Math.max(0, e - r.du) / p), r.l.getBlockEntity(r.pos) instanceof CadreBE b ? outils(b) : 0, r.l.getBlockEntity(r.pos) instanceof CadreBE b && Espace.est(r.l) ? plein(b) : -1); }
+    private static Reseau.RobotVu vue(R r, boolean ouvre) { double e = 0, p = 0; if (r.l.getBlockEntity(r.pos) instanceof CadreBE b) { String non = examiner(r, b, null).non; if (!non.isEmpty() || !r.ordre() && r.elan == null && r.main < r.l.getGameTime()) r.mot = non; for (Posee x : b.poses()) if (reserve(x) > 0) { e += joules(r.l, b, x); p += reserve(x); } } return new Reseau.RobotVu(ouvre, r.mot, p == 0 ? -1 : (int) Math.ceil(100 * Math.max(0, e - r.du) / p), r.l.getBlockEntity(r.pos) instanceof CadreBE b ? outils(b) : 0, !(r.l.getBlockEntity(r.pos) instanceof CadreBE c) ? -1 : Espace.est(r.l) ? plein(c) : helices(c) >= HELICES ? DRONE : -1); }
 
     // --- ce qu'il est -----------------------------------------------------------------------------------------------------------------------------------
     /** non : pourquoi il ne peut pas bouger, ou "". droit : il peut avancer, pas seulement tourner. */
-    record Forme(String non, Direction avant, boolean pattes, int watts, /** Il flotte : ni sol ni roues. */ boolean vole) { static Forme non(String s) { return new Forme(s, null, false, 0, false); } int duree() { return pattes ? PATTE : ROUE; } }
+    record Forme(String non, Direction avant, boolean pattes, int watts, /** Il flotte : ni sol ni roues. */ boolean vole, /** Sur un coussin d'air : l'eau le porte aussi. */ boolean eau) { Forme(String non, Direction avant, boolean pattes, int watts, boolean vole) { this(non, avant, pattes, watts, vole, false); } static Forme non(String s) { return new Forme(s, null, false, 0, false); } int duree() { return pattes ? PATTE : ROUE; } }
     static Forme examiner(R r, CadreBE b, Direction vers) {
         ServerLevel l = r.l; if (Amarrage.tenu(b)) return Forme.non("Amarré"); Set<Posee> tout = Collections.newSetFromMap(new IdentityHashMap<>()); for (var n : b.relies(tete(b))) { if (n.be() != b) return Forme.non("Il est accroché à ce qui l'entoure"); tout.add(n.p()); }
         for (Posee c : List.copyOf(tout)) tout.addAll(Montage.portees(b.poses(), c)); if (tout.size() < b.poses().size()) return Forme.non(b.poses().stream().filter(p -> !tout.contains(p)).findFirst().get().pose.bion().nom() + " ne tient pas à lui"); Courant k = Courant.de(l); boolean reserve = false; int bas = Pose.N;
@@ -112,15 +112,25 @@ final class Robot {
             if (!(Univers.role(p.pose.id()) instanceof Machines.Role q)) continue; if (q.interrupteur() && p.reglage.getBoolean("ouvert")) return Forme.non("Son interrupteur est ouvert"); if (q.sceau() || q.portail() || q.comptoir() || q.bout() != null || q.tapis() != null || q.relais() || q.etabli() != null) return Forme.non(p.pose.bion().nom() + " ne voyage pas"); reserve |= reserve(p) > 0;
         }
         boolean tuyere = b.poses().stream().anyMatch(p -> appui(p) instanceof Appui a && a.vole()); if (tuyere && Espace.est(l)) return !reserve ? Forme.non("Il lui faut une batterie") : energie(l, b) - r.du <= 0 ? Forme.non("Sa batterie est vide") : new Forme("", nez(r, b, vers), false, 0, true);
-        List<Posee> roues = new ArrayList<>(), pattes = new ArrayList<>(); boolean folle = false; int w = 0; for (Posee p : b.poses()) { Appui a = appui(p); if (a == null || a.vole() || a.type.equals("coupleur") || p.pose.min(Direction.Axis.Y) != bas) continue; if (!a.moteur()) { folle |= Rot.tourner(p.pose.rot(), Direction.UP) == Direction.UP; continue; } (a.type.equals("roue") ? roues : pattes).add(p); }
-        boolean marche = roues.isEmpty() && !pattes.isEmpty(); List<Posee> m = marche ? pattes : roues; if (m.isEmpty()) return Forme.non(tuyere ? "Trop lourd ici : ses propulseurs ne poussent que dans l'espace" : "Aucune roue motrice ne touche le sol"); int[] n = new int[6]; for (Posee p : m) { n[p.pose.dir().ordinal()]++; w += appui(p).watts; }
+        int air = helices(b); if (air > 0 && (air >= HELICES || !porte(b, bas))) return Espace.est(l) ? Forme.non("Pas d'air ici pour ses hélices") : air < HELICES ? Forme.non("Il lui faut quatre hélices") : !b.a("bion_gyro") ? Forme.non("Sans bion gyro, il se retourne") : !reserve ? Forme.non("Il lui faut une batterie") : energie(l, b) - r.du <= 0 ? Forme.non("Sa batterie est vide") : new Forme("", libre(r, b, vers), false, watts(b, "helice"), true);
+        if (b.poses().stream().anyMatch(p -> coussin(p) && p.pose.min(Direction.Axis.Y) == bas(b))) return !reserve ? Forme.non("Il lui faut une batterie") : energie(l, b) - r.du <= 0 ? Forme.non("Sa batterie est vide") : new Forme("", libre(r, b, vers), false, watts(b, "coussin"), false, true);
+        List<Posee> roues = new ArrayList<>(), pattes = new ArrayList<>(); boolean folle = false; int w = 0; for (Posee p : b.poses()) { Appui a = appui(p); if (a == null || a.vole() || a.type.equals("coupleur") || p.pose.min(Direction.Axis.Y) != bas) continue; if (!a.moteur()) { folle |= Rot.tourner(p.pose.rot(), Direction.UP) == Direction.UP; continue; } (a.type.equals("patte") ? pattes : roues).add(p); }
+        boolean marche = roues.isEmpty() && !pattes.isEmpty(), chenilles = !roues.isEmpty() && roues.stream().allMatch(p -> appui(p).type.equals("chenille")); List<Posee> m = marche ? pattes : roues; if (m.isEmpty()) return Forme.non(tuyere ? "Trop lourd ici : ses propulseurs ne poussent que dans l'espace" : "Aucune roue motrice ne touche le sol"); int[] n = new int[6]; for (Posee p : m) { n[p.pose.dir().ordinal()]++; w += appui(p).watts; }
         int x = n[Direction.EAST.ordinal()] + n[Direction.WEST.ordinal()], z = n[Direction.NORTH.ordinal()] + n[Direction.SOUTH.ordinal()]; if (x + z < m.size()) return Forme.non(marche ? "Une patte est couchée" : "Une roue est couchée"); if (!marche && x > 0 && z > 0) return Forme.non("Ses roues ne sont pas dans le même sens");
         Direction droite = x >= z ? Direction.EAST : Direction.SOUTH, gauche = droite.getOpposite(); if (marche ? m.size() < 4 || n[droite.ordinal()] < 2 || n[gauche.ordinal()] < 2 : n[droite.ordinal()] < 1 || n[gauche.ordinal()] < 1) return Forme.non(marche ? "Il lui faut deux pattes de chaque côté" : "Il lui faut une roue de chaque côté");
-        Direction.Axis sens = droite.getClockWise().getAxis(); if (!marche && !folle && !b.a("bion_gyro") && roues.stream().mapToInt(p -> p.pose.min(sens)).distinct().count() < 2) return Forme.non("Il bascule : une roue folle, ou un bion gyro");
+        Direction.Axis sens = droite.getClockWise().getAxis(); if (!marche && !chenilles && !folle && !b.a("bion_gyro") && roues.stream().mapToInt(p -> p.pose.min(sens)).distinct().count() < 2) return Forme.non("Il bascule : une roue folle, ou un bion gyro");
         if (!reserve) return Forme.non("Il lui faut une batterie"); if (energie(l, b) - r.du <= 0) return Forme.non("Sa batterie est vide");
         CompoundTag t = tete(b).reglage.getCompound(CLE); Direction a = t.contains("av") ? Direction.from2DDataValue(t.getByte("av")) : null; if (a == null || a.getAxis() != sens) { a = devant(b, sens); if (a == null) a = vers != null && vers.getAxis() == sens ? vers : r.vers != null && r.vers.getAxis() == sens ? r.vers : Direction.fromAxisAndDirection(sens, Direction.AxisDirection.NEGATIVE); }
-        return new Forme("", a, marche, w, false);
+        return new Forme("", a, marche || chenilles, w, false);
     }
+    private static int bas(CadreBE b) { int n = Pose.N; for (Posee p : b.poses()) n = Math.min(n, p.pose.min(Direction.Axis.Y)); return n; }
+    private static boolean droite(Posee p) { return Rot.tourner(p.pose.rot(), Direction.UP) == Direction.UP; }
+    private static boolean coussin(Posee p) { return appui(p) instanceof Appui a && a.type.equals("coussin") && droite(p); }
+    /** Celles qui soufflent vers le bas. */ private static int helices(CadreBE b) { int n = 0; for (Posee p : b.poses()) if (appui(p) instanceof Appui a && a.type.equals("helice") && droite(p)) n++; return n; }
+    /** Autre chose que des hélices le porte au sol. */ private static boolean porte(CadreBE b, int bas) { return b.poses().stream().anyMatch(p -> p.pose.min(Direction.Axis.Y) == bas && appui(p) instanceof Appui a && Set.of("roue", "patte", "chenille", "coussin").contains(a.type)); }
+    private static int watts(CadreBE b, String type) { int w = 0; for (Posee p : b.poses()) if (appui(p) instanceof Appui a && a.type.equals(type)) w += a.watts; return w; }
+    /** Rien ne dit son sens de marche : là où il regarde, sinon là où regardait qui l'a mis en marche. */
+    private static Direction libre(R r, CadreBE b, Direction vers) { CompoundTag t = tete(b).reglage.getCompound(CLE); if (t.contains("av")) return Direction.from2DDataValue(t.getByte("av")); for (var a : List.of(Direction.Axis.Z, Direction.Axis.X)) if (devant(b, a) instanceof Direction d) return d; return vers != null && vers.getAxis().isHorizontal() ? vers : r.vers != null && r.vers.getAxis().isHorizontal() ? r.vers : Direction.NORTH; }
     /** Dans le vide, son devant : son port d'amarrage, sinon l'opposé de sa plus grosse tuyère. */
     private static Direction nez(R r, CadreBE b, Direction vers) {
         CompoundTag t = tete(b).reglage.getCompound(CLE); if (t.contains("av")) return Direction.from2DDataValue(t.getByte("av")); for (Posee p : b.poses()) if (Amarrage.port(p.pose) && p.pose.dir().getAxis().isHorizontal()) return p.pose.dir();
@@ -150,12 +160,12 @@ final class Robot {
     // --- bouger -----------------------------------------------------------------------------------------------------------------------------------------------
     private static void avancer(R r, CadreBE b, long t) {
         if (r.finit) { r.finit = false; if (!r.ordre()) { evenement(b, Programme.Sorte.ARRIVE); r.prochain = t + 1; return; } }
-        boolean main = r.main > t || r.pas; if (!main) r.marche = r.tourne = r.monte = 0; if (!main && !r.ordre() && r.elan == null) { repos(r, b, t); return; }
+        boolean main = r.main > t || r.pas; if (!main) r.marche = r.tourne = r.monte = 0; if (!main && !r.ordre() && r.elan == null) { if (!enVol(r, b) || !descendre(r, b, t)) repos(r, b, t); return; }
         if ((main || r.ordre()) && Amarrage.lacher(b)) { r.prochain = t + 2; return; }
-        if (Bras.occupe(r.l, b)) { r.prochain = t + 2; return; } Forme f = examiner(r, b, null); r.mot = f.non; if (!f.non.isEmpty()) { r.pas = false; r.elan = null; charger(r, b, t); return; } CompoundTag k = tete(b).reglage.getCompound(CLE); if (!k.contains("av") || k.getByte("av") != f.avant.get2DDataValue()) { k.putByte("av", (byte) f.avant.get2DDataValue()); garder(b, k); }
-        if (f.vole) { voler(r, b, f, main, t); return; } r.elan = null; int quoi = main ? r.tourne != 0 ? 1 : 0 : r.seul ? 0 : r.file[0], n = main ? r.tourne != 0 ? r.tourne : r.marche : r.seul ? 1 : r.file[1]; r.pas = false;
+        if (Bras.occupe(r.l, b)) { r.prochain = t + 2; return; } Forme f = examiner(r, b, null); r.mot = f.non; if (!f.non.isEmpty()) { r.pas = false; r.elan = null; if (!enVol(r, b) || !descendre(r, b, t)) charger(r, b, t); return; } CompoundTag k = tete(b).reglage.getCompound(CLE); if (!k.contains("av") || k.getByte("av") != f.avant.get2DDataValue()) { k.putByte("av", (byte) f.avant.get2DDataValue()); garder(b, k); }
+        if (f.vole) { if (Espace.est(r.l)) voler(r, b, f, main, t); else planer(r, b, f, main, t); return; } r.elan = null; int quoi = main ? r.tourne != 0 ? 1 : 0 : r.seul ? 0 : r.file[0], n = main ? r.tourne != 0 ? r.tourne : r.marche : r.seul ? 1 : r.file[1]; r.pas = false;
         if (quoi == 1) { if (tourner(r, b, f, Integer.signum(n), t)) { if (!main) fait(r); } else bloque(r, b, f, main, "Il n'a pas la place de tourner", t); return; }
-        Direction d = n < 0 ? f.avant.getOpposite() : f.avant; Pas p = pas(r, b, d, f.pattes); if (p.non.isEmpty()) { if (sauter(r, b, p.l, p.pos, 0, d, p.monte, f, f.duree() + (p.monte == 0 ? 0 : 6), t)) { r.bloque = 0; if (!main) fait(r); } return; }
+        Direction d = n < 0 ? f.avant.getOpposite() : f.avant; Pas p = pas(r, b, d, f); if (p.non.isEmpty()) { if (sauter(r, b, p.l, p.pos, 0, d, p.monte, f, f.duree() + (p.monte == 0 ? 0 : 6), t)) { r.bloque = 0; if (!main) fait(r); } return; }
         if (p.attend) { r.mot = p.non; return; } bloque(r, b, f, main, p.non, t);
     }
     /** Un pas de fait : l'ordre en a un de moins. */
@@ -164,7 +174,7 @@ final class Robot {
         r.mot = non; if (main) { r.prochain = t + 4; return; } if (r.bloque == 0) r.bloque = t;
         // sa foreuse ouvre le passage : il attend
         if (t - r.bloque < CREUSE) for (Posee p : b.poses()) if (p.pose.dir() == f.avant && Univers.role(p.pose.id()) instanceof Machines.Role q && q.foreuse() != null && p.reglage.getInt("fore") == Automate.MINE) { r.prochain = t + 4; return; }
-        r.bloque = 0; if (r.seul && voit(b, f.avant)) { int s = pas(r, b, f.avant.getClockWise(), f.pattes).non.isEmpty() ? 1 : pas(r, b, f.avant.getCounterClockWise(), f.pattes).non.isEmpty() ? -1 : 1; if (tourner(r, b, f, s, t)) return; }
+        r.bloque = 0; if (r.seul && voit(b, f.avant)) { int s = pas(r, b, f.avant.getClockWise(), f).non.isEmpty() ? 1 : pas(r, b, f.avant.getCounterClockWise(), f).non.isEmpty() ? -1 : 1; if (tourner(r, b, f, s, t)) return; }
         r.file = new int[0]; r.seul = false; ecrire(b, r); evenement(b, Programme.Sorte.BLOQUE);
     }
     private static void evenement(CadreBE b, Programme.Sorte s) { for (Posee p : List.copyOf(b.poses())) Programme.evenement(b, p, s, 0); }
@@ -176,6 +186,30 @@ final class Robot {
     }
     /** Tout se décale de tant de cases dans son bloc, en douceur. */
     static boolean caler(R r, CadreBE b, int[] k, long t) { CompoundTag c = tete(b).reglage.getCompound(CLE); Direction a = c.contains("av") ? Direction.from2DDataValue(c.getByte("av")) : nez(r, b, null); return sauter(r, b, r.l, r.pos, 0, a, 0, new Forme("", a, false, 0, true), 12, t, k); }
+
+    // --- dans l'air -------------------------------------------------------------------------------------------------------------------------------------------
+    /** Quatre au moins, comme un vrai drone ; un bloc en tant de tours. */ static final int HELICES = 4, VOL = 7, /** Pour l'écran : il vole, sans gaz. */ DRONE = 101;
+    /** Rien sous lui : ni sol, ni eau, ni quelqu'un. */
+    private static boolean enVol(R r, CadreBE b) { return helices(b) > 0 && !Espace.est(r.l) && vide(r, b, Direction.DOWN, true).non.isEmpty(); }
+    /** Plus personne ne le conduit, ou plus de batterie : il se pose. Un écran ouvert sur lui le garde en l'air. false : quelque chose le retient. */
+    private static boolean descendre(R r, CadreBE b, long t) {
+        Forme f = examiner(r, b, null); if (f.non.isEmpty() && PILOTES.values().stream().anyMatch(q -> q.r == r)) { rester(r, b, f, t); return true; } for (var n : b.relies(tete(b))) if (n.be() != b) return false;
+        for (Posee p : b.poses()) { var n = Courant.de(r.l).noeud(Borne.de(b.getBlockPos(), p.pose)); if (n != null && !n.cables.isEmpty()) return false; }
+        boolean mort = !f.non.isEmpty(); Pas p = vide(r, b, Direction.DOWN, true); return p.non.isEmpty() && sauter(r, b, p.l, p.pos, 0, Direction.DOWN, -1, mort ? new Forme("", libre(r, b, null), false, 0, true) : f, mort ? 4 : VOL, t);
+    }
+    /** Sur place, il dépense autant qu'en avançant. */
+    private static void rester(R r, CadreBE b, Forme f, long t) {
+        r.prochain = t + 5; r.du += f.watts * 5 / 20.; if (r.du < 100) return; Courant c = Courant.de(r.l); c.aJour(r.l);
+        for (Posee p : b.poses()) if (reserve(p) > 0 && c.noeud(Borne.de(b.getBlockPos(), p.pose)) instanceof Courant.Noeud n) { double x = Math.min(r.du, Courant.maintenant(n, t)); if (x > 0) { c.remplir(r.l, n, -x); r.du -= x; } }
+    }
+    /** Quatre hélices : il va où il veut, sans élan. Seul, il décolle d'abord, et passe par-dessus ce qui le gêne. */
+    private static void planer(R r, CadreBE b, Forme f, boolean main, long t) {
+        Direction d = null; int q = 0; if (main) { if (r.tourne != 0) q = r.tourne; else if (r.monte != 0) d = r.monte > 0 ? Direction.UP : Direction.DOWN; else if (r.marche != 0) d = r.marche > 0 ? f.avant : f.avant.getOpposite(); } else if (r.seul) d = f.avant; else if (r.file[0] == 1) q = Integer.signum(r.file[1]); else d = r.file[1] < 0 ? f.avant.getOpposite() : f.avant;
+        r.pas = false; r.mot = ""; if (q != 0) { if (tourner(r, b, f, q, t) && !main) fait(r); return; } if (d == null) { rester(r, b, f, t); return; }
+        Pas p = vide(r, b, d, true); if (p.attend) { r.mot = p.non; rester(r, b, f, t); return; }
+        if (!main && (!p.non.isEmpty() || sol(r.l, r.pos))) { Pas h = vide(r, b, Direction.UP, true); if (h.non.isEmpty() && sauter(r, b, h.l, h.pos, 0, Direction.UP, 1, f, VOL, t)) return; }
+        if (!p.non.isEmpty()) { refuser(r, b, main, p.non, t); return; } if (sauter(r, b, p.l, p.pos, 0, d, d.getStepY(), f, VOL, t) && !main) fait(r);
+    }
 
     // --- dans le vide --------------------------------------------------------------------------------------------------------------------------------------------
     /** Bouffées d'un propulseur plein ; tours par bloc lancé au gaz, à l'ion, et au plus vite ; tours d'un quart de tour, à la roue ou au magnétocoupleur. */
@@ -216,18 +250,19 @@ final class Robot {
         if (sauter(r, b, p.l, p.pos, 0, d, d.getStepY(), f, r.vite, t)) { r.bloque = 0; if (veut && !main) fait(r); if (!Espace.est(p.l)) r.elan = null; } else r.elan = null;
     }
     private static void refuser(R r, CadreBE b, boolean main, String non, long t) { r.mot = non; if (r.elan != null && main) { r.prochain = t + 1; r.marche = r.tourne = r.monte = 0; r.main = 0; return; } if (main) { r.prochain = t + 4; return; } r.file = new int[0]; r.seul = false; ecrire(b, r); evenement(b, Programme.Sorte.BLOQUE); }
-    private static Pas vide(R r, CadreBE b, Direction d) {
+    private static Pas vide(R r, CadreBE b, Direction d) { return vide(r, b, d, false); }
+    private static Pas vide(R r, CadreBE b, Direction d, boolean ailes) {
         ServerLevel l = r.l; BlockPos q = r.pos.relative(d); if (!l.isLoaded(q)) return new Pas(null, null, 0, "Plus loin, le monde dort", true); if (l.isOutsideBuildHeight(q)) return Pas.non("Plus loin, il retomberait"); Porte.Suite s = Porte.suite(l, r.pos, d); if (s != null) { l = s.monde(); q = s.pos(); }
-        String non = place(l, q, boite(b)); if (non.isEmpty() && !Espace.est(l) && !sol(l, q)) non = "De l'autre côté, il tomberait"; return non.isEmpty() ? new Pas(l, q, 0, "", false) : Pas.non(non);
+        String non = place(l, q, boite(b)); if (non.isEmpty() && !ailes && !Espace.est(l) && !sol(l, q)) non = "De l'autre côté, il tomberait"; return non.isEmpty() ? new Pas(l, q, 0, "", false) : Pas.non(non);
     }
     private static AABB boite(CadreBE b) { AABB a = null; for (Posee p : b.poses()) a = a == null ? p.pose.boite() : a.minmax(p.pose.boite()); double x = (1 - a.getXsize()) / 2, z = (1 - a.getZsize()) / 2; return new AABB(x, 0, z, 1 - x, 1, 1 - z); }
 
     /** Un bloc plus loin. attend : ce n'est pas un obstacle, il réessaiera. */
     record Pas(ServerLevel l, BlockPos pos, int monte, String non, boolean attend) { static Pas non(String s) { return new Pas(null, null, 0, s, false); } }
-    private static Pas pas(R r, CadreBE b, Direction d, boolean pattes) {
+    private static Pas pas(R r, CadreBE b, Direction d, Forme f) { boolean pattes = f.pattes;
         ServerLevel l = r.l; BlockPos q = r.pos.relative(d); if (!l.isLoaded(q)) return new Pas(null, null, 0, "Plus loin, le monde dort", true); Porte.Suite s = Porte.suite(l, r.pos, d); if (s != null) { l = s.monde(); q = s.pos(); }
         AABB a = null; for (Posee p : b.poses()) a = a == null ? p.pose.boite() : a.minmax(p.pose.boite()); double x = (1 - a.getXsize()) / 2, z = (1 - a.getZsize()) / 2; a = new AABB(x, 0, z, 1 - x, a.getYsize(), 1 - z);
-        String non = place(l, q, a); if (non.isEmpty()) { if (sol(l, q)) return new Pas(l, q, 0, "", false); if (pattes && place(l, q.below(), a).isEmpty() && sol(l, q.below())) return new Pas(l, q.below(), -1, "", false); return Pas.non("Le vide"); }
+        String non = place(l, q, a); if (non.isEmpty()) { if (sol(l, q) || pattes && mou(l, q) || f.eau && eau(l, q)) return new Pas(l, q, 0, "", false); if (pattes && place(l, q.below(), a).isEmpty() && (sol(l, q.below()) || mou(l, q.below()))) return new Pas(l, q.below(), -1, "", false); return Pas.non("Le vide"); }
         if (pattes && s == null && place(l, r.pos.above(), a).isEmpty() && sol(l, q) && place(l, q.above(), a).isEmpty()) return new Pas(l, q.above(), 1, "", false); return Pas.non(non);
     }
     private static String place(ServerLevel l, BlockPos q, AABB a) {
@@ -236,6 +271,10 @@ final class Robot {
     }
     /** De quoi rouler dessus : plein jusqu'en haut, ou presque. */
     private static boolean sol(ServerLevel l, BlockPos q) { var f = l.getBlockState(q.below()).getCollisionShape(l, q.below()); return !f.isEmpty() && f.max(Direction.Axis.Y) >= .9; }
+
+    /** La boue, le sable des âmes : une roue s'y enfonce, une chenille ou une patte non. */
+    private static boolean mou(ServerLevel l, BlockPos q) { var f = l.getBlockState(q.below()).getCollisionShape(l, q.below()); return !f.isEmpty() && f.max(Direction.Axis.Y) >= .8; }
+    private static boolean eau(ServerLevel l, BlockPos q) { var f = l.getFluidState(q.below()); return f.is(net.minecraft.tags.FluidTags.WATER) && f.isSource(); }
 
     /** Tout son bloc passe là, d'un coup : ou rien ne change. quart : il tourne sur place. */
     private static boolean sauter(R r, CadreBE b, ServerLevel w, BlockPos q, int quart, Direction d, int monte, Forme f, int duree, long t) { return sauter(r, b, w, q, quart, d, monte, f, duree, t, null); }
@@ -253,7 +292,7 @@ final class Robot {
         boolean suit = b.va != null && t <= b.va.t0() + b.va.duree() + 1; CadreBE.Va va = new CadreBE.Va(t, duree, meme ? 0 : v == w ? de.getX() - q.getX() : -d.getStepX(), -monte, meme ? 0 : v == w ? de.getZ() - q.getZ() : -d.getStepZ(), quart, suit, f.vole, f.vole ? -dep[0] : 0, f.vole ? -dep[1] : 0, f.vole ? -dep[2] : 0); c.va = va;
         if (meme) { if (!pareil) c.changer(l); } else { b.changer(List.of()); c.changer(l); if (Radio.concerne(c)) Radio.entrer(w, q); }
         CompoundTag k = tete(c).reglage.getCompound(CLE); k.putByte("av", (byte) av.get2DDataValue()); garder(c, k); Programme.deplacer(v, de, w, r.pos, neuves); Commandes.deplacer(b, c, neuves); Capteurs.vite(w, r.pos);
-        if (!f.vole) w.playSound(null, q, f.pattes ? SoundEvents.COPPER_STEP : SoundEvents.COPPER_GRATE_STEP, SoundSource.BLOCKS, .12f, f.pattes ? 1.9f : 1.5f);
+        if (f.vole && !Espace.est(w)) w.playSound(null, q, SoundEvents.PHANTOM_FLAP, SoundSource.BLOCKS, .1f, 2f); else if (f.eau) w.playSound(null, q, SoundEvents.BREEZE_SLIDE, SoundSource.BLOCKS, .1f, 1.6f); else if (!f.vole) w.playSound(null, q, f.pattes ? SoundEvents.COPPER_STEP : SoundEvents.COPPER_GRATE_STEP, SoundSource.BLOCKS, .12f, f.pattes ? 1.9f : 1.5f);
         // un terrain à l'autre : les deux sont écrits tout de suite, une panne ne peut ni le perdre ni le doubler
         if (!meme && (v != w || de.getX() >> 4 != q.getX() >> 4 || de.getZ() >> 4 != q.getZ() >> 4)) { ecrire(w, q); ecrire(v, de); } return true;
     }

@@ -37,6 +37,7 @@ public final class Valeurs {
         List<CadreBE.Noeud> g = b.relies(p); Set<CadreBE> voir = new LinkedHashSet<>();
         for (var x : g) { var f = Affiche.de(x.p().pose); if (f != null ? proche(g, x) == p : x.p().pose.bion().leds() > 0 && proche(g, x) == p) { if (f == null) montrer(x, n, voir); else Affiche.valeur(x, f, n, Commandes.genre(p.pose.id()) == Commandes.Genre.CLAVIER, voir); } }
         if (neuve || avant != n.v) for (var x : g) Programme.mesure(x.be(), x.p(), neuve ? n.v : avant, n.v);
+        if (avant != n.v || neuve && n.v != 0) Commandes.noter(b, p, n.v, g);
         for (CadreBE c : voir) c.rafraichir(); if (pa * 15 / 100 != n.pct * 15 / 100 || neuve) l.updateNeighbourForOutputSignal(b.getBlockPos(), b.getBlockState().getBlock());
     }
     /** Plusieurs sources dans la même machine : une matrice montre la plus proche d'elle. */
