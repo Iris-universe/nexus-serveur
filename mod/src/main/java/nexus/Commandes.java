@@ -79,7 +79,7 @@ public final class Commandes {
     static boolean frapper(ServerPlayer j, CadreBE b, Posee touchee, Vec3 dans, Direction face) {
         CadreBE.Noeud f = null; for (var n : b.relies(touchee)) if (genre(n.p().pose.id()) == Genre.FRAPPE) { f = n; break; } if (f == null) return false; ServerLevel l = j.serverLevel(); if (!l.mayInteract(j, b.getBlockPos())) return true;
         int k = caseDe(touchee.pose.boite(), dans, face); if (tenir(l, f.be(), f.p()) && f.p().reglage.getInt(Valeurs.VAL) == k) return true;
-        l.playSound(null, b.getBlockPos(), SoundEvents.WOOD_HIT, SoundSource.BLOCKS, .35f, 1.5f + .05f * k); Valeurs.dire(f.be(), f.p(), etat(f.p(), k)); f.be().impulsion(f.p(), 20); return true;
+        l.playSound(null, b.getBlockPos(), SoundEvents.WOOD_HIT, SoundSource.BLOCKS, .35f, 1.5f + .05f * k); f.p().reglage.putInt("y", k); /* elle reste à l'écran */ Valeurs.dire(f.be(), f.p(), etat(f.p(), k)); f.be().impulsion(f.p(), 20); return true;
     }
     /** Comme les touches d'un téléphone, vu de dehors : 1 en haut à gauche, 9 en bas à droite. Dessus et dessous : le nord en haut. */
     static int caseDe(AABB a, Vec3 v, Direction f) {
@@ -172,7 +172,7 @@ public final class Commandes {
     /** Comme si la main y était. */
     private static void refaire(CadreBE b, Posee x, int v) {
         Genre g = genre(x.pose.id()); if (g == null || !g.donne()) return; if (g.dose()) { doser(b, x, v); return; }
-        switch (g) { case TACTILE -> { Valeurs.dire(b, x, etat(x, v)); Valeurs.tenir(b, x, v > 0); } case COMPTEUR -> compter(b, x, v); case JOYSTICK -> { if (v == 0) { lacher(b, x); return; } Valeurs.dire(b, x, etat(x, v)); if (v < 5) diriger(b, x, v); else b.impulsion(x, 20); } case BOUTON, TOUCHE, FRAPPE -> { Valeurs.dire(b, x, etat(x, v)); if (v == 0) return; if (g == Genre.TOUCHE) taper(b, x, lettre(x)); b.impulsion(x, 20); } default -> {} }
+        switch (g) { case TACTILE -> { Valeurs.dire(b, x, etat(x, v)); Valeurs.tenir(b, x, v > 0); } case COMPTEUR -> compter(b, x, v); case JOYSTICK -> { if (v == 0) { lacher(b, x); return; } Valeurs.dire(b, x, etat(x, v)); if (v < 5) diriger(b, x, v); else b.impulsion(x, 20); } case BOUTON, TOUCHE, FRAPPE -> { if (g == Genre.FRAPPE && v > 0) x.reglage.putInt("y", v); Valeurs.dire(b, x, etat(x, v)); if (v == 0) return; if (g == Genre.TOUCHE) taper(b, x, lettre(x)); b.impulsion(x, 20); } default -> {} }
     }
     private static final Map<ServerLevel, Set<BlockPos>> YEUX = new WeakHashMap<>(); static final int LOIN = 8;
     static void entrer(ServerLevel l, CadreBE b) { boolean un = false; for (Posee p : b.poses()) { Genre g = genre(p.pose.id()); un |= g == Genre.REGARD; if (g == Genre.TSOIN && p.reglage.getBoolean("joue")) BANDES.putIfAbsent(p, new Bande(b, p)); } var s = YEUX.computeIfAbsent(l, k -> new LinkedHashSet<>()); if (un) s.add(b.getBlockPos().immutable()); else s.remove(b.getBlockPos()); }
@@ -196,7 +196,7 @@ public final class Commandes {
     static Valeurs.Lecture etat(Posee x, int v) {
         int y = x.reglage.getInt("y"); String mot = x.reglage.getString("mot"); return switch (genre(x.pose.id())) {
             case MOLETTE, CURSEUR -> new Valeurs.Lecture(v, v, null); case TRACKPAD -> new Valeurs.Lecture(v, v, t -> point(t, v, y)); case CLAVIER -> new Valeurs.Lecture(v, 100.0 * v / MOT, t -> Valeurs.ecrit(t, mot)); case TOUCHE -> { String s = nom(lettre(x)); yield new Valeurs.Lecture(v, 100.0 * v, t -> Valeurs.ecrit(t, s)); }
-            case JOYSTICK -> new Valeurs.Lecture(v, 20.0 * v, t -> fleche(t, v)); case COMPTEUR -> new Valeurs.Lecture(v, (double) v, null); case FRAPPE -> new Valeurs.Lecture(v, 100.0 * v / 9, t -> neuf(t, v)); default -> new Valeurs.Lecture(v, 100.0 * v, t -> plein(t, v > 0)); };
+            case JOYSTICK -> new Valeurs.Lecture(v, 20.0 * v, t -> fleche(t, v)); case COMPTEUR -> new Valeurs.Lecture(v, (double) v, null); case FRAPPE -> new Valeurs.Lecture(v, 100.0 * v / 9, t -> neuf(t, v > 0 ? v : y)); default -> new Valeurs.Lecture(v, 100.0 * v, t -> plein(t, v > 0)); };
     }
     private static byte[] plein(int t, boolean oui) { byte[] d = new byte[t * t]; int m = t / 4; for (int y = m; y < t - m; y++) for (int x = m; x < t - m; x++) if (oui || y == m || y == t - m - 1 || x == m || x == t - m - 1) d[y * t + x] = (byte) (t == Dessin.COULEURS ? oui ? 0x0C : 0x15 : 0x30); return d; }
     /** Trois rangs de trois, la case tapée allumée. */

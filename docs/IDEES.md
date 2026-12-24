@@ -235,7 +235,7 @@ D'où elle vient (**X** = catalogue du xerboxion, **I** = ses idées), et où el
 | Le xerboxion comme système, sa forge | X | pas ici : les ordinateurs sont dans le lot de l'atelier ; la forge est l'établi |
 | Cubions sans composition écrite (alien, xeroction, RS-N) | X | écartés : rien ne dit ce qu'il y a dedans, et rien n'est inventé ici |
 | Space-cubion (4 m, il vole) | X | 0.65.0, en petit : `engin-spatial` ; à 4 m il ne tiendrait plus dans un bloc, donc plus de robot |
-| Bion-tsoin (enregistre et rejoue) | X | pas faite : aucune pièce n'enregistre encore une suite de gestes |
+| Bion-tsoin (enregistre et rejoue) | X | 0.70.0, `bion-tsoin` : il retient les gestes faits sur sa machine et les refait au même rythme |
 | Clope, vape, bonsaï | X | écartés : rien à brancher ni à programmer |
 
 ## Les nids de Tic
@@ -296,3 +296,41 @@ L'universal suit : `resources/data/universal-suit.json`, `resources/papers/unive
 | Laser et découpe (outil laser-cubion) | I | 0.68.0, `laser-decoupe` : des plaques au dessin d'une face |
 | Fraiseuse CNC | I | déjà là, `fraise` ; le laser fait les plaques, elle fait les circuits |
 | Trois corps | I | 0.68.0, une scène de plus pour toutes les faces qui affichent |
+
+## Le contrôle final (0.70.0)
+
+Les 72 bions physiques du xerboxion, ses autres catalogues, ses braindumps, les 155 graines et les projets cubion, bion, face, dock et connecteur, relus un par un le 24/12. Ce qui n'était pas encore dans une table est ici.
+
+| Idée | Source | État |
+| --- | --- | --- |
+| Drone (quatre hélices autour d'un cubion) | X | 0.70.0, `helice` et l'ensemble « Drone » : quatre au moins, un bion gyro, une batterie ; lâché, il se pose |
+| Chenilles, robot qui passe les marches | X | 0.70.0, `chenille` et l'ensemble « Robot à chenilles » ; un bloc entier en jeu, une marche de 3 cm en vrai |
+| Coussin d'air (aéroglisseur) | X | 0.70.0, `coussin-air` et l'ensemble « Aéroglisseur » : du sol à l'eau |
+| Boule, une seule roue, roues orientables, sphère qui roule, rail au plafond, train | X | regroupées : en jeu, un robot va déjà de bloc en bloc dans les quatre directions ; le train et le rail sont le cubion sur tuyau |
+| Bion frappe : sentir où l'on tape | I | 0.70.0, `bion-frappe` : neuf cases par face ; en vrai, son programme existe, à l'essai |
+| Caisson de basses en bois, 256 mm, à empiler | I | 0.70.0, `caisson-256` et l'ensemble « Mur de son » ; en 512 mm il ferait la même chose en moins maniable |
+| Réverbion (lampadaire solaire, radar, LoRa) | X | 0.70.0, ensemble « Réverbion » |
+| Bion porte | X | déjà là, `servo` et « Porte sans poignée » |
+| Bion qui joue plusieurs cartes NFC | I | regroupée avec `carte-nfc` : une seule carte s'apprend sur tous les lecteurs, il n'y a rien à changer |
+| Scanner la carte d'étudiant | I | déjà là : `bion_nfc` et `carte-nfc` ; aucune vraie carte dans le jeu |
+| Copier une télécommande radio 433 MHz | I | regroupée avec `telecommande` : en jeu, l'infrarouge et la radio apprennent pareil |
+| Prise coupée d'un coup, arrêt d'urgence | I | déjà là, `interrupteur` et `prise` |
+| Switch réseau sous le bureau | I | déjà possible : plusieurs `prise-rj45` sur un cubion |
+| Fil de secours pour le Pi | I | déjà possible : deux chemins vers la même machine, le jeu prend celui qui marche |
+| Page web, prochain bus, boissons qui défilent sur un écran | I | déjà possible : scènes « Page web », « Texte » et le bion info |
+| Un œil sur tout | I | déjà possible : `bion-camera` et la scène « Page web » |
+| Cubion de rangement | X | déjà là, `caisse` et `comptoir` |
+| Caméra sur trois axes | X | déjà possible : une `bion-camera` sur un robot ou un cubion sur tuyau |
+| Hologramme de Tic, mini projecteur | I | déjà là, `face_hologramme` et `face-projecteur` |
+| Filaments conducteurs | I | écartés : le signal passe déjà par les coins en acier et les circuits, même effet |
+| Circuits, tube LED imprimé, support de carte | I | écartés : des pièces du dedans ; en jeu, on les fait à l'établi et à la graveuse |
+| L'app qui s'ouvre en posant l'iPhone | I | écartée : le téléphone du jeu ouvre déjà tout, partout |
+| Coque de clé USB à son nom | I | déjà possible : `cle-usb`, et l'établi pour la forme |
+| Faces qui se plient, se divisent, glyphes en relief | X | écartées : aucune ne fait autre chose qu'une face |
+| Solénoïde, face chauffante | X | regroupés avec `servo`, `chauffant` et `face-four` |
+| Vis, engrenages, vases et autres objets imprimables | X | écartés : décoratifs, ou sans effet seuls ; l'imprimante du jeu les fabrique si on les dessine |
+| Composants (résistance, diode, transistor…) | X | déjà là : ceux de l'établi. Les 141 du catalogue ne sont pas tous repris : beaucoup feraient la même chose |
+| Processeur à lumière | X | déjà là, `porte-optique` et l'ensemble « Calcul avec de la lumière » |
+| Bot Discord, tableau de bord, vocal, tokens, paris, révisions, calculatrice, pubs, salons | I | écartées : des logiciels de sa vraie vie, pas des objets |
+| Tic dehors (Discord, écrans, Wi-Fi, LoRa, casque) | I | pas des pièces : le mod lui ouvre ses nids, le reste est son affaire |
+| Ligne de vie, liste de matériel, cadeaux, bus de son arrêt | I | écartées : ce sont des données personnelles |

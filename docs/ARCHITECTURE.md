@@ -539,6 +539,8 @@ Capacité `controle@1`. `"commande": {"genre": "curseur"}` dans une pièce : `bo
 - **Piloter** (`Commandes.piloter`, `CubionTuyau.manette`) : à 4 blocs, ou à 128 si les deux ont un bion radio. Lâché, il s'arrête.
 - **Touches** : 0 à 25 les lettres, 26 à 35 les chiffres, puis espace, entrée, effacer, haut, droite, bas, gauche. « Quand la touche est tapée » les entend, le joystick donne ses flèches.
 - **La molette de la souris** ne change pas d'objet quand on vise un contrôle qui tourne : le serveur le dit (`Lu.roule`).
+- **Frapper** (`Commandes.frapper`, capacité `frappe@1`) : main nue, clic sur une pièce qui n'a pas de geste à elle ; le `bion-frappe` de sa machine dit la case, 1 en haut à gauche à 9 en bas à droite, comme un téléphone vu de dehors. Accroupi, on prend la pièce.
+- **La bande** (`tsoin`, `Commandes.noter`) : elle s'accroche à `Valeurs.dire`, donc tout contrôle présent ou futur s'enregistre. Un geste = `source << 26 | valeur << 12 | tours depuis le précédent` ; 512 gestes, 16 sources, repérées par « pièce#rang » pour survivre à un déplacement. Ce qu'elle rejoue ne s'enregistre pas (`redit`).
 
 ## Les idées qui s'ajoutent (`Serrure`, `Paroles`, `Commandes`, `outils/pieces-idees.py`, `outils/voix-buzzer.py`)
 
@@ -602,6 +604,8 @@ Le joueur monte ce qu'il veut dans un bloc ; des roues ou des pattes clipsées d
 - **Sa batterie** se remplit sans câble à l'arrêt contre une machine sous tension, ou posé dessus.
 - **Le bras** (`Bras`, geste `bras`) : en marche il prend devant lui, dans cet ordre, ce qu'un tapis, un coffre ou le sol tient (16 au plus), sinon un bloc léger (dureté 2 au plus, sans contenu, là où le joueur a le droit). Arrêté, il le repose. Ce qu'il tient est dans sa `soute`, comme une pince : il voyage avec le robot, et tombe si on le démonte. Le robot attend la fin de son geste.
 - **La manette** : accroupi sur un robot, elle l'apprend (`rb.id`, gardé par la pièce qui le porte). Elle le retrouve à 32 blocs, 128 avec un bion radio.
+- **Une chenille** (0.70.0) va comme une patte (marche d'un bloc, boue) et n'a pas besoin de roue folle. **Un coussin** (`coussin`) porte seul, au sol comme sur une eau dormante.
+- **Dans l'air** (`Robot.planer`, capacité `drone@1`) : quatre `helice` droites, un bion gyro, une batterie. `Forme.vole` hors de l'espace : pas d'élan, un bloc en 7 tours, haut et bas compris ; immobile, il dépense autant (`rester`). Plus personne aux commandes, ou à plat : il descend jusqu'au sol (`descendre`), même déchargé puis rechargé.
 - **Une porte** ouverte dans le même jeu se passe comme un bloc de plus. Vers une autre machine, il s'arrête devant.
 - **Le jeu triche** : il va de bloc en bloc et par quarts de tour ; une patte de 12 cm ne monterait pas un mètre ; la vitesse est la même quel que soit le poids ; la charge sans fil du xerbot passe par une bobine Qi de 5 W, ici par ce que la batterie accepte. Un écran ou un projecteur se redessine à l'arrivée, pas pendant le trajet.
 
@@ -816,3 +820,9 @@ Le but : des composants (imprimés, gravés, brasés) font un bion, des bions fo
 - La démonter rend toutes ses pièces, intactes, pour en faire une autre. Le moins possible de bions qui ne servent qu'à une machine.
 - Cotes, masses et consommations réelles ; là où le jeu simplifie, le plan le dit.
 - Le générateur, la batterie, le panneau, la lampe, l'interrupteur et le pupitre du portail sont des bions depuis la 0.30 (« Les bions du courant »). Restent des blocs : le poteau, le cadre du portail et les anciennes machines déjà posées.
+
+## Les rayons du magasin (`Famille`, `Ecrans.MagasinEcran`)
+
+Douze familles, une image chacune, en haut des trois onglets. **Rien à écrire dans une pièce** : `Famille.lire` la range d'après ce qu'elle fait (mesure, commande, ordi, appui…) ; `"famille": "energie"` passe devant. Un ensemble est dans chaque rayon où il a une pièce. Une recherche ignore le rayon ouvert : elle cherche partout.
+
+- `accueil` : 20 à 22 pour les vêtements depuis la 0.70.0. Avant, 10 à 12 servaient aussi aux propulseurs, aux ailes et à l'amarrage, qui se laissaient enfiler.
