@@ -566,6 +566,22 @@ Trois capacités, toutes dans `machine` : `tension@1`, `chaleur@1`, `geste@1`. R
 - **Protégé** : tout geste qui change un bloc demande à `Foreuse.ferme`, comme une foreuse.
 - **Le jeu triche** : la lave ne refroidit pas ; un vrai module Seebeck fondrait contre elle ; un Peltier de 30 W mettrait des heures à geler un mètre cube ; l'aimant porte à trois blocs ; une roue de réaction ne ferait que pencher un cubion posé ; un condensateur ne perd rien au repos. Les accus ne s'usent pas.
 
+## La tenue (`Tenue`, `client/Tenues`, mixin `Chaleur`, `outils/pieces-tenue.py`, capacité `tenue@1`)
+
+L'universal suit du xerboxion. **Un vêtement est une cage** (`creux`) avec des connecteurs vers dehors : posé, on y clipse des bions comme partout ; à main vide on le reprend avec tout ; clic droit, on l'enfile (case d'armure, ou présentoir).
+
+- **`"tenue": {"place": "tete" | "haut" | "bas"}`** : un vêtement. Les bottes restent au joueur. Autour du tissu, la boîte laisse 80 à 96 mm : ce qui est dedans part avec lui. Les connecteurs de 28 prennent les bions, ceux de 64 les faces.
+- **Rien n'est propre à un bion** : `Tenue.fiche` déduit ce qu'il fait porté de ce qu'il fait posé (`machine`, `mesure`, `cerveau`, `liaison`). Un bion qui ne sert pas porté le dit à l'écran. Seule la visière est faite pour ça (`"tenue": {"genre": "visiere"}`).
+- **Le courant** (`servir`, deux fois par seconde) : le soleil, puis les accus ; le cerveau d'abord, la visière, les capteurs, la lampe, la chaleur en dernier. Le 12 V se compte comme dans une machine. Pas assez : le bion s'éteint et dit pourquoi.
+- **Sans cerveau**, pas de capteur, pas de visière, pas de régulation : seulement la lampe, l'aimant, le bouclier.
+- **La chaleur** : le tissu suffit de 10 à 30 °C. Au-delà, il manque de 0 à 1,2 ; un chauffant compense 1, un Peltier 0,5, un ventilateur 0,35 (rien si l'air dépasse 40 °C). Ils ne prennent que ce qu'il faut.
+- **Ce que ça change** : à bonne température on se fatigue jusqu'à 40 % moins ; un chauffant empêche de geler ; du froid ou un bouclier, et le magma ne brûle plus ; un bouclier retire 40 % du feu et 25 % des explosions, et garde les accus à 20 °C. La lave tue toujours.
+- **L'énergie est en mémoire** pendant qu'on porte la tenue, et revient dans les accus (`r.J`) toutes les 5 s, à la mort et au départ. Enlever un vêtement peut perdre jusqu'à 5 s de dépense, jamais en créer plus.
+- **Le dessin** : les quads du vêtement et de ses bions, rangés par membre, refaits seulement quand il change. Un joueur fait 960 mm pour 16 pixels de son modèle.
+- **La lampe** pose un bloc `light` chez le joueur seulement, jamais dans le monde.
+
+Là où le jeu triche : un joueur n'a pas froid dans le jeu de base, donc la tenue ne sauve de rien d'autre que la poudreuse, le magma et la faim ; et 1,4 kWh tient dans quatre batteries légères comme l'air.
+
 ## Ce qui roule et ce qui marche (`Robot`, `client/Robots`, `outils/pieces-robots.py`, capacité `robot@1`)
 
 Le joueur monte ce qu'il veut dans un bloc ; des roues ou des pattes clipsées dessous en font un robot. Rien n'est propre à un modèle.

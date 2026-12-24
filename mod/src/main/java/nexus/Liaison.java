@@ -198,7 +198,7 @@ public final class Liaison {
         for (ServerPlayer j : s.getPlayerList().getPlayers()) {
             ServerLevel l = j.serverLevel(); if (!suivi(l) || j.isSpectator()) continue; Set<Integer> canaux = null;
             for (var e : Postes.de(l).tous.entrySet()) if (e.getKey().closerThan(j.blockPosition(), 6)) for (Poste p : e.getValue()) if (de(p.pose.id()) instanceof Fiche f && f.onde("uwb") != null) {
-                if (canaux == null) { canaux = new HashSet<>(); for (int i = 0; i < j.getInventory().getContainerSize(); i++) { ItemStack o = j.getInventory().getItem(i); String id = o.get(Registre.ID_PIECE.get()); if (id != null && de(id) instanceof Fiche g && g.onde("uwb") != null) canaux.add(canal(Paquet.de(o).copyTag().getCompound("r"))); } }
+                if (canaux == null) { canaux = new HashSet<>(); for (int i = 0; i < j.getInventory().getContainerSize(); i++) { ItemStack o = j.getInventory().getItem(i); String id = o.get(Registre.ID_PIECE.get()); if (id != null && de(id) instanceof Fiche g && g.onde("uwb") != null) canaux.add(canal(Paquet.de(o).copyTag().getCompound("r"))); if (Tenue.place(o) >= 0) for (Posee x : Paquet.contenu(Paquet.de(o))) if (de(x.pose.id()) instanceof Fiche g && g.onde("uwb") != null) canaux.add(canal(x.reglage)); } }
                 if (canaux.contains(p.canal) && p.ou().distanceTo(j.position().add(0, 1, 0)) <= PORTE) { Vu v = new Vu(l, p, j.getUUID()); n.add(v); if (!PRES.contains(v) && la(l, p) instanceof Posee x) ((CadreBE) l.getBlockEntity(p.pos)).impulsion(x, 40); }
             }
         }

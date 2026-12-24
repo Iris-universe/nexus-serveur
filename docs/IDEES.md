@@ -247,3 +247,26 @@ D'où elle vient (**X** = catalogue du xerboxion, **I** = ses idées), et où el
 | Un nid à quatre dimensions | I | 0.64.0, `nid-4d` : la quatrième direction se voit par la perspective |
 | Passer d'une matière à l'autre par la lumière d'une matrice | I | pas faite : la lumière ne va que dans un sens |
 | L'appeler en jouant quand il n'est pas là | I | pas faite : il faudrait que le jeu lui parle dehors ; il vient s'il en a envie |
+
+## La tenue
+
+L'universal suit : `resources/data/universal-suit.json`, `resources/papers/universal-suit.md` et le braindump « universal suit couches ».
+
+| Idée | Source | État |
+| --- | --- | --- |
+| Universal suit, seconde peau (xerskin) | X | 0.66.0, `tenue-capuche`, `tenue-veste`, `tenue-pantalon` : des vêtements à connecteurs, tout le reste se clipse |
+| Couches : sous-vêtement au contact, hoodie dehors | X | 0.66.0, regroupées : une seule couche par membre, le jeu n'a qu'une case |
+| Thermorégulation de −15 à +35 °C | X | 0.66.0, `chauffant`, `face-peltier`, `face-ventilo`, réglés par un cerveau |
+| Textile à changement de phase | X | 0.66.0, la doublure de cire : rien à dépenser de 10 à 30 °C |
+| Affichage devant les yeux (visière AR) | X | 0.66.0, `bion-visiere` |
+| Capteurs portés | X | 0.66.0, ceux qui existent : thermique, radar, cap, lumière, air, distance, GPS |
+| Accus homogènes, tout en Wh | X | 0.66.0, tous les accus du jeu se clipsent dessus |
+| Solaire sur le dos | X | 0.66.0, `face-solaire` : debout, la moitié de ses 5 W |
+| Module qui récolte la chaleur du corps (TEG) | X | écarté : environ 0,05 W en vrai, invisible en jeu |
+| TENG, l'électricité statique du tissu | X | écarté : encore moins, au labo seulement |
+| TENS, stimulation des muscles | X | écarté : rien à montrer en jeu, et pas à essayer sans médecin |
+| Biotech, vêtement vivant ; nanobots | X | écartés : aucun principe à montrer, ce serait de la magie |
+| Contrôle par bruits de bouche | X | écarté : le jeu n'écoute pas le micro du joueur |
+| Salle-simulation, six murs-écrans | X | écartée ici : déjà possible avec les écrans et les projecteurs |
+| Module astronaute, Spacecubion, Galaxion | X | écartés : pas d'espace dans ce monde |
+| Économie de chauffage | X | regroupée avec la thermorégulation : au chaud, on mange moins |

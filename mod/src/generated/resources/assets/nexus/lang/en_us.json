@@ -30,6 +30,7 @@
  "key.nexus.zoom": "Zoom",
  "key.nexus.quart": "Quarter turn (held or placed)",
  "key.nexus.regarder": "Inspect held bion",
+ "key.nexus.tenue": "My suit: its bions",
  "key.nexus.rendus": "Universe visuals: all, no shaders, none",
  "nexus.configuration.rendus": "Universe visuals",
  "nexus.configuration.rendus.tooltip": "TOUT: sky, fog, light and shaders. SANS_SHADERS: simple visuals. AUCUN: like the base game.",

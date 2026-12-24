@@ -30,6 +30,7 @@
  "key.nexus.zoom": "Voir de près",
  "key.nexus.quart": "Quart de tour (en main ou posé)",
  "key.nexus.regarder": "Regarder ce que j'ai en main",
+ "key.nexus.tenue": "Ma tenue : ses bions",
  "key.nexus.rendus": "Rendus des univers : tout, sans shaders, aucun",
  "nexus.configuration.rendus": "Rendus des univers",
  "nexus.configuration.rendus.tooltip": "TOUT : ciel, brouillard, lumière et shaders. SANS_SHADERS : le rendu simple. AUCUN : comme le jeu de base.",
