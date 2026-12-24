@@ -165,6 +165,32 @@ Les bêtes et les joueurs restent. Là-bas, la zone est posée sur un sol vierge
 - Commandes : `/nexus envoyer entites|bloc … DIMENSION` (dans l'autre sens, il fait aussi ressortir quelqu'un), `/nexus remise zone X Y Z RAYON DIMENSION`, `liste`, `arreter`, `annuler N`. Le journal : `nexus_deplacements/journal.txt`.
 - Essais : `outils/essai-neant.py`, puis `panne`, puis `fidele [MONDE]`.
 
+## Les données (`Liaison`, `client/Donnees`, `outils/pieces-radio.py`, capacité `liaison@1`)
+Ce qui touche communique déjà par ses connecteurs. `Liaison` relie ce qui ne se touche pas : un signal ou un fichier part d'un groupe de pièces et arrive dans un autre.
+
+- `"liaison"` dans une pièce, ou dans un composant du catalogue (un bion inventé sait ce que savent ses composants) : `ondes` (`genre`, `portee` et `mur` en blocs, `bits` par seconde, `ms`), `paire` (une onde réservée à sa jumelle), `stock` (octets : c'est une mémoire), `gps`.
+
+| | Portée | Un bloc plein coûte | Débit au mieux | Retard |
+|---|---|---|---|---|
+| Bluetooth | 30 m | 5 m | 1,3 Mbit/s | 50 ms |
+| Wi-Fi | 60 m | 5 m | 20 Mbit/s | 50 ms |
+| UWB | 40 m | 10 m | 6,8 Mbit/s | 50 ms |
+| Face sans fil (ESP-NOW) | 100 m | 5 m | 214 kbit/s | 50 ms |
+| LoRa | 2 km | 10 m, sur 2 km | 5,5 kbit/s | 500 ms |
+| 5G | là où une antenne du jeu couvre | — | 100 Mbit/s | 50 ms |
+
+- **Barres et débit** : 4 barres jusqu'au quart de la portée, puis 60, 30 et 10 % du débit. Entre deux radios, la moins bonne décide. Même genre, même canal (1 à 99).
+- **Un signal** (`Vague`) retient ce qu'il a touché : il fait le tour de toutes les radios, jamais deux fois la même. Impulsion ou état tenu.
+- **Une radio lointaine répond** même si son coin dort : les places sont gardées avec le monde (`nexus_liaisons`), son morceau se réveille le temps de recevoir.
+- **Deux faces sans fil** se donnent une clé en se touchant, puis elle les suit partout, démontées comprises. Dans un ensemble, `paire:"*"` : elles se trouvent à la pose.
+- **Un fichier** : livre signé, carte ou plan, copié ; 16 par mémoire. Il met `octets × 8 / débit` à passer, débit du passage le plus lent. Une radio éteinte en route : rien n'arrive. Le ressortir coûte le papier. Une copie n'a plus de sceau d'origine. Les autres joueurs reçoivent les noms, jamais le contenu.
+- **UWB** : une balise dans la poche, même canal, à moins de 3 m, allume le bion posé. **GPS** : sa place, à l'air libre, donnée à ceux qui l'entendent.
+- **Rien ne tourne** : les liens se calculent au moment d'un signal ; les murs sont retenus cinq secondes.
+
+Là où le jeu triche : ces chiffres sont des ordres de grandeur en champ libre, pas des mesures ; un bloc de verre ou de laine ne coûte rien ; le morceau de terrain absent de la mémoire compte comme de l'air ; deux envois ne se gênent pas ; entre deux pièces qui se touchent, 40 Mbit/s pour toutes ; une mémoire de 32 Go s'arrête à 16 fichiers. **Le courant ne passe jamais par les ondes** : chaque côté a le sien.
+
+**Le guide du téléphone** (`Telephone`, onglet Infos) : toutes les pièces de l'endroit et ce qu'elles font, lues du catalogue ; rien à tenir à jour, une pièce ajoutée y est.
+
 ## L'électricité (`Courant`)
 
 - Un monde a **un graphe** : des nœuds et des câbles. Un nœud est une `Borne` : un bloc (poteau, anciennes machines), ou un bion dans son bloc, reconnu à la case où il est posé. Deux machines dans le même bloc ne se mélangent donc pas. Il vit dans la sauvegarde du monde, pas dans les blocs : un réseau marche aussi là où personne n'est.

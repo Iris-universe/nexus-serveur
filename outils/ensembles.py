@@ -8,7 +8,7 @@ from pathlib import Path
 if len(sys.argv) != 2: raise SystemExit(__doc__)
 U = Path(sys.argv[1]); F = U / "univers.json"; O = json.loads(F.read_text()); ID = O["id"]; NORD, SUD, OUEST, EST = 8, 12, 16, 20
 def p(id, x, y, z, rot=NORD, r=None, mm=False): return {"id": id if id in MOD else f"{ID}:{id}", "mm" if mm else "c": [x, y, z], "rot": rot, **({"r": r} if r else {})}
-MOD = {"cubion", "face_matrice", "face_rgb", "face_batterie", "face_tuyau_a", "face_tuyau_b", "bion_interface", "bion_radio", "bion_nfc"}
+MOD = {"cubion", "face_matrice", "face_rgb", "face_batterie", "face_tuyau_a", "face_tuyau_b", "bion_interface", "bion_radio", "bion_nfc", "bion_lumiere"}
 def bloc(x, y, z, *l): return {"o": [x, y, z], "pieces": list(l)}
 def tuyau(x, y, z): return {"o": [x, y, z], "genre": "tuyau"}
 def cadre(x, y, z): return {"o": [x, y, z], "genre": "anneau"}
@@ -27,7 +27,7 @@ def machine(x, z, tete):
 COTE = {4: (8, 1, 8), 0: (8, 1, 8), 8: (8, 8, 1), 12: (8, 8, 1), 16: (1, 8, 8), 20: (1, 8, 8)}
 def taille(q):
     """Ce que prend une pièce, comme elle est tournée : en cases, ou en mm si elle est placée au mm."""
-    if q["id"].startswith("face") or ":face" in q["id"]: return COTE[q["rot"] // 4 * 4]
+    if (q["id"].startswith("face") or ":face" in q["id"]) and not q["id"].endswith("face-sans-fil"): return COTE[q["rot"] // 4 * 4]
     m = [128] * 3 if q["id"] == "cubion" else json.loads((U / f"pieces/{q['id'].split(':')[1]}.json").read_text())["mm"]; m = m if isinstance(m, list) else [m] * 3
     if "mm" not in q: m = [-(-i // 16) for i in m]
     return (m[2], m[1], m[0]) if q["rot"] >= 16 else tuple(m)
@@ -88,6 +88,10 @@ E = {
   "blocs": [bloc(0, 0, 0, p("cubion", 28, 0, 2), p("cadenas", 30, 3, 0), p("bion_nfc", 30, 8, 4, SUD))]},
  "usine": {"nom": "Usine complète", "effet": "Sa foreuse contre la roche, un coffre devant la pince du bout : elle mine, trie, fond, vend, achète et range des bions finis.", "mots": "usine, automatique, chaîne, production, miner, mine, minerai, trier, fondre, four, lingot, magasin, vendre, ligne, robot",
   "blocs": usine(), "roulants": [{"o": [0, 0, 0], "vers": "nord", "pieces": [p("face-foreuse", 0, 0, 0), *PILES, *FACES]}]},
+ "faces-sans-fil": {"nom": "Deux faces reliées sans fil", "effet": "Clique sur l'une, l'autre s'allume. Emporte-la jusqu'à 100 m, elles restent reliées.", "mots": "sans fil, radio, distance, télécommande, bouton, lumière, face, paire",
+  "blocs": [bloc(0, 0, 0, batterie(24, 0, 30), p("face-sans-fil", 25, 0, 29, r='{paire:"*"}'), p("bion_interface", 30, 1, 31)), bloc(3, 0, 0, batterie(24, 0, 30), p("face-sans-fil", 25, 0, 29, r='{paire:"*"}'), p("bion_lumiere", 30, 1, 31))]},
+ "stockage-wifi": {"nom": "Stockage en Wi-Fi", "effet": "Une mémoire, un dock de clés, une radio. Poses-en deux : elles s'envoient livres, cartes et plans.", "mots": "mémoire, fichier, clé usb, stockage, wifi, livre, carte, plan, copier, envoyer, données, dock",
+  "blocs": [bloc(0, 0, 0, batterie(24, 0, 30), p("wifi", 30, 0, 30), p("memoire", 34, 0, 30), p("dock-cles", 16, 0, 30))]},
 }
 D = U / "ensembles"; D.mkdir(exist_ok=True)
 for i, (k, e) in enumerate(E.items()): (D / f"{k}.json").write_text(json.dumps({"rang": i + 1, **e}, ensure_ascii=False, separators=(",", ":")).replace('{"o":', '\n {"o":').replace('],"roulants"', '],\n "roulants"') + "\n")

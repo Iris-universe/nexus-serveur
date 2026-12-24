@@ -34,7 +34,7 @@ public class EssaisEnsemble {
     private static double joules(Collection<ItemStack> l) { double n = 0; for (ItemStack s : l) { n += s.getCount() * (double) Paquet.de(s).copyTag().getCompound("r").getInt("J"); for (Posee p : Paquet.contenu(Paquet.de(s))) n += p.reglage.getInt("J"); } return n; }
 
     @GameTest(template = "vide") public static void ils_se_lisent_se_tournent_et_se_relisent(GameTestHelper h) {
-        h.assertTrue(Ensembles.tous().size() == 18, "ensembles : " + Ensembles.tous().keySet());
+        h.assertTrue(Ensembles.tous().size() == 20, "ensembles : " + Ensembles.tous().keySet());
         for (var d : Ensembles.tous().values()) {
             Ensemble e = d.ensemble(); h.assertTrue(e != null, d.id() + " illisible"); CompoundTag t = e.ecrire(); h.assertTrue(Ensemble.lire(t).ecrire().equals(t) && Ensemble.lire(Ensemble.json(e.versJson())).ecrire().equals(t), d.id() + " ne se relit pas pareil");
             for (Direction v : Direction.Plane.HORIZONTAL) { Ensemble f = e.tourner(v); h.assertTrue(f.materiaux().equals(e.materiaux()), d.id() + " tourné : autres pièces"); Ensemble.lire(f.ecrire()); Ensemble g = f.tourner(v.getAxis() == Direction.Axis.X ? v.getOpposite() : v); h.assertTrue(g.ecrire().equals(t), d.id() + " tourné vers " + v + " puis remis : " + g.ecrire() + " au lieu de " + t); }
@@ -72,7 +72,17 @@ public class EssaisEnsemble {
     @GameTest(template = "grand", batch = "ensemble1", timeoutTicks = 60) public static void demonter_la_foreuse(GameTestHelper h) { demonter(h, "foreuse-de-galerie"); }
     @GameTest(template = "grand", batch = "ensemble1", timeoutTicks = 60) public static void demonter_le_coin_energie(GameTestHelper h) { demonter(h, "coin-energie"); }
 
+    @GameTest(template = "grand", batch = "ensemble1", timeoutTicks = 60) public static void demonter_les_faces_sans_fil(GameTestHelper h) { demonter(h, "faces-sans-fil"); }
+    @GameTest(template = "grand", batch = "ensemble1", timeoutTicks = 60) public static void demonter_le_stockage(GameTestHelper h) { demonter(h, "stockage-wifi"); }
+
     // --- chacun marche tout de suite ---------------------------------------------------------------------------------------------------------------------
+    @GameTest(template = "grand", batch = "ensemble7", timeoutTicks = 60) public static void un_bouton_allume_l_autre_face(GameTestHelper h) {
+        ServerPlayer j = joueur(h); BlockPos c = poser(h, j, "faces-sans-fil"); CadreBE a = h.getBlockEntity(c), b = h.getBlockEntity(c.offset(3, 0, 0)); Posee bouton = a.poses().stream().filter(p -> p.pose.id().equals("bion_interface")).findFirst().orElseThrow(), lumiere = b.poses().stream().filter(p -> p.pose.id().equals("bion_lumiere")).findFirst().orElseThrow();
+        h.startSequence().thenExecuteAfter(5, () -> { h.assertTrue(a.relies(bouton).size() == 3 && b.relies(lumiere).size() == 3, "pas clipsés : " + a.relies(bouton).size() + " et " + b.relies(lumiere).size()); h.assertFalse(lumiere.on, "déjà allumée"); a.basculer(bouton); }).thenExecuteAfter(6, () -> { h.assertTrue(lumiere.on, "la lumière ne suit pas"); a.basculer(bouton); }).thenExecuteAfter(6, () -> { h.assertFalse(lumiere.on, "elle reste allumée"); partir(j); h.succeed(); });
+    }
+    @GameTest(template = "grand", batch = "ensemble7", timeoutTicks = 60) public static void le_stockage_se_parle(GameTestHelper h) {
+        ServerPlayer j = joueur(h); BlockPos c = poser(h, j, "stockage-wifi"); CadreBE a = h.getBlockEntity(c); h.runAfterDelay(4, () -> { h.assertTrue(a.relies(trouver(a, "wifi")).size() == 4, "pas clipsés : " + a.relies(trouver(a, "wifi")).size()); partir(j); h.succeed(); });
+    }
     @GameTest(template = "grand", batch = "ensemble2", timeoutTicks = 100) public static void le_poste_soude(GameTestHelper h) {
         ServerPlayer j = joueur(h); CadreBE c = h.getBlockEntity(poser(h, j, "poste-a-souder")); for (String s : List.of("xiao_s3", "micro")) j.getInventory().add(new ItemStack(Registre.PIECES.get(s).get())); Posee f = trouver(c, "fer");
         h.runAfterDelay(4, () -> { var u = new Imprimante.Bloc(h.getLevel(), c.getBlockPos(), f.pose); String non = Brasage.commencer(j, u, "pour:bion_micro"); h.assertTrue(non == null, "poser : " + non); Brasage.ouvrage(f).putLong("t", 0); non = Brasage.toucher(j, u, 0); h.assertTrue(non == null && Brasage.brase(Brasage.ouvrage(f), 0), "premier point : " + non); });

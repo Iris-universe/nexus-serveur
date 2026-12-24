@@ -35,6 +35,10 @@ Java 1.21.1, NeoForge. Tout le code d'ici est libre (MIT).
 | **Antennes** | bion antenne + bion secteur + câble : le réseau du jeu (textos, cubions à distance). Une parabole à 6 m de haut, à l'air libre : le vrai internet pour tout le réseau |
 | **Tic** | tout appareil à puce est un nid où il peut venir, par une grande antenne puis les antennes, les câbles et les portes, jusque dans les autres univers ; en volume sur une face hologramme |
 | **Face projecteur** | clipsée sur un cubion, avec du courant : elle éclaire le mur, le sol, les coins, comme une vraie. Mieux dans le noir. Tic peut venir s'y promener ; plusieurs qui se recouvrent font un terrain plus grand. Clic droit : allumer, éteindre |
+| **Bions radio** | Bluetooth 30 m, Wi-Fi 60 m, LoRa 2 km mais très lent, 5G par les antennes du jeu : un signal ou un fichier passe entre deux du même canal. Clic droit : qui on entend, à quel débit |
+| **Face sans fil** | colle-la une fois à une autre : ce qui touche l'une commande ce qui touche l'autre, jusqu'à 100 m |
+| **Mémoire, clé USB, dock** | tends-leur un livre signé, une carte ou un plan : ils le copient, l'envoient et le réimpriment |
+| **Guide** | téléphone, Infos, « Guide des pièces » : ce que fait chaque pièce, et si elle marche en vrai |
 | **Téléphone** | clic droit : web, infos, textos, objets. Barres orange : réseau du jeu ; vertes : vrai internet. Ton compte reste sur ta machine |
 | **Bion info** | une vraie donnée (météo, heure…) et un seuil : quand c'est vrai, il allume son cubion |
 | **Établi à bions** | un tapis de coupe : dessine un bion, mets-y des composants à leur vraie taille, relie ce qu'il fait, essaie-le sur place, fabrique-le. Le plan se garde sur papier et s'exporte (STL, liste) |

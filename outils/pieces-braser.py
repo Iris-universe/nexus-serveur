@@ -21,6 +21,8 @@ BROCHES = {
   "esp32": rang(19, 1.3, 4, 1.6, {0: "5V", 5: "GND", 18: "3V3"}) + rang(19, 26.7, 4, 1.6, {4: "D15", 5: "D2", 6: "D4", 9: "D5", 10: "D18", 12: "SDA", 15: "SCL"}),
   "micro": ligne(2, 3.7, 1.6, ["OUT", "GND", "5V"]), "gyro": ligne(1.8, 1.8, 1.6, ["3V3", "GND", "SCL", "SDA"]), "nfc": ligne(2, 15, 1.6, ["GND", "3V3", "SDA", "SCL"]),
   "radio_rx": ligne(12.5, 11, 1.6, ["5V", "DATA", "GND"]), "radio_tx": ligne(17.5, 7, 1.6, ["DATA", "5V", "GND"]), "ir": [[1.2, 1, 1, "OUT"], [3.8, 1, 1, "GND"], [9, 1, .6, "IN"], [11, 1, .6, "GND"], [13, 1, .6, "3V3"]],
+  "nrf52840": XIAO, "xiao_c6": XIAO, "sx1262": rang(7, 1.3, 3, 1.6, {0: "3V3", 1: "GND", 2: "CS", 3: "SCK"}) + rang(7, 16.7, 3, 1.6, {0: "MOSI", 1: "MISO", 2: "BUSY"}), "gps_m10": ligne(1.5, 5.2, 1.6, ["3V3", "GND", "TX", "RX"]), "microsd": ligne(1.5, 2.7, 1.6, ["5V", "GND", "MISO", "MOSI", "SCK", "CS"]),
+  "modem_5g": ligne(51, 5, .8, ["3V3", "GND", "D+", "D-"]), "dwm3000": rang(8, 22, 2, .8, {0: "3V3", 1: "GND", 2: "CS", 3: "SCK"}) + rang(8, 8.6, 2, .8, {0: "MOSI", 1: "MISO"}),
   "ecran": ligne(43.5, 9, 1.6, ["GND", "3V3", "SCK", "MOSI", "DC", "CS"], 4), "anneau_led": [[30, 1.6, 65, "5V"], [34, 1.6, 65, "DIN"], [38, 1.6, 65, "GND"]], "led": [[28, 2, 60.6, "5V"], [31, 2, 60.6, "DIN"], [34, 2, 60.6, "GND"]],
   "pogo": [[1.6, 4, 1.5, "5V"], [6.7, 4, 1.5, "DATA"], [11.8, 4, 1.5, "GND"]], "batterie": [[14, 6, 48, "5V"], [20, 6, 48, "GND"]], "nema17": [[15 + 4 * i, 40, 40, s] for i, s in enumerate(("A1", "A2", "B1", "B2"))],
   "led_rgb": [[.8, 2, 2.5, "R"], [2, 2, 2.5, "GND"], [3.1, 2, 2.5, "G"], [4.3, 2, 2.5, "B"]], "bouton": [[.7, 3.5, .7, "IN"], [5.3, 3.5, 5.3, "GND"]], "buzzer": [[3, 8.5, 6, "OUT"], [9, 8.5, 6, "GND"]]}
@@ -60,7 +62,8 @@ def recette(nom, ing, res):
 for nom, (f, r) in PIECES.items():
     d = f(); t = d["mm"]
     for x in d["boites"]: assert all(0 <= x[i] < x[i + 3] <= t[i] for i in range(3)), (nom, x)
-    assert len(d["boites"]) <= 256; (U / f"pieces/{nom}.json").write_text(json.dumps({"etiquettes": [], **d}, ensure_ascii=False) + "\n"); print(f"✓ {nom} : {len(d['boites'])} boîtes")
+    assert len(d["boites"]) <= 256; F = U / f"pieces/{nom}.json"; relie = {k: v for k, v in (json.loads(F.read_text()) if F.exists() else {}).items() if k in ("ossature", "connecteurs")}  # écrits par pieces-connecteurs.py
+    F.write_text(json.dumps({"etiquettes": [], **d, **relie}, ensure_ascii=False) + "\n"); print(f"✓ {nom} : {len(d['boites'])} boîtes")
     if r: recette(nom, [{"item": i} for i in r], {"id": N + "piece", "count": 1, "components": {N + "piece": f"{ID}:{nom}"}})
 # électronique brasée + coque (toute faite, ou sortie de l'imprimante) + le reste = le bion
 for k, v in MONTES.items():

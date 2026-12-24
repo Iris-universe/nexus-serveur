@@ -50,9 +50,9 @@ public final class Programme {
     /** Un circuit sans puce ne se programme pas : son bouton coupe ou passe le courant. */
     private static Plan seul(Plan p) { if (!p.blocs.isEmpty() || !p.direct().equals("bouton")) return p; Plan q = p.copie(); q.blocs.add(new Plan.Bloc(Sorte.BOUTON, 0, 0, 0, List.of(1))); q.blocs.add(p.fait("lumiere") ? new Plan.Bloc(Sorte.LUMIERE, 10, 0, 0, List.of()) : new Plan.Bloc(Sorte.NOTE, 12, 0, 0, List.of())); return q; }
     /** Ce qu'il montre au repos : 1 éteint, 2 allumé. */ static byte repos(String id) { Bion b = de(id); return (byte) (b != null && b.plan.direct().equals("toujours") ? 2 : 1); }
-    static void inscrire(String id, Plan de) { Plan p = seul(de); int q = 0; for (var b : p.blocs) if (b.sorte().quand) q |= 1 << b.sorte().ordinal(); boolean e = q != 0; BIONS.put(id, new Bion(p, q, p.eclat(), p.sens("son"), p.sens("mouvement"), (q & 1 << Sorte.RECOIT.ordinal()) != 0)); }
-    static void oublier() { BIONS.clear(); }
-    static void oublier(String id) { BIONS.remove(id); }
+    static void inscrire(String id, Plan de) { Liaison.oublier(id); Plan p = seul(de); int q = 0; for (var b : p.blocs) if (b.sorte().quand) q |= 1 << b.sorte().ordinal(); boolean e = q != 0; BIONS.put(id, new Bion(p, q, p.eclat(), p.sens("son"), p.sens("mouvement"), (q & 1 << Sorte.RECOIT.ordinal()) != 0)); }
+    static void oublier() { BIONS.clear(); Liaison.oublier(); }
+    static void oublier(String id) { BIONS.remove(id); Liaison.oublier(id); }
     /** null : pas un bion inventé, ou un que cet univers ne fait pas marcher. */
     static Bion de(String id) { return id.indexOf(':') < 0 ? null : BIONS.get(id); }
     /** Un plan d'ici attend-il ça ? */

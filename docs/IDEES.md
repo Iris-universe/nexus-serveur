@@ -65,3 +65,33 @@ D'où elle vient (**X** = catalogue du xerboxion, **I** = ses idées), et où el
 | Récepteur sans fil d'un casque | I | écartée : il ne parle qu'à son casque, rien à en faire en jeu |
 | Bion qui reconnaît l'imprimante | I | écartée de ce lot : en jeu, l'imprimante n'a pas de profil à choisir |
 | Testeur de câbles | I | hors de ce lot : c'est un outil d'électronique, pas un capteur ni un contrôle |
+
+## Cœurs, radios, connecteurs, données
+
+| Idée | Source | État |
+|---|---|---|
+| Cerveau ESP32-S3 | X | déjà là : composants XIAO S3, C3 et ESP32 de l'établi, un bion inventé les programme |
+| Cerveau Pi Zero 2 W | X | à venir |
+| Cerveau RP2040 | X | à venir (le Pico est déjà là) |
+| Accélérateur IA (NPU) | X | à venir |
+| Stockage microSD, bion de stockage | X, I | 0.52.0 : bion mémoire, composant microSD |
+| Bluetooth | X | 0.52.0 : 30 m, 1,3 Mbit/s |
+| Wi-Fi | X | 0.52.0 : 60 m, 20 Mbit/s |
+| LoRa | X | 0.52.0 : 2 km, 5,5 kbit/s |
+| 5G / 4G | X | 0.52.0 : par les antennes du jeu |
+| GPS | X | 0.52.0 |
+| UWB | X | 0.52.0 : distance, et balise dans la poche |
+| Xion (Bluetooth + Wi-Fi + LoRa + 5G) | X | 0.52.0 : prend l'onde la plus rapide qui arrive |
+| NFC | X | déjà là : bion NFC et badge |
+| Prise USB-A | X | 0.52.0 |
+| Dock de clés USB | I | 0.52.0 |
+| Deux faces reliées sans fil | I | 0.52.0 : les données seulement, chaque côté a son courant |
+| Prises USB-C, RJ45, HDMI, I2C | X | à venir |
+| Breadboard, 64 broches derrière une face | X, I | à venir |
+| Testeur de câbles | I | à venir |
+| Bions qui se parlent par bobine | I | à venir |
+| Adaptateur contacts / induction | I | à venir |
+| Données à sens unique | I | à venir |
+| Bions qui pensent ensemble | I | à venir |
+| Bion agent | I | à venir |
+| Connecteur de face | X | déjà là : sur chaque face libre d'un bion |

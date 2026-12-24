@@ -27,7 +27,8 @@
   "comptoir@1",
   "capteur@1",
   "controle@1",
-  "serrure@1"
+  "serrure@1",
+  "liaison@1"
  ],
  "arrivees": {
   "minecraft:stick": {

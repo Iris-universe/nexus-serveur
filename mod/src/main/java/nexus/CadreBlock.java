@@ -62,8 +62,12 @@ public class CadreBlock extends BaseEntityBlock {
             if (l.isClientSide) return ItemInteractionResult.SUCCESS; int k = !j.mayBuild() ? 0 : Machines.nourrir(b, v, f, j.isShiftKeyDown() ? m.getCount() : 1); if (k < 1) return ItemInteractionResult.CONSUME;
             ItemStack reste = m.getCraftingRemainingItem(); if (!j.hasInfiniteMaterials()) { m.shrink(k); if (!reste.isEmpty()) Registre.donner(j, reste.copyWithCount(k)); } l.playSound(null, p, SoundEvents.FIRECHARGE_USE, SoundSource.BLOCKS, .35f, 1.4f); return ItemInteractionResult.CONSUME;
         }
+        // un livre, une carte, un plan tendu à une mémoire : il y est copié
+        if (h == InteractionHand.MAIN_HAND && (m.is(net.minecraft.world.item.Items.WRITTEN_BOOK) || m.is(net.minecraft.world.item.Items.FILLED_MAP) || m.is(Registre.PLAN.get()) || m.is(Registre.PLAN_ENSEMBLE.get())) && l.getBlockEntity(p) instanceof CadreBE b && b.vise(r.getLocation().subtract(Vec3.atLowerCornerOf(p)), false) instanceof Posee v && v.pose.bion().accueil() == 6) {
+            if (l instanceof ServerLevel && j.mayBuild() && l.mayInteract(j, p)) Liaison.copier((ServerPlayer) j, b, v, m); return ItemInteractionResult.sidedSuccess(l.isClientSide);
+        }
         // on tend un objet à une face : il se pose sur un tapis, une trieuse ou une pince le retient, une poseuse le prend (une pièce : par devant). Accroupi, il s'utilise comme ailleurs
-        if (!(m.getItem() instanceof EnsembleItem || m.getItem() instanceof CleItem) && h == InteractionHand.MAIN_HAND && l.getBlockEntity(p) instanceof CadreBE b && b.vise(r.getLocation().subtract(Vec3.atLowerCornerOf(p)), false) instanceof Posee v && v.pose.bion().accueil() > 0 && v.pose.bion().accueil() != 4 && (v.pose.bion().accueil() == 2 || v.pose.bion().accueil() == 5 || !(m.getItem() instanceof BionItem) || v.pose.bion().accueil() == 3 && r.getDirection() == v.pose.dir() && Poseuse.prend(m))) {
+        if (!(m.getItem() instanceof EnsembleItem || m.getItem() instanceof CleItem) && h == InteractionHand.MAIN_HAND && l.getBlockEntity(p) instanceof CadreBE b && b.vise(r.getLocation().subtract(Vec3.atLowerCornerOf(p)), false) instanceof Posee v && v.pose.bion().accueil() > 0 && v.pose.bion().accueil() != 4 && v.pose.bion().accueil() != 6 && (v.pose.bion().accueil() == 2 || v.pose.bion().accueil() == 5 || !(m.getItem() instanceof BionItem) || v.pose.bion().accueil() == 3 && r.getDirection() == v.pose.dir() && Poseuse.prend(m))) {
             if (!(l instanceof ServerLevel sl) || !j.mayBuild() || !l.mayInteract(j, p)) return ItemInteractionResult.sidedSuccess(l.isClientSide); boolean fait;
             if (v.pose.bion().accueil() == 2 || v.pose.bion().accueil() == 5) fait = (!Comptoir.est(v) || j.getUUID().equals(Comptoir.compte(v)) && Comptoir.prix(Convoi.cle(m), 1) > 0) && Convoi.montrer(sl, b, v, m); else { fait = v.pose.bion().accueil() == 1 ? Convoi.de(sl).poser(sl, Convoi.de(sl).bande(p, v.pose), r.getLocation(), m.copy(), false) : Poseuse.garnir(sl, b, v, m.copy()); if (fait && !j.hasInfiniteMaterials()) m.setCount(0); }
             l.playSound(null, p, fait ? SoundEvents.ITEM_FRAME_ADD_ITEM : SoundEvents.CHAIN_HIT, SoundSource.BLOCKS, .5f, 1.3f); return ItemInteractionResult.CONSUME;
@@ -88,6 +92,7 @@ public class CadreBlock extends BaseEntityBlock {
             ServerPlayer sj = (ServerPlayer) j; if (role.etabli() != null) Etabli.ouvrir(sj, b, v); else if (role.relais()) { Machines.de((ServerLevel) l).revoir(p); Toile.montrerAntenne(sj, p, role.passerelle()); } else if (role.donnee()) Toile.montrerInfo(sj, p, v, true); else if (role.sceau()) Sceau.toucher(sj, p, b, v); else if (role.interrupteur()) { if (j.mayBuild()) Machines.basculer(b, v, !v.reglage.getBoolean("ouvert")); } else if (role.portail() && Courant.de((ServerLevel) l).noeud(Borne.de(p, v.pose)) != null) Portail.montrer(sj, p, "");
             else { var n = Machines.noeud((ServerLevel) l, p, v); if (n != null) Reseau.ouvrirCourant(sj, n); else j.displayClientMessage(Component.literal(role.portail() ? "Un seul pupitre par bloc" : "Pas de courant : monte-le avec un bion secteur, une batterie…"), true); } return InteractionResult.CONSUME;
         }
+        if (bouton && Liaison.cliquable(v.pose.id()) && !Programme.cliquable(v.pose.id())) { Liaison.ouvrir((ServerPlayer) j, b, v); return InteractionResult.CONSUME; }
         if (bouton && v.pose.id().equals("nid")) { Nid.dire((ServerPlayer) j, p); return InteractionResult.CONSUME; }
         if (bouton && Programme.cliquable(v.pose.id())) { Programme.evenement(b, v, Programme.Sorte.BOUTON, 0); Programme.evenement(b, v, Programme.Sorte.BADGE, 0); l.playSound(null, p, SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.BLOCKS, 0.4f, 1.6f); return InteractionResult.CONSUME; }
         if (bouton) { if (v.pose.bion().venue()) { Univers.faire("utiliser", v.pose.id(), (ServerLevel) l, h.getLocation(), j, b, v); return InteractionResult.CONSUME; } if ((v.pose.id().equals("bion_interface") || v.pose.id().equals("dock") || v.pose.id().equals("bion_lumiere"))) b.basculer(v); else b.impulsion(v, 40); l.playSound(null, p, SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.BLOCKS, 0.4f, 1.6f); }
@@ -117,7 +122,7 @@ public class CadreBlock extends BaseEntityBlock {
         bruit(l, p);
         if (!j.hasInfiniteMaterials()) Registre.donner(j, o);
     }
-    @Override protected void onRemove(BlockState s, Level l, BlockPos p, BlockState n, boolean m) { super.onRemove(s, l, p, n, m); if (!s.is(n.getBlock()) && l instanceof ServerLevel sl) { Machines.parti(sl, p); Valeurs.change(sl, p); } }
+    @Override protected void onRemove(BlockState s, Level l, BlockPos p, BlockState n, boolean m) { super.onRemove(s, l, p, n, m); if (!s.is(n.getBlock()) && l instanceof ServerLevel sl) { Machines.parti(sl, p); Valeurs.change(sl, p); Liaison.parti(sl, p); } }
     @Override protected List<ItemStack> getDrops(BlockState s, LootParams.Builder c) {
         return c.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof CadreBE b ? b.tout() : List.of();
     }

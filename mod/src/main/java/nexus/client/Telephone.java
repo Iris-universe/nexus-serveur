@@ -55,11 +55,12 @@ public final class Telephone extends Ecrans.Base {
     private int ex, ey, el, eh; private boolean dedans;
     private Telephone() { super("Téléphone", 0, 0); }
     /** Tic par-dessus la page, là où son réseau l'a mis. */ void tic(GuiGraphics g) { Tic.ecran(g, ex, ey, el, eh); }
-    private EditBox texte;
+    private EditBox texte; private static String cherche = "", ouverte = ""; private static int defile; private int reste;
     @Override public void tick() { if (++age % 20 == 0) demander(1, "", NULLE); }
     @Override protected void init() {
         demander(1, "", NULLE);
         haut = height - 16; larg = Math.min(width - 16, (haut - 26) * 9 / 18 + 10); super.init(); ex = gx + 5; ey = gy + 9; el = larg - 10; eh = haut - 42; texte = null; if (onglet == 2) { texte = new EditBox(font, ex + 2, ey + eh - 15, el - 22, 13, Component.empty()); texte.setMaxLength(120); texte.setValue(brouillon); texte.setResponder(s -> brouillon = s); addRenderableWidget(texte); setInitialFocus(texte); }
+        if (onglet == 4) { texte = new EditBox(font, ex + 2, ey + 2, el - 4, 13, Component.empty()); texte.setMaxLength(40); texte.setHint(Component.literal("Chercher")); texte.setValue(cherche); texte.setResponder(s -> { cherche = s; defile = 0; }); addRenderableWidget(texte); setInitialFocus(texte); }
         if (page == null && possible() && web()) page = Chromium.creer(); if (page != null) { double e = minecraft.getWindow().getGuiScale(); int l = (int) (el * e); page.taille(l, (int) (eh * e), l / (double) LARGEUR_PAGE); }
     }
     @Override public void renderBackground(GuiGraphics g, int mx, int my, float p) {
@@ -68,7 +69,9 @@ public final class Telephone extends Ecrans.Base {
     @Override void dessin(GuiGraphics g, int mx, int my) {
         if (page == null && possible() && web()) init(minecraft, width, height);
         String[] noms = {"Web", "Infos", "Textos", "Objets"}; int o = el / 4, yo = gy + haut - 31; boolean neuf = !capte.textos().isEmpty() && capte.textos().getLast().n() > lus && !capte.textos().getLast().aMoi();
-        for (int i = 0; i < 4; i++) { int k = i; bouton(g, mx, my, ex + i * o, yo, i == 3 ? el - 3 * o : o - 2, 13, font.plainSubstrByWidth(noms[i], o - 4), true, onglet == i, () -> { onglet = k; rebuildWidgets(); }); if (i == 2 && neuf && onglet != 2) g.fill(ex + 3 * o - 6, yo + 2, ex + 3 * o - 3, yo + 5, Antennes.ROUGE); }
+        for (int i = 0; i < 4; i++) { int k = i; bouton(g, mx, my, ex + i * o, yo, i == 3 ? el - 3 * o : o - 2, 13, font.plainSubstrByWidth(noms[i], o - 4), true, onglet == i || i == 1 && onglet == 4, () -> { onglet = k; rebuildWidgets(); }); if (i == 2 && neuf && onglet != 2) g.fill(ex + 3 * o - 6, yo + 2, ex + 3 * o - 3, yo + 5, Antennes.ROUGE); }
+        if (onglet == 4) { guide(g, mx, my); return; }
+        if (onglet == 1) bouton(g, mx, my, ex, gy + haut - 16, el, 13, "Guide des pièces", true, false, () -> { onglet = 4; rebuildWidgets(); });
         if (onglet > 0) { liste(g, mx, my); return; }
         if (!web()) { milieu(g, capte.barres() == 0 ? "Pas de réseau ici. Il faut une antenne allumée, pas trop loin." : "Le réseau du jeu marche, mais rien ne le relie au vrai internet : il faut une grande antenne."); return; }
         String mot = !possible() ? "Pas de navigateur dans ce jeu" : page == null || !page.pret() ? "Le téléphone démarre…" : page.panne(); boolean la = mot == null;
@@ -78,6 +81,22 @@ public final class Telephone extends Ecrans.Base {
     }
     private void milieu(GuiGraphics g, String mot) { int y = ey + eh / 2 - 24; for (var l : font.split(Component.literal(mot), el - 12)) { g.drawString(font, l, ex + (el - font.width(l)) / 2, y, Ecrans.CLAIR, false); y += 11; } }
     static String il_y_a(int s) { return s < 60 ? "à l'instant" : s < 3600 ? "il y a " + s / 60 + " min" : "il y a " + s / 3600 + " h"; }
+    /** Toutes les pièces d'ici et ce qu'elles font, sans réseau : lues du catalogue, rien à tenir à jour. Un clic ouvre la ligne. */
+    private void guide(GuiGraphics g, int mx, int my) {
+        List<Catalogue.Bion> l = new java.util.ArrayList<>(Catalogue.BIONS.values()); l.addAll(Catalogue.venues().values()); String q = plat(cherche); l.removeIf(b -> !plat(b.nom() + " " + b.effet()).contains(q)); l.sort(java.util.Comparator.comparing(b -> plat(b.nom())));
+        int haute = ey + 18, y = haute - defile; g.enableScissor(ex, haute, ex + el, ey + eh); boolean dans = my >= haute && my < ey + eh;
+        for (var b : l) {
+            boolean o = b.id().equals(ouverte); var t = o ? font.split(Component.literal(b.effet()), el - 12) : List.<net.minecraft.util.FormattedCharSequence>of(); int h = 20 + (o ? 13 + t.size() * 10 : 0);
+            if (y + h > haute && y < ey + eh) {
+                g.fill(ex + 2, y, ex + el - 2, y + h - 1, dans && mx >= ex && mx < ex + el && my >= y && my < y + h ? Ecrans.SURVOL : Ecrans.CARTE); g.renderItem(CadreBE.objet(b.id()), ex + 3, y + 1); g.fill(ex + el - 8, y + 8, ex + el - 5, y + 11, 0xFF000000 | b.couleur()); serre(g, b.nom(), ex + 22, y + 6, el - 34, Ecrans.CLAIR);
+                if (o) { t(g, switch (b.etat()) { case "marche" -> "Vrai plan"; case "essai" -> "À essayer en vrai"; default -> "Idée"; }, ex + 6, y + 20, 0xFF000000 | b.couleur()); int k = y + 31; for (var z : t) { g.drawString(font, z, ex + 6, k, Ecrans.GRIS, false); k += 10; } }
+                int a = Math.max(y, haute); zones.add(new Zone(ex, a, el, Math.min(y + h, ey + eh) - a, () -> ouverte = o ? "" : b.id()));
+            }
+            y += h;
+        }
+        g.disableScissor(); reste = Math.max(0, y + defile - ey - eh); defile = Math.min(defile, reste); if (l.isEmpty()) milieu(g, "Rien de ce nom");
+    }
+    private static String plat(String s) { return java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(java.util.Locale.ROOT); }
     /** Les infos, les messages, les appareils du réseau. */
     private void liste(GuiGraphics g, int mx, int my) {
         if (capte.barres() == 0) { milieu(g, "Pas de réseau ici. Il faut une antenne allumée, pas trop loin."); return; } g.enableScissor(ex, ey, ex + el, ey + eh); int y = ey + 4;
@@ -102,8 +121,8 @@ public final class Telephone extends Ecrans.Base {
     @Override public void mouseMoved(double x, double y) { if (sur(x, y) || dedans) page.souris(px(x), py(y)); }
     @Override public boolean mouseClicked(double x, double y, int b) { if (sur(x, y)) { dedans = true; page.bouton(px(x), py(y), b, true); return true; } return super.mouseClicked(x, y, b); }
     @Override public boolean mouseReleased(double x, double y, int b) { if (dedans && page != null) { dedans = false; page.bouton(px(x), py(y), b, false); return true; } return super.mouseReleased(x, y, b); }
-    @Override public boolean mouseScrolled(double x, double y, double h, double v) { if (sur(x, y)) page.molette(px(x), py(y), v); return true; }
-    @Override public boolean keyPressed(int k, int s, int m) { if (k == GLFW.GLFW_KEY_ESCAPE) { onClose(); return true; } if (onglet > 0) { if (texte != null && (k == GLFW.GLFW_KEY_ENTER || k == GLFW.GLFW_KEY_KP_ENTER)) { ecrire(); return true; } return super.keyPressed(k, s, m); } if (web() && page != null && page.pret()) page.touche(k, s, m, true); return true; }
+    @Override public boolean mouseScrolled(double x, double y, double h, double v) { if (onglet == 4) defile = Math.clamp((int) (defile - v * 20), 0, reste); else if (sur(x, y)) page.molette(px(x), py(y), v); return true; }
+    @Override public boolean keyPressed(int k, int s, int m) { if (k == GLFW.GLFW_KEY_ESCAPE) { onClose(); return true; } if (onglet > 0) { if (onglet == 2 && texte != null && (k == GLFW.GLFW_KEY_ENTER || k == GLFW.GLFW_KEY_KP_ENTER)) { ecrire(); return true; } return super.keyPressed(k, s, m); } if (web() && page != null && page.pret()) page.touche(k, s, m, true); return true; }
     @Override public boolean keyReleased(int k, int s, int m) { if (onglet == 0 && web() && page != null && page.pret()) page.touche(k, s, m, false); return true; }
     @Override public boolean charTyped(char c, int m) { if (onglet > 0) return super.charTyped(c, m); if (web() && page != null && page.pret()) page.lettre(c, m); return true; }
 }
