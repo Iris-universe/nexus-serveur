@@ -37,7 +37,7 @@ public final class Tenue {
     private static final List<String> OU = List.of("tete", "haut", "bas"); private static final EquipmentSlot[] CASES = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS};
     /** Dans l'ordre où le courant est servi. pense : il faut un cerveau pour le lire ou le régler. */
     public enum Genre {
-        RIEN(false), RESERVE(false), SOLEIL(false), DOUZE(false), ABRI(false), AIMANT(false), COQUE(false), ELAN(false), CERVEAU(false), MONTRE(false), VISIERE(true), CAP(true), GPS(true), LUMIERE(true), AIR(true), DISTANCE(true), RADAR(true), THERMIQUE(true), VIBREUR(true), LAMPE(false), CHAUD(true), SOUFFLE(true), FROID(true);
+        RIEN(false), RESERVE(false), SOLEIL(false), PAS(false), DOUZE(false), ABRI(false), AIMANT(false), COQUE(false), ELAN(false), CERVEAU(false), MONTRE(false), VISIERE(true), CAP(true), GPS(true), LUMIERE(true), AIR(true), DISTANCE(true), RADAR(true), THERMIQUE(true), VIBREUR(true), LAMPE(false), CHAUD(true), SOUFFLE(true), FROID(true);
         final boolean pense; Genre(boolean p) { pense = p; } boolean charge() { return ordinal() >= CERVEAU.ordinal(); }
     }
     /** Ce qu'un bion fait une fois porté. */
@@ -45,9 +45,9 @@ public final class Tenue {
     private static final Map<String, Fiche> FICHES = new ConcurrentHashMap<>(); static void oublier() { FICHES.clear(); }
 
     // --- ce que dit le fichier ---------------------------------------------------------------------------------------------------------------
-    /** `"tenue": {"place": "haut"}` : un vêtement ; `{"genre": "visiere" | "montre" | "elan" | "coque", "watts": 1}` : un bion fait pour être porté. */
+    /** `"tenue": {"place": "haut"}` : un vêtement ; `{"genre": "visiere" | "montre" | "elan" | "coque" | "pas", "watts": 1}` : un bion fait pour être porté. */
     static void verifier(JsonObject o) { JsonObject t = o.getAsJsonObject("tenue"); boolean v = t.has("place"); if (v && (!OU.contains(Univers.texte(t, "place", "")) || !o.has("creux"))) throw new IllegalStateException("tenue : place = tete, haut ou bas, sur une pièce creuse"); if (!v) porte(t); }
-    private static Fiche porte(JsonObject t) { String g = Univers.texte(t, "genre", ""); Genre x = switch (g) { case "visiere" -> Genre.VISIERE; case "montre" -> Genre.MONTRE; case "elan" -> Genre.ELAN; case "coque" -> Genre.COQUE; default -> throw new IllegalStateException("tenue : genre = visiere, montre, elan ou coque"); }; return new Fiche(x, Univers.nombre(t, "watts", 0, 100), false, null, "", 0); }
+    private static Fiche porte(JsonObject t) { String g = Univers.texte(t, "genre", ""); Genre x = switch (g) { case "visiere" -> Genre.VISIERE; case "montre" -> Genre.MONTRE; case "elan" -> Genre.ELAN; case "coque" -> Genre.COQUE; case "pas" -> Genre.PAS; default -> throw new IllegalStateException("tenue : genre = visiere, montre, elan, coque ou pas"); }; return new Fiche(x, Univers.nombre(t, "watts", 0, 100), false, null, "", 0); }
     static int accueil(JsonObject brut) { return brut.has("tenue") && brut.getAsJsonObject("tenue").has("place") ? ACCUEIL + OU.indexOf(Univers.texte(brut.getAsJsonObject("tenue"), "place", "")) : 0; }
     static Fiche fiche(String id) { return FICHES.computeIfAbsent(id, Tenue::lire); }
     private static Fiche lire(String id) {
@@ -81,7 +81,7 @@ public final class Tenue {
     }
     private static final String NON = "eteint";
     static final class Porteur {
-        final ItemStack[] piles = {ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY}; final CustomData[] vus = new CustomData[PLACES]; List<Mod> mods = List.of(); float faim = -1; /** Entre 0 et 1 ; -1 : il n'y a rien à compenser. */ double confort = -1; int abris, plaques, t; long elan, bruit; boolean frais, aimant; Etat dit; Vu vu;
+        final ItemStack[] piles = {ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY}; final CustomData[] vus = new CustomData[PLACES]; List<Mod> mods = List.of(); float faim = -1; /** Entre 0 et 1 ; -1 : il n'y a rien à compenser. */ double confort = -1, marche, x, z; int abris, plaques, t; long elan, bruit; boolean frais, aimant; Etat dit; Vu vu;
         double joules() { double e = 0; for (Mod m : mods) e += m.J; return e; } int plein() { int e = 0; for (Mod m : mods) if (m.f.reserve != null) e += m.f.reserve[0]; return e; } boolean a(Genre g) { for (Mod m : mods) if (m.vif && m.f.genre == g) return true; return false; }
     }
     private static final Map<UUID, Porteur> PORTEURS = new HashMap<>();
@@ -115,7 +115,7 @@ public final class Tenue {
     // --- le temps ------------------------------------------------------------------------------------------------------------------------------
     static void tour(MinecraftServer s) { long t = s.getTickCount(); for (ServerPlayer j : s.getPlayerList().getPlayers()) if ((t + j.getId()) % RYTHME == 0) passer(j, (t + j.getId()) % ECRIRE == 0); }
     static void passer(ServerPlayer j, boolean ecrire) {
-        Porteur p = relire(j); if (p == null || !j.isAlive() || j.isSpectator()) return; ServerLevel l = j.serverLevel(); p.t = ici(l, j); double[] w = servir(p, p.t, soleil(l, j)); agir(l, j, p); if (ecrire) ecrire(p, false);
+        Porteur p = relire(j); if (p == null || !j.isAlive() || j.isSpectator()) return; ServerLevel l = j.serverLevel(); p.t = ici(l, j); p.marche = marche(j, p); double[] w = servir(p, p.t, soleil(l, j)); agir(l, j, p); if (ecrire) ecrire(p, false);
         long[] v = new long[PLACES]; int lum = 0, f = 0; int[] portee = new int[2]; for (Mod m : p.mods) if (m.vif) { if (m.n < 64) v[m.place] |= 1L << m.n; f |= 1 << m.f.genre.ordinal(); if (m.f.genre == Genre.LAMPE) lum = Math.max(lum, m.f.force); if (m.f.genre == Genre.RADAR) portee[0] = Math.max(portee[0], m.f.force); if (m.f.genre == Genre.THERMIQUE) portee[1] = Math.max(portee[1], m.f.force); }
         dire(j, p, new Etat(true, (int) p.joules(), p.plein(), (float) Math.round(w[0] * 2) / 2, (float) Math.round(w[1] * 2) / 2, p.t, p.confort < 0 ? -1 : (int) Math.round(p.confort * 100), f, portee[0], portee[1]), new Vu(j.getId(), v, lum));
     }
@@ -123,14 +123,16 @@ public final class Tenue {
     static int ici(ServerLevel l, ServerPlayer j) { if (j.isOnFire() || Chaleur.lieu(l, j.blockPosition()) >= 60 || Chaleur.bloc(l, j.getOnPos()) >= 200) return 60; int t = Capteurs.degres(l, j.blockPosition()); return j.isInPowderSnow ? Math.min(t, -10) : j.isInWater() ? Math.min(t, 10) : t; }
     /** Entre 0 et 1 : un panneau porté est debout, il ne prend que la moitié du soleil ; sur la tête, tout. */
     private static double soleil(ServerLevel l, ServerPlayer j) { return l.dimensionType().hasSkyLight() && l.canSeeSky(j.blockPosition().above()) && l.isDay() ? l.isRaining() ? .2 : 1 : 0; }
+    /** Entre 0 et 1 : il marche, au sol, sur ses jambes. 1 au pas ordinaire ; courir ne donne pas plus. */
+    private static double marche(ServerPlayer j, Porteur p) { double dx = j.getX() - p.x, dz = j.getZ() - p.z, d = Math.sqrt(dx * dx + dz * dz); p.x = j.getX(); p.z = j.getZ(); return j.isPassenger() || j.getAbilities().flying || j.isFallFlying() || j.isInWater() || d > 8 || d < .3 ? 0 : Math.min(1, d / 2); }
     /** Ce qu'il faut de chaud (négatif) ou de froid (positif). Le tissu, lui, suffit de 10 à 30 °C. */
     static double besoin(int t) { return t < 10 ? -Math.min(1.2, (10 - t) / 25.0) : t > 30 ? Math.min(1.2, (t - 30) / 25.0) : 0; }
 
-    /** Sert le courant dans l'ordre des genres. Rend {ce qui est pris, ce que donne le soleil}. */
+    /** Sert le courant dans l'ordre des genres. Rend {ce qui est pris, ce que donnent le soleil et ses pas}. */
     static double[] servir(Porteur p, int t, double soleil) {
-        double sol = 0, pris = 0, dispo = 0, douze = 0, pris12 = 0, veut = besoin(t), reste = Math.abs(veut); boolean abri = false; for (Mod m : p.mods) abri |= m.f.genre == Genre.ABRI || m.f.genre == Genre.CHAUD && m.vif; int air = abri ? Chaleur.BON : t; p.abris = p.plaques = 0; p.aimant = false;
+        int genoux = 0; double sol = 0, pris = 0, dispo = 0, douze = 0, pris12 = 0, veut = besoin(t), reste = Math.abs(veut); boolean abri = false; for (Mod m : p.mods) abri |= m.f.genre == Genre.ABRI || m.f.genre == Genre.CHAUD && m.vif; int air = abri ? Chaleur.BON : t; p.abris = p.plaques = 0; p.aimant = false;
         for (Mod m : p.mods) { m.non = ""; m.vif = m.veut; switch (m.f.genre) {
-            case RESERVE -> { dispo += sort(m, air); m.vif = m.J >= 1; m.non = m.vif ? "" : "Vide"; } case SOLEIL -> { double k = m.f.force * soleil * (m.p.pose.dir().getAxis().isVertical() ? 1 : .5); sol += k; m.vif = k > 0; m.non = k > 0 ? "" : "Pas de soleil"; } case DOUZE -> { douze += m.veut ? m.f.force : 0; m.vif = false; }
+            case RESERVE -> { dispo += sort(m, air); m.vif = m.J >= 1; m.non = m.vif ? "" : "Vide"; } case SOLEIL -> { double k = m.f.force * soleil * (m.p.pose.dir().getAxis().isVertical() ? 1 : .5); sol += k; m.vif = k > 0; m.non = k > 0 ? "" : "Pas de soleil"; } case PAS -> { double k = genoux++ < 2 ? m.f.watts * p.marche : 0; sol += k; m.vif = k > 0; m.non = k > 0 ? "" : genoux > 2 ? "Deux genoux, deux dynamos" : "Marche"; } case DOUZE -> { douze += m.veut ? m.f.force : 0; m.vif = false; }
             case ABRI -> p.abris++; case AIMANT -> p.aimant |= m.veut; case COQUE -> p.plaques++; case RIEN -> { m.vif = false; m.non = "Ne sert pas ici"; } case ELAN -> { m.vif = m.veut && reserve(p) >= ELAN; m.non = m.vif ? "" : m.veut ? "Il lui faut des supercondensateurs pleins" : "Arrêté"; } default -> m.vif = false; } }
         dispo += sol; boolean cerveau = false; List<Mod> l = new ArrayList<>(); for (Mod m : p.mods) if (m.f.genre.charge()) l.add(m); l.sort(Comparator.comparingInt(m -> m.f.genre.ordinal()));
         for (Mod m : l) {

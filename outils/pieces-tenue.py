@@ -45,7 +45,7 @@ def visiere():
 def propulseur():
     """Une turbine dans sa cage : l'air entre par le haut, sort par le bas."""
     l = [b(4, 12, 4, 60, 84, 60, NUIT), b(0, 84, 0, 64, 96, 64, BORD), b(8, 95, 8, 56, 96, 56, "#0b0d14"), b(0, 40, 0, 64, 48, 64, BORD), b(8, 4, 8, 56, 12, 56, "#8f98b4"), b(14, 0, 14, 50, 4, 50, ORANGE, 1), b(18, 18, 2, 46, 34, 4, CYAN, 1), b(18, 18, 60, 46, 46, 64, BORD)]
-    return {"nom": "Turbine de saut", "etat": "idee", "mm": [64, 96, 64], "effet": "Saute, puis saute encore en l'air. Il prend 1000 J d'un coup : trois supercondensateurs. Il freine aussi les chutes.", "connecteurs": [c("sud", 32, 32, 64)], "tenue": {"genre": "elan"}, "boites": l}
+    return {"nom": "Turbine de saut", "etat": "idee", "mm": [64, 96, 64], "effet": "Saute, puis saute encore en l'air. Elle prend 1000 J d'un coup : trois supercondensateurs. Elle freine aussi les chutes.", "connecteurs": [c("sud", 32, 32, 64)], "tenue": {"genre": "elan"}, "boites": l}
 def plaque():
     l = [b(4, 0, 0, 92, 160, 12, "#8f98b4"), b(0, 4, 2, 96, 156, 12, "#7b839c"), b(10, 12, 12, 86, 148, 16, NUIT)]
     return {"nom": "Plaque d'acier", "etat": "idee", "mm": [96, 160, 16], "effet": "0,9 kg, sans courant. Deux points d'armure, et un peu plus lent. Six comptent au plus.", "connecteurs": [c("sud", 48, 80, 16)], "tenue": {"genre": "coque"}, "boites": l}
@@ -54,10 +54,14 @@ def montre():
     l = [b(4, 0, 4, 44, 48, 16, NUIT), b(0, 4, 4, 48, 44, 16, NUIT), b(4, 4, 1, 44, 44, 4, BORD), b(7, 7, 0, 41, 41, 1, "#0b0d14"), b(12, 26, 0, 17, 34, .5, CYAN, 1), b(19, 26, 0, 24, 34, .5, CYAN, 1), b(27, 26, 0, 32, 34, .5, CYAN, 1), b(34, 26, 0, 37, 34, .5, CYAN, 1), b(12, 14, 0, 30, 17, .5, "#58e88c", 1)]
     l[4:] = [[*x[:5], 1, *x[6:]] if x[2] == 0 and x[5] == .5 else x for x in l[4:]]; l[3] = b(7, 7, .5, 41, 41, 1, "#0b0d14")
     return {"nom": "Bion montre", "etat": "essai", "mm": [48, 48, 16], "effet": "30 g, 0,3 W. À ton poignet : l'heure, et ce qu'il reste dans ta tenue. Elle marche sans cerveau, elle a le sien.", "connecteurs": [c("sud", 24, 24, 16)], "tenue": {"genre": "montre", "watts": 0.3}, "boites": l}
-PRIX = {"tenue-capuche": 90, "tenue-veste": 160, "tenue-pantalon": 120, "bion-visiere": 130, "turbine-saut": 90, "plaque-acier": 25, "bion-montre": 60}
+def dynamo():
+    """Un levier le long du genou, une petite génératrice au milieu."""
+    l = [b(16, 120, 8, 48, 224, 24, "#8f98b4"), b(16, 0, 8, 48, 104, 24, "#7b839c"), b(4, 80, 4, 60, 144, 32, NUIT), b(16, 96, 0, 48, 128, 4, ORANGE, 1), b(8, 176, 24, 56, 216, 32, NUIT), b(8, 8, 24, 56, 40, 32, NUIT)]
+    return {"nom": "Dynamo de genou", "etat": "idee", "mm": [64, 224, 32], "effet": "2,5 W quand tu marches, un genou chacun. Rien à l'arrêt, ni assis, ni dans l'eau.", "connecteurs": [c("sud", 32, 192, 32)], "tenue": {"genre": "pas", "watts": 2.5}, "boites": l}
+PRIX = {"tenue-capuche": 90, "tenue-veste": 160, "tenue-pantalon": 120, "bion-visiere": 130, "turbine-saut": 90, "plaque-acier": 25, "bion-montre": 60, "dynamo-genou": 70}
 def i(*l): return [(N if k in CAT["composants"] else M) + k for k in l]
 PIECES = {"tenue-capuche": (capuche, i("leather_helmet", "honeycomb", "pogo", "aimant", "copper_ingot")), "tenue-veste": (haut, i("leather_chestplate", "honeycomb", "honeycomb", "pogo", "pogo", "aimant", "copper_ingot")), "tenue-pantalon": (bas, i("leather_leggings", "honeycomb", "honeycomb", "pogo", "aimant", "copper_ingot")), "bion-visiere": (visiere, i("coque", "plexi", "ecran", "xiao_c3", "pogo")),
-  "turbine-saut": (propulseur, i("nema17", "nema17", "coque", "galet", "pogo", "iron_ingot")), "plaque-acier": (plaque, i("iron_ingot", "iron_ingot", "iron_ingot", "aimant")), "bion-montre": (montre, i("xiao_c3", "ecran", "leather", "batterie"))}
+  "turbine-saut": (propulseur, i("nema17", "nema17", "coque", "galet", "pogo", "iron_ingot")), "plaque-acier": (plaque, i("iron_ingot", "iron_ingot", "iron_ingot", "aimant")), "bion-montre": (montre, i("xiao_c3", "ecran", "leather", "batterie")), "dynamo-genou": (dynamo, i("nema17", "aimant", "leather", "iron_ingot"))}
 for nom, (f, r) in PIECES.items():
     d = f(); t = d["mm"]
     for x in d["boites"]: assert all(0 <= x[k] < x[k + 3] <= t[k] for k in range(3)), (nom, x, t)
@@ -72,7 +76,7 @@ PLEINE = "{J:408000}"
 E = {"tenue-complete": {"rang": 90, "nom": "Tenue complète", "effet": "Reprends chaque vêtement à main vide, clic droit : tu le portes. Chaud, froid, lampe, vue thermique, deuxième saut en l'air. Touche B : ses bions.", "mots": "tenue, universal suit, combinaison, armure, vêtement, veste, pantalon, capuche, casque, visière, batterie, porter",
  "blocs": [
   {"o": [0, 0, 0], "pieces": [p("tenue-veste", 0, 0, 18), p("batterie", 20, 5, 19, 8, PLEINE), p("batterie", 38, 5, 19, 8, PLEINE), p("chauffant", 21, 15, 19), p("bion-12v", 39, 15, 19), p("face-bouclier", 28, 23, 22), p("gps", 39, 35, 19), p("bion-magneto", 21, 35, 19), p("cerveau-pi", 28, 5, 41, 12), p("usb-pd", 21, 25, 41, 12), p("face-ventilo", 28, 13, 41, 12), p("face-peltier", 28, 23, 41, 12), p("face-solaire", 28, 33, 41, 12), p("turbine-saut", 21, 35, 41, 12), p("turbine-saut", 39, 35, 41, 12), p("plaque-acier", 6, 24, 22), p("plaque-acier", 52, 24, 22), q("bion-montre", 0, 152, 488, 16)]},
-  {"o": [1, 0, 0], "pieces": [p("tenue-pantalon", 0, 0, 18), p("batterie", 10, 34, 19, 8, PLEINE), p("batterie", 26, 34, 19, 8, PLEINE), p("vibreur", 20, 35, 41, 12)] + [p("supercondo", x, y, 41, 12, "{J:360}") for x in (12, 28) for y in (6, 22)] + [p("plaque-acier", x, y, 22) for x in (10, 26) for y in (3, 19)]},
+  {"o": [1, 0, 0], "pieces": [p("tenue-pantalon", 0, 0, 18), p("batterie", 10, 34, 19, 8, PLEINE), p("batterie", 26, 34, 19, 8, PLEINE), p("vibreur", 20, 35, 41, 12), p("dynamo-genou", 3, 12, 30, 16), p("dynamo-genou", 37, 12, 30, 20)] + [p("supercondo", x, y, 41, 12, "{J:360}") for x in (12, 28) for y in (6, 22)] + [p("plaque-acier", x, y, 22) for x in (10, 26) for y in (3, 19)]},
   {"o": [2, 0, 0], "pieces": [p("tenue-capuche", 0, 0, 2), p("bion-visiere", 10, 10, 6), p("lampe", 11, 26, 4), p("bion-thermique", 29, 26, 4), p("bion-radar", 40, 22, 22, 20), p("bion-lumiere-ambiante", 2, 22, 22, 16)]}]}}
 (U / "ensembles").mkdir(exist_ok=True)
 for k, e in E.items(): (U / f"ensembles/{k}.json").write_text(json.dumps(e, ensure_ascii=False, separators=(",", ":")).replace('{"o":', '\n {"o":') + "\n"); print(f"✓ ensemble {k}")

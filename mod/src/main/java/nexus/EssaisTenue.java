@@ -75,4 +75,8 @@ public class EssaisTenue {
         ServerPlayer j = joueur(h); var p = porte(j, veste(o("batterie", 20, 5, 19, 100_000), o("cerveau-pi", 28, 5, 41, -1), o("bion-radar", 21, 35, 19, -1), o("vibreur", 39, 35, 19, -1), o("plaque-acier", 6, 24, 22, -1), o("plaque-acier", 52, 24, 22, -1))); Tenue.passer(j, false); h.assertTrue(j.getArmorValue() == 4, "armure : " + j.getArmorValue());
         j.setYRot(0); var z = h.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, A.north()); z.setNoAi(true); h.assertTrue(Tenue.derriere(j, p) == z, "derrière lui, rien"); j.setYRot(180); h.assertTrue(Tenue.derriere(j, p) == null, "devant, elle vibre"); j.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY); Tenue.passer(j, false); h.assertTrue(j.getArmorValue() == 0, "enlevée, l'armure reste"); fin(h, j);
     }
+    @GameTest(template = "vide") public static void marcher_recharge(GameTestHelper h) {
+        ServerPlayer j = joueur(h); ItemStack s = CadreBE.objet("essai:tenue-pantalon"); ListTag t = new ListTag(); for (Posee x : List.of(o("batterie", 10, 34, 1, 1000), new Posee(new Pose("essai:dynamo-genou", 3, 12, 12, Rot.de(Direction.WEST)), new CompoundTag()), new Posee(new Pose("essai:dynamo-genou", 37, 12, 12, Rot.de(Direction.EAST)), new CompoundTag()))) t.add(x.ecrire());
+        CompoundTag c = new CompoundTag(); c.put("dedans", t); s.set(Registre.DONNEES.get(), CustomData.of(c)); j.setItemSlot(EquipmentSlot.LEGS, s); var p = Tenue.relire(j); p.marche = 0; double[] w = Tenue.servir(p, 20, 0); h.assertTrue(w[1] == 0 && p.joules() == 1000, "à l'arrêt : " + w[1]); p.marche = 1; w = Tenue.servir(p, 20, 0); h.assertTrue(w[1] == 5 && Math.abs(p.joules() - 1002.5) < .01, "au pas : " + w[1] + " " + p.joules()); fin(h, j);
+    }
 }

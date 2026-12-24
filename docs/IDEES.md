@@ -263,6 +263,11 @@ L'universal suit : `resources/data/universal-suit.json`, `resources/papers/unive
 | Accus homogènes, tout en Wh | X | 0.66.0, tous les accus du jeu se clipsent dessus |
 | Solaire sur le dos | X | 0.66.0, `face-solaire` : debout, la moitié de ses 5 W |
 | Module qui récolte la chaleur du corps (TEG) | X | écarté : environ 0,05 W en vrai, invisible en jeu |
+| Piézo dans les semelles, énergie des pas | X | 0.67.0, `dynamo-genou` : un piézo donne presque rien ; une génératrice au genou, environ 5 W pour deux, mesuré en labo sur de vraies personnes |
+| Hormèse : la tenue aide de moins en moins | X | écartée : le corps d'un joueur ne s'entraîne pas, on ne verrait qu'une tenue qui faiblit |
+| Bion personnel, « carte SIM de ta peau » | X | écarté : tous les joueurs ont la même température, rien à régler |
+| Son dans la capuche | X | écarté : la montre et la visière disent déjà tout, et un haut-parleur posé joue pour tous |
+| Balise UWB dans la tenue | X | 0.66.0, `uwb` clipsé : elle ouvre et allume comme dans la poche |
 | TENG, l'électricité statique du tissu | X | écarté : encore moins, au labo seulement |
 | TENS, stimulation des muscles | X | écarté : rien à montrer en jeu, et pas à essayer sans médecin |
 | Biotech, vêtement vivant ; nanobots | X | écartés : aucun principe à montrer, ce serait de la magie |

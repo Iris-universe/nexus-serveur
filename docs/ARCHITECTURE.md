@@ -580,9 +580,10 @@ L'universal suit du xerboxion. **Un vêtement est une cage** (`creux`) avec des 
 - **Le dessin** : les quads du vêtement et de ses bions, rangés par membre, refaits seulement quand il change. Un joueur fait 960 mm pour 16 pixels de son modèle.
 - **La lampe** pose un bloc `light` chez le joueur seulement, jamais dans le monde.
 
-- **Quatre genres faits pour être portés** (`"tenue": {"genre": …}`) : `visiere`, `montre` (l'heure et la charge ; elle a son propre cerveau), `elan`, `coque`.
+- **Cinq genres faits pour être portés** (`"tenue": {"genre": …}`) : `visiere`, `montre` (l'heure et la charge ; elle a son propre cerveau), `elan`, `coque`, `pas`.
 - **La turbine de saut** (`elan`) : la touche saut, en l'air. Lever 80 kg d'un bloc demande 800 J ; elle en prend 1000 d'un coup, deux poussent ensemble au plus, une demi-seconde entre deux. Seuls des supercondensateurs pleins peuvent les donner si vite (`Tenue.reserve`). Elle freine une chute pour 800 J par bloc au-delà de trois. Le client demande, le serveur décide.
 - **Une plaque d'acier** (`coque`) : 2 points d'armure et 1 % de vitesse en moins, six comptées au plus.
+- **La dynamo de genou** (`pas`) : ses watts au pas ordinaire, au sol, sur ses jambes (`Tenue.marche`) ; deux comptées au plus. Courir ne donne pas plus.
 - **Un vibreur et un radar** : le plus proche monstre dans ton dos, à portée du radar, fait battre la ceinture, du côté d'où il vient, toutes les 1,5 s.
 
 Là où le jeu triche : un joueur n'a pas froid dans le jeu de base, donc la tenue ne sauve de rien d'autre que la poudreuse, le magma et la faim ; et 1,4 kWh tient dans quatre batteries légères comme l'air.
