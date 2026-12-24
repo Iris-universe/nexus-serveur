@@ -29,8 +29,10 @@
   "controle@1",
   "serrure@1",
   "liaison@1",
-  "cerveauaffiche@1",
-  "brochesson@1"
+  "cerveau@1",
+  "affiche@1",
+  "broches@1",
+  "son@1"
  ],
  "arrivees": {
   "minecraft:stick": {
