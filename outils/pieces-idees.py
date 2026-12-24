@@ -32,6 +32,7 @@ for nom, (f, titre, (l, h, a), role, effet, ing, prix, etat) in PIECES.items():
     if main: corps, clips, mm = [], [], [l, h, a]
     else: (corps, clips), mm = boitier(l, h, a), [l, h, 32]; ing = BASE + ing
     d = {"etiquettes": ["idee"], "etat": etat, "nom": titre, "mm": mm, "effet": effet, "reel": REEL[nom], "prix": prix, **({"connecteurs": clips, "puce": "radio"} if clips else {}), **role, "boites": corps + f()}
+    if main: d["boites"] = [[*x[:2], round(a - x[5], 2), *x[3:5], round(a - x[2], 2), *x[6:]] for x in d["boites"]]   # la façade est au nord, c'est elle qu'on voit en main
     for x in d["boites"]: assert all(0 <= x[i] < x[i + 3] <= mm[i] for i in range(3)), (nom, x)
     assert len(d["boites"]) <= 256 and len(effet) <= 160, (nom, len(effet)); assert len(ing) <= 9 and all(i[len(N):] in CAT["composants"] for i in ing if i.startswith(N)), nom
     (U / f"pieces/{nom}.json").write_text(json.dumps(d, ensure_ascii=False) + "\n"); q = U / f"data/{ID}/recipe/{nom}.json"

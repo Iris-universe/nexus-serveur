@@ -46,6 +46,8 @@ public final class Serrure {
     static boolean tient(ServerPlayer j, CadreBE b, Posee v) { if (v == null) return false; if (garde(j, b, v)) return true; List<Posee> l = new ArrayList<>(List.of(v)); if (v.pose.cage()) l.addAll(Montage.portees(b.poses(), v)); for (Posee x : l) if (!x.on && est(x) && !maitre(x, j)) { non(j.serverLevel(), b.getBlockPos(), j, "Fermé"); return true; } return false; }
 
     // --- en main ----------------------------------------------------------------------------------------------------------------------------
+    /** Carte ou télécommande en main, un coffre ou une porte s'ouvrent quand même. */
+    static boolean laisse(ServerLevel l, BlockPos p, String id) { return (a(id, "carte") || a(id, "telecommande")) && ouvrable(l, p); }
     /** Vrai : c'était une carte ou une télécommande, l'objet a déjà servi. */
     static boolean utiliser(ServerPlayer j, ItemStack s) {
         if (!(s.getItem() instanceof BionItem i)) return false; String id = i.id(s); boolean carte = a(id, "carte"), tele = !carte && a(id, "telecommande"); if (!carte && !tele) return false; if (j.getCooldowns().isOnCooldown(s.getItem()) || j.isSpectator()) return true; j.getCooldowns().addCooldown(s.getItem(), 8);

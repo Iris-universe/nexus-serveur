@@ -24,7 +24,7 @@ public class BionItem extends Item {
     public Catalogue.Bion bion(ItemStack s) { return Catalogue.bion(id(s)); }
 
     /** Un outil d'univers agit avant le bloc visé : pas de coffre qui s'ouvre sous le bâton. */
-    @Override public InteractionResult onItemUseFirst(ItemStack s, UseOnContext c) { if (!Envoi.outil(s) || c.getPlayer() == null) return InteractionResult.PASS; if (c.getPlayer() instanceof ServerPlayer j && c.getHand() == InteractionHand.MAIN_HAND) Envoi.viser(j); return InteractionResult.sidedSuccess(c.getLevel().isClientSide); }
+    @Override public InteractionResult onItemUseFirst(ItemStack s, UseOnContext c) { if (!Envoi.outil(s) || c.getPlayer() == null || c.getLevel() instanceof net.minecraft.server.level.ServerLevel l && Serrure.laisse(l, c.getClickedPos(), id(s))) return InteractionResult.PASS; if (c.getPlayer() instanceof ServerPlayer j && c.getHand() == InteractionHand.MAIN_HAND) Envoi.viser(j); return InteractionResult.sidedSuccess(c.getLevel().isClientSide); }
     @Override public InteractionResult useOn(UseOnContext c) {
         Player j = c.getPlayer(); Level l = c.getLevel();
         if (j == null || !j.mayBuild()) return InteractionResult.FAIL;
