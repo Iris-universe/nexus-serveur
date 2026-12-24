@@ -102,9 +102,9 @@ public record Ensemble(String nom, String effet, String mots, List<Bloc> blocs, 
     Ensemble nommer(String n) { return new Ensemble(n, effet, mots, blocs, roulants, fils, taille); }
 
     // --- les pièces --------------------------------------------------------------------------------------------------------------------------------
-    /** Ce dont il est fait : le nom d'une pièce, d'un tuyau, d'un bloc de cadre ou d'un câble, et combien. */
+    /** Ce dont il est fait : le nom d'une pièce, d'un tuyau, d'un bloc de cadre ou d'un câble, et combien. Un portable ouvert compte comme fermé : c'est la même pièce. */
     public Map<String, Integer> materiaux() {
-        Map<String, Integer> m = new LinkedHashMap<>(); for (Bloc b : blocs) { if (!b.genre.isEmpty()) m.merge(b.genre, 1, Integer::sum); for (Posee p : b.poses) m.merge(p.pose.id(), 1, Integer::sum); } for (Roulant r : roulants) { m.merge(FRAME, 1, Integer::sum); for (Posee p : r.poses) m.merge(p.pose.id(), 1, Integer::sum); } if (!fils.isEmpty()) m.merge(CABLE, fils.size(), Integer::sum); return m;
+        Map<String, Integer> m = new LinkedHashMap<>(); for (Bloc b : blocs) { if (!b.genre.isEmpty()) m.merge(b.genre, 1, Integer::sum); for (Posee p : b.poses) m.merge(Ordi.ferme(p.pose.id()), 1, Integer::sum); } for (Roulant r : roulants) { m.merge(FRAME, 1, Integer::sum); for (Posee p : r.poses) m.merge(Ordi.ferme(p.pose.id()), 1, Integer::sum); } if (!fils.isEmpty()) m.merge(CABLE, fils.size(), Integer::sum); return m;
     }
     public int pieces() { return materiaux().values().stream().mapToInt(i -> i).sum(); }
     public static String nomDe(String k) { return switch (k) { case TUYAU -> "Tuyau"; case ANNEAU -> "Bloc de cadre"; case CABLE -> "Câble"; default -> Catalogue.nom(k); }; }
