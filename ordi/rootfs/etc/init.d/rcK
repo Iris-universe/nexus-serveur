@@ -1,0 +1,2 @@
+#!/bin/sh
+sync; umount /media/disque2 2>/dev/null; mount -o remount,ro / 2>/dev/null; sync

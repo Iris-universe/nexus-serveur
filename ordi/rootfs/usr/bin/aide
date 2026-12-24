@@ -1,0 +1,10 @@
+#!/bin/sh
+cat <<'F'
+Des fichiers   ls   cd DOSSIER   cat FICHIER   cp   mv   rm   mkdir
+Écrire         nano texte.txt      Ctrl+O enregistre, Ctrl+X sort
+Programmer     lua   python   sh   (python est MicroPython)
+La machine     free -m   df -h   top   uname -a   dmesg
+Éteindre       poweroff            Redémarrer   reboot
+Deux terminaux de plus : Alt+F2, Alt+F3
+Un deuxième disque arrive dans /media/disque2
+F

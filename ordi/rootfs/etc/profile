@@ -1,0 +1,4 @@
+export PATH=/sbin:/usr/sbin:/bin:/usr/bin:/root/bin HOME=/root EDITOR=nano TERM=linux LANG=fr_CH.UTF-8 LUA_INIT=
+export PS1='\[\e[1;35m\]\h\[\e[0m\] \[\e[1;36m\]\w\[\e[0m\] $ '
+alias ll='ls -la' ls='ls --color=auto'; cd
+[ "$SHLVL" = 1 ] && { printf '\033c'; cat /etc/motd 2>/dev/null; }
