@@ -1,4 +1,4 @@
-0.51.0 · Un cadenas, des cartes, une télécommande et un buzzer qui parle
-- 🔨 **Cadenas** sur un coffre ou une porte, ouvert par ta **carte NFC**
-- 🔨 **Télécommande** qui apprend quatre cubions, **clavier pilotable** qui refait ce que tu as tapé
-- 🔨 **Buzzer qui parle**, **compteur**, et **regard** : cliquer sans les mains
+0.52.0 · Les données voyagent
+- 🔨 **Radios** : Bluetooth, Wi-Fi, LoRa, 5G, et deux faces reliées sans fil
+- 🔨 **Mémoire, prises et câbles**, et un testeur qui dit si le câble passe les données
+- 🔨 **Bion agent** : écris-lui un ordre, colle-lui des cerveaux
