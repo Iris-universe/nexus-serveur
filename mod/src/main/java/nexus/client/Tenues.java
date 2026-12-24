@@ -82,12 +82,14 @@ public final class Tenues {
     }
 
     // --- le temps : la lampe éclaire vraiment, la touche ouvre l'écran ------------------------------------------------------------------------------------------
-    private static ClientLevel la; private static int age;
+    private static ClientLevel la; private static int age; private static boolean saut;
     private static void tour(ClientTickEvent.Post e) {
         Minecraft mc = Minecraft.getInstance(); if (mc.level != la) { la = mc.level; LAMPES.clear(); CHAUDS.clear(); VUS.keySet().removeIf(k -> la == null || la.getEntity(k) == null); } if (la == null || mc.player == null) return; age++;
         while (TOUCHE.consumeClick()) if (mc.screen == null) mc.setScreen(new Ecran());
         for (var v : VUS.values()) { Entity x = la.getEntity(v.qui()); BlockPos avant = LAMPES.get(v.qui()), ici = x == null || v.lumiere() == 0 ? null : lampe(x, avant); if (Objects.equals(avant, ici)) continue; if (ici != null) { la.setBlock(ici, Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, v.lumiere()), 20); LAMPES.put(v.qui(), ici); } else LAMPES.remove(v.qui()); if (avant != null && !LAMPES.containsValue(avant)) eteindre(avant); }
         if (age % 5 == 0) regarder(mc);
+        // un deuxième appui sur saut, en l'air : ses propulseurs
+        boolean s = mc.options.keyJump.isDown(); if (s && !saut && mc.screen == null && !mc.player.onGround() && moi.a(Genre.ELAN) && !mc.player.getAbilities().flying) PacketDistributor.sendToServer(new Tenue.Geste(2, 0, 0)); saut = s;
     }
     /** Le bloc d'air où il porte sa lumière : à ses yeux, sinon à ses pieds. Seul ce jeu le voit. */
     private static BlockPos lampe(Entity x, BlockPos avant) { for (BlockPos p : List.of(BlockPos.containing(x.getEyePosition()), x.blockPosition())) if (la.isLoaded(p) && (la.getBlockState(p).isAir() || LAMPES.containsValue(p) && la.getBlockState(p).is(Blocks.LIGHT))) return p; return null; }
@@ -100,7 +102,7 @@ public final class Tenues {
     /** Pour mixin/ChaleurMixin. */ public static boolean chaud(Entity e) { return !CHAUDS.isEmpty() && CHAUDS.contains(e.getId()); }
     private static final int FROID = 0xFF6FC3F0, ROUGE = 0xFFE65C5C;
     static void visiere(GuiGraphics g) {
-        Minecraft mc = Minecraft.getInstance(); LocalPlayer j = mc.player; if (j == null || !moi.a(Genre.VISIERE) || mc.options.hideGui || mc.getDebugOverlay().showDebugScreen()) return; var f = mc.font; int y = 6, pct = moi.plein() == 0 ? 0 : (int) (100L * moi.joules() / moi.plein());
+        Minecraft mc = Minecraft.getInstance(); LocalPlayer j = mc.player; if (j == null || mc.options.hideGui || mc.getDebugOverlay().showDebugScreen()) return; if (moi.a(Genre.MONTRE)) montre(g, mc); if (!moi.a(Genre.VISIERE)) return; var f = mc.font; int y = 6, pct = moi.plein() == 0 ? 0 : (int) (100L * moi.joules() / moi.plein());
         g.fill(6, y, 32, y + 8, 0x90000000); g.fill(7, y + 1, 7 + 24 * pct / 100, y + 7, pct < 15 ? ROUGE : Ecrans.VERT); g.drawString(f, pct + " %", 36, y, pct < 15 ? ROUGE : Ecrans.CLAIR); y += 11;
         int t = moi.degres(), c = moi.confort() < 0 ? Ecrans.CLAIR : moi.confort() >= 80 ? Ecrans.VERT : t < 20 ? FROID : ROUGE; g.drawString(f, t + " °C", 6, y, c); y += 11;
         if (moi.a(Genre.LUMIERE)) { BlockPos p = j.blockPosition(); int l = LAMPES.containsKey(j.getId()) ? -1 : la.getBrightness(LightLayer.BLOCK, p), s = la.getMaxLocalRawBrightness(p); g.drawString(f, "Lumière " + s, 6, y, l == 0 && s < 8 ? ROUGE : Ecrans.CLAIR); y += 11; }
@@ -110,6 +112,8 @@ public final class Tenues {
         if (moi.a(Genre.DISTANCE)) { var h = j.pick(4, 1, false); if (h.getType() != HitResult.Type.MISS) g.drawString(f, Math.round(h.getLocation().distanceTo(j.getEyePosition()) * 100) + " cm", m + 8, g.guiHeight() / 2 + 6, Ecrans.CLAIR); }
         if (moi.a(Genre.RADAR)) radar(g, j, g.guiWidth() - 34, 34);
     }
+    /** Au poignet : l'heure du monde et sa charge, au-dessus de la barre, du côté libre. */
+    private static void montre(GuiGraphics g, Minecraft mc) { long h = (la.getDayTime() + 6000) % 24000; String s = String.format("%02d:%02d", h / 1000, h % 1000 * 60 / 1000); int x = g.guiWidth() / 2 - 91 - 40 - (mc.player.getOffhandItem().isEmpty() ? 0 : 29), y = g.guiHeight() - 21, p = moi.plein() == 0 ? 0 : (int) (100L * moi.joules() / moi.plein()); g.fill(x, y, x + 34, y + 19, 0xE012151F); g.renderOutline(x, y, 34, 19, 0xFF4A5268); g.drawString(mc.font, s, x + 17 - mc.font.width(s) / 2, y + 4, Ecrans.CLAIR); g.fill(x + 4, y + 14, x + 30, y + 16, Ecrans.TRAIT); g.fill(x + 4, y + 14, x + 4 + 26 * p / 100, y + 16, p < 15 ? ROUGE : Ecrans.VERT); }
     /** Ce qui bouge autour, même derrière un mur mince : lui au milieu, son regard vers le haut. */
     private static void radar(GuiGraphics g, LocalPlayer j, int x, int y) {
         int r = 26; g.fill(x - r, y - r, x + r, y + r, 0x70000000); g.renderOutline(x - r, y - r, 2 * r, 2 * r, 0x80E8ECF8); g.fill(x - 1, y - 1, x + 1, y + 1, Ecrans.VIF); double p = Math.max(1, moi.radar()), a = Math.toRadians(j.getViewYRot(1));

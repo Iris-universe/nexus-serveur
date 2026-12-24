@@ -37,7 +37,7 @@ public final class Tenue {
     private static final List<String> OU = List.of("tete", "haut", "bas"); private static final EquipmentSlot[] CASES = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS};
     /** Dans l'ordre où le courant est servi. pense : il faut un cerveau pour le lire ou le régler. */
     public enum Genre {
-        RIEN(false), RESERVE(false), SOLEIL(false), DOUZE(false), ABRI(false), AIMANT(false), CERVEAU(false), VISIERE(true), CAP(true), GPS(true), LUMIERE(true), AIR(true), DISTANCE(true), RADAR(true), THERMIQUE(true), LAMPE(false), CHAUD(true), SOUFFLE(true), FROID(true);
+        RIEN(false), RESERVE(false), SOLEIL(false), DOUZE(false), ABRI(false), AIMANT(false), COQUE(false), ELAN(false), CERVEAU(false), MONTRE(false), VISIERE(true), CAP(true), GPS(true), LUMIERE(true), AIR(true), DISTANCE(true), RADAR(true), THERMIQUE(true), VIBREUR(true), LAMPE(false), CHAUD(true), SOUFFLE(true), FROID(true);
         final boolean pense; Genre(boolean p) { pense = p; } boolean charge() { return ordinal() >= CERVEAU.ordinal(); }
     }
     /** Ce qu'un bion fait une fois porté. */
@@ -45,9 +45,9 @@ public final class Tenue {
     private static final Map<String, Fiche> FICHES = new ConcurrentHashMap<>(); static void oublier() { FICHES.clear(); }
 
     // --- ce que dit le fichier ---------------------------------------------------------------------------------------------------------------
-    /** `"tenue": {"place": "haut"}` : un vêtement ; `{"genre": "visiere", "watts": 1}` : un bion fait pour être porté. */
+    /** `"tenue": {"place": "haut"}` : un vêtement ; `{"genre": "visiere" | "montre" | "elan" | "coque", "watts": 1}` : un bion fait pour être porté. */
     static void verifier(JsonObject o) { JsonObject t = o.getAsJsonObject("tenue"); boolean v = t.has("place"); if (v && (!OU.contains(Univers.texte(t, "place", "")) || !o.has("creux"))) throw new IllegalStateException("tenue : place = tete, haut ou bas, sur une pièce creuse"); if (!v) porte(t); }
-    private static Fiche porte(JsonObject t) { String g = Univers.texte(t, "genre", ""); if (!g.equals("visiere")) throw new IllegalStateException("tenue : genre = visiere"); return new Fiche(Genre.VISIERE, Univers.nombre(t, "watts", 1, 100), false, null, "", 0); }
+    private static Fiche porte(JsonObject t) { String g = Univers.texte(t, "genre", ""); Genre x = switch (g) { case "visiere" -> Genre.VISIERE; case "montre" -> Genre.MONTRE; case "elan" -> Genre.ELAN; case "coque" -> Genre.COQUE; default -> throw new IllegalStateException("tenue : genre = visiere, montre, elan ou coque"); }; return new Fiche(x, Univers.nombre(t, "watts", 0, 100), false, null, "", 0); }
     static int accueil(JsonObject brut) { return brut.has("tenue") && brut.getAsJsonObject("tenue").has("place") ? ACCUEIL + OU.indexOf(Univers.texte(brut.getAsJsonObject("tenue"), "place", "")) : 0; }
     static Fiche fiche(String id) { return FICHES.computeIfAbsent(id, Tenue::lire); }
     private static Fiche lire(String id) {
@@ -56,7 +56,7 @@ public final class Tenue {
             var n = r.nature(); double w = r.watts(); boolean d = n.volts() == 12;
             if (r.reserve() != null) return new Fiche(Genre.RESERVE, 0, false, r.reserve(), n.chimie(), 0); if (r.soleil()) return new Fiche(Genre.SOLEIL, 0, false, null, "", r.produit()); if (n.douze() > 0) return new Fiche(Genre.DOUZE, 1, false, null, "", n.douze());
             if (n.abri()) return new Fiche(Genre.ABRI, 0, false, null, "", 0); if (r.lampe() > 0) return new Fiche(Genre.LAMPE, w, d, null, "", r.lampe());
-            Genre g = switch (n.geste()) { case "chaud" -> Genre.CHAUD; case "froid" -> Genre.FROID; case "souffle" -> Genre.SOUFFLE; case "aimant" -> Genre.AIMANT; default -> null; }; if (g != null) return new Fiche(g, w, d, null, "", 0);
+            Genre g = switch (n.geste()) { case "chaud" -> Genre.CHAUD; case "froid" -> Genre.FROID; case "souffle" -> Genre.SOUFFLE; case "aimant" -> Genre.AIMANT; case "vibreur" -> Genre.VIBREUR; default -> null; }; if (g != null) return new Fiche(g, w, d, null, "", 0);
         }
         if (id.indexOf(':') < 0 || !Univers.ici(id)) return Fiche.RIEN; JsonObject b = Univers.connue(id).brut(); if (b.has("tenue") && b.getAsJsonObject("tenue").has("genre")) return porte(b.getAsJsonObject("tenue"));
         if (Cerveau.cliquable(id)) return new Fiche(Genre.CERVEAU, r == null ? 1 : Math.max(1, r.watts()), false, null, "", 0); if (Liaison.de(id) instanceof Liaison.Fiche f && f.gps()) return new Fiche(Genre.GPS, 1, false, null, "", 0);
@@ -81,7 +81,7 @@ public final class Tenue {
     }
     private static final String NON = "eteint";
     static final class Porteur {
-        final ItemStack[] piles = {ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY}; final CustomData[] vus = new CustomData[PLACES]; List<Mod> mods = List.of(); float faim = -1; /** Entre 0 et 1 ; -1 : il n'y a rien à compenser. */ double confort = -1; int abris, t; boolean frais, aimant; Etat dit; Vu vu;
+        final ItemStack[] piles = {ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY}; final CustomData[] vus = new CustomData[PLACES]; List<Mod> mods = List.of(); float faim = -1; /** Entre 0 et 1 ; -1 : il n'y a rien à compenser. */ double confort = -1; int abris, plaques, t; long elan, bruit; boolean frais, aimant; Etat dit; Vu vu;
         double joules() { double e = 0; for (Mod m : mods) e += m.J; return e; } int plein() { int e = 0; for (Mod m : mods) if (m.f.reserve != null) e += m.f.reserve[0]; return e; } boolean a(Genre g) { for (Mod m : mods) if (m.vif && m.f.genre == g) return true; return false; }
     }
     private static final Map<UUID, Porteur> PORTEURS = new HashMap<>();
@@ -91,7 +91,7 @@ public final class Tenue {
     /** Relit ce qui a changé. null : il ne porte rien d'ici. */
     static Porteur relire(ServerPlayer j) {
         Porteur p = PORTEURS.get(j.getUUID()); boolean un = false, change = p == null; for (int i = 0; i < PLACES; i++) { ItemStack s = j.getItemBySlot(CASES[i]); boolean la = place(s) == i; un |= la; if (p != null) change |= la ? p.piles[i] != s || p.vus[i] != Paquet.de(s) : !p.piles[i].isEmpty(); }
-        if (!un) { if (p != null) { ecrire(p, true); PORTEURS.remove(j.getUUID()); dire(j, p, Etat.RIEN, new Vu(j.getId(), new long[PLACES], 0)); } return null; } if (!change) return p;
+        if (!un) { if (p != null) { ecrire(p, true); PORTEURS.remove(j.getUUID()); blinder(j, 0); dire(j, p, Etat.RIEN, new Vu(j.getId(), new long[PLACES], 0)); } return null; } if (!change) return p;
         // ce qui n'a pas bougé garde son énergie au joule près
         Porteur n = p == null ? new Porteur() : p; List<Mod> l = new ArrayList<>(); if (p != null) for (int i = 0; i < PLACES; i++) { ItemStack s = j.getItemBySlot(CASES[i]); if (p.piles[i] != s && !p.piles[i].isEmpty() && p.vus[i] == Paquet.de(p.piles[i])) ecrire(p, i, true); }
         for (int i = 0; i < PLACES; i++) {
@@ -128,10 +128,10 @@ public final class Tenue {
 
     /** Sert le courant dans l'ordre des genres. Rend {ce qui est pris, ce que donne le soleil}. */
     static double[] servir(Porteur p, int t, double soleil) {
-        double sol = 0, pris = 0, dispo = 0, douze = 0, pris12 = 0, veut = besoin(t), reste = Math.abs(veut); boolean abri = false; for (Mod m : p.mods) abri |= m.f.genre == Genre.ABRI || m.f.genre == Genre.CHAUD && m.vif; int air = abri ? Chaleur.BON : t; p.abris = 0; p.aimant = false;
+        double sol = 0, pris = 0, dispo = 0, douze = 0, pris12 = 0, veut = besoin(t), reste = Math.abs(veut); boolean abri = false; for (Mod m : p.mods) abri |= m.f.genre == Genre.ABRI || m.f.genre == Genre.CHAUD && m.vif; int air = abri ? Chaleur.BON : t; p.abris = p.plaques = 0; p.aimant = false;
         for (Mod m : p.mods) { m.non = ""; m.vif = m.veut; switch (m.f.genre) {
             case RESERVE -> { dispo += sort(m, air); m.vif = m.J >= 1; m.non = m.vif ? "" : "Vide"; } case SOLEIL -> { double k = m.f.force * soleil * (m.p.pose.dir().getAxis().isVertical() ? 1 : .5); sol += k; m.vif = k > 0; m.non = k > 0 ? "" : "Pas de soleil"; } case DOUZE -> { douze += m.veut ? m.f.force : 0; m.vif = false; }
-            case ABRI -> p.abris++; case AIMANT -> p.aimant |= m.veut; case RIEN -> { m.vif = false; m.non = "Ne sert pas ici"; } default -> m.vif = false; } }
+            case ABRI -> p.abris++; case AIMANT -> p.aimant |= m.veut; case COQUE -> p.plaques++; case RIEN -> { m.vif = false; m.non = "Ne sert pas ici"; } case ELAN -> { m.vif = m.veut && reserve(p) >= ELAN; m.non = m.vif ? "" : m.veut ? "Il lui faut des supercondensateurs pleins" : "Arrêté"; } default -> m.vif = false; } }
         dispo += sol; boolean cerveau = false; List<Mod> l = new ArrayList<>(); for (Mod m : p.mods) if (m.f.genre.charge()) l.add(m); l.sort(Comparator.comparingInt(m -> m.f.genre.ordinal()));
         for (Mod m : l) {
             Genre g = m.f.genre; if (!m.veut) { m.non = "Arrêté"; continue; } if (g.pense && !cerveau) { m.non = "Il lui faut un cerveau"; continue; } double part = 1, effet = 0;
@@ -153,15 +153,39 @@ public final class Tenue {
     private static void agir(ServerLevel l, ServerPlayer j, Porteur p) {
         // un corps qui n'a plus à se réchauffer ou à se refroidir mange moins
         var f = j.getFoodData(); float e = f.getExhaustionLevel(); if (p.faim >= 0 && e > p.faim && p.confort > 0) { e = p.faim + (e - p.faim) * (float) (1 - .4 * p.confort); f.setExhaustion(e); } p.faim = e;
-        if (p.a(Genre.CHAUD) && j.getTicksFrozen() > 0) j.setTicksFrozen(0); if (p.abris > 0 && j.getRemainingFireTicks() > 0 && !j.isInLava()) j.setRemainingFireTicks(Math.max(0, j.getRemainingFireTicks() - RYTHME));
+        if (p.a(Genre.CHAUD) && j.getTicksFrozen() > 0) j.setTicksFrozen(0); if (p.abris > 0 && j.getRemainingFireTicks() > 0 && !j.isInLava()) j.setRemainingFireTicks(Math.max(0, j.getRemainingFireTicks() - RYTHME)); blinder(j, p.plaques);
+        long t = l.getGameTime(); if (t - p.bruit >= 30 && derriere(j, p) instanceof Entity m && j.connection != null) { p.bruit = t; Vec3 v = m.position().subtract(j.position()).normalize(); j.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.wrapAsHolder(SoundEvents.WARDEN_HEARTBEAT), SoundSource.PLAYERS, j.getX() + v.x, j.getY() + 1, j.getZ() + v.z, .8f, 1.8f, t)); }
         if (p.aimant && !j.isShiftKeyDown()) for (ItemEntity i : l.getEntitiesOfClass(ItemEntity.class, j.getBoundingBox().inflate(3), i -> i.getItem().is(Actionneur.FER) && !i.hasPickUpDelay())) { Vec3 v = j.position().add(0, .8, 0).subtract(i.position()); i.setDeltaMovement(v.normalize().scale(.35)); i.hasImpulse = true; }
+    }
+    // --- l'élan, les plaques, ce qui vibre --------------------------------------------------------------------------------------------------------------
+    /** Monter 80 kg d'un bloc demande 800 J : un propulseur en prend 1000 d'un coup, deux au plus poussent ensemble. */ static final int ELAN = 1000, POUSSENT = 2; private static final int METRE = 800;
+    /** Ce que la tenue peut donner d'un coup : ses condensateurs, et une demi-seconde de ses accus. */
+    static double reserve(Porteur p) { double e = 0; for (Mod m : p.mods) if (m.f.reserve != null) e += m.f.chimie.equals("condo") ? m.J : Math.min(m.J, m.f.reserve[1] * DT); return e; }
+    private static void prendre(Porteur p, double j) { for (Mod m : p.mods) if (m.f.reserve != null && m.f.chimie.equals("condo")) { double k = Math.min(j, m.J); m.J -= k; j -= k; } for (Mod m : p.mods) if (m.f.reserve != null && !m.f.chimie.equals("condo")) { double k = Math.min(j, Math.min(m.J, m.f.reserve[1] * DT)); m.J -= k; j -= k; } }
+    /** Il a sauté une deuxième fois, en l'air. Rend combien de propulseurs ont poussé. */
+    static int elan(ServerPlayer j) {
+        if (!(PORTEURS.get(j.getUUID()) instanceof Porteur p) || j.onGround() || j.isInWater() || j.isInLava() || j.isPassenger() || j.isSpectator() || j.getAbilities().flying || j.isFallFlying() || j.onClimbable()) return 0; long t = j.level().getGameTime(); if (t - p.elan < 10) return 0;
+        int n = 0; for (Mod m : p.mods) if (m.f.genre == Genre.ELAN && m.veut) n++; n = Math.min(Math.min(n, POUSSENT), (int) (reserve(p) / ELAN)); if (n == 0) return 0; p.elan = t; prendre(p, n * ELAN);
+        Vec3 v = j.getDeltaMovement(), d = Vec3.directionFromRotation(0, j.getYRot()).scale(j.zza > 0 || j.isSprinting() ? .12 * n : 0); j.setDeltaMovement(v.x + d.x, n == 1 ? .42 : .6, v.z + d.z); j.hurtMarked = true; j.resetFallDistance(); j.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.CLOUD, j.getX(), j.getY() + .1, j.getZ(), 8 * n, .15, 0, .15, .05); j.level().playSound(null, j.blockPosition(), SoundEvents.BREEZE_SHOOT, SoundSource.PLAYERS, .4f, 1.4f); return n;
+    }
+    /** Ses propulseurs freinent la chute, tant qu'il reste de quoi : 800 J par bloc de trop. */
+    private static void chute(LivingFallEvent e) { if (!(e.getEntity() instanceof ServerPlayer j) || !(PORTEURS.get(j.getUUID()) instanceof Porteur p) || e.getDistance() <= 3) return; boolean un = false; for (Mod m : p.mods) un |= m.f.genre == Genre.ELAN && m.veut; if (!un) return; double b = Math.min(e.getDistance() - 3, reserve(p) / METRE); if (b <= 0) return; prendre(p, b * METRE); e.setDistance((float) (e.getDistance() - b)); }
+    private static final net.minecraft.resources.ResourceLocation PLAQUES = Registre.id("tenue_plaques");
+    /** Deux points d'armure et un centième de vitesse en moins par plaque, six comptées au plus : une armure de fer, sans plus. */
+    private static void blinder(ServerPlayer j, int n) {
+        n = Math.min(n, 6); for (var a : List.of(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR, net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED)) { boolean ar = a == net.minecraft.world.entity.ai.attributes.Attributes.ARMOR; double v = ar ? 2 * n : -.01 * n; var x = j.getAttribute(a); if (x == null) continue; var m = x.getModifier(PLAQUES); if (n == 0) { if (m != null) x.removeModifier(PLAQUES); } else if (m == null || m.amount() != v) x.addOrUpdateTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(PLAQUES, v, ar ? net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE : net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL)); }
+    }
+    /** Un radar porté voit derrière : la ceinture vibre, du côté d'où ça vient. Rend le monstre, ou null. */
+    static net.minecraft.world.entity.monster.Monster derriere(ServerPlayer j, Porteur p) {
+        int r = 0; for (Mod m : p.mods) if (m.vif && m.f.genre == Genre.RADAR) r = Math.max(r, m.f.force); if (r == 0 || !p.a(Genre.VIBREUR)) return null; Vec3 d = Vec3.directionFromRotation(0, j.getYRot()); net.minecraft.world.entity.monster.Monster x = null; double dm = r * r;
+        for (var m : j.level().getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, j.getBoundingBox().inflate(r), Entity::isAlive)) { Vec3 v = m.position().subtract(j.position()); if (v.x * d.x + v.z * d.z < 0 && v.lengthSqr() < dm) { dm = v.lengthSqr(); x = m; } } return x;
     }
     private static void coup(LivingIncomingDamageEvent e) {
         if (!(e.getEntity() instanceof ServerPlayer j) || !(PORTEURS.get(j.getUUID()) instanceof Porteur p)) return; var s = e.getSource(); if (s.is(DamageTypes.HOT_FLOOR) && p.frais) { e.setCanceled(true); return; } if (p.a(Genre.CHAUD) && s.is(DamageTypeTags.IS_FREEZING)) { e.setCanceled(true); return; } if (p.abris == 0 || s.is(DamageTypes.LAVA)) return;
         if (s.is(DamageTypeTags.IS_FIRE)) e.setAmount(e.getAmount() * .6f); else if (s.is(DamageTypeTags.IS_EXPLOSION)) e.setAmount(e.getAmount() * .75f);
     }
     static void brancher(IEventBus jeu) {
-        jeu.addListener(Tenue::coup); jeu.addListener(EventPriority.HIGHEST, (LivingDeathEvent e) -> { if (e.getEntity() instanceof ServerPlayer j) ranger(j); }); jeu.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> { if (e.getEntity() instanceof ServerPlayer j) { ranger(j); PORTEURS.remove(j.getUUID()); } });
+        jeu.addListener(Tenue::coup); jeu.addListener(Tenue::chute); jeu.addListener(EventPriority.HIGHEST, (LivingDeathEvent e) -> { if (e.getEntity() instanceof ServerPlayer j) ranger(j); }); jeu.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> { if (e.getEntity() instanceof ServerPlayer j) { ranger(j); PORTEURS.remove(j.getUUID()); } });
         jeu.addListener((PlayerEvent.StartTracking e) -> { if (e.getTarget() instanceof ServerPlayer j && e.getEntity() instanceof ServerPlayer v && PORTEURS.get(j.getUUID()) instanceof Porteur p && p.vu != null && v.connection.hasChannel(Vu.T)) PacketDistributor.sendToPlayer(v, p.vu); });
         jeu.addListener((PlayerEvent.PlayerChangedDimensionEvent e) -> { if (PORTEURS.get(e.getEntity().getUUID()) instanceof Porteur p) { p.vu = null; p.dit = null; } }); jeu.addListener((PlayerEvent.PlayerRespawnEvent e) -> { if (PORTEURS.get(e.getEntity().getUUID()) instanceof Porteur p) { p.vu = null; p.dit = null; p.faim = -1; } });
     }
@@ -183,7 +207,7 @@ public final class Tenue {
         @Override public Type<Liste> type() { return T; }
     }
     private static void lister(ServerPlayer j, List<Ligne> l) { if (j.connection != null && j.connection.hasChannel(Liste.T)) PacketDistributor.sendToPlayer(j, new Liste(l)); }
-    /** quoi : 0 dis-moi ce que je porte, 1 arrête ou relance celui-là. */
+    /** quoi : 0 dis-moi ce que je porte, 1 arrête ou relance celui-là, 2 il saute en l'air. */
     public record Geste(int quoi, int place, int n) implements CustomPacketPayload {
         static final Type<Geste> T = new Type<>(Registre.id("tenue_geste")); static final StreamCodec<RegistryFriendlyByteBuf, Geste> C = StreamCodec.of((b, v) -> { b.writeByte(v.quoi); b.writeByte(v.place); b.writeShort(v.n); }, b -> new Geste(b.readByte(), b.readByte(), b.readShort())); @Override public Type<Geste> type() { return T; }
     }
@@ -192,8 +216,8 @@ public final class Tenue {
     }
     static List<Ligne> lignes(Porteur p) { List<Ligne> l = new ArrayList<>(); for (Mod m : p.mods) l.add(new Ligne(m.place, m.n, m.p.pose.id(), m.vif, m.veut, m.f.reserve == null ? -1 : (int) Math.round(100 * m.J / m.f.reserve[0]), m.non)); return l; }
     static void geste(ServerPlayer j, Geste g) {
-        Porteur p = relire(j); if (p == null) { lister(j, List.of()); return; }
-        if (g.quoi == 1 && g.place >= 0 && g.place < PLACES) for (Mod m : p.mods) if (m.place == g.place && m.n == g.n && (m.f.genre.charge() || m.f.genre == Genre.DOUZE || m.f.genre == Genre.AIMANT)) { m.veut = !m.veut; noter(p, g.place, (x, r) -> { if (x.f.reserve != null) r.putInt("J", x.ecrit = (int) x.J); if (x.veut) r.remove(NON); else r.putBoolean(NON, true); }); passer(j, false); }
+        if (g.quoi == 2) { elan(j); return; } Porteur p = relire(j); if (p == null) { lister(j, List.of()); return; }
+        if (g.quoi == 1 && g.place >= 0 && g.place < PLACES) for (Mod m : p.mods) if (m.place == g.place && m.n == g.n && (m.f.genre.charge() || m.f.genre == Genre.DOUZE || m.f.genre == Genre.AIMANT || m.f.genre == Genre.ELAN)) { m.veut = !m.veut; noter(p, g.place, (x, r) -> { if (x.f.reserve != null) r.putInt("J", x.ecrit = (int) x.J); if (x.veut) r.remove(NON); else r.putBoolean(NON, true); }); passer(j, false); }
         lister(j, lignes(p));
     }
     static void brancher(net.neoforged.neoforge.network.registration.PayloadRegistrar r) { var o = r.optional(); o.playToClient(Etat.T, Etat.C, (p, c) -> nexus.client.Tenues.etat(p)); o.playToClient(Vu.T, Vu.C, (p, c) -> nexus.client.Tenues.vu(p)); o.playToClient(Liste.T, Liste.C, (p, c) -> nexus.client.Tenues.liste(p)); o.playToServer(Geste.T, Geste.C, (p, c) -> geste((ServerPlayer) c.player(), p)); }
