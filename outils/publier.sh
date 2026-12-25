@@ -1,5 +1,6 @@
 #!/bin/bash
 # publier.sh "ce qui change" : la version construite (mod/build.gradle) part partout, ou nulle part.
+#   (le serveur de n'importe qui, xb serveur-mc : outils/serveur.py, joint à la version avec les sources du Linux, GPL)
 #   essais du mod → vrai client avec tout le modpack → monde sauvegardé → serveur mis à jour (si personne ne joue) → modpack → commit + push + version GitHub
 set -euo pipefail; cd "$(dirname "$0")/.."; V=$(sed -n "s/^version = '\(.*\)'/\1/p" mod/build.gradle); N=${1:?ce qui change}
 [ -s "notes/$V.md" ] || { echo "écris d'abord notes/$V.md (patch note pour le joueur : titre, puis une ligne « - » par nouveauté ; image facultative notes/$V.png)"; exit 2; }
@@ -7,7 +8,7 @@ set -euo pipefail; cd "$(dirname "$0")/.."; V=$(sed -n "s/^version = '\(.*\)'/\1
 for x in linux-x64 windows-x64.exe mac-arm64 mac-x64; do [ -s "lien/dist/nexus-lien/$x" ] || M=1; done; [ "$(cat lien/dist/nexus-lien/source 2>/dev/null)" = "$(git rev-parse HEAD:lien/src)" ] || M=1
 [ -z "${M:-}" ] || { echo "lien/dist/nexus-lien manque ou n'est pas à jour : copie celui de ~/projets/nexus-serveur (cp -r ~/projets/nexus-serveur/lien/dist lien/), ou refais-le (lien/construire.sh + action GitHub pour Mac), puis git rev-parse HEAD:lien/src > lien/dist/nexus-lien/source"; exit 2; }
 export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
-python3 outils/ressources.py >/dev/null
+python3 outils/ressources.py >/dev/null; python3 outils/licences-lien.py >/dev/null; node outils/essai-serveur-mc.mjs
 [ "${SANS_ESSAIS:-}" ] || outils/essais.sh
 (cd mod; ./gradlew --daemon --offline build -q)
 [ "${SANS_ESSAIS:-}" ] || timeout 480 outils/essai-pack.sh | tee /tmp/nexus-pack.txt; [ "${SANS_ESSAIS:-}" ] || grep -q "toujours là 40 s après" /tmp/nexus-pack.txt
@@ -21,7 +22,9 @@ if [ -e ~/.config/nexus-site ]; then L="$(cat ~/.config/nexus-site).dl"; O=$(fin
 git add -A; git commit -qm "$V : $N
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>" || true
-git push -q; gh release create "v$V" "dist/nexus-$V.mrpack" -t "$V" -n "$N"
+python3 outils/serveur.py "$V"  # ce que xb serveur-mc installe chez n'importe qui
+SRC=(); [ ! -e ~/.config/nexus-site ] || SRC=("$(cat ~/.config/nexus-site).dl/Nexus-linux-sources.tar")
+git push -q; gh release create "v$V" dist/serveur/* "${SRC[@]}" -t "$V" -n "$N"
 python3 outils/patch-note.py "$V" || echo "⚠ patch note pas posté : relance outils/patch-note.py $V"
 python3 outils/patch-note.py --apercu || true  # la suivante, sous le patch note
 echo "✓ $V partout : dist/nexus-$V.mrpack"

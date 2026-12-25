@@ -10,6 +10,19 @@ Java 1.21.1, NeoForge. Tout le code d'ici est libre (MIT).
 2. Importe le fichier `nexus.mrpack` de la [dernière version](../../releases/latest) : il va chercher tous les mods tout seul.
 3. Donne 5 Go de mémoire au jeu, puis entre l'adresse du serveur (liste blanche : demande une invitation).
 
+## Ton serveur, sur ta machine
+Avec [xb](https://labo.j0bot.ch/px/installer), sur un ordinateur Linux, Windows ou macOS (64 bits, 3 Go de mémoire au moins, 8 pour être à l'aise) :
+```
+xb serveur-mc lancer            # l'installe la première fois (Java compris), puis l'ouvre
+xb serveur-mc inviter PSEUDO    # liste blanche : sans invitation, personne n'entre (--admin : admin)
+xb serveur-mc etat              # qui joue, l'adresse à donner, le port à ouvrir
+xb serveur-mc maj               # la dernière version ; le monde est sauvegardé avant, et gardé
+xb serveur-mc arreter · journal · aide
+```
+Sans xb, avec Node 18 : `node serveur-mc.mjs lancer` (le fichier est dans la [dernière version](../../releases/latest)). Tout est dans `~/xerboxion/minecraft`, jamais en root.
+C'est à toi d'accepter le [contrat de Minecraft](https://aka.ms/MinecraftEULA). Comptes vérifiés et liste blanche dès le départ, RCON éteint. Le ploxion Minecraft (▣ mon serveur) le lance et l'arrête, même du téléphone.
+Le modifier : `serveur/serveur-mc.mjs` (une seule adresse de téléchargement, `SOURCE`), `outils/serveur.py` fabrique ce qu'il télécharge, `--source DOSSIER` pour essayer. `serveur/installer.sh` reste celui de notre serveur (systemd).
+
 ## Dans le jeu
 | | |
 |---|---|
@@ -98,5 +111,6 @@ Sans serveur ni adresse, `/nexus multivers ouvrir NOM` (ou le menu d'un monde so
 
 ## Licences
 Le Linux des ordinateurs du jeu (`mod/src/main/resources/ordi`) : logiciels libres, surtout GPL, liste dans `LICENCES.txt` à côté ; sources et recette dans `ordi/`, archive complète `Nexus-linux-sources.tar` au même endroit que le modpack. L'émulateur Sedna et Ceres : MIT.
+`nexus-lien` contient des bibliothèques Rust libres : `LICENCES-nexus-lien.txt`, dans le mod (`outils/licences-lien.py`). Les formes du cubion et des bions viennent de plans du [xerboxion](https://labo.j0bot.ch) (MIT, © J0bot).
 Le code et les images de ce dépôt : MIT. Les sons de la voix (`sounds/voix`) : CC BY 4.0, voix Piper `fr_FR-siwis`, corpus SIWIS. Les autres mods gardent leur licence ; aucun n'est recopié ici, `mods.lock.json` ne contient que
 leurs adresses de téléchargement et leurs empreintes.
