@@ -9,5 +9,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(RecipeBookSettings.class)
 abstract class LivreMixin {
     @Shadow public abstract boolean isOpen(RecipeBookType t); @Shadow public abstract boolean isFiltering(RecipeBookType t);
-    @Inject(method = "write", at = @At("HEAD"), cancellable = true) private void uni$quatre(FriendlyByteBuf b, CallbackInfo i) { i.cancel(); for (var t : RecipeBookType.values()) if (t.ordinal() < 4) { b.writeBoolean(isOpen(t)); b.writeBoolean(isFiltering(t)); } }
+    @Inject(method = "write(Lnet/minecraft/network/FriendlyByteBuf;)V", at = @At("HEAD"), cancellable = true) private void uni$quatre(FriendlyByteBuf b, CallbackInfo i) { i.cancel(); for (var t : RecipeBookType.values()) if (t.ordinal() < 4) { b.writeBoolean(isOpen(t)); b.writeBoolean(isFiltering(t)); } }
+    @Inject(method = "read(Lnet/minecraft/network/FriendlyByteBuf;)Lnet/minecraft/stats/RecipeBookSettings;", at = @At("HEAD"), cancellable = true) private static void uni$lire(FriendlyByteBuf b, org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<RecipeBookSettings> i) { var r = new RecipeBookSettings(); for (var t : RecipeBookType.values()) if (t.ordinal() < 4) { r.setOpen(t, b.readBoolean()); r.setFiltering(t, b.readBoolean()); } i.setReturnValue(r); }
 }

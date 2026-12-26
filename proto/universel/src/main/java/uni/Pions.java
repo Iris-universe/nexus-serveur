@@ -54,7 +54,7 @@ public class Pions {
         var r = (MappedRegistry<T>) (Registry) r0; int n = borne(b.readVarInt(), NOMS_MAX), mis = 0; r.unfreeze();
         for (int i = 0; i < n; i++) {
             var k = b.readResourceLocation(); if (Universel.base(r, k)) throw new IllegalArgumentException("nom réservé : " + k);
-            T v = f.lire(k); if (r.containsKey(k)) continue; // le jeu a déjà ce mod : le vrai l'emporte
+            T v = f.lire(k); if (r.containsKey(k)) { var o = ((uni.mixin.OrphelinsMixin) r).uni$orphelins(); if (o != null) o.remove(v); continue; } // déjà là (le vrai mod, ou l'autre univers) : le premier l'emporte, le double est oublié
             var c = ResourceKey.create(r.key(), k); r.register(c, v, RegistrationInfo.BUILT_IN); poses.computeIfAbsent(r, x -> new ArrayList<>()).add(c); mis++;
         }
         if (mis > 0) compte.put(r.key().location().getPath(), mis);
