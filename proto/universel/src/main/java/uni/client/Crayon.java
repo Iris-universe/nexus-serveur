@@ -53,8 +53,8 @@ public class Crayon {
     }
 
     // ————— une page d'écran —————
-    static Maille encours; static final Matrix4f RIEN = new Matrix4f();
-    static void vider() { if (encours != null && encours.n > 0) { b.writeByte(3); encours.ecrire(b, false); ops++; } encours = null; }
+    static Maille encours; static boolean melange = true; static final Matrix4f RIEN = new Matrix4f();
+    static void vider() { if (encours != null && encours.n > 0) { b.writeByte(melange ? 3 : 7); encours.ecrire(b, false); ops++; } encours = null; }
     static byte[] page(net.minecraft.core.RegistryAccess r, Runnable dessin) {
         b = new RegistryFriendlyByteBuf(Unpooled.buffer(), r, net.neoforged.neoforge.network.connection.ConnectionType.NEOFORGE); ops = 0; encours = null; note = true;
         try { dessin.run(); vider(); } finally { note = false; } b.writeByte(0); var x = new byte[b.readableBytes()]; b.readBytes(x); b.release(); return x;
@@ -64,7 +64,7 @@ public class Crayon {
         if (!note) return false; if (d.drawState().vertexCount() == 0) return true; var sh = RenderSystem.getShader(); var nom = d.drawState().format().contains(VertexFormatElement.UV0) ? image(RenderSystem.getShaderTexture(0)) : null;
         if (nom == null && d.drawState().format().contains(VertexFormatElement.UV0)) { inconnues.add("image " + RenderSystem.getShaderTexture(0) + " " + (sh == null ? "" : sh.getName())); return true; }
         if (sh != null && sh.getName().contains("glint")) return true;
-        if (encours == null) encours = new Maille(); ranger(encours, d, nom, RenderSystem.getModelViewMatrix(), RenderSystem.getShaderColor(), 32); return true;
+        boolean me = org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_BLEND); if (me != melange) { vider(); melange = me; } if (encours == null) encours = new Maille(); ranger(encours, d, nom, RenderSystem.getModelViewMatrix(), RenderSystem.getShaderColor(), 32); return true;
     }
     static void matrice(Matrix4f m) { for (int c = 0; c < 4; c++) for (int l = 0; l < 3; l++) b.writeFloat(m.get(c, l)); }
     public static boolean texte(FormattedCharSequence s, float x, float y, int c, boolean ombre, Matrix4f m) {

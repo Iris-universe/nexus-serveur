@@ -73,7 +73,7 @@ public class Pions {
     public static void lire(byte[] octets) {
         b = new FriendlyByteBuf(Unpooled.wrappedBuffer(octets)); compte.clear(); creatures.clear(); menus.clear(); particules.clear(); fluides.clear(); piles.clear();
         for (var r : BuiltInRegistries.REGISTRY) ((MappedRegistry<?>) r).unfreeze();
-        try { tout(); if (b.isReadable()) throw new IllegalArgumentException("fiche trop longue"); } finally { for (var r : BuiltInRegistries.REGISTRY) r.freeze(); }
+        try { tout(); if (b.isReadable()) throw new IllegalArgumentException("fiche trop longue"); } catch (Throwable t) { for (var r : BuiltInRegistries.REGISTRY) { var o = ((uni.mixin.OrphelinsMixin) r).uni$orphelins(); if (o != null) o.clear(); } throw t; } finally { for (var r : BuiltInRegistries.REGISTRY) r.freeze(); }
     }
     static class Effet extends MobEffect { Effet(MobEffectCategory c, int k) { super(c, k); } }
     static void tout() {
