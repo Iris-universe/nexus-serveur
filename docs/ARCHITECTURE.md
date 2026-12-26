@@ -365,6 +365,22 @@ Un univers est un dossier `univers/` à côté du monde. `exemples/jardin` est u
 - **`ciels`** (`ciel@1`) : par nom d'`effects` d'un type de dimension : `nuages` `sol` `genre` (`normal`, `fin`, `aucun`) `eclaire` `ambiante` `teinte` `brume`.
 - **`particules`** (`particules@1`) : `{bloc, quoi, chance, x, y, z, vx, vy, vz}` ; des formules avec `h1 h2 h3` (hasards) et `dx dy dz` (une face au hasard).
 
+### Ce qu'un joueur ressent (`Ressenti`, `client/Ressentis`, `client/Oreille`, `client/Regard`, capacité `ressenti@1`)
+
+Le son et l'image d'UN joueur changent un moment ; les autres n'en voient rien. Dans `regles.json` (`ressentis`, une liste), ou un fichier par ressenti : `ressentis/NOM.json` dans l'univers, `nexus/ressentis/NOM.json` dans le jar d'un mod du serveur.
+```json
+{"effet": "x:brume", "dimension": "x:marais", "force": "doux(0, 10, age) * doux(0, 20, reste)", "entree": 8, "sortie": 8,
+ "son": {"aigus": "0.6", "echo": "0.4", "echo_ms": 180, "salle": "0.5", "salle_s": 4, "hauteur": "0.95", "musique": false},
+ "image": {"saturation": "0.8", "halo": "0.3 + 0.4 * grave", "voile": "0.4", "couleur": "#4a7090"},
+ "lointains": [{"son": "minecraft:ambient.cave", "chance": "0.05 * couvert", "pres": 10, "loin": 30, "volume": 0.4, "hauteur": "0.8"}]}
+```
+- **Quand** : `effet` (un effet que le joueur a sur lui), `dimension`, ou seulement une `force` : `"force": "eau"` agit sous l'eau, `"couvert * (1 - lumiere)"` au fond d'une grotte.
+- **Les formules lisent** `niveau age reste total` (de l'effet, en secondes), `temps`, la musique entendue `musique grave medium aigu` (disques, lecteurs, musique du jeu), `amis` (joueurs à moins de 12 blocs), `jour lumiere couvert eau y vie vitesse force`.
+- **Son** : de vrais filtres (OpenAL EFX) sur tous les sons du jeu, ou `"musique": true` pour les morceaux seulement. `hauteur` de 0,6 à 1,4 ; un morceau ralenti finit donc un peu avant sa fin.
+- **Image**, de 0 à 1 (1 = normal pour `saturation`) : `teinte saturation chaleur arc vague souffle double flou halo ciel plantes trainee voile roulis`. Une passe sur le monde fini, avant la main et l'interface.
+- **`lointains`** : des sons au hasard autour de lui, `chance` par seconde.
+- **Les limites sont dans le jeu, pas chez l'univers** : aucune quantité ne va d'un bout à l'autre en moins de deux secondes (`ciel` et `plantes`, qui changent des couleurs et des places, en moins d'une), l'écho est retiré du son direct, tout s'arrête net en changeant d'univers. Réglage du joueur : `/ressentis tout|reduits|son_seul|aucun`. Une carte trop lente perd les flous, puis l'image.
+
 ### Une créature animée (`Allure`, `Formule`, `client/Betes`)
 
 `assets/ESPACE/creatures/NOM.json`, pour une bête déclarée comme pour celle d'un mod du serveur. Des **os** (`nom`, `parent`, `pivot`, `rot`, `cubes: [{o, d, uv, gonfle, miroir}]`), une `texture` (ou plusieurs, choisies par `peau`), des `couches` (lueur, selle…) et des **formules** : `"aile*.rz": "sin(batt) * 40"` bouge les deux ailes en miroir. Axes : `rx ry rz` (degrés), `x y z`, `sx sy sz`, `vu` (montré ou caché).

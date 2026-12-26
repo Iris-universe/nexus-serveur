@@ -24,6 +24,10 @@ public class EssaisPions {
         for (String s : List.of("{'pesanteurs':[{'dimension':'x:a','facteur':-1}]}", "{'pesanteurs':[{'bloc':'x:y','hauteur':5000}]}", "{'ciels':{'x:a':{'genre':'autre'}}}", "{'rencontres':[{'a':'x:a','b':'x:b','plan':1e9}]}", "{'pesanteurs':[{'dimension':'pas un nom','facteur':1}]}", "[1]")) refuse(h, s, () -> Regles.relire(o(s)));
         refuse(h, "trop lourdes", () -> Regles.relire(new byte[Regles.OCTETS + 1])); h.succeed();
     }
+    @GameTest(template = "vide") public static void un_ressenti_se_lit_et_reste_dans_ses_limites(GameTestHelper h) {
+        Regles r = Regles.relire(o("{'ressentis':[{'effet':'x:calme','force':'niveau / 100 * doux(0, 5, age)','son':{'aigus':'0.6','hauteur':'0.96','echo_ms':150},'image':{'chaleur':'0.4','couleur':'#ffcc88'},'lointains':[{'son':'x:cri','chance':'0.1'}]}]}")); if (r.ressentis.size() != 1 || r.ressentis.get(0).son.size() != 2 || r.ressentis.get(0).image.size() != 1) h.fail("ressenti mal lu");
+        for (String s : List.of("{'ressentis':[{}]}", "{'ressentis':[{'effet':'x:a','son':{'volume':'2'}}]}", "{'ressentis':[{'effet':'x:a','image':{'flash':'1'}}]}", "{'ressentis':[{'effet':'x:a','entree':0.1}]}", "{'ressentis':[{'effet':'x:a','son':{'echo_ms':9000}}]}", "{'ressentis':[{'effet':'x:a','image':{'couleur':'rouge'}}]}", "{'ressentis':[{'effet':'x:a','force':'inconnu'}]}")) refuse(h, s, () -> Regles.relire(o(s))); h.succeed();
+    }
     @GameTest(template = "vide") public static void une_creature_se_lit_avec_ses_os(GameTestHelper h) {
         String os = "'os':[{'nom':'corps','cubes':[{'o':[0,0,0],'d':[4,4,4],'uv':[0,0]}]},{'nom':'aile_g','parent':'corps'},{'nom':'aile_d','parent':'corps'}]"; Allure a = new Allure(o("{'texture':'x:y'," + os + ",'entrees':{'colere':0},'tour':[['batt','batt + 1']],'anime':{'aile*.rz':'sin(batt) * 30 * colere'}}"));
         if (a.gestes.size() != 2 || a.gestes.get(0).signe() != -a.gestes.get(1).signe() || a.entrees != 1) h.fail("les deux ailes en miroir, une valeur du serveur");

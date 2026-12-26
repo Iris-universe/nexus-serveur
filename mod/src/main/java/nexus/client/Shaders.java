@@ -74,7 +74,7 @@ final class Shaders {
         int n = Pochoir.couche(); List<Object> portes = Pochoir.finir(n); dessine = n > 0; Rendu.Vu v = Rendu.courant();
         // il vient de changer d'univers : le shader d'avant s'efface pendant que celui d'ici arrive
         float r = n == 0 ? Fondu.reste() : 0; Rendu.Vu a = r > 0 ? Fondu.ancien() : null; String g = v == null ? null : v.glsl; if (a != null && a.glsl != null && a.glsl.equals(g)) r = 0; else if (a != null && a.glsl != null) passe(e, a, n, portes, r);
-        if (g != null) passe(e, v, n, portes, 1 - r);
+        if (g != null) passe(e, v, n, portes, 1 - r); if (n == 0) Regard.dessiner(e);
     }
     private static void passe(RenderLevelStageEvent e, Rendu.Vu v, int n, List<Object> portes, float part) {
         if (n > 0 && passes >= PASSES - 1 || !permis()) return; Prog p = prog(v.glsl); if (p.s == null || p.coupe) return; passes++;
@@ -107,6 +107,13 @@ final class Shaders {
         if (p.attend) { if (!debut || GL15.glGetQueryObjecti(p.chrono[1], GL15.GL_QUERY_RESULT_AVAILABLE) == 0) return; double ms = (GL33.glGetQueryObjecti64(p.chrono[1], GL15.GL_QUERY_RESULT) - GL33.glGetQueryObjecti64(p.chrono[0], GL15.GL_QUERY_RESULT)) / 1e6; p.attend = false; if (ms < 0 || ms > 5000) return; p.moyenne += (ms - p.moyenne) / java.lang.Math.min(++p.mesures, 30);
             if (p.mesures % 600 == 60) JOURNAL.info("Shader {} : {} ms de carte graphique par passe", p.cle, String.format(Locale.ROOT, "%.2f", p.moyenne)); if (p.mesures >= 30 && p.moyenne > LENT) { p.coupe = true; JOURNAL.warn("Shader {} coupé : {} ms par passe, {} au plus", p.cle, p.moyenne, LENT); Rendu.dire("Le rendu de cet univers est trop lourd pour ta carte : version simple"); return; } }
         if (debut) { GL33.glQueryCounter(p.chrono[0], GL33.GL_TIMESTAMP); frais = true; } else if (frais) { GL33.glQueryCounter(p.chrono[1], GL33.GL_TIMESTAMP); p.attend = true; frais = false; }
+    }
+
+    /** Le même chronomètre, pour une passe du mod lui-même : la moyenne en ms, une fois sûre. */
+    static final class Chrono {
+        private int[] q; private boolean attend, compte; private int n; private double moyenne;
+        void debut() { if (q == null) { q = new int[2]; GL15.glGenQueries(q); } if (attend && GL15.glGetQueryObjecti(q[1], GL15.GL_QUERY_RESULT_AVAILABLE) != 0) { double ms = (GL33.glGetQueryObjecti64(q[1], GL15.GL_QUERY_RESULT) - GL33.glGetQueryObjecti64(q[0], GL15.GL_QUERY_RESULT)) / 1e6; attend = false; if (ms >= 0 && ms < 5000) moyenne += (ms - moyenne) / java.lang.Math.min(++n, 30); } compte = !attend; if (compte) GL33.glQueryCounter(q[0], GL33.GL_TIMESTAMP); }
+        double fin() { if (compte) { GL33.glQueryCounter(q[1], GL33.GL_TIMESTAMP); attend = true; } return n >= 30 ? moyenne : 0; } void zero() { n = 0; moyenne = 0; }
     }
 
     // --- un objet, un mob ----------------------------------------------------------------------------------------------------

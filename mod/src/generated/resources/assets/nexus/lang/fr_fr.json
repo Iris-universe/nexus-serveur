@@ -36,6 +36,8 @@
  "key.nexus.univers1": "Univers : touche 1",
  "key.nexus.univers2": "Univers : touche 2",
  "key.nexus.univers3": "Univers : touche 3",
+ "nexus.configuration.ressentis": "Ressentis",
+ "nexus.configuration.ressentis.tooltip": "Quand un univers change ce que tu vois et entends. TOUT. REDUITS : rien ne bouge, couleurs douces. SON_SEUL : le son seulement. AUCUN : jamais. Aussi : /ressentis",
  "nexus.configuration.rendus": "Rendus des univers",
  "nexus.configuration.rendus.tooltip": "TOUT : ciel, brouillard, lumière et shaders. SANS_SHADERS : le rendu simple. AUCUN : comme le jeu de base.",
  "block.nexus.minerai_etain": "Minerai d'étain",

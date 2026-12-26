@@ -36,6 +36,8 @@
  "key.nexus.univers1": "Universe: key 1",
  "key.nexus.univers2": "Universe: key 2",
  "key.nexus.univers3": "Universe: key 3",
+ "nexus.configuration.ressentis": "Feelings",
+ "nexus.configuration.ressentis.tooltip": "When a universe alters what you see and hear. TOUT: all. REDUITS: nothing moves, soft colours. SON_SEUL: sound only. AUCUN: never. Also: /ressentis",
  "nexus.configuration.rendus": "Universe visuals",
  "nexus.configuration.rendus.tooltip": "TOUT: sky, fog, light and shaders. SANS_SHADERS: simple visuals. AUCUN: like the base game.",
  "block.nexus.minerai_etain": "Tin Ore",

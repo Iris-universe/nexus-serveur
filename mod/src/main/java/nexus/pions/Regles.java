@@ -60,7 +60,7 @@ public final class Regles {
     private static final Map<String, Optional<ParticleOptions>> LUES = Collections.synchronizedMap(new HashMap<>());
     public static ParticleOptions particule(String s, HolderLookup.Provider r) { return LUES.computeIfAbsent(s, k -> { try { return Optional.of(ParticleArgument.readParticle(new StringReader(k), r)); } catch (Exception e) { Etranger.LOG.warn("Particule illisible « {} » : {}", k, e.getMessage()); return Optional.empty(); } }).orElse(null); }
 
-    private final JsonObject brut; private final Map<String, List<Dimension>> dimensions = new HashMap<>(); private final List<Colonne> colonnes = new ArrayList<>(); public final Map<ResourceLocation, Fond> ciels = new HashMap<>(); public final List<Rencontre> rencontres = new ArrayList<>(); public final List<Poussiere> poussieres = new ArrayList<>();
+    private final JsonObject brut; private final Map<String, List<Dimension>> dimensions = new HashMap<>(); private final List<Colonne> colonnes = new ArrayList<>(); public final Map<ResourceLocation, Fond> ciels = new HashMap<>(); public final List<Rencontre> rencontres = new ArrayList<>(); public final List<Poussiere> poussieres = new ArrayList<>(); public final List<Ressenti> ressentis = new ArrayList<>();
     private Regles(JsonObject o) {
         brut = o; int n = 0;
         for (JsonElement e : liste(o, "pesanteurs")) {
@@ -78,6 +78,7 @@ public final class Regles {
             JsonObject x = e.getAsJsonObject(); if (poussieres.size() >= 4 * MAX) throw non("trop de particules"); java.util.function.ToIntFunction<String> f = Poussiere.NOMS::indexOf; Formule[] w = new Formule[6]; int i = 0; for (String s : List.of("x", "y", "z", "vx", "vy", "vz")) { w[i] = Formule.lire(x.has(s) ? x.get(s).getAsString() : i < 3 ? "0.5" : "0", f); i++; }
             poussieres.add(new Poussiere(new Bloc(x.get("bloc").getAsString()), x.get("quoi").getAsString(), Formule.lire(x.has("chance") ? x.get("chance").getAsString() : "1", f), w));
         }
+        for (JsonElement e : liste(o, "ressentis")) { if (ressentis.size() >= MAX) throw non("trop de ressentis"); ressentis.add(new Ressenti(e.getAsJsonObject())); }
         if (octets().length > OCTETS) throw non("règles trop lourdes");
     }
     private static IllegalArgumentException non(String m) { return new IllegalArgumentException(m); }
@@ -88,11 +89,14 @@ public final class Regles {
     public byte[] octets() { return brut.toString().getBytes(StandardCharsets.UTF_8); }
     /** Venues d'ailleurs. */
     public static Regles relire(byte[] b) { if (b.length > OCTETS) throw non("règles trop lourdes"); return b.length < 3 ? VIDE : new Regles(JsonParser.parseString(new String(b, StandardCharsets.UTF_8)).getAsJsonObject()); }
-    private static final List<String> CHAMPS = List.of("pesanteurs", "ciels", "rencontres", "particules");
+    private static final List<String> CHAMPS = List.of("pesanteurs", "ciels", "rencontres", "particules", "ressentis");
     /** Celles des mods du serveur, puis celles du dossier de l'univers. */
     static Regles ici(Path d) {
         JsonObject o = new JsonObject(); List<Path> l = new ArrayList<>(); for (var f : ModList.get().getModFiles()) { Path p = f.getFile().findResource("nexus/regles.json"); if (Files.isRegularFile(p)) l.add(p); } if (Files.isRegularFile(d.resolve("regles.json"))) l.add(d.resolve("regles.json"));
         for (Path p : l) try { JsonObject x = JsonParser.parseString(Files.readString(p)).getAsJsonObject(); new Regles(x); for (String c : CHAMPS) if (x.has(c)) { if (!o.has(c)) o.add(c, x.get(c)); else if (c.equals("ciels")) x.getAsJsonObject(c).entrySet().forEach(e -> o.getAsJsonObject(c).add(e.getKey(), e.getValue())); else o.getAsJsonArray(c).addAll(x.getAsJsonArray(c)); } } catch (IOException | RuntimeException e) { throw new IllegalStateException(p + " : " + e.getMessage(), e); }
+        // un ressenti par fichier, si on préfère : nexus/ressentis/*.json dans un mod, ressentis/*.json dans l'univers
+        List<Path> dossiers = new ArrayList<>(); for (var f : ModList.get().getModFiles()) dossiers.add(f.getFile().findResource("nexus/ressentis")); dossiers.add(d.resolve("ressentis"));
+        for (Path q : dossiers) if (Files.isDirectory(q)) try (var w = Files.list(q)) { for (Path p : w.filter(z -> z.toString().endsWith(".json")).sorted().toList()) { try { JsonObject x = JsonParser.parseString(Files.readString(p)).getAsJsonObject(); new Ressenti(x); if (!o.has("ressentis")) o.add("ressentis", new JsonArray()); o.getAsJsonArray("ressentis").add(x); } catch (RuntimeException e) { throw new IllegalStateException(p + " : " + e.getMessage(), e); } } } catch (IOException e) { throw new IllegalStateException(q + " : " + e.getMessage(), e); }
         return new Regles(o);
     }
     static void serveur(Regles r) { SERVEUR = r; } public static Regles ici() { return SERVEUR; }
