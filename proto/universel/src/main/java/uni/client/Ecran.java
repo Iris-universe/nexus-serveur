@@ -26,7 +26,7 @@ public class Ecran extends AbstractContainerScreen<Pions.MenuPion> {
     public boolean mouseReleased(double x, double y, int b) { Toile.geste(3, x, y, b, 0, 0); return super.mouseReleased(x, y, b); }
     public boolean mouseDragged(double x, double y, int b, double a, double c) { Toile.geste(8, x, y, b, (int) a, (int) c); return super.mouseDragged(x, y, b, a, c); }
     public boolean mouseScrolled(double x, double y, double a, double c) { Toile.geste(4, x, y, (int) (c * 100), 0, 0); return true; }
-    public boolean keyPressed(int k, int s, int m) { if (k == 256) { onClose(); return true; } Toile.geste(5, sx, sy, k, s, m); return hoveredSlot != null && super.keyPressed(k, s, m); }
+    public boolean keyPressed(int k, int s, int m) { if (k == 256) { Rendu.fermeA = System.nanoTime(); onClose(); return true; } /* 3 s sans réouverture : le joueur peut toujours atteindre le menu Pause */ Toile.geste(5, sx, sy, k, s, m); return hoveredSlot != null && super.keyPressed(k, s, m); }
     public boolean charTyped(char c, int m) { Toile.geste(6, sx, sy, c, m, 0); return true; }
     public void removed() { Toile.geste(7, 0, 0, 0, 0, 0); super.removed(); }
 
@@ -38,7 +38,7 @@ public class Ecran extends AbstractContainerScreen<Pions.MenuPion> {
         public boolean mouseClicked(double x, double y, int b) { Toile.geste(2, x, y, b, 0, 0); return true; }
         public boolean mouseReleased(double x, double y, int b) { Toile.geste(3, x, y, b, 0, 0); return true; }
         public boolean mouseScrolled(double x, double y, double a, double c) { Toile.geste(4, x, y, (int) (c * 100), 0, 0); return true; }
-        public boolean keyPressed(int k, int s, int m) { if (k == 256) { onClose(); return true; } Toile.geste(5, sx, sy, k, s, m); return true; }
+        public boolean keyPressed(int k, int s, int m) { if (k == 256) { Rendu.fermeA = System.nanoTime(); onClose(); return true; } /* 3 s sans réouverture : le joueur peut toujours atteindre le menu Pause */ Toile.geste(5, sx, sy, k, s, m); return true; }
         public boolean charTyped(char c, int m) { Toile.geste(6, sx, sy, c, m, 0); return true; }
         public void removed() { Toile.geste(7, 0, 0, 0, 0, 0); } public boolean isPauseScreen() { return false; }
     }

@@ -73,14 +73,23 @@ public class Client implements Universel.Jeu {
             Universel.pions = true; Pions.lire(e.getKey()); long t2 = System.nanoTime(); brancher();
             Universel.LOG.info("MESURE transfert {} ms, contrôle {} ms, pions {} ms : {}", (t0 - debut) / 1000000, (t1 - t0) / 1000000, (t2 - t1) / 1000000, Pions.compte);
             if (Arrays.equals(hp, montre)) { c.reply(new Universel.Voeux(false, false, true)); return; }
-            pack = e.getValue(); montre = hp; mc.reloadResourcePacks().thenRunAsync(() -> { Universel.LOG.info("MESURE images et modèles chargés en {} ms", (System.nanoTime() - t2) / 1000000); c.reply(new Universel.Voeux(false, false, true)); }, mc);
+            pack = e.getValue(); montre = hp; mc.reloadResourcePacks().thenRunAsync(() -> { Universel.LOG.info("MESURE images et modèles chargés en {} ms", (System.nanoTime() - t2) / 1000000); voir(); c.reply(new Universel.Voeux(false, false, true)); }, mc);
         }, Minecraft.getInstance()).exceptionally(t -> { Universel.LOG.error("univers refusé", t); Minecraft.getInstance().execute(() -> { Universel.pions = false; Pions.retirer(); nettoyer(); c.disconnect(Component.literal("Univers refusé : " + (t.getCause() == null ? t : t.getCause()).getMessage())); }); return null; });
+    }
+    /** Le compte exact de ce qui se dessinera sans le code du mod. */
+    static void voir() {
+        var mc = Minecraft.getInstance(); var mm = mc.getModelManager(); int bon = 0, manque = 0, anime = 0, rien = 0, ob = 0, om = 0, ospe = 0; var r = net.minecraft.util.RandomSource.create(1); var noms = new ArrayList<String>(); var sans = new ArrayList<String>();
+        for (var b : BuiltInRegistries.BLOCK) { if (!(b instanceof Pions.BlocPion)) continue; var s = b.defaultBlockState(); var n = BuiltInRegistries.BLOCK.getKey(b).toString(); if (s.getRenderShape() == net.minecraft.world.level.block.RenderShape.ENTITYBLOCK_ANIMATED) { anime++; sans.add(n); continue; } if (s.isAir() || !s.getFluidState().isEmpty() || s.getRenderShape() == net.minecraft.world.level.block.RenderShape.INVISIBLE) { rien++; continue; }
+            var m = mm.getBlockModelShaper().getBlockModel(s); if (m == mm.getMissingModel()) { manque++; noms.add(n); continue; } int q = 0; for (var d : net.minecraft.core.Direction.values()) q += m.getQuads(s, d, r).size(); q += m.getQuads(s, null, r).size(); if (q == 0) { anime++; sans.add(n); } else bon++; }
+        for (var i : BuiltInRegistries.ITEM) { if (Universel.connu(BuiltInRegistries.ITEM.getKey(i))) continue; var m = mc.getItemRenderer().getItemModelShaper().getItemModel(i); if (m == mm.getMissingModel()) om++; else if (m.isCustomRenderer()) ospe++; else ob++; }
+        Universel.LOG.info("MESURE vu : blocs dessinés {}, modèle manquant {} {}, dessinés par du code (jumeau) {} {}, sans dessin voulu {} ; objets dessinés {}, manquants {}, par du code {}", bon, manque, noms.subList(0, Math.min(6, noms.size())), anime, sans.subList(0, Math.min(8, sans.size())), rien, ob, om, ospe);
     }
     @SuppressWarnings({"unchecked", "rawtypes"})
     static void brancher() {
         for (var t : Pions.menus) MenuScreens.SCREENS.put(t, (MenuScreens.ScreenConstructor) (MenuScreens.ScreenConstructor<Pions.MenuPion, Ecran>) Ecran::new);
         for (var t : Pions.creatures) EntityRenderers.PROVIDERS.put(t, (net.minecraft.client.renderer.entity.EntityRendererProvider) x -> new Rendu(x));
         for (var t : Pions.particules) Minecraft.getInstance().particleEngine.register((net.minecraft.core.particles.SimpleParticleType) t, net.minecraft.client.particle.FlameParticle.Provider::new);
+        var formes = Minecraft.getInstance().getItemRenderer().getItemModelShaper(); var ob = Pions.poses.get(BuiltInRegistries.ITEM); if (ob != null) for (var k : ob) formes.register(BuiltInRegistries.ITEM.get(k.location()), net.minecraft.client.resources.model.ModelResourceLocation.inventory(k.location()));
         Fluides.brancher();
     }
     static void nettoyer() { Pions.menus.forEach(MenuScreens.SCREENS::remove); Pions.creatures.forEach(EntityRenderers.PROVIDERS::remove); }

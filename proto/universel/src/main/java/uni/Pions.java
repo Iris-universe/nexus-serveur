@@ -46,6 +46,8 @@ public class Pions {
     static FriendlyByteBuf b;
 
     interface Lire<T> { T lire(ResourceLocation k); }
+    /** Un mod peut allonger une liste du jeu (l'Aether ajoute une famille de créatures) : une valeur inconnue retombe sur la première. */
+    static <E extends Enum<E>> E choix(Class<E> c) { int i = b.readVarInt(); var v = c.getEnumConstants(); return i >= 0 && i < v.length ? v[i] : v[0]; }
     static int borne(int n, int max) { if (n < 0 || n > max) throw new IllegalArgumentException("fiche refusée : " + n + " > " + max); return n; }
     @SuppressWarnings({"unchecked", "rawtypes"})
     static <T> void liste(Registry<? super T> r0, Lire<T> f) {
@@ -77,7 +79,7 @@ public class Pions {
     static void tout() {
         liste(BuiltInRegistries.SOUND_EVENT, k -> SoundEvent.createVariableRangeEvent(b.readResourceLocation()));
         liste(BuiltInRegistries.ATTRIBUTE, k -> new RangedAttribute(b.readUtf(200), b.readDouble(), -1e9, 1e9).setSyncable(b.readBoolean()));
-        liste(BuiltInRegistries.MOB_EFFECT, k -> new Effet(b.readEnum(MobEffectCategory.class), b.readInt()));
+        liste(BuiltInRegistries.MOB_EFFECT, k -> new Effet(choix(MobEffectCategory.class), b.readInt()));
         liste(BuiltInRegistries.PARTICLE_TYPE, k -> { boolean s = b.readBoolean(); var p = new SimpleParticleType(false); if (s) particules.add(p); return p; });
         liste(BuiltInRegistries.POTION, k -> new net.minecraft.world.item.alchemy.Potion()); liste(BuiltInRegistries.VILLAGER_TYPE, k -> new net.minecraft.world.entity.npc.VillagerType(k.getPath()));
         liste(BuiltInRegistries.VILLAGER_PROFESSION, k -> new net.minecraft.world.entity.npc.VillagerProfession(k.toString(), h -> false, h -> false, com.google.common.collect.ImmutableSet.of(), com.google.common.collect.ImmutableSet.of(), null));
@@ -92,7 +94,8 @@ public class Pions {
         liste(NeoForgeRegistries.HOLDER_SET_TYPES, k -> Pions.muet(net.neoforged.neoforge.registries.holdersets.HolderSetType.class));
         liste(NeoForgeRegistries.INGREDIENT_TYPES, k -> new IngredientType<ICustomIngredient>(MapCodec.unit((ICustomIngredient) null), StreamCodec.of((o, v) -> {}, i -> null)));
         liste(NeoForgeRegistries.FLUID_INGREDIENT_TYPES, k -> new net.neoforged.neoforge.fluids.crafting.FluidIngredientType<net.neoforged.neoforge.fluids.crafting.FluidIngredient>(MapCodec.unit((net.neoforged.neoforge.fluids.crafting.FluidIngredient) null), StreamCodec.of((o, v) -> {}, i -> null)));
-        liste(net.neoforged.neoforge.attachment.AttachmentSync.SYNCED_ATTACHMENT_TYPES, k -> net.neoforged.neoforge.attachment.AttachmentType.builder(() -> 0).build());
+        liste(net.neoforged.neoforge.attachment.AttachmentSync.SYNCED_ATTACHMENT_TYPES, k -> { // NeoForge exige que la liste des données attachées connaisse d'abord le nom
+            var t = net.neoforged.neoforge.attachment.AttachmentType.builder(() -> 0).build(); if (NeoForgeRegistries.ATTACHMENT_TYPES.containsKey(k)) return t; var r = (MappedRegistry<net.neoforged.neoforge.attachment.AttachmentType<?>>) NeoForgeRegistries.ATTACHMENT_TYPES; var c = ResourceKey.create(r.key(), k); r.register(c, t, RegistrationInfo.BUILT_IN); poses.computeIfAbsent(r, x -> new ArrayList<>()).add(c); return t; });
         liste(BuiltInRegistries.DATA_COMPONENT_TYPE, k -> new ComposantPion(b.readBoolean()));
         liste(NeoForgeRegistries.FLUID_TYPES, k -> new FluidType(FluidType.Properties.create()));
         liste(BuiltInRegistries.FLUID, k -> { var f = new FluidePion(b.readBoolean(), b.readResourceLocation(), b.readResourceLocation(), b.readResourceLocation()); f.nom = k; fluides.add(f); return f; });
@@ -103,7 +106,7 @@ public class Pions {
         });
         liste(BuiltInRegistries.ITEM, k -> {
             var bl = BuiltInRegistries.BLOCK.get(b.readResourceLocation()); int ar = b.readByte(); var mat = ar == 0 ? null : BuiltInRegistries.ARMOR_MATERIAL.getHolder(b.readResourceLocation()).orElse(null);
-            var d = b.readUtf(400); var an = b.readEnum(UseAnim.class); int du = b.readVarInt(); var tag = b.readNbt(); var p = new Item.Properties();
+            var d = b.readUtf(400); var an = choix(UseAnim.class); int du = b.readVarInt(); var tag = b.readNbt(); var p = new Item.Properties();
             if (tag != null) for (var n : tag.getAllKeys()) { var t = BuiltInRegistries.DATA_COMPONENT_TYPE.get(ResourceLocation.parse(n)); if (t != null) composant(p, t, tag.get(n), ops); }
             if (mat != null && ar <= ArmorItem.Type.values().length) return new ArmurePion(mat, ArmorItem.Type.values()[ar - 1], p, d);
             return bl != Blocks.AIR ? new BlocObjet(bl, p, d) : new ObjetPion(p, d, an, du);
@@ -111,7 +114,7 @@ public class Pions {
         liste(BuiltInRegistries.BLOCK_ENTITY_TYPE, k -> new BlockEntityType<>((x, y) -> null, Set.of(), null));
         liste(BuiltInRegistries.MENU, k -> { MenuType<MenuPion>[] t = new MenuType[1]; t[0] = new MenuType<>((i, inv) -> new MenuPion(t[0], i, inv), net.minecraft.world.flag.FeatureFlags.VANILLA_SET); menus.add(t[0]); return t[0]; });
         liste(BuiltInRegistries.ENTITY_TYPE, k -> {
-            int q = borne(b.readByte(), Fiche.SORTES.length - 1); float l = b.readFloat(), h = b.readFloat(), y = b.readFloat(); var cat = b.readEnum(MobCategory.class); int tr = b.readVarInt(), ui = b.readVarInt(); boolean ig = b.readBoolean();
+            int q = borne(b.readByte(), Fiche.SORTES.length - 1); float l = b.readFloat(), h = b.readFloat(), y = b.readFloat(); var cat = choix(MobCategory.class); int tr = b.readVarInt(), ui = b.readVarInt(); boolean ig = b.readBoolean();
             var t = EntityType.Builder.of((EntityType<Entity> e, Level w) -> Creatures.neuve(q, e, w), cat).sized(l, h).eyeHeight(y).clientTrackingRange(borne(tr, 1000)).updateInterval(borne(ui, Integer.MAX_VALUE)); if (ig) t.fireImmune(); var e = t.build(k.toString());
             int n = borne(b.readVarInt(), 500); var a = AttributeSupplier.builder(); for (int i = 0; i < n; i++) { var c = b.readResourceLocation(); double v = b.readDouble(); BuiltInRegistries.ATTRIBUTE.getHolder(c).ifPresent(x -> a.add(x, v)); }
             if (n > 0) attributs(e, a.build()); creatures.add(e); return e;

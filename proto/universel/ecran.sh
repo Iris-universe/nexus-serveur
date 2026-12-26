@@ -2,7 +2,7 @@
 # ecran.sh MOD BLOC [OBJET] : l'hôte fait tourner le mod et son jumeau, le joueur n'a rien ; il ouvre l'écran d'un vrai clic. Photos MOD-ecran, MOD-anime.
 cd "$(dirname "$0")"; C=~/.cache/universel; M=$1; B=$2; O=$3; N=${4:-${B%%:*}}
 ./banc.sh arreter >/dev/null 2>&1; ./banc.sh hote $M > /tmp/uni-h.txt 2>&1; tail -3 /tmp/uni-h.txt | cut -c1-400; grep -q 'jumeau prêt' $C/serveur.log || { ./banc.sh touche version >/dev/null; DISPLAY=:95 ffmpeg -loglevel error -y -f x11grab -video_size 1280x720 -i :95 -frames:v 1 $C/vues/$M-hote.png; exit 1; }
-./banc.sh jeu | tail -3 | cut -c1-300; grep -q 'Essai joined' $C/serveur.log || exit 1
+./banc.sh jeu | tail -3 | cut -c1-300; grep -qE 'Essai (joined|a rejoint)' $C/serveur.log || exit 1
 ./banc.sh ordre "gamerule doMobSpawning false" "gamerule doDaylightCycle false" "time set noon" "gamemode creative Essai" "setblock 0 -59 3 ${B/VIDE:/minecraft:air #}" "tp Essai 0.5 -60 0.5 0 0" ${O:+"item replace entity Essai weapon.mainhand with $O"}
 sleep 3; ./banc.sh photo $M-devant; P=$(pgrep -f "gameDir [^ ]*universel/hote|mc-dir [^ ]*universel/hote" | tail -1); T0=$(awk '{print $14+$15}' /proc/$P/stat)
 ./banc.sh touche mousemove 640 361 click 3; sleep 3; ./banc.sh photo $M-ecran; for i in 1 2 3 4 5 6; do ./banc.sh touche mousemove $((420+i*60)) $((200+i*20)); sleep 0.3; ./banc.sh touche click 1; sleep 0.4; done; ./banc.sh photo $M-ecran2; sleep 4

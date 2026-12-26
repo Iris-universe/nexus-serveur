@@ -19,7 +19,10 @@ import uni.*;
 /** Créatures et machines animées : les maillages du jumeau, glissés d'une pose à l'autre. Sans jumeau, une boîte à la taille de la créature. */
 public class Rendu extends EntityRenderer<Entity> {
     static class Corps { Maille m; short[] avant; long recu; float ecart = 100; }
-    static final Map<Object, Corps> corps = new HashMap<>(); static final int CORPS_MAX = 2000; static long octets, paquets; static long depuis; static final List<Long> allers = new ArrayList<>();
+    static final Map<Object, Corps> corps = new HashMap<>(); static final int CORPS_MAX = 2000, POINTS_EN_TOUT = 1_500_000, OUVERT_PAR_S = 24 << 20; static long fermeA; private static long seconde, ouvert;
+    /** Un serveur qui noie le jeu de dessins : au-delà du budget de la seconde, on jette sans même décompresser. */
+    static byte[] ouvrir(byte[] r, int max) throws java.io.IOException { long s = System.nanoTime() / 1_000_000_000L; if (s != seconde) { seconde = s; ouvert = 0; } if (ouvert > OUVERT_PAR_S) throw new java.io.IOException("trop de dessins par seconde"); var o = Client.gonfler(r, max); ouvert += o.length + 4096; return o; }
+    static long octets, paquets; static long depuis; static final List<Long> allers = new ArrayList<>();
     Rendu(EntityRendererProvider.Context c) { super(c); }
     static void debut(IEventBus bus) {
         NeoForge.EVENT_BUS.addListener(RenderLevelStageEvent.class, e -> { if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES || corps.isEmpty()) return; var mc = Minecraft.getInstance(); var b = mc.renderBuffers().bufferSource(); var c = e.getCamera().getPosition(); var s = e.getPoseStack();
@@ -30,11 +33,11 @@ public class Rendu extends EntityRenderer<Entity> {
     static void recevoir(Vue.Donnees d) {
         octets += d.octets().length; paquets++; var mc = Minecraft.getInstance(); if (mc.level == null) return;
         try { switch (d.quoi()) {
-            case 1 -> { var b = new FriendlyByteBuf(Unpooled.wrappedBuffer(d.octets())); long m = b.readLong(); var r = new byte[b.readableBytes()]; b.readBytes(r); var t = Toile.lire(Client.gonfler(r, 8 << 20)); if (m != 0) allers.add((System.nanoTime() - m) / 1_000_000);
-                if (t.cases && mc.screen instanceof Ecran e) { if (e.getMenu().containerId == t.menu) e.toile(t); } else if (!t.cases) { if (mc.screen instanceof Ecran.Libre e) e.t = t; else if (mc.screen == null) mc.setScreen(new Ecran.Libre(t)); } }
+            case 1 -> { var b = new FriendlyByteBuf(Unpooled.wrappedBuffer(d.octets())); long m = b.readLong(); var r = new byte[b.readableBytes()]; b.readBytes(r); var t = Toile.lire(ouvrir(r, 8 << 20)); if (m != 0) allers.add((System.nanoTime() - m) / 1_000_000);
+                if (t.cases && mc.screen instanceof Ecran e) { if (e.getMenu().containerId == t.menu) e.toile(t); } else if (!t.cases) { if (mc.screen instanceof Ecran.Libre e) e.t = t; else if (mc.screen == null && System.nanoTime() - fermeA > 3_000_000_000L) mc.setScreen(new Ecran.Libre(t)); } }
             case 2 -> { if (mc.screen instanceof Ecran.Libre) mc.setScreen(null); }
-            case 3, 4 -> { var b = new FriendlyByteBuf(Unpooled.wrappedBuffer(Client.gonfler(d.octets(), 4 << 20))); Object k = d.quoi() == 4 ? b.readBlockPos() : (Object) d.cle(); var c = corps.get(k); if (c == null) { if (corps.size() >= CORPS_MAX) return; corps.put(k, c = new Corps()); }
-                if (b.readBoolean()) { if (c.m == null) return; var a = Arrays.copyOf(c.m.pos, c.m.n * 3); c.m.lirePoints(b, a); c.avant = a; } else { c.m = Maille.lire(b); c.avant = null; } long n = System.nanoTime(); c.ecart = Math.clamp((n - c.recu) / 1e6f, 50, 250); c.recu = n; }
+            case 3, 4 -> { var b = new FriendlyByteBuf(Unpooled.wrappedBuffer(ouvrir(d.octets(), 4 << 20))); Object k = d.quoi() == 4 ? b.readBlockPos() : (Object) d.cle(); var c = corps.get(k); if (c == null) { if (corps.size() >= CORPS_MAX) return; corps.put(k, c = new Corps()); }
+                if (b.readBoolean()) { if (c.m == null) return; var a = Arrays.copyOf(c.m.pos, c.m.n * 3); c.m.lirePoints(b, a); c.avant = a; } else { var m = Maille.lire(b); long tout = m.n; for (var x : corps.values()) if (x.m != null && x != c) tout += x.m.n; if (tout > POINTS_EN_TOUT) throw new IllegalArgumentException("trop de points en tout"); c.m = m; c.avant = null; } long n = System.nanoTime(); c.ecart = Math.clamp((n - c.recu) / 1e6f, 50, 250); c.recu = n; }
             case 6 -> { var b = new FriendlyByteBuf(Unpooled.wrappedBuffer(d.octets())); corps.remove(d.cle() == 1 ? b.readBlockPos() : (Object) b.readVarInt()); }
             default -> {} } } catch (Exception t) { Universel.LOG.warn("dessin refusé : {}", t.toString()); }
     }

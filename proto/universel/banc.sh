@@ -14,9 +14,9 @@ case "$1" in
   jeu) rm -f $J/mods/*; cp $JAR $J/mods/; for m in $MODS_JEU; do cp $C/mods/$m/*.jar $J/mods/; done; shift
     printf 'tutorialStep:none\nonboardAccessibility:false\nskipMultiplayerWarning:true\njoinedFirstServer:true\nmaxFps:20\nrenderDistance:5\ngraphicsMode:0\nguiScale:2\nsoundCategory_master:0.0\nlang:fr_fr\npauseOnLostFocus:false\nrenderClouds:"false"\nmipmapLevels:0\n' > $J/options.txt
     pgrep -f "Xvfb :$E" >/dev/null || { Xvfb :$E -screen 0 1280x720x24 >/dev/null 2>&1 & sleep 1; }
-    (DISPLAY=:$E LIBGL_ALWAYS_SOFTWARE=1 setsid nohup nice $HOME/outils/xp-test-venv/bin/portablemc --main-dir $HOME/.cache/nexus-client/mc start neoforge::21.1.268 --mc-dir $J --jvm-arg=-Xmx2200m --resolution 1280x720 -u Essai ${ALLER---join-server 127.0.0.1 --join-server-port 26490} > $C/jeu.log 2>&1 < /dev/null & echo $! > $C/jeu.pid)
-    for i in $(seq 110); do sleep 1; grep -q 'Essai joined' $C/serveur.log && break; grep -qE 'Crash report|[Dd]isconnect|univers refusé' $C/jeu.log && { sleep 2; break; }; done
-    grep -hE 'MESURE|refus|Crash report|isconnect|Lost' $C/jeu.log | cut -c1-600 | tail -12; grep -h 'Essai joined\|Essai left\|lost connection' $C/serveur.log ;;
+    (DISPLAY=:$E LIBGL_ALWAYS_SOFTWARE=1 setsid nohup nice $HOME/outils/xp-test-venv/bin/portablemc --main-dir $HOME/.cache/nexus-client/mc start neoforge::21.1.268 --mc-dir $J --jvm-arg=-Xmx2200m $JVM_JEU --resolution 1280x720 -u Essai ${ALLER---join-server 127.0.0.1 --join-server-port 26490} > $C/jeu.log 2>&1 < /dev/null & echo $! > $C/jeu.pid)
+    for i in $(seq 110); do sleep 1; grep -qE 'Essai (joined|a rejoint)' $C/serveur.log && break; grep -qE 'Crash report|[Dd]isconnect|univers refusé' $C/jeu.log && { sleep 2; break; }; done
+    grep -hE 'MESURE|refus|Crash report|isconnect|Lost' $C/jeu.log | cut -c1-600 | tail -12; grep -h 'Essai joined\|a rejoint\|Essai left\|lost connection' $C/serveur.log ;;
   hote) shift; H=$C/hote; mkdir -p $H/mods $H/saves $H/config; rm -rf $H/mods/* $H/saves/plat $H/ordres.txt; cp -r $C/plat $H/saves/plat; for m in "$@"; do cp --update=none $C/mods/$m/*.jar $H/mods/; done; cp $JAR $H/mods/
     printf 'tutorialStep:none\nonboardAccessibility:false\nskipMultiplayerWarning:true\nmaxFps:20\nrenderDistance:5\nsimulationDistance:5\ngraphicsMode:0\nguiScale:2\nsoundCategory_master:0.0\nlang:fr_fr\npauseOnLostFocus:false\nmipmapLevels:0\n' > $H/options.txt; printf 'backend = "flywheel:off"\n' > $H/config/flywheel-client.toml
     pgrep -f "Xvfb :95" >/dev/null || { Xvfb :95 -screen 0 1280x720x24 >/dev/null 2>&1 & sleep 1; }

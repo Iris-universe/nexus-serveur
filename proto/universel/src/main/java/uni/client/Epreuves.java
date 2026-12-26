@@ -36,6 +36,7 @@ class Epreuves {
         un("fiche : 2 milliards de sons", () -> fiche(b -> b.writeVarInt(Integer.MAX_VALUE))); un("fiche : nombre négatif", () -> fiche(b -> b.writeVarInt(-5))); un("fiche : remplacer minecraft:stone", () -> fiche(b -> { b.writeVarInt(1); b.writeResourceLocation(ResourceLocation.withDefaultNamespace("block.stone.break")); b.writeResourceLocation(s); }));
         un("fiche : coupée au milieu", () -> fiche(b -> { b.writeVarInt(3); b.writeResourceLocation(s); b.writeResourceLocation(s); }));
         un("maille : 1 milliard de points", () -> { var b = new FriendlyByteBuf(Unpooled.buffer()); b.writeVarInt(0); b.writeVarInt(1_000_000_000); return Maille.lire(b).n; }); un("maille : image hors liste", () -> { var b = new FriendlyByteBuf(Unpooled.buffer()); b.writeVarInt(1); b.writeResourceLocation(s); b.writeBoolean(false); b.writeVarInt(4); b.writeVarInt(9); b.writeBytes(new byte[200]); return Maille.lire(b).n; });
+        un("1000 dessins de 4 Mo d'affilée", () -> { var o = new ByteArrayOutputStream(); try (var z = new DeflaterOutputStream(o)) { z.write(new byte[4 << 20]); } int n = 0; try { for (; n < 1000; n++) Rendu.ouvrir(o.toByteArray(), 4 << 20); } catch (IOException e) { throw new IOException(e.getMessage() + ", après " + n); } return n; });
         Releve.relire(net.minecraft.client.Minecraft.getInstance().gameDirectory.toPath().resolve("releves"));
         Universel.LOG.info("EPREUVE fichiers du jeu avant {} après {}", avant, compter());
     }
