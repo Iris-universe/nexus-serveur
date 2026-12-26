@@ -152,8 +152,11 @@ public final class Bascule {
 
     private static void tour() {
         Prete q = p; if (q == null) return; Connection c = q.c; if (c != null && !enCours) { if (c.isConnected()) { q.branchee = true; c.tick(); } else if (q.branchee) c.handleDisconnection(); } if (p != q) return; long t = maintenant();
-        if (!q.franchir && t - q.vu > 6000) lacher(q, "il s'est éloigné"); else if (q.franchir && (q.entre == 0 && t - q.demande > 15_000 || q.entre > 0 && t - q.entre > 30_000)) rate(q, "là-bas ne répond pas"); if (p == q && q.monde != null && q.monde.joueur != null) vivre(q);
+        if (!q.franchir && t - q.vu > 6000) lacher(q, "il s'est éloigné"); else if (q.franchir && (q.entre == 0 && t - q.demande > 15_000 || q.entre > 0 && t - q.entre > (enRetard(q) ? 90_000 : 30_000))) rate(q, "là-bas ne répond pas"); if (p == q && q.monde != null && q.monde.joueur != null) vivre(q);
     }
+
+    /** Tout est reçu ou presque, c'est ce jeu qui n'a pas fini de lire : il avance, on ne lui coupe pas le passage. */
+    private static boolean enRetard(Prete q) { synchronized (q.file) { return q.file.size() > 20; } }
 
     // --- construire l'autre monde à côté ----------------------------------------------------------------------------------------
     /** On lit les messages d'un autre monde que celui qu'on joue, ou on échange les deux. */
@@ -235,7 +238,7 @@ public final class Bascule {
             || partir(x) || x instanceof ClientboundPlayerCombatKillPacket || x instanceof ClientboundGameEventPacket g && g.getEvent() == ClientboundGameEventPacket.WIN_GAME || x instanceof ClientboundCustomPayloadPacket c && c.payload().type().id().getNamespace().equals("nexus") && !(c.payload() instanceof Reseau.Apparence) && !(c.payload() instanceof Reseau.Sacoche);
     }
     /** Ce serveur l'envoie déjà ailleurs, ou veut tout reconfigurer : d'abord y être. */
-    private static boolean partir(Packet<?> x) { return x instanceof ClientboundTransferPacket || x instanceof ClientboundStartConfigurationPacket; }
+    private static boolean partir(Packet<?> x) { return x instanceof ClientboundTransferPacket || x instanceof ClientboundStartConfigurationPacket || x instanceof ClientboundCustomPayloadPacket c && c.payload() instanceof Reseau.Partir; }
     /** Les pièces de l'univers d'arrivée : il les faut pour dessiner ses terrains, et encore une fois quand on y est. */
     private static boolean doublement(Packet<?> x) { return x instanceof ClientboundCustomPayloadPacket c && (c.payload() instanceof Reseau.Pieces || c.payload() instanceof Reseau.PieceNeuve); }
 
@@ -260,7 +263,9 @@ public final class Bascule {
             for (SoundSource s : List.of(SoundSource.AMBIENT, SoundSource.WEATHER, SoundSource.NEUTRAL, SoundSource.HOSTILE)) mc.getSoundManager().stop(null, s);
             Vec3 v = q.ou != null ? q.ou : q.la; if (q.ou != null) { Vec3 w = q.la.add(ici.subtract(q.base)); if (w.distanceToSqr(v) < 4 && mc.level.noCollision(k, k.getDimensions(j.getPose()).makeBoundingBox(w).deflate(.02))) v = w; }
             continuer(j, k, v, pas); ClientPacketListener neuf = k.connection; net.neoforged.neoforge.client.ClientHooks.firePlayerLogin(mc.gameMode, k, neuf.getConnection());
-            n = q.tard.size(); for (Packet<?> x : q.tard) lire(q, x, neuf); q.tard.clear();
+            n = q.tard.size(); while (!q.tard.isEmpty() && !partir(q.tard.getFirst())) lire(q, q.tard.removeFirst(), neuf);
+            // ce serveur l'envoie déjà ailleurs : ça se lit une fois l'échange fini, sinon c'est la connexion où il arrive qu'on lâcherait
+            synchronized (q.file) { while (!q.tard.isEmpty()) q.file.addFirst(q.tard.removeLast()); }
         } catch (Throwable e) {
             JOURNAL.error("Bascule vers {}", q.adresse, e); p = null; enCours = false; rentre = false; mc.disconnect(new net.minecraft.client.gui.screens.DisconnectedScreen(new net.minecraft.client.gui.screens.TitleScreen(), Component.translatable("disconnect.lost"), Component.literal("Le passage a cassé : " + e))); return;
         }
@@ -295,8 +300,11 @@ public final class Bascule {
     public static boolean memesEtiquettes(Map<ResourceKey<? extends Registry<?>>, TagNetworkSerialization.NetworkPayload> m, RegistryAccess a) {
         for (var e : m.entrySet()) { Registry<?> l = BuiltInRegistries.REGISTRY.get(e.getKey().location()); if (l != null && !pareil(l, e.getValue())) return false; } return true;
     }
+    /** Les pions ne comptent pas : ils ont leurs étiquettes à part (pions/client/Etiquettes). */
     private static <T> boolean pareil(Registry<T> l, TagNetworkSerialization.NetworkPayload x) {
-        int[] n = {0}; boolean[] ok = {true}; l.getTags().forEach(t -> { n[0]++; var i = x.tags.get(t.getFirst().location()); if (i == null || i.size() != t.getSecond().size()) { ok[0] = false; return; } int k = 0; for (Holder<T> h : t.getSecond()) if (l.getId(h.value()) != i.getInt(k++)) { ok[0] = false; return; } }); return ok[0] && n[0] == x.tags.size();
+        Map<net.minecraft.resources.ResourceLocation, int[]> ici = new HashMap<>(); l.getTags().forEach(t -> ici.put(t.getFirst().location(), t.getSecond().stream().filter(h -> !nexus.pions.Greffon.pion(h.value())).mapToInt(h -> l.getId(h.value())).toArray()));
+        for (var e : x.tags.entrySet()) { int[] v = e.getValue().toIntArray(); if (nexus.pions.Greffon.presents()) v = Arrays.stream(v).filter(i -> !nexus.pions.Greffon.pion(l.byId(i))).toArray(); int[] m = ici.remove(e.getKey()); if (m == null ? v.length > 0 : !Arrays.equals(m, v)) return false; }
+        for (int[] v : ici.values()) if (v.length > 0) return false; return true;
     }
     private Bascule() {}
 }

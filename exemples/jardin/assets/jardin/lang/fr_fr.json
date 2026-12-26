@@ -1,0 +1,14 @@
+{
+ "block.jardin.marbre": "Marbre",
+ "block.jardin.colonne": "Colonne",
+ "block.jardin.lanterne": "Lanterne du jardin",
+ "block.jardin.pelouse": "Pelouse",
+ "block.jardin.banc": "Banc",
+ "block.jardin.ressort": "Ressort",
+ "block.jardin.trefle": "Trèfle",
+ "item.jardin.graine": "Graine de trèfle",
+ "item.jardin.trefle_feuille": "Feuille de trèfle",
+ "item.jardin.eclat": "Éclat",
+ "entity.jardin.planeur": "Planeur",
+ "subtitles.jardin.planeur": "Un planeur souffle"
+}

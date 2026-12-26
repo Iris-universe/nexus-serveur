@@ -1,0 +1,18 @@
+{
+ "id": "jardin",
+ "nom": "Le Jardin",
+ "contrat": 1,
+ "licence": "MIT",
+ "requis": [
+  "inconnus@1",
+  "bloc@1",
+  "plante@1",
+  "creature@1",
+  "pesanteur@1",
+  "rencontre@1"
+ ],
+ "dimensions": {
+  "jardin:jour": "Le Jardin, jour",
+  "jardin:nuit": "Le Jardin, nuit"
+ }
+}

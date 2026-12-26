@@ -53,7 +53,7 @@ public final class Multivers {
             while (lien == l && l.vivant()) { Thread.sleep(45_000); propager(); }
         } catch (IOException | InterruptedException | RuntimeException e) { if (serveur == s) { mot = "La liaison ne démarre pas"; JOURNAL.warn("Multivers", e); } } });
     }
-    static void arreter() { Lien l = lien; lien = null; serveur = null; publique = ""; mot = ""; EN_COURS.clear(); if (l != null) l.fermer(); }
+    static void arreter() { Lien l = lien; lien = null; serveur = null; visiteurs = null; publique = ""; mot = ""; EN_COURS.clear(); if (l != null) l.fermer(); }
     private static long vu(JsonElement e) { JsonObject o = e.getAsJsonObject(); return o.has("vu") ? o.get("vu").getAsLong() : 0; }
 
     // --- rencontrer ------------------------------------------------------------------------------------------------------
@@ -115,12 +115,16 @@ public final class Multivers {
                 o.addProperty("id", Univers.id().isEmpty() ? court + "_" + moi.substring(0, 8) : Univers.id());
             }
             o.addProperty("nom", Univers.nom().isEmpty() || !dossier() ? nom : Univers.nom()); o.addProperty("relais", relais); o.addProperty("ouvert", true);
-            s.submit(() -> { ecrire(fichier(s), o); Passager.fermer(s); Voisins.arreter(); Univers.charger(); Univers.envoyer(); Voisins.demarrer(s); }).get(20, TimeUnit.SECONDS); return null;
+            s.submit(() -> { JsonObject la = lire(fichier(s)); if (la.has("visiteurs")) o.add("visiteurs", la.get("visiteurs")); ecrire(fichier(s), o); Passager.fermer(s); Voisins.arreter(); Univers.charger(); Univers.envoyer(); Voisins.demarrer(s); }).get(20, TimeUnit.SECONDS); return null;
         } catch (IOException e) { return "La liaison ne démarre pas"; } catch (Exception e) { JOURNAL.error("Ouvrir au multivers", e); return "Ce monde n'a pas pu s'ouvrir"; }
     }
     private static boolean dossier() { return Files.exists(Univers.dossier().resolve("univers.json")); }
     /** Le monde redevient privé. Il garde son nom et sa clé, pour la prochaine fois. */
     public static void fermer(MinecraftServer s) { s.execute(() -> { JsonObject o = lire(fichier(s)); o.addProperty("ouvert", false); ecrire(fichier(s), o); Passager.fermer(s); Voisins.arreter(); Voisins.demarrer(s); }); }
+    /** Ceux qui arrivent par une porte entrent sans être sur la liste blanche. Non au départ : une liste blanche reste une liste blanche tant que l'hôte n'a pas dit le contraire. */
+    static boolean visiteurs(MinecraftServer s) { Boolean v = visiteurs; if (v == null && s != null) { JsonObject o = lire(fichier(s)); visiteurs = v = o.has("visiteurs") && o.get("visiteurs").getAsBoolean(); } return ouvert() && Boolean.TRUE.equals(v); }
+    private static volatile Boolean visiteurs;
+    static void visiteurs(MinecraftServer s, boolean oui) { JsonObject o = lire(fichier(s)); o.addProperty("visiteurs", oui); ecrire(fichier(s), o); visiteurs = oui; }
     public static JsonObject reglages(MinecraftServer s) { return lire(fichier(s)); }
     private Multivers() {}
 }

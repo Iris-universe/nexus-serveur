@@ -1,5 +1,5 @@
 plugins { id 'java-library'; id 'net.neoforged.moddev' version '2.0.151' }
-version = '0.70.0'
+version = '0.71.0'
 group = 'nexus'
 base { archivesName = 'nexus-neoforge-1.21.1' }
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
@@ -15,6 +15,7 @@ neoForge {
 }
 repositories { exclusiveContent { forRepository { maven { url = 'https://api.modrinth.com/maven' } } ; filter { includeGroup 'maven.modrinth' } } }
 dependencies { compileOnly 'maven.modrinth:mcef:2.1.6-1.21.1' } // le navigateur du téléphone, facultatif
+dependencies { compileOnly 'maven.modrinth:immersive-portals-neoforge:6.0.7' } // facultatif : les mondes qui se rencontrent (pions/Rencontres, mixin/ip)
 dependencies { compileOnly 'maven.modrinth:jei:19.76.1.484' } // facultatif aussi : client/Jei
 repositories { mavenCentral() }
 // les ordinateurs : Sedna, une machine RISC-V en Java (MIT, Florian Nücke), et Ceres, qui la range. Dans le mod ; le reste de ce qu'il leur faut est déjà dans le jeu

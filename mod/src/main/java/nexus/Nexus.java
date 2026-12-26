@@ -16,7 +16,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 public class Nexus {
     public static String version() { return net.neoforged.fml.ModList.get().getModContainerById("nexus").map(m -> m.getModInfo().getVersion().toString()).orElse("?"); }
     public Nexus(IEventBus bus) {
-        Registre.brancher(bus);
+        nexus.pions.Etranger.brancher(bus, NeoForge.EVENT_BUS); Registre.brancher(bus); // les noms du jeu nu se relèvent avant tout le reste
         bus.addListener(Reseau::enregistrer); bus.addListener(Reseau::porche);
         bus.addListener(Univers::donnees);
         bus.addListener((net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent e) -> e.registerBlockEntity(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, Registre.CADRE_BE.get(), Convoi::bac));
@@ -45,7 +45,7 @@ public class Nexus {
         // /nexus recharger : relit le dossier de l'univers, sans rien redémarrer · /nexus piece <univers:nom> [n]
         e.getDispatcher().register(Commands.literal("nexus").requires(s -> s.hasPermission(2))
             .then(Commands.literal("recharger").executes(c -> {
-                try { int n = Univers.charger(); Univers.envoyer(); c.getSource().sendSuccess(() -> Component.literal("Univers « " + Univers.nom() + " » : " + n + " pièces"), true); return n; }
+                try { int n = Univers.charger(); Univers.envoyer(); nexus.pions.Accueil.recharger(c.getSource().getServer()); c.getSource().sendSuccess(() -> Component.literal("Univers « " + Univers.nom() + " » : " + n + " pièces"), true); return n; }
                 catch (RuntimeException x) { c.getSource().sendFailure(Component.literal("Rien changé. " + x.getMessage())); return 0; }
             }))
             // /nexus tic : où il est, et les chemins · /nexus tic ouvrir|fermer · /nexus tic confiance <univers> oui|non
@@ -72,6 +72,7 @@ public class Nexus {
             .then(Commands.literal("multivers").requires(s -> s.hasPermission(3))
                 .then(Commands.literal("ouvrir").then(Commands.argument("nom", com.mojang.brigadier.arguments.StringArgumentType.greedyString()).executes(c -> { var s = c.getSource(); String nom = com.mojang.brigadier.arguments.StringArgumentType.getString(c, "nom"); Thread.ofVirtual().start(() -> { String non = Multivers.ouvrir(s.getServer(), nom, false); s.getServer().execute(() -> dire(s, non, "Ouvert au multivers")); }); return 1; })))
                 .then(Commands.literal("fermer").executes(c -> { Multivers.fermer(c.getSource().getServer()); return 1; }))
+                .then(Commands.literal("visiteurs").executes(c -> { boolean oui = Multivers.visiteurs(c.getSource().getServer()), liste = c.getSource().getServer().getPlayerList().isUsingWhitelist(); c.getSource().sendSuccess(() -> Component.literal(!Multivers.ouvert() ? "Fermé au multivers" : oui || !liste ? "Qui passe une porte entre" : "Par une porte, seulement la liste blanche"), false); return oui || !liste ? 1 : 0; }).then(Commands.argument("oui", com.mojang.brigadier.arguments.BoolArgumentType.bool()).executes(c -> { boolean oui = com.mojang.brigadier.arguments.BoolArgumentType.getBool(c, "oui"); Multivers.visiteurs(c.getSource().getServer(), oui); c.getSource().sendSuccess(() -> Component.literal(oui ? "Qui passe une porte entre, même hors de la liste blanche" : "La liste blanche vaut aussi pour les portes"), true); return 1; })))
                 .then(Commands.literal("liste").executes(c -> { var l = Multivers.liste(); c.getSource().sendSuccess(() -> Component.literal((Multivers.ouvert() ? "Ouvert, clé " + Multivers.publique() : "Fermé " + Multivers.mot()) + (l.isEmpty() ? "" : "\n" + String.join("\n", l))), false); return l.size(); }))
                 .then(bloquer("bloquer", true)).then(bloquer("debloquer", false)))
             // /nexus envoyer entites <qui> <dimension> · /nexus envoyer bloc <x y z> <dimension>

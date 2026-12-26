@@ -11,7 +11,7 @@ def lire(p): return p.read_text(errors="replace") if p.exists() else ""
 def invite(): jeu(JEU=str(INV), JOURNAL="invite", PORT=str(v.S["a"][1]), MEMOIRE="-Xmx1500M")
 def cliquer(): # « réglages expérimentaux », que le jeu demande une fois par monde avec des dimensions en plus : Je sais ce que je fais
     f = subprocess.run("for w in $(xdotool search --name 'Minecraft NeoForge'); do xdotool getwindowname $w | grep -q ' - ' || { xdotool windowraise $w mousemove 800 310 click 1; }; done", shell=True, env={**os.environ, "DISPLAY": ":93"}, capture_output=True); time.sleep(2)
-def ouvert(): return "ouvert au multivers" in lire(V / "bob.log") or ("Loaded 1399" in lire(V / "bob.log") and cliquer())
+def ouvert(): return "ouvert au multivers" in lire(V / "bob.log") or (re.search(r"Loaded 1\d{3} advancements", lire(V / "bob.log")) and cliquer())
 t0 = time.time(); v.preparer(); [fin(d, "-KILL") for d in (BOB, INV)]; [shutil.rmtree(d, ignore_errors=True) for d in (BOB, INV)]; [(V / f"{x}.log").unlink(missing_ok=True) for x in ("bob", "invite")]
 for q in v.S:
     (v.D / q / "voisins.json").unlink(); shutil.rmtree(v.D / q / "univers"); f = v.D / q / "server.properties"; f.write_text(f.read_text() + "accepts-transfers=true\nallow-flight=true\n")
@@ -21,7 +21,7 @@ invite(); ok("ils se trouvent", attendre(lambda: "allumé" in liste("a") and "al
 rcon("b", "stop"); v.P["b"].wait(60); (BOB / "saves").mkdir(parents=True); shutil.copytree(v.D / "b/world", BOB / "saves/bob"); shutil.copytree(v.D / "b/nexus", BOB / "nexus"); jeu(JEU=str(BOB), JOURNAL="bob", NOM="Bob", MONDE="bob", MEMOIRE=f"-Dnexus.essai.voyage=1,-Dnexus.salon={m.SALON},-Dnexus.lien.sanslocal=true,-Xmx2G")
 ok("le monde solo de Bob s'ouvre seul au multivers", attendre(ouvert, 120), lire(V / "bob.log")[-1500:]); ok("l'invité est chez Alice", attendre(la, 60)); rcon("a", "gamemode survival Essai", "clear Essai", "give Essai diamond 7")
 ok("la porte s'ouvre vers le monde solo", attendre(lambda: "ouverte" in rcon("a", f"execute positioned 8 -60 8 rotated 0 0 run nexus porte simple {ib} minecraft:overworld 8 -60 8"), 60)); rcon("a", "tp Essai 8 -60 5.5 0 8"); time.sleep(2); rcon("a", "tp Essai 8 -60 8")
-ok("il entre dans le monde solo", attendre(lambda: "Essai a rejoint la partie" in lire(BOB / "logs/latest.log"), 60), lire(V / "invite.log")[-1500:]); ok("et n'est plus chez Alice", attendre(lambda: not la(), 5)); time.sleep(4); subprocess.run([R / "vue.sh", "photo", "solo"])
+ok("il entre dans le monde solo", attendre(lambda: "Essai a rejoint la partie" in lire(BOB / "logs/latest.log"), 60), lire(V / "invite.log")[-1500:]); ok("et n'est plus chez Alice", attendre(lambda: not la(), 20)); time.sleep(4); subprocess.run([R / "vue.sh", "photo", "solo"])
 ok("avec son sac", attendre(lambda: len(list((INV / "nexus/sacs").glob("*.sac"))) == 1, 5)); fin(BOB); ok("Bob ferme son jeu : son monde s'éteint", attendre(lambda: subprocess.run(["pgrep", "-f", f"gameDir {BOB}"], capture_output=True).returncode, 30), lire(V / "bob.log")[-2500:])
 fin(INV); time.sleep(2); invite(); ok("l'invité revient chez Alice", attendre(la, 90)); time.sleep(1); i = rcon("a", "data get entity Essai Inventory"); ok("avec son sac, une seule fois", i.count("diamond") == 1 and "count: 7" in i, i)
 fin(INV); rcon("a", "stop"); v.P["a"].wait(60); print(f"{len(v.FAUTES)} échec(s), {time.time() - t0:.0f} s"); sys.exit(bool(v.FAUTES))

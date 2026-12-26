@@ -1,0 +1,16 @@
+{
+ "variants": {
+  "axis=y": {
+   "model": "jardin:block/colonne"
+  },
+  "axis=x": {
+   "model": "jardin:block/colonne",
+   "x": 90,
+   "y": 90
+  },
+  "axis=z": {
+   "model": "jardin:block/colonne",
+   "x": 90
+  }
+ }
+}

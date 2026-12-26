@@ -63,12 +63,8 @@ final class Passager {
         CompoundTag s = new CompoundTag(), t = new CompoundTag(), defs = new CompoundTag(); for (String k : SAC) if (b.contains(k)) s.put(k, b.get(k).copy());
         if (b.contains("Health") && b.getFloat("Health") <= 0) { for (String k : List.of("Health", "foodLevel", "foodSaturationLevel", "foodExhaustionLevel", "active_effects")) s.remove(k); if (!serveur.getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY)) for (String k : List.of("XpLevel", "XpP", "XpTotal")) s.remove(k); }
         ListTag inv = s.getList("Inventory", Tag.TAG_COMPOUND); for (Tag x : mains) { CompoundTag c = (CompoundTag) x.copy(); c.putByte("Slot", (byte) 255); inv.add(c); } s.put("Inventory", inv);
-        for (String k : List.of("Inventory", "EnderItems")) { ListTag l = s.getList(k, Tag.TAG_COMPOUND); for (int i = 0; i < l.size(); i++) l.set(i, origine(l.getCompound(i))); }
+        for (String k : List.of("Inventory", "EnderItems")) { ListTag l = s.getList(k, Tag.TAG_COMPOUND); for (int i = 0; i < l.size(); i++) l.set(i, Voyage.reveil(l.getCompound(i))); }
         t.putInt("v", 2); t.putString("genre", "joueur"); t.putString("nom", nom); t.putUUID("joueur", u); t.put("donnees", Voyage.emballer(s, defs)); t.put("defs", defs); return t;
-    }
-    /** Un souvenir repart avec ses données d'origine. */
-    private static CompoundTag origine(CompoundTag s) {
-        CompoundTag c = s.getCompound("components"); if (!c.contains("nexus:origine")) return s; CompoundTag o = c.getCompound("nexus:origine").copy(); if (c.contains("nexus:cachet")) { CompoundTag k = o.getCompound("components"); k.put("nexus:cachet", c.get("nexus:cachet").copy()); o.put("components", k); } o.putInt("count", s.getInt("count")); o.putByte("Slot", s.getByte("Slot")); return o;
     }
     /** Les cases d'un établi, d'une enclume, d'un marchand… : rien de tout ça n'est rangé dans le monde, c'est encore à lui. */
     private static List<Slot> prises(ServerPlayer j) {

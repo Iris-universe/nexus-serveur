@@ -111,11 +111,25 @@ public final class Voisins {
             if (!bon || VUS.putIfAbsent(n, ici) != null) { x.sendResponseHeaders(403, -1); return; }
             if (v.dims == null && chemin.equals("/etat")) { Voisin lui = v; Thread.ofVirtual().start(() -> regarder(lui)); } // il se rallume : on n'attend pas notre tour
             Reponse r;
-            try { r = switch (chemin) { case "/etat" -> new Reponse(200, etat(v)); case "/connus" -> Multivers.connus(b); case "/voyageur" -> Voyage.recevoir(serveur, v, b); case "/porte" -> porte(b, v); case "/fermer" -> { Porte.fermerPaire(UUID.fromString(new String(b, StandardCharsets.UTF_8)), de); yield new Reponse(200, "ok"); } case "/vue" -> vue(b, v); case "/toile" -> toile(b, v); case "/nid" -> nid(b, v); case "/sac" -> Passager.dit(b); case "/numeros" -> Sortis.repondre(v, b); case "/apparences" -> apparences(b); case "/disque" -> Demenage.repondre(b); default -> new Reponse(404, "?"); }; }
+            try { r = switch (chemin) { case "/etat" -> new Reponse(200, etat(v)); case "/connus" -> Multivers.connus(b); case "/voyageur" -> Voyage.recevoir(serveur, v, b); case "/porte" -> porte(b, v); case "/attendu" -> attendu(b, v); case "/fermer" -> { Porte.fermerPaire(UUID.fromString(new String(b, StandardCharsets.UTF_8)), de); yield new Reponse(200, "ok"); } case "/vue" -> vue(b, v); case "/toile" -> toile(b, v); case "/nid" -> nid(b, v); case "/sac" -> Passager.dit(b); case "/numeros" -> Sortis.repondre(v, b); case "/apparences" -> apparences(b); case "/disque" -> Demenage.repondre(b); default -> new Reponse(404, "?"); }; }
             catch (Exception e) { JOURNAL.warn("Voisin {} : {} en échec", de, chemin, e); r = new Reponse(500, "erreur"); }
             if (perdreReponse && (chemin.equals("/voyageur") || chemin.equals("/sac"))) return;
             byte[] o = r.texte.getBytes(StandardCharsets.UTF_8); x.getResponseHeaders().set("X-Nexus-Signe", signer(v.secret, "reponse", Integer.toString(r.code), n, nous, de, o)); x.sendResponseHeaders(r.code, o.length == 0 ? -1 : o.length); if (o.length > 0) x.getResponseBody().write(o);
         } catch (IOException e) { JOURNAL.debug("Voisin parti", e); }
+    }
+    // --- la liste blanche ne connaît pas les voyageurs --------------------------------------------------------------------------
+    /** Qui est devant une porte qui mène ici, et jusqu'à quand on l'attend (ms). */ private static final Map<UUID, Long> ATTENDUS = new ConcurrentHashMap<>();
+    /** Chez nous : qui on a annoncé là-bas, et quand. */ private static final Map<String, Long> ANNONCES = new ConcurrentHashMap<>();
+    private static final long ATTENTE = 600_000;
+    private static Reponse attendu(byte[] b, Voisin v) {
+        if (!v.passe()) return new Reponse(403, "scellé"); long t = System.currentTimeMillis(); ATTENDUS.values().removeIf(x -> x < t); if (ATTENDUS.size() >= 1024) return new Reponse(429, "trop de monde"); ATTENDUS.put(UUID.fromString(new String(b, StandardCharsets.UTF_8)), t + ATTENTE); return new Reponse(200, "ok");
+    }
+    /** Un serveur qui a une liste blanche et qui laisse passer les visiteurs : celui-ci arrive par une porte, son univers vient de le dire (mixin/VisiteursMixin). */
+    public static boolean attendu(UUID j) { Long t = ATTENDUS.get(j); return t != null && t > System.currentTimeMillis() && Multivers.visiteurs(serveur); }
+    /** Il s'approche d'une porte : on le dit en face, puis son jeu peut s'y connecter d'avance. Un univers qui ne sait pas l'entendre répond non, et sa liste blanche décide seule. */
+    static void annoncer(Voisin v, UUID j, Runnable apres) {
+        String k = v.id + " " + j; long t = System.currentTimeMillis(); ANNONCES.values().removeIf(x -> t - x > ATTENTE / 2); if (ANNONCES.putIfAbsent(k, t) != null) { apres.run(); return; } MinecraftServer s = serveur;
+        Thread.ofVirtual().start(() -> { try { demander(v, "/attendu", j.toString().getBytes(StandardCharsets.UTF_8)); } catch (Exception e) { ANNONCES.remove(k); } s.execute(apres); });
     }
     private static String etat(Voisin v) {
         JsonObject o = new JsonObject(); o.addProperty("id", Univers.id()); o.addProperty("nom", Univers.nom()); JsonArray c = new JsonArray(); Univers.CAPACITES.forEach(c::add); o.add("capacites", c); o.addProperty("joueurs", !adresse().isEmpty()); o.addProperty("entree", adresse()); if (Sceau.banni(v)) o.addProperty("ferme", true); if (!Origine.publique().isEmpty()) o.addProperty("cle", Origine.publique()); JsonArray l = new JsonArray();

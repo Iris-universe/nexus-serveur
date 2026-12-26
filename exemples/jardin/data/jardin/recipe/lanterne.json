@@ -1,0 +1,20 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "key": {
+  "m": {
+   "item": "jardin:marbre"
+  },
+  "e": {
+   "item": "jardin:eclat"
+  }
+ },
+ "pattern": [
+  " m ",
+  "mem",
+  " m "
+ ],
+ "result": {
+  "id": "jardin:lanterne",
+  "count": 4
+ }
+}

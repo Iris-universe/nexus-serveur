@@ -1,0 +1,7 @@
+{
+ "parent": "minecraft:block/cube_column",
+ "textures": {
+  "end": "jardin:block/colonne_bout",
+  "side": "jardin:block/colonne"
+ }
+}

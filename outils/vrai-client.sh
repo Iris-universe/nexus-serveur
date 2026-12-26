@@ -23,4 +23,4 @@ P
 printf "tutorialStep:none\nonboardAccessibility:false\nskipMultiplayerWarning:true\njoinedFirstServer:true\nmaxFps:${FPS:-20}\nrenderDistance:${VUE:-5}\ngraphicsMode:${BEAU:-0}\nguiScale:2\nsoundCategory_master:0.0\nlang:fr_fr\npauseOnLostFocus:false\nrenderClouds:\"${NUAGES:-false}\"\n" > $J/options.txt
 E=${ECRAN:-93}; pgrep -f "Xvfb :$E" >/dev/null || { Xvfb :$E -screen 0 1280x720x24 >/dev/null 2>&1 & sleep 1; }
 export DISPLAY=:$E LIBGL_ALWAYS_SOFTWARE=1
-exec nice "$PMC" --main-dir "$M/mc" start neoforge::21.1.268 --mc-dir "$J" --jvm-arg=${MEMOIRE:--Xmx3G} --resolution ${RES:-1280x720} -u $NOM "${ALLER[@]}" > $V/${JOURNAL:-client}.log 2>&1
+export PYTHONUNBUFFERED=1; exec nice "$PMC" --main-dir "$M/mc" start neoforge::21.1.268 --mc-dir "$J" --jvm-arg=${MEMOIRE:--Xmx3G} --resolution ${RES:-1280x720} -u $NOM "${ALLER[@]}" > $V/${JOURNAL:-client}.log 2>&1

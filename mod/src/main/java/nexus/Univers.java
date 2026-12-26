@@ -25,7 +25,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 public final class Univers {
     /** Les mécaniques que ce mod sait faire. Une qui change en cassant prend le numéro suivant. */
-    public static final Set<String> CAPACITES = Set.of("capteur@1", "controle@1", "serrure@1", "affiche@1", "son@1", "geste@1", "piece@1", "effets@1", "signal@1", "tuyau@1", "magasin@1", "corps@1", "porte@1", "acces@1", "voyageur@1", "passager@1", "sac@1", "montage@1", "multivers@1", "envoi@1", "remise@1", "machine@1", "reseau@1", "internet@1", "nid@1", "plan@1", "imprimer@1", "braser@1", "pcb@1", "chaine@1", "connecteur@1", "courant@1", "ensemble@1", "face@1", "tapis@1", "foreuse@1", "tri@1", "pince@1", "poseuse@1", "sceau@1", "rendu@1", "shader@1", "projection@1", "four@1", "comptoir@1", "chaleur@1", "tension@1", "liaison@1", "cerveau@1", "broches@1", "rayon@1", "robot@1", "ordi@1", "jeu@1", "eau@1", "vol@1", "tenue@1", "scan@1", "baby@1", "drone@1", "frappe@1");
+    public static final Set<String> CAPACITES = Set.of("capteur@1", "controle@1", "serrure@1", "affiche@1", "son@1", "geste@1", "piece@1", "effets@1", "signal@1", "tuyau@1", "magasin@1", "corps@1", "porte@1", "acces@1", "voyageur@1", "passager@1", "sac@1", "montage@1", "multivers@1", "envoi@1", "remise@1", "machine@1", "reseau@1", "internet@1", "nid@1", "plan@1", "imprimer@1", "braser@1", "pcb@1", "chaine@1", "connecteur@1", "courant@1", "ensemble@1", "face@1", "tapis@1", "foreuse@1", "tri@1", "pince@1", "poseuse@1", "sceau@1", "rendu@1", "shader@1", "projection@1", "four@1", "comptoir@1", "chaleur@1", "tension@1", "liaison@1", "cerveau@1", "broches@1", "rayon@1", "robot@1", "ordi@1", "jeu@1", "eau@1", "vol@1", "tenue@1", "scan@1", "baby@1", "drone@1", "frappe@1", "inconnus@1", "bloc@1", "plante@1", "creature@1", "pesanteur@1", "ciel@1", "rencontre@1", "particules@1", "touche@1");
     static final Pattern NOM = Pattern.compile("[a-z0-9][a-z0-9_-]{0,31}"), COMPLET = Pattern.compile("[a-z0-9][a-z0-9_-]{0,31}:[a-z0-9][a-z0-9_-]{0,63}");
     static final int BOITES_MAX = 256, APPARENCE_MAX = 24576, PIECES_MAX = 1000;
 
@@ -236,6 +236,8 @@ public final class Univers {
     }
     /** Retient une pièce venue d'ailleurs. Rend le nom sous lequel ce monde la connaît. */
     static String adopter(String k, JsonObject o) {
+        // un souvenir qui rentre chez lui : ici ce nom est celui d'une vraie chose
+        ResourceLocation vrai = ResourceLocation.tryParse(k); if (vrai != null && (BuiltInRegistries.ITEM.containsKey(vrai) || BuiltInRegistries.ENTITY_TYPE.containsKey(vrai))) return k;
         exiger(CONNUES.size() < 4000, "ce monde connaît déjà trop de pièces"); Def d = def(k, o), la = CONNUES.get(k); if (la != null && la.empreinte.equals(d.empreinte)) return k;
         Nid.oublierPuces(); if (Trace.est(d)) { String n = Circuit.nue(k); if (n.startsWith(id + ":") ? n.equals(Trace.id(Trace.lire(d.brut.getAsJsonObject("trace")))) : n.contains(":circuit-") && la == null) { tracer(n, d.brut.getAsJsonObject("trace"), false); return k; } }
         boolean plan = Plans.est(d), modele = Modele.est(d), elec = Electronique.est(d), libre = Ouvrage.est(d), fichier = plan || modele || elec || libre;

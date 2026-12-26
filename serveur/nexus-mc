@@ -1,6 +1,6 @@
 #!/bin/bash
 # nexus-mc — le serveur Minecraft du nexus
-#   etat | journal [N] | cmd "commande" … | inviter PSEUDO | retirer PSEUDO | sauver | demarrer | arreter | relancer
+#   etat | journal [N] | cmd "commande" … | inviter PSEUDO | retirer PSEUDO | visiteurs [oui|non] (qui passe une porte du multivers, hors liste blanche) | sauver | demarrer | arreter | relancer
 [ "${1:-}" = stop-interne ] || [ "$(id -u)" = 0 ] || exec sudo "$0" "$@"
 D=/srv/nexus-mc; B=/var/backups/nexus-mc
 prop() { sed -n "s/^$1=//p" $D/server.properties; }
@@ -11,6 +11,7 @@ case "${1:-}" in
   cmd) shift; rcon "$@" ;;
   inviter) rcon "whitelist add ${2:?pseudo}" ;;
   retirer) rcon "whitelist remove ${2:?pseudo}" ;;
+  visiteurs) case "${2:-}" in oui) rcon "nexus multivers visiteurs true" ;; non) rcon "nexus multivers visiteurs false" ;; *) rcon "nexus multivers visiteurs" ;; esac ;;
   stop-interne) rcon stop; for i in $(seq 100); do kill -0 "$MAINPID" 2>/dev/null || exit 0; sleep 1; done ;;
   sauver)
     mkdir -p $B; chmod 700 $B; f=$B/monde-$(date +%Y%m%d-%H%M).tar.zst

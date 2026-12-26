@@ -1,0 +1,11 @@
+{
+ "planeur.cri": {
+  "subtitle": "subtitles.jardin.planeur",
+  "sounds": [
+   {
+    "name": "minecraft:mob/allay/idle_without_item1",
+    "pitch": 0.7
+   }
+  ]
+ }
+}

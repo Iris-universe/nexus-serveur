@@ -1,0 +1,29 @@
+{
+ "durete": 0,
+ "son": "culture",
+ "traverse": true,
+ "objet": false,
+ "forme": [
+  [
+   2,
+   0,
+   2,
+   14,
+   12,
+   14
+  ]
+ ],
+ "sol": [
+  "jardin:pelouse",
+  "#minecraft:dirt"
+ ],
+ "pousse": {
+  "etapes": 4,
+  "chance": 0.3
+ },
+ "cueille": {
+  "objet": "jardin:trefle_feuille",
+  "nombre": 2,
+  "reste": 1
+ }
+}
