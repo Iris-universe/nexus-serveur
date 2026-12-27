@@ -82,5 +82,5 @@ void FNxpEssai::Ordre(const TArray<FString>& O)
 	else if (C == TEXT("cout")) { double T = 0; S->Couts.Sort(); for (double X : S->Couts) T += X; const int32 K = S->Couts.Num(); Dit(K > 0, FString::Printf(TEXT("%d images, notre travail : %.2f ms en moyenne, 99e %.2f"), K, K ? T / K : 0, K ? S->Couts[K * 99 / 100] : 0)); S->Couts.Reset(); }
 	else if (C == TEXT("portes")) Dit(S->Portes.Num() == int32(N(1)), FString::Printf(TEXT("%d portes"), S->Portes.Num()));
 	else if (C == TEXT("console")) { FString T; for (int32 K = 1; K < O.Num(); K++) T += O[K] + TEXT(" "); S->GetWorld()->Exec(S->GetWorld(), *T); }
-	else if (C == TEXT("fin")) { if (Prise.IsValid()) { I--; Attente = .2; Film = 0; return; } Dit(true, TEXT("fini")); FPlatformMisc::RequestExit(false); }
+	else if (C == TEXT("fin")) { if (Prise.IsValid()) { if (Film > 0) FFileHelper::SaveStringToFile(FilmTemps, *(Dossier() / TEXT("photos") / FilmNom / TEXT("temps.txt"))); I--; Attente = .2; Film = 0; return; } Dit(true, TEXT("fini")); FPlatformMisc::RequestExit(false); }
 }
