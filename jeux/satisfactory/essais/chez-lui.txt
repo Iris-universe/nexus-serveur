@@ -11,7 +11,7 @@ touche Enter
 photo 1-menu
 touche Escape
 visiteurs 1 110
-film hote 420
+film hote 800
 geste cloche
 geste machine
 visiteurs 0 60

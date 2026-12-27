@@ -9,23 +9,22 @@ A = Path(__file__).resolve().parent; s = importlib.util.spec_from_file_location(
 INV = r"C:\IrisBuild\SML\Saved\nxp-essais\chez-lui\invitation.txt"; ROUTE = """attends 1
 mc 180
 attends 0.8
-va 1.2 2.2
-va 1.7 2.0
-face 135 0.8
+va 0.6 1.8
+face 235 0.8
 touche e
 attends 1.5
 va 0.5 5
 va 1.2 7.2
-face -90 1
+face -68 1
 touche e
 attends 1.5
-touche 1
+clic 0 15
 attends 2
 touche Escape
 attends 0.5
 va 0 4
 va 0 1.5
-va 0 -1
+va 0 -3
 attends 2"""
 def ok(q, v, d=""): print("✓" if v else "✗", q, d, flush=True); v or RATE.append(q)
 def pc(c): return subprocess.run(["pc", c], capture_output=True, text=True).stdout.replace("\ufeff", "").strip()

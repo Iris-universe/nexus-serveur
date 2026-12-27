@@ -18,7 +18,7 @@ typedef struct { uint32_t image, drapeaux; float ou[3], lum, cadre[4], uv[4]; } 
 typedef struct { int32_t image; float cadre[4], uv[4], couleur[4]; } NxCalque;            // en parts de la hauteur de l'écran, x = 0 au milieu
 typedef struct { uint32_t son, dans_la_tete; float p[3], volume, portee; } NxBruit;
 typedef struct { float p[3], couleur[3], force, portee; uint32_t h, soleil; } NxLumiere;  // soleil : p est sa direction
-typedef struct { uint32_t formes, images, sons, jeu; double porte[3], yaw; float haut[3], horizon[3], bas[3]; int32_t ciel_image; float ciel_tours, ciel_milieu, ciel_hauteur, brume[3], brume_debut, brume_fin, penombre[3], hauteur, marche, course; } NxInfos;
+typedef struct { uint32_t formes, images, sons, jeu; double porte[3], yaw /* le sens où l'on entre, degrés */; float haut[3], horizon[3], bas[3]; int32_t ciel_image; float ciel_tours, ciel_milieu, ciel_hauteur, brume[3], brume_debut, brume_fin, penombre[3], hauteur, marche, course; } NxInfos;
 
 typedef struct { char nom[136]; float m[12], taille[3]; } NxRessource;                   // une chose nommée dans un jeu : le milieu de sa base en m, sa taille
 

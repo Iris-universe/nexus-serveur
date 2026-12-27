@@ -13,7 +13,7 @@ lacher W
 attendre .3
 dedans 1
 ou
-regard 270 0
+regard 90 0
 tenir W
 attendre .2
 photo 1-seuil

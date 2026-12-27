@@ -29,7 +29,7 @@ tenir W
 attendre 2
 lacher W
 photo 5-loin
-regard 270 0
+regard 90 0
 attendre .3
 photo 6-retour
 cout

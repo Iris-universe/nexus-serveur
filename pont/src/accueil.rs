@@ -79,7 +79,7 @@ impl Sol {
 }
 
 struct Horloge { odo: f64, t0: f64, v: f64 }
-struct Chez { nom: String, noms: HashMap<u16, String>, modeles: Vec<String>, corps: Vec<Corps3>, sol: Option<Sol>, h: BTreeMap<u16, Horloge>, p: Arc<Mutex<Partage>>, lacets: HashMap<u16, f32>, sonne: f64 }
+struct Chez { nom: String, noms: HashMap<u16, String>, modeles: Vec<String>, corps: Vec<Corps3>, sol: Option<Sol>, h: BTreeMap<u16, Horloge>, p: Arc<Mutex<Partage>>, lacets: HashMap<u16, f32>, sonne: f64, /** Qui vient de toucher à quoi : son menu suivra. */ touche: Vec<(u16, u16, f64)> }
 impl Chez {
     fn dire(&self, k: u16) -> Value { let x = &self.h[&k]; json!([k, (x.odo * 1e4).round() / 1e4, x.t0, x.v]) }
     fn menu(&self, id: u16) -> Value { let marche = self.h.get(&id).is_some_and(|x| x.v > 0.0); let permis = self.p.lock().unwrap().permis.contains("machines"); let mut l = vec![json!({"texte": if marche { "En marche" } else { "Arrêtée" }})]; l.push(if permis { json!({"bouton": "change", "nom": if marche { "Arrêter" } else { "Relancer" }}) } else { json!({"texte": "Seul l'hôte peut s'en servir"}) }); json!({"t": "menu", "id": format!("m{id}"), "titre": self.noms.get(&id).cloned().unwrap_or("Machine".into()), "lignes": l}) }
@@ -108,12 +108,13 @@ impl Univers for Chez {
         formes.insert("cloche".into(), Forme::new(matieres(), |d, l| { let r = [16, 10, 8][l]; d.en(PEINT).teinte(0x33383D).cylindre([0.0; 3], 1, 0.06, 1.05, r); d.en(METAL).teinte(0xE0B04A).tourne([0.0, 1.05, 0.0], 1, &[(0.2, 0.0), (0.17, 0.09), (0.08, 0.17), (0.0, 0.18)], r); }));
         i.push(json!({"f": "cloche", "p": CLOCHE})); cib.insert(0, json!({"id": "cloche", "p": [CLOCHE[0], 1.1, CLOCHE[2]], "r": 0.5, "texte": "Sonner"})); boites.push(Boite { a: [CLOCHE[0] - 0.12, 0.0, CLOCHE[2] - 0.12], b: [CLOCHE[0] + 0.12, 1.2, CLOCHE[2] + 0.12], h: 0, dir: [0.0; 3] });
         let images = [("grain".to_string(), image(128, |x, y| { let f = |a: u32, b: u32| ((x * a + y * b).wrapping_mul(2654435761) >> 27) as f32; let v = 226.0 + f(7919, 104729) * 0.7 + 8.0 * ((x as f32 * std::f32::consts::TAU / 64.0).sin() * (y as f32 * std::f32::consts::TAU / 128.0).cos()); [v.clamp(0.0, 255.0) as u8; 3] })), ("chevrons".into(), image(64, |x, y| { let k = (y as i32 + (x as i32 - 32).abs()).rem_euclid(64); if k < 12 { [0x8a, 0x84, 0x6a] } else { [0x3a, 0x3c, 0x40] } }))].into();
-        Scene { nom: self.nom.clone(), formes, images, boites, portes: vec![Porte { id: "chez", p: [0.0; 3], yaw: 0.0 }], depart: [0.0, 0.05, 1.5], voyageur: "voyageur", reglages: Reglages::default(), commandes: json!([{"id": "agir", "nom": "Utiliser"}]),
+        Scene { nom: self.nom.clone(), formes, images, boites, portes: vec![Porte { id: "chez", p: [0.0; 3], yaw: 180.0 }], depart: [0.0, 0.05, 1.5], voyageur: "voyageur", reglages: Reglages::default(), commandes: json!([{"id": "agir", "nom": "Utiliser"}]),
             decor: json!({"instances": i, "lumieres": lum, "cibles": cib, "ciel": {"haut": [0.16, 0.34, 0.66], "horizon": [0.66, 0.78, 0.86], "bas": [0.35, 0.36, 0.33]}, "brouillard": {"couleur": [0.66, 0.78, 0.86], "debut": 60.0, "fin": 190.0}}), ..Default::default() }
     }
     fn tour(&mut self, t: f64, e: &mut Envoi) {
         let l = std::mem::take(&mut self.p.lock().unwrap().marches); let mut dit = vec![];
         for (k, v) in l { let v = (v as f64).clamp(0.0, 20.0); if let Some(x) = self.h.get_mut(&k) { if (x.v - v).abs() > 0.01 { x.odo += x.v * (t - x.t0); x.t0 = t; x.v = v; dit.push(k); } } }
+        self.touche.retain(|x| t - x.2 < 3.0); let la: Vec<_> = self.touche.iter().filter(|x| dit.contains(&x.1)).map(|x| (x.0, x.1)).collect(); for (qui, id) in la { e.un.push((qui, self.menu(id))); self.touche.retain(|x| x.0 != qui); }
         if !dit.is_empty() { let h: Vec<_> = dit.into_iter().map(|k| self.dire(k)).collect(); e.tous.push(json!({"t": "e", "h": h})); }
     }
     fn etat(&self, _: f64) -> Vec<Value> { vec![json!({"t": "e", "h": self.h.keys().map(|k| self.dire(*k)).collect::<Vec<_>>()})] }
@@ -129,7 +130,7 @@ impl Univers for Chez {
         if quoi == "cloche" { if heure - self.sonne > 2.0 && (c.p[0] - CLOCHE[0]).hypot(c.p[2] - CLOCHE[2]) < 4.0 { self.sonne = heure; file(&self.p, json!({"quoi": "cloche", "qui": qui})); } return; }
         let Some(id) = quoi.strip_prefix('m').and_then(|x| x.parse::<u16>().ok()) else { return }; let Some(m) = self.corps.iter().find(|x| x.id == id && anime(x.genre)) else { return };
         if (c.p[0] - m.p[0] as f64).hypot(c.p[2] - m.p[2] as f64) > m.taille[0].max(m.taille[2]) as f64 + 5.0 { return; }
-        if g["bouton"] == "change" && self.p.lock().unwrap().permis.contains("machines") { file(&self.p, json!({"quoi": "machine", "id": id, "marche": self.vitesse(id) <= 0.0, "qui": qui})); return; } e.un.push((qui, self.menu(id)));
+        if g["bouton"] == "change" && self.p.lock().unwrap().permis.contains("machines") { self.touche.retain(|x| x.0 != qui); self.touche.push((qui, id, heure)); file(&self.p, json!({"quoi": "machine", "id": id, "marche": self.vitesse(id) <= 0.0, "qui": qui})); return; } e.un.push((qui, self.menu(id)));
     }
 }
 
@@ -139,7 +140,7 @@ impl Univers for Chez {
         let o: Value = serde_json::from_str(texte(options)).unwrap_or(Value::Null); let corps: Vec<Corps3> = if l.is_null() { vec![] } else { unsafe { std::slice::from_raw_parts(l, (n as usize).min(CORPS)) }.iter().filter(|c| c.p.iter().chain(&c.q).chain(&c.taille).chain(&c.couleur).all(|x| x.is_finite() && x.abs() < 1e4) && c.taille.iter().all(|x| *x > 0.0)).copied().collect() };
         let sol = if sol.is_null() || !(2..=257).contains(&cotes) { None } else { Some(Sol { cotes: cotes as usize, h: unsafe { std::slice::from_raw_parts(sol, (cotes * cotes) as usize) }.iter().map(|x| if x.is_finite() && x.abs() < 1000.0 { *x } else { f32::NAN }).collect() }) };
         let p = Arc::new(Mutex::new(Partage { permis: permis(&o["gestes"]), ..Default::default() })); let nom: String = o["nom"].as_str().unwrap_or("Une usine").chars().filter(|c| !c.is_control()).take(40).collect();
-        let u = Chez { nom: nom.clone(), modeles: o["modeles"].as_array().into_iter().flatten().take(2000).map(|x| x.as_str().unwrap_or("").to_string()).collect(), noms: o["noms"].as_object().into_iter().flatten().filter_map(|(k, v)| Some((k.parse().ok()?, v.as_str()?.chars().filter(|c| !c.is_control()).take(40).collect()))).collect(), h: corps.iter().filter(|c| c.id != 0).map(|c| (c.id, Horloge { odo: 0.0, t0: 0.0, v: if c.marche != 0 { 1.0 } else { 0.0 } })).collect(), corps, sol, p: p.clone(), lacets: HashMap::new(), sonne: -9.0 };
+        let u = Chez { nom: nom.clone(), modeles: o["modeles"].as_array().into_iter().flatten().take(2000).map(|x| x.as_str().unwrap_or("").to_string()).collect(), noms: o["noms"].as_object().into_iter().flatten().filter_map(|(k, v)| Some((k.parse().ok()?, v.as_str()?.chars().filter(|c| !c.is_control()).take(40).collect()))).collect(), h: corps.iter().filter(|c| c.id != 0).map(|c| (c.id, Horloge { odo: 0.0, t0: 0.0, v: if c.marche != 0 { 1.0 } else { 0.0 } })).collect(), corps, sol, p: p.clone(), lacets: HashMap::new(), sonne: -9.0, touche: vec![] };
         let fin = Arc::new(tokio::sync::Notify::new()); let q = p.clone(); let mut r = Options { id: o["id"].as_str().unwrap_or("satisfactory").into(), ecoute: "127.0.0.1:0".into(), nom: Some(nom), salon: m.salon.clone(), interne: Some(crate::interne()), arreter: Some(fin.clone()), ouvert: Some(Box::new(move |x| q.lock().unwrap().ouvert = Some(x))), ..Default::default() };
         let (invitation, nouveau, seul) = (o["invitation"] != json!(false), o["nouveau_code"] == json!(true), m.seul || o["seul"] == json!(true)); let q = p.clone();
         m.rt.spawn(async move { let r = async { if !seul { hote::chez_soi(&mut r, invitation, nouveau).map_err(|e| e.to_string())?; } else { r.interne = None; } serveur::servir(Box::new(u), r).await.map_err(|e| e.to_string()) }.await; let mut q = q.lock().unwrap(); q.ouvert = None; q.venus.clear(); if let Err(e) = r { q.souci = e; } });
