@@ -22,7 +22,7 @@ fn dossier(id: &str) -> PathBuf {
     let base = std::env::var_os("APPDATA").or_else(|| std::env::var_os("XDG_DATA_HOME")).map(PathBuf::from).or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share"))).unwrap_or_else(|| ".".into()); base.join("nexus-univers").join(id)
 }
 /// nexus-lien : à côté de ce programme, sinon dans le PATH ; NEXUS_LIEN pour un autre.
-fn programme() -> Option<PathBuf> {
+pub fn programme() -> Option<PathBuf> {
     if let Some(p) = std::env::var_os("NEXUS_LIEN") { return Some(p.into()); } let nom = if cfg!(windows) { "nexus-lien.exe" } else { "nexus-lien" };
     let ici = std::env::current_exe().ok().and_then(|e| Some(e.parent()?.join(nom))); ici.into_iter().chain(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()).map(|d| d.join(nom))).find(|p| p.is_file())
 }
@@ -75,14 +75,16 @@ impl Hote {
         let (tx, rx) = oneshot::channel(); { let mut a = self.attentes.lock().unwrap(); if a.len() > 1024 { return None; } a.entry(cle.clone()).or_default().push(tx); }
         if self.ordres.send(ordre).await.is_err() { return None; } let r = timeout(Duration::from_secs(5), rx).await; if r.is_err() { self.attentes.lock().unwrap().remove(&cle); } r.ok()?.ok()
     }
+    /// Un port d'ici qui mène chez cette clé.
+    pub async fn vers(&self, k: &str, genre: &str) -> Option<u16> { self.demander(format!("vers {k} {genre}"), format!("porte {k} {genre}")).await?.parse().ok() }
     /// Le secret partagé avec cette clé ; il ne voyage jamais.
     pub async fn secret(&self, c: &str) -> Option<String> {
         if let Some(s) = self.secrets.lock().unwrap().get(c) { return Some(s.clone()); } let s = self.demander(format!("cle {c}"), format!("cle {c}")).await?;
         let mut m = self.secrets.lock().unwrap(); if m.len() > 4096 { m.clear(); } m.insert(c.into(), s.clone()); Some(s)
     }
     /// Un courrier signé, et sa réponse vérifiée.
-    async fn poster(&self, k: &str, chemin: &str, corps: &[u8]) -> R<(u16, String)> {
-        let secret = self.secret(k).await.ok_or("clé")?; let port: u16 = self.demander(format!("vers {k} courrier"), format!("porte {k} courrier")).await.ok_or("porte")?.parse()?;
+    pub async fn poster(&self, k: &str, chemin: &str, corps: &[u8]) -> R<(u16, String)> {
+        let secret = self.secret(k).await.ok_or("clé")?; let port: u16 = self.vers(k, "courrier").await.ok_or("porte")?;
         let (t, h) = (SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis().to_string(), hasard(16)?); let n = format!("{}-{}-{}-{}-{}", &h[..8], &h[8..12], &h[12..16], &h[16..20], &h[20..]);
         let s = signer(&secret, [chemin, &t, &n, &self.id, k], corps); let mut c = TcpStream::connect(("127.0.0.1", port)).await?;
         c.write_all(format!("POST {chemin} HTTP/1.1\r\nHost: nexus\r\nConnection: close\r\nContent-Length: {}\r\nX-Nexus-De: {}\r\nX-Nexus-Heure: {t}\r\nX-Nexus-Numero: {n}\r\nX-Nexus-Cle: {}\r\nX-Nexus-Signe: {s}\r\n\r\n", corps.len(), self.id, self.moi).as_bytes()).await?; c.write_all(corps).await?;
@@ -134,7 +136,7 @@ pub async fn lier(o: &Options, nom: &str, port: u16) -> R<(Arc<Hote>, Child, tok
         ["cle", k, s] => h.repondu(format!("cle {k}"), s), ["porte", k, g, n] => h.repondu(format!("porte {k} {g}"), n), ["vu", k] if h.f_connus.is_some() && h.code.is_none() => h.saluer(k), _ => {} } }
         eprintln!("La liaison s'est arrêtée : plus personne ne peut venir. Relance cet univers."); }); }
     for g in ["jeu", "courrier"] { tx.send(format!("servir {g} 127.0.0.1:{port}")).await?; }
-    if h.code.is_none() { tx.send(format!("annoncer {}", o.salon.as_deref().unwrap_or("nexus"))).await?; }
+    if h.code.is_none() && o.salon.as_deref() != Some("") { tx.send(format!("annoncer {}", o.salon.as_deref().unwrap_or("nexus"))).await?; }
     // ceux d'avant n'attendent pas le tableau
     if h.f_connus.is_some() { let l: Vec<String> = h.connus.lock().unwrap().keys().cloned().collect(); for k in l.into_iter().take(32) { h.saluer(&k); } } Ok((h, p, ecrit))
 }

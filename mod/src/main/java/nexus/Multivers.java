@@ -80,7 +80,7 @@ public final class Multivers {
     }
     /** Une invitation reçue : « nexus-CLÉ » ou « nexus-CLÉ-CODE ». null = on y est ; sinon pourquoi non. Bloque : jamais sur le fil du jeu. */
     public static String rejoindre(String s) {
-        var m = java.util.regex.Pattern.compile("nexus-([0-9a-f]{64})(?:-([0-9a-f]{32}))?").matcher(s.strip()); if (!m.matches()) return "Ce n'est pas une invitation"; Lien l = lien; if (l == null) return "Ouvre d'abord ton univers au multivers"; String cle = m.group(1), sien = m.group(2); if (cle.equals(publique)) return "C'est ton univers"; if (Voisins.parCle(cle) != null && Voisins.parCle(cle).dims != null) return null; if (code != null) inviter(cle);
+        var m = java.util.regex.Pattern.compile("nexus-([0-9a-f]{64})(?:-([0-9a-f]{32}))?").matcher(s.strip()); if (!m.matches()) return "Ce n'est pas une invitation"; Lien l = lien; if (l == null) return "Ouvre d'abord ton univers au multivers"; String cle = m.group(1), sien = m.group(2); if (cle.equals(publique)) return "C'est ton univers"; if (code != null) inviter(cle);
         try {
             var v = new Voisins.Voisin("?", "http://127.0.0.1:" + l.vers(cle, "courrier"), l.commun(cle).getBytes(StandardCharsets.UTF_8), cle); var r = Voisins.demander(v, "/etat", sien == null ? new byte[0] : sien.getBytes(StandardCharsets.UTF_8)); if (r.code() != 200) return "Cette invitation ne marche plus";
             JsonObject o = JsonParser.parseString(r.texte()).getAsJsonObject(); var la = retenir(cle, o.get("id").getAsString(), o.get("nom").getAsString()); if (la == null) return "Un autre univers porte déjà ce nom"; Voisins.regarder(la); return null;

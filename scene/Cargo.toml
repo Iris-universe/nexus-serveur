@@ -16,6 +16,16 @@ hex = "0.4"
 getrandom = "0.2"
 flate2 = "1"
 png = "0.17"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"], optional = true }
+
+[features]
+default = ["monde"]
+# lire un monde glTF, et le programme « univers »
+monde = ["dep:image"]
+
+[[bin]]
+name = "univers"
+required-features = ["monde"]
 
 [profile.release]
 opt-level = 3
