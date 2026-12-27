@@ -42,7 +42,9 @@ Choisi au premier lancement d'après la puce, les cœurs et la mémoire. Un joue
 |---|---|---|---|
 | Vue, en tronçons | 8 | 12 | 16 |
 | Vue par une porte, en tronçons | 4 | 8 | 32 |
-| Portes dans des portes | 1 | 2 | 5 |
+| Portes en direct dans la même vue ([PORTES.md](PORTES.md)) | 3 | 6 | 16 |
+| Étages : une porte vue dans une porte | 2 | 2 | 3 |
+| Sons venus d'autres mondes à la fois | 12 | 20 | 32 |
 | Créatures entières / en silhouettes | 60 / 120 | 200 / 300 | 1000 / 1000 |
 | Créatures visibles jusqu'à, en blocs | 40 | 64 | 128 |
 | Particules nouvelles par tour | 40 | 200 | 1000 |
