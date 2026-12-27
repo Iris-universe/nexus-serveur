@@ -108,10 +108,12 @@ final class Passager {
     static void tour() { if (RENVOIS.isEmpty()) return; RENVOIS.entrySet().removeIf(e -> { ServerPlayer j = serveur.getPlayerList().getPlayer(e.getKey()); if (j != null && serveur.getTickCount() > e.getValue().fin) j.connection.disconnect(Component.literal(e.getValue().mot)); return j == null || serveur.getTickCount() > e.getValue().fin; }); }
     /** Le temps de savoir à qui est son ancien sac : il ne range ni ne jette rien. */
     static void figer(UUID u, boolean oui) { if (oui) ENTRE.add(u); else ENTRE.remove(u); }
+    /** Ce qu'il tenait à la souris ou sur sa petite grille : le jeu le jetterait par terre en partant, dans le décor. Juste avant sa sauvegarde. */
+    static void ranger(Player j) { var m = j.inventoryMenu; var I = j.getInventory(); I.add(m.getCarried()); if (m.getCarried().isEmpty()) m.setCarried(net.minecraft.world.item.ItemStack.EMPTY); for (int i = 1; i <= 4; i++) { var s = m.getSlot(i).getItem(); if (!s.isEmpty()) { I.add(s); if (s.isEmpty()) m.getSlot(i).set(net.minecraft.world.item.ItemStack.EMPTY); } } }
     private static boolean entre(Player j) { return !ENTRE.isEmpty() && ENTRE.contains(j.getUUID()); }
     static void brancher(IEventBus jeu) {
         jeu.addListener((PlayerEvent.PlayerLoggedInEvent e) -> { if (e.getEntity() instanceof ServerPlayer j && serveur != null) entrer(j); });
-        jeu.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> { ENTRE.remove(e.getEntity().getUUID()); Anciens.sortir(e.getEntity().getUUID()); });
+        jeu.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> { if (entre(e.getEntity())) ranger(e.getEntity()); ENTRE.remove(e.getEntity().getUUID()); Anciens.sortir(e.getEntity().getUUID()); });
         // le temps que son jeu construise l'autre monde, il marche encore ici, dans un décor où rien ne doit rester : il ne prend, ne jette, ne pose rien, et rien ne le touche
         jeu.addListener((ItemEntityPickupEvent.Pre e) -> { if (entre(e.getPlayer())) e.setCanPickup(TriState.FALSE); });
         jeu.addListener((PlayerXpEvent.PickupXp e) -> { if (entre(e.getEntity())) e.setCanceled(true); });

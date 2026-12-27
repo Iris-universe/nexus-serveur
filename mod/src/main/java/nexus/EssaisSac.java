@@ -48,4 +48,10 @@ public class EssaisSac {
             {"enderman", "{carriedBlockState:{Name:\"minecraft:diamond_block\"}}"}, {"chicken", "{Passengers:[{id:\"minecraft:zombie\"}]}"}, {"chest_minecart", "{}"}, {"boat", "{}"}, {"experience_orb", "{Value:50s}"}, {"item_frame", "{Facing:2b}"}, {"armor_stand", "{}"}, {"falling_block", "{}"}}) h.assertFalse(libre.apply(x[0], x[1]), x[0] + " " + x[1] + " passe");
         h.succeed();
     }
+
+    /** Ce qu'il tient à la souris en passant une porte reste à lui. */
+    @GameTest(template = "vide") public static void rien_ne_reste_au_bout_de_la_souris(GameTestHelper h) {
+        var j = h.makeMockServerPlayerInLevel(); j.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 2)); j.inventoryMenu.setCarried(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 4)); j.inventoryMenu.getSlot(2).set(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 1));
+        Passager.ranger(j); h.assertTrue(j.getInventory().countItem(net.minecraft.world.item.Items.DIAMOND) == 7 && j.inventoryMenu.getCarried().isEmpty() && j.inventoryMenu.getSlot(2).getItem().isEmpty(), "sept diamants, tous rangés"); h.getLevel().getServer().getPlayerList().remove(j); h.succeed();
+    }
 }
