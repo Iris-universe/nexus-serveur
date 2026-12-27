@@ -5,8 +5,8 @@ use serde_json::{json, Value};
 use std::{collections::HashMap, f64::consts::FRAC_PI_2, sync::Arc};
 
 const TIC: f64 = 1.0 / 35.0;
-/// Ce que le joueur voit bouger a ce retard sur l'heure de l'univers (Visite.RETARD, plus une image).
-const PARTIES: usize = 16;
+/// Parties ouvertes à la fois, et parties gardées sur le disque.
+const PARTIES: usize = 16; const GARDEES: usize = 1000;
 pub struct Options { pub pont: String, pub wad: String, pub parties: String, pub difficulte: u8, pub carte: u8, pub triche: u8 }
 
 /// Une horloge telle que le joueur la connaît : (place, depuis, vitesse).
@@ -33,8 +33,14 @@ impl Jeu {
     fn ouvrir(&mut self, cle: &str, seul: bool) -> Result<(), String> {
         if self.parties.contains_key(cle) { return Ok(()); }
         if self.parties.len() >= PARTIES { let v = self.parties.iter().filter(|(k, p)| p.places.iter().all(|x| x.is_none()) && !self.visiteurs.values().any(|v| v.cle == **k)).map(|(k, _)| k.clone()).next().ok_or("trop de parties en cours")?; self.parties.remove(&v); }
+        if seul { self.ranger(); }
         let mut m = Moteur::lancer(&self.o.pont, &self.o.wad, &format!("{}/{cle}", self.o.parties))?; let mut e = if seul { m.reprendre()? } else { Etat::default() }; if !e.ok || e.episode != 1 { e = m.commencer(self.o.difficulte, 1, self.o.carte, !seul)?; } if !seul { e = m.quitter(0)?; }
         let mut p = Partie { moteur: m, etat: e, niveau: 0, compte: 0, places: [None; 4], montres: HashMap::new(), suivant: 0.0, version: 1, heure: 0.0, solides: vec![], seul, repos: 0.0, garde: 0.0, fini: 0.0, cotes: vec![], sols: vec![] }; self.neuf(&mut p); self.parties.insert(cle.into(), p); Ok(())
+    }
+    /// Mille parties gardées au plus (100 Ko chacune) : les plus anciennes s'en vont.
+    fn ranger(&self) {
+        let Ok(d) = std::fs::read_dir(&self.o.parties) else { return }; let mut l: Vec<_> = d.flatten().filter(|x| { let n = x.file_name(); let n = n.to_string_lossy(); n.len() == 64 && n.bytes().all(|c| c.is_ascii_hexdigit()) && !self.parties.contains_key(n.as_ref()) }).filter_map(|x| Some((x.metadata().ok()?.modified().ok()?, x.path()))).collect();
+        if l.len() < GARDEES { return; } l.sort(); for (_, x) in &l[..l.len() - GARDEES + 1] { let _ = std::fs::remove_dir_all(x); }
     }
     /// Le moteur a chargé un niveau : les horloges repartent de ce qu'il dit.
     fn neuf(&self, p: &mut Partie) { p.niveau = (p.etat.carte as usize).clamp(1, 9) - 1; p.compte = p.etat.niveau; p.montres.clear(); p.cotes.clear(); let n = &self.niveaux[p.niveau]; p.sols = p.etat.secteurs.iter().map(|s| s.3).collect(); let mut h = vec![]; self.montres(p, n, 0.0, true, &mut h); }
