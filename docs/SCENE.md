@@ -33,12 +33,14 @@ Aucun sac n'est partagé : chaque univers garde le sien, aucun objet ne passe la
 | `entre` {porte, p, v, lacet} · `sors` | il passe la porte, avec sa place et son élan · il repart |
 | binaire `1` | les pas : numéro, avance, côté, boutons, lacet (11 octets chacun, 60 par seconde) |
 | `geste` {cible} ou {menu, bouton} | se servir de quelque chose |
+| `bagage` {b} | ce que son univers dit de lui, signé, en base64 ([BAGAGE.md](BAGAGE.md)) ; facultatif |
 
 | Du serveur | |
 | --- | --- |
-| `bienvenue` | nom, listes de fichiers (empreintes, poids), voyageur, portes, départ |
+| `bienvenue` | `jeton` (le nombre de ce passage, pour le bagage), nom, listes de fichiers (empreintes, poids), voyageur, portes, départ |
 | `e` {h, n, x} | horloges changées ; objets posés ; objets arrivés |
 | binaire `1` | 20 fois par seconde : heure, dernier pas compté, sa place exacte, celle des autres |
+| `bagage` {b} · `jeton` {jeton} | à la sortie : ce qu'on lui donne, signé ; le nombre du prochain passage |
 | `voyageur` · `part` · `menu` · `non` | |
 
 **Une horloge** est (position, vitesse, depuis quand). Un tapis de 200 objets coûte zéro octet tant qu'il roule.

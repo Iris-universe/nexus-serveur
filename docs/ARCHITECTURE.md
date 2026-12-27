@@ -95,6 +95,7 @@ Inventaire, armure, coffre de l'Ender, expérience, vie, faim, effets : ils rest
 - **Jamais venu** : les mains vides, ou ce que l'univers donne : `"depart": [{"id": "minecraft:bread", "count": 3}]` dans `univers.json` (36 piles au plus, écrites comme dans `/give`, avec `components` si besoin). Une seule fois par joueur.
 - **Pourquoi** : on peut visiter un univers qui n'a rien à voir, avec ses propres objets et ses propres règles. Un sac commun obligeait à tout traduire, à tout compter et à se méfier de tout.
 - **Entre deux versions** : la capacité `chacun@1` dit qu'un univers suit cette règle. Un univers resté avant la 0.73 se voit toujours à travers la porte, mais on n'y passe pas : aucun des deux ne peut donc copier un sac.
+- **Par choix de l'hôte**, un autre univers peut lire une copie (bagage, `Bagage`, `Echanges`, capacité `bagage@1`), ou deux univers n'en avoir qu'un seul (inventaire commun, `Commun`, `Depot`, capacité `commun@1`) : [BAGAGE.md](BAGAGE.md). Sans réglage, rien de ça ne tourne.
 - Essais : `EssaisSac`, `outils/essai-chacun.py` (un vrai jeu : passer, mourir, serveur gelé ou tué, monde effacé).
 
 **L'ancien sac commun (avant la 0.73, `Anciens`, `Sac`)** se retrouve une seule fois, dans **l'univers où le joueur était en dernier**. Partout ailleurs, il n'y avait qu'une copie : elle est retirée.
@@ -124,7 +125,7 @@ Inventaire, armure, coffre de l'Ender, expérience, vie, faim, effets : ils rest
 ## 7. Entre deux serveurs ✅
 - HTTP signé (HMAC-SHA256, heure et numéro unique) avec une clé par paire de serveurs, gardée hors de git. Messages bornés à 256 Ko.
 - Un voisin ajouté à la liste est ouvert comme les autres : joueurs et bêtes passent, chaque univers garde ses objets (§5). Un sceau le tient dehors comme les autres.
-- L'inventaire d'un joueur ne passe jamais par ce courrier. `/ancien` sert seulement à retrouver le sac commun d'avant la 0.73.
+- L'inventaire d'un joueur ne passe par ce courrier que si les deux univers le synchronisent (`/commun`, [BAGAGE.md](BAGAGE.md)). `/ancien` sert seulement à retrouver le sac commun d'avant la 0.73.
 - **Voir à travers une porte vers une autre machine** (`Miroir`) : l'autre serveur envoie les blocs autour de l'arrivée (57 × 57 × 37), recopiés dans une dimension cachée où personne n'entre ; la fenêtre donne dessus. Rafraîchi toutes les 10 s, seuls les blocs changés bougent. Le terrain demandé est chargé en tâche de fond des deux côtés : la vue attend, jamais les joueurs. Ni joueurs, ni mobs, ni pièces d'univers : c'est un décor.
 
 ## 8. Proposer une PR
@@ -412,7 +413,7 @@ Un serveur avec une liste blanche refuse les voyageurs, comme tout le monde. `/n
 
 ## D'où vient un objet (`Cachet`)
 
-Depuis la 0.73, aucun objet ne passe d'un univers à l'autre (§5) : il n'y a plus rien à signer, à numéroter ni à vérifier. Un objet venu d'ailleurs avant garde sa ligne « ✦ De … » dans son infobulle. Les signatures d'objets, les numéros par exemplaire et le registre sont au tag `v0.71.0`. `Origine` ne garde que la clé de l'univers : elle signe les billets de passage et le courrier.
+Depuis la 0.73, sauf inventaire commun, aucun objet ne passe d'un univers à l'autre (§5) : il n'y a plus rien à signer, à numéroter ni à vérifier. Un objet venu d'ailleurs avant garde sa ligne « ✦ De … » dans son infobulle. Les signatures d'objets, les numéros par exemplaire et le registre sont au tag `v0.71.0`. `Origine` ne garde que la clé de l'univers : elle signe les billets de passage et le courrier.
 
 ## Le téléphone (`TelephoneItem`, `client/Telephone`, `client/Chromium`)
 

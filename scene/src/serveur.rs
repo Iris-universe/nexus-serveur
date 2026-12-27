@@ -1,6 +1,6 @@
 //! Un univers sur un port : `POST /etat` (le courrier signé du multivers), `GET /f/EMPREINTE` (formes, sons, décor), `/scene` (WebSocket), le reste : la page web.
 //! Le serveur tient les règles : il refait chaque pas des voyageurs, et ne croit d'eux que leurs touches.
-use crate::{forme::{Forme, V3}, pas::{self, Boite, Commande, Corps, Reglages}};
+use crate::{bagage::{self, Bagage, Cle}, forme::{Forme, V3}, pas::{self, Boite, Commande, Corps, Reglages}};
 use futures_util::{SinkExt, StreamExt};
 use hmac::{Hmac, Mac};
 use serde_json::{json, Value};
@@ -31,6 +31,10 @@ pub trait Univers: Send + 'static {
     fn geste(&mut self, qui: u16, corps: &Corps, heure: f64, geste: &Value, e: &mut Envoi);
     /// Ce qu'un nouveau venu doit savoir.
     fn etat(&self, heure: f64) -> Vec<Value>;
+    /// L'univers d'où il vient raconte quelque chose de lui (Bagage). Une copie : ses affaires sont restées là-bas. Arrive une fois, juste après son entrée ; souvent jamais.
+    fn bagage(&mut self, _qui: u16, _b: &Bagage, _heure: f64, _e: &mut Envoi) {}
+    /// Il s'en va, par la porte ou coupé. Ce qu'on rend ici ({"nexus:cadeau": […]}) est signé et donné à l'univers d'où il venait, qui en fait ce qu'il veut. Null : rien.
+    fn sortie(&mut self, _qui: u16, _heure: f64, _e: &mut Envoi) -> Value { Value::Null }
     /// À quelle allure va une horloge en ce moment.
     fn vitesse(&self, h: u16) -> f64;
 }
@@ -46,9 +50,9 @@ impl Version {
     }
 }
 struct Fichier { genre: &'static str, gz: Vec<u8> }
-struct Session { tx: mpsc::Sender<Message>, corps: Option<Corps>, file: VecDeque<Commande>, ack: u32, lacet: f32, budget: f64, entree: Instant, vu: HashMap<u16, ([f32; 4], u8)>, gestes: f64, saute: u32 }
+struct Session { tx: mpsc::Sender<Message>, corps: Option<Corps>, file: VecDeque<Commande>, ack: u32, lacet: f32, budget: f64, entree: Instant, vu: HashMap<u16, ([f32; 4], u8)>, gestes: f64, saute: u32, /** Tiré pour ce passage : le seul bagage qu'on lui prendra le redit. */ jeton: String, /** À qui répondre : sa clé, et le nombre qu'il attend. */ retour: Option<(String, String)> }
 struct Etat { sessions: HashMap<u16, Session>, suivant: u16, univers: Box<dyn Univers> }
-struct Maison { etat: Mutex<Etat>, fichiers: HashMap<String, Fichier>, bienvenue: HashMap<Version, Value>, scene: Scene, debut: Instant, id: String, page: Option<&'static str>, entree: Mutex<String>, voisins: HashMap<String, String>, lien: Mutex<Option<Lien>> }
+struct Maison { etat: Mutex<Etat>, fichiers: HashMap<String, Fichier>, bienvenue: HashMap<Version, Value>, scene: Scene, debut: Instant, id: String, page: Option<&'static str>, entree: Mutex<String>, voisins: HashMap<String, String>, lien: Mutex<Option<Lien>>, cle: Cle, /** clé publique d'un voisin → son nom, dits par lui dans son courrier signé */ signataires: Mutex<HashMap<String, String>> }
 pub struct Options { pub id: String, pub ecoute: String, /** Où un joueur nous joint, si ce n'est pas par la liaison. */ pub adresse: String, /** voisin → clé partagée (voisins.json) */ pub voisins: HashMap<String, String>, /** nexus-lien et le fichier de clé. */ pub lien: Option<(String, String)>, pub page: Option<&'static str> }
 
 fn empreinte(b: &[u8]) -> String { hex::encode(Sha256::digest(b)) }
@@ -69,8 +73,8 @@ pub async fn servir(u: Box<dyn Univers>, o: Options) -> std::io::Result<()> {
         bienvenue.insert(v, json!({"t": "bienvenue", "scene": VERSION, "univers": o.id, "nom": scene.nom, "version": format!("{v:?}").to_lowercase(), "formes": f, "images": if matches!(v, Version::Fine | Version::Moyenne) { json!(images) } else { json!({}) }, "sons": sons, "decor": decor, "collisions": boites, "depart": scene.depart, "voyageur": {"forme": scene.voyageur, "largeur": r.largeur, "hauteur": r.hauteur, "oeil": r.oeil, "marche": r.marche, "course": r.course, "saut": r.saut, "gravite": r.gravite, "accel_sol": r.accel_sol, "accel_air": r.accel_air, "marche_haute": r.marche_haute},
             "portes": scene.portes.iter().map(|p| json!({"id": p.id, "p": p.p, "yaw": p.yaw})).collect::<Vec<_>>(), "commandes": scene.commandes}));
     }
-    let l = TcpListener::bind(&o.ecoute).await?; let port = l.local_addr()?.port(); println!("{} : {}", o.id, l.local_addr()?);
-    let m = Arc::new(Maison { etat: Mutex::new(Etat { sessions: HashMap::new(), suivant: 1, univers: u }), fichiers, bienvenue, scene, debut: Instant::now(), id: o.id, page: o.page, entree: Mutex::new(if o.adresse.is_empty() { format!("scene:127.0.0.1:{port}") } else { format!("scene:{}", o.adresse) }), voisins: o.voisins, lien: Mutex::new(None) });
+    let cle = Cle::ouvrir(o.lien.as_ref().map(|x| x.1.as_str()))?; let l = TcpListener::bind(&o.ecoute).await?; let port = l.local_addr()?.port(); println!("{} : {}", o.id, l.local_addr()?);
+    let m = Arc::new(Maison { etat: Mutex::new(Etat { sessions: HashMap::new(), suivant: 1, univers: u }), fichiers, bienvenue, scene, debut: Instant::now(), id: o.id, page: o.page, entree: Mutex::new(if o.adresse.is_empty() { format!("scene:127.0.0.1:{port}") } else { format!("scene:{}", o.adresse) }), voisins: o.voisins, lien: Mutex::new(None), cle, signataires: Mutex::new(HashMap::new()) });
     if let Some((prog, cle)) = o.lien { let m = m.clone(); tokio::spawn(async move { if let Err(e) = lier(m, prog, cle, port).await { eprintln!("liaison : {e}"); } }); }
     { let m = m.clone(); std::thread::spawn(move || boucle(m)); }
     loop { let (t, _) = l.accept().await?; let m = m.clone(); tokio::spawn(async move { let _ = t.set_nodelay(true); if let Err(e) = recevoir(m, t).await { if std::env::var("BAVARD").is_ok() { eprintln!("{e}"); } } }); }
@@ -118,18 +122,18 @@ async fn recevoir(m: Arc<Maison>, mut t: TcpStream) -> R {
 async fn repondre(t: &mut TcpStream, code: u16, genre: &str, plus: &str, b: &[u8]) -> R { t.write_all(format!("HTTP/1.1 {code} OK\r\nContent-Type: {genre}\r\nContent-Length: {}\r\n{plus}Connection: close\r\n\r\n", b.len()).as_bytes()).await?; t.write_all(b).await?; t.shutdown().await?; Ok(()) }
 
 async fn visite(m: Arc<Maison>, t: TcpStream) -> R {
-    let conf = WebSocketConfig { max_message_size: Some(4096), max_frame_size: Some(4096), ..Default::default() }; let ws = timeout(Duration::from_secs(5), tokio_tungstenite::accept_async_with_config(t, Some(conf))).await??; let (mut ecrit, mut lit) = ws.split();
+    let conf = WebSocketConfig { max_message_size: Some(36_000), max_frame_size: Some(36_000), ..Default::default() }; let ws = timeout(Duration::from_secs(5), tokio_tungstenite::accept_async_with_config(t, Some(conf))).await??; let (mut ecrit, mut lit) = ws.split();
     let b: Value = match timeout(Duration::from_secs(10), lit.next()).await? { Some(Ok(Message::Text(x))) => serde_json::from_str(&x)?, _ => return Ok(()) }; if b["t"] != "bonjour" || b["scene"].as_u64() != Some(VERSION as u64) { let _ = ecrit.send(Message::Text(json!({"t": "non", "mot": "Il faut une version plus récente"}).to_string())).await; return Ok(()); }
     let (tx, mut rx) = mpsc::channel::<Message>(256); let v = Version::pour(&b["cap"]);
     let moi = { let mut g = m.etat.lock().unwrap(); if g.sessions.len() >= VISITEURS { None } else {
-        let mut i = g.suivant; while i == 0 || g.sessions.contains_key(&i) { i = i.wrapping_add(1); } g.suivant = i.wrapping_add(1); let h = m.debut.elapsed().as_secs_f64(); let mut w = m.bienvenue[&v].clone(); w["heure"] = json!(h); w["moi"] = json!(i); let _ = tx.try_send(Message::Text(w.to_string()));
+        let mut i = g.suivant; while i == 0 || g.sessions.contains_key(&i) { i = i.wrapping_add(1); } g.suivant = i.wrapping_add(1); let h = m.debut.elapsed().as_secs_f64(); let mut w = m.bienvenue[&v].clone(); w["heure"] = json!(h); w["moi"] = json!(i); let jeton = bagage::nombre(); w["jeton"] = json!(jeton); let _ = tx.try_send(Message::Text(w.to_string()));
         for x in g.univers.etat(h) { let _ = tx.try_send(Message::Text(x.to_string())); } for (j, s) in &g.sessions { if s.corps.is_some() { let _ = tx.try_send(Message::Text(json!({"t": "voyageur", "id": j}).to_string())); } }
-        g.sessions.insert(i, Session { tx: tx.clone(), corps: None, file: VecDeque::new(), ack: 0, lacet: 0.0, budget: 0.0, entree: Instant::now(), vu: HashMap::new(), gestes: 5.0, saute: 0 }); Some(i) } };
+        g.sessions.insert(i, Session { tx: tx.clone(), corps: None, file: VecDeque::new(), ack: 0, lacet: 0.0, budget: 0.0, entree: Instant::now(), vu: HashMap::new(), gestes: 5.0, saute: 0, jeton, retour: None }); Some(i) } };
     let Some(moi) = moi else { let _ = ecrit.send(Message::Text(json!({"t": "non", "mot": "Il y a déjà trop de monde"}).to_string())).await; return Ok(()) }; drop(tx);
     let sortie = tokio::spawn(async move { while let Some(x) = rx.recv().await { if !matches!(timeout(Duration::from_secs(10), ecrit.send(x)).await, Ok(Ok(()))) { break; } } let _ = ecrit.close().await; });
     // sans un mot depuis 30 s, il n'est plus là
     while let Ok(Some(Ok(x))) = timeout(Duration::from_secs(30), lit.next()).await { let mut g = m.etat.lock().unwrap(); match x { Message::Binary(b) => { if !commandes(&mut g, moi, &b) { break; } } Message::Text(x) => { let Ok(v) = serde_json::from_str::<Value>(&x) else { break }; dit(&m, &mut g, moi, &v); } Message::Close(_) => break, _ => {} } if !g.sessions.contains_key(&moi) { break; } }
-    { let mut g = m.etat.lock().unwrap(); if g.sessions.remove(&moi).is_some_and(|s| s.corps.is_some()) { tous(&mut g.sessions, json!({"t": "part", "id": moi})); } } let _ = timeout(Duration::from_secs(2), sortie).await; Ok(())
+    { let mut g = m.etat.lock().unwrap(); if g.sessions.remove(&moi).is_some_and(|s| s.corps.is_some()) { let mut e = Envoi::default(); g.univers.sortie(moi, m.debut.elapsed().as_secs_f64(), &mut e); diffuser(&mut g.sessions, e); tous(&mut g.sessions, json!({"t": "part", "id": moi})); } } let _ = timeout(Duration::from_secs(2), sortie).await; Ok(())
 }
 /// 1, combien, puis pour chacune : numéro (4), avance, côté, boutons, lacet (4).
 fn commandes(g: &mut Etat, moi: u16, b: &[u8]) -> bool {
@@ -144,24 +148,30 @@ fn dit(m: &Maison, g: &mut Etat, moi: u16, v: &Value) {
             // par une porte : là où il l'a traversée, à deux mètres près, sans élan impossible
             if let (Some(q), Some(p)) = (m.scene.portes.iter().find(|q| v["porte"] == q.id), trois(&v["p"])) { let loin = |a: f64, b: f64, x: f64| (a - b).clamp(-x, x) + b; c.p = [loin(p[0], q.p[0], 5.0), loin(p[1], q.p[1] + 4.0, 4.0), loin(p[2], q.p[2], 5.0)]; if let Some(e) = trois(&v["v"]) { c.v = e.map(|x| x.clamp(-10.0, 10.0)); } }
             s.corps = Some(c); s.ack = 0; s.file.clear(); s.entree = Instant::now(); s.lacet = v["lacet"].as_f64().unwrap_or(0.0) as f32; let _ = s.tx.try_send(Message::Text(json!({"t": "dedans"}).to_string())); for (i, x) in sessions.iter() { if *i != moi { let _ = x.tx.try_send(Message::Text(json!({"t": "voyageur", "id": moi}).to_string())); } } }
-        Some("sors") => { if let Some(s) = sessions.get_mut(&moi) { if s.corps.take().is_some() { for x in sessions.values_mut() { x.vu.remove(&moi); } tous(sessions, json!({"t": "part", "id": moi})); } } }
+        Some("sors") => { if let Some(s) = sessions.get_mut(&moi) { if s.corps.take().is_some() { let mut e = Envoi::default(); let don = univers.sortie(moi, h, &mut e); if let Some((vers, pour)) = s.retour.take() { if don.as_object().is_some_and(|d| !d.is_empty()) { if let Some(b) = m.cle.ecrire(&m.scene.nom, &vers, &pour, "", &don, maintenant()) { let _ = s.tx.try_send(Message::Text(json!({"t": "bagage", "b": b}).to_string())); } } }
+            s.jeton = bagage::nombre(); let _ = s.tx.try_send(Message::Text(json!({"t": "jeton", "jeton": s.jeton}).to_string())); diffuser(sessions, e); for x in sessions.values_mut() { x.vu.remove(&moi); } tous(sessions, json!({"t": "part", "id": moi})); } } }
         Some("geste") => { let Some(s) = sessions.get_mut(&moi) else { return }; let Some(c) = s.corps.clone() else { return }; if s.gestes < 1.0 { return; } s.gestes -= 1.0; let mut e = Envoi::default(); univers.geste(moi, &c, h, v, &mut e); diffuser(sessions, e); }
+        Some("bagage") => { let Some(s) = sessions.get_mut(&moi) else { return }; if s.corps.is_none() || s.jeton.is_empty() { return; } let pour = std::mem::take(&mut s.jeton); // un seul essai par passage
+            let Some(b) = v["b"].as_str().and_then(|b| m.cle.lire(b, &pour, maintenant(), |k| m.signataires.lock().unwrap().get(k).cloned())) else { return }; if !b.retour.is_empty() && b.retour.len() <= 64 { s.retour = Some((b.cle.clone(), b.retour.clone())); } let mut e = Envoi::default(); univers.bagage(moi, &b, h, &mut e); diffuser(sessions, e); }
         Some("echo") => { if let Some(s) = sessions.get(&moi) { let _ = s.tx.try_send(Message::Text(json!({"t": "echo", "n": v["n"], "heure": h}).to_string())); } }
         _ => {}
     }
 }
+fn maintenant() -> i64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64 }
 pub fn dire(p: [f64; 3]) -> Value { json!(sorties(p)) }
 pub fn v3(p: [f64; 3]) -> V3 { p.map(|x| x as f32) }
 
 // --- le courrier du multivers (nexus.Voisins) ----------------------------------------------------------------------------
 fn signer(cle: &str, morceaux: [&str; 5], corps: &[u8]) -> String { let mut h = <Hmac<Sha256> as Mac>::new_from_slice(cle.as_bytes()).unwrap(); for x in morceaux { h.update(x.as_bytes()); h.update(b"\n"); } h.update(corps); hex::encode(h.finalize().into_bytes()) }
 async fn courrier(m: &Maison, chemin: &str, v: &(dyn Fn(&str) -> String + Sync), corps: &[u8]) -> (u16, String, String) {
-    let (de, t, n, cle, s) = (v("x-nexus-de"), v("x-nexus-heure"), v("x-nexus-numero"), v("x-nexus-cle"), v("x-nexus-signe")); let ici = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64;
+    let (de, t, n, cle, s) = (v("x-nexus-de"), v("x-nexus-heure"), v("x-nexus-numero"), v("x-nexus-cle"), v("x-nexus-signe")); let ici = maintenant();
     if (ici - t.parse::<i64>().unwrap_or(0)).abs() > 120_000 || n.len() != 36 { return (403, String::new(), String::new()); }
     let (secret, nous) = match m.voisins.get(&de) { Some(c) => (c.clone(), m.id.clone()), None => { let l = m.lien.lock().unwrap().clone(); let Some(l) = l else { return (403, String::new(), String::new()) }; if cle.len() != 64 || !cle.bytes().all(|c| c.is_ascii_hexdigit()) { return (403, String::new(), String::new()); } let Some(c) = l.commun(&cle).await else { return (403, String::new(), String::new()) }; (c, l.moi.clone()) } };
     // comparer les sceaux de deux signatures ne dit rien du temps passé
     if Sha256::digest(signer(&secret, [chemin, &t, &n, &de, &nous], corps)) != Sha256::digest(&s) { return (403, String::new(), String::new()); }
-    let (code, r) = match chemin { "/etat" => (200, json!({"id": m.id, "nom": m.scene.nom, "capacites": [format!("scene@{VERSION}")], "joueurs": false, "entree": *m.entree.lock().unwrap(), "dimensions": [{"id": format!("scene:{}", m.scene.portes[0].id), "nom": m.scene.nom, "entrer": ["simple", "tablette"]}]}).to_string()), "/connus" => (200, "[]".into()), "/porte" | "/fermer" | "/attendu" => (200, "ok".into()), _ => (404, "?".into()) };
+    // sa clé, dans un courrier que lui seul a pu signer : on saura reconnaître ses bagages
+    if chemin == "/etat" { if let Some(k) = serde_json::from_slice::<Value>(corps).ok().and_then(|o| o["cle"].as_str().map(str::to_string)).filter(|k| k.len() == 64) { let mut s = m.signataires.lock().unwrap(); s.retain(|_, n| *n != de); if s.len() < 4096 { s.insert(k, de.clone()); } } }
+    let (code, r) = match chemin { "/etat" => (200, json!({"id": m.id, "nom": m.scene.nom, "capacites": [format!("scene@{VERSION}")], "joueurs": false, "cle": m.cle.publique(), "entree": *m.entree.lock().unwrap(), "dimensions": [{"id": format!("scene:{}", m.scene.portes[0].id), "nom": m.scene.nom, "entrer": ["simple", "tablette"]}]}).to_string()), "/connus" => (200, "[]".into()), "/porte" | "/fermer" | "/attendu" => (200, "ok".into()), _ => (404, "?".into()) };
     (code, signer(&secret, ["reponse", &code.to_string(), &n, &nous, &de], r.as_bytes()), r)
 }
 /// nexus-lien, lancé à côté : il nous rend joignables par notre clé publique, à travers les box, sans rien ouvrir.

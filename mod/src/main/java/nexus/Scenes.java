@@ -12,7 +12,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * Les univers qui ne sont pas des Minecraft (docs/SCENE.md), vus de ce serveur : une porte dit au jeu du joueur où est la scène, et il s'y relie tout seul.
- * Pendant qu'il y est, son corps reste au bord de la porte : personne ne le voit, rien ne l'atteint, et rien de son sac ne passe.
+ * Pendant qu'il y est, son corps reste au bord de la porte : personne ne le voit, rien ne l'atteint, et rien de son sac ne passe : au plus une description, si l'hôte l'a voulu (Bagage).
  */
 final class Scenes {
     static final String CAPACITE = "scene@1";
@@ -26,7 +26,7 @@ final class Scenes {
     static void franchir(ServerPlayer j, Reseau.Seuils f) {
         if (!f.dedans()) { revenir(j); return; }
         if (!(j.level().getEntity(f.porte()) instanceof Porte p) || p.scene().isEmpty() || !p.ouverte() || p.distanceToSqr(j) > 100 || !j.isAlive() || j.isSpectator()) { PacketDistributor.sendToPlayer(j, new Reseau.Seuils(f.porte(), false)); return; }
-        if (AILLEURS.put(j.getUUID(), f.porte()) == null) { j.stopRiding(); j.stopUsingItem(); dire(j); }
+        if (AILLEURS.put(j.getUUID(), f.porte()) == null) { j.stopRiding(); j.stopUsingItem(); Bagage.franchir(j); dire(j); }
     }
     private static void revenir(ServerPlayer j) { if (AILLEURS.remove(j.getUUID()) != null) dire(j); }
     private static void dire(ServerPlayer j) { for (ServerPlayer x : j.server.getPlayerList().getPlayers()) montrer(x); }

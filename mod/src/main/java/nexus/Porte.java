@@ -174,12 +174,12 @@ public class Porte extends Entity {
         if (tickCount % 40 == 1) { boolean o = refus(l, sorte(), vers) == null; if (o != ouverte()) entityData.set(OUVERTE, o); }
         boolean ailleurs = Scenes.est(vers);
         if (ailleurs || !scene().isEmpty()) {   // ce n'est pas un Minecraft : le jeu de chacun s'y relie, regarde et passe tout seul
-            if (tickCount % 20 == 5) { String s = Scenes.entree(vers); if (!s.isEmpty() && !s.equals(scene())) entityData.set(SCENE, s); if (ouverte()) Preparation.viser(l, position(), 48, vers); } return;
+            if (tickCount % 20 == 5) { String s = Scenes.entree(vers); if (!s.isEmpty() && !s.equals(scene())) entityData.set(SCENE, s); if (ouverte()) { Preparation.viser(l, position(), 48, vers); if (Voisins.voisin(vers.univers()) instanceof Voisins.Voisin v) for (ServerPlayer j : l.players()) if (j.distanceToSqr(this) < 256) Bagage.annoncer(j, v); } } return;
         }
         // vers une autre machine : ses pièces se préparent chez ceux qui sont près
         if (!vers.ici() && tickCount % 100 == 1 && ouverte()) for (ServerPlayer j : l.players()) if (j.distanceToSqr(this) < 1024 && prets.add(j.getUUID())) Voisins.preparer(vers, m -> { if (!j.hasDisconnected() && j.connection.hasChannel(Reseau.Preparer.T)) m.forEach((k, b) -> net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(j, new Reseau.Preparer(k, b))); });
         // son jeu se connecte là-bas pendant qu'il approche : à la porte, il n'y a plus rien à attendre
-        if (!vers.ici() && tickCount % 20 == 4 && ouverte() && Voisins.voisin(vers.univers()) instanceof Voisins.Voisin v && !v.entree.isEmpty()) for (ServerPlayer j : l.players()) if (j.distanceToSqr(this) < Fenetre.PRES * Fenetre.PRES && j.isAlive() && j.connection.hasChannel(Reseau.Approche.T)) Voisins.annoncer(v, j.getUUID(), () -> { if (!j.hasDisconnected()) net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(j, new Reseau.Approche(v.entree)); });
+        if (!vers.ici() && tickCount % 20 == 4 && ouverte() && Voisins.voisin(vers.univers()) instanceof Voisins.Voisin v && !v.entree.isEmpty()) for (ServerPlayer j : l.players()) if (j.distanceToSqr(this) < Fenetre.PRES * Fenetre.PRES && j.isAlive() && j.connection.hasChannel(Reseau.Approche.T)) Voisins.annoncer(v, j.getUUID(), () -> { if (!j.hasDisconnected()) net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(j, new Reseau.Approche(v.entree)); if (!j.hasDisconnected() && j.distanceToSqr(this) < 256) Bagage.annoncer(j, v); });
         if (miroir != null) miroir.tour(l.getServer());
         if (Fenetre.POSSIBLE && tickCount % 10 == 5) regarder(l);
         if (!ouverte()) return;

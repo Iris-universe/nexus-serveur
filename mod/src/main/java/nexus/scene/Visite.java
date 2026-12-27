@@ -39,7 +39,7 @@ public final class Visite {
     private void lire(String e, java.util.function.Consumer<byte[]> f) { restent.incrementAndGet(); LECTEURS.execute(() -> { try { if (dehors) return; f.accept(ligne.fichier(e)); lus.incrementAndGet(); restent.decrementAndGet(); } catch (Exception x) { if (souci == null) souci = "Une partie de cet univers n'arrive pas"; System.err.println("[nexus-scene] " + x); } }); }
     private static <T> T texte(byte[] b, Class<T> c) { return c.cast(JsonParser.parseString(new String(b, java.nio.charset.StandardCharsets.UTF_8))); }
     private void bienvenue(JsonObject o) {
-        if (scene != null) throw new IllegalArgumentException("deux scènes"); Scene s = scene = new Scene(o); decaler(o.get("heure").getAsDouble()); sons = new byte[s.sons.size()][]; total = s.formes.size() + s.sons.size() + 2; lire(s.fDecor, b -> { var j = texte(b, JsonObject.class); s.decor(j); }); lire(s.fBoites, b -> s.boites(texte(b, JsonArray.class)));
+        if (scene != null) throw new IllegalArgumentException("deux scènes"); Scene s = scene = new Scene(o); if (o.has("jeton") && o.get("jeton").getAsString().matches("[0-9a-f]{32}")) jeton = o.get("jeton").getAsString(); decaler(o.get("heure").getAsDouble()); sons = new byte[s.sons.size()][]; total = s.formes.size() + s.sons.size() + 2; lire(s.fDecor, b -> { var j = texte(b, JsonObject.class); s.decor(j); }); lire(s.fBoites, b -> s.boites(texte(b, JsonArray.class)));
         // les images d'abord : une forme cherche les siennes par leur nom
         AtomicInteger im = new AtomicInteger(s.images.size()); total += s.images.size(); for (int i = 0; i < s.images.size(); i++) { int k = i; lire(s.fImage.get(i), b -> { ByteBuffer p = Forme.png(b); prets.add(() -> { peintre.image(s.images.get(k), p); if (im.decrementAndGet() == 0) { enRetard.forEach(Runnable::run); enRetard.clear(); } }); }); }
         Map<String, List<Integer>> pareils = new LinkedHashMap<>(); for (int i = 0; i < s.formes.size(); i++) pareils.computeIfAbsent(s.fForme.get(i), k -> new ArrayList<>()).add(i); total += pareils.size() - s.formes.size(); pareils.forEach((e, l) -> lire(e, b -> { Forme f = Forme.lire(b); prets.add(() -> { Runnable r = () -> { for (int i : l) { ranger(i, f); peintre.forme(i, f); } }; if (im.get() > 0) enRetard.add(r); else r.run(); }); }));
@@ -51,9 +51,9 @@ public final class Visite {
     public static void son(byte[] b) { ByteBuffer f = ByteBuffer.wrap(b).order(java.nio.ByteOrder.LITTLE_ENDIAN); if (b.length < 46 || b.length > 1 << 20 || f.getInt(0) != 0x46464952 || f.getInt(8) != 0x45564157 || f.getInt(12) != 0x20746D66 || f.getInt(16) != 16 || f.getShort(20) != 1 || f.getShort(22) != 1 || f.getInt(24) < 8000 || f.getInt(24) > 48000 || f.getShort(34) != 16 || f.getInt(36) != 0x61746164 || f.getInt(40) != b.length - 44) throw new IllegalArgumentException("son refusé"); }
     private void recu(JsonObject o) {
         switch (o.get("t").getAsString()) {
-            case "bienvenue" -> bienvenue(o); case "non" -> souci = Scene.texte(o.get("mot").getAsString(), 80); case "e" -> evenement(o);
+            case "bienvenue" -> bienvenue(o); case "jeton" -> { if (o.get("jeton").getAsString().matches("[0-9a-f]{32}")) jeton = o.get("jeton").getAsString(); } case "non" -> souci = Scene.texte(o.get("mot").getAsString(), 80); case "e" -> evenement(o);
             case "voyageur" -> { int i = o.get("id").getAsInt(); if (i != scene.moi && autres.size() < 256) autres.putIfAbsent(i, new Autre()); } case "part" -> autres.remove(o.get("id").getAsInt()); case "dedans" -> dedans = true;
-            case "menu" -> menu = o; case "echo" -> echo = (maintenant() - o.get("n").getAsDouble()) * 1000; default -> { }
+            case "menu" -> menu = o; case "bagage" -> { byte[] b = Base64.getDecoder().decode(o.get("b").getAsString()); if (b.length > 64 && b.length <= 24_064) rendu = b; } case "echo" -> echo = (maintenant() - o.get("n").getAsDouble()) * 1000; default -> { }
         }
     }
     /** h : horloges changées ; n : objets posés sur un tapis ; x : objets arrivés. */
@@ -77,6 +77,8 @@ public final class Visite {
         JsonObject o = new JsonObject(); o.addProperty("t", "entre"); if (porte != null) { o.addProperty("porte", porte); o.add("p", liste(p)); o.add("v", liste(v)); } o.addProperty("lacet", lacet); ligne.dire(o);
     }
     private static JsonArray liste(double[] v) { JsonArray a = new JsonArray(); for (double x : v) a.add(x); return a; }
+    /** Le nombre que cet univers a tiré pour nous : un bagage fait pour un autre ne vaut rien ici. Il change à chaque sortie. */ public String jeton = ""; /** Ce qu'il nous a donné en partant, pour l'univers d'où l'on vient. */ public byte[] rendu;
+    public void bagage(byte[] b) { JsonObject o = new JsonObject(); o.addProperty("t", "bagage"); o.addProperty("b", Base64.getEncoder().encodeToString(b)); ligne.dire(o); }
     public void sortir() { voyage = false; dedans = false; menu = null; JsonObject o = new JsonObject(); o.addProperty("t", "sors"); ligne.dire(o); }
     /** Avance d'autant de pas de 1/60 s que le temps passé. avance, cote : -1 à 1. */
     public void marcher(float avance, float cote, boolean saut, boolean course, float lacet) {

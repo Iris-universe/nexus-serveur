@@ -21,7 +21,7 @@ import net.neoforged.neoforge.event.entity.player.*;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
- * Un joueur passe d'un univers à l'autre. Il passe seul : son inventaire, son coffre de l'Ender, son expérience, sa vie, sa faim et ses effets restent dans l'univers où ils sont,
+ * Un joueur passe d'un univers à l'autre. Il passe seul, sauf si les deux univers ont choisi autre chose (Echanges, Bagage, Commun) : son inventaire, son coffre de l'Ender, son expérience, sa vie, sa faim et ses effets restent dans l'univers où ils sont,
  * dans sa sauvegarde ordinaire, et il les retrouve en y revenant. Les dimensions d'un même univers n'ont qu'un inventaire.
  *   partir      son jeu reçoit un billet signé : par quelle porte, vers où, à quelle place
  *   presenter   il le montre sur le seuil de l'autre (Reseau.Franchir) ; situer : il y naît au bon endroit
@@ -35,7 +35,7 @@ final class Passager {
     private record Renvoi(String mot, int fin) {} private static final Map<UUID, Renvoi> RENVOIS = new HashMap<>();
     private static MinecraftServer serveur;
 
-    static void demarrer(MinecraftServer s, Path d) { serveur = s; PORTES.clear(); ENTRE.clear(); NEUFS.clear(); RENVOIS.clear(); Anciens.demarrer(s, d); }
+    static void demarrer(MinecraftServer s, Path d) { serveur = s; PORTES.clear(); ENTRE.clear(); NEUFS.clear(); RENVOIS.clear(); Anciens.demarrer(s, d); Echanges.demarrer(s); Bagage.demarrer(); try { Commun.demarrer(s, d); } catch (IOException e) { throw new UncheckedIOException(e); } }
     private static boolean proprietaire(Player j) { return serveur.isSingleplayerOwner(j.getGameProfile()); }
     /** Survit aussi à la mort du joueur, et se sauve avec son inventaire. */
     static CompoundTag note(Player j) { CompoundTag t = j.getPersistentData(); if (!t.contains(Player.PERSISTED_NBT_TAG)) t.put(Player.PERSISTED_NBT_TAG, new CompoundTag()); return t.getCompound(Player.PERSISTED_NBT_TAG); }
@@ -60,7 +60,7 @@ final class Passager {
         PORTES.remove(u); if (serveur == null || Origine.publique().isEmpty()) return null; Anciens.presenter(u, ancien); CompoundTag p = lire(billet, u); if (p == null) return null;
         Adresse a = Adresse.CODEC.parse(NbtOps.INSTANCE, p.getCompound("vers")).result().orElse(null); if (a == null || !a.univers().equals(Univers.id())) return null;
         Voisins.Voisin v = Voisins.parSignature(p.getString("par")); if (v == null) return "Ces deux univers ne se connaissent pas"; if (!a.bonne() || serveur.getLevel(a.cle()) == null) return "cette dimension n'existe pas"; if (!Acces.entrer(a.dimension(), p.getString("sorte"))) return "cette porte n'entre pas ici";
-        CompoundTag note; try { note = note(absent(u)); } catch (IOException e) { note = new CompoundTag(); } boolean chezLui = note.getBoolean("nexus_dehors"); String trop = Voisins.trop(v, a, chezLui); if (trop != null) return trop; if (!chezLui) p.putString("de", v.id); PORTES.put(u, p); return null;
+        CompoundTag note; try { note = note(absent(u)); } catch (IOException e) { note = new CompoundTag(); } boolean chezLui = note.getBoolean("nexus_dehors"); String trop = Voisins.trop(v, a, chezLui); if (trop != null) return trop; if (!chezLui) p.putString("de", v.id); PORTES.put(u, p); Bagage.presenter(u, billet); Commun.prevoir(u); return null;
     }
     /** Avant qu'il n'entre dans un monde : sa vraie sauvegarde (en solo, le jeu garde celle de l'ouverture), et sa place s'il vient d'une porte. */
     static Optional<CompoundTag> situer(net.minecraft.server.players.PlayerList l, ServerPlayer j, Optional<CompoundTag> o) {
@@ -78,7 +78,7 @@ final class Passager {
         // par la liaison, on n'entre dans un monde solo que par une porte ; un serveur dédié garde aussi son adresse à lui
         if (porte == null && Multivers.ouvert() && !serveur.isDedicatedServer() && !proprietaire(j)) { j.connection.disconnect(Component.literal("On entre dans cet univers par une porte")); return; }
         note(j).remove("nexus_dehors"); if (porte != null) { j.setPortalCooldown(40); if (porte.contains("de")) note(j).putString("nexus_de", porte.getString("de")); }
-        if (neuf) Univers.depart(j); if (!Origine.publique().isEmpty()) Anciens.entrer(j);
+        if (neuf) Univers.depart(j); if (!Origine.publique().isEmpty()) Anciens.entrer(j); Commun.entrer(j); if (porte != null) Bagage.arriver(j);
     }
 
     // --- partir par une porte -----------------------------------------------------------------------------------------
@@ -92,28 +92,28 @@ final class Passager {
             note(j).put("nexus_seuil", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, Adresse.ici((ServerLevel) porte.level(), Porte.devant(porte.position()))).getOrThrow());
         }
         byte[] b; try { b = signer(p); } catch (IOException | RuntimeException e) { JOURNAL.error("Passage impossible", e); return; }
-        Vec3 la = porte == null ? null : porte.decor(j), ou = la != null ? la : j.position(); note(j).putBoolean("nexus_dehors", true); ENTRE.add(j.getUUID()); PacketDistributor.sendToPlayer(j, new Reseau.Partir(v.entree, ou.x, ou.y, ou.z, b)); JOURNAL.info("Départ de {} vers {} : {} ms", j.getScoreboardName(), v.nom, (System.nanoTime() - t0) / 1_000_000);
+        Vec3 la = porte == null ? null : porte.decor(j), ou = la != null ? la : j.position(); note(j).putBoolean("nexus_dehors", true); ENTRE.add(j.getUUID()); Bagage.partir(j, v, b); PacketDistributor.sendToPlayer(j, new Reseau.Partir(v.entree, ou.x, ou.y, ou.z, b)); JOURNAL.info("Départ de {} vers {} : {} ms", j.getScoreboardName(), v.nom, (System.nanoTime() - t0) / 1_000_000);
     }
     /** Son jeu n'a pas pu entrer là-bas : il reste ici. */
     static void rate(ServerPlayer j) {
         if (!ENTRE.remove(j.getUUID())) return; note(j).remove("nexus_dehors"); Renvoi e = RENVOIS.remove(j.getUUID()); if (e != null) { j.connection.disconnect(Component.literal(e.mot)); return; }
         // il était déjà dans le décor : il revient devant la porte
-        if (Miroir.cache(Acces.nom(j.level()))) Adresse.CODEC.parse(NbtOps.INSTANCE, note(j).getCompound("nexus_seuil")).result().ifPresent(a -> placer(j, a)); j.setDeltaMovement(Vec3.ZERO); j.hurtMarked = true; j.resetFallDistance();
+        if (Miroir.cache(Acces.nom(j.level()))) Adresse.CODEC.parse(NbtOps.INSTANCE, note(j).getCompound("nexus_seuil")).result().ifPresent(a -> placer(j, a)); j.setDeltaMovement(Vec3.ZERO); j.hurtMarked = true; j.resetFallDistance(); Commun.rate(j);
     }
     private static void placer(ServerPlayer j, Adresse a) {
         ServerLevel l = serveur.getLevel(a.cle()); if (l == null || j.hasDisconnected()) return; Vec3 v = Porte.arrivee(l, a), pas = Vec3.directionFromRotation(0, j.getYRot()).scale(.9); if (Porte.libre(l, v.add(pas))) v = v.add(pas); // devant la porte, pas dedans
         if (l == j.level()) j.teleportTo(l, v.x, v.y, v.z, j.getYRot(), j.getXRot()); else Acces.passer(j, new DimensionTransition(l, v, Vec3.ZERO, j.getYRot(), j.getXRot(), DimensionTransition.DO_NOTHING)); j.setPortalCooldown(40);
     }
 
-    static void tour() { if (RENVOIS.isEmpty()) return; RENVOIS.entrySet().removeIf(e -> { ServerPlayer j = serveur.getPlayerList().getPlayer(e.getKey()); if (j != null && serveur.getTickCount() > e.getValue().fin) j.connection.disconnect(Component.literal(e.getValue().mot)); return j == null || serveur.getTickCount() > e.getValue().fin; }); }
+    static void tour() { Commun.tour(); Echanges.tour(); if (RENVOIS.isEmpty()) return; RENVOIS.entrySet().removeIf(e -> { ServerPlayer j = serveur.getPlayerList().getPlayer(e.getKey()); if (j != null && serveur.getTickCount() > e.getValue().fin) j.connection.disconnect(Component.literal(e.getValue().mot)); return j == null || serveur.getTickCount() > e.getValue().fin; }); }
     /** Le temps de savoir à qui est son ancien sac : il ne range ni ne jette rien. */
     static void figer(UUID u, boolean oui) { if (oui) ENTRE.add(u); else ENTRE.remove(u); }
     /** Ce qu'il tenait à la souris ou sur sa petite grille : le jeu le jetterait par terre en partant, dans le décor. Juste avant sa sauvegarde. */
     static void ranger(Player j) { var m = j.inventoryMenu; var I = j.getInventory(); I.add(m.getCarried()); if (m.getCarried().isEmpty()) m.setCarried(net.minecraft.world.item.ItemStack.EMPTY); for (int i = 1; i <= 4; i++) { var s = m.getSlot(i).getItem(); if (!s.isEmpty()) { I.add(s); if (s.isEmpty()) m.getSlot(i).set(net.minecraft.world.item.ItemStack.EMPTY); } } }
-    private static boolean entre(Player j) { return !ENTRE.isEmpty() && ENTRE.contains(j.getUUID()); }
+    static boolean entre(Player j) { return !ENTRE.isEmpty() && ENTRE.contains(j.getUUID()); }
     static void brancher(IEventBus jeu) {
         jeu.addListener((PlayerEvent.PlayerLoggedInEvent e) -> { if (e.getEntity() instanceof ServerPlayer j && serveur != null) entrer(j); });
-        jeu.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> { if (entre(e.getEntity())) ranger(e.getEntity()); ENTRE.remove(e.getEntity().getUUID()); Anciens.sortir(e.getEntity().getUUID()); });
+        jeu.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> { if (entre(e.getEntity())) ranger(e.getEntity()); ENTRE.remove(e.getEntity().getUUID()); Anciens.sortir(e.getEntity().getUUID()); Commun.sortir(e.getEntity().getUUID()); Bagage.sortir(e.getEntity().getUUID()); });
         // le temps que son jeu construise l'autre monde, il marche encore ici, dans un décor où rien ne doit rester : il ne prend, ne jette, ne pose rien, et rien ne le touche
         jeu.addListener((ItemEntityPickupEvent.Pre e) -> { if (entre(e.getPlayer())) e.setCanPickup(TriState.FALSE); });
         jeu.addListener((PlayerXpEvent.PickupXp e) -> { if (entre(e.getEntity())) e.setCanceled(true); });

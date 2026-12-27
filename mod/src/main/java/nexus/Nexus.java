@@ -43,6 +43,8 @@ public class Nexus {
     private static void commandes(RegisterCommandsEvent e) {
         // /ancien-sac [ici] : où est resté l'inventaire commun d'avant la 0.73 ; le prendre ici si l'univers qui l'a n'existe plus
         e.getDispatcher().register(Commands.literal("ancien-sac").executes(c -> dire(c.getSource(), null, Anciens.demander(c.getSource().getPlayerOrException(), false))).then(Commands.literal("ici").executes(c -> dire(c.getSource(), null, Anciens.demander(c.getSource().getPlayerOrException(), true)))));
+        // /inventaire : où il est · /inventaire garder : le mien reste ici · /inventaire suivre
+        e.getDispatcher().register(Commands.literal("inventaire").executes(c -> { var j = c.getSource().getPlayerOrException(); String t = Commun.ou(j.getUUID()); return dire(c.getSource(), null, t.isEmpty() ? "Ton inventaire est ici. Il te suit chez : " + Commun.suit() : t); }).then(Commands.literal("garder").executes(c -> dire(c.getSource(), null, Commun.garder(c.getSource().getPlayerOrException(), true)))).then(Commands.literal("suivre").executes(c -> dire(c.getSource(), null, Commun.garder(c.getSource().getPlayerOrException(), false)))));
         // /nexus recharger : relit le dossier de l'univers, sans rien redémarrer · /nexus piece <univers:nom> [n]
         e.getDispatcher().register(Commands.literal("nexus").requires(s -> s.hasPermission(2))
             .then(Commands.literal("recharger").executes(c -> {
@@ -50,6 +52,7 @@ public class Nexus {
                 catch (RuntimeException x) { c.getSource().sendFailure(Component.literal("Rien changé. " + x.getMessage())); return 0; }
             }))
             // /nexus tic : où il est, et les chemins · /nexus tic ouvrir|fermer · /nexus tic confiance <univers> oui|non
+            .then(Echanges.commande())
             .then(Commands.literal("aurore").executes(c -> Horizon.lever(c.getSource().getServer()) ? 1 : 0))
             .then(Commands.literal("ordis").executes(c -> { String t = Ordi.etat(); c.getSource().sendSuccess(() -> Component.literal(t), false); return 1; })
                 // seulement dans l'atelier du mod : tout allumer autour, tout faire travailler

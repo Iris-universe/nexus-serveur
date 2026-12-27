@@ -2,7 +2,7 @@
 //! usine [--ecoute 127.0.0.1:26500] [--id usine] [--adresse hote:port] [--voisin ID=CLE]… [--lien PROGRAMME --cle FICHIER]
 //! usine --retard ECOUTE VERS MS : un fil plus long entre les deux, pour essayer (aller-retour de MS).
 //! usine --poids : ce que pèse chaque forme. usine --ecrire DOSSIER : les formes en .glb, pour les ouvrir ailleurs.
-use nexus_scene::{forme::*, pas::{Boite, Corps, Reglages}, serveur::*};
+use nexus_scene::{bagage::{self, Bagage}, forme::*, pas::{Boite, Corps, Reglages}, serveur::*};
 use serde_json::{json, Value};
 use std::{collections::{BTreeMap, HashMap}, f32::consts::TAU};
 
@@ -26,6 +26,8 @@ const PEINT: usize = 0; const METAL: usize = 1; const LUMIERE: usize = 2; const 
 fn n(l: usize, k: usize) -> usize { (k >> l).max(6) }
 fn b(l: usize, x: f32) -> f32 { if l == 0 { x } else { 0.0 } }
 
+/// Trois cailloux serrés.
+fn roche(t: [u32; 3]) -> Forme { Forme::new(matieres(), move |d, l| { for (i, (x, z, r)) in [(-0.1f32, -0.08f32, 0.19f32), (0.13, 0.02, 0.16), (-0.02, 0.15, 0.14)].iter().enumerate() { let k = d.mailles.get(ROCHE).map_or(0, |m| m.p.len()); d.en(ROCHE).teinte(t[i]).boule([*x, r * 0.8, *z], *r, if l == 0 { 12 } else { 6 }); let m = &mut d.mailles[ROCHE]; for p in &mut m.p[k..] { let e = 1.0 + 0.22 * bruit(p[0] * 9.0 + i as f32 * 5.0, p[1] * 9.0 + p[2] * 7.0, 0); p[0] = x + (p[0] - x) * e; p[1] *= e; p[2] = z + (p[2] - z) * e; } } }) }
 fn formes() -> BTreeMap<String, Forme> {
     let mut f = BTreeMap::new(); let mut a = |k: &str, x: Forme| { f.insert(k.to_string(), x); };
     a("dalle", Forme::new(matieres(), |d, l| { d.en(PEINT).teinte(0x8C9298); if l == 2 { d.boite([-2.0, -0.4, -2.0], [2.0, 0.0, 2.0], 0.0); return; } for i in 0..2 { for j in 0..2 { let (x, z) = (i as f32 * 2.0 - 2.0, j as f32 * 2.0 - 2.0); d.teinte(if (i + j) % 2 == 0 { 0x8C9298 } else { 0x848A91 }).boite([x + 0.015, -0.4, z + 0.015], [x + 1.985, 0.0, z + 1.985], b(l, 0.025)); if l == 0 { for (u, v) in [(0.15, 0.15), (1.85, 0.15), (0.15, 1.85), (1.85, 1.85)] { d.en(METAL).teinte(ACIER).cylindre([x + u, -0.005, z + v], 1, 0.045, 0.012, 8); d.en(PEINT); } } } } d.teinte(SOMBRE).boite([-1.99, -0.42, -1.99], [1.99, -0.06, 1.99], 0.0); }));
@@ -33,7 +35,7 @@ fn formes() -> BTreeMap<String, Forme> {
     // un tapis de 2 m, qui avance vers +X
     a("tapis", Forme::new(matieres(), |d, l| { d.en(PEINT).teinte(ORANGE); for s in [-1.0f32, 1.0] { d.boite([-1.0, 0.38, s * 0.62 - 0.05], [1.0, 0.72, s * 0.62 + 0.05], b(l, 0.02)); } d.teinte(SOMBRE); for x in [-0.75f32, 0.75] { for s in [-1.0f32, 1.0] { d.boite([x - 0.06, 0.0, s * 0.55 - 0.06], [x + 0.06, 0.45, s * 0.55 + 0.06], b(l, 0.01)); } } if l < 2 { d.en(METAL).teinte(ACIER); for i in 0..if l == 0 { 5 } else { 3 } { let x = -0.8 + i as f32 * if l == 0 { 0.4 } else { 0.8 }; d.cylindre([x, 0.52, -0.57], 2, 0.07, 1.14, n(l, 14)); } } }));
     a("ruban", Forme::new(matieres(), |d, _| { d.en(RUBAN).teinte(0xffffff).face([[-1.0, 0.62, -0.57], [1.0, 0.62, -0.57], [1.0, 0.62, 0.57], [-1.0, 0.62, 0.57]], [0.0, 1.0, 0.0]); }));
-    a("minerai", Forme::new(matieres(), |d, l| { for (i, (x, z, r)) in [(-0.1f32, -0.08f32, 0.19f32), (0.13, 0.02, 0.16), (-0.02, 0.15, 0.14)].iter().enumerate() { let k = d.mailles.get(ROCHE).map_or(0, |m| m.p.len()); d.en(ROCHE).teinte([0xA8552F, 0xB9683A, 0x8E4527][i]).boule([*x, r * 0.8, *z], *r, if l == 0 { 12 } else { 6 }); let m = &mut d.mailles[ROCHE]; for p in &mut m.p[k..] { let e = 1.0 + 0.22 * bruit(p[0] * 9.0 + i as f32 * 5.0, p[1] * 9.0 + p[2] * 7.0, 0); p[0] = x + (p[0] - x) * e; p[1] *= e; p[2] = z + (p[2] - z) * e; } } }));
+    a("minerai", roche([0xA8552F, 0xB9683A, 0x8E4527]));
     a("lingot", Forme::new(matieres(), |d, l| { d.en(METAL).teinte(0xD98A5B).boite([-0.28, 0.0, -0.13], [0.28, 0.15, 0.13], b(l, 0.045)); if l == 0 { d.teinte(0xE7A377).boite([-0.17, 0.14, -0.06], [0.17, 0.16, 0.06], 0.01); } }));
     a("plaque", Forme::new(matieres(), |d, l| { for i in 0..if l == 2 { 1 } else { 3 } { let y = i as f32 * 0.055; let e = i as f32 * 0.02 - 0.02; d.en(METAL).teinte(0xD0835A).boite([-0.33 + e, y, -0.25], [0.33 + e, y + if l == 2 { 0.16 } else { 0.045 }, 0.25], b(l, 0.012)); } }));
     // la foreuse : un corps fixe, une tête qui tourne
@@ -80,13 +82,18 @@ struct Item { id: u32, quoi: u8, ligne: usize, rang: usize, depart: f64 }
 #[derive(Clone, Copy)] struct Horloge { odo: f64, t0: f64, v: f64 }
 impl Horloge { fn a(&self, t: f64) -> f64 { self.odo + self.v * (t - self.t0) } }
 #[derive(Clone, Default)] struct Ligne { marche: bool, foreuse: f64, four: (u32, f64), presse: (u32, f64), reserve: u32 }
-struct Usine { lignes: Vec<Ligne>, horloges: BTreeMap<u16, Horloge>, items: Vec<Item>, suivant: u32, dit: BTreeMap<u16, Horloge> }
-const VITESSE: f64 = 1.6; const FORMES: [&str; 3] = ["minerai", "lingot", "plaque"];
+struct Usine { lignes: Vec<Ligne>, horloges: BTreeMap<u16, Horloge>, items: Vec<Item>, suivant: u32, dit: BTreeMap<u16, Horloge>, apports: BTreeMap<u16, Apport>, a_qui: HashMap<u32, u16>, pose: f64 }
+const VITESSE: f64 = 1.6; const FORMES: [&str; 12] = ["minerai", "lingot", "plaque", "apport_fer", "apport_cuivre", "apport_or", "apport_charbon", "apport_diamant", "apport_emeraude", "apport_redstone", "apport_lapis", "apport"];
+/// Le tapis des voyageurs : les minerais dont leur univers a parlé y passent, en copie. Un mot du bagage → une couleur ; un minerai inconnu est gris.
+const APPORT: usize = LIGNES; const BOUT: (f64, f64) = (3.0, 13.0); const ZA: f64 = 5.0;
+const TEINTES: [(&str, u32); 9] = [("fer", 0xD8AF93), ("cuivre", 0xE0734D), ("or", 0xFCDB4A), ("charbon", 0x232327), ("diamant", 0x5DECF5), ("emeraude", 0x17DD62), ("redstone", 0xFF2A1A), ("lapis", 0x2F5FD0), ("", 0xA8A8B0)];
+/// Ce qu'un voyageur a apporté : de chez qui, quoi, ce qui attend son tour, ce qui est arrivé au bout.
+struct Apport { de: String, noms: Vec<String>, file: Vec<u8>, livres: u32 }
 /// D'où à où va chaque tapis (x), le long d'une ligne.
 const BOUTS: [(f64, f64); TAPIS] = [(-15.6, -5.6), (-2.4, 5.6), (8.4, 16.4)];
 
 impl Usine {
-    fn new() -> Self { let mut u = Usine { lignes: vec![Ligne { marche: true, ..Default::default() }; LIGNES], horloges: BTreeMap::new(), items: vec![], suivant: 1, dit: BTreeMap::new() }; for l in 0..LIGNES { for r in 0..7 { u.horloges.insert(h(l, r), Horloge { odo: 0.0, t0: 0.0, v: 0.0 }); } }
+    fn new() -> Self { let mut u = Usine { lignes: vec![Ligne { marche: true, ..Default::default() }; LIGNES], horloges: BTreeMap::new(), items: vec![], suivant: 1, dit: BTreeMap::new(), apports: BTreeMap::new(), a_qui: HashMap::new(), pose: 0.0 }; u.horloges.insert(h(APPORT, 0), Horloge { odo: 0.0, t0: 0.0, v: 0.0 }); for l in 0..LIGNES { for r in 0..7 { u.horloges.insert(h(l, r), Horloge { odo: 0.0, t0: 0.0, v: 0.0 }); } }
         // elle tourne déjà depuis un moment quand on la découvre
         let mut e = Envoi::default(); for i in 0..60 * 45 { u.avancer(i as f64 / 60.0 - 45.0, &mut e); } u }
     fn regler(&mut self, k: u16, v: f64, t: f64) { let x = self.horloges.get_mut(&k).unwrap(); if x.v != v { *x = Horloge { odo: x.a(t), t0: t, v }; } }
@@ -104,12 +111,23 @@ impl Usine {
             let presse = x.marche && x.presse.0 > 0; if !presse { x.presse.1 = t + 1.25; } self.regler(h(l, 5), if presse { 0.8 } else { 0.0 }, t); if presse && t > x.presse.1 && libre(self, 2) { x.presse.0 -= 1; x.presse.1 = t + 1.25; self.poser(2, l, 2, t, &mut neufs); }
             self.regler(h(l, 6), if x.marche { 1.0 } else { 0.0 }, t); self.lignes[l] = x;
         }
-        let hs = self.changes(); if !neufs.is_empty() || !finis.is_empty() || !hs.is_empty() { let mut m = json!({"t": "e"}); if !hs.is_empty() { m["h"] = json!(hs); } if !neufs.is_empty() { m["n"] = json!(neufs); } if !finis.is_empty() { m["x"] = json!(finis); } e.tous.push(m); }
+        self.apporter(t, &mut neufs, &mut finis); let hs = self.changes(); if !neufs.is_empty() || !finis.is_empty() || !hs.is_empty() { let mut m = json!({"t": "e"}); if !hs.is_empty() { m["h"] = json!(hs); } if !neufs.is_empty() { m["n"] = json!(neufs); } if !finis.is_empty() { m["x"] = json!(finis); } e.tous.push(m); }
+    }
+    /// Le tapis des voyageurs ne tourne que s'il porte quelque chose.
+    fn apporter(&mut self, t: f64, neufs: &mut Vec<Value>, finis: &mut Vec<u32>) {
+        let k = h(APPORT, 0); let o = self.horloges[&k].a(t); while let Some(i) = self.items.iter().position(|i| i.ligne == APPORT && o - i.depart >= BOUT.1 - BOUT.0) { let x = self.items.remove(i).id; finis.push(x); if let Some(a) = self.a_qui.remove(&x).and_then(|q| self.apports.get_mut(&q)) { a.livres += 1; } }
+        let file = self.apports.iter().find(|(_, a)| !a.file.is_empty()).map(|(q, _)| *q); let reste = self.items.iter().any(|i| i.ligne == APPORT); self.regler(k, if file.is_some() || reste { VITESSE } else { 0.0 }, t);
+        if let (Some(q), true) = (file, t > self.pose) { self.pose = t + 0.6; let quoi = self.apports.get_mut(&q).unwrap().file.remove(0); self.a_qui.insert(self.suivant, q); self.poser(quoi, APPORT, 0, t, neufs); }
+    }
+    fn menu_apport(&self, qui: u16) -> Value {
+        let mut l = vec![]; match self.apports.get(&qui) { None => l.push(json!({"texte": "Ton univers ne m'a rien dit de toi"})), Some(a) => { l.push(json!({"texte": format!("« {} » dit que tu as :", a.de)})); l.extend(a.noms.iter().take(10).map(|n| json!({"texte": n}))); if a.noms.is_empty() { l.push(json!({"texte": "rien que je connaisse"})); } l.push(json!({"texte": format!("Passés au bout du tapis : {}", a.livres)})); if cadeau(a) > 0 { l.push(json!({"texte": format!("Pour toi, en sortant : {} plaques", cadeau(a))})); } } } json!({"t": "menu", "id": "apport", "titre": "Ce que tu apportes", "lignes": l})
     }
     /// Une horloge ne se dit que quand son allure change : entre deux, chacun la calcule.
     fn changes(&mut self) -> Vec<Value> { let mut r = vec![]; for (k, x) in &self.horloges { if self.dit.get(k).is_none_or(|y| y.v != x.v) { r.push(heure(*k, x)); } } self.dit = self.horloges.clone(); r }
     fn menu(&self, l: usize) -> Value { let x = &self.lignes[l]; json!({"t": "menu", "id": format!("ligne{l}"), "titre": format!("Ligne {}", l + 1), "lignes": [{"texte": if x.marche { "En marche" } else { "Arrêtée" }}, {"texte": format!("Minerai au four : {}", x.four.0)}, {"texte": format!("Lingots à la presse : {}", x.presse.0)}, {"texte": format!("Plaques en réserve : {}", x.reserve)}, {"bouton": "marche", "nom": if x.marche { "Arrêter la ligne" } else { "Relancer la ligne" }}]}) }
 }
+/// Une plaque pour deux minerais arrivés au bout, huit au plus.
+fn cadeau(a: &Apport) -> u32 { a.livres.div_ceil(2).min(8) }
 fn heure(k: u16, x: &Horloge) -> Value { json!([k, (x.odo * 10000.0).round() / 10000.0, (x.t0 * 10000.0).round() / 10000.0, x.v]) }
 
 impl Univers for Usine {
@@ -117,8 +135,18 @@ impl Univers for Usine {
     fn tour(&mut self, t: f64, e: &mut Envoi) { self.avancer(t, e); }
     fn etat(&self, _: f64) -> Vec<Value> { vec![json!({"t": "e", "tout": true, "h": self.horloges.iter().map(|(k, x)| heure(*k, x)).collect::<Vec<_>>(), "n": self.items.iter().map(|i| json!([i.id, i.quoi, h(i.ligne, i.rang), (i.depart * 1000.0).round() / 1000.0])).collect::<Vec<_>>()})] }
     fn geste(&mut self, qui: u16, c: &Corps, _: f64, g: &Value, e: &mut Envoi) {
+        if g["cible"] == "apport" && (c.p[0] - 1.8).hypot(c.p[2] - 4.2) < 4.5 { e.un.push((qui, self.menu_apport(qui))); return; }
         let quoi = g["cible"].as_str().or(g["menu"].as_str()).unwrap_or(""); let Some(l) = quoi.strip_prefix("ligne").and_then(|x| x.parse::<usize>().ok()).filter(|l| *l < LIGNES) else { return };
         if (c.p[0] + 18.3).hypot(c.p[2] - z(l) + 3.2) > 4.5 { return; } if g["bouton"] == "marche" { self.lignes[l].marche ^= true; } e.un.push((qui, self.menu(l)));
+    }
+    /// Lire sans connaître le jeu d'où il vient : les mots disent « minerai », et de quoi. Quatre par sorte, seize en tout.
+    fn bagage(&mut self, qui: u16, b: &Bagage, _: f64, _: &mut Envoi) {
+        let o = b.objets("nexus:objets"); let mut file: Vec<u8> = vec![]; for x in o.iter().filter(|x| x.mots.iter().any(|m| m == "minerai")) { let k = TEINTES.iter().position(|(m, _)| x.mots.iter().any(|y| y == m)).unwrap_or(TEINTES.len() - 1); for _ in 0..x.nombre.min(4) { if file.len() < 16 { file.push(3 + k as u8); } } }
+        println!("bagage de « {} » ({}) : {} choses, {} minerais sur le tapis", b.nom, b.voisin, o.len(), file.len()); self.apports.insert(qui, Apport { de: b.nom.clone(), noms: o.iter().map(|x| format!("{} × {}", x.nom, x.nombre)).collect(), file, livres: 0 });
+    }
+    fn sortie(&mut self, qui: u16, _: f64, _: &mut Envoi) -> Value {
+        let Some(a) = self.apports.remove(&qui) else { return Value::Null }; let n = cadeau(&a); if n == 0 { return Value::Null; } println!("cadeau : {n} plaques pour un voyageur de « {} »", a.de);
+        let png = image(16, |x, y| if (2..14).contains(&x) && (4..12).contains(&y) { if y < 6 { [0xE7, 0xA3, 0x77] } else { [0xD0, 0x83, 0x5A] } } else { [0x2B, 0x30, 0x38] }); json!({"nexus:cadeau": [{"id": "usine:plaque", "nom": "Plaque pressée", "nombre": n, "mots": ["metal", "plaque"], "couleur": "#d0835a", "image": bagage::image(&png)}]})
     }
     fn scene(&self) -> Scene {
         let mut i: Vec<Value> = vec![]; let mut bo: Vec<Boite> = vec![]; let mut bloc = |a: [f64; 3], b: [f64; 3]| bo.push(Boite { a, b, h: 0, dir: [0.0; 3] });
@@ -138,6 +166,9 @@ impl Univers for Usine {
             for x in [-11.0f64, 1.6, 12.6] { p("lampe", x, 0.0, z - 3.6, 0.0); lum.push(json!({"genre": "point", "p": [x, 4.0, z - 2.5], "couleur": [1.0, 0.74, 0.45], "force": 9.0, "portee": 11.0})); }
             for a in 0..7 { p("tuyau", -14.0 + 4.0 * a as f64, 0.3, z + 3.9, 0.0); } bloc([-16.0, 0.0, z + 3.7], [12.0, 0.5, z + 4.1]); bloc([11.4, 0.0, z + 2.0], [12.6, 2.5, z + 3.2]); bloc([-18.75, 0.0, z - 3.6], [-17.85, 1.3, z - 2.8]);
         }
+        // le tapis des voyageurs, juste à droite de la porte
+        for q in 0..5 { let x = BOUT.0 + 1.0 + 2.0 * q as f64; p("tapis", x, 0.0, ZA, 0.0); mobiles.push(json!({"f": "ruban", "p": [x, 0.0, ZA], "m": {"h": h(APPORT, 0), "genre": "defile", "k": [-1.0, 0.0]}})); } chemins.push(json!({"h": h(APPORT, 0), "points": [[BOUT.0, 0.62, ZA], [BOUT.1, 0.62, ZA]]})); tapis.push(Boite { a: [BOUT.0, 0.0, ZA - 0.67], b: [BOUT.1, 0.62, ZA + 0.67], h: h(APPORT, 0), dir: [1.0, 0.0, 0.0] });
+        p("reserve", 15.0, 0.0, ZA, 0.0); bloc([13.2, 0.0, ZA - 1.5], [16.7, 3.0, ZA + 1.5]); mobiles.push(json!({"f": "borne", "p": [1.8, 0.0, 4.2], "yaw": 180.0})); bloc([1.35, 0.0, 3.8], [2.25, 1.3, 4.6]); cib.push(json!({"id": "apport", "p": [1.8, 1.3, 4.2], "r": 0.7, "texte": "Ce que tu apportes"}));
         // la passerelle, son escalier, et d'où on voit tout
         for a in 0..9 { p("passerelle", 23.6, 4.0, -8.0 + 4.0 * a as f64, 90.0); p("garde", 24.6, 4.0, -8.0 + 4.0 * a as f64, 90.0); if a > 0 { p("garde", 22.6, 4.0, -8.0 + 4.0 * a as f64, 90.0); } p("pilier", 23.6, 0.0, -9.6 + 4.0 * a as f64, 0.0); } bloc([22.6, 3.75, -10.0], [24.6, 4.0, 26.0]); bloc([24.55, 4.0, -10.0], [24.7, 6.0, 26.0]); bloc([22.5, 4.0, -6.0], [22.65, 6.0, 26.0]); bloc([22.6, 4.0, 25.9], [24.6, 6.0, 26.0]); bloc([22.6, 4.0, -10.05], [24.6, 6.0, -9.95]);
         for k in 0..16 { let (x, y) = (22.4 - 0.36 * (15 - k) as f64, 0.25 * (k + 1) as f64); p("marche", x, y, -8.0, 90.0); bloc([x - 0.2, y - 0.25, -9.0], [x + 0.2, y, -7.0]); }
@@ -147,7 +178,7 @@ impl Univers for Usine {
         i.push(json!({"f": "terre", "p": [0, 0, 0]})); i.extend(mobiles); bo.extend(tapis);
         let decor = json!({"instances": i, "chemins": chemins, "convois": FORMES, "lumieres": lum, "particules": part, "sources": src, "cibles": cib,
             "ciel": {"haut": [0.13, 0.24, 0.42], "horizon": [0.98, 0.66, 0.42], "bas": [0.42, 0.26, 0.2], "astres": [{"dir": [0.55, 0.42, 0.72], "rayon": 9.0, "couleur": [0.86, 0.62, 0.5], "ombre": true}, {"dir": [-0.35, 0.62, 0.7], "rayon": 1.6, "couleur": [0.8, 0.82, 0.9], "ombre": true}]}, "brouillard": {"couleur": [0.93, 0.64, 0.45], "debut": 60.0, "fin": 620.0}});
-        let mut fo = formes(); fo.insert("borne".into(), Forme::new(matieres(), |d, l| { d.en(PEINT).teinte(SOMBRE).boite([-0.4, 0.0, -0.3], [0.4, 0.15, 0.3], b(l, 0.03)).teinte(CREME).boite([-0.32, 0.15, -0.2], [0.32, 1.0, 0.2], b(l, 0.05)).teinte(ORANGE).boite([-0.42, 0.98, -0.12], [0.42, 1.5, 0.1], b(l, 0.04)); d.en(ECRAN).teinte(0x80fff0).boite([-0.35, 1.04, 0.1], [0.35, 1.44, 0.115], 0.0); }));
+        let mut fo = formes(); for (k, (_, c)) in TEINTES.iter().enumerate() { fo.insert(FORMES[3 + k].into(), roche([0x77777C, *c, *c])); } fo.insert("borne".into(), Forme::new(matieres(), |d, l| { d.en(PEINT).teinte(SOMBRE).boite([-0.4, 0.0, -0.3], [0.4, 0.15, 0.3], b(l, 0.03)).teinte(CREME).boite([-0.32, 0.15, -0.2], [0.32, 1.0, 0.2], b(l, 0.05)).teinte(ORANGE).boite([-0.42, 0.98, -0.12], [0.42, 1.5, 0.1], b(l, 0.04)); d.en(ECRAN).teinte(0x80fff0).boite([-0.35, 1.04, 0.1], [0.35, 1.44, 0.115], 0.0); }));
         let sons = BTreeMap::from([("moteur".to_string(), son(1.0, |t| 0.22 * (t * 55.0 * TAU).sin() + 0.13 * (t * 110.0 * TAU).sin() + 0.08 * (t * 221.0 * TAU).sin() * (t * 7.0 * TAU).sin() + 0.06 * bruit(t * 3000.0, 0.0, 3000))), ("feu".into(), son(2.0, |t| 0.3 * bruit(t * 700.0, 3.0, 1400) * (0.7 + 0.3 * bruit(t * 6.0, 9.0, 12)))), ("presse".into(), son(1.25, |t| { let c = |d: f32| if t > d { (-(t - d) * 22.0).exp() } else { 0.0 }; 0.75 * c(0.62) * ((t * 82.0 * TAU).sin() + 0.5 * bruit(t * 2400.0, 1.0, 0)) + 0.1 * bruit(t * 5000.0, 2.0, 0) * c(0.9) }))]);
         Scene { nom: "L'usine".into(), formes: fo, images: images(), sons, decor, boites: bo, reglages: Reglages::default(), depart: [0.0, 0.05, -4.0], portes: vec![Porte { id: "minecraft", p: [0.0, 0.0, 0.0], yaw: 0.0 }], voyageur: "voyageur", commandes: json!([{"id": "agir", "nom": "Utiliser"}]) }
     }
