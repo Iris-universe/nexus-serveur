@@ -17,7 +17,7 @@ pub fn court(nom: &str) -> String {
     r.truncate(20); let r = r.trim_end_matches('_'); if r.is_empty() { "univers".into() } else { r.into() }
 }
 /// Ce qui reste d'une fois à l'autre : la clé, les univers rencontrés, le code d'invitation. Un dossier par univers.
-fn dossier(id: &str) -> PathBuf {
+pub fn dossier(id: &str) -> PathBuf {
     if let Ok(d) = std::env::var("NEXUS_UNIVERS") { return PathBuf::from(d).join(id); }
     let base = std::env::var_os("APPDATA").or_else(|| std::env::var_os("XDG_DATA_HOME")).map(PathBuf::from).or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share"))).unwrap_or_else(|| ".".into()); base.join("nexus-univers").join(id)
 }

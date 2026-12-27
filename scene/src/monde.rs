@@ -144,10 +144,12 @@ fn libre(b: &[Boite], a: [f64; 3], z: [f64; 3]) -> bool { !b.iter().any(|b| (0..
 /// Un endroit plat, dégagé et à ciel ouvert si possible, près du milieu : là où l'on pose la porte.
 fn trouver(b: &[Boite], lo: [f64; 3], hi: [f64; 3]) -> Option<([f64; 3], f64)> {
     let mi = [(lo[0] + hi[0]) / 2.0, (lo[2] + hi[2]) / 2.0]; let grand = (hi[0] - lo[0]).max(hi[2] - lo[2]).max(1.0); let pas = (grand / 40.0).max(1.0); let mut mieux: Option<(f64, [f64; 3], f64)> = None;
-    for i in 0..=40 { for k in 0..=40 { let (x, z) = (lo[0] + pas * i as f64, lo[2] + pas * k as f64); if x > hi[0] || z > hi[2] { continue; } let mut l: Vec<f64> = b.iter().filter(|b| b.a[0] <= x && b.b[0] >= x && b.a[2] <= z && b.b[2] >= z).map(|b| b.b[1]).collect(); l.sort_by(|a, b| a.total_cmp(b)); l.dedup_by(|a, b| (*a - *b).abs() < 0.3);
+    // par carrés de 4 m, chacun avec ce qui l'entoure à 2 m : on ne regarde que le voisinage
+    let mut g: HashMap<(i32, i32), Vec<Boite>> = HashMap::new(); let k = |x: f64| (x / 4.0).floor() as i32; for x in b { for u in k(x.a[0] - 2.0)..=k(x.b[0] + 2.0) { for v in k(x.a[2] - 2.0)..=k(x.b[2] + 2.0) { g.entry((u, v)).or_default().push(x.clone()); } } } let vide = vec![]; let pres = |x: f64, z: f64| g.get(&(k(x), k(z))).unwrap_or(&vide);
+    for i in 0..=40 { for k in 0..=40 { let (x, z) = (lo[0] + pas * i as f64, lo[2] + pas * k as f64); if x > hi[0] || z > hi[2] { continue; } let b = pres(x, z); let mut l: Vec<f64> = b.iter().filter(|b| b.a[0] <= x && b.b[0] >= x && b.a[2] <= z && b.b[2] >= z).map(|b| b.b[1]).collect(); l.sort_by(|a, b| a.total_cmp(b)); l.dedup_by(|a, b| (*a - *b).abs() < 0.3);
         for y in l { if !libre(b, [x - 1.6, y + 0.45, z - 1.6], [x + 1.6, y + 3.2, z + 1.6]) { continue; } let tenu = [(-1.3, -1.3), (1.3, -1.3), (-1.3, 1.3), (1.3, 1.3)].iter().filter(|(u, v)| sol(b, [x + u, y, z + v], 0.4).is_some()).count(); if tenu < 4 { continue; } let ciel = libre(b, [x - 0.3, y + 3.0, z - 0.3], [x + 0.3, 1e6, z + 0.3]);
             // la porte regarde du côté où il y a le plus de place à parcourir
-            let (mut meilleur, mut yaw) = (0.0, 0.0); for a in 0..8 { let g = a as f64 * 45.0; let (s, c) = g.to_radians().sin_cos(); let mut d = 0.0; let mut h = y; for q in 1..=20 { let (u, v) = (x - s * q as f64, z + c * q as f64); let Some(n) = sol(b, [u, h, v], 0.6) else { break }; if !libre(b, [u - 0.4, n + 0.6, v - 0.4], [u + 0.4, n + 1.8, v + 0.4]) { break; } h = n; d = q as f64; } if d > meilleur { meilleur = d; yaw = g; } }
+            let (mut meilleur, mut yaw) = (0.0, 0.0); for a in 0..8 { let g = a as f64 * 45.0; let (s, c) = g.to_radians().sin_cos(); let mut d = 0.0; let mut h = y; for q in 1..=20 { let (u, v) = (x - s * q as f64, z + c * q as f64); let b = pres(u, v); let Some(n) = sol(b, [u, h, v], 0.6) else { break }; if !libre(b, [u - 0.4, n + 0.6, v - 0.4], [u + 0.4, n + 1.8, v + 0.4]) { break; } h = n; d = q as f64; } if d > meilleur { meilleur = d; yaw = g; } }
             let note = meilleur + if ciel { 8.0 } else { 0.0 } - ((x - mi[0]).hypot(z - mi[1])) / grand * 16.0; if meilleur >= 3.0 && mieux.is_none_or(|m| note > m.0) { mieux = Some((note, [x, y, z], yaw)); } } } } mieux.map(|m| (m.1, m.2))
 }
 
@@ -157,9 +159,15 @@ pub fn solides(tri: &[[[f64; 3]; 3]], centre: Option<[f64; 2]>) -> R<(Vec<Boite>
     let grand = |t: &[[f64; 3]; 3]| (0..3).step_by(2).any(|i| (0..3).map(|k| t[k][i]).fold(f64::MIN, f64::max) - (0..3).map(|k| t[k][i]).fold(f64::MAX, f64::min) > 64.0); let mut bord = [[f64::MIN, f64::MAX]; 2];
     for (k, i) in [(0, 0), (1, 2)] { let mut l: Vec<f64> = tri.iter().filter(|t| !grand(t)).flat_map(|t| t.iter().map(move |p| p[i])).collect(); l.sort_by(|a, b| a.total_cmp(b)); let (a, z, m) = if l.is_empty() { (-70.0, 70.0, 0.0) } else { (l[0], l[l.len() - 1], l[l.len() / 2]) }; let m = centre.map_or(m, |c| c[k]); bord[k] = [(a - 30.0).max(m - 200.0), (z + 30.0).min(m + 200.0)]; }
     let mut court = Vec::with_capacity(tri.len()); for t in tri { if [(0, 0), (1, 2)].iter().all(|(k, i)| t.iter().all(|p| p[*i] >= bord[*k][0] && p[*i] <= bord[*k][1])) { court.push(*t); continue; } let mut p = t.to_vec(); for (k, i) in [(0, 0), (1, 2)] { p = couper(&p, i, bord[k][0], 1.0); p = couper(&p, i, bord[k][1], -1.0); } for k in 2..p.len() { court.push([p[0], p[k - 1], p[k]]); } } let tri = &court[..];
-    let mut aire = 0.0; for t in tri { aire += long(croix(moins(t[1], t[0]), moins(t[2], t[0]))) / 2.0; }
-    for f in [0.25, 0.35, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0] { if aire / (f * f) > 6e6 { continue; } let b = boites(tri, f); if b.len() <= BOITES { return Ok((b, f)); } }
-    Err("trop de murs et de sols : donne des formes simples nommées « …-colonly »".into())
+    // fin près de la porte, plus gros au loin : on y passe moins, et le jeu refait ses pas contre toutes ces boîtes
+    let mi = centre.unwrap_or([(bord[0][0] + bord[0][1]) / 2.0, (bord[1][0] + bord[1][1]) / 2.0]); let zone = |r: f64, dedans: bool| -> Vec<[[f64; 3]; 3]> { tri.iter().filter(|t| ((t[0][0] - mi[0]).abs().max((t[0][2] - mi[1]).abs()) < r) == dedans).copied().collect() };
+    // ce qui est plat ou droit se regroupe ; une pente fait une boîte par case : inutile d'essayer trop fin
+    let trop = |l: &[[[f64; 3]; 3]], f: f64| { let (mut a, mut p) = (0.0, 0.0); for t in l { let n = croix(moins(t[1], t[0]), moins(t[2], t[0])); let x = long(n) / 2.0; a += x; if n.iter().all(|c| c.abs() < x * 1.999) { p += x; } } a / (f * f) > 6e6 || p / (f * f) > 2.5 * BOITES as f64 };
+    for f in [0.25, 0.35, 0.5] { if trop(tri, f) { continue; } let b = boites(tri, f); if b.len() <= BOITES { return Ok((b, f)); } }
+    // tous les réglages à la fois ; le plus fin qui tient gagne
+    let l: Vec<_> = std::thread::scope(|e| { let t: Vec<_> = [(1e9, 0.75, 0.75), (90.0, 0.5, 2.0), (60.0, 0.5, 3.0), (60.0, 0.75, 4.0), (40.0, 1.0, 5.0), (40.0, 1.5, 8.0)].into_iter().map(|(r, f, g)| { let (zone, trop) = (&zone, &trop); e.spawn(move || { let (x, y) = (zone(r, true), zone(r, false)); if trop(&x, f) || trop(&y, g) { return None; } let mut b = boites(&x, f); b.extend(boites(&y, g)); Some((b, f)) }) }).collect(); t.into_iter().filter_map(|t| t.join().ok()?).collect() });
+    let mut mieux = None; for x in l { if x.0.len() <= BOITES { mieux = mieux.or(Some(x)); break; } if x.0.len() < 2 * BOITES && mieux.is_none() { mieux = Some(x); } }
+    mieux.ok_or("trop de murs et de sols : donne des formes simples nommées « …-colonly »".into())
 }
 type Cle = (i32, i32, i32, u8, i32);
 fn boites(tri: &[[[f64; 3]; 3]], f: f64) -> Vec<Boite> {
