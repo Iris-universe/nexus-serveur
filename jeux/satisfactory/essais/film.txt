@@ -1,5 +1,5 @@
 # le film : la cour, la porte, y aller, se retourner, revenir. console t.MaxFPS : le temps d'écrire chaque image
-console t.MaxFPS 30
+console t.MaxFPS 40
 camera -1100 -150 170 7 -2
 touche J
 inviter @USINE@
@@ -9,8 +9,8 @@ touche Enter
 prete 60
 camera -1000 -140 170 8 -2
 attendre 2
-film film 420
-attendre 1
+film film 520
+attendre 1.6
 tenir W
 attendre 1.1
 regard 0 0
@@ -24,5 +24,6 @@ attendre 2.4
 tenir W
 attendre 3
 lacher W
-attendre 1
+tourner 172 1.4
+attendre 1.6
 fin

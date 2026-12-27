@@ -71,7 +71,7 @@ UStaticMesh* Carre()
 	const FVector3f N(-1, 0, 0); TArray<FCoin> S = { Coin({ 0, -.5f, .5f }, N, 0, 0), Coin({ 0, .5f, .5f }, N, 1, 0), Coin({ 0, .5f, -.5f }, N, 1, 1), Coin({ 0, -.5f, -.5f }, N, 0, 1) };
 	const float Z = 0; UStaticMesh* M = Batir({ S }, { { 0, 2, 1, 0, 3, 2 } }, { { NxPart{ 0, 6, 0 } } }, { Matiere(TEXT("M_Porte")) }, &Z, false); Communs.Add(TEXT("#carre"), TStrongObjectPtr<UObject>(M)); return M;
 }
-UTextureRenderTarget2D* Toile(FIntPoint T) { UTextureRenderTarget2D* R = NewObject<UTextureRenderTarget2D>(GetTransientPackage(), NAME_None, RF_Transient); R->ClearColor = FLinearColor::Black; R->InitCustomFormat(FMath::Max(16, T.X), FMath::Max(16, T.Y), PF_B8G8R8A8, false); R->UpdateResourceImmediate(true); return R; }
+UTextureRenderTarget2D* Toile(FIntPoint T) { UTextureRenderTarget2D* R = NewObject<UTextureRenderTarget2D>(GetTransientPackage(), NAME_None, RF_Transient); R->ClearColor = FLinearColor::Black; R->TargetGamma = 2.2f; /* écrite encodée, lue telle quelle, décodée par nos matières : une seule courbe, et assez de nuances dans le noir */ R->InitCustomFormat(FMath::Max(16, T.X), FMath::Max(16, T.Y), PF_B8G8R8A8, true); R->UpdateResourceImmediate(true); return R; }
 } // namespace nxp
 using namespace nxp;
 
@@ -155,11 +155,11 @@ void FNxpScene::Ciel()
 	uint32 N; const NxLumiere* L = nx_lumieres(V, &N);
 	for (uint32 K = 0; K < N; K++)
 	{
-		if (L[K].soleil) { if (Soleil) { Lampes.Add(nullptr); continue; } Soleil = NewObject<UDirectionalLightComponent>(GetTransientPackage(), NAME_None, RF_Transient); Soleil->SetMobility(EComponentMobility::Movable); Soleil->SetIntensity(L[K].force * 2.f); Soleil->SetLightColor(FLinearColor(L[K].couleur[0], L[K].couleur[1], L[K].couleur[2]), false); Soleil->DynamicShadowDistanceMovableLight = 6000; Soleil->DynamicShadowCascades = 3; Monde->AddComponent(Soleil, FTransform(Vers(L[K].p).Rotation())); Lampes.Add(nullptr); continue; }
+		if (L[K].soleil) { if (Soleil) { Lampes.Add(nullptr); continue; } Soleil = NewObject<UDirectionalLightComponent>(GetTransientPackage(), NAME_None, RF_Transient); Soleil->SetMobility(EComponentMobility::Movable); Soleil->SetIntensity(L[K].force * PI); Soleil->SetLightColor(FLinearColor(L[K].couleur[0], L[K].couleur[1], L[K].couleur[2]), false); Soleil->DynamicShadowDistanceMovableLight = 6000; Soleil->DynamicShadowCascades = 3; Monde->AddComponent(Soleil, FTransform(Vers(L[K].p).Rotation())); Lampes.Add(nullptr); continue; }
 		UPointLightComponent* P = NewObject<UPointLightComponent>(GetTransientPackage(), NAME_None, RF_Transient); P->SetMobility(EComponentMobility::Movable); P->IntensityUnits = ELightUnits::Candelas; P->SetIntensity(L[K].force * PI); P->SetAttenuationRadius(L[K].portee * 100); P->SetCastShadows(false); P->SetLightColor(FLinearColor(L[K].couleur[0], L[K].couleur[1], L[K].couleur[2]), false); P->SetSourceRadius(4); Monde->AddComponent(P, FTransform(Vers(L[K].p))); Lampes.Add(P);
 	}
 	// la lumière du ciel, sans capture : une couleur unie vue de partout
-	USkyLightComponent* K = NewObject<USkyLightComponent>(GetTransientPackage(), NAME_None, RF_Transient); K->SetMobility(EComponentMobility::Movable); K->SourceType = SLS_SpecifiedCubemap; K->Cubemap = LoadObject<UTextureCube>(nullptr, TEXT("/Engine/EngineResources/GrayLightTextureCube.GrayLightTextureCube")); K->bLowerHemisphereIsBlack = false; K->SetIntensity(.8f); K->SetLightColor(FLinearColor(FMath::Min(1.f, Infos.horizon[0] * .6f + Infos.haut[0] * .6f), FMath::Min(1.f, Infos.horizon[1] * .6f + Infos.haut[1] * .6f), FMath::Min(1.f, Infos.horizon[2] * .6f + Infos.haut[2] * .6f))); Monde->AddComponent(K, FTransform::Identity); K->SetCaptureIsDirty();
+	USkyLightComponent* K = NewObject<USkyLightComponent>(GetTransientPackage(), NAME_None, RF_Transient); K->SetMobility(EComponentMobility::Movable); K->SourceType = SLS_SpecifiedCubemap; K->Cubemap = LoadObject<UTextureCube>(nullptr, TEXT("/Engine/EngineResources/GrayLightTextureCube.GrayLightTextureCube")); K->bLowerHemisphereIsBlack = false; K->SetIntensity(1.7f); K->SetLightColor(FLinearColor(FMath::Min(1.f, Infos.horizon[0] * .6f + Infos.haut[0] * .6f), FMath::Min(1.f, Infos.horizon[1] * .6f + Infos.haut[1] * .6f), FMath::Min(1.f, Infos.horizon[2] * .6f + Infos.haut[2] * .6f))); Monde->AddComponent(K, FTransform::Identity); K->SetCaptureIsDirty();
 }
 void FNxpScene::Cadre()
 {
@@ -167,7 +167,7 @@ void FNxpScene::Cadre()
 	const auto Bout = [&](const FVector& C, const FVector& T) { UStaticMeshComponent* M = NewObject<UStaticMeshComponent>(GetTransientPackage(), NAME_None, RF_Transient); M->SetStaticMesh(Cube()); M->SetMaterial(0, Matiere(TEXT("M_Cadre"))); M->SetCollisionEnabled(ECollisionEnabled::NoCollision); Monde->AddComponent(M, FTransform(FQuat::Identity, C, T) * Porte); };
 	Bout(FVector(0, -LARGE / 2 - BORD / 2, HAUT / 2), FVector(BORD, BORD, HAUT)); Bout(FVector(0, LARGE / 2 + BORD / 2, HAUT / 2), FVector(BORD, BORD, HAUT)); Bout(FVector(0, 0, HAUT + BORD / 2), FVector(BORD, LARGE + 2 * BORD, BORD)); Bout(FVector(0, 0, -1), FVector(BORD, LARGE + 2 * BORD, 4));
 	// vue de l'intérieur : on regarde vers dehors, donc la face qui regarde +X
-	MatRetour = Garder(UMaterialInstanceDynamic::Create(Matiere(TEXT("M_Porte")), GetTransientPackage())); MatRetour->SetScalarParameterValue(TEXT("Courbe"), Infos.jeu ? 0 : 1); MatRetour->SetScalarParameterValue(TEXT("Adapte"), 0); { static const FString Fo = FPlatformMisc::GetEnvironmentVariable(TEXT("NXP_FORCE")); MatRetour->SetScalarParameterValue(TEXT("Force"), Fo.IsEmpty() ? .28f : FCString::Atof(*Fo) / 100); }   // ici l'exposition ne bouge pas
+	MatRetour = Garder(UMaterialInstanceDynamic::Create(Matiere(TEXT("M_Porte")), GetTransientPackage())); MatRetour->SetScalarParameterValue(TEXT("Courbe"), Infos.jeu ? 0 : 1); MatRetour->SetScalarParameterValue(TEXT("Adapte"), 0);   // ici l'exposition ne bouge pas
 	 UStaticMeshComponent* M = NewObject<UStaticMeshComponent>(GetTransientPackage(), NAME_None, RF_Transient); M->SetStaticMesh(Carre()); M->SetMaterial(0, MatRetour); M->SetCastShadow(false); M->SetCollisionEnabled(ECollisionEnabled::NoCollision); Monde->AddComponent(M, FTransform(FRotator(0, 180, 0), FVector(0, 0, HAUT / 2), FVector(1, LARGE, HAUT)) * Porte);
 }
 void FNxpScene::Retour(UTextureRenderTarget2D* T) { if (MatRetour) { MatRetour->SetTextureParameterValue(TEXT("Vue"), T); MatRetour->SetScalarParameterValue(TEXT("Allumee"), T ? 1 : 0); } }
@@ -203,6 +203,15 @@ void FNxpScene::Image(const FVector& Oeil)
 	Horloges(); Dresser(Oeil); for (auto& C : Changeantes) if (UTexture2D* T = Texture(int32(nx_image_en_ce_moment(V, C.Value)))) C.Key->SetTextureParameterValue(TEXT("Image"), T);
 	if (const float C = nx_clair(V); C != VuClair) { VuClair = C; for (UMaterialInstanceDynamic* M : MatsNus) M->SetScalarParameterValue(TEXT("Clair"), C); }
 	if (Lampes.Num()) { const NxLumiere* Lu = nx_lumieres(V, &N); for (uint32 I = 0; I < N && I < uint32(Lampes.Num()); I++) if (Lampes[I] && Lu[I].h) Lampes[I]->SetIntensity(Lu[I].force * PI); }
+}
+void FNxpScene::Mire(const FTransform& O)
+{
+	const float L[] = { .005f, .01f, .02f, .05f, .1f, .18f, .3f, .5f, .8f, 1.f, 2.f, 4.f };
+	for (int32 I = 0; I < 12; I++)
+	{
+		UMaterialInstanceDynamic* M = Garder(UMaterialInstanceDynamic::Create(Matiere(TEXT("M_Porte")), GetTransientPackage())); M->SetScalarParameterValue(TEXT("Allumee"), 1); M->SetScalarParameterValue(TEXT("Courbe"), 0); M->SetScalarParameterValue(TEXT("Adapte"), 0); M->SetScalarParameterValue(TEXT("Force"), L[I]);
+		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(GetTransientPackage(), NAME_None, RF_Transient); C->SetStaticMesh(Carre()); C->SetMaterial(0, M); C->SetCastShadow(false); Monde->AddComponent(C, FTransform(FQuat::Identity, FVector(20, (I - 5.5) * 3, 3), FVector(1, 3, 3)) * O);
+	}
 }
 bool FNxpScene::Visible(const FVector& Oeil, const FVector& Vers) const { const FVector P = Porte.InverseTransformPosition(Oeil); const FVector D = Porte.InverseTransformVector(Vers); return P.X > 0 && P.X < 4000 && (D.X < .5 || P.X < 300); }
 void FNxpScene::Filmer(const FTransform& O, const FMatrix& Projection, double Pres, UTextureRenderTarget2D* T)

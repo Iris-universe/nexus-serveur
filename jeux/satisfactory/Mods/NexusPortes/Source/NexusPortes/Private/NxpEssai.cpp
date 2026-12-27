@@ -63,6 +63,7 @@ void FNxpEssai::Ordre(const TArray<FString>& O)
 	else if (C == TEXT("camera")) { PC->GetPawn()->SetActorLocation(FVector(N(1), N(2), N(3))); PC->SetControlRotation(FRotator(N(5), N(4), 0)); }
 	else if (C == TEXT("poser")) S->Poser(FTransform(FRotator(0, N(4), 0), FVector(N(1), N(2), N(3))), O[5], O.IsValidIndex(6) ? O[6] : TEXT("essai"));
 	else if (C == TEXT("inviter")) S->Inviter(O[1]);
+	else if (C == TEXT("jusqua")) { if (Limite == 0) Limite = FPlatformTime::Seconds() + 8; const bool b = S->Dedans() == (N(1) != 0); if (b || FPlatformTime::Seconds() > Limite) { Dit(b, b ? TEXT("passé") : TEXT("pas passé")); Limite = 0; Attente = 0; } else { I--; Attente = 0; } }
 	else if (C == TEXT("choix")) { if (Limite == 0) Limite = FPlatformTime::Seconds() + 30; const int32 K = S->Choix.IndexOfByPredicate([&](const FNxpChoix& Q) { return Q.Nom.Contains(O[1]); }); if (K >= 0) { S->Curseur = K; Dit(true, TEXT("au menu : ") + S->Choix[K].Nom); Limite = 0; } else if (FPlatformTime::Seconds() > Limite) { Dit(false, FString::Printf(TEXT("pas au menu (%d univers)"), S->Choix.Num())); Limite = 0; } else { I--; Attente = .1; } }
 	else if (C == TEXT("prete")) { if (Limite == 0) Limite = FPlatformTime::Seconds() + (O.IsValidIndex(1) ? N(1) : 30); if (S->Prete()) { Dit(true, FString::Printf(TEXT("scène prête, %d dessins, %.0f ms de construction"), S->Scene->Dessins, S->Scene->MsConstruire)); Limite = 0; } else if (FPlatformTime::Seconds() > Limite) { Dit(false, TEXT("scène pas prête : ") + S->Mot); Limite = 0; } else { I--; Attente = .05; } }
 	else if (C == TEXT("touche")) { Cle(O[1], true); Cle(O[1], false); }
@@ -71,6 +72,7 @@ void FNxpEssai::Ordre(const TArray<FString>& O)
 	else if (C == TEXT("souris")) S->Bouge(FVector2D(N(1), N(2)));
 	else if (C == TEXT("bouton")) S->Souris(EKeys::LeftMouseButton, N(1) != 0);
 	else if (C == TEXT("photo")) { FScreenshotRequest::RequestScreenshot(Dossier() / TEXT("photos") / O[1] + TEXT(".png"), true, false); Attente = .5; }
+	else if (C == TEXT("mire")) { if (S->Prete()) S->Scene->Mire(FTransform(FRotator(S->Tangage, S->Cap, 0), S->Pieds + FVector(0, 0, 162))); }
 	else if (C == TEXT("toile")) { if (S->VueArriere) UKismetRenderingLibrary::ExportRenderTarget(S->GetWorld(), S->VueArriere, Dossier() / TEXT("photos"), O[1] + TEXT(".png")); }
 	else if (C == TEXT("tourner")) { Tourne = N(2); Vitesse = N(1) / N(2); }
 	else if (C == TEXT("vers")) { const FVector D = FVector(N(1), N(2), N(3)) - S->Pieds - FVector(0, 0, 162); S->Cap = D.Rotation().Yaw; S->Tangage = D.Rotation().Pitch; }

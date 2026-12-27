@@ -32,6 +32,7 @@ public:
 	void Image(const FVector& Oeil);               // une fois par image, avant Filmer
 	void Filmer(const FTransform& Oeil, const FMatrix& Projection, double Pres, UTextureRenderTarget2D* T);
 	void Retour(UTextureRenderTarget2D* T);        // ce qu'on voit de chez nous, dans le cadre
+	void Mire(const FTransform& O);                // essais : des carrés de valeurs connues, pour régler les couleurs
 	FTransform Porte;                              // le bas du passage, X vers l'intérieur
 	NxInfos Infos{}; int32 Dessins = 0; double MsConstruire = 0; TMap<int32, UTexture2D*> Textures;
 	UTexture2D* Image(int32 I) { return Texture(I); }

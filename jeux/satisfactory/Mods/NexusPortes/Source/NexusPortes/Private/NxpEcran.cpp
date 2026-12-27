@@ -1,5 +1,7 @@
 #include "NxpEcran.h"
+#include "NxpScene.h"
 #include "Engine/Texture.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Rendering/DrawElements.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/Images/SImage.h"
@@ -34,6 +36,6 @@ void SNxpEcran::Dire(const FString& Bas, const FString& P, UTexture* Vue, bool b
 {
 	if (Bas != VuBas) { VuBas = Bas; TexteBas->SetText(FText::FromString(Bas)); Pied->SetVisibility(Bas.IsEmpty() ? EVisibility::Collapsed : EVisibility::HitTestInvisible); }
 	if (P != VuPanneau) { VuPanneau = P; TextePanneau->SetText(FText::FromString(P)); Panneau->SetVisibility(P.IsEmpty() ? EVisibility::Collapsed : EVisibility::HitTestInvisible); }
-	if (Vue != VuVue) { VuVue = Vue; Pinceau.SetResourceObject(Vue); Pinceau.DrawAs = ESlateBrushDrawType::Image; Image->SetVisibility(Vue ? EVisibility::HitTestInvisible : EVisibility::Collapsed); }
+	if (Vue != VuVue) { VuVue = Vue; if (Vue) { if (!Mat) Mat = TStrongObjectPtr<UMaterialInstanceDynamic>(UMaterialInstanceDynamic::Create(nxp::Matiere(TEXT("M_Ecran")), GetTransientPackage())); Mat->SetTextureParameterValue(TEXT("Vue"), Vue); Pinceau.SetResourceObject(Mat.Get()); } Pinceau.DrawAs = ESlateBrushDrawType::Image; Image->SetVisibility(Vue ? EVisibility::HitTestInvisible : EVisibility::Collapsed); }
 	Mire->SetVisibility(bMire ? EVisibility::HitTestInvisible : EVisibility::Collapsed);
 }
