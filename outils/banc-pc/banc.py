@@ -7,7 +7,7 @@
                                   lance le jeu, passe les scènes, écrit /tmp/banc-pc/NOM.json, NOM.txt et une photo par scène
   banc.py tableau NOM…            les résultats côte à côte
   banc.py arreter                 serveur, tunnel et jeu
-Scènes : vide (l'End, rien autour), terrain, marche (terrain qui arrive), base (186 machines du nexus), betes (300 créatures), porte (Immersive Portals, à 5 m), porte-pres (elle remplit presque l.écran), telephone (MCEF), tablette (la liste des univers et leur poids), pions (blocs et bêtes de mods absents chez le joueur).
+Scènes : vide (l'End, rien autour), terrain, marche (terrain qui arrive), base (186 machines du nexus), betes (300 créatures), porte (Immersive Portals, à 5 m), porte-pres (elle remplit presque l.écran), telephone (MCEF), tablette (la liste des univers et leur poids), usine (une scène vue par la porte, à 5 m) puis usine-dedans (USINE=1 au moment de servir), pions (blocs et bêtes de mods absents chez le joueur).
 Chaque scène : 6 s pour se poser, 8 s immobile, 8 s à tourner sur soi."""
 import argparse, json, math, os, re, shutil, socket, struct, subprocess, sys, time
 from pathlib import Path
@@ -18,7 +18,7 @@ def rcon(*cmds):
     def env(t, x): b = struct.pack("<ii", 1, t) + x.encode() + b"\0\0"; s.sendall(struct.pack("<i", len(b)) + b); return f.read(struct.unpack("<i", f.read(4))[0])[8:-2].decode("utf8", "replace")
     env(3, "essai"); r = [env(2, c) for c in cmds]; s.close(); return r
 def la(cmd, **k): return subprocess.run(["portable", cmd], capture_output=True, text=True, **k).stdout
-SCENES = {"vide": ("minecraft:the_end", 500.5, 80, 500.5, 0, 0), "terrain": ("minecraft:overworld", 0.5, 130, 0.5, 180, 18), "marche": ("minecraft:overworld", 0.5, 130, 0.5, 180, 18), "base": ("minecraft:overworld", 230.5, Y, 165.5, 0, 12), "betes": ("minecraft:overworld", 400.5, Y + 3, 183.5, 0, 15), "porte": ("minecraft:overworld", 600.5, Y, 205.5, 180, 0), "porte-pres": ("minecraft:overworld", 590.5, Y, 202.3, 180, 0), "telephone": ("minecraft:overworld", 0.5, 130, 0.5, 180, 18), "tablette": ("minecraft:overworld", 0.5, 130, 0.5, 180, 18), "pions": ("minecraft:overworld", 800.5, Y + 2, 180.5, 0, 10)}
+SCENES = {"vide": ("minecraft:the_end", 500.5, 80, 500.5, 0, 0), "terrain": ("minecraft:overworld", 0.5, 130, 0.5, 180, 18), "marche": ("minecraft:overworld", 0.5, 130, 0.5, 180, 18), "base": ("minecraft:overworld", 230.5, Y, 165.5, 0, 12), "betes": ("minecraft:overworld", 400.5, Y + 3, 183.5, 0, 15), "porte": ("minecraft:overworld", 600.5, Y, 205.5, 180, 0), "porte-pres": ("minecraft:overworld", 590.5, Y, 202.3, 180, 0), "telephone": ("minecraft:overworld", 0.5, 130, 0.5, 180, 18), "usine": ("minecraft:overworld", 610.5, Y, 205.5, 180, 0), "usine-dedans": ("minecraft:overworld", 610.5, Y, 201.4, 180, 0), "tablette": ("minecraft:overworld", 0.5, 130, 0.5, 180, 18), "pions": ("minecraft:overworld", 800.5, Y + 2, 180.5, 0, 10)}
 def aller(n, yaw=None): d, x, y, z, w, p = SCENES[n]; return f"execute in {d} run tp Essai {x} {y} {z} {w if yaw is None else yaw} {p}"
 def preparer(mods):
     arreter_serveur(); shutil.rmtree(S, ignore_errors=True); (S / "mods").mkdir(parents=True); (S / "libraries").symlink_to(NF / "libraries"); jar = Path(os.environ.get("JAR_SERVEUR") or max((R / "mod/build/libs").glob("nexus-*.jar"), key=os.path.getmtime)); shutil.copy(jar, S / "mods/nexus-neoforge-banc.jar")
@@ -48,10 +48,15 @@ def servir(quoi):
     arreter_serveur(); d = T / quoi; jar = os.environ.get("JAR_SERVEUR"); e = subprocess.run(["portable", "ssh-cmd"], capture_output=True, text=True).stdout.strip(); h = subprocess.run(["portable", "hote"], capture_output=True, text=True).stdout.strip()
     if jar: [x.unlink() for x in (d / "mods").glob("nexus-*.jar")]; shutil.copy(jar, d / "mods/nexus-neoforge-banc.jar")   # toujours le même nom : deux versions du mod côte à côte, et c'est l'une au hasard
     subprocess.run(["rsync", "-a", "--delete", "--exclude", "libraries", "-e", e, f"{d}/", f"{h}:{L}/serveur/"], check=True)
+    if os.environ.get("USINE"):   # un univers qui n'est pas un Minecraft (scene/), sur la même machine
+        import secrets; cle = secrets.token_hex(32); subprocess.run(["portable", "envoyer", str(max((Path.home() / ".cache/cargo-cibles/nexus-scene").glob("*/usine"), key=os.path.getmtime)), f"{L}/outils/usine"], check=True, capture_output=True)
+        subprocess.run(["portable", f"cat > {L}/serveur/voisins.json"], input=json.dumps({"port": 26692, "ecoute": "127.0.0.1", "voisins": {"usine": {"url": "http://127.0.0.1:26693", "cle": cle}}}), text=True, check=True)
+        la(f"docker rm -f {C}u; docker run -d --name {C}u --network host --cpuset-cpus 8-11 -v {L}/outils:/o nexus-banc /o/usine --ecoute 127.0.0.1:26693 --voisin atelier={cle}")
     la(f"docker run -d --name {C}s --network host --cpuset-cpus 8-11 -v {L}/serveur:/s -w /s nexus-banc bash -c 'exec java {os.environ.get('JVM_SERVEUR', '')} -Dnexus.essai.voyage=banc-pc -Xmx{os.environ.get('MEM_SERVEUR', '1500')}M @$(ls libraries/net/neoforged/neoforge/*/unix_args.txt) nogui'")
     (T / "tunnel.pid").write_text(str(ssh("-L", f"{RC}:127.0.0.1:{RC}").pid)); attendre()
     # une porte de plus, qui donne sur le sol d'un vrai paysage
     print("serveur prêt ;", rcon(f"execute positioned 590.5 {Y} 200.5 rotated 0 0 run nexus porte simple ici minecraft:overworld 3000 -9999 3000")[0])
+    if os.environ.get("USINE"): time.sleep(15); print(rcon(f"execute positioned 610.5 {Y} 200.5 rotated 0 0 run nexus porte simple usine scene:minecraft 0 0 0")[0])
 def attendre(p=None):
     for _ in range(420):
         try: return rcon("list")
@@ -75,7 +80,7 @@ def decor(mods):
         rcon(*[f"setblock {775 + (i % 50)} {Y + (i // 2000)} {186 + (i // 50) % 40} {blocs[i % len(blocs)]}" for i in range(min(1600, 1600 if blocs else 0))])
         q = [e for e in os.environ.get("BETES", "naturalist:lion naturalist:bear naturalist:elephant naturalist:giraffe occultism:fae_foliot").split()]; rcon(*[f"summon {q[i % len(q)]} {778 + (i * 7) % 45} {Y + 1} {186 + (i * 13) % 38} {{PersistenceRequired:1b,Silent:1b}}" for i in range(80)])
 def arreter_serveur():
-    la(f"docker rm -f {C}s")
+    la(f"docker rm -f {C}s {C}u")
     for n in ("tunnel", "serveur"):
         f = T / f"{n}.pid"
         if f.exists():
@@ -112,13 +117,14 @@ def jeu(a):
     for n in a.scenes.split(","):
         rcon("gamemode creative Essai", "clear Essai", aller(n)); time.sleep(1); rcon("fly" if 0 else "list")
         if n in ("telephone", "tablette"): rcon(f"item replace entity Essai weapon.mainhand with nexus:{n}"); time.sleep(1); la(f"touch {J}/mesure.txt.clic"); time.sleep(6)
+        if n == "usine-dedans": time.sleep(2); x("xdotool keydown w; sleep 1.5; xdotool keyup w"); f = x("for i in $(xdotool search --name .); do xdotool getwindowname $i; done"); "usine" in f or sys.exit("il n'est pas entré dans l'usine : " + f)
         time.sleep(6); a0 = time.time() * 1000 + dec; time.sleep(8); a1 = time.time() * 1000 + dec; d, X, YY, Z, w, p = SCENES[n]
         if n not in ("telephone", "tablette"):
             while time.time() * 1000 + dec < a1 + 8000: t1 = time.time(); k = (time.time() * 1000 + dec - a1) / 100; rcon(aller(n, w + k * 4.5) if n != "marche" else f"tp Essai {X} {YY} {Z - k * 0.8} {w} {p}"); time.sleep(max(0, .1 - time.time() + t1))
         a2 = time.time() * 1000 + dec
         if n == "marche": rcon(aller(n))
         else: rcon(aller(n)); time.sleep(.6)
-        x(f"ffmpeg -loglevel error -y -f x11grab -window_id $(xdotool search --name Minecraft | tail -1) -i $DISPLAY -frames:v 1 /banc/photos/{a.nom}-{n}.png")
+        x(f"ffmpeg -loglevel error -y -f x11grab -window_id $(xdotool search --name \"Minecraft|usine\" | tail -1) -i $DISPLAY -frames:v 1 /banc/photos/{a.nom}-{n}.png")
         fen[n] = (a0, a1, a2)
         if "Essai" not in rcon("list")[0]: print(la(f"docker logs {C} 2>&1 | grep -aE 'disconnected|IllegalState' | tail -3")); sys.exit(f"le jeu est sorti pendant « {n} »")
     suivi.kill(); m = la(f"cat {J}/mesure.txt"); subprocess.run(["portable", "recevoir", f"{L}/photos/{a.nom}-*.png", str(T)], capture_output=True); (T / f"{a.nom}.mesure").write_text(m); (T / f"{a.nom}.log").write_text(la(f"docker logs {C} 2>&1 | tail -3000"))
