@@ -133,7 +133,7 @@ fn lire_avec(f: &Path, plus: &Value, prefixe: &str, seule: bool) -> R<(Scene, Bi
     let mut decor = json!({"instances": instances, "lumieres": lumieres, "ciel": {"haut": [0.16, 0.34, 0.66], "horizon": [0.66, 0.78, 0.9], "bas": [0.3, 0.33, 0.36]}}); if let Value::Object(d) = &plus["decor"] { for (k, v) in d { if k == "instances" { decor[k].as_array_mut().unwrap().extend(v.as_array().cloned().unwrap_or_default()); } else { decor[k] = v.clone(); } } }
     formes.insert("voyageur".into(), voyageur());
     let nom = plus["nom"].as_str().map(String::from).unwrap_or_else(|| f.file_stem().map_or("Un monde".into(), |x| x.to_string_lossy().into_owned())); let sons = BTreeMap::new();
-    Ok((Scene { nom: nom.chars().take(40).collect(), formes, images, sons, decor, boites, reglages: r, depart, portes: portes.into_iter().map(|(id, p, yaw)| Porte { id: Box::leak(id.into_boxed_str()), p, yaw }).collect(), voyageur: "voyageur", commandes: json!([{"id": "agir", "nom": "Utiliser"}]), ..Default::default() }, bilan))
+    Ok((Scene { nom: nom.chars().take(40).collect(), formes, images, sons, decor, boites, reglages: r, depart, portes: portes.into_iter().map(|(id, p, yaw)| Porte { id: Box::leak(id.into_boxed_str()), p, yaw }).collect(), voyageur: "voyageur", commandes: json!([{"id": "agir", "nom": "Utiliser"}]), tic: crate::tic::Etre::lire(&plus["tic"]), ..Default::default() }, bilan))
 }
 /// Les autres visiteurs : une silhouette simple.
 pub fn voyageur() -> Forme { Forme::new(vec![Matiere::new("corps", 0.0, 0.7)], |d, l| { let n = [14, 10, 6][l]; d.teinte(0x3d6fb4).tourne([0.0; 3], 1, &[(0.0, 0.0), (0.2, 0.02), (0.27, 0.7), (0.24, 1.3), (0.0, 1.42)], n); d.teinte(0xe8c9a4).boule([0.0, 1.6, 0.0], 0.19, n); }) }

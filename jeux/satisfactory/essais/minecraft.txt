@@ -1,0 +1,40 @@
+# une porte vers un vrai monde Minecraft moddé : le voir, y entrer à pied, marcher, se retourner, revenir
+camera -600 0 160 0 0
+attendre 1
+touche J
+inviter @MINECRAFT@
+choix Minecraft
+photo 1-menu
+camera -350 0 160 0 0
+touche Enter
+portes 1
+camera -600 0 160 0 0
+prete 60
+attendre 6
+photo 1-porte
+camera -300 150 160 -25 0
+photo 2-biais
+camera -200 0 160 0 0
+attendre .5
+photo 3-pres
+cout
+tenir W
+attendre 1.5
+lacher W
+attendre .3
+dedans 1
+attendre 4
+photo 4-dedans
+cout
+tenir W
+attendre 2
+lacher W
+photo 5-loin
+regard 60 -5
+attendre .5
+photo 6-cote
+regard 180 0
+attendre .5
+photo 7-porte-de-dedans
+cout
+fin

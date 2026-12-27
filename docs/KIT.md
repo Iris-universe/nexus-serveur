@@ -22,6 +22,8 @@ Aucun port à ouvrir, aucune adresse à donner, aucun serveur au milieu, rien à
 - En Minecraft : le bouton « Ouvert à tous / Sur invitation », ou `/nexus multivers inviter NOM`.
 - En direct, un visiteur peut voir l'IP de l'hôte. `--relais` la cache (plus lent).
 
+- On peut quitter ton univers par une faille (P), vers n'importe quel autre : [FAILLES.md](FAILLES.md). `--sans-failles` l'interdit.
+
 ## Brancher un monde qui existe déjà
 
 1. **L'exporter en glTF** (`.glb`). Blender : Fichier → Exporter → glTF. Unity : le paquet glTFast. three.js : `GLTFExporter`. Godot : l'extension `outils/godot/addons/nexus`, à copier dans `addons/` du projet, puis Projet → Outils → « Exporter vers le nexus » (elle prend aussi les vrais murs du jeu, le ciel et le brouillard).
@@ -54,6 +56,16 @@ Le programme lit une ligne de JSON par événement et en écrit une par réponse
 | `horloge` {h, v} | tout ce qui est accroché à l'horloge `h` va à l'allure `v` |
 | `place` {qui, p} | déplacer quelqu'un |
 | `menu`, `voile`, `calques`… | un message du protocole, à `qui` ou à tous |
+
+## Tic peut y venir
+
+Tic est un petit programme qui se promène d'univers en univers ; il n'y en a qu'un. Rien à faire : ton univers entier lui sert de nid, avec un corps par défaut.
+
+- Un corps à toi, dans `univers.json` : `"tic": {"forme": "NOM", "axes": "x,y,z", "largeur": 0.5, "hauteur": 0.7, "marche": 2.2, "saut": 5, "gravite": 20}`. `forme` est un fichier de `formes/`. Tu dis ce que ce corps peut faire ; ce qu'il en fait vient de lui.
+- `"tic": false`, ou `--sans-tic` : il ne vient pas.
+- Il ne vient que si son hôte t'a fait confiance (`/nexus tic confiance TON_UNIVERS oui`), et par une porte ouverte.
+- Tu fermes pendant qu'il est là : il dort dans ton dossier, entier, et se réveille à la prochaine ouverture. **N'efface pas ce dossier** : ce serait le perdre.
+- Univers réglé à la main (`--voisin`) : ajoute `--joindre VOISIN=http://ADRESSE:PORT` (son courrier), sinon Tic ne peut pas repartir.
 
 ## Essayé pour de vrai
 

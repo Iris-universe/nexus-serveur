@@ -9,7 +9,7 @@ description = "Le nexus dans un autre jeu : visiter et héberger des univers, en
 crate-type = ["staticlib", "rlib"]
 
 [dependencies]
-nexus-scene = { path = "../scene", default-features = false }
+nexus-scene = { path = "../scene" }
 nexus-lien = { path = "../lien" }
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "net"] }
 serde_json = "1"
@@ -32,3 +32,15 @@ incremental = true
 [[example]]
 name = "visite"
 path = "essais/visite.rs"
+
+[[example]]
+name = "univers"
+path = "essais/univers.rs"
+
+[[example]]
+name = "accueil"
+path = "essais/accueil.rs"
+
+[[example]]
+name = "vivant"
+path = "essais/vivant.rs"

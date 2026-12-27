@@ -34,7 +34,7 @@ public final class Ecoute {
         Passage envers(Level ici) { Vec3 c = versLa.apply(vec(trou.milieu())), d = versLa.apply(vec(trou.milieu().add(trou.droite(), new Vector3d()))).subtract(c), h = versLa.apply(vec(trou.milieu().add(trou.haut(), new Vector3d()))).subtract(c); return new Passage(ici, new Ouie.Trou(v(c), v(d.normalize()), v(h.normalize()), trou.l() * d.length(), trou.h() * h.length()), versLa, versIci); }
         Passage bouger(Vec3 k) { return new Passage(la, new Ouie.Trou(trou.milieu().add(v(k), new Vector3d()), trou.droite(), trou.haut(), trou.l(), trou.h()), p -> versIci.apply(p).add(k), p -> versLa.apply(p.subtract(k))); }
     }
-    static final class Voix {
+    static final class Voix { /** Le bruit d'une faille, là où est le joueur, même dans une scène. */ boolean nous;
         Level monde; Vec3 decale = Vec3.ZERO; float force = -1, clair = 1; boolean dehors, tete, pose; final long ne = net.minecraft.Util.getMillis(); /** Son monde n'existe plus : une boucle s'éteint d'ici là (ms). */ long fin; double x, y, z;
     }
     private static final Map<SoundInstance, Voix> VOIX = new IdentityHashMap<>(); private static final Map<SoundInstance, Level> ATTENTE = new WeakHashMap<>();
@@ -52,8 +52,8 @@ public final class Ecoute {
     public static boolean jouer(SoundInstance s) {
         ClientLevel ici = chezLui(); if (ici == null) return true; Level m = ATTENTE.remove(s); if (m == null) m = mc().level; if (m == null) m = ici; Voix deja = VOIX.get(s); if (deja != null) return true;
         if (Bascule.prepare()) return false;   // le monde qu'on construit à côté se tait encore
-        Voix x = new Voix(); x.monde = m; x.tete = s.isRelative() || s.getSource() == SoundSource.MUSIC || s.getSource() == SoundSource.MASTER || s.getSource() == SoundSource.VOICE;
-        if (x.tete) { if (Ailleurs.dedans() || m != ici) return false; VOIX.put(s, x); return true; }
+        Voix x = new Voix(); x.monde = m; x.nous = s.getLocation().getNamespace().equals("nexus") && s.getLocation().getPath().startsWith("faille.") && Ailleurs.dedans(); x.tete = x.nous || s.isRelative() || s.getSource() == SoundSource.MUSIC || s.getSource() == SoundSource.MASTER || s.getSource() == SoundSource.VOICE;
+        if (x.nous) { VOIX.put(s, x); return true; } if (x.tete) { if (Ailleurs.dedans() || m != ici) return false; VOIX.put(s, x); return true; }
         if (doublon(s, x)) return false; viser(s, x, ici); if (x.dehors && x.force <= 0 && !(s instanceof TickableSoundInstance && s.isLooping() && m != ici)) return false; if (x.dehors && !place(s, x)) return false;
         VOIX.put(s, x); return true;
     }
@@ -65,7 +65,7 @@ public final class Ecoute {
     /** Sa force, même avant que le jeu ait choisi le fichier à jouer. */ private static float demande(SoundInstance s) { return s.getSound() == null ? 1 : s.getVolume(); }
     /** Où il est, ce qu'on en entend : rempli dans `x`. */
     private static void viser(SoundInstance s, Voix x, ClientLevel ici) {
-        if (x.tete) { x.dehors = Ailleurs.dedans(); x.force = x.dehors ? 0 : 1; x.clair = 1; return; }
+        if (x.nous) { x.dehors = false; x.force = x.clair = 1; return; } if (x.tete) { x.dehors = Ailleurs.dedans(); x.force = x.dehors ? 0 : 1; x.clair = 1; return; }
         Vec3 p = new Vec3(s.getX(), s.getY(), s.getZ()).add(x.decale); if (x.monde == ici && visite == null) { x.dehors = false; x.force = x.clair = 1; x.x = p.x; x.y = p.y; x.z = p.z; return; }
         x.dehors = true; Vec3 o = oreille(); Ouie.Entendu m = null; for (Passage q : ouvertures()) if (q.la == x.monde || q.la == null && x.monde == ici) { var e = Ouie.entendre(v(o), v(q.versIci.apply(p)), q.trou); if (m == null || e.force() / (1 + e.chemin()) > m.force() / (1 + m.chemin())) m = e; }
         if (m == null) { x.force = 0; x.clair = .05f; return; } x.force = m.force(); x.clair = m.clair(); x.x = o.x + m.x(); x.y = o.y + m.y(); x.z = o.z + m.z();
@@ -114,7 +114,8 @@ public final class Ecoute {
     /** L'oreille et tout ce qu'elle entend font le même saut, en même temps : on n'entend rien bouger. Sans ça, l'oreille arrive une image après les sons. */
     private static void suivre(Vec3 k) {
         SoundEngine m = mc().getSoundManager().soundEngine; VOIX.forEach((s, x) -> { if (x.tete) return; Vec3 p = ou(s, new Vec3(s.getX(), s.getY(), s.getZ())).add(k); x.x += k.x; x.y += k.y; x.z += k.z; var c = m.instanceToChannel.get(s); if (c != null) c.execute(q -> q.setSelfPosition(p)); });
-        Camera c = mc().gameRenderer.getMainCamera(); c.setPosition(c.getPosition().add(k)); var t = m.listener.getTransform(); m.listener.setTransform(new com.mojang.blaze3d.audio.ListenerTransform(t.position().add(k), t.forward(), t.up()));
+        Camera c = mc().gameRenderer.getMainCamera(); c.setPosition(c.getPosition().add(k)); if (!m.loaded) return; // pas de carte son : OpenAL n'est pas ouvert, et l'appeler casserait le passage
+        var t = m.listener.getTransform(); m.listener.setTransform(new com.mojang.blaze3d.audio.ListenerTransform(t.position().add(k), t.forward(), t.up()));
     }
     static boolean decor(Level l) { return l != null && l.dimension().location().getNamespace().equals("nexus") && l.dimension().location().getPath().startsWith("miroir"); }
     /** Le serveur d'arrivée redit, une seconde plus tard, ce qui vient de sonner dans le monde quitté : il l'a déjà entendu. */

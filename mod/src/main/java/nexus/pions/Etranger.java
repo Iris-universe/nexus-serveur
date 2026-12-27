@@ -107,7 +107,7 @@ public final class Etranger {
         r.playToServer(Touche.T, Touche.C, (p, c) -> Gestes.touche((net.minecraft.server.level.ServerPlayer) c.player(), p));
     }
     public static void brancher(IEventBus bus, IEventBus jeu) {
-        jeu.addListener((ServerStartedEvent e) -> Accueil.preparer(e.getServer())); jeu.addListener((ServerStoppedEvent e) -> { Accueil.vider(); Regles.serveur(Regles.VIDE); });
+        jeu.addListener((ServerStartedEvent e) -> Accueil.preparer(e.getServer())); jeu.addListener((ServerStoppedEvent e) -> { Accueil.vider(); Panorama.vider(); Regles.serveur(Regles.VIDE); });
         Pesees.brancher(jeu); Gestes.brancher(jeu); Declares.brancher(bus);
     }
     private Etranger() {}

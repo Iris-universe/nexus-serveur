@@ -58,7 +58,7 @@ public final class Aisance {
     private static void shaders(boolean oui) { try { Object api = Class.forName("net.irisshaders.iris.api.v0.IrisApi").getMethod("getInstance").invoke(null), c = api.getClass().getMethod("getConfig").invoke(api); if ((boolean) Class.forName("net.irisshaders.iris.api.v0.IrisApiConfig").getMethod("areShadersEnabled").invoke(c) != oui) Class.forName("net.irisshaders.iris.api.v0.IrisApiConfig").getMethod("setShadersEnabledAndApply", boolean.class).invoke(c, oui); } catch (ReflectiveOperationException | RuntimeException e) { /* pas d'Iris */ } }
     /** « /qualite » : ce qui est choisi ; « /qualite leger|normal|beau|auto » : changer, options du jeu comprises. */
     private static void commande(RegisterClientCommandsEvent e) {
-        var r = net.minecraft.commands.Commands.literal("qualite").executes(c -> { dire("Qualité : " + nom(profil) + (REGLE.cran() == 0 ? "" : ", baissée de " + REGLE.cran() + " sur " + Regulateur.CRANS) + " · " + ips + " images/s"); return 1; });
+        var r = net.minecraft.commands.Commands.literal("qualite").executes(c -> { dire("Qualité : " + nom(profil) + (REGLE.cran() == 0 ? "" : ", baissée de " + REGLE.cran() + " sur " + Regulateur.CRANS) + " · " + ips + " images/s · " + nexus.client.Panoramas.mesure()); return 1; });
         for (Choix x : Choix.values()) r.then(net.minecraft.commands.Commands.literal(x.name().toLowerCase(Locale.ROOT)).executes(c -> { CHOIX.set(x); spec.save(); profil = x == Choix.AUTO ? deviner() : Profil.valueOf(x.name()); REGLE.remettre(); regler(profil); Minecraft.getInstance().levelRenderer.allChanged(); dire("Qualité : " + nom(profil)); return 1; }));
         e.getDispatcher().register(r);
     }
@@ -84,6 +84,9 @@ public final class Aisance {
     /** Combien de portes montrent l'autre monde en direct dans une image (client/Vues) ; jamais moins d'une. */
     public static int portes() { if (ESSAI.length > 0) return ESSAI[0]; int c = REGLE.cran(); return c == 0 ? profil.portes : c < 3 ? Math.max(1, profil.portes / 2) : 1; }
     /** Sons d'autres mondes en même temps (client/Ecoute). */ public static int voix() { return REGLE.cran() < 3 ? profil.voix : profil.voix / 2; }
+    /** Jusqu'où dessiner le paysage au-delà des chunks, en blocs (client/Panoramas) ; 0 : rien. */
+    public static int panorama(int portee) { int c = REGLE.cran(), p = profil == Profil.LEGER ? 512 : profil == Profil.NORMAL ? 1024 : 2048; return c >= 4 ? 0 : Math.min(portee, c >= 2 ? p / 2 : p); }
+    /** Ses mailles les plus fines : 0 pour deux blocs, 1 pour quatre. */ public static int mailles() { return profil == Profil.LEGER || REGLE.cran() > 0 ? 1 : 0; }
     private static int creatures() { int c = REGLE.cran(); return c < 2 ? profil.creatures : c < 4 ? profil.creatures / 2 : profil.creatures / 4; }
     public static boolean shadersCoupes() { return profil == Profil.LEGER || REGLE.cran() >= 4; }
     private static int restent, minute;

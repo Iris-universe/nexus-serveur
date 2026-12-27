@@ -28,6 +28,7 @@ public final class Nid {
     /** @param puce elle a un firmware @param radio sa puce capte les antennes @param montre 0 rien, 1 anneau, 2 matrice, 3 hologramme, 4 projecteur, 5 nid-jeu, 6 quatre dimensions */
     record Puce(boolean puce, boolean radio, int montre, boolean son, boolean mouvement) {}
     static final int ANNEAU = 1, MATRICE = 2, HOLOGRAMME = 3; public static final int PROJECTION = 4, JEU = 5, QUATRE = 6; private static final List<String> MONTRES = List.of("", "anneau", "matrice", "hologramme");
+    /** Il vient d'arriver et n'est encore nulle part : l'univers d'où il vient, dont la porte le fera sortir. */ private static String parOu = "";
     private static final Puce RIEN = new Puce(false, false, 0, false, false); private static final Map<String, Puce> PUCES = new ConcurrentHashMap<>();
     static Puce puce(String id) { return PUCES.computeIfAbsent(id, Nid::lire); }
     static boolean utile(String id) { return puce(id) != RIEN; }
@@ -66,7 +67,9 @@ public final class Nid {
         return new Appareil(t + "-" + (ou.getX() * 64 + chef.x()) + "-" + (ou.getY() * 64 + chef.y()) + "-" + (ou.getZ() * 64 + chef.z()), chef.boite().getCenter().add(Vec3.atLowerCornerOf(ou)), radio, son, mvt, v, List.copyOf(projos));
     }
     /** Un endroit où il peut être en ce moment. `nets` : les réseaux qui y arrivent, par le câble ou par la radio de sa puce. */
-    private record Lieu(String nom, ServerLevel l, Vec3 p, Set<Integer> nets, Appareil a, Set<BlockPos> blocs, boolean passerelle, ServerPlayer j, CubionTuyau t) { boolean relie(Set<Integer> n) { return !Collections.disjoint(nets, n); } }
+    private record Lieu(String nom, ServerLevel l, Vec3 p, Set<Integer> nets, Appareil a, Set<BlockPos> blocs, boolean passerelle, ServerPlayer j, CubionTuyau t) { boolean dehors() { return nom.equals(DEHORS); } boolean relie(Set<Integer> n) { return !Collections.disjoint(nets, n); } }
+    /** L'univers entier : il s'y promène dans son corps d'ici (Promeneur). Rien à poser. `"tic": false` dans univers.json : cet univers ne le reçoit pas ; `"tic": {"libre": false}` : seulement dans ses appareils. */
+    static final String DEHORS = "univers"; static volatile boolean accueille = true, libre = true; private static final int AUTOUR = 24;
     private static final int LIEUX_MAX = Integer.getInteger("nexus.nid.lieux", 4000), OFFERTS = 12; private static List<Lieu> fixes = List.of(); private static boolean sale = true; private static final Set<CubionTuyau> ROULANTS = Collections.newSetFromMap(new WeakHashMap<>());
     static void changer() { sale = true; }
     static void roulant(CubionTuyau t, boolean la) { if (la) ROULANTS.add(t); else ROULANTS.remove(t); }
@@ -168,12 +171,12 @@ public final class Nid {
         catch (IOException e) { JOURNAL.warn("Le nid ne démarre pas : {}", e.toString()); }
     }
     /** Le jeu s'arrête : s'il est là et qu'un chemin est ouvert, il a cinq secondes pour partir s'il en a envie. Sinon il dort ici, entier. */
-    static void partir(MinecraftServer s) { arret = true; if (ecoute == null || tic == null && !route || Toile.passages(s).isEmpty() && apporte) return; long fin = System.currentTimeMillis() + 5000; s.managedBlock(() -> { java.util.concurrent.locks.LockSupport.parkNanos(2_000_000); return tic == null && !route || System.currentTimeMillis() > fin; }); }
+    static void partir(MinecraftServer s) { arret = true; if (ecoute == null || tic == null && !route || sortes(s).isEmpty() && apporte) return; long fin = System.currentTimeMillis() + 5000; s.managedBlock(() -> { java.util.concurrent.locks.LockSupport.parkNanos(2_000_000); return tic == null && !route || System.currentTimeMillis() > fin; }); }
     static void arreter() {
         if (invite != null) { try { invite.getOutputStream().close(); if (!invite.waitFor(4, TimeUnit.SECONDS)) invite.destroy(); } catch (IOException | InterruptedException e) { invite.destroy(); } }
         if (ecoute != null) { ecoute.stop(0); ((ExecutorService) ecoute.getExecutor()).shutdownNow(); } ecoute = null; vider();
     }
-    private static void vider() { fixes = List.of(); sale = true; COURRIER.clear(); RATES.clear(); PUCES.clear(); ROULANTS.clear(); VUS.clear(); tic = null; dernier = lance = 0; apporte = arret = route = false; invite = null; chez = null; bruits = secousses = 0; sonne = secoue = 0; avant = null; ecran = null; TERRAINS.clear(); NidJeu.vider(); MOYENS.clear(); relu = 0; }
+    private static void vider() { parOu = ""; fixes = List.of(); sale = true; COURRIER.clear(); RATES.clear(); PUCES.clear(); ROULANTS.clear(); VUS.clear(); tic = null; dernier = lance = 0; apporte = arret = route = false; invite = null; chez = null; bruits = secousses = 0; sonne = secoue = 0; avant = null; ecran = null; TERRAINS.clear(); Promeneur.vider(); maison = null; confiance = null; NidJeu.vider(); MOYENS.clear(); relu = 0; }
 
     // --- parler au nid d'à côté : cette machine seulement, avec la clé -------------------------------------------------------------------
     private static void demande(HttpExchange x) {
@@ -187,39 +190,46 @@ public final class Nid {
     }
     private record Etat(String lieu, JsonObject montre) {}
     private static Etat tic; private static long dernier; private static Lieu avant; private static int bruits, secousses; private static double sonne, secoue; private static long demandes; /** Il dort ici, entre deux univers. */ private static boolean route; /** Ce que son nid dit de lui quand il est ailleurs : {univers, route, vu}. */ private static JsonObject chez;
-    private static JsonArray liste(Object... l) { JsonArray a = new JsonArray(); for (Object o : l) if (o instanceof Number n) a.add(n); else if (o instanceof JsonElement e) a.add(e); else a.add(String.valueOf(o)); return a; }
+    static JsonArray liste(Object... l) { JsonArray a = new JsonArray(); for (Object o : l) if (o instanceof Number n) a.add(n); else if (o instanceof JsonElement e) a.add(e); else a.add(String.valueOf(o)); return a; }
     /** Un battement : où il est, ce qu'il montre, ce qu'il veut faire ; en retour, les endroits et les chemins de cet instant. */
     private static JsonObject repondre(JsonObject o) {
-        demandes++; dernier = System.currentTimeMillis(); chez = o.has("chez") && o.get("chez").isJsonObject() ? o.getAsJsonObject("chez") : null; route = o.has("route") || chez != null && chez.get("route").getAsBoolean(); boolean la = o.has("ici") && o.get("ici").getAsBoolean(); String lieu = Univers.texte(o, "lieu", ""), venu = Univers.texte(o, "venu", ""); List<Lieu> tous = tous(serveur); Set<Integer> net = Toile.dehors(); JsonObject r = new JsonObject();
+        demandes++; dernier = System.currentTimeMillis(); chez = o.has("chez") && o.get("chez").isJsonObject() ? o.getAsJsonObject("chez") : null; route = o.has("route") || chez != null && chez.get("route").getAsBoolean(); boolean la = o.has("ici") && o.get("ici").getAsBoolean(); String lieu = Univers.texte(o, "lieu", ""), venu = Univers.texte(o, "venu", ""); List<Lieu> tous = tous(serveur); Lieu ici = libre ? new Lieu(DEHORS, Promeneur.la() ? Promeneur.monde() : serveur.overworld(), Promeneur.ou(), Set.of(), null, Set.of(), false, null, null) : null; if (la && tic == null) parOu = venu; Set<Integer> net = Toile.dehors(); JsonObject r = new JsonObject();
         for (JsonElement e : Univers.liste(o, "courrier")) { JsonObject m = e.getAsJsonObject(); envoyer(m.get("vers").getAsString(), m.getAsJsonObject("msg")); }
-        Lieu cur = null; if (la) for (Lieu x : tous) if (x.nom.equals(lieu)) cur = x;
+        Lieu cur = null; if (la) for (Lieu x : tous) if (x.nom.equals(lieu)) cur = x; if (la && ici != null && lieu.equals(DEHORS)) cur = ici;
+        boolean promene = cur != null && cur.dehors();
         if (cur != null && avant != null && !cur.nom.equals(avant.nom)) { bruits = secousses = 0; sonne = secoue = 0; }
-        Set<String> portes = new TreeSet<>(), entrees = new TreeSet<>(); Map<String, Toile.Passage> passages = new HashMap<>(); for (var p : Toile.passages(serveur)) { if (RATES.getOrDefault(p.univers(), 0L) > dernier) continue; passages.put(p.univers(), p); if (tous.stream().anyMatch(x -> x.relie(p.reseaux()))) entrees.add(p.univers()); if (cur != null && cur.relie(p.reseaux())) portes.add(p.univers()); }
+        Set<String> portes = new TreeSet<>(), entrees = new TreeSet<>(); Map<String, Toile.Passage> passages = new HashMap<>(), venues = new HashMap<>(); for (var p : Toile.passages(serveur)) { if (RATES.getOrDefault(p.univers(), 0L) > dernier) continue; if (accueille && (ici != null || tous.stream().anyMatch(x -> x.relie(p.reseaux())))) entrees.add(p.univers()); venues.putIfAbsent(p.univers(), p); if (!sur(p.univers())) continue; passages.put(p.univers(), p); if (promene || cur != null && cur.relie(p.reseaux())) portes.add(p.univers()); }
         List<Lieu> l = new ArrayList<>(); Vec3 pres = null; ServerLevel monde = null;
-        if (cur != null) { Lieu c = cur; for (Lieu x : tous) if (x == c || x.relie(c.nets)) l.add(x); pres = c.p; monde = c.l; }
+        if (promene) { l.add(cur); if (Promeneur.la()) for (Lieu x : tous) if (x.l == cur.l && x.p.distanceToSqr(cur.p) < AUTOUR * AUTOUR) l.add(x); pres = cur.p; monde = cur.l; }
+        else if (cur != null) { Lieu c = cur; for (Lieu x : tous) if (x == c || x.relie(c.nets)) l.add(x); pres = c.p; monde = c.l; }
         else if (la && !lieu.isEmpty() && avant != null) { // son appareil n'est plus là : le plus proche encore relié
             for (Lieu x : tous) if (x.l == avant.l && !x.nets.isEmpty() && x.p.distanceToSqr(avant.p) < 128 * 128) l.add(x); pres = avant.p; monde = avant.l; }
-        else if (passages.containsKey(venu)) { var p = passages.get(venu); for (Lieu x : tous) if (x.relie(p.reseaux())) l.add(x); pres = p.ici(); monde = serveur.getLevel(p.monde()); }
+        else if (venues.containsKey(venu)) { var p = venues.get(venu); for (Lieu x : tous) if (x.relie(p.reseaux())) l.add(x); pres = p.ici(); monde = serveur.getLevel(p.monde()); }
         else { for (Lieu x : tous) if (x.relie(net)) { l.add(x); if (x.passerelle && pres == null) { pres = x.p; monde = x.l; } }
             if (la && l.isEmpty()) l.addAll(tous); // il dormait ici pendant que le jeu redémarrait : il se réveille dans un appareil d'ici
             if (pres == null && !l.isEmpty()) { pres = l.getFirst().p; monde = l.getFirst().l; } }
         Vec3 q = pres; ServerLevel w = monde; if (q != null) l.sort(Comparator.comparingDouble((Lieu x) -> x.l == w ? x.p.distanceToSqr(q) : 1e12 + x.p.distanceToSqr(q))); if (cur != null) { l.remove(cur); l.addFirst(cur); }
+        if (ici != null && !promene) l.add(cur != null || !l.isEmpty() && la && !lieu.isEmpty() && avant != null ? 1 : 0, ici); // dehors est toujours à côté ; celui qui arrive y arrive
         // les plus proches, et quelques places gardées pour les autres mondes, derrière une porte
-        List<Lieu> choix = new ArrayList<>(); int loin = (int) Math.min(3, l.stream().filter(x -> x.l != w).count()); for (Lieu x : l) if (x.l == w && choix.size() < OFFERTS - loin) choix.add(x); for (Lieu x : l) if (x.l != w && choix.size() < OFFERTS) choix.add(x);
-        JsonArray noms = new JsonArray(); for (Lieu x : choix) noms.add(x.nom); r.add("lieux", noms); r.addProperty("moi", Univers.id()); r.addProperty("arret", arret); r.addProperty("internet", cur != null && cur.relie(net)); r.addProperty("entree", !arret && tous.stream().anyMatch(x -> x.relie(net)));
+        List<Lieu> choix = new ArrayList<>(); int loin = (int) Math.min(3, l.stream().filter(x -> x.l != w && !x.dehors()).count()); for (Lieu x : l) if ((x.l == w || x.dehors()) && choix.size() < OFFERTS - loin) choix.add(x); for (Lieu x : l) if (x.l != w && !x.dehors() && choix.size() < OFFERTS) choix.add(x);
+        JsonArray noms = new JsonArray(); for (Lieu x : choix) noms.add(x.nom); r.add("lieux", noms); r.addProperty("moi", Univers.id()); r.addProperty("arret", arret); r.addProperty("internet", cur != null && (promene || cur.relie(net))); r.addProperty("entree", !arret && accueille && (ici != null || tous.stream().anyMatch(x -> x.relie(net))));
         JsonArray a = new JsonArray(), b = new JsonArray(), c = new JsonArray(); portes.forEach(a::add); entrees.forEach(b::add); passages.keySet().forEach(c::add); r.add("portes", a); r.add("entrees", b); r.add("passages", c);
         JsonArray recu = new JsonArray(); COURRIER.forEach((u, f) -> { JsonObject m; while ((m = f.poll()) != null) { JsonObject e = new JsonObject(); e.addProperty("de", u); e.add("msg", m); recu.add(e); } }); r.add("courrier", recu);
         // qui pourrait le voir : les joueurs près d'un appareil qui le montre
-        int vus = 0; for (ServerPlayer j : serveur.getPlayerList().getPlayers()) if (!j.isSpectator()) for (Lieu x : tous) if ((x.j == j || x.a != null && (x.a.vitrine != null || !x.a.projos.isEmpty()) && x.l == j.level() && x.p.distanceToSqr(j.position()) < 24 * 24) && (cur != null ? x.relie(cur.nets) : x.relie(net))) { vus++; break; } r.addProperty("vus", Math.min(3, vus));
-        ecran = ecran(cur, tous); if (cur != null) { sentir(cur, r); if (cur.t != null && cur.t.roule()) { int[] f = cur.t.ticFait(); r.add("moteur", liste(liste("avance", f[0], f[1]), liste("tourne", f[2], f[3]))); if (o.has("bouge")) { int[] v = new int[2]; for (JsonElement e : Univers.liste(o, "bouge")) { JsonArray z = e.getAsJsonArray(); int n = z.get(0).getAsString().equals("avance") ? 0 : z.get(0).getAsString().equals("tourne") ? 1 : -1; if (n >= 0) v[n] = Math.clamp((int) z.get(1).getAsDouble(), -100, 100); } cur.t.tic(v[0], v[1]); } } avant = cur; }
-        else if (!la) avant = null;
+        int vus = 0; ServerLevel chezLui = promene ? cur.l : null; Vec3 lui = promene ? cur.p : null; Lieu la1 = cur; for (ServerPlayer j : serveur.getPlayerList().getPlayers()) if (!j.isSpectator()) {
+            if (ici != null && (la1 == null && !Miroir.cache(Acces.nom(j.level())) || promene && j.level() == chezLui && j.position().distanceToSqr(lui) < 48 * 48)) { vus++; continue; }
+            for (Lieu x : tous) if ((x.j == j || x.a != null && (x.a.vitrine != null || !x.a.projos.isEmpty()) && x.l == j.level() && x.p.distanceToSqr(j.position()) < 24 * 24) && (la1 != null ? x.relie(la1.nets) : x.relie(net))) { vus++; break; } }
+        r.addProperty("vus", Math.min(3, vus));
+        ecran = ecran(cur, tous); if (promene) { if (!Promeneur.la()) Promeneur.arriver(serveur, venues.get(parOu), avant != null && !avant.dehors() ? avant.l : null, avant == null ? null : avant.p); Promeneur.battre(serveur, o, r); avant = new Lieu(DEHORS, Promeneur.monde(), Promeneur.ou(), Set.of(), null, Set.of(), false, null, null); }
+        else if (cur != null) { sentir(cur, r); if (cur.t != null && cur.t.roule()) { int[] f = cur.t.ticFait(); r.add("moteur", liste(liste("avance", f[0], f[1]), liste("tourne", f[2], f[3]))); if (o.has("bouge")) { int[] v = new int[2]; for (JsonElement e : Univers.liste(o, "bouge")) { JsonArray z = e.getAsJsonArray(); int n = z.get(0).getAsString().equals("avance") ? 0 : z.get(0).getAsString().equals("tourne") ? 1 : -1; if (n >= 0) v[n] = Math.clamp((int) z.get(1).getAsDouble(), -100, 100); } cur.t.tic(v[0], v[1]); } } avant = cur; }
+        else if (!la) avant = null; if (cur != null) parOu = ""; if (!promene) { String ou = o.has("route") ? Univers.texte(o, "route", "") : route ? Univers.texte(chez, "univers", "") : ""; Promeneur.partir(serveur, la ? null : venues.get(ou)); }
         r.addProperty("ecran", cur == null ? "" : cur.j != null ? "x,y" : axes(ecran)); tic = la ? new Etat(cur == null ? "" : cur.nom, o.has("montre") && o.get("montre").isJsonObject() ? o.getAsJsonObject("montre") : new JsonObject()) : null;
         // projeté, il est toujours sur une surface éclairée : là où il n'y en a pas, il revient au bord
         if (cur != null && tic.montre.has("pos") && tic.montre.get("pos").isJsonObject() && tic.montre.getAsJsonObject("pos") instanceof JsonObject p && p.has("x") && p.has("y") && p.has("z") == axes(ecran).contains("z")) {
             int x = part(p, "x"), y = part(p, "y"); if (ecran != null && ecran.t != null) { double[] z = ecran.t.rentrer(x, y); if (z != null) { JsonObject n = new JsonObject(); n.addProperty("x", x = (int) Math.round(z[0])); n.addProperty("y", y = (int) Math.round(z[1])); r.add("place", n); tic.montre.add("pos", n); }
                 var u = ecran.t.eclaire(x, y); if (u != null) { JsonArray s = r.getAsJsonArray("sens"); s.add(liste("lumiere", ecran.t.nettete(u))); s.add(liste(u.cote() == Direction.UP ? "sol" : u.cote() == Direction.DOWN ? "plafond" : "mur", 100)); } }
             JsonObject k = cible(cur, ecran, x, y); if (k != null) r.add("cible", k); }
-        montrer(cur); return rendu = r;
+        montrer(promene ? avant : cur); return rendu = r;
     }
     /** Les directions où il peut bouger ici ; un nid à quatre dimensions en a une de plus, et il s'y débrouille seul. */
     private static String axes(Eclaire e) { return e == null ? "" : e.t != null ? "x,y" : switch (e.v.genre) { case JEU -> "x,y"; case HOLOGRAMME -> "x,y,z"; case QUATRE -> "x,y,z,w"; default -> ""; }; }
@@ -238,25 +248,40 @@ public final class Nid {
     /** Tic ne passe que si une porte est ouverte. Les questions et les réponses passent toujours, même scellé : c'est par elles qu'il n'y en a jamais deux. */
     private static boolean passe(Voisins.Voisin v, JsonObject m) { String t = Univers.texte(m, "t", ""); return TYPES.contains(t) && (!t.equals("tic") || v.passe() && Toile.passages(serveur).stream().anyMatch(p -> p.univers().equals(v.id))); }
     private static void envoyer(String univers, JsonObject m) {
-        var v = Voisins.voisin(univers); byte[] b = m.toString().getBytes(StandardCharsets.UTF_8); if (v == null || !passe(v, m) || b.length > Voisins.CORPS_MAX) { pasParti(univers, m); return; }
+        var v = Voisins.voisin(univers); byte[] b = m.toString().getBytes(StandardCharsets.UTF_8); if (v == null || !passe(v, m) || Univers.texte(m, "t", "").equals("tic") && !sur(univers) || b.length > Voisins.CORPS_MAX) { pasParti(univers, m); return; }
         Voisins.plusTard(() -> { try { if (Voisins.demander(v, "/nid", b).code() == 409) serveur.execute(() -> pasParti(univers, m)); } catch (ConnectException e) { serveur.execute(() -> pasParti(univers, m)); } catch (Exception e) { /* on ne sait pas : son nid redemandera */ } }, 0);
     }
     /** Certain qu'il n'est jamais arrivé : son nid le réveille tout de suite, et cette porte-là attend dix secondes. */
     private static void pasParti(String univers, JsonObject m) { if (!Univers.texte(m, "t", "").equals("tic")) return; JsonObject r = new JsonObject(); r.addProperty("t", "refus"); r.add("h", m.get("h")); deposer(univers, r); RATES.put(univers, System.currentTimeMillis() + 10_000); }
     private static final Map<String, Long> RATES = new HashMap<>();
     private static boolean deposer(String univers, JsonObject m) { var f = COURRIER.computeIfAbsent(univers, k -> new ArrayDeque<>()); if (f.size() >= 32) return false; f.add(m); return true; }
-    static boolean recevoir(Voisins.Voisin v, JsonObject m) { return ecoute != null && passe(v, m) && !(arret && Univers.texte(m, "t", "").equals("tic")) && deposer(v.id, m); }
+    static boolean recevoir(Voisins.Voisin v, JsonObject m) { boolean lui = Univers.texte(m, "t", "").equals("tic"); if (ecoute == null || !passe(v, m) || lui && (arret || !accueille && !chezNous())) return false; if (lui && tic == null && !route) maison = Univers.texte(m, "maison", ""); return deposer(v.id, m); }
+    private static boolean chezNous() { return !apporte; }
+
+    // --- où il a le droit d'aller ----------------------------------------------------------------------------------------------------------------
+    /** Aucun univers venu du multivers au départ : quelqu'un d'ici dit oui, une fois. Ceux que l'hôte a réglés lui-même (voisins.json) sont les siens. Retenu avec leur clé : un autre qui prend le même nom n'en hérite pas. */
+    private static Map<String, String> confiance; /** L'univers de sa maison, tant qu'il est notre invité : il rentre toujours. */ private static String maison;
+    private static Path fichierConfiance() { return Path.of("nexus", "tic", "confiance.json"); }
+    private static Map<String, String> confiance() { if (confiance == null) { confiance = new TreeMap<>(); try { if (Files.exists(fichierConfiance())) JsonParser.parseString(Files.readString(fichierConfiance())).getAsJsonObject().entrySet().forEach(e -> confiance.put(e.getKey(), e.getValue().getAsString())); } catch (IOException | RuntimeException e) { JOURNAL.warn("Confiance de Tic illisible : personne. {}", e.toString()); } } return confiance; }
+    private static String maison() { if (maison == null) { maison = ""; if (apporte) try { if (Files.exists(garde())) maison = Univers.texte(JsonParser.parseString(Files.readString(garde())).getAsJsonObject(), "maison", ""); } catch (IOException | RuntimeException e) { /* personne n'est là */ } } return maison; }
+    static boolean sur(String u) { var v = Voisins.voisin(u); return v != null && (v.cle == null || v.cle.equals(confiance().get(u)) || apporte && u.equals(maison())); }
+    private static List<Toile.Passage> sortes(MinecraftServer s) { return Toile.passages(s).stream().filter(p -> sur(p.univers())).toList(); }
+    /** null : fait. */
+    static String confier(String u, boolean oui) {
+        var v = Voisins.voisin(u); if (oui && v == null) return "Univers inconnu"; if (v != null && v.cle == null) return oui ? null : "Il est réglé dans voisins.json : c'est un des tiens"; var m = new TreeMap<>(confiance()); if (oui) m.put(u, v.cle); else if (m.remove(u) == null) return "Tic n'y allait déjà pas";
+        JsonObject o = new JsonObject(); m.forEach(o::addProperty); try { Files.createDirectories(fichierConfiance().getParent()); Path t = fichierConfiance().resolveSibling("confiance.tmp"); Files.writeString(t, o.toString()); Files.move(t, fichierConfiance(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); } catch (IOException e) { return "Pas pu l'écrire : " + e.getMessage(); } confiance = m; return null;
+    }
 
     // --- le montrer -------------------------------------------------------------------------------------------------------------------------
     private static final Set<UUID> VUS = new HashSet<>();
     private static void montrer(Lieu c) {
         var z = ecran == null ? null : ecran.v; Reseau.TicVu v = null; double loin = 0; JsonObject m = tic == null ? null : tic.montre;
-        if (c != null && m != null && (c.j != null || z != null)) {
+        boolean dehors = c != null && c.dehors(); if (c != null && m != null && (c.j != null || z != null || dehors && Promeneur.entite() >= 0)) {
             String[] h = Univers.texte(m, "heure", "0:0").split(":"); int min = 0; try { min = Integer.parseInt(h[0]) % 24 * 60 + Integer.parseInt(h[1]) % 60; } catch (RuntimeException e) { /* pas d'heure */ }
             JsonObject p = m.has("pos") && m.get("pos").isJsonObject() ? m.getAsJsonObject("pos") : new JsonObject(); String al = m.has("allure") ? m.get("allure").toString() : "";
             int gros = m.has("gros") && m.get("gros").isJsonPrimitive() ? Math.clamp(m.get("gros").getAsInt(), 1000, 2500) : 1000, px = part(p, "x"), py = part(p, "y"), pz = part(p, "z");
             if (z != null && z.genre == QUATRE) { double k = pres4(part(p, "w")); px = (int) (500 + (px - 500) * k); py = (int) (500 + (py - 500) * k); pz = (int) (500 + (pz - 500) * k); gros = (int) (Math.min(gros, 1400) * k); }
-            v = new Reseau.TicVu(c.j != null ? 3 : c.t != null ? 2 : 1, z == null ? BlockPos.ZERO : z.pos, z == null || z.pose == null ? new Pose("nid", 0, 0, 0, 0) : z.pose, c.t != null ? c.t.getId() : 0, z == null ? 0 : z.genre, min, m.has("sec") && m.get("sec").isJsonPrimitive() ? Math.floorMod(m.get("sec").getAsInt(), 60) : 0, court(Univers.texte(m, "humeur", "")), al.length() > 4096 ? "" : al, px, py, pz, gros, ecran == null || ecran.t == null ? Projection.Vue.RIEN : ecran.t.vue); loin = 64 * 64;
+            v = new Reseau.TicVu(dehors ? 4 : c.j != null ? 3 : c.t != null ? 2 : 1, z == null ? BlockPos.ZERO : z.pos, z == null || z.pose == null ? new Pose("nid", 0, 0, 0, 0) : z.pose, dehors ? Promeneur.entite() : c.t != null ? c.t.getId() : 0, z == null ? 0 : z.genre, min, m.has("sec") && m.get("sec").isJsonPrimitive() ? Math.floorMod(m.get("sec").getAsInt(), 60) : 0, court(Univers.texte(m, "humeur", "")), al.length() > 4096 ? "" : al, px, py, pz, gros, ecran == null || ecran.t == null ? Projection.Vue.RIEN : ecran.t.vue); loin = 64 * 64;
         }
         for (ServerPlayer j : serveur.getPlayerList().getPlayers()) { boolean le = v != null && (c.j != null ? c.j == j : j.level() == c.l && j.position().distanceToSqr(c.p) < loin) && j.connection.hasChannel(Reseau.TicVu.T); if (le) { PacketDistributor.sendToPlayer(j, v); VUS.add(j.getUUID()); } else if (VUS.remove(j.getUUID()) && j.connection.hasChannel(Reseau.TicVu.T)) PacketDistributor.sendToPlayer(j, Reseau.TicVu.RIEN); }
     }
@@ -269,13 +294,13 @@ public final class Nid {
     private static String court(String s) { return s.length() > 60 ? s.substring(0, 60) : s; }
     private static int part(JsonObject p, String k) { return (int) Math.clamp(Univers.nombre(p, k, 500, 1000), 0, 1000); }
     /** Le nid d'à côté s'est tu : on ne montre plus rien. */
-    static void tour(MinecraftServer s) { NidJeu.tour(s); if (s.getTickCount() % 40 == 31) eveiller(); if (tic != null && s.getTickCount() % 40 == 11 && System.currentTimeMillis() - dernier > 8000) { tic = null; montrer(null); } }
+    static void tour(MinecraftServer s) { NidJeu.tour(s); Promeneur.tour(s); if (s.getTickCount() % 40 == 31) eveiller(); if (tic != null && s.getTickCount() % 40 == 11 && System.currentTimeMillis() - dernier > 8000) { tic = null; Promeneur.partir(s, null); montrer(null); } }
 
     // --- dire où on en est --------------------------------------------------------------------------------------------------------------------
     static String etat() {
         if (ecoute == null) return "Pas de nid ici : Tic ne peut pas venir"; List<Lieu> t = tous(serveur); Set<Integer> n = Toile.dehors(); long r = t.stream().filter(x -> x.relie(n)).count(); boolean parle = System.currentTimeMillis() - dernier < 20_000;
-        String ou = !parle ? apporte ? "Tic n'est pas ici" : "Le nid ne répond pas" : tic != null ? "Tic est ici" + (tic.lieu.isEmpty() ? "" : " : " + tic.lieu + (avant == null ? "" : " (" + Univers.nomDe(Acces.nom(avant.l)) + " " + BlockPos.containing(avant.p).toShortString() + ")")) : chez != null ? dehors() : route ? "Tic dort ici : il attend la réponse de l'univers où il va" : apporte ? "Tic n'est pas ici" : r > 0 ? "Tic peut venir" : "Aucun chemin depuis le vrai internet";
-        Set<String> p = new TreeSet<>(); for (var x : Toile.passages(serveur)) p.add(x.univers()); return ou + "\nAppareils à puce : " + t.size() + (apporte ? "" : ", reliés au vrai internet : " + r) + "\nPar les portes ouvertes : " + (p.isEmpty() ? "aucun univers" : String.join(", ", p));
+        String ou = !parle ? apporte ? "Tic n'est pas ici" : "Le nid ne répond pas" : tic != null ? (tic.lieu.equals(DEHORS) ? "Tic se promène ici" : "Tic est ici") + (tic.lieu.isEmpty() ? "" : (tic.lieu.equals(DEHORS) ? "" : " : " + tic.lieu) + (avant == null ? "" : " (" + Univers.nomDe(Acces.nom(avant.l)) + " " + BlockPos.containing(avant.p).toShortString() + ")")) : chez != null ? dehors() : route ? "Tic dort ici : il attend la réponse de l'univers où il va" : apporte ? "Tic n'est pas ici" : !accueille ? "Cet univers ne reçoit pas Tic" : r > 0 || libre ? "Tic peut venir" : "Aucun chemin depuis le vrai internet";
+        Set<String> p = new TreeSet<>(); for (var x : Toile.passages(serveur)) p.add(x.univers() + (sur(x.univers()) ? "" : " (il n'y va pas : /nexus tic confiance " + x.univers() + " oui)")); return ou + "\nAppareils à puce : " + t.size() + (apporte ? "" : ", reliés au vrai internet : " + r) + "\nPar les portes ouvertes : " + (p.isEmpty() ? "aucun univers" : String.join(", ", p));
     }
     private static String dehors() { String u = Univers.texte(chez, "univers", "?"); var v = Voisins.voisin(u); int s = (int) Univers.nombre(chez, "vu", 0, 1e9); String nom = "« " + (v == null || v.nom.isEmpty() ? Origine.court(u) : v.nom) + " »"; return chez.get("route").getAsBoolean() ? "Tic est entre ici et " + nom + " : on attend la réponse de là-bas" : "Tic est dans l'univers " + nom + (s < 180 ? "" : ", dernières nouvelles il y a " + (s < 7200 ? s / 60 + " min" : s / 3600 + " h")); }
     /** Clic droit sur un nid. */
@@ -286,7 +311,7 @@ public final class Nid {
     private static JsonObject rendu; /** Pour les bancs : une balle droit sur lui, comme avec le doigt. */
     static int essaiBalle() { if (ecran == null || avant == null || ecran.v.genre != JEU || !(avant.l.getBlockEntity(ecran.v.pos) instanceof CadreBE b) || !(b.trouver(ecran.v.pose) instanceof Posee p)) return 0; int[] t = ici(avant.l, ecran.v.pos, ecran.v.pose); if (t == null) return 0; NidJeu.lancer(avant.l, b, p, NidJeu.vers(t[0], t[1], t, false, avant.l.getGameTime()), avant.nom, 25); return 1; }
     /** Pour les bancs d'essai. */
-    static String essai() { JsonObject o = new JsonObject(); o.addProperty("tic", tic == null ? "" : tic.lieu); o.addProperty("ici", tic != null); o.addProperty("demandes", demandes); if (rendu != null) { o.add("axes", rendu.get("ecran")); o.add("sens", rendu.get("sens")); } if (tic != null) o.add("pos", tic.montre.get("pos")); if (ecran != null) { o.addProperty("ecran", ecran.v.genre); if (ecran.t != null && tic != null && tic.montre.has("pos") && tic.montre.get("pos").isJsonObject()) { var p = tic.montre.getAsJsonObject("pos"); var q = ecran.t.eclaire(part(p, "x"), part(p, "y")); if (q != null) { o.add("place", liste(q.p().x, q.p().y, q.p().z)); o.addProperty("cote", q.cote().getName()); } } } JsonArray a = new JsonArray(); Set<Integer> n = Toile.dehors(); for (Lieu x : tous(serveur)) { JsonObject y = new JsonObject(); y.addProperty("nom", x.nom); y.addProperty("net", x.relie(n)); y.addProperty("relie", !x.nets.isEmpty()); a.add(y); } o.add("lieux", a); return o.toString(); }
+    static String essai() { JsonObject o = new JsonObject(); o.addProperty("tic", tic == null ? "" : tic.lieu); o.addProperty("ici", tic != null); o.addProperty("demandes", demandes); if (Promeneur.la()) { o.addProperty("monde", Acces.nom(Promeneur.monde())); o.add("la", liste(Promeneur.ou().x, Promeneur.ou().y, Promeneur.ou().z)); o.addProperty("corps", Promeneur.entite()); } if (rendu != null) { if (rendu.has("moteur")) o.add("moteur", rendu.get("moteur")); o.add("axes", rendu.get("ecran")); o.add("sens", rendu.get("sens")); } if (tic != null) o.add("pos", tic.montre.get("pos")); if (ecran != null) { o.addProperty("ecran", ecran.v.genre); if (ecran.t != null && tic != null && tic.montre.has("pos") && tic.montre.get("pos").isJsonObject()) { var p = tic.montre.getAsJsonObject("pos"); var q = ecran.t.eclaire(part(p, "x"), part(p, "y")); if (q != null) { o.add("place", liste(q.p().x, q.p().y, q.p().z)); o.addProperty("cote", q.cote().getName()); } } } JsonArray a = new JsonArray(); Set<Integer> n = Toile.dehors(); for (Lieu x : tous(serveur)) { JsonObject y = new JsonObject(); y.addProperty("nom", x.nom); y.addProperty("net", x.relie(n)); y.addProperty("relie", !x.nets.isEmpty()); a.add(y); } o.add("lieux", a); return o.toString(); }
     /** Pour les essais du mod : les appareils d'un monde. */
     static List<Appareil> appareils(ServerLevel l) { return Machines.de(l).machines.stream().map(m -> m.appareil).filter(Objects::nonNull).toList(); }
     private Nid() {}

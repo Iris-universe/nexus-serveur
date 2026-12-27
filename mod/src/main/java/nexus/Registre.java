@@ -72,6 +72,7 @@ public final class Registre {
     public static final Supplier<EntityType<Vaisseau>> VAISSEAU = ENTITES.register("vaisseau", () -> EntityType.Builder.<Vaisseau>of(Vaisseau::new, MobCategory.MISC).sized(3, 1.5f).noSave().noSummon().fireImmune().clientTrackingRange(10).updateInterval(20).build("vaisseau"));
     public static final Supplier<EntityType<CubionTuyau>> CUBION_TUYAU = ENTITES.register("cubion_tuyau", () -> EntityType.Builder.<CubionTuyau>of(CubionTuyau::new, MobCategory.MISC).sized(0.125f, 0.125f).fireImmune().clientTrackingRange(6).updateInterval(2).build("cubion_tuyau"));
 
+    /** Le corps de Tic dans ce jeu : jamais sauvegardé, jamais invoqué. */ public static final Supplier<EntityType<Promeneur>> PROMENEUR = ENTITES.register("promeneur", () -> EntityType.Builder.<Promeneur>of(Promeneur::new, MobCategory.MISC).sized(.5f, .7f).eyeHeight(.5f).noSave().noSummon().fireImmune().clientTrackingRange(5).updateInterval(2).build("promeneur"));
     public static final Supplier<EntityType<Porte>> PORTE = ENTITES.register("porte", () -> EntityType.Builder.<Porte>of(Porte::new, MobCategory.MISC).sized(1.3f, 2.6f).fireImmune().clientTrackingRange(8).updateInterval(20).build("porte"));
     public static final Supplier<EntityType<Corps>> CORPS = ENTITES.register("corps", () -> EntityType.Builder.<Corps>of(Corps::new, MobCategory.CREATURE).sized(.6f, .9f).clientTrackingRange(8).build("corps"));
 

@@ -98,7 +98,7 @@ def poser():
         print(*B.rcon("fill 616 149 190 634 149 212 smooth_stone", "fill 616 150 190 634 156 212 air", f"execute positioned {PA[1] + 14} {PA[2]} {PA[3]} rotated 180 0 run nexus couloir loin entree freedoom couloir", f"execute positioned {PA[1] + 14} {PA[2]} {PA[3]} rotated 180 0 run nexus couloir loin ailleurs bob minecraft:overworld 0.5 -60 0.5 0 sortie"))
 def ici(z=205): B.rcon("gamemode survival Essai", f"execute in minecraft:overworld run tp Essai {PA[1]} {PA[2]} {z} 180 0")
 def jeu(jar):
-    r = subprocess.run([sys.executable, A / "banc.py", "jeu", "jeu", "--jar", jar, "--plus", str(B.T / "pilote.jar"), "--garder", "--mem", "3072", "--scenes", "vide", "--jvm=-Dpilote=/banc/jeu/pilote.txt", "--options", "guiScale:3 soundCategory_master:1.0 soundCategory_music:0.0"], capture_output=True, text=True); print(r.stdout[-600:]); r.returncode and sys.exit(r.stderr[-1500:])
+    r = subprocess.run([sys.executable, A / "banc.py", "jeu", "jeu", "--jar", jar, "--plus", str(B.T / "pilote.jar"), "--garder", *(["--mods-moins", os.environ["MODS_MOINS"]] if os.environ.get("MODS_MOINS") else []), "--mem", "3072", "--scenes", "vide", "--jvm=-Dpilote=/banc/jeu/pilote.txt", "--options", "guiScale:3 soundCategory_master:1.0 soundCategory_music:0.0"], capture_output=True, text=True); print(r.stdout[-600:]); r.returncode and sys.exit(r.stderr[-1500:])
 def lancer(jar):
     jar = os.path.abspath(jar); env = {**os.environ, "JAR_SERVEUR": jar, "JEU": "--triche 3 --difficulte 1"}
     subprocess.run(["portable", f"cat > {B.L}/alsoft.conf"], input="[general]\ndrivers=wave\nfrequency=44100\nchannels=stereo\nsample-type=int16\n[wave]\nfile=/banc/photos/son.wav\n", text=True); subprocess.run(["portable", "envoyer", str(A / "ecran.sh"), f"{B.L}/outils/ecran.sh"], check=True, capture_output=True)
@@ -107,7 +107,7 @@ def lancer(jar):
 def jouer(*l, t=75):
     """La feuille de route, sans film ; rend le journal du pilote."""
     B.la(f": > {G.J}/pilote.txt.journal"); subprocess.run(["portable", f"cat > {G.J}/p.tmp && mv {G.J}/p.tmp {G.J}/pilote.txt"], input="\n".join(l), text=True); fin = time.time() + t
-    while time.time() < fin and "FINI" not in (r := B.la(f"cat {G.J}/pilote.txt.journal")) and "BLOQU" not in r: time.sleep(.7)
+    while time.time() < fin and "FINI" not in (r := B.la(f"cat {G.J}/pilote.txt.journal")) and "BLOQU" not in r and "PAS OUV" not in r: time.sleep(.7)
     if "BLOQU" in r: G.photo("bloque"); jouer("touche Escape", "attends 0.6", "clic 0 16", t=6)
     return r
 ENTRER = "attends 0.5\nmc 180"

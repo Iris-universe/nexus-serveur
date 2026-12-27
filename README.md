@@ -29,6 +29,9 @@ Un dossier `univers/` à côté du monde : des blocs, des plantes, des bêtes qu
 ## Ton monde 3D, dans le nexus
 Un monde fait dans Godot, Blender, Unity ou ailleurs s'ouvre depuis ta machine, sans port ni réglage : `univers monde.glb`. Il apparaît dans la tablette et les portails des autres, à tous ou sur invitation ; tu fermes, ils rentrent chez eux. `univers neuf NOM` pour partir d'un exemple. Tout est dans [docs/KIT.md](docs/KIT.md).
 
+## Depuis Satisfactory
+Un mod en cours d'essai : une porte dans ton usine mène à un autre univers, et un ami resté dans Minecraft peut venir se promener chez toi. Voir [docs/SATISFACTORY.md](docs/SATISFACTORY.md).
+
 ## Dans le jeu
 | | |
 |---|---|
@@ -53,7 +56,7 @@ Un monde fait dans Godot, Blender, Unity ou ailleurs s'ouvre depuis ta machine, 
 | **Vers le Néant** | un bâton (ce qu'il vise part, intact) et un bion d'origine (une zone redevient comme au premier jour, ce qui était bâti part en un morceau) ; un admin peut ramener la zone |
 | **Origine** | un objet venu d'un autre univers dit d'où il vient, signé ; une copie dit qu'elle en est une |
 | **Antennes** | bion antenne + bion secteur + câble : le réseau du jeu (textos, cubions à distance). Une parabole à 6 m de haut, à l'air libre : le vrai internet pour tout le réseau |
-| **Tic** | tout appareil à puce est un nid où il peut venir, par une grande antenne puis les antennes, les câbles et les portes, jusque dans les autres univers ; en volume sur une face hologramme |
+| **Tic** | il se promène dans tout l'univers, avec un corps d'ici, et passe les portes ouvertes vers les autres univers (l'usine, Freedoom…), puis revient ; tout appareil à puce est aussi un nid où il peut venir, par une grande antenne puis les antennes, les câbles et les portes, jusque dans les autres univers ; en volume sur une face hologramme |
 | **Face projecteur** | clipsée sur un cubion, avec du courant : elle éclaire le mur, le sol, les coins, comme une vraie. Mieux dans le noir. Tic peut venir s'y promener ; plusieurs qui se recouvrent font un terrain plus grand. Clic droit : allumer, éteindre |
 | **Bions radio** | Bluetooth 30 m, Wi-Fi 60 m, LoRa 2 km mais très lent, 5G par les antennes du jeu : un signal ou un fichier passe entre deux du même canal. Clic droit : qui on entend, à quel débit |
 | **Face sans fil** | colle-la une fois à une autre : ce qui touche l'une commande ce qui touche l'autre, jusqu'à 100 m |
@@ -97,7 +100,7 @@ Un signal qui traverse 1 600 cubions collés d'un coup : environ 2 ms (un tour d
 ```
 cd mod && ./gradlew build        # Java 21
 outils/essais.sh                 # vérifications sur un serveur sans écran
-outils/essai-voyage.py · essai-chacun.py · essai-antennes.py · essai-nid.py · essai-tic-dehors.py · essai-multivers.py · essai-visite.py · essai-solo.py   # entre machines : deux serveurs, deux inconnus, un vrai jeu, un monde solo
+outils/essai-voyage.py · essai-chacun.py · essai-antennes.py · essai-nid.py · essai-tic-dehors.py · essai-tic-univers.py · essai-multivers.py · essai-visite.py · essai-solo.py   # entre machines : deux serveurs, deux inconnus, un vrai jeu, un monde solo
 outils/essai-survie.sh [neuf]   # jouer pour de vrai : survie, modpack complet, sans écran
 outils/vue.sh demarrer           # vrai jeu sans écran + vitrine ; outils/photos.sh pour les captures
 outils/mailles.py                # refaire les formes depuis les plans

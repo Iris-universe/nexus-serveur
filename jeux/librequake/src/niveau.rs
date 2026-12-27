@@ -93,7 +93,10 @@ pub fn scene(p: &Paquets, f: &mut Fonds, nom: &str, e: &Etude, titre: &str) -> O
     let brume: Vec<f32> = n.monde("fog").map(|s| s.split_whitespace().filter_map(|x| x.parse().ok()).collect()).unwrap_or_default(); let mut decor = json!({"instances": inst, "corps": lc, "poses": poses, "sources": sources, "motifs": motifs, "horloges": horloges, "brouillard": {"debut": 900.0, "fin": 1000.0}, "ciel": {}}); if ciel { decor["ciel"] = json!({"nuages": ["ciel 0", "ciel 1"]}); } if brume.len() == 4 { decor["voilage"] = json!([brume[1], brume[2], brume[3], brume[0] * 0.5]); }
     images.insert("ecran".into(), f.page.clone()); regl.insert("ecran".into(), json!({"net": true, "page": true})); for i in 0..pages { regl.insert(format!("lampes {i}"), json!({"page": true})); }
     let yaw = (la.to_degrees() + 180.0).rem_euclid(360.0); let c = Carte { nom: nom.into(), arbre: arbre.clone(), depart: d, lacet: la, porte, corps, sons: rs, styles, n }; let _ = (unite as fn(V3) -> V3, None::<Etat>);
-    Some((Scene { nom: titre.into(), formes, images, sons, decor, arbre: Some(arbre), reglages: r, depart: d, portes: ["seul", "ensemble", "duel"].map(|id| Porte { id, p: porte, yaw }).to_vec(), voyageur: "", commandes: json!([{"id": "agir", "nom": "Tirer"}]), reglages_images: regl, figures: Some(f.figures.clone()), plus: json!({"jeu": true, "vise": true, "balance": {"oeil": 0.05, "periode": 0.6, "main": [0.0, 1.0]}}), ..Default::default() }, c))
+    Some((Scene { nom: titre.into(), formes, images, sons, decor, arbre: Some(arbre), reglages: r.clone(), depart: d, portes: ["seul", "ensemble", "duel"].map(|id| Porte { id, p: porte, yaw }).to_vec(), voyageur: "", commandes: json!([{"id": "agir", "nom": "Tirer"}]), reglages_images: regl, figures: Some(f.figures.clone()),
+        // le corps de Tic : la petite bête du kit, avec le saut et la pesanteur d'ici
+        tic: nexus_scene::tic::Etre { r: Reglages { marche: 3.4, course: 3.4, largeur: 0.5, hauteur: 0.7, oeil: 0.5, ..r }, ..Default::default() },
+        plus: json!({"jeu": true, "vise": true, "balance": {"oeil": 0.05, "periode": 0.6, "main": [0.0, 1.0]}}), ..Default::default() }, c))
 }
 
 /// Un départ les pieds dans l'eau (ou dans le vide) : la porte se met sur la berge la plus proche, tournée vers ce qui se voit le plus loin.

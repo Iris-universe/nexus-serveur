@@ -124,8 +124,10 @@ pub fn scene(w: &Wad, f: &Fonds, carte: &str, titre: &str, n_ciel: usize) -> Opt
     // une porte regarde celui qui arrive : on entre dos à son sens
     let porte_ = |id: &'static str| Porte { id, p: porte, yaw: (la.to_degrees() + 180.0).rem_euclid(360.0) };
     Some((Scene { nom: titre.into(), formes: fo, images, sons: f.sons.clone(), decor, boites: vec![], plan: Some(plan), depart: nv.depart, portes: vec![porte_("seul"), porte_("ensemble"), porte_("couloir"), Porte { id: "sortie", p: sortie.0, yaw: sortie.1.rem_euclid(360.0) }], voyageur: "", commandes: json!([{"id": "agir", "nom": "Tirer"}, {"id": "servir", "nom": "Ouvrir"}]), reglages_images: regl, figures: Some(f.figures.clone()),
+        // le corps de Tic : les règles d'ici, donc pas de saut ; son dessin est une figure du jeu (bete.rs)
+        tic: nexus_scene::tic::Etre { forme: String::new(), axes: "x,z".into(), r: Reglages { largeur: crate::bete::LARGE * U, hauteur: crate::bete::HAUT * UH, oeil: 20.0 * UH, marche: 3.4, course: 3.4, saut: 0.0, gravite: 1225.0 * UH, marche_haute: 24.0 * UH, ..Default::default() }, ..Default::default() },
         reglages,
-        plus: json!({"jeu": true, "balance": {"oeil": 8.0 * UH, "periode": 20.0 / 35.0, "main": [16.0, 64.0 / 35.0]}}) }, nv))
+        plus: json!({"jeu": true, "balance": {"oeil": 8.0 * UH, "periode": 20.0 / 35.0, "main": [16.0, 64.0 / 35.0]}}), ..Default::default() }, nv))
 }
 fn droite(x: f64, y: f64, dx: f64, dy: f64) -> [f64; 3] { let g = dx.hypot(dy).max(1e-9); [dy / g, -dx / g, (dy * x - dx * y) / g] }
 /// Garde ce qui est à droite : n·p ≥ d.
@@ -138,6 +140,7 @@ fn couper(p: &[[f64; 2]], n: [f64; 3]) -> Vec<[f64; 2]> {
 pub fn fonds(w: &Wad, sprites: &[String], sons: &[String]) -> Fonds {
     let mut decoupes: Vec<(String, Image)> = vec![]; for i in w.entre("S_START", "S_END") { let n = w.l[i].0.clone(); if n.len() >= 6 && sprites.iter().any(|s| n.starts_with(s.as_str())) { if let Some(im) = w.image(i) { decoupes.push((n, im)); } } }
     for (n, _, _) in &w.l { let ok = n.starts_with("ST") && !n.starts_with("STEP") || ["WILV", "WINUM", "WIF", "WIOST", "WISCRT2", "WITIME", "WIPCNT", "WICOLON", "WIENTER", "WIMAP0"].iter().any(|p| n.starts_with(p)); if ok && !decoupes.iter().any(|x| x.0 == *n) { if let Some(im) = w.image_nom(n) { if im.l <= 1000 { decoupes.push((n.clone(), im)); } } } }
+    decoupes.extend(crate::bete::images(&w.palette)); let sprites = &[sprites, &[crate::bete::NOM.to_string()]].concat();
     let mut ordre: Vec<usize> = (0..decoupes.len()).collect(); ordre.sort_by_key(|i| std::cmp::Reverse((decoupes[*i].1.h, decoupes[*i].1.l)));
     const P: usize = 2048; const J: usize = 2; let mut pages: Vec<Image> = vec![]; let (mut x, mut y, mut h) = (J, J, 0); let mut coupes = vec![Value::Null; decoupes.len()];
     for i in ordre { let im = &decoupes[i].1; if pages.is_empty() { pages.push(Image::vide(P, P)); } if x + im.l + J > P { x = J; y += h + J * 2; h = 0; } if y + im.h + J > P { pages.push(Image::vide(P, P)); x = J; y = J; h = 0; } let g = pages.last_mut().unwrap(); for v in 0..im.h { for u in 0..im.l { g.p[(y + v) * P + x + u] = im.p[v * im.l + u]; } } coupes[i] = json!([pages.len() - 1, x, y, im.l, im.h, im.ox, im.oy]); x += im.l + J * 2; h = h.max(im.h); }

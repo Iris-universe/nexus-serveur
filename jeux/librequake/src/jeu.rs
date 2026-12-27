@@ -17,7 +17,7 @@ pub struct Options { pub prets: String, pub parties: String, pub difficulte: u8,
 impl Montre { fn a(&self, t: f64) -> f64 { self.x + self.v * (t - self.t) } }
 struct Partie { moteur: Moteur, etat: Etat, noms: Noms, carte: Arc<Carte>, niveau: usize, compte: u16, places: [Option<u16>; 4], montres: HashMap<u16, Montre>, styles: Vec<String>, suivant: f64, version: u64, heure: f64, solides: Vec<(u16, Boite)>, corps: Vec<(Pose, Vec<usize>)>, eclats: Vec<(Figure, Vec<usize>)>, mode: u8, repos: f64, garde: f64, fini: f64, n: u64 }
 struct Visiteur { cle: String, place: Option<usize>, attend: bool, corps: Corps, but: [f32; 3], bute: V, dernier: Commande, tire: bool, saute: bool, choix: u8, remis: Option<Corps>, poses: Vec<Pose>, figures: Vec<Figure>, dit: HashMap<&'static str, String>, regard: Option<[f32; 2]>, immobile: bool, rouge: f64, jaune: f64, mal: f64 }
-pub struct Jeu { o: Options, scenes: Vec<Option<Scene>>, cartes: Vec<Arc<Carte>>, suites: HashMap<String, String>, fonds: Fonds, parties: HashMap<String, Partie>, visiteurs: HashMap<u16, Visiteur> }
+pub struct Jeu { o: Options, scenes: Vec<Option<Scene>>, cartes: Vec<Arc<Carte>>, suites: HashMap<String, String>, fonds: Fonds, parties: HashMap<String, Partie>, visiteurs: HashMap<u16, Visiteur>, /** La partie où est Tic. */ chez: String }
 
 fn dir(v: [f32; 3]) -> V { ici(v) }
 fn arrondi(p: V) -> V { p.map(|x| (x * 1000.0).round() / 1000.0) }
@@ -34,7 +34,7 @@ impl Jeu {
         let mut fonds = niveau::fonds(p).ok_or("images de l'écran illisibles")?; let (mut un, mut quatre) = (Moteur::lancer(&o.prets, &format!("{}/.essai", o.parties), 1)?, Moteur::lancer(&o.prets, &format!("{}/.essai", o.parties), 4)?); let (mut scenes, mut cartes) = (vec![], vec![]);
         for c in &veut { let mut e = Etude::default(); for (d, m) in [(1, 0), (0, 0), (2, 0), (3, 0), (o.difficulte, 1), (o.difficulte, 2)] { let q = if m == 0 { &mut un } else { &mut quatre }; let s = q.commencer(d, m, c)?; let Some(n) = s.noms else { continue }; e.noms.push(n); if m == 0 && d == 1 { let s = q.joindre(0)?; e.depart = s.joueurs[0].p; e.angle = s.joueurs[0].angles[1]; } }
             if let (Some(q), true) = (o.depart, *c == o.carte) { e.depart = [q[0], q[1], q[2]]; e.angle = q[3]; } let (s, c) = niveau::scene(p, &mut fonds, c, &e, "Rouille et Runes").ok_or(format!("{c} illisible"))?; scenes.push(Some(s)); cartes.push(Arc::new(c)); }
-        Ok(Jeu { o, scenes, cartes, suites, fonds, parties: HashMap::new(), visiteurs: HashMap::new() })
+        Ok(Jeu { o, scenes, cartes, suites, fonds, parties: HashMap::new(), visiteurs: HashMap::new(), chez: String::new() })
     }
     fn rang(&self, c: &str) -> Option<usize> { self.cartes.iter().position(|x| x.nom == c) }
     /// Le niveau qui vient, sans ceux qui sont vides ; un niveau qu'on n'a pas ramène au premier.
@@ -128,10 +128,10 @@ impl Jeu {
     fn avancer(&mut self, cle: &str, t: f64, e: &mut Envoi) -> Result<(), String> {
         let mut p = self.parties.remove(cle).unwrap(); let mut ordres = [Ordre::default(); 4]; let mut vis: HashMap<u16, Visiteur> = HashMap::new(); for q in p.places.iter().flatten() { if let Some(v) = self.visiteurs.remove(q) { vis.insert(*q, v); } }
         for v in vis.values_mut() { ordres[v.place.unwrap()] = self.ordre(v, t); }
-        let r = self.tic(&mut p, &ordres, t, &mut vis, e); let mut o = la(p.carte.porte); o[2] += 40.0; let vu = self.autour(&p, 0, o); for v in self.visiteurs.values_mut().filter(|v| v.cle == cle && v.place.is_none()) { (v.poses, v.figures) = vu.clone(); } self.visiteurs.extend(vis); if r.is_ok() { self.parties.insert(cle.into(), p); } r
+        let r = self.jouer(&mut p, &ordres, t, &mut vis, e); let mut o = la(p.carte.porte); o[2] += 40.0; let vu = self.autour(&p, 0, o); for v in self.visiteurs.values_mut().filter(|v| v.cle == cle && v.place.is_none()) { (v.poses, v.figures) = vu.clone(); } self.visiteurs.extend(vis); if r.is_ok() { self.parties.insert(cle.into(), p); } r
     }
     /// Un soixantième de seconde de cette partie.
-    fn tic(&self, p: &mut Partie, ordres: &[Ordre; 4], t: f64, vis: &mut HashMap<u16, Visiteur>, e: &mut Envoi) -> Result<(), String> {
+    fn jouer(&self, p: &mut Partie, ordres: &[Ordre; 4], t: f64, vis: &mut HashMap<u16, Visiteur>, e: &mut Envoi) -> Result<(), String> {
         let avant = p.etat.joueurs.iter().any(|j| j.entracte); p.etat = p.moteur.avancer(TIC as f32, ordres)?; p.heure = t; p.version += 1; p.n += 1;
         // le jeu veut un autre niveau : ils y vont tous, avec leurs armes
         if !p.etat.suite.is_empty() && p.etat.niveau == p.compte { let c = self.vers(&p.etat.suite); p.etat = p.moteur.suivant(&c)?; } if !p.etat.ok { return Err("niveau perdu".into()); } if !avant && p.etat.joueurs.iter().any(|j| j.entracte) { p.fini = p.etat.temps as f64; }
@@ -207,6 +207,21 @@ impl Univers for Jeu {
         let quand = if k.heure == 0.0 { t } else { k.heure.clamp(t - 0.35, t + 0.1) }; let f = arbre::pas_arbre(c, k, &s.reglages, s.arbre.as_ref().unwrap(), &l, &|h| p.montres.get(&h).map_or((0.0, 0.0), |m| (m.a(quand), m.v))); if f.bute != [0.0; 3] { v.bute = f.bute; } v.corps = c.clone();
     }
     fn corrige(&mut self, qui: u16, c: &mut Corps) { if let Some(n) = self.visiteurs.get_mut(&qui).and_then(|v| v.remis.take()) { *c = n; } }
+    // --- Tic : dans une partie où quelqu'un joue, la même tant qu'elle dure ; sinon là où quelqu'un regarde. Le moteur ne le connaît pas : rien ne le blesse ---
+    fn tic_lieu(&mut self) -> usize {
+        let rang = |k: &str, p: &Partie| if p.places.iter().any(|x| x.is_some()) { 0 } else if self.visiteurs.values().any(|v| v.cle == k) { 1 } else { 2 }; let ici = self.parties.get(&self.chez).map_or(3, |p| rang(&self.chez, p));
+        if ici > 0 { if let Some(k) = self.parties.iter().map(|(k, p)| (rang(k, p), p.mode == 0, k)).filter(|x| x.0 < ici.min(2)).min().map(|x| x.2.clone()) { self.chez = k; } } self.parties.get(&self.chez).map_or(0, |p| p.niveau)
+    }
+    fn faille(&self, qui: u16, _: &Corps) -> bool { self.visiteurs.get(&qui).is_some_and(|v| !v.immobile && v.place.is_some()) }
+    fn essai(&mut self, qui: u16, c: &mut Corps, k: &Commande, s: &Scene, t: f64) {
+        let Some(p) = self.visiteurs.get(&qui).and_then(|v| self.parties.get(&v.cle)) else { return }; arbre::pas_arbre(c, k, &s.reglages, s.arbre.as_ref().unwrap(), &[], &|h| p.montres.get(&h).map_or((0.0, 0.0), |m| (m.a(t), m.v)));
+    }
+    fn ensemble(&self, a: u16, b: u16) -> bool { match (self.visiteurs.get(&a), self.visiteurs.get(&b)) { (Some(a), Some(b)) => a.cle == b.cle, _ => false } }
+    fn tic_voit(&self, qui: u16) -> bool { self.visiteurs.get(&qui).is_some_and(|v| v.cle == self.chez) }
+    fn tic_marche(&mut self, c: &mut Corps, k: &Commande, r: &pas::Reglages, s: &Scene, t: f64) {
+        let (a, vide) = (s.arbre.as_ref().unwrap(), HashMap::new()); let (l, m): (Vec<Boite>, _) = self.parties.get(&self.chez).map_or((vec![], &vide), |p| (p.solides.iter().filter(|x| (x.1.a[0] - c.p[0]).abs() < 5.0 && (x.1.a[2] - c.p[2]).abs() < 5.0).map(|x| x.1.clone()).collect(), &p.montres));
+        arbre::pas_arbre(c, k, r, a, &l, &|h| m.get(&h).map_or((0.0, 0.0), |m| (m.a(t), m.v)));
+    }
     fn figures(&self, qui: u16) -> Option<(u64, f64, &[Figure])> { let v = self.visiteurs.get(&qui)?; let p = self.parties.get(&v.cle)?; Some((p.version, p.heure, &v.figures)) }
     fn poses(&self, qui: u16) -> Option<(u64, f64, &[Pose])> { let v = self.visiteurs.get(&qui)?; let p = self.parties.get(&v.cle)?; Some((p.version, p.heure, &v.poses)) }
 }

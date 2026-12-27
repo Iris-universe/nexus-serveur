@@ -1,0 +1,21 @@
+# rien à coller : les invitations posées dans un fichier mettent les univers au menu (nxp.sh les envoie depuis /tmp/nxs/invitations)
+camera -600 0 160 0 0
+touche J
+choix usine
+choix Freedoom
+photo 1-menu
+camera -350 0 160 0 0
+touche Enter
+camera -600 0 160 0 0
+prete 50
+attendre 1
+photo 2-porte
+camera -200 0 160 0 0
+attendre .5
+tenir W
+attendre 1.5
+lacher W
+attendre 1
+dedans 1
+photo 3-dedans
+fin

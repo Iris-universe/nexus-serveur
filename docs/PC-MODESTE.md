@@ -85,6 +85,9 @@ Le jumeau peignait chaque image au processeur, pour personne : il envoie des tri
 Avec les bêtes animées de Naturalist devant un joueur : 0,42 cœur et 12 Ko/s pour 13 bêtes.
 Il dort mais ne s'éteint pas : il vit dans le même programme que le serveur, et le rallumer prendrait 45 s. Sa mémoire (environ 0,5 Go) reste donc prise.
 
+## Le paysage au-delà des chunks (0.81.0)
+Même machine, profil léger (512 blocs), deux mondes qui se rencontrent. Au même endroit, avec puis sans : 186 et 201 images par seconde immobile, 174 et 208 en tournant. Dessiné avant les vrais blocs, il coûtait bien plus (173 contre 295) : il l'est maintenant après, et la carte écarte d'avance ce qui est caché.
+
 ## Refaire les mesures
 `outils/banc-pc/banc.py` (aide en tête de fichier), `profil.py` (où passe le temps), `jumeau.py` (coût pour l'hôte), `compiler.sh` (compiler sur le PC d'essai). Essais de la logique : `outils/essais.sh EssaisAisance`.
 

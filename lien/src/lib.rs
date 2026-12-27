@@ -2,7 +2,7 @@
 //! nexus-lien : relie deux univers de machine à machine. L'identité d'un univers est sa clé publique ; aucun serveur au milieu n'est obligatoire.
 //!
 //! nexus-lien FICHIER_CLE [--relais-seul] [--sans-local]     le jeu lui parle ligne par ligne :
-//!   servir GENRE ADRESSE:PORT   ce qui arrive ici pour GENRE (jeu, courrier) va à cette adresse locale   → servi GENRE
+//!   servir GENRE ADRESSE:PORT   ce qui arrive ici pour GENRE (jeu, courrier, scene) va à cette adresse locale   → servi GENRE
 //!   vers CLE GENRE              une adresse locale qui mène chez CLE                                      → porte CLE GENRE PORT
 //!   cle CLE                     le secret commun avec CLE, calculé des deux côtés sans jamais voyager      → cle CLE SECRET
 //!   chemin CLE                  par où ça passe                                                            → chemin CLE direct|relais|rien MS
@@ -22,7 +22,7 @@ pub type Rien = Result<(), Box<dyn std::error::Error + Send + Sync>>;
 /// Ce que la liaison dit, une ligne à la fois.
 pub type Dit = tokio::sync::mpsc::UnboundedSender<String>;
 const ALPN: &[u8] = b"nexus/lien/1";
-const GENRES: [&str; 2] = ["jeu", "courrier"];
+const GENRES: [&str; 3] = ["jeu", "courrier", "scene"];   // scene : un univers qui a déjà son propre jeu (Minecraft), visité par ceux qui ne l'ont pas
 
 const CASES: u8 = 8;
 /// Une ligne du tableau : la clé, puis la minute où elle a été écrite. 27 lignes tiennent dans une case (1000 octets au plus).

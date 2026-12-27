@@ -1,0 +1,31 @@
+console t.MaxFPS 40
+camera -350 0 170 0 0
+touche J
+inviter @FREEDOOM@
+choix Freedoom
+touche Enter
+prete 60
+camera -700 0 170 0 0
+attendre 1.5
+film film 520
+attendre .7
+tenir W
+jusqua 1
+attendre 1.1
+lacher W
+attendre .4
+tourner -45 .7
+attendre .9
+tourner 80 .9
+attendre 1
+bouton 1
+attendre .8
+bouton 0
+tourner -35 .5
+tenir W
+attendre 1
+lacher W
+attendre .8
+touche Escape
+attendre 1.5
+fin

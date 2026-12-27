@@ -64,6 +64,7 @@ Réseau : 17 Ko/s reçus en plein combat, 1,2 Ko/s envoyés. Premier chargement 
 
 `jeux/freedoom/poser.sh` installe le service `nexus-freedoom` (127.0.0.1:26797, bridé en mémoire et en calcul), avec les sources du moteur et la licence des niveaux à côté. Dans `voisins.json` du serveur Minecraft : un voisin `freedoom`, à cette adresse, avec le même secret que `/etc/nexus-freedoom.env`. Puis `nexus porte simple freedoom scene:seul 0 0 0` là où on veut la porte.
 Retirer : ôter le voisin, relancer le serveur, `systemctl disable --now nexus-freedoom`.
+**Tic** y vient par la même porte, dessiné comme les bêtes du jeu (`bete.rs`). Le moteur ne le connaît pas : rien ne le vise ni ne le blesse. `--joindre atelier=http://127.0.0.1:26796` (le courrier du serveur Minecraft) lui permet d'en repartir.
 
 ## Limites
 

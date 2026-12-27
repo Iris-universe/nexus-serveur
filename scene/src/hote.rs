@@ -10,7 +10,7 @@ type R<T = ()> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 const CONNUS: usize = 256;
 
 pub fn cle_bonne(c: &str) -> bool { c.len() == 64 && c.bytes().all(|x| matches!(x, b'0'..=b'9' | b'a'..=b'f')) }
-fn hasard(n: usize) -> R<String> { let mut b = vec![0u8; n]; getrandom::getrandom(&mut b).map_err(|e| e.to_string())?; Ok(hex::encode(b)) }
+pub(crate) fn hasard(n: usize) -> R<String> { let mut b = vec![0u8; n]; getrandom::getrandom(&mut b).map_err(|e| e.to_string())?; Ok(hex::encode(b)) }
 /// Un nom court, sans accent ni espace, pour l'identifiant.
 pub fn court(nom: &str) -> String {
     let mut r = String::new(); for c in nom.to_lowercase().chars() { let c = match c { 'à' | 'â' | 'ä' => 'a', 'é' | 'è' | 'ê' | 'ë' => 'e', 'î' | 'ï' => 'i', 'ô' | 'ö' => 'o', 'ù' | 'û' | 'ü' => 'u', 'ç' => 'c', c if c.is_ascii_alphanumeric() => c, _ => '_' }; if c != '_' || !r.is_empty() && !r.ends_with('_') { r.push(c); } }
@@ -32,14 +32,17 @@ pub const AIDE: &str = "  --nom NOM          le nom que les autres verront
   --nouveau-code     un autre code ; l'ancien et ceux qui l'avaient ne passent plus
   --relais           toujours par un relais : les visiteurs ne voient pas ton adresse
   --salon SALON      un autre lieu de rencontre que celui de tous (essais)
+  --sans-tic         Tic ne vient pas ici (sinon tout l'univers est un nid pour lui)
+  --sans-failles     personne n'ouvre de faille d'ici vers un autre univers (docs/FAILLES.md)
   --seul             sur cette machine seulement, sans rejoindre le multivers
-Pour un serveur déjà réglé : --ecoute ADRESSE:PORT, --adresse HÔTE:PORT, --voisin ID=CLÉ, --lien PROGRAMME --cle FICHIER, --id ID";
+Pour un serveur déjà réglé : --ecoute ADRESSE:PORT, --adresse HÔTE:PORT, --voisin ID=CLÉ, --joindre ID=http://HÔTE:PORT, --lien PROGRAMME --cle FICHIER, --id ID";
 
 /// La ligne de commande, la même pour tous les univers. Sans option : hébergé chez soi, ouvert à tous.
 pub fn options(id: &str, a: &[String]) -> R<Options> {
     let v = |k: &str| a.iter().position(|x| x == k).and_then(|i| a.get(i + 1)).cloned(); let la = |k: &str| a.iter().any(|x| x == k);
     let voisins: HashMap<String, String> = a.windows(2).filter(|w| w[0] == "--voisin").filter_map(|w| w[1].split_once('=')).map(|(x, y)| (x.into(), y.into())).collect();
-    let mut o = Options { id: v("--id").unwrap_or(id.into()), ecoute: v("--ecoute").unwrap_or(if la("--seul") && std::net::TcpListener::bind("127.0.0.1:26500").is_ok() { "127.0.0.1:26500".into() } else { "127.0.0.1:0".into() }), adresse: v("--adresse").unwrap_or_default(), voisins, lien: v("--lien").zip(v("--cle")), nom: v("--nom"), relais: la("--relais"), salon: v("--salon").or(std::env::var("SALON").ok()), ..Default::default() };
+    let joindre = a.windows(2).filter(|w| w[0] == "--joindre").filter_map(|w| w[1].split_once('=')).map(|(x, y)| (x.into(), y.into())).collect();
+    let mut o = Options { joindre, sans_tic: la("--sans-tic"), sans_failles: la("--sans-failles"), id: v("--id").unwrap_or(id.into()), ecoute: v("--ecoute").unwrap_or(if la("--seul") && std::net::TcpListener::bind("127.0.0.1:26500").is_ok() { "127.0.0.1:26500".into() } else { "127.0.0.1:0".into() }), adresse: v("--adresse").unwrap_or_default(), voisins, lien: v("--lien").zip(v("--cle")), nom: v("--nom"), relais: la("--relais"), salon: v("--salon").or(std::env::var("SALON").ok()), ..Default::default() };
     if la("--seul") || la("--ecoute") || !o.voisins.is_empty() || o.lien.is_some() { return Ok(o); }
     chez_soi(&mut o, la("--invitation"), la("--nouveau-code"))?; Ok(o)
 }
@@ -61,9 +64,18 @@ pub async fn heberger(u: Box<dyn Univers>, id: &str, a: &[String], page: Option<
     if let Err(e) = r { eprintln!("{e}"); if cfg!(windows) { eprintln!("(Entrée pour fermer)"); let _ = std::io::stdin().read_line(&mut String::new()); } std::process::exit(1); }
 }
 /// D'un coup ou pas du tout, et lisible par nous seuls.
-fn ecrire(f: &Path, b: &[u8]) -> std::io::Result<()> {
+pub(crate) fn ecrire(f: &Path, b: &[u8]) -> std::io::Result<()> {
     let t = f.with_extension("neuf"); let _ = std::fs::remove_file(&t); let mut o = std::fs::OpenOptions::new(); o.write(true).create_new(true); #[cfg(unix)] { use std::os::unix::fs::OpenOptionsExt; o.mode(0o600); }
     use std::io::Write; let mut w = o.open(&t)?; w.write_all(b)?; w.sync_all()?; std::fs::rename(t, f)
+}
+
+/// Un courrier signé, et sa réponse vérifiée. `a` : le nom sous lequel l'autre signe (sa clé, par la liaison) ; `cle` : la nôtre, ou rien.
+pub(crate) async fn poster_a(ou: &str, secret: &str, de: &str, a: &str, cle: &str, chemin: &str, corps: &[u8]) -> R<(u16, String)> {
+    let (t, h) = (SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis().to_string(), hasard(16)?); let n = format!("{}-{}-{}-{}-{}", &h[..8], &h[8..12], &h[12..16], &h[16..20], &h[20..]);
+    let s = signer(secret, [chemin, &t, &n, de, a], corps); let mut c = timeout(Duration::from_secs(4), TcpStream::connect(ou)).await??;
+    c.write_all(format!("POST {chemin} HTTP/1.1\r\nHost: nexus\r\nConnection: close\r\nContent-Length: {}\r\nX-Nexus-De: {}\r\nX-Nexus-Heure: {t}\r\nX-Nexus-Numero: {n}\r\nX-Nexus-Cle: {}\r\nX-Nexus-Signe: {s}\r\n\r\n", corps.len(), de, cle).as_bytes()).await?; c.write_all(corps).await?;
+    let mut b = vec![]; timeout(Duration::from_secs(15), c.take(300_000).read_to_end(&mut b)).await??; let i = b.windows(4).position(|w| w == b"\r\n\r\n").ok_or("réponse")?; let tete = String::from_utf8_lossy(&b[..i]).to_lowercase(); let corps = &b[i + 4..];
+    let code: u16 = tete.split(' ').nth(1).ok_or("réponse")?.parse()?; let signe = tete.lines().find_map(|l| l.strip_prefix("x-nexus-signe:")).unwrap_or("").trim(); if signe != signer(secret, ["reponse", &code.to_string(), &n, a, de], corps) { return Err(format!("{code}, mal signé").into()); } Ok((code, String::from_utf8_lossy(corps).into()))
 }
 
 /// La liaison en marche.
@@ -93,11 +105,7 @@ impl Hote {
     /// Un courrier signé, et sa réponse vérifiée.
     pub async fn poster(&self, k: &str, chemin: &str, corps: &[u8]) -> R<(u16, String)> {
         let secret = self.secret(k).await.ok_or("clé")?; let port: u16 = self.vers(k, "courrier").await.ok_or("porte")?;
-        let (t, h) = (SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis().to_string(), hasard(16)?); let n = format!("{}-{}-{}-{}-{}", &h[..8], &h[8..12], &h[12..16], &h[16..20], &h[20..]);
-        let s = signer(&secret, [chemin, &t, &n, &self.id, k], corps); let mut c = TcpStream::connect(("127.0.0.1", port)).await?;
-        c.write_all(format!("POST {chemin} HTTP/1.1\r\nHost: nexus\r\nConnection: close\r\nContent-Length: {}\r\nX-Nexus-De: {}\r\nX-Nexus-Heure: {t}\r\nX-Nexus-Numero: {n}\r\nX-Nexus-Cle: {}\r\nX-Nexus-Signe: {s}\r\n\r\n", corps.len(), self.id, self.moi).as_bytes()).await?; c.write_all(corps).await?;
-        let mut b = vec![]; timeout(Duration::from_secs(15), c.take(300_000).read_to_end(&mut b)).await??; let i = b.windows(4).position(|w| w == b"\r\n\r\n").ok_or("réponse")?; let tete = String::from_utf8_lossy(&b[..i]).to_lowercase(); let corps = &b[i + 4..];
-        let code: u16 = tete.split(' ').nth(1).ok_or("réponse")?.parse()?; let signe = tete.lines().find_map(|l| l.strip_prefix("x-nexus-signe:")).unwrap_or("").trim(); if signe != signer(&secret, ["reponse", &code.to_string(), &n, k, &self.id], corps) { return Err(format!("{code}, mal signé").into()); } Ok((code, String::from_utf8_lossy(corps).into()))
+        poster_a(&format!("127.0.0.1:{port}"), &secret, &self.id, k, &self.moi, chemin, corps).await
     }
     /// Va dire bonjour : l'autre vérifie notre signature, et nous met dans sa liste de portes.
     pub fn saluer(self: &Arc<Self>, k: &str) {
@@ -111,8 +119,10 @@ impl Hote {
     }
     /// Ce qu'on peut visiter chez lui. Son adresse est toujours sa clé : personne ne nous envoie ailleurs.
     fn offre(&self, k: &str, o: &Value) {
-        if !o["capacites"].as_array().is_some_and(|c| c.iter().any(|x| *x == json!(format!("scene@{}", crate::serveur::VERSION)))) { return; } let passe = o["entree"].as_str().and_then(|e| e.strip_prefix("scene:lien:")).and_then(|e| e.split_once('/')).filter(|x| x.0 == k && x.1.len() <= 64 && x.1.bytes().all(|c| c.is_ascii_hexdigit())).map_or(String::new(), |x| format!("/{}", x.1));
-        let portes: Vec<String> = o["dimensions"].as_array().into_iter().flatten().take(16).filter_map(|d| d["id"].as_str()?.strip_prefix("scene:").map(|p| p.chars().filter(|c| !c.is_control()).take(40).collect())).collect(); if let Some(x) = self.connus.lock().unwrap().get_mut(k) { x["entree"] = json!(format!("scene:lien:{k}{passe}")); x["portes"] = json!(portes); }
+        // un jeu qui a déjà son entrée à lui (Minecraft) dit à part comment on le visite sans l'avoir : « visite » (docs/MONDES.md)
+        let sait = |q: &str| o["capacites"].as_array().is_some_and(|c| c.iter().any(|x| x == q)); let (o, par) = if sait("scene@1") { (o, "lien") } else if sait("visite@1") && o["visite"].is_object() { (&o["visite"], "monde") } else { return };
+        let passe = o["entree"].as_str().and_then(|e| e.strip_prefix("scene:lien:")).and_then(|e| e.split_once('/')).filter(|x| x.0 == k && x.1.len() <= 64 && x.1.bytes().all(|c| c.is_ascii_hexdigit())).map_or(String::new(), |x| format!("/{}", x.1));
+        let portes: Vec<String> = o["dimensions"].as_array().into_iter().flatten().take(16).filter_map(|d| d["id"].as_str()?.strip_prefix("scene:").map(|p| p.chars().filter(|c| !c.is_control()).take(40).collect())).collect(); if let Some(x) = self.connus.lock().unwrap().get_mut(k) { x["entree"] = json!(format!("scene:{par}:{k}{passe}")); x["portes"] = json!(portes); }
     }
     /// Les univers ouverts en ce moment où l'on peut aller : [{cle, nom, entree, portes}].
     pub fn ouverts(&self) -> Vec<Value> { self.connus.lock().unwrap().iter().filter(|x| x.1["la"] == json!(true) && x.1["entree"].is_string()).map(|(k, x)| json!({"cle": k, "nom": x["nom"], "entree": x["entree"], "portes": x["portes"]})).collect() }

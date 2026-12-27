@@ -47,7 +47,7 @@ public final class Vues {
         /** Déjà créé ? getOptionalWorld, lui, le créerait. */ private static boolean connu(net.minecraft.resources.ResourceKey<Level> d) { for (ClientLevel w : ClientWorldLoader.getClientWorlds()) if (w.dimension() == d) return true; return false; }
         static void brancher(IEventBus jeu) {
             /* Un monde encore inconnu ne se crée jamais pendant qu'on dessine une porte : il y naîtrait sans rien pour se dessiner, et le jeu planterait. compter() le prépare entre deux images. */
-            jeu.addListener((PortalRenderer.PortalRenderingPredicateEvent e) -> { if (PortalRendering.isRendering() && !connu(e.portal.getDestDim()) || notre(e.portal) && !compte(e.portal.level(), e.portal.getOriginPos())) e.setCanRender(false); });
+            jeu.addListener((PortalRenderer.PortalRenderingPredicateEvent e) -> { if (PortalRendering.isRendering() && !connu(e.portal.getDestDim()) || Decoupe.fermee(e.portal) || notre(e.portal) && !compte(e.portal.level(), e.portal.getOriginPos())) e.setCanRender(false); });
         }
     }
     static void brancher(IEventBus jeu) {

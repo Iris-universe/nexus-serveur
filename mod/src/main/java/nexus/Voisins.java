@@ -138,7 +138,7 @@ public final class Voisins {
     private static String etat(Voisin v) {
         JsonObject o = new JsonObject(); o.addProperty("id", Univers.id()); o.addProperty("nom", Univers.nom()); JsonArray c = new JsonArray(); Univers.CAPACITES.forEach(c::add); o.add("capacites", c); o.addProperty("joueurs", !adresse().isEmpty()); o.addProperty("entree", adresse()); if (Multivers.prive()) o.addProperty("prive", true); if (Sceau.banni(v)) o.addProperty("ferme", true); if (!Origine.publique().isEmpty()) o.addProperty("cle", Origine.publique()); JsonArray l = new JsonArray();
         for (ServerLevel w : serveur.getAllLevels()) { if (Miroir.cache(Acces.nom(w))) continue; JsonObject d = new JsonObject(); String i = Acces.nom(w); d.addProperty("id", i); d.addProperty("nom", Univers.nomDe(i)); JsonArray s = new JsonArray(); for (String k : List.of(Acces.SIMPLE, Acces.TABLETTE, Acces.COULOIR)) if (Acces.entrer(i, k)) s.add(k); d.addProperty("poids", Poids.de(w)); d.add("entrer", s); l.add(d); }
-        o.add("dimensions", l); return o.toString();
+        o.add("dimensions", l); JsonObject z = Visites.etat(serveur); if (z != null && !Sceau.banni(v)) { c.add(Visites.CAPACITE); o.add("visite", z); } return o.toString();
     }
     // --- préparer l'autre côté : les apparences de ses pièces arrivent pendant que la porte est ouverte ------------------------
     /** Va chercher les apparences que ce voisin a, puis les donne aux joueurs près de la porte. */
@@ -211,12 +211,15 @@ public final class Voisins {
 
     /** La tablette ouvre aussi le double de sa porte chez le voisin, pour pouvoir revenir. */
     static void doubler(Adresse vers, Adresse retour, UUID paire, long fin, float yaw) { doubler(vers, retour, paire, fin, yaw, null); }
+    /** Le double d'une faille : le même contour. */
+    static void fendre(Adresse vers, Adresse retour, UUID paire, long fin, float yaw, String forme) { doubler(vers, retour, paire, fin, yaw, null, forme); }
     /** Le double d'un portail électrique : son cadre, sa taille, combien de ticks il tiendra (0 : longtemps). */
     record Double(net.minecraft.core.BlockPos cadre, int w, int h, long tient) {}
     /** `d` : c'est un portail électrique ; redit toutes les 10 s tant qu'il tient. */
-    static void doubler(Adresse vers, Adresse retour, UUID paire, long fin, float yaw, Double d) {
+    static void doubler(Adresse vers, Adresse retour, UUID paire, long fin, float yaw, Double d) { doubler(vers, retour, paire, fin, yaw, d, ""); }
+    private static void doubler(Adresse vers, Adresse retour, UUID paire, long fin, float yaw, Double d, String forme) {
         Voisin v = voisins.get(vers.univers()); if (v == null || fil == null) return;
-        CompoundTag t = new CompoundTag(); t.put("vers", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, vers).getOrThrow()); t.put("retour", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, retour).getOrThrow()); t.putUUID("paire", paire); t.putFloat("yaw", yaw); t.putLong("reste", fin - System.currentTimeMillis()); if (d != null) { t.putLong("pupitre", d.cadre.asLong()); t.putInt("w", d.w); t.putInt("h", d.h); t.putLong("tient", d.tient); }
+        CompoundTag t = new CompoundTag(); t.put("vers", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, vers).getOrThrow()); t.put("retour", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, retour).getOrThrow()); t.putUUID("paire", paire); t.putFloat("yaw", yaw); t.putLong("reste", fin - System.currentTimeMillis()); if (!forme.isEmpty()) t.putString("forme", forme); if (d != null) { t.putLong("pupitre", d.cadre.asLong()); t.putInt("w", d.w); t.putInt("h", d.h); t.putLong("tient", d.tient); }
         fil.execute(() -> { try { demander(v, "/porte", octets(t)); } catch (Exception e) { JOURNAL.info("Porte de retour chez {} pas ouverte : {}", v.id, e.toString()); } });
     }
     /** Le double fermé à la main se ferme chez le voisin. On redit jusqu'à ce qu'il réponde, ou que l'heure de fin s'en charge. */
@@ -234,6 +237,7 @@ public final class Voisins {
                 float yaw = Math.abs(net.minecraft.util.Mth.wrapDegrees(t.getFloat("yaw"))) > 45 ? 90 : 0; Vec3 la = Porte.arrivee(l, vers); int w = t.contains("w") ? Math.clamp(t.getInt("w"), 1, Cadre.MAX) : 3, h = t.contains("h") ? Math.clamp(t.getInt("h"), Cadre.HAUT, Cadre.MAX) : 3; int[] d = Porte.place(l, la, yaw == 0, w, h);
                 Porte.portail(l, la, yaw, retour, paire, net.minecraft.core.BlockPos.of(t.getLong("pupitre")), false, Math.max(1, t.getLong("reste")), d[0], d[1]); Porte.annoncer(paire, t.getLong("tient")); return new Reponse(200, "ok");
             }
+            String forme = t.getString("forme"); if (!forme.isEmpty() && nexus.scene.Contour.lire(forme) != null) { if (Failles.interdite(l, vers.x(), vers.z()) || Porte.refus(l, Acces.TABLETTE, retour) != null) return new Reponse(409, "pas de faille ici"); return Porte.faille(l, Porte.arrivee(l, vers), Float.isFinite(t.getFloat("yaw")) ? t.getFloat("yaw") : 0, retour, forme, paire, null, 1, Math.clamp(t.getLong("reste"), 0, Failles.DUREE)) != null ? new Reponse(200, "ok") : new Reponse(409, "refusé"); }
             return Porte.ouvrir(l, Porte.arrivee(l, vers), Float.isFinite(t.getFloat("yaw")) ? t.getFloat("yaw") : 0, Acces.TABLETTE, retour, t.hasUUID("paire") ? t.getUUID("paire") : null, t.contains("reste") ? t.getLong("reste") : Porte.DUREE * 50L) != null ? new Reponse(200, "ok") : new Reponse(409, "refusé");
         }).get(10, TimeUnit.SECONDS);
     }

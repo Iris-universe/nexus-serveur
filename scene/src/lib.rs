@@ -20,7 +20,15 @@ pub mod pas;
 pub mod peint;
 /// Pentes, étages, eau, portes qui bougent : un monde de plans.
 pub mod arbre;
+/// Ce qui bouge librement, dit par un moteur de jeu.
+pub mod choses;
+/// Une forme prise telle quelle dans un moteur de jeu.
+pub mod brut;
 pub mod serveur;
+/// L'univers entier est un nid de Tic : son corps, ses voisins, ce qu'il sent.
+pub mod tic;
+/// Un monde de blocs, par morceaux qui arrivent et changent en cours de visite.
+pub mod morceaux;
 /// Lire une scène reçue.
 pub mod lecture;
 /// Visiter un univers : le client, sans moteur.

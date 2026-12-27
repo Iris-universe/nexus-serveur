@@ -20,7 +20,7 @@ import nexus.*;
 
 /** Les portes, les voyageurs et l'écran de la tablette. */
 public final class Voyages {
-    public static void lieux(Reseau.Lieux l) { Minecraft mc = Minecraft.getInstance(); if (mc.screen instanceof Ecran e) e.recevoir(l); else mc.setScreen(new Ecran(l)); }
+    public static void lieux(Reseau.Lieux l) { if (l.sorte().equals("faille")) { Failles.lieux(l); return; } Minecraft mc = Minecraft.getInstance(); if (mc.screen instanceof Ecran e) e.recevoir(l); else mc.setScreen(new Ecran(l)); }
 
     /** Où aller : la liste des dimensions, puis les coordonnées si on veut un endroit précis. */
     static class Ecran extends Ecrans.Base {
@@ -109,10 +109,10 @@ public final class Voyages {
             if (Ailleurs.bout(p)) return false;
             return super.shouldRender(p, f, x, y, z);
         }
-        @Override protected boolean shouldShowName(Porte p) { return !p.grande() && entityRenderDispatcher.distanceToSqr(p) < 64; }
+        @Override protected boolean shouldShowName(Porte p) { return !p.grande() && !p.faille() && entityRenderDispatcher.distanceToSqr(p) < 64; }
         @Override protected float getShadowRadius(Porte p) { return 0; }
         @Override public void render(Porte e, float yaw, float p, PoseStack ps, MultiBufferSource b, int l) {
-            float k = Mth.lerp(p, e.tailleAvant, e.taille), t = (e.tickCount + p) / 20; if (k < .01f) return; boolean tab = e.sorte().equals(Acces.TABLETTE);
+            float k = Mth.lerp(p, e.tailleAvant, e.taille), t = (e.tickCount + p) / 20; if (k < .01f) return; if (e.faille()) { Failles.vue(e, ps, b, t); return; } boolean tab = e.sorte().equals(Acces.TABLETTE);
             int[] c = tab ? new int[]{0x2B1A5E, 0x8F6BFF, 0xE9DFFF} : new int[]{0x062B3A, 0x28B5C8, 0xD8FBFF};
             ps.pushPose(); ps.translate(0, e.milieu(), 0); ps.mulPose(Axis.YP.rotationDegrees(-e.getYRot())); if (e.grande() && Ailleurs.apres(e)) { ps.popPose(); return; } if (e.grande()) { Passages.rectangle(e, k, t, ps, b, getFont(), Math.sqrt(entityRenderDispatcher.distanceToSqr(e))); ps.popPose(); return; } ps.scale(.82f * k, 1.24f * k, 1);
             var m = ps.last(); VertexConsumer v = b.getBuffer(RenderType.debugQuads()); int S = 40, A = 9;

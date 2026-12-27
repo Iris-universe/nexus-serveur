@@ -14,6 +14,7 @@ Aujourd'hui le client est le mod nexus : on voit l'autre univers dans le cadre d
 | `jeux/freedoom/` | un vrai jeu par ce format : [JEU.md](JEU.md) |
 | `jeux/librequake/` | un jeu en vraie 3D : [LIBREQUAKE.md](LIBREQUAKE.md) |
 | `outils/scene/banc.sh`, `outils/essai-scene.py` | essais sans Minecraft ; essai complet avec le vrai client |
+| `outils/scene/banc.sh lieux\|cache`, `outils/banc-pc/essai-deux-faces.py` | une image animée gardée d’un niveau à l’autre, six portes sur le même cache ; en vrai jeu, regarder et passer la porte par ses deux faces et revoir Minecraft de l’autre côté |
 
 ## Qui fait quoi
 
@@ -67,7 +68,7 @@ Bornes vérifiées à la lecture (`Scene.java`, `Forme.java`) : tout ce qui dép
 | Formes | glTF 2.0 binaire, `MSFT_lod` (6 niveaux), `KHR_mesh_quantization`, `KHR_materials_emissive_strength`, un squelette, des animations | 512 formes, 24 Mo, 1,5 M sommets, 64 os |
 | Images | PNG, partagées entre formes par `uri: "scene:NOM"` | 2048 × 2048, 256 |
 | Sons | WAV 16 bits, une voix | 1 Mo, 64 |
-| Instances | forme, place, teinte, mouvement (`tourne`, `va`, `anim`, `defile`) + horloge | 100 000 |
+| Instances | forme, place, teinte, mouvement (`tourne`, `va`, `anim`, `defile`) + horloge ; `jeu` : le vrai modèle, chez qui l'a (`RESSOURCES.md`) | 100 000 |
 | Chemins et convois | des points, une horloge ; ce qui roule dessus | 4 096 chemins, 20 000 objets |
 | Lumières, particules, sources, cibles, ciel, brume | des nombres | 512 / 1 024 / 512 / 4 096 |
 | Collisions | des boîtes ; un tapis emporte | 50 000 |
@@ -157,7 +158,7 @@ Il en faudra un pour : un téléphone ou une console (pas de Java) ; un démarra
 | Bien | usine, gestion, exploration, aventure, énigmes, visite, course de plateforme calme, jeux de plateau | le serveur dit peu, le client anime d'après l'heure ; seul le voyageur est deviné |
 | Avec du travail | tir et combat rapide (revenir en arrière côté serveur pour juger un coup), véhicules (leur physique à deviner aussi), foules de créatures (plus de débit, animations à mélanger), terrain que l'on creuse (envoyer des morceaux de forme) | faisable, chaque genre ajoute une pièce au moteur |
 | Mal | jeux de combat ou de rythme à l'image près, course serrée entre joueurs, physique d'objets que tout le monde pousse | 80 ms ne se cachent pas quand deux joueurs touchent la même chose |
-| Pas du tout | un jeu du commerce existant (Satisfactory…) sans son moteur : sa logique et son rendu sont soudés, et ses modèles ne sont pas à nous ; un rendu très particulier qui exige ses propres shaders | il faudrait réécrire le jeu, pas le brancher |
+| Pas du tout | un jeu du commerce sans son moteur : sa logique et son rendu sont soudés, et ses modèles ne sont pas à nous. Mais un mod peut faire le pont, le jeu tournant chez l'hôte (`SATISFACTORY.md`) ; un rendu très particulier qui exige ses propres shaders | il faudrait réécrire le jeu, pas le brancher |
 
 ## Nos programmes, s'ils devenaient des univers
 
@@ -167,5 +168,5 @@ Rien n'est commencé. Chacun garde sa logique et ajoute `scene/` comme biblioth�
 - **Univers du nexus** : leurs pièces ont déjà une apparence décrite en données ; il faut un traducteur pièce → glTF. Leur terrain, lui, reste à Minecraft.
 - **Bions et cubions** : les modèles existent (OpenSCAD, CAO) ; à alléger et à exporter en glTF. Un cubion qui tourne = 27 instances et une horloge par tranche. Son écran demande une image qui change (petit flux d'images, pas prévu en version 1).
 - **IrisNeuro** : grille et créatures simples, tout se passe déjà côté calcul ; il manque l'envoi de nombreuses créatures qui bougent librement (le paquet des voyageurs s'étend sans peine à quelques centaines).
-- **Tic** : on n'y touche pas. S'il passait un jour, ce serait par un nid de plus, dans l'univers d'arrivée : son langage et ses règles restent les siens, et la scène ne montrerait que ce que ce nid affiche.
+- **Tic** : fait. On n'y a pas touché : tout univers de la bibliothèque est un nid (`scene/src/tic.rs`, [ARCHITECTURE.md](ARCHITECTURE.md)). La scène lui donne un corps (`Scene::tic`) ; `Univers::tic_lieu`, `tic_voit`, `tic_marche` et `tic` servent aux univers à plusieurs parties, à physique ou à dessin particuliers.
 - **IrisBench** : pas un univers, mais l'atelier : son export glTF suffirait à fournir des modèles.
