@@ -11,7 +11,7 @@ etape() {
   case "$1" in
   envoyer) t=$(mktemp -d); s=$(sha256sum "$D"/Mods/NexusPortes/Source/ThirdParty/NexusPont/*.lib | sha256sum | cut -c1-16); x=(); [ "$(pc "Get-Content $B\\$X\\lib.txt -ErrorAction SilentlyContinue" | tr -d '\r')" = "$s" ] && x=(--exclude='*.lib')
     tar -C "$D/Mods" "${x[@]}" -czf "$t/m.tgz" NexusPortes; pc envoyer "$t/m.tgz" C:/IrisBuild/$X/m.tgz >/dev/null; pc envoyer "$D/outils/construire.ps1" C:/IrisBuild/$X/construire.ps1 >/dev/null
-    pc "Remove-Item $M\\Source\\NexusPortes -Recurse -Force -ErrorAction SilentlyContinue; tar -xzf $B\\$X\\m.tgz -C $B\\$P\\Mods; if(\$LASTEXITCODE){exit 1}; Set-Content $B\\$X\\lib.txt $s; 'envoye'"; rm -r "$t";;
+    pc "Remove-Item $M\\Source\\NexusPortes -Recurse -Force -ErrorAction SilentlyContinue; tar -xmzf $B\\$X\\m.tgz -C $B\\$P\\Mods; if(\$LASTEXITCODE){exit 1}; Set-Content $B\\$X\\lib.txt $s; 'envoye'"; rm -r "$t";;
   compiler) pc "powershell -ExecutionPolicy Bypass -File $B\\$X\\construire.ps1 -Etape editeur -Projet $P -Nxp $X";;
   contenu) pc envoyer "$D/outils/materiaux.py" C:/IrisBuild/$X/materiaux.py >/dev/null
     pc "Remove-Item $M\\Content\\*.uasset -ErrorAction SilentlyContinue; & $B\\UE-CSS\\Engine\\Binaries\\Win64\\UnrealEditor-Cmd.exe $B\\$P\\FactoryGame.uproject -run=pythonscript '-script=$B\\$X\\materiaux.py' -unattended -nosplash '-abslog=$B\\$X\\materiaux.log' *> \$null; Select-String $B\\$X\\materiaux.log -Pattern 'Python: Error|Traceback|[Ff]ailed to compile' | select -exp Line; tar -czf $B\\$X\\contenu.tgz -C $M Content"
@@ -21,6 +21,7 @@ etape() {
   esac
 }
 essai() {
+  # -m à l'envoi : des sources datées d'ici sembleraient plus vieilles que la dernière DLL, et rien ne serait recompilé
   # @USINE@, @FREEDOOM@ : les codes d'invitation de nos deux hôtes d'essai (essais/hotes.sh)
   sed "s/@ACCUEIL@/$(cat /tmp/nxs/code-accueil 2>/dev/null)/; s/@MINECRAFT@/$(cat /tmp/nxs/code-minecraft 2>/dev/null)/; s/@USINE@/$(cat /tmp/nxs/code-usine 2>/dev/null)/; s/@FREEDOOM@/$(cat /tmp/nxs/code-freedoom 2>/dev/null)/" "$D/essais/$1.txt" > "/tmp/$X-$1.txt"; pc envoyer "/tmp/$X-$1.txt" "C:/IrisBuild/$X/$1.txt" >/dev/null; pc envoyer "$D/essais/essai.ps1" C:/IrisBuild/$X/essai.ps1 >/dev/null
   if [ "$1" = invitations ]; then pc envoyer /tmp/nxs/invitations C:/IrisBuild/$X/invitations-invitations.txt >/dev/null; fi

@@ -6,7 +6,7 @@ Un mod (`jeux/satisfactory`, SML 3.12) : aller d'une usine à un autre univers, 
 | --- | --- |
 | Une porte vers l'usine d'essai ou Freedoom : voir, entrer, agir, revenir à pied | essayé dans le moteur du jeu, hors écran |
 | Accueillir : un vrai Minecraft entre dans l'usine, voit l'hôte, est vu, sonne, arrête une machine | essayé dans le moteur avec une usine inventée, par internet ; environ 100 images par seconde côté Minecraft (RTX 5060) |
-| Lire les vrais bâtiments du jeu | écrit, compile ; **posé dans un vrai jeu le 27/12, pas encore lancé** (l'outil des moddeurs n'a que des coquilles vides) |
+| Lire les vrais bâtiments du jeu | écrit, compile ; **lancé dans un vrai jeu le 27/12** : 261 constructions lues en 1 ms ; le visiteur tombait sans fin, corrigé en 0.1.1, à revoir dans le vrai jeu (l'outil des moddeurs n'a que des coquilles vides) |
 
 ## S'en servir
 
@@ -15,6 +15,8 @@ Un mod (`jeux/satisfactory`, SML 3.12) : aller d'une usine à un autre univers, 
 « Accueillir ici » pose un cadre devant soi ; c'est par là qu'on arrive. Le menu donne ensuite l'invitation à copier, « tout le monde » ou « avec l'invitation », le droit d'arrêter les machines (non au départ), et la fermeture.
 
 Dans Minecraft : Échap → Multivers → « Rejoindre », coller, puis choisir l'univers sur une porte.
+
+Le menu ne montre que les univers ouverts à tous et ceux où l'on est invité. `Saved/NexusPortes/invitations.txt` (un code par ligne) évite de les coller : ils sont acceptés seuls, et redemandés toutes les 20 s tant qu'ils sont fermés. Sur le serveur, `nexus-invite@usine` et `nexus-invite@freedoom` sont là pour ça ; `outils/poser-tour.sh` pose leurs codes. Les mondes de Rouille et Runes demandent une collision que `pont/` ne sait pas encore lire.
 
 ## Ce que voit le visiteur
 
