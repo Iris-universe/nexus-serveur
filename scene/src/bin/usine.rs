@@ -4,7 +4,7 @@
 //! usine --poids : ce que pèse chaque forme. usine --ecrire DOSSIER : les formes en .glb, pour les ouvrir ailleurs.
 use nexus_scene::{forme::*, pas::{Boite, Corps, Reglages}, serveur::*};
 use serde_json::{json, Value};
-use std::{collections::{BTreeMap, HashMap}, f32::consts::TAU};
+use std::{collections::BTreeMap, f32::consts::TAU};
 
 const ORANGE: u32 = 0xE8792B; const CREME: u32 = 0xE9E2D3; const SOMBRE: u32 = 0x2B3038; const ACIER: u32 = 0x9AA5AE; const CUIVRE: u32 = 0xC7693E; const TURQUOISE: u32 = 0x2FA79B; const JAUNE: u32 = 0xF2B632;
 const LIGNES: usize = 3;
@@ -156,12 +156,11 @@ impl Univers for Usine {
 #[tokio::main]
 async fn main() -> std::io::Result<()> {
     let a: Vec<String> = std::env::args().skip(1).collect(); let v = |k: &str| a.iter().position(|x| x == k).and_then(|i| a.get(i + 1)).cloned();
-    if a.iter().any(|x| x == "--help" || x == "-h") { println!("usine [--ecoute 127.0.0.1:26500] [--id usine] [--adresse hote:port] [--voisin ID=CLE]… [--lien PROGRAMME --cle FICHIER]\nusine --poids | --ecrire DOSSIER"); return Ok(()); }
+    if a.iter().any(|x| x == "--help" || x == "-h") { println!("usine : l'usine, ouverte à tous depuis cette machine\n{}\nusine --poids | --ecrire DOSSIER", nexus_scene::hote::AIDE); return Ok(()); }
     if a.iter().any(|x| x == "--poids") { println!("{:12} {:>26} {:>10} {:>10}", "forme", "triangles par niveau", "fine", "légère"); let mut s = [0, 0]; for (k, f) in formes() { let (x, y) = (f.glb(0, true).len(), f.glb(2, false).len()); s[0] += x; s[1] += y; println!("{k:12} {:>26} {x:>10} {y:>10}", format!("{:?}", f.triangles())); } println!("en tout {s:?} octets"); return Ok(()); }
     if let Some(i) = a.iter().position(|x| x == "--retard") { return retard(&a[i + 1], &a[i + 2], a[i + 3].parse().unwrap()).await; }
     if let Some(d) = v("--ecrire") { for (k, f) in formes() { std::fs::write(format!("{d}/{k}.glb"), f.glb(0, true))?; } return Ok(()); }
-    let voisins: HashMap<String, String> = a.windows(2).filter(|w| w[0] == "--voisin").filter_map(|w| w[1].split_once('=')).map(|(x, y)| (x.into(), y.into())).collect();
-    servir(Box::new(Usine::new()), Options { id: v("--id").unwrap_or("usine".into()), ecoute: v("--ecoute").unwrap_or("127.0.0.1:26500".into()), adresse: v("--adresse").unwrap_or_default(), voisins, lien: v("--lien").zip(v("--cle")), page: Some(include_str!("../../web/index.html")) }).await
+    nexus_scene::hote::heberger(Box::new(Usine::new()), "usine", &a, Some(include_str!("../../web/index.html"))).await; Ok(())
 }
 
 /// Tout ce qui passe attend la moitié de l'aller-retour, dans chaque sens, sans changer d'ordre.

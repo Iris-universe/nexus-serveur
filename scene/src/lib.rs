@@ -8,5 +8,7 @@
 /// Des murs, des sols et des plafonds qui bougent et s'éclairent salle par salle.
 pub mod batiment;
 pub mod forme;
+/// Héberger chez soi : la liaison, l'annonce, les invitations.
+pub mod hote;
 pub mod pas;
 pub mod serveur;

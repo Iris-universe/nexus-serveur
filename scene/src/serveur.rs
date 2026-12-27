@@ -1,12 +1,12 @@
 //! Un univers sur un port : `POST /etat` (le courrier signé du multivers), `GET /f/EMPREINTE` (formes, sons, décor), `/scene` (WebSocket), le reste : la page web.
 //! Le serveur tient les règles : il refait chaque pas des voyageurs, et ne croit d'eux que leurs touches.
-use crate::{forme::{Forme, V3}, pas::{self, Boite, Commande, Corps, Plan, Reglages}};
+use crate::{hote::{self, Hote}, forme::{Forme, V3}, pas::{self, Boite, Commande, Corps, Plan, Reglages}};
 use futures_util::{SinkExt, StreamExt};
 use hmac::{Hmac, Mac};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{collections::{BTreeMap, HashMap, HashSet, VecDeque}, io::Write, sync::{Arc, Mutex}, time::Instant};
-use tokio::{io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader}, net::{TcpListener, TcpStream}, sync::mpsc, time::{timeout, Duration}};
+use tokio::{io::{AsyncReadExt, AsyncWriteExt}, net::{TcpListener, TcpStream}, sync::mpsc, time::{timeout, Duration}};
 use tokio_tungstenite::tungstenite::{protocol::WebSocketConfig, Message};
 
 pub const VERSION: u32 = 1;
@@ -80,8 +80,9 @@ struct Fichier { genre: &'static str, gz: Vec<u8> }
 struct Session { tx: mpsc::Sender<Message>, corps: Option<Corps>, file: VecDeque<Commande>, ack: u32, lacet: f32, budget: f64, entree: Instant, vu: HashMap<u16, ([f32; 4], u8)>, gestes: f64, saute: u32, lieu: usize, genre: Version, attend: bool, figures: HashMap<u16, Figure>, version: u64 }
 struct Etat { sessions: HashMap<u16, Session>, suivant: u16, univers: Box<dyn Univers> }
 struct Lieu { scene: Scene, bienvenue: HashMap<Version, Value> }
-struct Maison { etat: Mutex<Etat>, fichiers: HashMap<String, Fichier>, lieux: Vec<Lieu>, debut: Instant, id: String, page: Option<&'static str>, entree: Mutex<String>, voisins: HashMap<String, String>, lien: Mutex<Option<Lien>> }
-pub struct Options { pub id: String, pub ecoute: String, /** Où un joueur nous joint, si ce n'est pas par la liaison. */ pub adresse: String, /** voisin → clé partagée (voisins.json) */ pub voisins: HashMap<String, String>, /** nexus-lien et le fichier de clé. */ pub lien: Option<(String, String)>, pub page: Option<&'static str> }
+struct Maison { etat: Mutex<Etat>, fichiers: HashMap<String, Fichier>, lieux: Vec<Lieu>, debut: Instant, id: String, nom: String, page: Option<&'static str>, entree: String, voisins: HashMap<String, String>, hote: Option<Arc<Hote>> }
+#[derive(Default)] pub struct Options { pub id: String, pub ecoute: String, /** Où un joueur nous joint, si ce n'est pas par la liaison. */ pub adresse: String, /** voisin → clé partagée (voisins.json) */ pub voisins: HashMap<String, String>, /** nexus-lien et le fichier de clé. */ pub lien: Option<(String, String)>, pub page: Option<&'static str>,
+    /** Le nom montré, sinon celui de la scène. */ pub nom: Option<String>, /** Hébergé par quelqu'un, sans réglage : hote.rs. */ pub chez_soi: bool, /** Sur invitation. */ pub code: Option<String>, pub relais: bool, pub salon: Option<String>, pub verrou: Option<std::fs::File> }
 
 fn empreinte(b: &[u8]) -> String { hex::encode(Sha256::digest(b)) }
 fn gz(b: &[u8]) -> Vec<u8> { let mut e = flate2::write::GzEncoder::new(vec![], flate2::Compression::best()); e.write_all(b).unwrap(); e.finish().unwrap() }
@@ -104,11 +105,23 @@ pub async fn servir(mut u: Box<dyn Univers>, o: Options) -> std::io::Result<()> 
         let m = w["voyageur"].as_object_mut().unwrap(); if r.frottement > 0.0 { m.insert("frottement".into(), json!(r.frottement)); m.insert("cote".into(), json!(r.cote)); } if let Value::Object(p) = &scene.plus { m.extend(p.clone()); } if let Some(f) = &figures { w["figures"] = f.clone(); } bienvenue.insert(v, w);
     }
     lieux.push(Lieu { scene, bienvenue }); }
-    let l = TcpListener::bind(&o.ecoute).await?; let port = l.local_addr()?.port(); println!("{} : {}", o.id, l.local_addr()?);
-    let m = Arc::new(Maison { etat: Mutex::new(Etat { sessions: HashMap::new(), suivant: 1, univers: u }), fichiers, lieux, debut: Instant::now(), id: o.id, page: o.page, entree: Mutex::new(if o.adresse.is_empty() { format!("scene:127.0.0.1:{port}") } else { format!("scene:{}", o.adresse) }), voisins: o.voisins, lien: Mutex::new(None) });
-    if let Some((prog, cle)) = o.lien { let m = m.clone(); tokio::spawn(async move { if let Err(e) = lier(m, prog, cle, port).await { eprintln!("liaison : {e}"); } }); }
+    let l = TcpListener::bind(&o.ecoute).await?; let port = l.local_addr()?.port(); println!("{} : {}", o.id, l.local_addr()?); let nom = o.nom.clone().unwrap_or_else(|| lieux[0].scene.nom.clone());
+    // la liaison d'abord : c'est elle qui donne notre identité
+    let mut liaison = None; if o.lien.is_some() { match hote::lier(&o, &nom, port).await { Ok(x) => liaison = Some(x), Err(e) if o.chez_soi => return Err(std::io::Error::other(e.to_string())), Err(e) => eprintln!("liaison : {e}") } }
+    let hote = liaison.as_ref().map(|x| x.0.clone()); let entree = if !o.adresse.is_empty() { format!("scene:{}", o.adresse) } else if let Some(h) = &hote { h.entree() } else { format!("scene:127.0.0.1:{port}") }; let (id, nom) = hote.as_ref().map_or((o.id.clone(), nom), |h| (h.id.clone(), h.nom.clone()));
+    if let Some(h) = &hote { println!("clé {}", h.moi); if o.chez_soi { println!("\n  « {nom} » est ouvert{}.\n{}  Ctrl+C pour fermer : les visiteurs rentrent chez eux.\n", if h.code.is_some() { " sur invitation" } else { " à tous" }, match h.invitation() { Some(c) => format!("  Le code à donner : {c}\n  Dans Minecraft : /nexus multivers rejoindre CODE\n"), None => "  Il apparaît tout seul dans la tablette et les portails des autres.\n".into() }); } }
+    let m = Arc::new(Maison { etat: Mutex::new(Etat { sessions: HashMap::new(), suivant: 1, univers: u }), fichiers, lieux, debut: Instant::now(), page: if o.code.is_some() { None } else { o.page }, id, nom, entree, voisins: o.voisins, hote });
     { let m = m.clone(); std::thread::spawn(move || boucle(m)); }
+    { let m = m.clone(); let chez_soi = o.chez_soi; tokio::spawn(async move { arret().await; if chez_soi { println!("Fermeture…"); }
+        // les visiteurs d'abord : leur jeu voit la ligne se fermer et les ramène à leur porte
+        m.etat.lock().unwrap().sessions.clear(); if let Some((h, mut p, ecrit)) = liaison { if chez_soi { h.adieu().await; } tokio::time::sleep(Duration::from_millis(300)).await; ecrit.abort(); let _ = timeout(Duration::from_secs(4), p.wait()).await; } std::process::exit(0); }); }
     loop { let (t, _) = l.accept().await?; let m = m.clone(); tokio::spawn(async move { let _ = t.set_nodelay(true); if let Err(e) = recevoir(m, t).await { if std::env::var("BAVARD").is_ok() { eprintln!("{e}"); } } }); }
+}
+
+/// Ctrl+C, la fenêtre fermée, ou le système qui arrête le service.
+async fn arret() {
+    #[cfg(unix)] { let mut t = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()).unwrap(); let mut f = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::hangup()).unwrap(); tokio::select! { _ = tokio::signal::ctrl_c() => {} _ = t.recv() => {} _ = f.recv() => {} } }
+    #[cfg(windows)] { let mut f = tokio::signal::windows::ctrl_close().unwrap(); let mut e = tokio::signal::windows::ctrl_shutdown().unwrap(); tokio::select! { _ = tokio::signal::ctrl_c() => {} _ = f.recv() => {} _ = e.recv() => {} } }
 }
 
 // --- la partie -------------------------------------------------------------------------------------------------------
@@ -170,6 +183,7 @@ async fn repondre(t: &mut TcpStream, code: u16, genre: &str, plus: &str, b: &[u8
 async fn visite(m: Arc<Maison>, t: TcpStream) -> R {
     let conf = WebSocketConfig { max_message_size: Some(4096), max_frame_size: Some(4096), ..Default::default() }; let ws = timeout(Duration::from_secs(5), tokio_tungstenite::accept_async_with_config(t, Some(conf))).await??; let (mut ecrit, mut lit) = ws.split();
     let b: Value = match timeout(Duration::from_secs(10), lit.next()).await? { Some(Ok(Message::Text(x))) => serde_json::from_str(&x)?, _ => return Ok(()) }; if b["t"] != "bonjour" || b["scene"].as_u64() != Some(VERSION as u64) { let _ = ecrit.send(Message::Text(json!({"t": "non", "mot": "Il faut une version plus récente"}).to_string())).await; return Ok(()); }
+    if let Some(p) = m.hote.as_ref().and_then(|h| h.passe()) { if Sha256::digest(b["passe"].as_str().unwrap_or("")) != Sha256::digest(&p) { let _ = ecrit.send(Message::Text(json!({"t": "non", "mot": "Cet univers est sur invitation"}).to_string())).await; return Ok(()); } }
     let (tx, mut rx) = mpsc::channel::<Message>(256); let v = Version::pour(&b["cap"]);
     let moi = { let mut g = m.etat.lock().unwrap(); if g.sessions.len() >= VISITEURS { None } else {
         let mut i = g.suivant; while i == 0 || g.sessions.contains_key(&i) { i = i.wrapping_add(1); } g.suivant = i.wrapping_add(1); let h = m.debut.elapsed().as_secs_f64();
@@ -206,24 +220,14 @@ pub fn dire(p: [f64; 3]) -> Value { json!(sorties(p)) }
 pub fn v3(p: [f64; 3]) -> V3 { p.map(|x| x as f32) }
 
 // --- le courrier du multivers (nexus.Voisins) ----------------------------------------------------------------------------
-fn signer(cle: &str, morceaux: [&str; 5], corps: &[u8]) -> String { let mut h = <Hmac<Sha256> as Mac>::new_from_slice(cle.as_bytes()).unwrap(); for x in morceaux { h.update(x.as_bytes()); h.update(b"\n"); } h.update(corps); hex::encode(h.finalize().into_bytes()) }
+pub(crate) fn signer(cle: &str, morceaux: [&str; 5], corps: &[u8]) -> String { let mut h = <Hmac<Sha256> as Mac>::new_from_slice(cle.as_bytes()).unwrap(); for x in morceaux { h.update(x.as_bytes()); h.update(b"\n"); } h.update(corps); hex::encode(h.finalize().into_bytes()) }
 async fn courrier(m: &Maison, chemin: &str, v: &(dyn Fn(&str) -> String + Sync), corps: &[u8]) -> (u16, String, String) {
     let (de, t, n, cle, s) = (v("x-nexus-de"), v("x-nexus-heure"), v("x-nexus-numero"), v("x-nexus-cle"), v("x-nexus-signe")); let ici = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64;
     if (ici - t.parse::<i64>().unwrap_or(0)).abs() > 120_000 || n.len() != 36 { return (403, String::new(), String::new()); }
-    let (secret, nous) = match m.voisins.get(&de) { Some(c) => (c.clone(), m.id.clone()), None => { let l = m.lien.lock().unwrap().clone(); let Some(l) = l else { return (403, String::new(), String::new()) }; if cle.len() != 64 || !cle.bytes().all(|c| c.is_ascii_hexdigit()) { return (403, String::new(), String::new()); } let Some(c) = l.commun(&cle).await else { return (403, String::new(), String::new()) }; (c, l.moi.clone()) } };
+    let (secret, nous) = match m.voisins.get(&de) { Some(c) => (c.clone(), m.id.clone()), None => { let Some(l) = &m.hote else { return (403, String::new(), String::new()) }; if !hote::cle_bonne(&cle) { return (403, String::new(), String::new()); } let Some(c) = l.secret(&cle).await else { return (403, String::new(), String::new()) }; (c, l.moi.clone()) } };
     // comparer les sceaux de deux signatures ne dit rien du temps passé
     if Sha256::digest(signer(&secret, [chemin, &t, &n, &de, &nous], corps)) != Sha256::digest(&s) { return (403, String::new(), String::new()); }
-    let (code, r) = match chemin { "/etat" => (200, json!({"id": m.id, "nom": m.lieux[0].scene.nom, "capacites": [format!("scene@{VERSION}")], "joueurs": false, "entree": *m.entree.lock().unwrap(), "dimensions": m.lieux[0].scene.portes.iter().map(|p| json!({"id": format!("scene:{}", p.id), "nom": m.lieux[0].scene.nom, "entrer": ["simple", "tablette"]})).collect::<Vec<_>>()}).to_string()), "/connus" => (200, "[]".into()), "/porte" | "/fermer" | "/attendu" => (200, "ok".into()), _ => (404, "?".into()) };
+    let hote = m.hote.as_ref().filter(|_| !m.voisins.contains_key(&de)); if hote.is_some_and(|h| !h.admis(&cle, chemin, corps)) { return (403, String::new(), String::new()); }
+    let (code, r) = match chemin { "/etat" => (200, json!({"id": m.id, "nom": m.nom, "prive": hote.is_some_and(|h| h.code.is_some()), "capacites": [format!("scene@{VERSION}")], "joueurs": false, "entree": m.entree, "dimensions": m.lieux[0].scene.portes.iter().map(|p| json!({"id": format!("scene:{}", p.id), "nom": m.nom, "entrer": ["simple", "tablette"]})).collect::<Vec<_>>()}).to_string()), "/connus" => (200, hote.map_or("[]".into(), |h| h.connus(corps))), "/porte" | "/fermer" | "/attendu" => (200, "ok".into()), _ => (404, "?".into()) };
     (code, signer(&secret, ["reponse", &code.to_string(), &n, &nous, &de], r.as_bytes()), r)
-}
-/// nexus-lien, lancé à côté : il nous rend joignables par notre clé publique, à travers les box, sans rien ouvrir.
-#[derive(Clone)] struct Lien { moi: String, ordres: mpsc::Sender<String>, cles: Arc<Mutex<HashMap<String, String>>>, demandes: Arc<Mutex<HashSet<String>>> }
-impl Lien { async fn commun(&self, c: &str) -> Option<String> { for i in 0..60 { if let Some(x) = self.cles.lock().unwrap().get(c) { return Some(x.clone()); } if i == 0 { if self.demandes.lock().unwrap().len() > 4096 { return None; } self.demandes.lock().unwrap().insert(c.into()); let _ = self.ordres.send(format!("cle {c}")).await; } tokio::time::sleep(Duration::from_millis(50)).await; } None } }
-async fn lier(m: Arc<Maison>, prog: String, cle: String, port: u16) -> R {
-    let mut p = tokio::process::Command::new(prog).arg(cle).stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).kill_on_drop(true).spawn()?; let mut o = p.stdin.take().unwrap(); let mut l = BufReader::new(p.stdout.take().unwrap()).lines(); let (tx, mut rx) = mpsc::channel::<String>(64);
-    tokio::spawn(async move { while let Some(x) = rx.recv().await { if o.write_all(format!("{x}\n").as_bytes()).await.is_err() { break; } } });
-    let cles: Arc<Mutex<HashMap<String, String>>> = Default::default();
-    while let Some(x) = l.next_line().await? { let q: Vec<&str> = x.split(' ').collect(); match q[..] {
-        ["moi", k] => { println!("clé {k}"); *m.lien.lock().unwrap() = Some(Lien { moi: k.into(), ordres: tx.clone(), cles: cles.clone(), demandes: Default::default() }); { let mut e = m.entree.lock().unwrap(); if e.starts_with("scene:127.0.0.1") { *e = format!("scene:lien:{k}"); } } for g in ["jeu", "courrier"] { tx.send(format!("servir {g} 127.0.0.1:{port}")).await?; } tx.send(format!("annoncer {}", std::env::var("SALON").unwrap_or("nexus".into()))).await?; }
-        ["cle", k, s] => { cles.lock().unwrap().insert(k.into(), s.into()); } _ => {} } } Ok(())
 }
