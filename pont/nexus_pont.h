@@ -37,9 +37,10 @@ const char* nx_cible(NxVisite*, const double oeil[3], const double regard[3], bo
 const float (*nx_autres(NxVisite*, uint32_t* n))[5]; void nx_mesures(NxVisite*, double r[3]);
 
 // ---- accueillir : notre partie devient un univers (accueil.rs) ----
-typedef struct { uint8_t genre; uint8_t marche; uint16_t id; float p[3], q[4], taille[3], couleur[3]; } NxCorps; // une chose de chez nous, dans le repère de l'univers : genre voir accueil.rs
+typedef struct { uint8_t genre; uint8_t marche; uint16_t id; float p[3], q[4], taille[3], couleur[3]; } NxCorps; // une chose de chez nous : p, le milieu de sa base ; taille x, y (haut), z (m) ; id ≠ 0 : elle a son horloge
+// genre : 0 bloc, 1 machine, 2 four, 3 foreuse, 4 générateur, 5 coffre, 6 tapis (va vers son +Z), 7 tuyau, 8 poteau, 9 rampe (monte vers son +Z), 10 détail qu'on traverse
 typedef struct { uint32_t id; float p[3], lacet; uint32_t allure; } NxVenu;
-NxAccueil* nx_accueil_ouvrir(NxMonde*, const char* options_json, const NxCorps* l, uint32_t n, const float* sol, uint32_t cotes); // {nom, invitation, gestes:[…]} ; sol : hauteurs, un point par mètre
+NxAccueil* nx_accueil_ouvrir(NxMonde*, const char* options_json, const NxCorps* l, uint32_t n, const float* sol, uint32_t cotes); // {nom, id, invitation, nouveau_code, gestes:["machines"], noms:{id:nom}, seul} ; repère : notre porte en 0, on y entre vers +Z ; sol : cotes × cotes hauteurs, un point par mètre, rangées par z puis x, NaN = rien
 void nx_accueil_fermer(NxAccueil*); const char* nx_accueil_etat(NxAccueil*);
 void nx_accueil_hote(NxAccueil*, const float p[3], float lacet, uint32_t allure, bool la); void nx_accueil_marche(NxAccueil*, uint16_t id, float allure);
 const NxVenu* nx_accueil_venus(NxAccueil*, uint32_t* n); const char* nx_accueil_geste(NxAccueil*); void nx_accueil_permettre(NxAccueil*, const char* gestes_json);

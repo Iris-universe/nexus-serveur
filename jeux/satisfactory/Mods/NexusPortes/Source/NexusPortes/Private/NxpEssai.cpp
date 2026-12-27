@@ -1,4 +1,5 @@
 #include "NxpEssai.h"
+#include "NxpHote.h"
 #include "NxpScene.h"
 #include "NxpSubsystem.h"
 #include "Components/BoxComponent.h"
@@ -82,5 +83,15 @@ void FNxpEssai::Ordre(const TArray<FString>& O)
 	else if (C == TEXT("cout")) { double T = 0; S->Couts.Sort(); for (double X : S->Couts) T += X; const int32 K = S->Couts.Num(); Dit(K > 0, FString::Printf(TEXT("%d images, notre travail : %.2f ms en moyenne, 99e %.2f"), K, K ? T / K : 0, K ? S->Couts[K * 99 / 100] : 0)); S->Couts.Reset(); }
 	else if (C == TEXT("portes")) Dit(S->Portes.Num() == int32(N(1)), FString::Printf(TEXT("%d portes"), S->Portes.Num()));
 	else if (C == TEXT("console")) { FString T; for (int32 K = 1; K < O.Num(); K++) T += O[K] + TEXT(" "); S->GetWorld()->Exec(S->GetWorld(), *T); }
+	else if (C == TEXT("usine"))   // une usine inventée : ce que le vrai jeu donnerait à lire
+	{
+		auto& F = FNxpHote::Faux; F.Reset(); const auto P = [&](uint8 G, double X, double Y, double Z, double A_, const FVector& T, const TCHAR* Nom = TEXT("")) { F.Add({ G, FTransform(FRotator(0, A_, 0), FVector(X + 1000, Y, Z)), FBox(FVector(-T.X / 2, -T.Y / 2, 0), FVector(T.X / 2, T.Y / 2, T.Z)), true, Nom }); UWorld* W = S->GetWorld(); AActor* Q = W->SpawnActor<AActor>(); UStaticMeshComponent* M = NewObject<UStaticMeshComponent>(Q); Q->SetRootComponent(M); M->SetStaticMesh(nxp::Cube()); UMaterialInstanceDynamic* I = UMaterialInstanceDynamic::Create(nxp::Matiere(TEXT("M_S_Plein")), Q); I->SetVectorParameterValue(TEXT("Couleur"), G == 0 ? FLinearColor(.25f, .27f, .28f) : G == 6 ? FLinearColor(.06f, .07f, .08f) : FLinearColor(.8f, .22f, .03f)); M->SetMaterial(0, I); M->SetCollisionEnabled(ECollisionEnabled::NoCollision); M->RegisterComponent(); Q->SetActorTransform(FTransform(FRotator(0, A_, 0), FVector(X + 1000, Y, Z + T.Z / 2), T)); };
+		for (int32 X = 0; X < 3; X++) for (int32 Y = -2; Y < 3; Y++) P(0, 400 + X * 800, Y * 800, -80, 0, FVector(800, 800, 100));
+		for (int32 K = 0; K < 2; K++) { const double X = 900 + K * 900; P(3, X, -1500, 20, 0, FVector(600, 600, 900), TEXT("Foreuse")); P(6, X, -1000, 60, 90, FVector(400, 160, 40)); P(2, X, -500, 20, 0, FVector(500, 600, 700), TEXT("Fonderie")); P(6, X, 0, 60, 90, FVector(400, 160, 40)); P(1, X, 600, 20, 0, FVector(700, 800, 600), TEXT("Constructeur")); P(6, X, 1150, 60, 90, FVector(300, 160, 40)); P(5, X, 1500, 20, 0, FVector(500, 400, 400)); } P(0, 200, 1700, 20, 0, FVector(20, 800, 400));
+	}
+	else if (C == TEXT("accueillir")) S->Accueillir(FTransform(FRotator(0, N(4), 0), FVector(N(1), N(2), N(3))));
+	else if (C == TEXT("ouvert")) { if (Limite == 0) Limite = FPlatformTime::Seconds() + 30; if (S->Hote && S->Hote->Ouvert()) { Dit(true, FString::Printf(TEXT("ouvert, %d volumes, pire image %.1f ms"), S->Hote->Corps(), S->Hote->MsPire)); S->Hote->MsPire = 0; FFileHelper::SaveStringToFile(S->Hote->Invitation, *(Dossier() / TEXT("invitation.txt"))); Limite = 0; } else if (FPlatformTime::Seconds() > Limite) { Dit(false, S->Hote ? TEXT("pas ouvert : ") + S->Hote->Souci : TEXT("pas d'accueil")); Limite = 0; } else { I--; Attente = .1; } }
+	else if (C == TEXT("visiteurs")) { if (Limite == 0) Limite = FPlatformTime::Seconds() + (O.IsValidIndex(2) ? N(2) : 60); const int32 K = S->Hote ? S->Hote->Venus() : 0; const bool b = K == int32(N(1)); if (b || FPlatformTime::Seconds() > Limite) { Dit(b, FString::Printf(TEXT("%d visiteur(s), pire image %.1f ms"), K, S->Hote ? S->Hote->MsPire : 0)); Limite = 0; } else { I--; Attente = .1; } }
+	else if (C == TEXT("geste")) { if (Limite == 0) Limite = FPlatformTime::Seconds() + 40; const bool b = S->Hote && S->Hote->Gestes.Contains(O[1]); if (b || FPlatformTime::Seconds() > Limite) { Dit(b, TEXT("geste reçu : ") + O[1]); Limite = 0; } else { I--; Attente = .1; } }
 	else if (C == TEXT("fin")) { if (Prise.IsValid()) { if (Film > 0) FFileHelper::SaveStringToFile(FilmTemps, *(Dossier() / TEXT("photos") / FilmNom / TEXT("temps.txt"))); I--; Attente = .2; Film = 0; return; } Dit(true, TEXT("fini")); FPlatformMisc::RequestExit(false); }
 }

@@ -1,6 +1,7 @@
 #include "NxpSubsystem.h"
 #include "NxpEcran.h"
 #include "NxpEssai.h"
+#include "NxpHote.h"
 #include "NxpScene.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/SceneCaptureComponent2D.h"
@@ -82,7 +83,7 @@ bool UNxpSubsystem::AuJeu() const
 void UNxpSubsystem::Deinitialize()
 {
 	if (bDedans) Revenir(TEXT("la partie se ferme")); FWorldDelegates::OnWorldPostActorTick.Remove(Suite); if (Entree.IsValid() && FSlateApplication::IsInitialized()) FSlateApplication::Get().UnregisterInputPreProcessor(Entree); Entree.Reset();
-	if (Ecran.IsValid()) if (UGameViewportClient* V = GetWorld()->GetGameViewport()) V->RemoveViewportWidgetContent(Ecran.ToSharedRef()); Ecran.Reset(); Fermer(); if (Monde) { nx_monde_fermer(Monde); Monde = nullptr; } Super::Deinitialize();
+	if (Ecran.IsValid()) if (UGameViewportClient* V = GetWorld()->GetGameViewport()) V->RemoveViewportWidgetContent(Ecran.ToSharedRef()); Ecran.Reset(); Fermer(); Hote.Reset(); if (Monde) { nx_monde_fermer(Monde); Monde = nullptr; } Super::Deinitialize();
 }
 
 // ---- nos portes, dans un fichier à nous : jamais dans la sauvegarde -------------------------------------------------------
@@ -127,6 +128,7 @@ static UTextureRenderTarget2D* Ajuster(TObjectPtr<UTextureRenderTarget2D>& R, FI
 void UNxpSubsystem::Apres(UWorld* W, ELevelTick, float Dt)
 {
 	if (W != GetWorld() || !bCharge) return; APlayerController* PC = W->GetFirstPlayerController(); if (!PC || !PC->GetPawn() || !PC->PlayerCameraManager) { if (bDedans) Revenir(TEXT("plus personne")); return; }
+	if (Hote) { Hote->Image(Dt); if (!Hote->Avis.IsEmpty()) { Mot = Hote->Avis; MotFin = FPlatformTime::Seconds() + 4; Hote->Avis.Empty(); } }
 	if (Portes.IsEmpty() && !bMenu && !Ecran.IsValid()) return; const double T0 = FPlatformTime::Seconds();
 	while (Acteurs.Num() < Portes.Num()) { FActorSpawnParameters S; S.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn; S.ObjectFlags |= RF_Transient; ANxpPorte* A = W->SpawnActor<ANxpPorte>(ANxpPorte::StaticClass(), Portes[Acteurs.Num()].T, S); if (!A) return; A->Montrer(nullptr, false); Acteurs.Add(A); }
 	if (Visite) { const int32 E = nx_visite_tour(Visite); if (E == 2) { const FString S = UTF8_TO_TCHAR(nx_visite_souci(Visite)); Mot = S.IsEmpty() ? TEXT("la liaison est coupée") : S; MotFin = T0 + 6; UE_LOG(LogNexusPortes, Warning, TEXT("univers rompu : %s"), *Mot); if (bDedans) Revenir(*Mot); Fermer(); Ratee = T0 + 8; } else if (E == 1 && !Scene) { Scene = MakeUnique<FNxpScene>(Visite, W->GetGameInstance()); bConstruite = false; } }
@@ -203,11 +205,12 @@ bool UNxpSubsystem::Touche(const FKeyEvent& Ev, bool bBas)
 	else if (K == EKeys::Down || K == EKeys::Up) { if (Choix.Num()) Curseur = (Curseur + (K == EKeys::Down ? 1 : Choix.Num() - 1)) % Choix.Num(); }
 	else if (K == EKeys::V && Monde) { FString T; FPlatformApplicationMisc::ClipboardPaste(T); Inviter(T); }
 	else if (K == EKeys::Delete || K == EKeys::BackSpace) { if (Active >= 0) { Oter(Active); Mot = TEXT("Porte enlevée"); MotFin = FPlatformTime::Seconds() + 3; } bMenu = false; }
+	else if (K == EKeys::Enter && Choix.IsValidIndex(Curseur) && Choix[Curseur].Entree.StartsWith(TEXT("*")) && Choix[Curseur].Entree != TEXT("*ici")) Reglage(Choix[Curseur].Entree);
 	else if (K == EKeys::Enter && Choix.IsValidIndex(Curseur))
 	{
 		// devant soi, au sol, face à soi
 		APlayerController* PC = GetWorld()->GetFirstPlayerController(); APawn* A = PC->GetPawn(); const FRotator R(0, PC->GetControlRotation().Yaw, 0); const FVector D = A->GetNavAgentLocation() + R.Vector() * 350; FHitResult H; FCollisionQueryParams Q; Q.AddIgnoredActor(A); const bool bSol = GetWorld()->LineTraceSingleByChannel(H, D + FVector(0, 0, 150), D - FVector(0, 0, 400), ECC_Visibility, Q);
-		if (bSol || bEssai) { Poser(FTransform(R, bSol ? H.Location : D), Choix[Curseur].Entree, Choix[Curseur].Nom); bMenu = false; } else { Mot = TEXT("Pas de sol ici pour une porte"); MotFin = FPlatformTime::Seconds() + 3; }
+		if ((bSol || bEssai) && Choix[Curseur].Entree == TEXT("*ici")) { Accueillir(FTransform(R + FRotator(0, 180, 0), bSol ? H.Location : D)); bMenu = false; } else if (bSol || bEssai) { Poser(FTransform(R, bSol ? H.Location : D), Choix[Curseur].Entree, Choix[Curseur].Nom); bMenu = false; } else { Mot = TEXT("Pas de sol ici pour une porte"); MotFin = FPlatformTime::Seconds() + 3; }
 	}
 	else return false; return true;
 }
@@ -219,9 +222,22 @@ bool UNxpSubsystem::Bouge(const FVector2D& D) { if (!bDedans) return false; Cap 
 bool UNxpSubsystem::Molette(float D) { if (bMenu && Choix.Num()) { Curseur = (Curseur + (D < 0 ? 1 : Choix.Num() - 1)) % Choix.Num(); return true; } return bDedans; }
 
 // ---- ce qu'on écrit à l'écran ---------------------------------------------------------------------------------------------
+void UNxpSubsystem::Accueillir(const FTransform& T) { if (Ouvrir() && !Hote) Hote = MakeShared<FNxpHote>(GetWorld(), Monde, T, false, false); }
+void UNxpSubsystem::Reglage(const FString& Q)
+{
+	if (!Hote) return; if (Q == TEXT("*code")) { if (!Hote->Invitation.IsEmpty()) { FPlatformApplicationMisc::ClipboardCopy(*Hote->Invitation); Mot = TEXT("Invitation copiée"); MotFin = FPlatformTime::Seconds() + 3; bMenu = false; } }
+	else if (Q == TEXT("*tous")) Hote->Regler(!Hote->bTous, Hote->bMachines); else if (Q == TEXT("*machines")) Hote->Regler(Hote->bTous, !Hote->bMachines); else if (Q == TEXT("*fin")) { Hote.Reset(); Curseur = 0; }
+}
 void UNxpSubsystem::Lister()
 {
-	Choix.Reset(); Texte.Empty(); if (!Monde) return; TSharedPtr<FJsonObject> O; const char* J = nx_monde_univers(Monde); if (!J || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(FString(UTF8_TO_TCHAR(J))), O) || !O) return; O->TryGetStringField(TEXT("avis"), Texte); const TArray<TSharedPtr<FJsonValue>>* L;
+	Choix.Reset(); Texte.Empty(); if (!Monde) return;
+	if (!Hote) Choix.Add({ TEXT("*ici"), TEXT("Accueillir ici") });
+	else
+	{
+		if (Hote->Ouvert() && !Hote->Invitation.IsEmpty()) Choix.Add({ TEXT("*code"), TEXT("Copier l'invitation") });
+		Choix.Add({ TEXT("*tous"), Hote->bTous ? TEXT("Peut venir : tout le monde") : TEXT("Peut venir : avec l'invitation") }); Choix.Add({ TEXT("*machines"), Hote->bMachines ? TEXT("Les visiteurs arrêtent et relancent les machines : oui") : TEXT("Les visiteurs arrêtent et relancent les machines : non") });
+		Choix.Add({ TEXT("*fin"), Hote->Ouvert() ? FString::Printf(TEXT("Fermer chez moi  (%d ici)"), Hote->Venus()) : FString(Hote->Souci.IsEmpty() ? TEXT("Fermer chez moi  (ça s'ouvre…)") : TEXT("Fermer chez moi  (pas de liaison)")) });
+	} TSharedPtr<FJsonObject> O; const char* J = nx_monde_univers(Monde); if (!J || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(FString(UTF8_TO_TCHAR(J))), O) || !O) return; O->TryGetStringField(TEXT("avis"), Texte); const TArray<TSharedPtr<FJsonValue>>* L;
 	if (O->TryGetArrayField(TEXT("univers"), L)) for (const auto& Q : *L)
 	{
 		const TSharedPtr<FJsonObject>* U; if (!Q->TryGetObject(U)) continue; FString E, N; (*U)->TryGetStringField(TEXT("entree"), E); (*U)->TryGetStringField(TEXT("nom"), N); if (!E.StartsWith(TEXT("scene:"))) continue; TArray<FString> Ps; const TArray<TSharedPtr<FJsonValue>>* P;
@@ -241,7 +257,7 @@ void UNxpSubsystem::Afficher()
 	if (T < MotFin) B = Mot;
 	else if (bDedans) { if (T < Reprise) B = TEXT("Échap : revenir à la porte"); if (!Scene->Infos.jeu && MenuTexte.IsEmpty()) { double O[3], R[3]; Dela(Pieds + FVector(0, 0, Oeil), O); const FVector D = FRotator(Tangage, Cap, 0).Vector(); R[0] = D.X; R[1] = D.Z; R[2] = D.Y; if (const char* C = nx_cible(Visite, O, R, false)) B = FString(TEXT("[E]  ")) + UTF8_TO_TCHAR(C); } P = MenuTexte; }
 	else { Reprise = T + 5; if (Active >= 0 && !bConstruite && AvantX == 0) { const double L = FVector::Dist(Portes[Active].T.GetLocation(), GetWorld()->GetFirstPlayerController()->PlayerCameraManager->GetCameraLocation()); if (L < 900) B = FString::Printf(TEXT("%s  %d %%"), *Portes[Active].Nom, Visite ? int32(nx_visite_avancement(Visite) * 100) : 0); } }
-	if (bMenu) { Lister(); P = TEXT("Une porte vers…\n"); if (Choix.IsEmpty()) P += TEXT("\n(personne d'ouvert pour l'instant)"); for (int32 I = 0; I < Choix.Num() && I < 14; I++) P += (I == Curseur ? TEXT("\n>   ") : TEXT("\n     ")) + Choix[I].Nom; if (!Texte.IsEmpty()) P += TEXT("\n\n") + Texte; P += TEXT("\n\n↑ ↓ choisir   Entrée poser   V coller une invitation"); if (Active >= 0) P += TEXT("   Suppr enlever la porte proche"); }
+	if (bMenu) { Lister(); P = Hote ? TEXT("Chez moi\n") : TEXT(""); bool bVers = false; for (int32 I = 0; I < Choix.Num() && I < 18; I++) { if (!bVers && !Choix[I].Entree.StartsWith(TEXT("*"))) { bVers = true; P += TEXT("\n\nUne porte vers…\n"); } P += (I == Curseur ? TEXT("\n>   ") : TEXT("\n     ")) + Choix[I].Nom; } if (!bVers) P += TEXT("\n\n(aucun autre univers ouvert pour l'instant)"); if (!Texte.IsEmpty()) P += TEXT("\n\n") + Texte; P += TEXT("\n\n↑ ↓ choisir   Entrée   V coller une invitation"); if (Active >= 0) P += TEXT("   Suppr enlever la porte proche"); }
 	if (!Ecran.IsValid()) { if (B.IsEmpty() && P.IsEmpty() && !bDedans) return; Ecran = SNew(SNxpEcran); GetWorld()->GetGameViewport()->AddViewportWidgetContent(Ecran.ToSharedRef(), 10000); }
 	Ecran->Dire(B, P, bDedans ? Vue.Get() : nullptr, bDedans && !Scene->Infos.jeu); auto& L = Ecran->Calques->L; L.Reset(); if (!bDedans) return; uint32 N; const NxCalque* C = nx_calques(Visite, &N);
 	for (uint32 I = 0; I < N; I++) { FNxpCalqueVu Q; Q.Image = nullptr; if (C[I].image >= 0) { Q.Image = Scene->Image(C[I].image); if (!Q.Image) continue; } Q.Cadre = FVector4f(C[I].cadre[0], C[I].cadre[1], C[I].cadre[2], C[I].cadre[3]); Q.Uv = FVector4f(C[I].uv[0], C[I].uv[1], C[I].uv[2], C[I].uv[3]); Q.Couleur = FLinearColor(FMath::Pow(C[I].couleur[0], 2.2f), FMath::Pow(C[I].couleur[1], 2.2f), FMath::Pow(C[I].couleur[2], 2.2f), C[I].couleur[3]); L.Add(Q); }

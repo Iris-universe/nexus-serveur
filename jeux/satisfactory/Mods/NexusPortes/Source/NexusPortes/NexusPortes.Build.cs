@@ -10,7 +10,7 @@ public class NexusPortes : ModuleRules
 		CppStandard = CppStandardVersion.Cpp20;
 		PublicDependencyModuleNames.AddRange(new string[] {
 			"Core", "CoreUObject", "Engine", "Json", "Slate", "SlateCore", "ApplicationCore", "InputCore", "RenderCore", "RHI", "MeshDescription", "StaticMeshDescription",
-			"FactoryGame"
+			"FactoryGame", "AbstractInstance"
 		});
 		// la bibliothèque commune (pont/, Rust), liée dans la DLL : outils/embarquer.sh (jamais dans git). Aucun programme à côté.
 		string Pont = Path.GetFullPath(Path.Combine(ModuleDirectory, "..", "ThirdParty", "NexusPont"));

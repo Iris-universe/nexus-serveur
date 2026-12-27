@@ -19,6 +19,7 @@ inline double CapDe(double LacetRad) { return 90.0 + FMath::RadiansToDegrees(Lac
 inline double LacetDe(double Cap) { return FMath::DegreesToRadians(Cap - 90.0); }
 UMaterialInterface* Matiere(const TCHAR* Nom);
 UStaticMesh* Cube(); UStaticMesh* Carre();       // Carre : 1 × 1, dans le plan YZ, vu de −X
+UStaticMesh* Bonhomme();                         // un visiteur, à nous : 1,8 m, les pieds en 0, il regarde vers +X
 UTextureRenderTarget2D* Toile(FIntPoint T);
 constexpr double LARGE = 200, HAUT = 280, BORD = 18;   // l'ouverture d'une porte, en cm
 constexpr int32 TEINTES = 6;                      // données par instance : rouge, vert, bleu, glisse u, v, réserve

@@ -71,6 +71,15 @@ UStaticMesh* Carre()
 	const FVector3f N(-1, 0, 0); TArray<FCoin> S = { Coin({ 0, -.5f, .5f }, N, 0, 0), Coin({ 0, .5f, .5f }, N, 1, 0), Coin({ 0, .5f, -.5f }, N, 1, 1), Coin({ 0, -.5f, -.5f }, N, 0, 1) };
 	const float Z = 0; UStaticMesh* M = Batir({ S }, { { 0, 2, 1, 0, 3, 2 } }, { { NxPart{ 0, 6, 0 } } }, { Matiere(TEXT("M_Porte")) }, &Z, false); Communs.Add(TEXT("#carre"), TStrongObjectPtr<UObject>(M)); return M;
 }
+UStaticMesh* Bonhomme()
+{
+	if (const auto* G = Communs.Find(TEXT("#bonhomme"))) return Cast<UStaticMesh>(G->Get());
+	TArray<FCoin> S; TArray<uint32> X; constexpr int32 N = 14; const auto Tri = [&](uint32 A, uint32 B, uint32 C) { const FVector3f K = FVector3f::CrossProduct(S[B].P - S[A].P, S[C].P - S[A].P); if (FVector3f::DotProduct(K, S[A].N + S[B].N + S[C].N) > 0) X.Append({ A, C, B }); else X.Append({ A, B, C }); };
+	const auto Tour = [&](const FVector3f& O, const TArray<FVector2f>& P, const FVector4f& T) { const uint32 D = S.Num(); for (int32 I = 0; I < P.Num(); I++) { const FVector2f V = P[FMath::Min(I + 1, P.Num() - 1)] - P[FMath::Max(I - 1, 0)]; for (int32 K = 0; K <= N; K++) { const float A = K * UE_TWO_PI / N, C = FMath::Cos(A), Z = FMath::Sin(A); FCoin Q = Coin(O + FVector3f(P[I].X * C, P[I].X * Z, P[I].Y), FVector3f(V.Y * C, V.Y * Z, -V.X).GetSafeNormal(), 0, 0); Q.C = T; S.Add(Q); } } for (int32 I = 0; I + 1 < P.Num(); I++) for (int32 K = 0; K < N; K++) { const uint32 A = D + I * (N + 1) + K; Tri(A, A + 1, A + N + 2); Tri(A, A + N + 2, A + N + 1); } };
+	const auto Boule = [&](const FVector3f& O, float R, const FVector4f& T) { TArray<FVector2f> P; for (int32 I = 0; I <= 8; I++) { const float A = I * UE_PI / 8; P.Add({ R * FMath::Sin(A), -R * FMath::Cos(A) }); } Tour(O, P, T); };
+	Tour(FVector3f::ZeroVector, { { 0, 0 }, { 20, 2 }, { 27, 70 }, { 24, 130 }, { 0, 142 } }, FVector4f(.78f, .26f, .03f, 1)); Boule({ 0, 0, 160 }, 20, FVector4f(.82f, .85f, .86f, 1)); Boule({ 7, 0, 162 }, 15.5f, FVector4f(.024f, .042f, .061f, 1)); Tour({ -26, 0, 75 }, { { 0, 0 }, { 13, 2 }, { 13, 48 }, { 0, 50 } }, FVector4f(.033f, .04f, .047f, 1));
+	const float Z = 0; UStaticMesh* M = Batir({ S }, { X }, { { NxPart{ 0, uint32(X.Num()), 0 } } }, { Matiere(TEXT("M_S_Plein")) }, &Z, false); Communs.Add(TEXT("#bonhomme"), TStrongObjectPtr<UObject>(M)); return M;
+}
 UTextureRenderTarget2D* Toile(FIntPoint T) { UTextureRenderTarget2D* R = NewObject<UTextureRenderTarget2D>(GetTransientPackage(), NAME_None, RF_Transient); R->ClearColor = FLinearColor::Black; R->TargetGamma = 2.2f; /* écrite encodée, lue telle quelle, décodée par nos matières : une seule courbe, et assez de nuances dans le noir */ R->InitCustomFormat(FMath::Max(16, T.X), FMath::Max(16, T.Y), PF_B8G8R8A8, true); R->UpdateResourceImmediate(true); return R; }
 } // namespace nxp
 using namespace nxp;
