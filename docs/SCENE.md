@@ -14,6 +14,7 @@ Aujourd'hui le client est le mod nexus : on voit l'autre univers dans le cadre d
 | `jeux/freedoom/` | un vrai jeu par ce format : [JEU.md](JEU.md) |
 | `jeux/librequake/` | un jeu en vraie 3D : [LIBREQUAKE.md](LIBREQUAKE.md) |
 | `outils/scene/banc.sh`, `outils/essai-scene.py` | essais sans Minecraft ; essai complet avec le vrai client |
+| `outils/scene/banc.sh lieux\|cache`, `outils/banc-pc/essai-deux-faces.py` | une image animée gardée d’un niveau à l’autre, six portes sur le même cache ; en vrai jeu, regarder et passer la porte par ses deux faces et revoir Minecraft de l’autre côté |
 
 ## Qui fait quoi
 

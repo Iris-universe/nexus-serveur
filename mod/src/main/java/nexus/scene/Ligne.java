@@ -36,13 +36,14 @@ public final class Ligne implements WebSocket.Listener {
     @Override public void onError(WebSocket w, Throwable t) { finir("La liaison s'est coupée"); }
 
     static String empreinte(byte[] b) { try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(b)); } catch (NoSuchAlgorithmException e) { throw new IllegalStateException(e); } }
-    /** Un fichier par son empreinte : du disque s'il y est encore intact, sinon de l'univers. Bloque : jamais sur le fil du jeu. */
+    /** Un fichier par son empreinte : du disque s'il y est encore intact, sinon de l'univers. Le disque n'est qu'une avance : deux portes, ou deux jeux, s'y croisent, et rien de ce qui y rate n'arrête la visite. Bloque : jamais sur le fil du jeu. */
     public byte[] fichier(String e) throws IOException, InterruptedException {
-        Path f = dossier.resolve(e); if (Files.isRegularFile(f) && Files.size(f) <= Forme.OCTETS) { byte[] b = Files.readAllBytes(f); if (empreinte(b).equals(e)) { Files.setLastModifiedTime(f, java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis())); return b; } }
+        Path f = dossier.resolve(e); try { if (Files.isRegularFile(f) && Files.size(f) <= Forme.OCTETS) { byte[] b = Files.readAllBytes(f); if (empreinte(b).equals(e)) { f.toFile().setLastModified(System.currentTimeMillis()); return b; } } } catch (IOException x) { /* parti ou pris entre-temps : l'univers l'a toujours */ }
         var r = http.send(HttpRequest.newBuilder(URI.create("http://" + hote + "/f/" + e)).timeout(Duration.ofSeconds(60)).header("Accept-Encoding", "gzip").build(), HttpResponse.BodyHandlers.ofInputStream()); byte[] b;
         // jamais plus que prévu une fois déplié, même si le fichier compressé est minuscule
         try (InputStream i = new BoundedIn(r.body())) { if (r.statusCode() != 200) throw new IOException("fichier absent"); b = (r.headers().firstValue("Content-Encoding").orElse("").equals("gzip") ? new GZIPInputStream(i) : i).readNBytes(Forme.OCTETS + 1); entres += ((BoundedIn) i).n; } if (b.length > Forme.OCTETS || !empreinte(b).equals(e)) throw new IOException("fichier faux");
-        Files.createDirectories(dossier); Path t = Files.createTempFile(dossier, "recu", ".tmp"); Files.write(t, b); try { Files.move(t, f, StandardCopyOption.REPLACE_EXISTING); } catch (IOException x) { Files.deleteIfExists(t); } return b;
+        // d'un seul geste : sous Windows, un remplacement ordinaire efface d'abord l'ancien, et une autre porte le cherche à ce moment-là
+        Path t = null; try { Files.createDirectories(dossier); t = Files.createTempFile(dossier, "recu", ".tmp"); Files.write(t, b); Files.move(t, f, StandardCopyOption.ATOMIC_MOVE); } catch (IOException x) { if (t != null) t.toFile().delete(); } return b;
     }
     private static final class BoundedIn extends FilterInputStream { long n; BoundedIn(InputStream i) { super(i); } @Override public int read() throws IOException { int c = super.read(); if (c >= 0) compte(1); return c; } @Override public int read(byte[] b, int o, int l) throws IOException { int k = super.read(b, o, l); if (k > 0) compte(k); return k; } private void compte(int k) throws IOException { if ((n += k) > Forme.OCTETS) throw new IOException("fichier trop gros"); } }
     /** Le cache ne dépasse pas 512 Mo : les plus vieux s'en vont. */

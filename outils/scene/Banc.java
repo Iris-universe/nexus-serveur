@@ -15,7 +15,7 @@ import org.lwjgl.opengl.GL;
 /** Le banc du moteur de scène, sans Minecraft : voir outils/scene/banc.sh. */
 public class Banc {
     static final Path CACHE = Path.of("/tmp/nexus-scene-cache");
-    public static void main(String[] a) throws Exception { switch (a[0]) { case "pas" -> { pas(a[1]); plan(a[2]); arbre(a[3]); } case "jeu" -> jeu(a); case "tir" -> tir(a); case "mechants" -> mechants(a[1]); case "salles" -> salles(a[1]); case "faille" -> faille(a); case "photo" -> photo(a); case "latence" -> latence(a); case "charge" -> charge(a); default -> throw new IllegalArgumentException(a[0]); } System.exit(0); }
+    public static void main(String[] a) throws Exception { switch (a[0]) { case "pas" -> { pas(a[1]); plan(a[2]); arbre(a[3]); } case "jeu" -> jeu(a); case "tir" -> tir(a); case "mechants" -> mechants(a[1]); case "salles" -> salles(a[1]); case "lieux" -> lieux(); case "cache" -> cache(); case "faille" -> faille(a); case "photo" -> photo(a); case "latence" -> latence(a); case "charge" -> charge(a); default -> throw new IllegalArgumentException(a[0]); } System.exit(0); }
     static void dire(String f, Object... x) { System.out.println(String.format(Locale.ROOT, f, x)); }
 
     static void pas(String f) throws Exception {
@@ -38,6 +38,23 @@ public class Banc {
         Arbre.Montres m = new Arbre.Montres() { double u() { int t = z[0] % 480; return t < 240 ? t : 480 - t; } double w() { return z[0] % 480 < 240 ? 1 : -1; } public double de(int h) { return switch (h) { case 1 -> -1; case 2 -> u() / 64; case 4, 8 -> 3; case 5 -> -16 + u() / 32; case 7 -> 2; default -> 0; }; } public double allure(int h) { return h == 2 ? w() * 60 / 64 : h == 5 ? w() * 60 / 32 : 0; } };
         for (int i = 0; i < k.size(); i++) { JsonArray x = k.get(i).getAsJsonArray(); for (int j = 0; j < n; j++) { e.pas(c, new Pas.Commande(0, x.get(0).getAsInt(), x.get(1).getAsInt(), x.get(2).getAsInt(), x.get(3).getAsFloat(), x.get(4).getAsFloat()), r, so, m); z[0]++; } double[] q = t(p.get(i)); for (int j = 0; j < 3; j++) pire = Math.max(pire, Math.abs(q[j] - c.p[j])); if (premier < 0 && pire >= 1e-9) premier = i * n; }
         dire("arbre : %d pas refaits dans un monde de plans, pire écart avec le Rust %.1e m : %s", k.size() * n, pire, pire < 1e-9 ? "BON" : "FAUX, dès le pas " + premier); if (pire >= 1e-9) System.exit(1);
+    }
+    static ByteBuffer png(int rgb) throws Exception { var i = new java.awt.image.BufferedImage(16, 16, java.awt.image.BufferedImage.TYPE_INT_RGB); for (int k = 0; k < 256; k++) i.setRGB(k & 15, k >> 4, rgb); var o = new java.io.ByteArrayOutputStream(); javax.imageio.ImageIO.write(i, "png", o); return BufferUtils.createByteBuffer(o.size()).put(o.toByteArray()).flip(); }
+    /** D'un niveau à l'autre, une image déjà sur la carte garde son nom mais pas forcément celles qui la suivent (partie du 27/12/2026 : « image inconnue »). */
+    static void lieux() throws Exception {
+        ouvrir(); Peintre p = new Peintre(); var suite = new Scene.Lecture(false, false, false, new String[]{"+0a", "+1a", "+2a"}, .2f); var seule = new Scene.Lecture(false, false, false, new String[0], 1);
+        // +0a et +2a sont la même image, comme souvent
+        for (String n : suite.suite()) p.image(n, n.equals("+1a") ? "B" : "A", png(n.equals("+1a") ? 255 : 65280), suite); while (!p.avancer(4)); p.scene(null); long plein = p.octets();
+        p.recommencer(); boolean la = p.connue("+0a", "A", seule); while (!p.avancer(4)); p.scene(null); long un = p.octets(); p.recommencer(); for (String n : suite.suite()) if (!p.connue(n, n.equals("+1a") ? "B" : "A", suite)) p.image(n, n.equals("+1a") ? "B" : "A", png(255), suite); while (!p.avancer(4)); p.scene(null);
+        boolean bon = la && un * 3 == plein && p.octets() == plein && glGetError() == 0; dire("lieux : une image animée gardée d'un niveau à l'autre, %d octets puis %d puis %d : %s", plein, un, p.octets(), bon ? "BON" : "FAUX"); if (!bon) System.exit(1);
+    }
+    /** Six portes qui prennent les mêmes fichiers en même temps dans le même dossier (il se crée, se remplit, et un ancien abîmé s'y remplace). Sous Windows aussi : java -cp … Banc cache. */
+    static void cache() throws Exception {
+        byte[][] f = new byte[8][200_000]; String[] e = new String[f.length]; for (int i = 0; i < f.length; i++) { new Random(i).nextBytes(f[i]); e[i] = HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(f[i])); }
+        var s = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0); s.setExecutor(java.util.concurrent.Executors.newCachedThreadPool(r -> { Thread t = new Thread(r); t.setDaemon(true); return t; })); s.createContext("/f/", x -> { byte[] b = f[Arrays.asList(e).indexOf(x.getRequestURI().getPath().substring(3))]; x.sendResponseHeaders(200, b.length); x.getResponseBody().write(b); x.close(); }); s.start();
+        Path d = Files.createTempDirectory("cache").resolve("nexus").resolve("scenes"); Ligne[] l = new Ligne[6]; for (int i = 0; i < l.length; i++) l[i] = new Ligne("127.0.0.1:" + s.getAddress().getPort(), d, new JsonObject()); Map<String, Integer> rates = new java.util.concurrent.ConcurrentHashMap<>(); int tours = 60;
+        for (int n = 0; n < tours; n++) { if (n % 2 == 1) for (String k : e) try { Files.write(d.resolve(k), new byte[]{1}); } catch (java.io.IOException x) { /* encore ouvert */ } List<Thread> t = new ArrayList<>(); for (Ligne x : l) t.add(Thread.startVirtualThread(() -> { for (int i = 0; i < e.length; i++) try { if (!Arrays.equals(x.fichier(e[i]), f[i])) rates.merge("octets faux", 1, Integer::sum); } catch (Exception q) { rates.merge(q.getClass().getSimpleName(), 1, Integer::sum); } })); for (Thread x : t) x.join(); }
+        long restes; try (var q = Files.list(d)) { restes = q.filter(x -> x.toString().endsWith(".tmp")).count(); } dire("cache : %d lectures, ratés %s, %d restes : %s", tours * l.length * e.length, rates, restes, rates.isEmpty() && restes == 0 ? "BON" : "FAUX"); if (!rates.isEmpty() || restes > 0) System.exit(1);
     }
     /** Le visiteur du banc : il joue pour de vrai, avec les mêmes messages que le mod. */
     static Visite jv; static Peintre jp; static float jl; static int img; static String film; static double prochaine;
