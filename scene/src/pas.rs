@@ -25,7 +25,7 @@ pub struct Corps { pub p: [f64; 3], pub v: [f64; 3], pub sol: bool, pub porte: [
 
 /// Lacet 0 = vers +Z, en tournant vers -X. `cote` positif = à gauche.
 #[derive(Clone, Copy, Debug, Default)]
-pub struct Commande { pub seq: u32, pub avance: i8, pub cote: i8, pub boutons: u8, pub lacet: f32, /** Où l'on vise, vers le haut : pour nager et tirer. */ pub tangage: f32, /** L'heure de ce que le joueur voyait : pour juger un tir. Le serveur seul la garde. */ pub vue: f64 }
+pub struct Commande { pub seq: u32, pub avance: i8, pub cote: i8, pub boutons: u8, pub lacet: f32, /** Où l'on vise, vers le haut : pour nager et tirer. */ pub tangage: f32, /** L'heure de ce que le joueur voyait : pour juger un tir. Le serveur seul la garde. */ pub vue: f64, /** L'heure de ce pas pour lui : ce qui bouge y est au même endroit que quand il l'a fait. Zéro s'il ne l'a pas dite. */ pub heure: f64 }
 
 fn glisse(p: &[f64; 3], r: &Reglages, axe: usize, mut d: f64, boites: &[Boite]) -> (f64, Option<usize>) {
     let l = r.largeur / 2.0;

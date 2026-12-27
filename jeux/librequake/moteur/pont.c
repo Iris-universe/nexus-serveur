@@ -63,7 +63,7 @@ static void revenir(void) { for (int i = 0; i < nBouges; i++) { edict_t *e = bou
 static int libre(edict_t *e, vec3_t p) { trace_t t = SV_Move(p, e->v.mins, e->v.maxs, p, MOVE_NORMAL, e); return !t.startsolid && !t.allsolid; }
 /// Il a déjà marché, ailleurs et avec les mêmes murs : on le met où il est, on touche ce qu'il a touché.
 static void marcher(edict_t *e, ordre *o, int i) {
-	vec3_t p, b; VectorCopy(o->p, p); int ok = libre(e, p); for (int k = 0; !ok && k < 10; k++) { static const float c[10][3] = {{0,0,.25f},{0,0,1},{.5f,0,0},{-.5f,0,0},{0,.5f,0},{0,-.5f,0},{0,0,2.5f},{0,0,-.5f},{.5f,.5f,.5f},{-.5f,-.5f,.5f}}; VectorAdd(o->p, c[k], p); ok = libre(e, p); }
+	vec3_t p, b; VectorCopy(o->p, p); int ok = libre(e, p); for (int k = 0; !ok && k < 13; k++) { static const float c[13][3] = {{0,0,.25f},{0,0,1},{.5f,0,0},{-.5f,0,0},{0,.5f,0},{0,-.5f,0},{0,0,2.5f},{0,0,-.5f},{.5f,.5f,.5f},{-.5f,-.5f,.5f},{0,0,4},{0,0,6},{0,0,8}}; VectorAdd(o->p, c[k], p); ok = libre(e, p); }
 	if (ok) { VectorCopy(p, e->v.origin); VectorCopy(o->v, e->v.velocity); } else { replace_[i] = 1; VectorClear(e->v.velocity); }
 	VectorCopy(e->v.velocity, elan0[i]); int f = (int) e->v.flags & ~FL_ONGROUND; if (o->sol) f |= FL_ONGROUND; e->v.flags = f; SV_CheckWater(e);
 	VectorCopy(e->v.origin, b); b[2] -= 2; trace_t t = SV_Move(e->v.origin, e->v.mins, e->v.maxs, b, MOVE_NORMAL, e); e->v.groundentity = 0; if (t.ent && o->sol) { e->v.groundentity = EDICT_TO_PROG(t.ent); if (t.ent != sv.edicts) SV_Impact(e, t.ent); }

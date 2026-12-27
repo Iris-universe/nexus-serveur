@@ -10,7 +10,7 @@ const PARTIES: usize = 16; const GARDEES: usize = 1000;
 /// Les niveaux que LibreQuake n'a pas encore finis : vides, on passe au suivant.
 const VIDES: [&str; 10] = ["lq_e1m6", "lq_e2m1", "lq_e2m6", "lq_e2m7", "lq_e3m5", "lq_e3m7", "lq_e4m2", "lq_e4m6", "lq_e4m7", "lq_e4m8"];
 const EPISODE: [&str; 9] = ["lq_e0m1", "lq_e0m2", "lq_e0m3", "lq_e0m4", "lq_e0m5", "lq_e0m6", "lq_e0m7", "lq_e0m8", "start"];
-pub struct Options { pub prets: String, pub parties: String, pub difficulte: u8, pub carte: String, pub cartes: String, pub triche: u8 }
+pub struct Options { pub prets: String, pub parties: String, pub difficulte: u8, pub carte: String, pub cartes: String, pub triche: u8, /** pour les essais : où commence le premier niveau (x, y, z, angle, comme dans son fichier) */ pub depart: Option<[f32; 4]> }
 
 /// Une horloge telle que le joueur la connaît : (place, depuis, vitesse).
 #[derive(Clone, Copy, Default, PartialEq)] struct Montre { x: f64, t: f64, v: f64 }
@@ -32,7 +32,7 @@ impl Jeu {
         let mut veut: Vec<String> = match &o.cartes[..] { "" => EPISODE.iter().map(|s| s.to_string()).collect(), "toutes" => toutes, l => l.split(',').map(|s| s.to_string()).collect() }; veut.retain(|c| !VIDES.contains(&&c[..]) && p.lire(&format!("maps/{c}.bsp")).is_some()); if !veut.contains(&o.carte) { veut.insert(0, o.carte.clone()); }
         let mut fonds = niveau::fonds(p).ok_or("images de l'écran illisibles")?; let (mut un, mut quatre) = (Moteur::lancer(&o.prets, &format!("{}/.essai", o.parties), 1)?, Moteur::lancer(&o.prets, &format!("{}/.essai", o.parties), 4)?); let (mut scenes, mut cartes) = (vec![], vec![]);
         for c in &veut { let mut e = Etude::default(); for (d, m) in [(1, 0), (0, 0), (2, 0), (3, 0), (o.difficulte, 1), (o.difficulte, 2)] { let q = if m == 0 { &mut un } else { &mut quatre }; let s = q.commencer(d, m, c)?; let Some(n) = s.noms else { continue }; e.noms.push(n); if m == 0 && d == 1 { let s = q.joindre(0)?; e.depart = s.joueurs[0].p; e.angle = s.joueurs[0].angles[1]; } }
-            let (s, c) = niveau::scene(p, &mut fonds, c, &e, "Rouille et Runes").ok_or(format!("{c} illisible"))?; scenes.push(Some(s)); cartes.push(Arc::new(c)); }
+            if let (Some(q), true) = (o.depart, *c == o.carte) { e.depart = [q[0], q[1], q[2]]; e.angle = q[3]; } let (s, c) = niveau::scene(p, &mut fonds, c, &e, "Rouille et Runes").ok_or(format!("{c} illisible"))?; scenes.push(Some(s)); cartes.push(Arc::new(c)); }
         Ok(Jeu { o, scenes, cartes, suites, fonds, parties: HashMap::new(), visiteurs: HashMap::new() })
     }
     fn rang(&self, c: &str) -> Option<usize> { self.cartes.iter().position(|x| x.nom == c) }
@@ -189,7 +189,9 @@ impl Univers for Jeu {
             v.corps = c.clone(); } }
         self.visiteurs.insert(qui, v);
     }
-    fn sort(&mut self, qui: u16, _: f64, _: &mut Envoi) { if let Some(v) = self.visiteurs.get_mut(&qui) { if let (Some(i), Some(p)) = (v.place.take(), self.parties.get_mut(&v.cle)) { p.places[i] = None; let _ = if p.mode == 0 { p.moteur.garder() } else { p.moteur.quitter(i) }; } v.remis = None; v.dit.clear(); } }
+    fn sort(&mut self, qui: u16, _: f64, _: &mut Envoi) { let mut mort = None; if let Some(v) = self.visiteurs.get_mut(&qui) { if let (Some(i), Some(p)) = (v.place.take(), self.parties.get_mut(&v.cle)) { p.places[i] = None; if p.mode == 0 && p.etat.joueurs[0].mort != 0 { mort = Some(v.cle.clone()); } let _ = if p.mode == 0 { p.moteur.garder() } else { p.moteur.quitter(i) }; } v.remis = None; v.dit.clear(); }
+        // parti mort : sa dernière sauvegarde l'attend
+        if let Some(c) = mort { self.parties.remove(&c); if let Err(e) = self.ouvrir(&c, 0) { eprintln!("partie : {e}"); } } }
     fn lieu(&self, qui: u16) -> usize { self.visiteurs.get(&qui).and_then(|v| self.parties.get(&v.cle)).map_or(0, |p| p.niveau) }
     fn change(&mut self, qui: u16) { if let Some(v) = self.visiteurs.get_mut(&qui) { v.attend = v.place.is_some(); } }
     fn pret(&mut self, qui: u16) { if let Some(v) = self.visiteurs.get_mut(&qui) { v.attend = false; v.tire = false; v.saute = false; } }
@@ -199,7 +201,7 @@ impl Univers for Jeu {
         let Some(v) = self.visiteurs.get_mut(&qui) else { return }; v.dernier = *k; v.tire |= k.boutons & pas::AGIR != 0; v.saute |= k.boutons & pas::SAUT != 0; if k.boutons >> 4 != 0 { v.choix = k.boutons >> 4; }
         let Some(p) = self.parties.get(&v.cle) else { return }; if v.immobile || v.place.is_none() { c.v = [0.0; 3]; v.corps = c.clone(); return; } let moi = v.place.unwrap() as u16 + 1;
         let l: Vec<Boite> = p.solides.iter().filter(|x| x.0 != moi && (x.1.a[0] - c.p[0]).abs() < 5.0 && (x.1.a[2] - c.p[2]).abs() < 5.0).map(|x| x.1.clone()).collect();
-        let f = arbre::pas_arbre(c, k, &s.reglages, s.arbre.as_ref().unwrap(), &l, &|h| p.montres.get(&h).map_or((0.0, 0.0), |m| (m.a(t), m.v))); if f.bute != [0.0; 3] { v.bute = f.bute; } v.corps = c.clone();
+        let quand = if k.heure == 0.0 { t } else { k.heure.clamp(t - 0.35, t + 0.1) }; let f = arbre::pas_arbre(c, k, &s.reglages, s.arbre.as_ref().unwrap(), &l, &|h| p.montres.get(&h).map_or((0.0, 0.0), |m| (m.a(quand), m.v))); if f.bute != [0.0; 3] { v.bute = f.bute; } v.corps = c.clone();
     }
     fn corrige(&mut self, qui: u16, c: &mut Corps) { if let Some(n) = self.visiteurs.get_mut(&qui).and_then(|v| v.remis.take()) { *c = n; } }
     fn figures(&self, qui: u16) -> Option<(u64, f64, &[Figure])> { let v = self.visiteurs.get(&qui)?; let p = self.parties.get(&v.cle)?; Some((p.version, p.heure, &v.figures)) }
