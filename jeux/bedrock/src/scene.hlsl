@@ -33,6 +33,14 @@ float4 ciel_f(F f) : SV_Target { float3 d = normalize(inverse[0].xyz * f.q.x + i
 struct B { float4 pos : SV_Position; float4 c : C; };
 B bloc_v(float3 p : P, float4 c : C) { B b; b.pos = voir(p); b.c = c; return b; }
 float4 bloc_f(B b) : SV_Target { return b.c; }
+// Minecraft vu par la porte : l'image de sa fenêtre, prise d'une caméra posée presque au même endroit que l'œil. Pour le peu qui les sépare (retard, mur contourné), on fait comme si le monde était un sol plat à la hauteur de la porte, et loin derrière un fond.
+cbuffer Jeu : register(b2) { float4 jx, jy, jw, jg; }; // d'un point compté depuis l'œil vers l'image ; jg : hauteur du sol sous l'œil, distance du fond, une demi-case d'image
+Texture2D sJeu : register(t0);
+struct J { float4 pos : SV_Position; float3 p : P; };
+J jeu_v(float3 p : P, float4 c : C) { J j; j.pos = voir(p); j.p = p; return j; }
+float4 dejeu(float3 d) { d = normalize(d); float t = jg.y; if (d.y < -1e-4) t = min(t, jg.x / d.y); float4 p = float4(d * t, 1); float2 u = float2(dot(jx, p), -dot(jy, p)) / max(dot(jw, p), 1e-3) * 0.5 + 0.5; return float4(sJeu.SampleLevel(sFin, clamp(u, jg.zw, 1 - jg.zw), 0).rgb, 1); }
+float4 jeu_f(J j) : SV_Target { return dejeu(j.p); }
+float4 jeuplein_f(F f) : SV_Target { return dejeu(inverse[0].xyz * f.q.x + inverse[1].xyz * f.q.y + inverse[2].xyz); }
 // L'image finie, posée dans celle du jeu.
 Texture2D sTout : register(t0);
 float4 poser_f(F f) : SV_Target { return sTout.Load(int3(f.pos.xy, 0)); }

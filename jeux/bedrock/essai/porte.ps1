@@ -23,9 +23,11 @@ try {
     if ($Robot) { $p += Lance "porte" "nexus-bedrock.exe --journal --dossier `"$d\donnees`" --essai `"$d\images`"" }
     if (-not (Attends "proxy" '"listening"' 20)) { "Le proxy ne démarre pas."; Lis "proxy"; return }
     if ($Robot) {
+        $env:SANDBOX = $d; $env:BDS = "1"; Set-Content "$d\console.txt" ""; $lues = 1 # ce que le robot demande à la console du serveur
         $r = Lance "robot" "robot.exe 127.0.0.1:19170 `"scene:127.0.0.1:26500|`""; $p += $r; $u = New-Object Net.Sockets.UdpClient; $t = $null; $w = [Diagnostics.Stopwatch]::StartNew()
-        while (-not $r.HasExited -and $w.Elapsed.TotalSeconds -lt 50) { if (-not $t -and (Lis "porte") -match '"dedans":true') { $t = $w.Elapsed.TotalSeconds }
-            if ($t) { $a = if ($w.Elapsed.TotalSeconds - $t -lt 1.5) { 1 } else { -1 }; $o = [Text.Encoding]::ASCII.GetBytes("{`"t`":`"touches`",`"avance`":$a}"); $null = $u.Send($o, $o.Length, "127.0.0.1", 26790) }; Start-Sleep -Milliseconds 100 }
+        while (-not $r.HasExited -and $w.Elapsed.TotalSeconds -lt 75) { $c = @(Get-Content "$d\console.txt"); for (; $lues -lt $c.Count; $lues++) { $b.StandardInput.WriteLine($c[$lues]) }
+            $n = ([regex]::Matches((Lis "proxy"), "passe la porte")).Count; if ($n -ne $vu) { $vu = $n; $t = $w.Elapsed.TotalSeconds }
+            if ($t) { $a = if ($w.Elapsed.TotalSeconds - $t -lt 2) { 1 } else { -1 }; $o = [Text.Encoding]::ASCII.GetBytes("{`"t`":`"touches`",`"avance`":$a}"); $null = $u.Send($o, $o.Length, "127.0.0.1", 26790) }; Start-Sleep -Milliseconds 100 }
         Lis "robot"; "--- porte"; (Lis "porte") -split "`n" | select -Last 4; "--- proxy"; (Lis "proxy") -split "`n" | select -Last 6; return
     }
     Write-Host @"
@@ -35,7 +37,8 @@ try {
    1. Options > Vidéo : balancement de la caméra coupé, plein écran fenêtré
    2. Jouer > Serveurs > Ajouter : adresse  localhost   port  19170
    3. Dans le chat :  .porte
-   4. Regarde la porte en tournant, passe-la, marche, reviens (F8 : retour forcé)
+   4. Fais le tour de la porte, passe-la, puis RETOURNE-TOI : on y voit Minecraft.
+      Reviens par la porte, et recommence par l'autre face (F8 : retour forcé)
 
   Pendant que Minecraft est devant ET relié à ce serveur, des images de sa fenêtre
   sont gardées sur ce PC (dossier images), pour que Claude voie le calage.

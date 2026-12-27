@@ -18,6 +18,10 @@ pub struct Regard {
     /// Degrés par point de souris.
     pub gain: Option<(f64, f64)>,
     pub retard: f64,
+    /// Depuis combien de ticks ce qu'on mesure contredit ce qu'on a appris.
+    doute: u32,
+    /// Combien de mesures d'accord entre elles : avant quelques-unes, la première venue peut encore être remplacée.
+    sur: u32,
 }
 
 pub fn ecart(a: f64, b: f64) -> f64 { (a - b + 540.0).rem_euclid(360.0) - 180.0 }
@@ -35,6 +39,8 @@ impl Regard {
     pub fn pose(&mut self, p: Pose) {
         // Un trou ou un saut (téléportation, autre monde) : l'ancien mouvement ne dit plus rien.
         if self.poses.back().is_some_and(|q| p.h - q.h > 1000.0 || (0..3).any(|i| (p.oeil[i] - q.oeil[i]).abs() > 4.0)) { self.poses.clear(); }
+        // Tourné d'un coup sans que la souris l'explique : le retour par la porte, une téléportation. L'apprendre comme un geste donnait une sensibilité folle pendant 3 s (vu le 27/12).
+        if self.poses.back().is_some_and(|q| { let s = self.gain.map_or(0.0, |g| (self.somme(p.h).0 - self.somme(q.h).0) * g.0); ecart(p.lacet, q.lacet + s).abs() > if self.sur > 20 { 25.0 } else { 90.0 } }) { self.poses.clear(); }
         self.poses.push_back(p);
         if self.poses.len() > TICKS { self.poses.pop_front(); }
         self.apprendre();
@@ -62,7 +68,10 @@ impl Regard {
             let gy = if yy > 400.0 && tt > 4.0 { yt / yy } else { gx };
             if mieux.is_none_or(|m| reste < m.0) { mieux = Some((reste, gx, gy, r)); }
         }
-        if let Some((_, x, y, r)) = mieux { self.gain = Some((x, y)); self.retard = r; }
+        let Some((_, x, y, r)) = mieux else { return }; if !(0.001..2.0).contains(&x) { return; }
+        let proche = |a: f64, b: f64| (0.87..1.15).contains(&(a / b)); let y = if proche(y.abs(), x) || proche(y.abs() * 2.0, x) { y } else { self.gain.map_or(x, |g| g.1) };
+        // Une mesure sur peu de gestes peut se tromper : elle ne remplace ce qu'on sait que si elle dure plus longtemps que les ticks qu'on garde.
+        if self.gain.is_some_and(|g| proche(x, g.0)) { self.sur += 1; } else if self.sur > 20 { self.doute += 1; if self.doute < 80 { return; } self.sur = 0; } else { self.sur = 0; } self.doute = 0; self.gain = Some((x, y)); self.retard = r;
     }
     /// L'œil tel que le jeu le montre à l'heure `h`. `retard` : de combien l'image du jeu est en retard sur la nôtre (ms).
     pub fn a(&self, h: f64, retard: f64) -> Option<Pose> {
@@ -103,6 +112,13 @@ mod essais {
         let (avec, sans) = (joue(true), joue(false));
         println!("erreur du regard, médiane et pire centième : avec la souris {avec:.3?}°, sans {sans:.3?}°");
         assert!(avec.1 < 0.2 && sans.1 > avec.1 * 5.0);
+    }
+    /// Le retour par la porte tourne le joueur d'un coup : la sensibilité apprise n'en bouge pas.
+    #[test]
+    fn un_demi_tour_impose_ne_s_apprend_pas() {
+        let (mut r, mut l) = (Regard::default(), 0.0); let tick = |r: &mut Regard, i: usize, l: &mut f64, dx: f64| { let h = i as f64 * TICK; r.souris(h - 20.0, dx, 0.0); *l += dx * 0.13; r.pose(Pose { h, lacet: *l, ..Default::default() }); };
+        for i in 0..60 { tick(&mut r, i, &mut l, if i % 8 < 4 { 30.0 } else { -25.0 }); } let g = r.gain.unwrap().0; assert!((g - 0.13).abs() < 0.005, "{g}");
+        l += 170.0; for i in 60..90 { tick(&mut r, i, &mut l, 3.0); let g = r.gain.unwrap().0; assert!((g - 0.13).abs() < 0.02, "{i} {g}"); }
     }
     #[test]
     fn la_place_glisse_d_un_tick_a_l_autre() {
