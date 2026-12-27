@@ -48,11 +48,11 @@ public final class Lointain {
     }
 
     // --- le serveur : un seul fil fait tout, le fil du jeu ne fait que demander et envoyer -----------------------------------------------
-    private static final int DEBIT = 120, REESSAI = 600_000; /** Un changement attend un peu : on construit rarement un seul bloc. */ private static final int CALME = 8_000;
+    private static final int DEBIT = 120, REESSAI = 600_000; /** Un changement attend un peu : on construit rarement un seul bloc. */ private static final int CALME = 8_000, /** Le même carré n'est pas refait plus souvent : l'herbe pousse et l'eau coule toutes seules. */ REPOS = 120_000;
     private static final class Garde<V> extends LinkedHashMap<Demande, V> { final int max; Garde(int m) { super(64, .75f, true); max = m; } @Override protected boolean removeEldestEntry(Map.Entry<Demande, V> e) { return size() > max; } }
     private static final Map<Demande, Vu> PRETS = Collections.synchronizedMap(new Garde<>(600)); private static final Map<Demande, Long> ABSENTS = new ConcurrentHashMap<>();
     // à lui seul
-    private static final Map<Demande, Volume> VOLUMES = new Garde<>(400); private static final Map<Demande, long[]> EMPREINTES = new Garde<>(4000); private static final Map<Demande, Long> CHANGES = new ConcurrentHashMap<>();
+    private static final Map<Demande, Volume> VOLUMES = new Garde<>(400); private static final Map<Demande, long[]> EMPREINTES = new Garde<>(4000); private static final Map<Demande, Long> CHANGES = new ConcurrentHashMap<>(), REFAITS = new HashMap<>();
     private static final Map<Demande, Set<UUID>> ATTENDUS = new HashMap<>(); private static final Map<UUID, int[]> COMPTES = new HashMap<>();
     private static ThreadPoolExecutor fil; private static volatile long calcul, octets, disque; private static volatile int nombre, envois; private static volatile String cuisson = "";
     /** Un joueur qui attend passe avant ce qu'on prépare d'avance. */
@@ -79,15 +79,16 @@ public final class Lointain {
     private static Path dossier(ServerLevel l) { return net.neoforged.fml.loading.FMLPaths.GAMEDIR.get().resolve("nexus/lointain").resolve(l.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).toAbsolutePath().normalize().getFileName().toString()).resolve(nom(l)); }
     private static String nom(ServerLevel l) { return l.dimension().location().toString().replace(':', '.').replace('/', '.'); }
     private static String nom(Demande d) { return d.niveau + "." + d.x + "." + d.z; }
-    private static Volume relire(Path p) { try { return Files.exists(p) ? Volume.relire(Files.readAllBytes(p)) : null; } catch (IOException | RuntimeException e) { Etranger.LOG.warn("Lointain : {} illisible, refait", p); return null; } }
+    /** Un fichier vide : rien n'existe là, inutile de revérifier. */ private static boolean vide(Path p) { try { return Files.size(p) == 0; } catch (IOException e) { return false; } }
+    private static Volume relire(Path p) { try { return Files.exists(p) && !vide(p) ? Volume.relire(Files.readAllBytes(p)) : null; } catch (IOException | RuntimeException e) { Etranger.LOG.warn("Lointain : {} illisible, refait", p); return null; } }
     private static Volume prendre(ServerLevel l, Demande d) {
         Volume v = VOLUMES.get(d); if (v != null) return v; if (absent(d)) return null; Path p = dossier(l).resolve(nom(d)); int bas = l.getMinBuildHeight(), haut = l.getHeight(); if (!possible(l, d)) return null;
-        v = relire(p); if (v != null && (v.bas != bas || v.haut != haut)) v = null;
+        if (vide(p)) { ABSENTS.put(d, System.currentTimeMillis()); return null; } v = relire(p); if (v != null && (v.bas != bas || v.haut != haut)) v = null;
         if (v == null) {
             long a;
             if (d.niveau == 0) { CompoundTag[] c = new CompoundTag[16]; for (int k = 0; k < 16; k++) c[k] = chunk(l, d.x * 4 + (k & 3), d.z * 4 + (k >> 2)); Volume m = relire(net.neoforged.fml.loading.FMLPaths.GAMEDIR.get().resolve("nexus/lointain/modele").resolve(nom(l)).resolve(nom(d))); if (m != null && (m.bas != bas || m.haut != haut)) m = null; a = System.nanoTime(); v = Volume.lire(d.x, d.z, bas, haut, c, m); }
             else { Volume[] q = new Volume[4]; for (int k = 0; k < 4; k++) q[k] = prendre(l, new Demande(d.dimension, d.niveau - 1, d.x * 2 + (k & 1), d.z * 2 + (k >> 1))); a = System.nanoTime(); v = Volume.reunir(d.niveau, d.x, d.z, q); }
-            calcul += System.nanoTime() - a; nombre++; if (v == null) { if (ABSENTS.size() > 20_000) ABSENTS.clear(); ABSENTS.put(d, System.currentTimeMillis()); return null; }
+            calcul += System.nanoTime() - a; nombre++; if (v == null) { if (ABSENTS.size() > 20_000) ABSENTS.clear(); ABSENTS.put(d, System.currentTimeMillis()); try { Files.createDirectories(p.getParent()); Files.write(p, new byte[0]); } catch (IOException e) { /* il sera revérifié */ } return null; }
             try { Files.createDirectories(p.getParent()); Path t = p.resolveSibling(p.getFileName() + ".tmp"); Files.write(t, v.ecrire()); Files.move(t, p, StandardCopyOption.REPLACE_EXISTING); } catch (IOException e) { Etranger.LOG.warn("Lointain : {} pas gardé ({})", p, e.toString()); }
         }
         if (d.niveau == 0) EMPREINTES.put(d, v.empreintes); VOLUMES.put(d, v); return v;
@@ -110,14 +111,14 @@ public final class Lointain {
     private static void sauve(ChunkDataEvent.Save e) {
         if (Regles.SERVEUR.panoramas.isEmpty() || !(e.getLevel() instanceof ServerLevel l)) return; String d = l.dimension().location().toString(); if (monde(l.getServer(), d) == null) return; CompoundTag t = e.getData(); if (!Volume.fini(t)) return; ChunkPos c = e.getChunk().getPos();
         faire(0, () -> {
-            Demande k = new Demande(d, 0, c.x >> 2, c.z >> 2); long[] m = EMPREINTES.get(k); if (m == null) { Volume v = absent(k) ? null : relire(dossier(l).resolve(nom(k))); if (v == null) { if (ABSENTS.remove(k) != null || grand(l, k)) CHANGES.putIfAbsent(k, System.currentTimeMillis()); return; } EMPREINTES.put(k, m = v.empreintes); }
+            Demande k = new Demande(d, 0, c.x >> 2, c.z >> 2); long[] m = EMPREINTES.get(k); if (m == null) { Volume v = absent(k) ? null : relire(dossier(l).resolve(nom(k))); if (v == null) { if (ABSENTS.remove(k) != null || vide(dossier(l).resolve(nom(k))) || grand(l, k)) CHANGES.putIfAbsent(k, System.currentTimeMillis()); return; } EMPREINTES.put(k, m = v.empreintes); }
             long h = Volume.empreinte(t); int i = (c.z & 3) << 2 | c.x & 3; if (m[i] == h) return; m[i] = h; long a = System.currentTimeMillis(); CHANGES.put(k, a); for (int j = 0; j < 9; j++) { int x = c.x + j % 3 - 1 >> 2, z = c.z + j / 3 - 1 >> 2; CHANGES.putIfAbsent(new Demande(d, 0, x, z), a); }
         });
     }
     /** Un carré plus gros a déjà été fait sans lui. */ private static boolean grand(ServerLevel l, Demande k) { for (int n = 1; n < Volume.NIVEAUX; n++) if (Files.exists(dossier(l).resolve(n + "." + (k.x >> n) + "." + (k.z >> n)))) return true; return false; }
     private static void changements(MinecraftServer s) {
-        if (CHANGES.isEmpty()) return; long t = System.currentTimeMillis(); Map<String, List<Long>> m = new HashMap<>(); for (var i = CHANGES.entrySet().iterator(); i.hasNext(); ) { var e = i.next(); if (t - e.getValue() < CALME) continue; var l = m.computeIfAbsent(e.getKey().dimension, k -> new ArrayList<>()); if (l.size() >= 4096) continue; l.add(ChunkPos.asLong(e.getKey().x, e.getKey().z)); i.remove(); }
-        m.forEach((d, l) -> { ServerLevel w = monde(s, d); if (w != null) faire(0, () -> {
+        if (CHANGES.isEmpty()) return; long t = System.currentTimeMillis(); Map<String, List<Long>> m = new HashMap<>(); for (var i = CHANGES.entrySet().iterator(); i.hasNext(); ) { var e = i.next(); if (t - e.getValue() < CALME || t - REFAITS.getOrDefault(e.getKey(), 0L) < REPOS) continue; var l = m.computeIfAbsent(e.getKey().dimension, k -> new ArrayList<>()); if (l.size() >= 4096) continue; l.add(ChunkPos.asLong(e.getKey().x, e.getKey().z)); REFAITS.put(e.getKey(), t); i.remove(); }
+        if (REFAITS.size() > 5000) REFAITS.values().removeIf(v -> t - v > REPOS); m.forEach((d, l) -> { ServerLevel w = monde(s, d); if (w != null) faire(0, () -> {
             for (long p : l) for (int n = 0; n < Volume.NIVEAUX; n++) { Demande k = new Demande(d, n, ChunkPos.getX(p) >> n, ChunkPos.getZ(p) >> n); VOLUMES.remove(k); PRETS.remove(k); ABSENTS.remove(k); if (n == 0) EMPREINTES.remove(k); try { Files.deleteIfExists(dossier(w).resolve(nom(k))); } catch (IOException e) { /* il sera refait par-dessus */ } }
             Change c = new Change(d, l); s.execute(() -> { for (ServerPlayer j : s.getPlayerList().getPlayers()) if (j.connection.hasChannel(Change.T)) PacketDistributor.sendToPlayer(j, c); }); }); });
     }
@@ -128,6 +129,6 @@ public final class Lointain {
         for (String d : Regles.SERVEUR.panoramas.keySet()) { ServerLevel l = monde(s, d); if (l == null) continue; for (int n = 0; n < Volume.NIVEAUX; n++) { int c = Volume.cote(n), n0 = n; for (int z = Math.floorDiv(cz - rayon, c); z <= Math.floorDiv(cz + rayon, c); z++) { int z0 = z; faire(2, () -> { for (int x = Math.floorDiv(cx - rayon, c); x <= Math.floorDiv(cx + rayon, c); x++) { cuisson = d + " " + n0 + "." + x + "." + z0; try { prendre(l, new Demande(d, n0, x, z0)); } catch (RuntimeException e) { Etranger.LOG.error("Lointain {}", cuisson, e); } } cuisson = ""; }); } } }
     }
     public static String etat() { return "Vrai terrain : " + nombre + " carrés faits en " + calcul / 1_000_000 + " ms (et " + disque / 1_000_000 + " à lire les chunks) · " + envois + " envoyés, " + octets / 1024 + " Ko · " + (fil == null ? 0 : fil.getQueue().size()) + " en attente " + cuisson; }
-    static void vider() { synchronized (Lointain.class) { if (fil != null) { fil.shutdownNow(); try { fil.awaitTermination(5, TimeUnit.SECONDS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } } fil = null; } PRETS.clear(); ABSENTS.clear(); VOLUMES.clear(); EMPREINTES.clear(); REGIONS.clear(); MODELES.clear(); CHANGES.clear(); ATTENDUS.clear(); COMPTES.clear(); calcul = octets = disque = 0; nombre = envois = 0; }
+    static void vider() { synchronized (Lointain.class) { if (fil != null) { fil.shutdownNow(); try { fil.awaitTermination(5, TimeUnit.SECONDS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } } fil = null; } PRETS.clear(); ABSENTS.clear(); VOLUMES.clear(); EMPREINTES.clear(); REGIONS.clear(); MODELES.clear(); CHANGES.clear(); REFAITS.clear(); ATTENDUS.clear(); COMPTES.clear(); calcul = octets = disque = 0; nombre = envois = 0; }
     private Lointain() {}
 }

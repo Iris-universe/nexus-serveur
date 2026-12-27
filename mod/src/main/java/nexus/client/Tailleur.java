@@ -31,18 +31,21 @@ import org.lwjgl.system.MemoryUtil;
 final class Tailleur {
     // --- un sommet : 24 octets --------------------------------------------------------------------------------------------------
     private static VertexFormatElement generique(VertexFormatElement.Type t) { return VertexFormatElement.register(VertexFormatElement.findNextId(), 0, t, VertexFormatElement.Usage.GENERIC, 4); }
-    /** Place (et la face), image (son coin dans la planche, puis où dedans, en blocs), couleur, jour (ciel, blocs, taille de l'image, drapeaux). */
+    /** Place (et la face, et l'image de dessus), image (son coin dans la planche, puis où dedans, en blocs), teinte et ombre, jour (ciel, blocs, taille de l'image, drapeaux). */
     static final VertexFormat FORME = VertexFormat.builder().add("Place", generique(VertexFormatElement.Type.SHORT)).add("Tuile", generique(VertexFormatElement.Type.USHORT)).add("Color", VertexFormatElement.COLOR).add("Jour", generique(VertexFormatElement.Type.UBYTE)).build();
     private static final int OCTETS = 24, TUILE = 32; static final int AJOURE = 1, NET = 2, NU = 4;
+    /** Les images posées par-dessus une autre (le bord d'herbe) : quelques-unes seulement, le nuanceur en a la liste. Leur rang, à partir de 1, voyage avec la face. */ private static final List<Couche> DESSUS = new ArrayList<>(); static final int DESSUS_MAX = 7;
+    private static int dessus(Couche c) { synchronized (DESSUS) { for (int i = 0; i < DESSUS.size(); i++) { Couche k = DESSUS.get(i); if (k.u == c.u && k.v == c.v) return i + 1; } if (DESSUS.size() >= DESSUS_MAX) return 0; DESSUS.add(c); return DESSUS.size(); } }
+    static float[] listeDessus() { float[] f = new float[2 * DESSUS_MAX]; synchronized (DESSUS) { for (int i = 0; i < DESSUS.size(); i++) { f[2 * i] = DESSUS.get(i).u; f[2 * i + 1] = DESSUS.get(i).v; } } return f; }
 
     /** Trois formes par carré : ce qui cache, ce qui est ajouré, ce qui est transparent. */
-    static final class Taille { final MeshData[] formes = new MeshData[3]; final ByteBufferBuilder[] places = new ByteBufferBuilder[3]; int bas, haut, /** Le bas du monde : les hauteurs partent de là. */ monde; float unite; /** Par chunk du carré : là, ou pas encore fabriqué. */ boolean[] la; int chunks; void jeter() { for (MeshData m : formes) if (m != null) m.close(); for (ByteBufferBuilder b : places) if (b != null) b.close(); } }
+    static final class Taille { final MeshData[] formes = new MeshData[3]; final ByteBufferBuilder[] places = new ByteBufferBuilder[3]; int bas, haut, /** Le bas du monde : les hauteurs partent de là. */ monde; float unite; /** Par chunk du carré : là, ou pas encore fabriqué. */ boolean[] la; int chunks; /** Par forme : où commence chaque côté (bas, haut, nord, sud, ouest, est), puis ce qui n'en a pas. */ final int[][] cotes = new int[3][8]; void jeter() { for (MeshData m : formes) if (m != null) m.close(); for (ByteBufferBuilder b : places) if (b != null) b.close(); } }
 
     // --- les blocs, tels que le jeu les dessine -----------------------------------------------------------------------------------
-    /** Une image sur une face entière ; sens : 1 échangée, 2 et 4 retournée. */ private record Couche(int u, int v, int taille, int sens, int teinte, int drapeaux, int forme) {}
+    /** Une image sur une face entière ; sens : 1 échangée, 2 et 4 retournée. */ private record Couche(int u, int v, int taille, int sens, int teinte, int drapeaux, int forme, int dessus) { Couche(int u, int v, int taille, int sens, int teinte, int drapeaux, int forme) { this(u, v, taille, sens, teinte, drapeaux, forme, 0); } }
     private record Morceau(float[] p, float[] t, Couche c, Direction face, Direction contre, boolean ombre) {}
     private static final class Bloc { boolean cache, ombre, cube, eau, feuille; Couche[][] faces; List<Morceau> morceaux = List.of(); float haut = 1; BlockState etat; }
-    private static final Map<BlockState, Bloc> BLOCS = new ConcurrentHashMap<>(); static void oublier() { BLOCS.clear(); }
+    private static final Map<BlockState, Bloc> BLOCS = new ConcurrentHashMap<>(); static void oublier() { BLOCS.clear(); synchronized (DESSUS) { DESSUS.clear(); } }
     private static int log(int n) { return 31 - Integer.numberOfLeadingZeros(Math.max(1, n)); }
     private static Couche couche(TextureAtlasSprite s, int sens, int teinte, int drapeaux, int forme) { return new Couche(s.getX(), s.getY(), log(s.contents().width()), sens, teinte, drapeaux, forme); }
     private static Bloc bloc(BlockState s) { return BLOCS.computeIfAbsent(s, Tailleur::apprendre); }
@@ -54,11 +57,13 @@ final class Tailleur {
         var m = mc.getBlockRenderer().getBlockModel(s); var r = RandomSource.create(42); List<Morceau> tous = new ArrayList<>(); boolean cube = true; Couche[][] faces = new Couche[6][];
         for (Direction d : new Direction[]{Direction.DOWN, Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, null}) {
             List<Couche> l = new ArrayList<>();
-            for (RenderType t : m.getRenderTypes(s, r, ModelData.EMPTY)) { int forme = t == RenderType.solid() ? 0 : t == RenderType.translucent() || t == RenderType.tripwire() ? 2 : 1, dr = t == RenderType.cutout() ? AJOURE | NET : forme == 1 ? AJOURE : 0; r.setSeed(42); for (BakedQuad q : m.getQuads(s, d, r, ModelData.EMPTY, t)) { Morceau k = morceau(q, d, dr, forme); tous.add(k); int sens = d == null ? -1 : plein(k, d); if (sens < 0) cube = false; else l.add(new Couche(k.c.u, k.c.v, k.c.taille, sens, k.c.teinte, k.c.drapeaux, k.c.forme)); } }
-            if (d != null) { if (l.isEmpty()) cube = false; faces[d.get3DDataValue()] = l.toArray(new Couche[0]); }
+            for (RenderType t : m.getRenderTypes(s, r, ModelData.EMPTY)) { int forme = t == RenderType.solid() ? 0 : t == RenderType.translucent() || t == RenderType.tripwire() ? 2 : 1, dr = t == RenderType.cutout() ? AJOURE | NET : forme == 1 ? AJOURE : 0; r.setSeed(42); for (BakedQuad q : m.getQuads(s, d, r, ModelData.EMPTY, t)) { Morceau k = morceau(q, d, dr, forme); if (forme != 1 || d != null || tous.stream().noneMatch(v -> v.face == k.face.getOpposite() && dos(v, k))) tous.add(k); int sens = d == null ? -1 : plein(k, d); if (sens < 0) cube = false; else l.add(new Couche(k.c.u, k.c.v, k.c.taille, sens, k.c.teinte, k.c.drapeaux, k.c.forme)); } }
+            if (d != null) { if (l.isEmpty()) cube = false; if (l.size() == 2) { Couche a = l.get(0), h = l.get(1); int n; if (a.forme < 2 && a.teinte < 0 && h.forme == 1 && h.drapeaux == AJOURE && a.sens == h.sens && a.taille == h.taille && (n = dessus(h)) > 0) l = List.of(new Couche(a.u, a.v, a.taille, a.sens, h.teinte, 0, 0, n)); } faces[d.get3DDataValue()] = l.toArray(new Couche[0]); }
         }
         if (cube) { b.cube = true; b.faces = faces; } else { b.morceaux = tous; b.faces = new Couche[6][]; TextureAtlasSprite p = m.getParticleIcon(ModelData.EMPTY); int teinte = tous.stream().mapToInt(k -> k.c.teinte).max().orElse(-1); for (int d = 0; d < 6; d++) { Couche c = null; for (Morceau k : tous) if (k.contre != null && k.contre.get3DDataValue() == d || c == null && k.face.get3DDataValue() == d) c = k.c; b.faces[d] = new Couche[]{c == null ? couche(p, 0, teinte, 0, 0) : new Couche(c.u, c.v, c.taille, 0, c.teinte, c.drapeaux, c.forme)}; } } return b;
     }
+    /** Une plante a deux faces au même endroit, une de chaque côté : l'ajouré se dessine des deux côtés, une suffit. */
+    private static boolean dos(Morceau a, Morceau b) { for (int i = 0; i < 4; i++) { boolean un = false; for (int j = 0; j < 4 && !un; j++) un = Math.abs(a.p[i * 3] - b.p[j * 3]) + Math.abs(a.p[i * 3 + 1] - b.p[j * 3 + 1]) + Math.abs(a.p[i * 3 + 2] - b.p[j * 3 + 2]) < .001f; if (!un) return false; } return true; }
     private static Morceau morceau(BakedQuad q, Direction contre, int drapeaux, int forme) {
         int[] v = q.getVertices(); int n = v.length / 4; float[] p = new float[12], t = new float[8]; TextureAtlasSprite s = q.getSprite(); float du = s.getU1() - s.getU0(), dv = s.getV1() - s.getV0();
         for (int i = 0; i < 4; i++) { for (int k = 0; k < 3; k++) p[i * 3 + k] = Float.intBitsToFloat(v[i * n + k]); t[i * 2] = Math.clamp((Float.intBitsToFloat(v[i * n + 4]) - s.getU0()) / du, 0, 1); t[i * 2 + 1] = Math.clamp((Float.intBitsToFloat(v[i * n + 5]) - s.getV0()) / dv, 0, 1); } return new Morceau(p, t, couche(s, 0, q.getTintIndex(), drapeaux, forme), q.getDirection(), contre, q.isShade());
@@ -88,7 +93,9 @@ final class Tailleur {
 
     private final Volume.Recu r; private final ClientLevel monde; private final int x0, z0, pas, h, l = Volume.BORD, H; private final char[] g; private final Taille t = new Taille(); private final int[] sommets = new int[3];
     private final Bloc[] blocs; private final boolean[] cache, ombre; private final int[] jour; private final Teinte[] biomes; private final Map<Long, Integer> teintes = new HashMap<>();
+    /** Un petit PC se passe des touffes d'herbe au loin. */ private final boolean touffes;
     private Tailleur(Volume.Recu r, ClientLevel m, int x, int z) {
+        touffes = nexus.client.aisance.Aisance.profil() != nexus.client.aisance.Profil.LEGER;
         this.r = r; monde = m; pas = Volume.pas(r.niveau); x0 = x * Volume.cote(r.niveau); z0 = z * Volume.cote(r.niveau); h = r.mailles; H = h + 2; int n = r.etats.length; blocs = new Bloc[n]; cache = new boolean[n + 1]; ombre = new boolean[n + 1]; jour = new int[n + 1]; for (int i = 0; i < n; i++) { blocs[i] = r.etats[i] == null ? null : bloc(r.etats[i]); cache[i] = blocs[i] == null || blocs[i].cache; ombre[i] = blocs[i] == null || blocs[i].ombre; jour[i] = cache[i] ? 0 : r.lumieres[i]; } cache[n] = ombre[n] = true;
         // une maille pleine dessous, une d'air dessus : plus de bord à surveiller
         g = new char[l * l * H]; for (int c = 0; c < l * l; c++) { g[c * H] = (char) n; System.arraycopy(r.grille, c * h, g, c * H + 1, h); g[c * H + H - 1] = (char) (n - 1); }
@@ -100,7 +107,7 @@ final class Tailleur {
     private void tout() {
         float max = Math.max(Volume.cote(r.niveau), r.haut); t.monde = r.bas; t.unite = 1; while (max / (t.unite / 2) <= 32000 && t.unite > 1 / 64f) t.unite /= 2; t.bas = Integer.MAX_VALUE; t.haut = Integer.MIN_VALUE;
         t.chunks = 4 << r.niveau; t.la = new boolean[t.chunks * t.chunks]; for (int j = 0; j < t.chunks; j++) for (int i = 0; i < t.chunks; i++) { int e = Math.max(1, 16 / pas), c = g[ou(1 + i * e, 1, 1 + j * e)]; t.la[j * t.chunks + i] = c >= r.rien.length || !r.rien[c]; }
-        for (int d = 0; d < 6; d++) face(d); if (r.niveau == 0) menus();
+        for (int d = 0; d < 6; d++) { for (int f = 0; f < 3; f++) t.cotes[f][d] = sommets[f]; face(d); } for (int f = 0; f < 3; f++) t.cotes[f][6] = sommets[f]; if (r.niveau == 0) menus(); for (int f = 0; f < 3; f++) t.cotes[f][7] = sommets[f];
         for (int f = 0; f < 3; f++) if (t.places[f] != null) { var b = t.places[f].build(); if (b != null) t.formes[f] = new MeshData(b, new MeshData.DrawState(FORME, sommets[f], sommets[f] / 4 * 6, VertexFormat.Mode.QUADS, VertexFormat.IndexType.least(sommets[f]))); }
         if (t.bas > t.haut) t.bas = t.haut = 0; else { t.bas = r.bas + t.bas; t.haut = r.bas + t.haut; }
     }
@@ -146,15 +153,15 @@ final class Tailleur {
     private int couleur(Bloc k, int m, int index, int biome) { if (index < 0) return 0xFFFFFF; long cle = (long) m << 24 | (long) index << 16 | biome; Integer c = teintes.get(cle); if (c == null) teintes.put(cle, c = teinte(k, index, biomes[biome], new BlockPos(x0 + 32 * pas, 64, z0 + 32 * pas))); return c; }
     private long place(int f) { if (t.places[f] == null) t.places[f] = new ByteBufferBuilder(f == 0 ? 1 << 19 : 1 << 16); sommets[f] += 4; return t.places[f].reserve(4 * OCTETS); }
     private void sommet(long m, float x, float y, float z, int d, Couche u, float uu, float vv, int c, float ombre, int ciel, int feu, int drapeaux) {
-        t.bas = Math.min(t.bas, (int) Math.floor(y)); t.haut = Math.max(t.haut, (int) Math.ceil(y)); float e = 1 / t.unite; MemoryUtil.memPutShort(m, (short) Math.round(x * e)); MemoryUtil.memPutShort(m + 2, (short) Math.round(y * e)); MemoryUtil.memPutShort(m + 4, (short) Math.round(z * e)); MemoryUtil.memPutShort(m + 6, (short) d);
+        t.bas = Math.min(t.bas, (int) Math.floor(y)); t.haut = Math.max(t.haut, (int) Math.ceil(y)); float e = 1 / t.unite; MemoryUtil.memPutShort(m, (short) Math.round(x * e)); MemoryUtil.memPutShort(m + 2, (short) Math.round(y * e)); MemoryUtil.memPutShort(m + 4, (short) Math.round(z * e)); MemoryUtil.memPutShort(m + 6, (short) (d | (u == null ? 0 : u.dessus << 3)));
         MemoryUtil.memPutShort(m + 8, (short) (u == null ? 0 : u.u)); MemoryUtil.memPutShort(m + 10, (short) (u == null ? 0 : u.v)); MemoryUtil.memPutShort(m + 12, (short) Math.round(uu * TUILE)); MemoryUtil.memPutShort(m + 14, (short) Math.round(vv * TUILE));
-        MemoryUtil.memPutByte(m + 16, (byte) ((c >> 16 & 255) * ombre)); MemoryUtil.memPutByte(m + 17, (byte) ((c >> 8 & 255) * ombre)); MemoryUtil.memPutByte(m + 18, (byte) ((c & 255) * ombre)); MemoryUtil.memPutByte(m + 19, (byte) 255); MemoryUtil.memPutByte(m + 20, (byte) ciel); MemoryUtil.memPutByte(m + 21, (byte) feu); MemoryUtil.memPutByte(m + 22, (byte) (u == null ? 4 : u.taille)); MemoryUtil.memPutByte(m + 23, (byte) drapeaux);
+        MemoryUtil.memPutByte(m + 16, (byte) (c >> 16)); MemoryUtil.memPutByte(m + 17, (byte) (c >> 8)); MemoryUtil.memPutByte(m + 18, (byte) c); MemoryUtil.memPutByte(m + 19, (byte) Math.round(ombre * 255)); MemoryUtil.memPutByte(m + 20, (byte) ciel); MemoryUtil.memPutByte(m + 21, (byte) feu); MemoryUtil.memPutByte(m + 22, (byte) (u == null ? 4 : u.taille)); MemoryUtil.memPutByte(m + 23, (byte) drapeaux);
     }
     /** Fleurs, dalles, barrières… : leur modèle, tel quel. */
     private void menus() {
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
         for (int z = 0; z < Volume.COTE; z++) for (int x = 0; x < Volume.COTE; x++) for (int y = 0, i = ou(x + 1, 1, z + 1); y < h; y++, i++) {
-            Bloc k = blocs[g[i]]; if (k == null || k.morceaux.isEmpty()) continue; p.set(x0 + x, r.bas + y, z0 + z); var o = k.etat.getOffset(EmptyBlockGetter.INSTANCE, p); int bio = r.biome[(z >> 2) * 16 + (x >> 2)] & 255; if (bio >= biomes.length) bio = 0; int j = jour[g[i]];
+            Bloc k = blocs[g[i]]; if (k == null || k.morceaux.isEmpty() || !touffes && k.etat.canBeReplaced()) continue; p.set(x0 + x, r.bas + y, z0 + z); var o = k.etat.getOffset(EmptyBlockGetter.INSTANCE, p); int bio = r.biome[(z >> 2) * 16 + (x >> 2)] & 255; if (bio >= biomes.length) bio = 0; int j = jour[g[i]];
             for (Morceau q : k.morceaux) { int ou = q.contre == null ? 0 : switch (q.contre) { case DOWN -> -1; case UP -> 1; case NORTH -> -l * H; case SOUTH -> l * H; case WEST -> -H; case EAST -> H; }; if (ou != 0 && cache[g[i + ou]]) continue; int lu = ou != 0 && jour[g[i + ou]] != 0 ? jour[g[i + ou]] : j, c = couleur(k, g[i], q.c.teinte, bio), d = q.face.get3DDataValue(); long m = place(q.c.forme); for (int s = 0; s < 4; s++, m += OCTETS) sommet(m, x + q.p[s * 3] + (float) o.x, y + q.p[s * 3 + 1] + (float) o.y, z + q.p[s * 3 + 2] + (float) o.z, d, q.c, q.t[s * 2], q.t[s * 2 + 1], c, q.ombre ? JOUR[d] : 1, (lu >> 4) * 16, (lu & 15) * 16, q.c.drapeaux | 8); }
         }
     }
