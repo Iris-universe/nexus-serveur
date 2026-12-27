@@ -22,16 +22,15 @@ def minecraft(n, z):
 def main(jar, quoi):
     jar = os.path.abspath(jar)
     if not os.environ.get("SUITE"): os.environ["LEQUEL"] = quoi; E.lancer(jar, *(["--triche", "2"] if quoi != "usine" else []))
-    B.rcon("time set noon", "gamerule doDaylightCycle false", "weather clear", f"execute in minecraft:overworld run fill 598 {B.Y - 1} 187 623 {B.Y - 1} 214 smooth_stone", f"execute in minecraft:overworld run fill 598 {B.Y} 187 623 {B.Y + 9} 199 air", f"execute in minecraft:overworld run fill 598 {B.Y} 202 623 {B.Y + 9} 214 air")
+    B.rcon("damage Essai 0.1"); time.sleep(1); B.rcon("time set noon", "gamerule doDaylightCycle false", "weather clear", f"execute in minecraft:overworld run fill 598 {B.Y - 1} 187 623 {B.Y - 1} 214 smooth_stone", f"execute in minecraft:overworld run fill 598 {B.Y} 187 623 {B.Y + 9} 199 air", f"execute in minecraft:overworld run fill 598 {B.Y} 202 623 {B.Y + 9} 214 air")
     # la face de devant (au sud, on la regarde vers le nord), puis celle de derrière
     for face, z, lacet, ici, la in (("devant", 205, 180, 215, 186), ("derrière", 196, 0, 186, 215)):
-        k = quoi + "-" + ("devant" if lacet else "derriere"); E.poser(z) if lacet else B.rcon(f"execute in minecraft:overworld run tp Essai 610.5 {B.Y} {z} 0 0"); time.sleep(6)
+        B.rcon("execute in minecraft:the_end run tp Essai 500.5 80 500.5 0 0"); time.sleep(3); k = quoi + "-" + ("devant" if lacet else "derriere"); E.poser(z) if lacet else B.rcon(f"execute in minecraft:overworld run tp Essai 610.5 {B.Y} {z} 0 0"); time.sleep(6)
         m = minecraft(k + "-dehors", la); h, l = m.shape; c = m[int(h * .47):int(h * .53), int(l * .47):int(l * .53)].mean(); ok(f"{quoi}, {face} : la porte montre l'autre monde", c < .1 < m.mean() * 10, f"(le mur se voit dans {m.mean():.0%} de l'image, {c:.0%} au milieu de la porte)")
         r = suivre("attends 0.5", f"mc {lacet}", "attends 0.6", f"face {(lacet + 180) % 360} 1.6"); passe = ": passé" in r; ok(f"{quoi}, {face} : on passe", passe, "" if passe else r)
         if not passe: continue
         m = minecraft(k + "-dedans", ici); ok(f"{quoi}, {face} : en se retournant, on revoit Minecraft par la porte", .002 < m.mean() < .9, f"({m.mean():.1%} de l'image)")
-        E.x("xdotool keydown w; sleep 1.5; xdotool keyup w"); time.sleep(1.5); r = suivre("va 0 0", fin=12); ok(f"{quoi}, {face} : on ressort par la même face", "revenu dans Minecraft" in r, "" if "revenu" in r else r)
-        B.rcon("damage Essai 0.1"); time.sleep(1)
+        r = suivre("sort", fin=14); ok(f"{quoi}, {face} : on ressort par la même face", "revenu dans Minecraft" in r, "" if "revenu" in r else r)
     l = B.la(f"docker logs {B.C} 2>&1"); f = re.findall(r".*(?:nexus-scene\]|image inconnue|n'arrive pas).*", l); ok(f"{quoi} : rien de faux au journal", not f, "\n".join(f[:5])); print(f"{len(RATE)} raté(s) ; photos {B.T}/jeu-{quoi}-*.png"); sys.exit(bool(RATE))
 if __name__ == "__main__":
     if len(sys.argv) != 3: sys.exit(__doc__)
