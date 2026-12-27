@@ -55,14 +55,17 @@ static func _nettoyer(n: Node, perdus: Dictionary) -> void:
 ## Les murs et les sols tels que le jeu les connaît : ce qui ne bouge pas.
 static func _collisions(n: Node, s: SurfaceTool, c: Array) -> void:
 	if n is CollisionShape3D and n.shape and not n.disabled and n.get_parent() is StaticBody3D: _forme(n.shape, n.global_transform, s, c)
-	elif n is CSGShape3D and n.use_collision and n.is_root_shape():
+	else: _mur(n, s, c)
+	for e in n.get_children(): _collisions(e, s, c)
+
+static func _mur(n: Node, s: SurfaceTool, c: Array) -> void:
+	if n is CSGShape3D and n.use_collision and n.is_root_shape():
 		var m = n.get_meshes()
 		if m.size() > 1: _faces(m[1].get_faces(), n.global_transform * m[0], s, c)
 	elif n is GridMap and n.mesh_library:
 		for k in n.get_used_cells():
 			var i: int = n.get_cell_item(k); var t: Transform3D = n.global_transform * Transform3D(n.get_cell_item_basis(k).scaled(Vector3.ONE * n.cell_scale), n.map_to_local(k)); var l: Array = n.mesh_library.get_item_shapes(i)
 			for j in range(0, l.size() - 1, 2): _forme(l[j], t * l[j + 1], s, c)
-	for e in n.get_children(): _collisions(e, s, c)
 
 static func _forme(f: Shape3D, t: Transform3D, s: SurfaceTool, c: Array) -> void:
 	var m: PrimitiveMesh = null
