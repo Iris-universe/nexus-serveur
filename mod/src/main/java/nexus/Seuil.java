@@ -8,7 +8,7 @@ import net.minecraft.server.players.PlayerList;
 
 /**
  * Passer d'une machine à l'autre sans écran, côté commun. Le jeu du joueur (client/Bascule) se connecte à l'autre serveur dès qu'il approche d'une porte,
- * et s'arrête juste avant d'y entrer (Reseau.Attente) : il n'y est pas, personne ne le voit. Son sac parti et reçu, il dit Reseau.Franchir, et n'a plus qu'à naître là-bas.
+ * et s'arrête juste avant d'y entrer (Reseau.Attente) : il n'y est pas, personne ne le voit. Il traverse : son jeu dit Reseau.Franchir avec son billet, et n'a plus qu'à naître là-bas.
  */
 public final class Seuil {
     /** Son monde solo, quand il est ailleurs : il tourne toujours, et se ferme quand il quitte le jeu. */
@@ -20,11 +20,9 @@ public final class Seuil {
     /** Un monde solo tourne dans ce programme pendant qu'on lit les messages d'un autre : les listes communes sont à lui. */
     public static boolean partage() { return derriere != null || prepare && chezLui; }
     public static Optional<CompoundTag> situer(PlayerList l, ServerPlayer j, Optional<CompoundTag> o) { return Passager.situer(l, j, o); }
-    public static void avantSauver(ServerPlayer j) { Passager.avantSauver(j); }
-    public static void adieu(ServerPlayer j) { Passager.adieu(j); }
-    /** Le sac que son jeu a sur lui, et le nouveau que l'univers lui donne. */
+    /** Son ancien sac, que son jeu garde encore ; et l'univers qui l'a pris (Anciens). */
     public static byte[] poche(java.util.UUID u) { return Sac.poche(u); }
-    public static void ranger(java.util.UUID u, byte[] b) { Sac.ranger(u, b); }
+    public static void pris(java.util.UUID u, String cle) { Sac.pris(u, cle); }
     /** Pour les essais : un monde solo n'a pas de console, il lit ses commandes dans un fichier. */
     static void essai(MinecraftServer s) {
         if (System.getProperty("nexus.essai.voyage") == null || s.isDedicatedServer()) return; var f = java.nio.file.Path.of("commandes.txt"); if (!java.nio.file.Files.exists(f)) return;

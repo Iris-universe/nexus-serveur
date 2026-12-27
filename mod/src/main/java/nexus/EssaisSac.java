@@ -6,7 +6,7 @@ import net.minecraft.nbt.*;
 import net.minecraft.world.item.*;
 import net.neoforged.neoforge.gametest.*;
 
-/** Le sac qui suit le joueur : le compte, puis des milliers de vies au hasard entre plusieurs univers et plusieurs machines. */
+/** Chaque univers garde son inventaire : ce qui ne passe pas, et l'ancien sac commun repris une fois. */
 @GameTestHolder("nexus")
 @PrefixGameTestTemplate(false)
 public class EssaisSac {
@@ -28,40 +28,24 @@ public class EssaisSac {
         h.succeed();
     }
 
-    @GameTest(template = "vide") public static void un_sac_ne_se_falsifie_pas(GameTestHelper h) throws Exception {
-        UUID u = UUID.randomUUID(); CompoundTag t = new CompoundTag(); t.putUUID("joueur", u); t.put("donnees", sac(o("diamond", 3, ""))); t.put("defs", new CompoundTag()); Sac.Compte c = new Sac.Compte(); c.dire(t, 5, "ici"); Origine.sceller(t); byte[] b = Sac.ecrire(t);
-        Sac s = Sac.lire(b, u); h.assertTrue(s != null && s.parts.size() == 1 && s.par.equals(Origine.publique()), "le vrai est refusé"); h.assertTrue(Sac.lire(b, UUID.randomUUID()) == null, "le sac d'un autre"); byte[] f = b.clone(); f[b.length - 9] ^= 1; h.assertTrue(Sac.lire(f, u) == null, "un sac retouché"); h.assertTrue(Sac.lire(new byte[0], u) == null && Sac.lire(new byte[200], u) == null, "n'importe quoi"); h.succeed();
+    @GameTest(template = "vide") public static void un_billet_ne_se_falsifie_pas(GameTestHelper h) throws Exception {
+        UUID u = UUID.randomUUID(); CompoundTag t = new CompoundTag(); t.putUUID("joueur", u); t.putLong("heure", System.currentTimeMillis()); byte[] b = Passager.signer(t); h.assertTrue(Passager.lire(b, u) != null && Passager.lire(b, u).getString("par").equals(Origine.publique()), "le vrai est refusé");
+        byte[] f = b.clone(); f[b.length - 9] ^= 1; h.assertTrue(Passager.lire(f, u) == null && Passager.lire(b, UUID.randomUUID()) == null && Passager.lire(new byte[0], u) == null && Passager.lire(new byte[200], u) == null, "retouché, à un autre, ou n'importe quoi"); t.putLong("heure", System.currentTimeMillis() - 130_000); h.assertTrue(Passager.lire(Passager.signer(t), u) == null, "un vieux billet"); h.succeed();
     }
 
-    // --- le hasard : trois univers, deux machines ----------------------------------------------------------------------------
-    private static final String[] CHOSES = {"diamond", "dirt", "apple"};
-    private static final class Monde { final String cle; Sac.Compte c = new Sac.Compte(); CompoundTag d = sac(); int[] coffre = {30, 30, 30}; CompoundTag disque; int[] disqueCoffre; Monde(int i) { cle = Integer.toHexString(i + 1).repeat(64).substring(0, 64); sauver(1); }
-        void sauver(long t) { disque = new CompoundTag(); disque.put("d", d.copy()); disque.put("n", c.ecrire(Math.max(t, c.t))); disqueCoffre = coffre.clone(); }
-        /** La panne : tout revient ensemble à la dernière sauvegarde commune. */ void panne() { d = disque.getCompound("d").copy(); c = Sac.Compte.lire(disque.getCompound("n")); coffre = disqueCoffre.clone(); }
-        CompoundTag dit(long t) { CompoundTag s = new CompoundTag(); s.put("donnees", d.copy()); c.t = Math.max(c.t + 1, t); c.moi = new Sac.Part(c.t, cle, c.part(d)); Map<String, Sac.Part> l = new TreeMap<>(c.autres); l.put(cle, c.moi); s.put("parts", Sac.parts(l)); return s; }
-        void apprend(CompoundTag s, boolean entree) { Map<Long, Integer> cible = c.fondre(d, Sac.parts(s.getCompound("parts")), cle); if (cible == null) return; CompoundTag la = s.getCompound("donnees").copy(), base = entree ? la : d, autre = entree ? d : la; Sac.ajuster(base, cible, autre); c.devoir(base, cible); d = base; }
-        void echanger(Random r) { int i = r.nextInt(3), n = 1 + r.nextInt(9); boolean prend = r.nextBoolean(); int la = prend ? coffre[i] : n(d, CHOSES[i]); n = Math.min(n, la); if (n == 0) return; coffre[i] += prend ? -n : n; Map<Long, Integer> x = avec(d, CHOSES[i], prend ? n : -n); Sac.ajuster(d, x, sac(o(CHOSES[i], n, "")));
-            // une dette se reprend dès qu'il en a de nouveau
-            Map<Long, Integer> la2 = Sac.compter(d), pris = new HashMap<>(); c.dette.forEach((k, m) -> { int q = Math.min(m, la2.getOrDefault(k, 0)); if (q > 0) pris.put(k, q); }); if (!pris.isEmpty()) { Sac.ajuster(d, Sac.plus(la2, pris, -1), new CompoundTag()); c.dette = Sac.plus(c.dette, pris, -1); } }
+    /** La part d'ici se lit ici, celles des autres dans la version la plus récente. */
+    @GameTest(template = "vide") public static void l_ancien_compte_se_refait_une_derniere_fois(GameTestHelper h) {
+        String A = "a".repeat(64), B = "b".repeat(64); long k = Sac.cle(o("diamond", 1, "")); CompoundTag note = new CompoundTag(); note.put("parts", Sac.parts(Map.of(B, new Sac.Part(5, "b", Map.of(k, 4))))); CompoundTag d = sac(o("diamond", 10, ""));
+        h.assertTrue(Sac.somme(d, note, Map.of(), A).equals(Map.of(k, 10)), "sans le jeu : ce qu'il a ici"); h.assertTrue(Sac.somme(d, note, Map.of(B, new Sac.Part(9, "b", Map.of(k, 1)), A, new Sac.Part(9, "a", Map.of(k, 99))), A).equals(Map.of(k, 7)), "3 laissés chez b depuis"); h.assertTrue(Sac.somme(d, note, Map.of(B, new Sac.Part(3, "b", Map.of(k, 64))), A).equals(Map.of(k, 10)), "une vieille version ne compte pas");
+        note.put("dette", Sac.nombres(Map.of(k, 2))); h.assertTrue(Sac.somme(d, note, Map.of(), A).equals(Map.of(k, 8)), "une dette se reprend"); h.succeed();
     }
-    @GameTest(template = "vide", timeoutTicks = 1200) public static void ni_perdu_ni_double_au_hasard(GameTestHelper h) {
-        for (int essai = 0; essai < 3000; essai++) {
-            Random r = new Random(essai); Monde[] m = {new Monde(0), new Monde(1), new Monde(2)}; CompoundTag[] poche = {null, null}; long t = 10; StringBuilder vie = new StringBuilder();
-            for (int etape = 0; etape < 14; etape++) {
-                int w = r.nextInt(3), p = r.nextInt(2); Monde x = m[w]; vie.append(" u").append(w).append("m").append(p); if (poche[p] != null) x.apprend(poche[p], true);
-                for (Monde y : m) if (y != x && r.nextInt(3) == 0) { vie.append("?").append(y.cle.charAt(0)); x.apprend(y.dit(t += 1), false); } // les autres ne répondent pas toujours
-                boolean panne = r.nextInt(4) == 0; for (int k = r.nextInt(5); k >= 0; k--) { x.echanger(r); if (r.nextInt(3) == 0) x.sauver(t += 1); if (r.nextInt(3) > 0) poche[p] = x.dit(t += 1); } // la dernière seconde peut manquer à son jeu
-                if (panne) { vie.append("!"); x.panne(); } else { x.sauver(t += 1); if (r.nextInt(4) > 0) poche[p] = x.dit(t += 1); } t += 5;
-            }
-            for (int tour = 0; tour < 2; tour++) for (Monde x : m) for (Monde y : m) if (x != y) x.apprend(y.dit(t += 1), false);
-            for (int i = 0; i < 3; i++) for (Monde x : m) { long k = Sac.cle(o(CHOSES[i], 1, "")); int total = n(x.d, CHOSES[i]) - x.c.dette.getOrDefault(k, 0); for (Monde y : m) total += y.coffre[i]; h.assertTrue(total == 90, "vie " + essai + vie + " : " + total + " " + CHOSES[i] + " au lieu de 90, vu de " + x.cle.charAt(0)); }
-        }
+
+    /** Ce qui passe une porte vers un autre univers. */
+    @GameTest(template = "vide") public static void seule_une_bete_sans_rien_passe(GameTestHelper h) {
+        var l = h.getLevel(); java.util.function.BiFunction<String, String, Boolean> libre = (id, nbt) -> { try { CompoundTag t = TagParser.parseTag(nbt); t.putString("id", "minecraft:" + id); return Voyage.libre(net.minecraft.world.entity.EntityType.loadEntityRecursive(t, l, x -> { x.setPos(h.absoluteVec(new net.minecraft.world.phys.Vec3(1, 1, 1))); return x; })); } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) { throw new IllegalStateException(e); } };
+        for (String[] x : new String[][]{{"sheep", "{Color:6b}"}, {"zombie", "{}"}, {"horse", "{Tame:1b}"}, {"villager", "{}"}}) h.assertTrue(libre.apply(x[0], x[1]), x[0] + " nu ne passe pas");
+        String E = "{id:\"minecraft:diamond\",count:1}"; for (String[] x : new String[][]{{"item", "{Item:" + E + "}"}, {"zombie", "{HandItems:[" + E + ",{}]}"}, {"horse", "{Tame:1b,SaddleItem:{id:\"minecraft:saddle\",count:1}}"}, {"pig", "{Saddle:1b}"}, {"donkey", "{Tame:1b,ChestedHorse:1b,Items:[{Slot:0b,id:\"minecraft:diamond\",count:3}]}"}, {"villager", "{Inventory:[" + E + "]}"}, {"allay", "{HandItems:[" + E + ",{}]}"},
+            {"enderman", "{carriedBlockState:{Name:\"minecraft:diamond_block\"}}"}, {"chicken", "{Passengers:[{id:\"minecraft:zombie\"}]}"}, {"chest_minecart", "{}"}, {"boat", "{}"}, {"experience_orb", "{Value:50s}"}, {"item_frame", "{Facing:2b}"}, {"armor_stand", "{}"}, {"falling_block", "{}"}}) h.assertFalse(libre.apply(x[0], x[1]), x[0] + " " + x[1] + " passe");
         h.succeed();
-    }
-
-    /** Un vrai joueur d'essai : ce que son jeu présente entre tout de suite, ce qu'il avait ici reste, et un vieux sac rejoué ne vaut rien. */
-    @GameTest(template = "vide", batch = "sac") public static void un_joueur_retrouve_son_sac(GameTestHelper h) {
-        var j = h.makeMockServerPlayerInLevel(); j.setGameMode(net.minecraft.world.level.GameType.SURVIVAL); j.getInventory().clearContent(); j.getInventory().add(new ItemStack(Items.APPLE, 4)); j.containerMenu.setCarried(new ItemStack(Items.EMERALD, 2));
-        h.startSequence().thenExecuteAfter(25, () -> { var note = j.getPersistentData().getCompound(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG); Seuil.avantSauver(j); h.assertTrue(note.getCompound("nexus_sac").contains("parts") && note.getList("nexus_main", Tag.TAG_COMPOUND).size() == 1, "sa sauvegarde ne dit pas tout : " + note); j.server.getPlayerList().remove(j); h.assertTrue(j.getInventory().countItem(Items.EMERALD) == 2, "ce qu'il tenait au curseur est tombé"); }).thenSucceed();
     }
 }

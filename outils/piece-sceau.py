@@ -15,7 +15,7 @@ l += [*disque(6, 10, 27, OR), *disque(5, 6.2, 23, NUIT), *disque(4, 5.2, 19, VIO
 l += [b(25, 20, 2, 39, 23, 3.2, CLAIR, 1), b(25, 41, 2, 39, 44, 3.2, CLAIR, 1), b(25, 23, 2, 28, 41, 3.2, CLAIR, 1), b(36, 23, 2, 39, 41, 3.2, CLAIR, 1), b(8, 29.5, 0, 56, 34.5, 2, PALE)]
 l += [b(x, y, 5, x + 4, y + 4, 8, PALE) for x in (3, 57) for y in (3, 57)]
 f = lambda vers, x, y, z: {"vers": vers, "ou": [x, y, z], "taille": 16}
-o = {"etiquettes": [], "etat": "idee", "nom": "Bion sceau", "mm": 64, "effet": "15 W. À l'établi, avec un objet venu d'un autre univers : posé, sous tension et engagé, cet univers n'ouvre plus de porte ici.", "machine": {"secteur": True, "watts": 15, "sceau": True},
+o = {"etiquettes": [], "etat": "idee", "nom": "Bion sceau", "mm": 64, "effet": "15 W. Touché près d'une porte, il prend le nom de l'univers où elle mène : engagé et sous tension, plus aucune porte entre lui et ici.", "machine": {"secteur": True, "watts": 15, "sceau": True},
      "connecteurs": [f("est", 64, 32, 32), f("ouest", 0, 32, 32), f("sud", 32, 32, 64), f("bas", 32, 0, 32), f("haut", 32, 64, 32)], "boites": l}
 assert len(o["effet"]) <= 160 and all(0 <= x[i] < x[i + 3] <= 64 for x in l for i in range(3))
 q = Path(__file__).resolve().parent.parent / "mod/src/main/resources/pieces/sceau.json"; q.write_text(json.dumps(o, ensure_ascii=False) + "\n"); print("✓ sceau :", len(l), "boîtes")

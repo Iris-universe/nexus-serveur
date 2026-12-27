@@ -6,6 +6,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
 import java.util.regex.Pattern;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -25,7 +27,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 public final class Univers {
     /** Les mécaniques que ce mod sait faire. Une qui change en cassant prend le numéro suivant. */
-    public static final Set<String> CAPACITES = Set.of("capteur@1", "controle@1", "serrure@1", "affiche@1", "son@1", "geste@1", "piece@1", "effets@1", "signal@1", "tuyau@1", "magasin@1", "corps@1", "porte@1", "acces@1", "voyageur@1", "passager@1", "sac@1", "montage@1", "multivers@1", "envoi@1", "remise@1", "machine@1", "reseau@1", "internet@1", "nid@1", "plan@1", "imprimer@1", "braser@1", "pcb@1", "chaine@1", "connecteur@1", "courant@1", "ensemble@1", "face@1", "tapis@1", "foreuse@1", "tri@1", "pince@1", "poseuse@1", "sceau@1", "rendu@1", "shader@1", "projection@1", "four@1", "comptoir@1", "chaleur@1", "tension@1", "liaison@1", "cerveau@1", "broches@1", "rayon@1", "robot@1", "ordi@1", "jeu@1", "eau@1", "vol@1", "tenue@1", "scan@1", "baby@1", "drone@1", "frappe@1", "inconnus@1", "bloc@1", "plante@1", "creature@1", "pesanteur@1", "ciel@1", "rencontre@1", "particules@1", "touche@1");
+    public static final Set<String> CAPACITES = Set.of("capteur@1", "controle@1", "serrure@1", "affiche@1", "son@1", "geste@1", "piece@1", "effets@1", "signal@1", "tuyau@1", "magasin@1", "corps@1", "porte@1", "acces@1", "voyageur@1", "passager@1", "chacun@1", "depart@1", "montage@1", "multivers@1", "envoi@1", "remise@1", "machine@1", "reseau@1", "internet@1", "nid@1", "plan@1", "imprimer@1", "braser@1", "pcb@1", "chaine@1", "connecteur@1", "courant@1", "ensemble@1", "face@1", "tapis@1", "foreuse@1", "tri@1", "pince@1", "poseuse@1", "sceau@1", "rendu@1", "shader@1", "projection@1", "four@1", "comptoir@1", "chaleur@1", "tension@1", "liaison@1", "cerveau@1", "broches@1", "rayon@1", "robot@1", "ordi@1", "jeu@1", "eau@1", "vol@1", "tenue@1", "scan@1", "baby@1", "drone@1", "frappe@1", "inconnus@1", "bloc@1", "plante@1", "creature@1", "pesanteur@1", "ciel@1", "rencontre@1", "particules@1", "touche@1");
     static final Pattern NOM = Pattern.compile("[a-z0-9][a-z0-9_-]{0,31}"), COMPLET = Pattern.compile("[a-z0-9][a-z0-9_-]{0,31}:[a-z0-9][a-z0-9_-]{0,63}");
     static final int BOITES_MAX = 256, APPARENCE_MAX = 24576, PIECES_MAX = 1000;
 
@@ -86,10 +88,10 @@ public final class Univers {
     }
     /** Relit le dossier. Tout est vérifié avant de remplacer quoi que ce soit. */
     static int charger() {
-        Path d = dossier(); Map<String, JsonObject> ens = new LinkedHashMap<>(); Map<String, Def> l = new LinkedHashMap<>(); Map<String, Map<String, JsonObject>> regles = new HashMap<>(); Map<String, Acces.Regle> acces = new HashMap<>(); Map<String, String> dims = new HashMap<>(); Set<String> creuser = new HashSet<>(); Map<String, JsonObject> rendus = new LinkedHashMap<>(); Map<String, Espace.Regle> vides = new HashMap<>(); boolean exige = false; List<Envoi.Garde> gardes = List.of(); String i = "", n = ""; Portail.Regle prix = Portail.Regle.BASE; Internet.Regle net = Internet.Regle.BASE; Plans.Regle plans = Plans.Regle.BASE; Ordi.Regle ordis = Ordi.Regle.BASE;
+        Path d = dossier(); Map<String, JsonObject> ens = new LinkedHashMap<>(); Map<String, Def> l = new LinkedHashMap<>(); Map<String, Map<String, JsonObject>> regles = new HashMap<>(); Map<String, Acces.Regle> acces = new HashMap<>(); Map<String, String> dims = new HashMap<>(); Set<String> creuser = new HashSet<>(); Map<String, JsonObject> rendus = new LinkedHashMap<>(); Map<String, Espace.Regle> vides = new HashMap<>(); boolean exige = false; List<Envoi.Garde> gardes = List.of(); String i = "", n = ""; List<ItemStack> depart = List.of(); Portail.Regle prix = Portail.Regle.BASE; Internet.Regle net = Internet.Regle.BASE; Plans.Regle plans = Plans.Regle.BASE; Ordi.Regle ordis = Ordi.Regle.BASE;
         String[] soi = Multivers.identite(serveur); if (soi != null) { i = soi[0]; n = soi[1]; }
         if (Files.exists(d.resolve("univers.json"))) {
-            JsonObject u = lire(d.resolve("univers.json")); i = texte(u, "id", ""); n = texte(u, "nom", i); prix = Portail.Regle.lire(u); gardes = Envoi.lireGardes(u); net = Internet.lire(u); plans = Plans.Regle.lire(u); ordis = Ordi.Regle.lire(u);
+            JsonObject u = lire(d.resolve("univers.json")); i = texte(u, "id", ""); n = texte(u, "nom", i); prix = Portail.Regle.lire(u); gardes = Envoi.lireGardes(u); net = Internet.lire(u); depart = lireDepart(u); plans = Plans.Regle.lire(u); ordis = Ordi.Regle.lire(u);
             exiger(NOM.matcher(i).matches() && !i.equals("nexus") && !i.equals("minecraft"), "univers.json : id refusé « " + i + " »");
             exiger(u.has("contrat") && u.get("contrat").getAsInt() == 1, "univers.json : ce mod parle le contrat 1");
             for (JsonElement c : liste(u, "requis")) exiger(CAPACITES.contains(c.getAsString()), "l'univers « " + i + " » a besoin de « " + c.getAsString() + " », que ce mod (" + Nexus.version() + ") n'a pas : mets-le à jour");
@@ -99,9 +101,16 @@ public final class Univers {
         }
         exiger(l.size() <= PIECES_MAX, "trop de pièces : " + l.size()); l.put(Sceau.ID, def(Sceau.ID, Sceau.piece()));
         JsonObject t = Files.exists(d.resolve("univers.json")) ? lire(d.resolve("univers.json")) : new JsonObject(); /* un monde solo n'a pas de dossier univers */ boolean suit = !t.has("tic") || !t.getAsJsonObject("tic").has("suit") || t.getAsJsonObject("tic").get("suit").getAsBoolean();
-        Foreuse.interdites = Set.copyOf(creuser); Espace.poser(vides); Portail.regle = prix; Plans.regle = plans; Ordi.regle = ordis; Envoi.gardes = gardes; Acces.poser(acces); dimensions = Map.copyOf(dims); id = i; nom = n; Nid.annoter(serveur, l); CONNUES.putAll(l); ICI.clear(); ICI.addAll(l.keySet()); Programme.oublier(); Valeurs.oublier(); Commandes.oublier(); CONNUES.forEach((k, x) -> { if (Plans.est(x) || Trace.est(x) || Ouvrage.est(x)) activer(k, x); }); preparer(); Nid.oublierPuces(); Liaison.oublier(); Ordi.oublier(); Tenue.oublier(); ARRIVEES.clear(); ARRIVEES.putAll(regles); Internet.poser(net); Nid.suit = suit; publier(); retenir(); Ensembles.poser(ens); Rendus.poser(rendus, exige); Machines.toutRevoir(serveur); Toile.changer();
+        Foreuse.interdites = Set.copyOf(creuser); Espace.poser(vides); Portail.regle = prix; Plans.regle = plans; Ordi.regle = ordis; Univers.depart = depart; Envoi.gardes = gardes; Acces.poser(acces); dimensions = Map.copyOf(dims); id = i; nom = n; Nid.annoter(serveur, l); CONNUES.putAll(l); ICI.clear(); ICI.addAll(l.keySet()); Programme.oublier(); Valeurs.oublier(); Commandes.oublier(); CONNUES.forEach((k, x) -> { if (Plans.est(x) || Trace.est(x) || Ouvrage.est(x)) activer(k, x); }); preparer(); Nid.oublierPuces(); Liaison.oublier(); Ordi.oublier(); Tenue.oublier(); ARRIVEES.clear(); ARRIVEES.putAll(regles); Internet.poser(net); Nid.suit = suit; publier(); retenir(); Ensembles.poser(ens); Rendus.poser(rendus, exige); Machines.toutRevoir(serveur); Toile.changer();
         return l.size();
     }
+    /** Ce qu'un joueur trouve sur lui la première fois qu'il vient ; rien, si l'univers n'en dit rien. */
+    private static List<ItemStack> depart = List.of();
+    private static List<ItemStack> lireDepart(JsonObject u) {
+        List<ItemStack> r = new ArrayList<>(); if (!u.has("depart")) return r; exiger(liste(u, "depart").size() <= 36, "depart : 36 piles au plus");
+        for (JsonElement e : liste(u, "depart")) r.add(ItemStack.CODEC.parse(serveur.registryAccess().createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE), e).getOrThrow(x -> new IllegalStateException("depart : " + e + " : " + x))); return r;
+    }
+    static void depart(Player j) { for (ItemStack s : depart) Registre.donner(j, s.copy()); }
     /** Ce qu'un univers dit de ses dimensions : qui passe, leur nom, et ce que deviennent les voyageurs. */
     private static void monde(JsonObject u, String i, Map<String, Map<String, JsonObject>> regles, Map<String, Acces.Regle> acces, Map<String, String> dims) {
         Map<String, JsonObject> m = new LinkedHashMap<>(); if (u.has("arrivees")) for (var e : u.getAsJsonObject("arrivees").entrySet()) { JsonObject o = e.getValue().getAsJsonObject(); effets(e.getKey(), o); comportements(e.getKey(), o); m.put(e.getKey(), o); }

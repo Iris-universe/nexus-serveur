@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""La preuve du voyage : deux serveurs (univers atelier et neant), un objet et des mobs qui passent, des pannes en plein passage.
+"""La preuve du voyage : deux serveurs (univers atelier et neant), des bêtes qui passent, les objets qui restent, des pannes en plein passage.
   essai-voyage.py [--garder]     il faut /tmp/nexus-inst/serveur (NeoForge installé) et les deux univers à côté de ce dépôt ; environ 2 min
   BANC=1, 2… : un autre banc (ports et dossier à lui), pour lancer deux essais à la fois"""
 import json, os, re, secrets, shutil, signal, socket, struct, subprocess, sys, time
@@ -47,6 +47,8 @@ def porte(q, dim, sorte, univers, vers, x=8, y=80, z=8): return rcon(q, f"execut
 def propre():
     for q in S: rcon(q, "kill @e[type=!player]"); rcon(q, "kill @e[type=!player]")
 def objet(q, dim, x): rcon(q, f"execute in {dim} run summon item 8 81 8 {{Item:{x},NoGravity:1b,PickupDelay:40}}")
+def bete(q, dim, tag, x=""): rcon(q, f"execute in {dim} run summon sheep 8 80 8 {{NoGravity:1b,NoAI:1b,PersistenceRequired:1b,Tags:[{tag}]{x}}}")
+def betes(q, tag): return combien(q, f"@e[tag={tag}]")
 def ferme(q): rcon(q, "kill @e[type=nexus:porte]")
 def item(q, x): return f"@e[type=item,nbt={{Item:{{id:\"{x}\"}}}}]"
 def cachets(r):
@@ -74,19 +76,16 @@ if __name__ == "__main__":
         rcon("a", f"execute in {de} run summon pig 8 80 8 {{NoGravity:1b,Tags:[\"{tag}\"]}}"); attendre(lambda: ici(de, tag)); time.sleep(1); rcon("a", f"execute as @e[tag={tag}] in {vers} run tp @s 8 100 8"); time.sleep(.5); ok(nom, ici(de, tag) and not ici(vers, tag))
     propre()
     # --- l'aller
-    BAL = '{id:"nexus:piece",count:3,components:{"nexus:piece":"atelier:balise","minecraft:custom_name":\'"Ma balise"\'}}'
-    porte("a", MONDE, "tablette", "neant", NEANT); objet("a", MONDE, BAL); B = item("b", "nexus:piece")
-    ok("un objet arrive", attendre(lambda: combien("b", B) == 1)); ok("et n'est plus au départ", combien("a", item("a", "nexus:piece")) == 0)
-    rcon("a", dans(MONDE, "summon sheep 8 80 8 {Color:6b,CustomName:'\"Rosa\"',NoGravity:1b,Health:5f}"), dans(MONDE, "summon zombie 8 80 8 {NoGravity:1b,Tags:[\"zed\"],PersistenceRequired:1b,HandItems:[{id:\"diamond_sword\",count:1,components:{\"minecraft:damage\":7}},{}]}"))
-    ok("un mouton arrive tel quel (rien de prévu pour lui)", attendre(lambda: combien("b", "@e[type=sheep,nbt={Color:6b}]") == 1)); ok("un zombie prend un corps du Néant", attendre(lambda: combien("b", "@e[type=nexus:corps]") == 1)); ok("ils ne sont plus au départ", combien("a", "@e[type=sheep]") + combien("a", "@e[type=zombie]") == 0)
-    r = rcon("b", "data get entity @e[type=nexus:corps,limit=1] piece"); ok("il garde son identité", "minecraft:zombie" in r, r)
+    porte("a", MONDE, "tablette", "neant", NEANT); objet("a", MONDE, '{id:"nexus:piece",count:3,components:{"nexus:piece":"atelier:balise"}}'); rcon("a", *[dans(MONDE, "summon " + x) for x in (
+        'zombie 8 80 8 {NoGravity:1b,NoAI:1b,Tags:[charge],PersistenceRequired:1b,HandItems:[{id:"diamond_sword",count:1},{}]}', 'donkey 8 80 8 {NoGravity:1b,NoAI:1b,Tags:[charge],Tame:1b,ChestedHorse:1b,Items:[{Slot:0b,id:"diamond",count:3}]}',
+        'chicken 8 80 8 {NoGravity:1b,NoAI:1b,Tags:[charge],Passengers:[{id:"chest_minecart"}]}', 'horse 8 80 8 {NoGravity:1b,NoAI:1b,Tags:[charge],Tame:1b,SaddleItem:{id:"saddle",count:1}}')])
+    rcon("a", dans(MONDE, "summon sheep 8 80 8 {Color:6b,CustomName:'\"Rosa\"',NoGravity:1b,Health:5f}"), dans(MONDE, "summon zombie 8 80 8 {NoGravity:1b,Tags:[\"zed\"],PersistenceRequired:1b,Health:11f}"))
+    ok("un mouton arrive tel quel (rien de prévu pour lui)", attendre(lambda: combien("b", "@e[type=sheep,nbt={Color:6b}]") == 1)); ok("un zombie sans rien prend un corps du Néant", attendre(lambda: combien("b", "@e[type=nexus:corps]") == 1)); ok("ils ne sont plus au départ", combien("a", "@e[type=sheep]") + combien("a", "@e[tag=zed]") == 0)
+    time.sleep(3); ok("ce qui porte quelque chose reste : objet, zombie armé, âne chargé, wagon sur une poule, cheval sellé", betes("a", "charge") == 4 and combien("a", item("a", "nexus:piece")) == 1 and combien("b", "@e[type=item]") + betes("b", "charge") == 0 and combien("b", "@e[type=nexus:corps]") == 1, (betes("a", "charge"), betes("b", "charge"), combien("b", "@e[type=item]")))
+    r = rcon("b", "data get entity @e[type=nexus:corps,limit=1] piece"); ok("il garde son identité", "minecraft:zombie" in r, r); rcon("a", "kill @e[tag=charge]", "kill @e[type=item]")
     # --- le retour
-    ferme("a"); time.sleep(2.5); ok("la porte du retour s'ouvre", attendre(lambda: "ouverte" in porte("b", NEANT, "tablette", "atelier", MONDE), 25), porte("b", NEANT, "tablette", "atelier", MONDE)); rcon("b", *[f"execute in {NEANT} run tp @e[type={t}] 8 80.5 8" for t in ("item", "sheep", "nexus:corps")])
-    ok("la balise revient intacte (nom, nombre)", attendre(lambda: combien("a", '@e[type=item,nbt={Item:{id:"nexus:piece",count:3,components:{"nexus:piece":"atelier:balise"}}}]') == 1) and "Ma balise" in rcon("a", 'data get entity @e[type=item,nbt={Item:{count:3}},limit=1] Item'))
-    ok("le zombie redevient un zombie, avec son épée usée", attendre(lambda: combien("a", '@e[type=zombie,tag=zed]') == 1) and "damage\": 7" in rcon("a", "data get entity @e[type=zombie,limit=1] HandItems"), rcon("a", "data get entity @e[type=zombie,limit=1]"))
-    ok("le mouton rose revient avec sa vie", attendre(lambda: combien("a", "@e[type=sheep,nbt={Color:6b,Health:5f}]") == 1)); ok("rien n'est resté dans le Néant", combien("b", "@e[type=!nexus:porte,type=!player]") == 0); propre()
-    # --- un objet d'un mod inconnu
-    time.sleep(1); porte("b", NEANT, "tablette", "atelier", MONDE)
+    ferme("a"); time.sleep(2.5); ok("la porte du retour s'ouvre", attendre(lambda: "ouverte" in porte("b", NEANT, "tablette", "atelier", MONDE), 25), porte("b", NEANT, "tablette", "atelier", MONDE)); objet("b", NEANT, '{id:"minecraft:apple",count:2}'); rcon("b", *[f"execute in {NEANT} run tp @e[type={t}] 8 80.5 8" for t in ("sheep", "nexus:corps")])
+    ok("le zombie redevient un zombie", attendre(lambda: combien("a", '@e[type=zombie,tag=zed,nbt={Health:11f}]') == 1), rcon("a", "data get entity @e[type=zombie,limit=1]")); ok("le mouton rose revient avec sa vie", attendre(lambda: combien("a", "@e[type=sheep,nbt={Color:6b,Health:5f}]") == 1)); ok("les pommes du Néant y restent", combien("b", item("b", "minecraft:apple")) == 1 and combien("a", "@e[type=item]") == 0 and combien("b", "@e[type=!nexus:porte,type=!player,type=!item]") == 0); propre()
     # --- sur la même machine
     porte("a", MONDE, "tablette", "ici", NEANT); rcon("a", dans(MONDE, "summon chicken 8 80 8 {NoGravity:1b,Tags:[\"poule\"]}")); ok("même machine : la poule prend un corps", attendre(lambda: combien("a", "@e[type=nexus:corps]") == 1)); ferme("a"); time.sleep(2.5)
     porte("a", NEANT, "tablette", "ici", MONDE); rcon("a", f"execute in {NEANT} run tp @e[type=nexus:corps] 8 80.5 8"); ok("et redevient une poule", attendre(lambda: combien("a", "@e[type=chicken,tag=poule]") == 1 and combien("a", "@e[type=nexus:corps]") == 0)); propre()
@@ -102,17 +101,16 @@ if __name__ == "__main__":
     r = rcon("a", PU + "ouvrir neant minecraft:overworld 8 80 8"); ok("sans courant, il ne s'ouvre pas", "courant" in r, r)
     rcon("a", "nexus portail 12 80 3 remplir", "nexus essai cable 12 80 3 12 80 5"); time.sleep(.3); r = rcon("a", PU + "remplir", PU + "ouvrir neant minecraft:overworld 8 80 8"); ok("il s'ouvre vers l'autre machine", "ouvert" in r[1], r)
     ok("avec son double là-bas", attendre(lambda: np("b", MONDE), 10)); t1 = time.time()
-    objet("a", MONDE, '{id:"minecraft:gold_ingot",count:3}'); rcon("b", "setblock 8 79 8 stone"); ok("un objet y passe", attendre(lambda: combien("b", item("b", "minecraft:gold_ingot")) == 1, 15))
+    rcon("b", "setblock 8 79 8 stone"); bete("a", MONDE, "portail"); ok("une bête y passe", attendre(lambda: betes("b", "portail") == 1, 15))
     rcon("b", "save-all flush"); tuer("b"); lancer("b"); pret("b"); ok("l'autre machine redémarre : le double tient, et un seul", attendre(lambda: combien("b", "@e[type=nexus:porte]") == 1, 25)); time.sleep(max(0, 22 - (time.time() - t1))); ok("toujours un seul après", combien("b", "@e[type=nexus:porte]") == 1, combien("b", "@e[type=nexus:porte]"))
     r = rcon("b", "data get entity @e[type=nexus:porte,limit=1]"); print("  double :", r[:400]); rcon("a", "setblock 12 80 3 air"); time.sleep(12); ok("courant coupé : il vacille d'abord", np("a", MONDE) and np("b", MONDE)); ok("puis se ferme des deux côtés", attendre(lambda: not np("a", MONDE) and not np("b", MONDE), 30)); propre()
     # --- les pannes
-    DIA = '{id:"minecraft:diamond",count:%d}'
-    r = attendre(lambda: "ouverte" in porte("a", MONDE, "tablette", "neant", NEANT), 25); ok("la porte se rouvre après la coupure", r, porte("a", MONDE, "tablette", "neant", NEANT)); rcon("b", "nexus essai perdre"); objet("a", MONDE, DIA % 11); ok("réponse perdue : arrivé", attendre(lambda: combien("b", item("b", "minecraft:diamond")) == 1)); time.sleep(6); rcon("b", "nexus essai normal"); time.sleep(9)
-    ok("réponse perdue : une seule fois, et le départ le sait", combien("b", item("b", "minecraft:diamond")) == 1 and not list((D / "a/world/nexus_voyages/partis").glob("*.nbt")))
-    tuer("b"); objet("a", MONDE, '{id:"minecraft:emerald",count:12}'); time.sleep(1.5); parti = combien("a", item("a", "minecraft:emerald")) == 0; tuer("a"); lancer("a"); lancer("b"); pret("a"); pret("b")
+    r = attendre(lambda: "ouverte" in porte("a", MONDE, "tablette", "neant", NEANT), 25); ok("la porte se rouvre après la coupure", r, porte("a", MONDE, "tablette", "neant", NEANT)); rcon("b", "nexus essai perdre"); bete("a", MONDE, "onze"); ok("réponse perdue : arrivé", attendre(lambda: betes("b", "onze") == 1)); time.sleep(6); rcon("b", "nexus essai normal"); time.sleep(9)
+    ok("réponse perdue : une seule fois, et le départ le sait", betes("b", "onze") == 1 and not list((D / "a/world/nexus_voyages/partis").glob("*.nbt")))
+    tuer("b"); bete("a", MONDE, "douze"); time.sleep(1.5); parti = betes("a", "douze") == 0; tuer("a"); lancer("a"); lancer("b"); pret("a"); pret("b")
     # b a été tué juste après une arrivée jamais sauvegardée ; a juste après un départ
-    ok("les deux serveurs tués : l'objet déjà arrivé est toujours là, une fois", attendre(lambda: combien("b", '@e[type=item,nbt={Item:{count:11}}]') == 1, 25)); n = lambda: combien("b", '@e[type=item,nbt={Item:{count:12}}]') + combien("a", '@e[type=item,nbt={Item:{count:12}}]')
-    ok("celui qui partait existe une seule fois", attendre(lambda: n() == 1, 25), n()); time.sleep(6); ok("toujours une seule fois après", n() == 1 and combien("b", '@e[type=item,nbt={Item:{count:11}}]') == 1, f"{n()} parti={parti}")
+    ok("les deux serveurs tués : la bête déjà arrivée est toujours là, une fois", attendre(lambda: betes("b", "onze") == 1, 25)); n = lambda: betes("b", "douze") + betes("a", "douze")
+    ok("celle qui partait existe une seule fois", attendre(lambda: n() == 1, 25), n()); time.sleep(6); ok("toujours une seule fois après", n() == 1 and betes("b", "onze") == 1, f"{n()} parti={parti}")
     propre(); rcon("b", "stop"); P["b"].wait(60); attendre(lambda: "répond pas" in porte("a", MONDE, "tablette", "neant", NEANT), 15); r = porte("a", MONDE, "tablette", "neant", NEANT); ok("destination éteinte : la porte ne s'ouvre pas", "répond pas" in r, r)
     # --- la signature
     import urllib.request, urllib.error

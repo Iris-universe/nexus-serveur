@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Un joueur au modpack ordinaire passe la porte d'un univers dont il n'a ni les blocs ni les bêtes (exemples/jardin), et revient avec son sac.
-  essai-etranger.py [--garder]    d'un serveur à l'autre : voir par la porte, passer, changer de monde, revenir (ses objets de là-bas sont des souvenirs), y retourner (ils se réveillent). --garder : laisse tout tourner, pour essai-jardin.py
+"""Un joueur au modpack ordinaire passe la porte d'un univers dont il n'a ni les blocs ni les bêtes (exemples/jardin), les mains vides, et retrouve ses affaires en revenant.
+  essai-etranger.py [--garder]    d'un serveur à l'autre : voir par la porte, passer, changer de monde, revenir (ses objets de là-bas y sont restés), y retourner (il les retrouve). --garder : laisse tout tourner, pour essai-jardin.py
   essai-etranger.py solo          la même chose depuis son monde solo ouvert au multivers
   essai-etranger.py refuse        l'hôte garde sa liste blanche : le même joueur reste dehors, chez lui, avec son sac
 L'univers visité a toujours une liste blanche dont le joueur n'est pas ; sauf avec « refuse », son hôte laisse entrer ceux qui passent une porte (/nexus multivers visiteurs true).
@@ -44,7 +44,7 @@ if REFUSE:
 vital("en s'approchant, il reçoit de quoi le voir", attendre(lambda: "Univers prêt" in journal(), 25)); ok("les vrais blocs de là-bas sont dans la porte", attendre(decor, 30)); time.sleep(6); photo("porte"); ok("son jeu tient", vivant())
 if SOLO: x("keydown", "w"); passe = attendre(lambda: la("b"), 25); x("keyup", "w")
 else: rcon("a", "tp Essai 8 -60 8"); passe = attendre(lambda: la("b"), 40)
-vital("il est chez lui", passe); time.sleep(3); photo("chezlui"); ok("à la bonne place, au sol", DIM in rcon("b", "data get entity Essai Dimension"), rcon("b", "data get entity Essai Dimension", "data get entity Essai Pos")); ok("avec ses sept diamants", attendre(lambda: "diamond" in sac("b") and "count: 7" in sac("b"), 6), sac("b"))
+vital("il est chez lui", passe); time.sleep(3); photo("chezlui"); ok("à la bonne place, au sol", DIM in rcon("b", "data get entity Essai Dimension"), rcon("b", "data get entity Essai Dimension", "data get entity Essai Pos")); ok("les mains vides", "Slot" not in sac("b"), sac("b"))
 if not SOLO: ok("et n'est plus chez Alice", attendre(lambda: not la("a"), 15))
 if GARDER: print(f"gardé ({time.time() - t0:.0f} s)", flush=True); os._exit(bool(v.FAUTES))
 rcon("b", f"give Essai {OBJET} 5", f'give Essai minecraft:chest[minecraft:container=[{{slot:0,item:{{id:"{OBJET}",count:3}}}}]]'); time.sleep(1); ok("il prend cinq choses de là-bas, et trois dans un coffre", sac("b").count(OBJET) == 2, sac("b"))
@@ -54,8 +54,8 @@ if SOLO and not os.environ.get("PRESSE"): ok("son jeu y est aussi", attendre(lam
 ok("une porte du retour", retour(ia, 12))
 if SOLO:
     ok("il rentre dans son solo", attendre(lambda: not la("b"), 40)); ok("sans rater la porte", "raté" not in journal() and attendre(lambda: journal().count("Échangé avec") >= 2, 40)); time.sleep(4); photo("rentre"); ok("son jeu tient", vivant()); fin(); attendre(lambda: not vivant(), 40); b = gzip.decompress((JEU / "saves/essai/level.dat").read_bytes()); i = b.find(b"\x09\x00\x09Inventory"); t = b[i:]
-    ok("dans sa sauvegarde : ses diamants, et les objets de là-bas en souvenirs, coffre compris", b"minecraft:diamond" in t and t.count(b"nexus:origine") >= 2 and OBJET.encode() in t, t[:900])
+    ok("dans sa sauvegarde : ses diamants, et rien de là-bas", b"minecraft:diamond" in t and OBJET.encode() not in t, t[:900])
 else:
-    vital("il revient chez Alice", attendre(lambda: la("a") and not la("b"), 60)); time.sleep(3); i = sac("a"); ok("avec ses diamants, et ce qu'il rapporte en souvenirs, intact", "diamond" in i and i.count("nexus:origine") >= 1 and i.count(f'id: "{OBJET}"') >= 2 and "minecraft:container" in i, i); photo("alice")
-    ok("la porte se rouvre", porte("a", ib, 16, DIM)); rcon("a", "tp Essai 16 -60 5.5 0 4"); time.sleep(3); rcon("a", "tp Essai 16 -60 8"); vital("il y retourne", attendre(lambda: la("b") and not la("a"), 60)); time.sleep(3); i = sac("b"); ok("ses objets sont redevenus eux-mêmes, dans le coffre aussi", i.count(f'id: "{OBJET}"') == 2 and "nexus:origine" not in i and "count: 5" in i and "count: 3" in i, i); photo("encore")
+    vital("il revient chez Alice", attendre(lambda: la("a") and not la("b"), 60)); time.sleep(3); i = sac("a"); ok("il y retrouve ses sept diamants, et rien de là-bas", "diamond" in i and "count: 7" in i and i.count("Slot") == 1, i); photo("alice")
+    ok("la porte se rouvre", porte("a", ib, 16, DIM)); rcon("a", "tp Essai 16 -60 5.5 0 4"); time.sleep(3); rcon("a", "tp Essai 16 -60 8"); vital("il y retourne", attendre(lambda: la("b") and not la("a"), 60)); time.sleep(3); i = sac("b"); ok("ce qu'il avait pris là-bas l'attendait, dans le coffre aussi", i.count(f'id: "{OBJET}"') == 2 and "nexus:origine" not in i and "count: 5" in i and "count: 3" in i, i); photo("encore")
 finir()

@@ -60,7 +60,7 @@ final class Ligne {
     }
     /** Rend ce qui ne rentre pas. essai : rien ne change. */
     ItemStack mettre(ItemStack s, boolean essai) {
-        String k = cle(s); int n = k == null ? 0 : Math.min(s.getCount(), place(k)); if (n == 0) return s; if (essai) return Numeros.sansCompter(() -> s.copyWithCount(s.getCount() - n)); ItemStack reste = s.copy(), pris = reste.split(n);
+        String k = cle(s); int n = k == null ? 0 : Math.min(s.getCount(), place(k)); if (n == 0) return s; if (essai) return s.copyWithCount(s.getCount() - n); ItemStack reste = s.copy(), pris = reste.split(n);
         if (k.equals(Fabrication.FILAMENT) || k.equals(Fabrication.ETAIN)) verser(pris, k); else ranger(stock.computeIfAbsent(k, x -> new ArrayList<>()), pris); return reste;
     }
     private void verser(ItemStack s, String k) { var r = Univers.role(s.getOrDefault(Registre.ID_PIECE.get(), "")); CompoundTag t = Paquet.de(s).copyTag().getCompound("r"); if (k.equals(Fabrication.ETAIN)) etain += s.getCount() * (t.contains("etain") ? Math.clamp(t.getInt("etain"), 0, r.etain()) : r.etain()); else { int c = Imprimante.teinte(t); filament.merge(c < 0 ? Imprimante.BLANC : c, s.getCount() * (t.contains("g") ? Math.clamp(t.getInt("g"), 0, r.bobine()) : r.bobine()), Integer::sum); } }

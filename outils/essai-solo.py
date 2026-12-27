@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deux vrais jeux : Bob ouvre son monde solo au multivers, un invité y entre avec son sac depuis chez Alice, Bob ferme, l'invité retrouve tout.
+"""Deux vrais jeux : Bob ouvre son monde solo au multivers, un invité y entre depuis chez Alice, les mains vides, Bob ferme, l'invité retrouve chez Alice tout ce qu'il y avait.
   essai-solo.py     environ 3 min (trois démarrages du vrai jeu) ; images dans /tmp/nexus-vue"""
 import importlib.util, os, re, shutil, subprocess, sys, time
 from pathlib import Path
@@ -22,6 +22,6 @@ rcon("b", "stop"); v.P["b"].wait(60); (BOB / "saves").mkdir(parents=True); shuti
 ok("le monde solo de Bob s'ouvre seul au multivers", attendre(ouvert, 120), lire(V / "bob.log")[-1500:]); ok("l'invité est chez Alice", attendre(la, 60)); rcon("a", "gamemode survival Essai", "clear Essai", "give Essai diamond 7")
 ok("la porte s'ouvre vers le monde solo", attendre(lambda: "ouverte" in rcon("a", f"execute positioned 8 -60 8 rotated 0 0 run nexus porte simple {ib} minecraft:overworld 8 -60 8"), 60)); rcon("a", "tp Essai 8 -60 5.5 0 8"); time.sleep(2); rcon("a", "tp Essai 8 -60 8")
 ok("il entre dans le monde solo", attendre(lambda: "Essai a rejoint la partie" in lire(BOB / "logs/latest.log"), 60), lire(V / "invite.log")[-1500:]); ok("et n'est plus chez Alice", attendre(lambda: not la(), 20)); time.sleep(4); subprocess.run([R / "vue.sh", "photo", "solo"])
-ok("avec son sac", attendre(lambda: len(list((INV / "nexus/sacs").glob("*.sac"))) == 1, 5)); fin(BOB); ok("Bob ferme son jeu : son monde s'éteint", attendre(lambda: subprocess.run(["pgrep", "-f", f"gameDir {BOB}"], capture_output=True).returncode, 30), lire(V / "bob.log")[-2500:])
-fin(INV); time.sleep(2); invite(); ok("l'invité revient chez Alice", attendre(la, 90)); time.sleep(1); i = rcon("a", "data get entity Essai Inventory"); ok("avec son sac, une seule fois", i.count("diamond") == 1 and "count: 7" in i, i)
-fin(INV); rcon("a", "stop"); v.P["a"].wait(60); print(f"{len(v.FAUTES)} échec(s), {time.time() - t0:.0f} s"); sys.exit(bool(v.FAUTES))
+fin(BOB); ok("Bob ferme son jeu : son monde s'éteint", attendre(lambda: subprocess.run(["pgrep", "-f", f"gameDir {BOB}"], capture_output=True).returncode, 30), lire(V / "bob.log")[-2500:])
+fin(INV); time.sleep(2); invite(); ok("l'invité revient chez Alice", attendre(la, 90)); time.sleep(1); i = rcon("a", "data get entity Essai Inventory"); ok("et y retrouve ses diamants, une seule fois", i.count("diamond") == 1 and "count: 7" in i, i)
+x = max((BOB / "saves/bob/playerdata").glob("*.dat"), key=lambda f: b"nexus_de" in __import__("gzip").decompress(f.read_bytes())); ok("dans le monde de Bob, il n'avait rien", b"minecraft:diamond" not in __import__("gzip").decompress(x.read_bytes()) and b"nexus_de" in __import__("gzip").decompress(x.read_bytes())); fin(INV); rcon("a", "stop"); v.P["a"].wait(60); print(f"{len(v.FAUTES)} échec(s), {time.time() - t0:.0f} s"); sys.exit(bool(v.FAUTES))

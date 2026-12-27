@@ -44,7 +44,7 @@ Un dossier `univers/` à côté du monde : des blocs, des plantes, des bêtes qu
 | **Étal** | ta boutique : elle vend même quand tu n'es pas là |
 | **Tuyaux** | deux tuyaux voisins se relient seuls. **Clé à tuyau** : clic droit sur une branche pour la couper, encore un clic pour la remettre |
 | **Cubion sur tuyau** | pose une frame autour d'un tuyau, puis ses deux faces miroir (A et B) : il roule, tourne sur lui-même et s'arrête au bout. Une seule face, il ne bouge pas |
-| **Multivers** | en solo : Échap, « Ouvrir au multivers ». Ton monde tourne chez toi, les autres y entrent par une porte, avec leur sac |
+| **Multivers** | en solo : Échap, « Ouvrir au multivers ». Ton monde tourne chez toi, les autres y entrent par une porte ; chaque monde garde l'inventaire qu'on y a |
 | **Chez les autres** | un univers peut avoir ses propres blocs, plantes, bêtes et mondes : tu les vois et tu joues avec, sans rien installer. Ce que tu en rapportes devient un souvenir, et redevient lui-même là-bas |
 | **Portes** | tablette (60 s, partout) ou portail électrique (un rectangle de cadres, du courant ; partout sauf le Néant). Clic droit sur le cadre : où aller |
 | **Vers le Néant** | un bâton (ce qu'il vise part, intact) et un bion d'origine (une zone redevient comme au premier jour, ce qui était bâti part en un morceau) ; un admin peut ramener la zone |
@@ -94,7 +94,7 @@ Un signal qui traverse 1 600 cubions collés d'un coup : environ 2 ms (un tour d
 ```
 cd mod && ./gradlew build        # Java 21
 outils/essais.sh                 # vérifications sur un serveur sans écran
-outils/essai-voyage.py · essai-sac.py · essai-origine.py · essai-antennes.py · essai-nid.py · essai-tic-dehors.py · essai-multivers.py · essai-visite.py · essai-solo.py   # entre machines : deux serveurs, deux inconnus, un vrai jeu, un monde solo
+outils/essai-voyage.py · essai-chacun.py · essai-antennes.py · essai-nid.py · essai-tic-dehors.py · essai-multivers.py · essai-visite.py · essai-solo.py   # entre machines : deux serveurs, deux inconnus, un vrai jeu, un monde solo
 outils/essai-survie.sh [neuf]   # jouer pour de vrai : survie, modpack complet, sans écran
 outils/vue.sh demarrer           # vrai jeu sans écran + vitrine ; outils/photos.sh pour les captures
 outils/mailles.py                # refaire les formes depuis les plans
@@ -106,12 +106,12 @@ serveur/installer.sh             # installer ou mettre à jour le serveur (Linux
 
 ## Les portes et le multivers
 La **tablette** ouvre une porte de 60 s vers n'importe quelle dimension ; le **portail électrique** reste ouvert tant que le réseau le nourrit, mais ne mène pas au Néant. Ce qu'il coûte se règle dans `univers.json` : `"portail": {"reserve": 100000, "charge": 1000, "ici": 150, "ailleurs": 400}` (joules, puis watts). Une dimension peut être sur une autre
-machine : `voisins.json` à côté du monde (format en tête de `Voisins.java`, jamais dans git), une clé par paire. Les objets, les mobs et les joueurs
-passent, sac compris. Pour accueillir des joueurs : `accepts-transfers=true` dans `server.properties` et `"public": "adresse:port"` dans `voisins.json`.
+machine : `voisins.json` à côté du monde (format en tête de `Voisins.java`, jamais dans git), une clé par paire. Les joueurs et les bêtes passent ;
+chaque univers garde ses objets et ton inventaire : tu le retrouves en revenant. Pour accueillir des joueurs : `accepts-transfers=true` dans `server.properties` et `"public": "adresse:port"` dans `voisins.json`.
 
-Sans serveur ni adresse, `/nexus multivers ouvrir NOM` (ou le menu d'un monde solo) ouvre son univers à tous ceux du multivers : ouvert, tout passe ; fermé, rien. Pour en tenir **un** dehors, on fabrique un **sceau** : un sceau vierge et un objet venu de cet univers, à l'établi ; posé, engagé par un admin et sous tension, il ferme la route. Le casser la rouvre.
+Sans serveur ni adresse, `/nexus multivers ouvrir NOM` (ou le menu d'un monde solo) ouvre son univers à tous ceux du multivers : ouvert, on y passe ; fermé, rien. Pour en tenir **un** dehors, on fabrique un **sceau** : posé près d'une porte ouverte vers cet univers et touché par un admin, il prend son nom ; engagé et sous tension, il ferme la route. Le casser la rouvre.
 
-`outils/essai-voyage.py` et `outils/essai-sac.py` rejouent tout avec deux serveurs, un vrai jeu et des pannes.
+`outils/essai-voyage.py` et `outils/essai-chacun.py` rejouent tout avec deux serveurs, un vrai jeu et des pannes.
 
 ## Licences
 Le Linux des ordinateurs du jeu (`mod/src/main/resources/ordi`) : logiciels libres, surtout GPL, liste dans `LICENCES.txt` à côté ; sources et recette dans `ordi/`, archive complète `Nexus-linux-sources.tar` au même endroit que le modpack. L'émulateur Sedna et Ceres : MIT.

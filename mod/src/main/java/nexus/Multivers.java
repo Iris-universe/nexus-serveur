@@ -15,7 +15,7 @@ import net.minecraft.world.level.storage.LevelResource;
  *   nexus/cles/…                 les clés privées, hors du monde
  *   nexus/connus.json            les univers déjà rencontrés, par clé ; le premier qui porte un nom le garde
  * On trouve les autres dans un tableau commun, posé dans le réseau distribué de BitTorrent (personne ne le tient), puis de proche en proche : chaque univers dit lesquels il connaît.
- * Ouvert, c'est ouvert : on vient et on repart avec son sac, comme entre deux serveurs qui se connaissent. Fermé, personne n'entre.
+ * Ouvert, c'est ouvert : on vient et on repart, comme entre deux serveurs qui se connaissent ; chaque univers garde ses objets et l'inventaire de chacun. Fermé, personne n'entre.
  */
 public final class Multivers {
     private static final org.slf4j.Logger JOURNAL = com.mojang.logging.LogUtils.getLogger();
