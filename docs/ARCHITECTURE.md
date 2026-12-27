@@ -877,6 +877,13 @@ Quatre structures rares sur les chunks neufs du monde de base (étiquette de bio
 - **Les textes** : `Ecrans.serre` rétrécit jusqu'à 70 % avant de couper. `BionItem.lignes` coupe les infobulles à 44 caractères.
 - **Rejouer** : `UNIVERS=… outils/essai-survie.sh [neuf]`, une vraie partie en survie dans /tmp/survie, gardée d'une fois à l'autre.
 
+## Le jeu à la mesure du PC (`client/aisance`, `Poids`, `outils/banc-pc`)
+Mesures, profils et bornes : [PC-MODESTE.md](PC-MODESTE.md). Où brancher quoi :
+- `Profil` devine léger, normal ou beau ; `Regulateur` compte (essayé sans écran) ; `Aisance` applique. Un nouveau dessin demande `Aisance.detail(blocs)` avant de tracer un détail plus petit que ce nombre de blocs.
+- `Reduction` choisit les images à couper d'un univers ; `Images` et `Arrivee` partagent le budget entre les univers gardés.
+- `client/Robots` garde sur la carte la forme d'un robot à l'arrêt. Une partie qui bouge doit être déclarée dans `vivants`, sinon elle reste figée. Avec un pack de shaders, l'ancien chemin sert encore.
+- `Poids` note le monde côté serveur ; la tablette l'affiche.
+
 ## Au final, tout est un bion
 
 Le but : des composants (imprimés, gravés, brasés) font un bion, des bions font un cubion, et une machine **est** un cubion. Le jeu sert à concevoir de vraies machines, puis à en sortir les plans.

@@ -10,7 +10,8 @@ abstract class PionNegociationMixin {
     @Redirect(method = "initializeNeoForgeConnection(Lnet/minecraft/network/protocol/configuration/ServerConfigurationPacketListener;Ljava/util/Map;)V", at = @At(value = "INVOKE", target = "Lnet/neoforged/neoforge/network/negotiation/NetworkComponentNegotiator;negotiate(Ljava/util/List;Ljava/util/List;)Lnet/neoforged/neoforge/network/negotiation/NegotiationResult;"))
     private static NegotiationResult nexus$negocier(List<NegotiableNetworkComponent> s, List<NegotiableNetworkComponent> c) {
         var ids = new HashSet<net.minecraft.resources.ResourceLocation>(); c.forEach(x -> ids.add(x.id()));
-        if (ids.stream().anyMatch(x -> x.toString().equals("nexus:pions_annonce"))) s = s.stream().filter(x -> ids.contains(x.id())).toList();
+        // appelé deux fois, pour l'entrée puis pour le jeu : chacune a ses propres canaux pions_
+        if (ids.stream().anyMatch(x -> x.getNamespace().equals("nexus") && x.getPath().startsWith("pions_"))) s = s.stream().filter(x -> ids.contains(x.id())).toList();
         return NetworkComponentNegotiator.negotiate(s, c);
     }
 }
