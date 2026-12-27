@@ -33,6 +33,7 @@ pub const AIDE: &str = "  --nom NOM          le nom que les autres verront
   --relais           toujours par un relais : les visiteurs ne voient pas ton adresse
   --salon SALON      un autre lieu de rencontre que celui de tous (essais)
   --sans-tic         Tic ne vient pas ici (sinon tout l'univers est un nid pour lui)
+  --sans-failles     personne n'ouvre de faille d'ici vers un autre univers (docs/FAILLES.md)
   --seul             sur cette machine seulement, sans rejoindre le multivers
 Pour un serveur déjà réglé : --ecoute ADRESSE:PORT, --adresse HÔTE:PORT, --voisin ID=CLÉ, --joindre ID=http://HÔTE:PORT, --lien PROGRAMME --cle FICHIER, --id ID";
 
@@ -41,7 +42,7 @@ pub fn options(id: &str, a: &[String]) -> R<Options> {
     let v = |k: &str| a.iter().position(|x| x == k).and_then(|i| a.get(i + 1)).cloned(); let la = |k: &str| a.iter().any(|x| x == k);
     let voisins: HashMap<String, String> = a.windows(2).filter(|w| w[0] == "--voisin").filter_map(|w| w[1].split_once('=')).map(|(x, y)| (x.into(), y.into())).collect();
     let joindre = a.windows(2).filter(|w| w[0] == "--joindre").filter_map(|w| w[1].split_once('=')).map(|(x, y)| (x.into(), y.into())).collect();
-    let mut o = Options { joindre, sans_tic: la("--sans-tic"), id: v("--id").unwrap_or(id.into()), ecoute: v("--ecoute").unwrap_or(if la("--seul") && std::net::TcpListener::bind("127.0.0.1:26500").is_ok() { "127.0.0.1:26500".into() } else { "127.0.0.1:0".into() }), adresse: v("--adresse").unwrap_or_default(), voisins, lien: v("--lien").zip(v("--cle")), nom: v("--nom"), relais: la("--relais"), salon: v("--salon").or(std::env::var("SALON").ok()), ..Default::default() };
+    let mut o = Options { joindre, sans_tic: la("--sans-tic"), sans_failles: la("--sans-failles"), id: v("--id").unwrap_or(id.into()), ecoute: v("--ecoute").unwrap_or(if la("--seul") && std::net::TcpListener::bind("127.0.0.1:26500").is_ok() { "127.0.0.1:26500".into() } else { "127.0.0.1:0".into() }), adresse: v("--adresse").unwrap_or_default(), voisins, lien: v("--lien").zip(v("--cle")), nom: v("--nom"), relais: la("--relais"), salon: v("--salon").or(std::env::var("SALON").ok()), ..Default::default() };
     if la("--seul") || la("--ecoute") || !o.voisins.is_empty() || o.lien.is_some() { return Ok(o); }
     let Some(p) = programme() else { return Err("il manque nexus-lien, à poser à côté de ce programme (ou --seul pour rester sur cette machine)".into()) };
     let d = dossier(&court(&o.id)); std::fs::create_dir_all(&d)?; let verrou = std::fs::File::create(d.join("verrou"))?; if verrou.try_lock().is_err() { return Err(format!("« {} » est déjà ouvert sur cette machine (--id AUTRE pour en ouvrir un deuxième)", o.id).into()); } o.verrou = Some(verrou); o.lien = Some((p.to_string_lossy().into(), d.join("univers.cle").to_string_lossy().into())); o.chez_soi = true;

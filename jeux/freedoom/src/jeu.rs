@@ -223,6 +223,12 @@ impl Univers for Jeu {
         let rang = |k: &str, p: &Partie| if p.places.iter().any(|x| x.is_some()) { 0 } else if self.visiteurs.values().any(|v| v.cle == k) { 1 } else { 2 }; let ici = self.parties.get(&self.chez).map_or(3, |p| rang(&self.chez, p));
         if ici > 0 { if let Some((_, k)) = self.parties.iter().map(|(k, p)| ((rang(k, p), p.seul, k.as_str()), k)).filter(|x| x.0.0 < ici.min(2)).min().map(|(r, k)| (r.0, k.clone())) { self.chez = k; } } self.parties.get(&self.chez).map_or(0, |p| p.niveau)
     }
+    /// Dans un couloir, on finit le niveau : on ne s'en échappe pas.
+    fn faille(&self, qui: u16, _: &Corps) -> bool { self.visiteurs.get(&qui).is_some_and(|v| !v.immobile && v.place.is_some() && self.parties.get(&v.cle).is_some_and(|p| !p.couloir)) }
+    fn essai(&mut self, qui: u16, c: &mut Corps, k: &Commande, s: &Scene, t: f64) {
+        let Some(p) = self.visiteurs.get(&qui).and_then(|v| self.parties.get(&v.cle)) else { return }; pas::pas_plan(c, k, &s.reglages, s.plan.as_ref().unwrap(), &[], &|h| p.montres.get(&h).map_or(0.0, |m| m.a(t)));
+    }
+    fn ensemble(&self, a: u16, b: u16) -> bool { match (self.visiteurs.get(&a), self.visiteurs.get(&b)) { (Some(a), Some(b)) => a.cle == b.cle, _ => false } }
     fn tic_voit(&self, qui: u16) -> bool { self.visiteurs.get(&qui).is_some_and(|v| v.cle == self.chez) }
     fn tic_marche(&mut self, c: &mut Corps, k: &Commande, r: &pas::Reglages, s: &Scene, t: f64) {
         let Some(p) = self.parties.get(&self.chez) else { return }; let l: Vec<Boite> = p.solides.iter().filter(|x| (x.1.a[0] - c.p[0]).abs() < 4.0 && (x.1.a[2] - c.p[2]).abs() < 4.0).map(|x| x.1.clone()).collect(); pas::pas_plan(c, k, r, s.plan.as_ref().unwrap(), &l, &|h| p.montres.get(&h).map_or(0.0, |m| m.a(t)));
