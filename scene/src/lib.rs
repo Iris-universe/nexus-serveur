@@ -17,4 +17,7 @@ pub mod hote;
 /// Dire ce qui est bon et ce qui manque dans un univers.
 #[cfg(feature = "monde")] pub mod verifier;
 pub mod pas;
+pub mod peint;
+/// Pentes, étages, eau, portes qui bougent : un monde de plans.
+pub mod arbre;
 pub mod serveur;

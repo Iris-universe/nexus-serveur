@@ -1,6 +1,6 @@
 //! Un univers sur un port : `POST /etat` (le courrier signé du multivers), `GET /f/EMPREINTE` (formes, sons, décor), `/scene` (WebSocket), le reste : la page web.
 //! Le serveur tient les règles : il refait chaque pas des voyageurs, et ne croit d'eux que leurs touches.
-use crate::{hote::{self, Hote}, forme::{Forme, V3}, pas::{self, Boite, Commande, Corps, Plan, Reglages}};
+use crate::{arbre::Arbre, hote::{self, Hote}, forme::{Forme, V3}, pas::{self, Boite, Commande, Corps, Plan, Reglages}};
 use futures_util::{SinkExt, StreamExt};
 use hmac::{Hmac, Mac};
 use serde_json::{json, Value};
@@ -20,11 +20,14 @@ const VISITEURS: usize = 32;
     pub nom: String, pub formes: BTreeMap<String, Forme>, /** PNG, 2048 points de côté au plus. */ pub images: BTreeMap<String, Vec<u8>>, /** WAV. */ pub sons: BTreeMap<String, Vec<u8>>,
     /** instances, chemins, lumieres, ciel, brouillard, particules, sources, cibles : voir docs/SCENE.md */ pub decor: Value,
     pub boites: Vec<Boite>, pub reglages: Reglages, pub depart: [f64; 3], pub portes: Vec<Porte>, pub voyageur: &'static str, pub commandes: Value,
-    /** Des salles et des murs dans tous les sens, au lieu des boîtes. */ pub plan: Option<Arc<Plan>>, /** Comment se lit une image : {nom: {net, bord, suite, periode}}. */ pub reglages_images: BTreeMap<String, Value>,
+    /** Des salles et des murs dans tous les sens, au lieu des boîtes. */ pub plan: Option<Arc<Plan>>, /** Ou un monde de plans, avec pentes, étages et eau. */ pub arbre: Option<Arc<Arbre>>, /** Comment se lit une image : {nom: {net, bord, suite, periode}}. */ pub reglages_images: BTreeMap<String, Value>,
     /** Les images découpées que `figures` et `calques` désignent par leur rang. */ pub figures: Option<Value>, /** Ajouté tel quel à « voyageur » : balance, jeu… */ pub plus: Value,
 }
 /// Une image dressée face au joueur : une créature, un objet, un projectile. `f` : son rang dans `Scene.figures` ; `drapeaux` : 1 barre la route, 2 presque invisible, 4 file droit, 8 vit.
 #[derive(Clone, Copy, PartialEq, Debug)] pub struct Figure { pub id: u16, pub f: u16, pub p: [f32; 3], pub lacet: u8, pub lum: u8, pub drapeaux: u8, pub demi: u8 }
+/// Un corps en volume : `f` son rang dans `decor.corps`, `pose` et `peau` ce qu'il montre. `drapeaux` : 1 barre la route, 8 vit, 16 file (ses changements partent moins souvent), 32 éclaire. `angles` : lacet, tangage, roulis, en 1/256 de tour.
+/// `boite` : demi-largeur, bas et haut autour de `p`, en 1/32 m.
+#[derive(Clone, Copy, PartialEq, Debug)] pub struct Pose { pub id: u16, pub f: u16, pub pose: u8, pub peau: u8, pub drapeaux: u8, pub p: [f32; 3], pub angles: [u8; 3], pub lum: [u8; 3], pub boite: (u8, i8, u8) }
 /// Où mettre un voyageur que l'univers déplace lui-même.
 #[derive(Clone, Copy, Debug)] pub struct Place { pub p: [f64; 3], pub lacet: f32 }
 /// Ce qui part vers les joueurs.
@@ -71,6 +74,8 @@ pub trait Univers: Send + 'static {
     fn corrige(&mut self, _qui: u16, _c: &mut Corps) {}
     /// Ce qui bouge librement autour de lui : (numéro de version, heure, tout). Seuls les changements partent.
     fn figures(&self, _qui: u16) -> Option<(u64, f64, &[Figure])> { None }
+    /// Pareil, en volume.
+    fn poses(&self, _qui: u16) -> Option<(u64, f64, &[Pose])> { None }
 }
 
 /// Quatre versions du même monde. `Plat` : pas de 3D, une couleur et une boîte par forme.
@@ -84,7 +89,7 @@ impl Version {
     }
 }
 struct Fichier { genre: &'static str, gz: Vec<u8> }
-struct Session { tx: mpsc::Sender<Message>, corps: Option<Corps>, file: VecDeque<Commande>, ack: u32, lacet: f32, budget: f64, entree: Instant, vu: HashMap<u16, ([f32; 4], u8)>, gestes: f64, saute: u32, lieu: usize, genre: Version, attend: bool, figures: HashMap<u16, Figure>, version: u64, passage: Option<Passage> }
+struct Session { tx: mpsc::Sender<Message>, corps: Option<Corps>, file: VecDeque<Commande>, ack: u32, lacet: f32, budget: f64, entree: Instant, vu: HashMap<u16, ([f32; 4], u8)>, gestes: f64, saute: u32, lieu: usize, genre: Version, attend: bool, figures: HashMap<u16, Figure>, version: u64, poses: HashMap<u16, Pose>, version_p: u64, passage: Option<Passage> }
 /// Une traversée, dite par le Minecraft d'où il vient : son numéro, la porte de sortie, et de quoi signer pour ce Minecraft-là. Le voyageur porte nos mots, il ne peut pas les écrire.
 struct Passage { de: String, nous: String, secret: String, numero: String, porte: String, ouverte: bool, /** Il dit être sorti : ses derniers pas se jouent, puis on regarde. */ sort: Option<Instant> }
 impl Passage {
@@ -109,10 +114,10 @@ fn sorties(p: [f64; 3]) -> [f64; 3] { p.map(|x| (x * 1000.0).round() / 1000.0) }
 pub async fn servir(mut u: Box<dyn Univers>, o: Options) -> std::io::Result<()> {
     let mut fichiers: HashMap<String, Fichier> = HashMap::new(); let mut lieux = vec![];
     let mut ranger = |b: Vec<u8>, genre| { let e = empreinte(&b); let n = fichiers.entry(e.clone()).or_insert_with(|| Fichier { genre, gz: gz(&b) }).gz.len(); json!({"sha": e, "octets": b.len(), "gz": n}) };
-    for lieu in 0..u.lieux() { let scene = u.scene_de(lieu); let mut bienvenue = HashMap::new();
+    for lieu in 0..u.lieux() { let mut scene = u.scene_de(lieu); let mut bienvenue = HashMap::new();
     let decor = ranger(scene.decor.to_string().into_bytes(), "application/json"); let sons: BTreeMap<_, _> = scene.sons.iter().map(|(k, b)| (k.clone(), ranger(b.clone(), "audio/wav"))).collect();
     let images: BTreeMap<_, _> = scene.images.iter().map(|(k, b)| { let mut v = ranger(b.clone(), "image/png"); if let Some(Value::Object(r)) = scene.reglages_images.get(k) { v.as_object_mut().unwrap().extend(r.clone()); } (k.clone(), v) }).collect();
-    let r = &scene.reglages; let boites: Vec<_> = scene.boites.iter().map(|b| if b.h == 0 { json!([b.a[0], b.a[1], b.a[2], b.b[0], b.b[1], b.b[2]]) } else { json!([b.a[0], b.a[1], b.a[2], b.b[0], b.b[1], b.b[2], b.h, b.dir[0], b.dir[1], b.dir[2]]) }).collect(); let boites = ranger(match &scene.plan { Some(p) => json!({"boites": boites, "plan": pas::en_json(p)}), None => json!(boites) }.to_string().into_bytes(), "application/json"); let figures = scene.figures.as_ref().map(|f| ranger(f.to_string().into_bytes(), "application/json"));
+    let r = &scene.reglages; let boites: Vec<_> = scene.boites.iter().map(|b| if b.h == 0 { json!([b.a[0], b.a[1], b.a[2], b.b[0], b.b[1], b.b[2]]) } else { json!([b.a[0], b.a[1], b.a[2], b.b[0], b.b[1], b.b[2], b.h, b.dir[0], b.dir[1], b.dir[2]]) }).collect(); let boites = ranger(match (&scene.plan, &scene.arbre) { (Some(p), _) => json!({"boites": boites, "plan": pas::en_json(p)}), (_, Some(a)) => json!({"boites": boites, "arbre": a.en_json()}), _ => json!(boites) }.to_string().into_bytes(), "application/json"); let figures = scene.figures.as_ref().map(|f| ranger(f.to_string().into_bytes(), "application/json"));
     for v in [Version::Fine, Version::Moyenne, Version::Legere, Version::Plate] {
         let mut poids = 0; let f: BTreeMap<_, _> = scene.formes.iter().map(|(k, f)| (k.clone(), match v {
             Version::Plate => { let [a, z] = f.boite(); let (mut s, mut n) = ([0u64; 3], 0u64); for c in f.niveaux.last().unwrap().mailles.iter().flat_map(|m| &m.c) { for i in 0..3 { s[i] += c[i] as u64; } n += 1; } json!({"boite": [a, z], "couleur": s.map(|x| x / n.max(1))}) }
@@ -122,6 +127,8 @@ pub async fn servir(mut u: Box<dyn Univers>, o: Options) -> std::io::Result<()> 
             "portes": scene.portes.iter().map(|p| json!({"id": p.id, "p": p.p, "yaw": p.yaw})).collect::<Vec<_>>(), "commandes": scene.commandes});
         let m = w["voyageur"].as_object_mut().unwrap(); if r.frottement > 0.0 { m.insert("frottement".into(), json!(r.frottement)); m.insert("cote".into(), json!(r.cote)); } if let Value::Object(p) = &scene.plus { m.extend(p.clone()); } if let Some(f) = &figures { w["figures"] = f.clone(); } bienvenue.insert(v, w);
     }
+    // tout est rangé : un univers de trente niveaux ne garde pas deux fois ses images
+    scene.formes.clear(); scene.images.clear(); scene.sons.clear(); scene.decor = Value::Null; scene.figures = None;
     lieux.push(Lieu { scene, bienvenue }); }
     let l = TcpListener::bind(&o.ecoute).await?; let port = l.local_addr()?.port(); println!("{} : {}", o.id, l.local_addr()?); let nom = o.nom.clone().unwrap_or_else(|| lieux[0].scene.nom.clone());
     // la liaison d'abord : c'est elle qui donne notre identité
@@ -150,16 +157,16 @@ fn boucle(m: Arc<Maison>) {
         let h = m.debut.elapsed().as_secs_f64(); let dt = h - avant; avant = h; let mut g = m.etat.lock().unwrap(); let Etat { sessions, univers, .. } = &mut *g; let mut e = Envoi::default(); univers.tour(h, &mut e);
         for (i, s) in sessions.iter_mut() { s.budget = (s.budget + dt * 60.0 * 1.03).min(45.0); s.gestes = (s.gestes + dt * 8.0).min(12.0); let ou = univers.lieu(*i);
             // un autre lieu : la même liaison, une autre scène ; ses pas ne comptent plus tant qu'il ne l'a pas chargée
-            if ou != s.lieu { s.lieu = ou; s.file.clear(); s.figures.clear(); s.version = 0; s.attend = s.corps.is_some(); univers.change(*i); accueillir(&m, &**univers, *i, s, h); }
+            if ou != s.lieu { s.lieu = ou; s.file.clear(); s.figures.clear(); s.version = 0; s.poses.clear(); s.version_p = 0; s.attend = s.corps.is_some(); univers.change(*i); accueillir(&m, &**univers, *i, s, h); }
             let Some(c) = &mut s.corps else { continue }; univers.corrige(*i, c); if s.attend { continue; } let scene = &m.lieux[ou].scene;
             // un pas par touche reçue, jamais plus que le temps écoulé : aller plus vite que les règles ne sert à rien
-            while s.budget >= 1.0 { let Some(k) = s.file.pop_front() else { break }; s.budget -= 1.0; univers.marche(*i, c, &k, scene, h); s.ack = k.seq; s.lacet = k.lacet; if c.p[1] < -30.0 && scene.plan.is_none() { *c = Corps { p: scene.depart, ..Default::default() }; } } }
+            while s.budget >= 1.0 { let Some(k) = s.file.pop_front() else { break }; s.budget -= 1.0; univers.marche(*i, c, &k, scene, h); s.ack = k.seq; s.lacet = k.lacet; if c.p[1] < -30.0 && scene.plan.is_none() && scene.arbre.is_none() { *c = Corps { p: scene.depart, ..Default::default() }; } } }
         let mut partis = vec![]; for (i, s) in sessions.iter_mut() { let (Some(c), Some(p)) = (&s.corps, &mut s.passage) else { continue };
             if let Some(fin) = p.sort { if (s.file.is_empty() || Instant::now() > fin) && !s.attend || Instant::now() > fin + Duration::from_secs(1) { let bon = p.ouverte && m.lieux[s.lieu].scene.portes.iter().any(|q| q.id == p.porte && devant(q, &c.p)); let _ = s.tx.try_send(Message::Text(p.dire(if bon { "franchie" } else { "refusee" }).to_string())); partis.push((*i, bon.then(|| p.porte.clone()))); } continue; }
             if n % 6 == 0 { let o = univers.ouverte(*i, &p.porte, c); if o != p.ouverte { p.ouverte = o; let _ = s.tx.try_send(Message::Text(p.dire(if o { "ouverte" } else { "fermee" }).to_string())); } } }
         for (i, porte) in partis { if let Some(p) = porte { univers.franchie(i, &p, h, &mut e); } partir(sessions, &mut **univers, i, h, &mut e); }
         diffuser(sessions, e);
-        for (i, s) in sessions.iter_mut() { if let Some((v, t, l)) = univers.figures(*i) { if v != s.version { s.version = v; montrer(s, t, l); } } }
+        for (i, s) in sessions.iter_mut() { if let Some((v, t, l)) = univers.figures(*i) { if v != s.version { s.version = v; montrer(s, t, l); } } if let Some((v, t, l)) = univers.poses(*i) { if v != s.version_p { s.version_p = v; montrer_poses(s, t, l); } } }
         if n % 3 == 0 && sessions.values().any(|s| s.corps.is_some()) {
             let tous: Vec<(u16, [f32; 4], u8)> = sessions.iter().filter_map(|(i, s)| s.corps.as_ref().map(|c| (*i, [c.p[0] as f32, c.p[1] as f32, c.p[2] as f32, s.lacet], if !c.sol { 2 } else if c.v[0].hypot(c.v[2]) > 0.4 { 1 } else { 0 }))).collect();
             for (i, s) in sessions.iter_mut() { let mut b = vec![1u8]; b.extend(h.to_le_bytes()); b.extend(s.ack.to_le_bytes()); match &s.corps { Some(c) => { b.push(1 | (c.sol as u8) << 1); for x in c.p.iter().chain(&c.v).chain(&c.porte) { b.extend(x.to_le_bytes()); } } None => b.push(0) }
@@ -174,6 +181,13 @@ fn montrer(s: &mut Session, t: f64, l: &[Figure]) {
     for f in l { if s.figures.get(&f.id) == Some(f) { continue; } s.figures.insert(f.id, *f); n += 1; b.extend(f.id.to_le_bytes()); b.extend(f.f.to_le_bytes()); for x in f.p { b.extend(x.to_le_bytes()); } b.extend([f.lacet, f.lum, f.drapeaux, f.demi]); }
     b[9..11].copy_from_slice(&n.to_le_bytes()); let ici: HashSet<u16> = l.iter().map(|f| f.id).collect(); let partis: Vec<u16> = s.figures.keys().filter(|i| !ici.contains(i)).copied().collect();
     if n == 0 && partis.is_empty() { return; } b.extend((partis.len() as u16).to_le_bytes()); for i in partis { s.figures.remove(&i); b.extend(i.to_le_bytes()); } let _ = s.tx.try_send(Message::Binary(b));
+}
+/// 3, l'heure, combien, chacun (29 octets), combien de partis, leurs numéros.
+fn montrer_poses(s: &mut Session, t: f64, l: &[Pose]) {
+    let mut b = vec![3u8]; b.extend(t.to_le_bytes()); b.extend([0; 2]); let mut n = 0u16;
+    for f in l { if s.poses.get(&f.id) == Some(f) { continue; } s.poses.insert(f.id, *f); n += 1; b.extend(f.id.to_le_bytes()); b.extend(f.f.to_le_bytes()); b.extend([f.pose, f.peau, f.drapeaux]); for x in f.p { b.extend(x.to_le_bytes()); } b.extend(f.angles); b.extend(f.lum); b.extend([f.boite.0, f.boite.1 as u8, f.boite.2]); }
+    b[9..11].copy_from_slice(&n.to_le_bytes()); let ici: HashSet<u16> = l.iter().map(|f| f.id).collect(); let partis: Vec<u16> = s.poses.keys().filter(|i| !ici.contains(i)).copied().collect();
+    if n == 0 && partis.is_empty() { return; } b.extend((partis.len() as u16).to_le_bytes()); for i in partis { s.poses.remove(&i); b.extend(i.to_le_bytes()); } let _ = s.tx.try_send(Message::Binary(b));
 }
 fn accueillir(m: &Maison, u: &dyn Univers, i: u16, s: &Session, h: f64) {
     let mut w = m.lieux[s.lieu].bienvenue[&s.genre].clone(); w["heure"] = json!(h); w["moi"] = json!(i); if let Some(p) = u.place(i) { w["ici"] = json!({"p": p.p, "lacet": p.lacet}); }
@@ -214,7 +228,7 @@ async fn visite(m: Arc<Maison>, t: TcpStream) -> R {
     let moi = { let mut g = m.etat.lock().unwrap(); if g.sessions.len() >= VISITEURS { None } else {
         let mut i = g.suivant; while i == 0 || g.sessions.contains_key(&i) { i = i.wrapping_add(1); } g.suivant = i.wrapping_add(1); let h = m.debut.elapsed().as_secs_f64();
         let visiteur = b["visiteur"].as_str().filter(|x| x.len() == 64 && x.bytes().all(|c| c.is_ascii_hexdigit())).unwrap_or(""); let porte: String = b["porte"].as_str().unwrap_or("").chars().take(40).collect(); g.univers.arrive(i, visiteur, &porte);
-        let s = Session { tx: tx.clone(), corps: None, file: VecDeque::new(), ack: 0, lacet: 0.0, budget: 0.0, entree: Instant::now(), vu: HashMap::new(), gestes: 5.0, saute: 0, lieu: g.univers.lieu(i), genre: v, attend: false, figures: HashMap::new(), version: 0, passage: None }; accueillir(&m, &*g.univers, i, &s, h); for (j, s) in &g.sessions { if s.corps.is_some() { let _ = tx.try_send(Message::Text(json!({"t": "voyageur", "id": j}).to_string())); } }
+        let s = Session { tx: tx.clone(), corps: None, file: VecDeque::new(), ack: 0, lacet: 0.0, budget: 0.0, entree: Instant::now(), vu: HashMap::new(), gestes: 5.0, saute: 0, lieu: g.univers.lieu(i), genre: v, attend: false, figures: HashMap::new(), version: 0, poses: HashMap::new(), version_p: 0, passage: None }; accueillir(&m, &*g.univers, i, &s, h); for (j, s) in &g.sessions { if s.corps.is_some() { let _ = tx.try_send(Message::Text(json!({"t": "voyageur", "id": j}).to_string())); } }
         g.sessions.insert(i, s); Some(i) } };
     let Some(moi) = moi else { let _ = ecrit.send(Message::Text(json!({"t": "non", "mot": "Il y a déjà trop de monde"}).to_string())).await; return Ok(()) }; drop(tx);
     let sortie = tokio::spawn(async move { while let Some(x) = rx.recv().await { if !matches!(timeout(Duration::from_secs(10), ecrit.send(x)).await, Ok(Ok(()))) { break; } } let _ = ecrit.close().await; });
@@ -222,10 +236,10 @@ async fn visite(m: Arc<Maison>, t: TcpStream) -> R {
     while let Ok(Some(Ok(x))) = timeout(Duration::from_secs(30), lit.next()).await { let mut g = m.etat.lock().unwrap(); match x { Message::Binary(b) => { if !commandes(&mut g, moi, &b) { break; } } Message::Text(x) => { let Ok(v) = serde_json::from_str::<Value>(&x) else { break }; dit(&m, &mut g, moi, &v); } Message::Close(_) => break, _ => {} } if !g.sessions.contains_key(&moi) { break; } }
     { let mut g = m.etat.lock().unwrap(); let Etat { sessions, univers, .. } = &mut *g; if sessions.remove(&moi).is_some_and(|s| s.corps.is_some()) { let mut e = Envoi::default(); univers.sort(moi, m.debut.elapsed().as_secs_f64(), &mut e); diffuser(sessions, e); tous(sessions, json!({"t": "part", "id": moi})); } univers.parti(moi); } let _ = timeout(Duration::from_secs(2), sortie).await; Ok(())
 }
-/// 1, combien, puis pour chacune : numéro (4), avance, côté, boutons, lacet (4). 2 : pareil, avec d'abord l'heure de ce qu'il voyait (8).
+/// 1, combien, puis pour chacune : numéro (4), avance, côté, boutons, lacet (4). 2 : pareil, avec d'abord l'heure de ce qu'il voyait (8). 3 : comme 2, puis l'heure de son dernier pas (8), et le tangage (4) après chaque lacet.
 fn commandes(g: &mut Etat, moi: u16, b: &[u8]) -> bool {
-    let d = match b.first() { Some(1) => 2, Some(2) => 10, _ => return false }; if b.len() < d || b.len() != d + b[1] as usize * 11 { return false; } let vue = if d == 10 { f64::from_le_bytes(b[2..10].try_into().unwrap()) } else { 0.0 }; if !vue.is_finite() { return false; } let Some(s) = g.sessions.get_mut(&moi) else { return false };
-    if s.attend { return true; } for k in b[d..].chunks(11) { let c = Commande { seq: u32::from_le_bytes(k[..4].try_into().unwrap()), avance: k[4] as i8, cote: k[5] as i8, boutons: k[6], lacet: f32::from_le_bytes(k[7..].try_into().unwrap()), vue }; if !c.lacet.is_finite() || c.lacet.abs() > 1e4 { return false; } if s.file.len() < 120 && c.seq > s.file.back().map_or(s.ack, |x| x.seq) { s.file.push_back(c); } } true
+    let pas = if b.first() == Some(&3) { 15 } else { 11 }; let d = match b.first() { Some(1) => 2, Some(2) => 10, Some(3) => 18, _ => return false }; if b.len() < d || b.len() != d + b[1] as usize * pas { return false; } let vue = if d >= 10 { f64::from_le_bytes(b[2..10].try_into().unwrap()) } else { 0.0 }; let heure = if d == 18 { f64::from_le_bytes(b[10..18].try_into().unwrap()) } else { 0.0 }; if !vue.is_finite() || !heure.is_finite() { return false; } let Some(s) = g.sessions.get_mut(&moi) else { return false };
+    if s.attend { return true; } for (i, k) in b[d..].chunks(pas).enumerate() { let c = Commande { seq: u32::from_le_bytes(k[..4].try_into().unwrap()), avance: k[4] as i8, cote: k[5] as i8, boutons: k[6], lacet: f32::from_le_bytes(k[7..11].try_into().unwrap()), tangage: if pas == 15 { f32::from_le_bytes(k[11..].try_into().unwrap()).clamp(-1.58, 1.58) } else { 0.0 }, vue, heure: if d == 18 { heure - (b[1] as usize - 1 - i) as f64 * pas::D } else { 0.0 } }; if !c.tangage.is_finite() || !c.lacet.is_finite() || c.lacet.abs() > 1e4 { return false; } if s.file.len() < 120 && c.seq > s.file.back().map_or(s.ack, |x| x.seq) { s.file.push_back(c); } } true
 }
 fn trois(v: &Value) -> Option<[f64; 3]> { let a = v.as_array()?; let r = [a.first()?.as_f64()?, a.get(1)?.as_f64()?, a.get(2)?.as_f64()?]; r.iter().all(|x| x.is_finite() && x.abs() < 1e5).then_some(r) }
 fn dit(m: &Maison, g: &mut Etat, moi: u16, v: &Value) {
