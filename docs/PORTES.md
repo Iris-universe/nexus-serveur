@@ -1,5 +1,7 @@
 # Entendre et voir par les portes
 
+Ouvrir soi-même un passage, n'importe où : [FAILLES.md](FAILLES.md).
+
 ## 1. Le son (`client/Ecoute`, `scene/Ouie`, `scene/Etouffe`)
 
 Chaque son garde **le monde où il est né**. Dans celui de l'oreille, rien ne change. Dans un autre, il passe par l'ouverture la plus courte : il vient de la porte, sa distance est la longueur du chemin plié, et il est étouffé.

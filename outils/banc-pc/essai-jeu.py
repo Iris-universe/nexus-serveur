@@ -47,7 +47,7 @@ attends 1.5
 touche Escape
 attends 2"""
 def x(c): return B.la(f"docker exec {B.C} bash -c 'export DISPLAY=$(cat /tmp/ecran); {c}'")
-def fenetre(): return 'xdotool search --name "Minecraft|Freedoom|usine" | tail -1'
+def fenetre(): return 'xdotool search --name "Minecraft|Freedoom|Rouille|usine" | tail -1'
 def poser(z=209): B.rcon("gamemode creative Essai", "clear Essai", f"execute in minecraft:overworld run tp Essai 610.5 {B.Y} {z} 180 0")
 def lancer(jar, *opt):
     # les sons du jeu dans un fichier, pour le film ; ecran.sh le voit et s'en sert
