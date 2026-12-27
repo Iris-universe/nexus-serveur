@@ -15,7 +15,7 @@ import org.lwjgl.opengl.GL;
 /** Le banc du moteur de scène, sans Minecraft : voir outils/scene/banc.sh. */
 public class Banc {
     static final Path CACHE = Path.of("/tmp/nexus-scene-cache");
-    public static void main(String[] a) throws Exception { switch (a[0]) { case "pas" -> pas(a[1]); case "mechants" -> mechants(a[1]); case "photo" -> photo(a); case "latence" -> latence(a); case "charge" -> charge(a); default -> throw new IllegalArgumentException(a[0]); } System.exit(0); }
+    public static void main(String[] a) throws Exception { switch (a[0]) { case "pas" -> { pas(a[1]); plan(a[2]); } case "jeu" -> jeu(a); case "tir" -> tir(a); case "mechants" -> mechants(a[1]); case "photo" -> photo(a); case "latence" -> latence(a); case "charge" -> charge(a); default -> throw new IllegalArgumentException(a[0]); } System.exit(0); }
     static void dire(String f, Object... x) { System.out.println(String.format(Locale.ROOT, f, x)); }
 
     static void pas(String f) throws Exception {
@@ -24,6 +24,14 @@ public class Banc {
         for (int i = 0; i < k.size(); i++) { JsonArray x = k.get(i).getAsJsonArray(); for (int j = 0; j < n; j++) Pas.pas(c, new Pas.Commande(0, x.get(0).getAsInt(), x.get(1).getAsInt(), x.get(2).getAsInt(), x.get(3).getAsFloat()), r, bo, h -> v); double[] q = t(p.get(i)); for (int j = 0; j < 3; j++) pire = Math.max(pire, Math.abs(q[j] - c.p[j])); }
         dire("pas : %d pas refaits, pire écart avec le Rust %.1e m : %s", k.size() * n, pire, pire < 1e-9 ? "BON" : "FAUX"); if (pire >= 1e-9) System.exit(1);
     }
+    /** Le même trajet que `trajet_plan` en Rust : des salles, une porte et un ascenseur qui bougent. */
+    static void plan(String f) throws Exception {
+        JsonObject o = JsonParser.parseString(Files.readString(Path.of(f))).getAsJsonObject(); Plan e = new Plan(o.getAsJsonObject("plan")); JsonArray s = o.getAsJsonArray("solides").get(0).getAsJsonArray(); Pas.Boite[] so = {new Pas.Boite(new double[]{s.get(0).getAsDouble(), s.get(1).getAsDouble(), s.get(2).getAsDouble()}, new double[]{s.get(3).getAsDouble(), s.get(4).getAsDouble(), s.get(5).getAsDouble()}, 0, new double[3])};
+        Pas.Corps c = new Pas.Corps(); System.arraycopy(t(o.get("depart")), 0, c.p, 0, 3); Pas.Reglages r = new Pas.Reglages(1, 2.1, 1.62, 18, 9, 0, 46, 55, 14, .9, .944, .8); JsonArray k = o.getAsJsonArray("commandes"), p = o.getAsJsonArray("positions"); int n = o.get("tenues").getAsInt(), z = 0; double pire = 0;
+        for (int i = 0; i < k.size(); i++) { JsonArray x = k.get(i).getAsJsonArray(); for (int j = 0; j < n; j++) { double t = z++ % 600, u = t < 300 ? t : 600 - t; e.pas(c, new Pas.Commande(0, x.get(0).getAsInt(), x.get(1).getAsInt(), x.get(2).getAsInt(), x.get(3).getAsFloat()), r, so, h -> h == 1 ? u / 200 - .5 : u / 100); } double[] q = t(p.get(i)); for (int j = 0; j < 3; j++) pire = Math.max(pire, Math.abs(q[j] - c.p[j])); }
+        dire("plan : %d pas refaits parmi des salles, pire écart avec le Rust %.1e m : %s", k.size() * n, pire, pire < 1e-9 ? "BON" : "FAUX"); if (pire >= 1e-9) System.exit(1);
+    }
+    static void jeu(String[] a) throws Exception {} static void tir(String[] a) throws Exception {}
     static double[] t(JsonElement e) { JsonArray a = e.getAsJsonArray(); return new double[]{a.get(0).getAsDouble(), a.get(1).getAsDouble(), a.get(2).getAsDouble()}; }
 
     /** Des fichiers abîmés ou piégés : chacun doit être lu ou refusé, jamais planter ni enfler. */
@@ -41,7 +49,7 @@ public class Banc {
     static JsonObject cap() { JsonObject o = new JsonObject(); o.addProperty("trois_d", true); o.addProperty("memoire_mo", 8000); o.addProperty("triangles", 3e6); o.addProperty("debit_kbps", 50000); return o; }
     static Visite visiter(String adresse, Peintre p) throws Exception { Visite v = new Visite(adresse, CACHE, cap(), p); long t = System.nanoTime(); while (!v.prete()) { v.tour(); if (v.souci() != null) throw new IllegalStateException(v.souci()); Thread.sleep(2); } dire("prête en %d ms, %d Ko reçus, %d Ko annoncés, %.1f Mo sur la carte · %s", (System.nanoTime() - t) / 1_000_000, v.ligne.entres / 1024, v.scene.poids / 1024, p.octets() / 1048576.0, p.carte); return v; }
     static Peintre.Porte porte(double l, double h) { return new Peintre.Porte(new Vector3d(0, 0, 0), new Vector3f(1, 0, 0), new Vector3f(0, 0, 1), new float[]{(float) -l / 2, 0, (float) l / 2, 0, (float) l / 2, (float) h, (float) -l / 2, (float) h}); }
-    static Peintre.Image vue(Visite v, double x, double y, double z, double lacet, double tangage, Peintre.Porte p) { double t = v.heure(); Matrix4f m = new Matrix4f().rotateX((float) Math.toRadians(tangage)).rotateY((float) Math.toRadians(lacet + 180)); return new Peintre.Image(m, new Matrix4f().setPerspective((float) Math.toRadians(70), W / (float) H, .05f, 2000), new Vector3d(x, y, z), t, v.horloges, v.mobiles(t, p)); }
+    static Peintre.Image vue(Visite v, double x, double y, double z, double lacet, double tangage, Peintre.Porte p) { double t = v.heure(); Matrix4f m = new Matrix4f().rotateX((float) Math.toRadians(tangage)).rotateY((float) Math.toRadians(lacet + 180)); return new Peintre.Image(m, new Matrix4f().setPerspective((float) Math.toRadians(70), W / (float) H, .05f, 2000), new Vector3d(x, y, z), t, v.horloges, v.mobiles(t, p), v.futur(), v.dresses(t), v.clair); }
     /** photo ADRESSE SORTIE QUALITE x,y,z,lacet,tangage[,porte]… */
     static void photo(String[] a) throws Exception {
         ouvrir(); Peintre p = new Peintre(); p.fixe = true; p.qualite = Peintre.Qualite.valueOf(a[3]); Visite v = visiter(a[1], p);

@@ -13,7 +13,7 @@ T=${CARGO_TARGET_DIR:-$HOME/.cache/cargo-cibles/nexus-scene}; U=$(ls -t $T/{rele
 lancer() { nice $J/java -XX:+UseSerialGC -Xmx${MEM:-900m} -cp "$C:$CP" Banc "$@"; }
 ecran() { [ -n "${DISPLAY:-}" ] || { export DISPLAY=:94; pgrep -f 'Xvfb :94' >/dev/null || { Xvfb :94 -screen 0 1280x720x24 >/dev/null 2>&1 & sleep 1; }; }; }
 case ${1:-} in
-  pas) lancer pas scene/essais/pas.json ;;
+  pas) lancer pas scene/essais/pas.json scene/essais/plan.json ;;
   mechants) D=$(mktemp -d); $U --ecrire $D && lancer mechants $D/four.glb; rm -rf $D ;;
   photo) ecran; lancer photo $A "${@:2}" ;;
   latence) ecran; P=(); K=26510; for m in ${2:-0 40 80 150}; do for d in oui non; do K=$((K+1)); $U --retard 127.0.0.1:$K $A $m & P+=($!); done; done; sleep .5; K=26510; E=(); for m in ${2:-0 40 80 150}; do for d in oui non; do K=$((K+1)); MEM=300m lancer latence 127.0.0.1:$K x $d | grep -v prête & E+=($!); done; done; wait "${E[@]}"; kill "${P[@]}" ;;

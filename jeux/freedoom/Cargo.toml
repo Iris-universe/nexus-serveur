@@ -1,0 +1,24 @@
+[package]
+name = "nexus-freedoom"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Un jeu derrière une porte du nexus : les niveaux de Freedoom, joués par un moteur séparé (moteur/, GPL)"
+
+[dependencies]
+nexus-scene = { path = "../../scene" }
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+serde_json = "1"
+png = "0.17"
+
+[profile.release]
+opt-level = 3
+codegen-units = 4
+strip = true
+
+# pour essayer vite : cargo build --profile vite
+[profile.vite]
+inherits = "release"
+codegen-units = 16
+incremental = true
+strip = false

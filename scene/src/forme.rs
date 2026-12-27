@@ -88,7 +88,7 @@ impl Dessin {
 #[derive(Clone)] pub struct Piste { pub os: usize, pub place: bool, pub t: Vec<f32>, pub v: Vec<V3> }
 #[derive(Clone)] pub struct Animation { pub nom: &'static str, pub pistes: Vec<Piste> }
 #[derive(Clone, Default)]
-pub struct Forme { pub matieres: Vec<Matiere>, /** Du plus fin au plus simple. */ pub niveaux: Vec<Dessin>, pub os: Vec<Os>, pub animations: Vec<Animation> }
+pub struct Forme { pub matieres: Vec<Matiere>, /** Du plus fin au plus simple. */ pub niveaux: Vec<Dessin>, pub os: Vec<Os>, pub animations: Vec<Animation>, /** Un GLB déjà écrit (voir `batiment`), le même pour tous ; `niveaux` n'a alors que sa boîte. */ pub brute: Option<Vec<u8>> }
 
 /// glTF veut les couleurs des sommets en lumière, pas en sRGB : 16 bits, sinon les tons sombres se perdent.
 fn lineaire(c: u8) -> f32 { let c = c as f32 / 255.0; if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) } }
@@ -101,6 +101,7 @@ impl Forme {
     pub fn boite(&self) -> [V3; 2] { let mut b = [[f32::MAX; 3], [f32::MIN; 3]]; for d in &self.niveaux { for p in d.mailles.iter().flat_map(|m| &m.p) { for i in 0..3 { b[0][i] = b[0][i].min(p[i]); b[1][i] = b[1][i].max(p[i]); } } } b }
     /// `depuis` : le premier niveau gardé (un appareil modeste ne reçoit que les simples). `images` : avec ou sans.
     pub fn glb(&self, depuis: usize, images: bool) -> Vec<u8> {
+        if let Some(b) = &self.brute { return b.clone(); }
         let mut bin: Vec<u8> = vec![]; let (mut vues, mut acc) = (vec![], vec![]);
         fn vue(bin: &mut Vec<u8>, vues: &mut Vec<Value>, d: &[u8], pas: usize, cible: u32) -> usize { while bin.len() % 4 != 0 { bin.push(0); } let mut v = json!({"buffer": 0, "byteOffset": bin.len(), "byteLength": d.len()}); if pas > 0 { v["byteStride"] = json!(pas); } if cible > 0 { v["target"] = json!(cible); } bin.extend(d); vues.push(v); vues.len() - 1 }
         let depuis = depuis.min(self.niveaux.len() - 1); let garde = &self.niveaux[depuis..]; let sq = !self.os.is_empty();
