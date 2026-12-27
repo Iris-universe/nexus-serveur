@@ -26,12 +26,18 @@ public final class Impression {
     private static final float[] OMBRE = {.5f, 1, .8f, .8f, .62f, .62f};
     /** Une boîte en blocs, dans le repère de ps. */
     static void boite(VertexConsumer v, PoseStack.Pose m, float x0, float y0, float z0, float x1, float y1, float z1, int c, int lumiere) {
-        if (x1 <= x0 || y1 <= y0 || z1 <= z0) return; float[] b = {x0, y0, z0, x1, y1, z1}; var s = NexusClient.image("blanc"); float U = s.getU(.5f), V = s.getV(.5f);
-        for (Direction d : Direction.values()) {
-            int a = d.getAxis().ordinal(), u = (a + 1) % 3, w = (a + 2) % 3; boolean plus = d.getAxisDirection() == Direction.AxisDirection.POSITIVE; float o = OMBRE[d.ordinal()];
-            for (int i = 0; i < 4; i++) { int k = plus ? i : 3 - i; float[] p = new float[3]; p[a] = plus ? b[a + 3] : b[a]; p[u] = k == 1 || k == 2 ? b[u + 3] : b[u]; p[w] = k >= 2 ? b[w + 3] : b[w]; v.addVertex(m, p[0], p[1], p[2]).setColor((int) ((c >> 16 & 255) * o), (int) ((c >> 8 & 255) * o), (int) ((c & 255) * o), 255).setUv(U, V).setOverlay(OverlayTexture.NO_OVERLAY).setLight(lumiere).setNormal(m, d.getStepX(), d.getStepY(), d.getStepZ()); }
+        if (x1 <= x0 || y1 <= y0 || z1 <= z0) return; var s = NexusClient.blanc(); float U = s.getU(.5f), V = s.getV(.5f); Matrix4f a = m.pose();
+        // des milliers par image : les huit coins une fois chacun, rien à ramasser après
+        for (int i = 0; i < 8; i++) a.transformPosition((i & 1) == 0 ? x0 : x1, (i & 2) == 0 ? y0 : y1, (i & 4) == 0 ? z0 : z1, COINS[i]);
+        for (int f = 0; f < 6; f++) {
+            float o = OMBRE[f]; int t = 0xFF000000 | (int) ((c >> 16 & 255) * o) << 16 | (int) ((c >> 8 & 255) * o) << 8 | (int) ((c & 255) * o); int[] q = FACES[f]; Vector3f n = m.transformNormal(f == 4 ? -1 : f == 5 ? 1 : 0, f == 0 ? -1 : f == 1 ? 1 : 0, f == 2 ? -1 : f == 3 ? 1 : 0, NORMALE);
+            for (int i = 0; i < 4; i++) { Vector3f p = COINS[q[i]]; v.addVertex(p.x, p.y, p.z, t, U, V, OverlayTexture.NO_OVERLAY, lumiere, n.x, n.y, n.z); }
         }
     }
+    /** Les coins d'une boîte (1 : x, 2 : y, 4 : z), et ceux de chaque face, dans l'ordre de Direction. Sur le fil du dessin seulement. */
+    private static final Vector3f[] COINS = {new Vector3f(), new Vector3f(), new Vector3f(), new Vector3f(), new Vector3f(), new Vector3f(), new Vector3f(), new Vector3f()}; private static final Vector3f NORMALE = new Vector3f();
+    private static final int[][] FACES = new int[6][4];
+    static { for (Direction d : Direction.values()) { int a = d.getAxis().ordinal(), u = 1 << (a + 1) % 3, w = 1 << (a + 2) % 3; boolean plus = d.getAxisDirection() == Direction.AxisDirection.POSITIVE; for (int i = 0; i < 4; i++) { int k = plus ? i : 3 - i; FACES[d.ordinal()][i] = (plus ? 1 << a : 0) | (k == 1 || k == 2 ? u : 0) | (k >= 2 ? w : 0); } } }
     /** Une pièce, son milieu à l'origine. mobile : seulement ce qui bouge à part (vrai) ou seulement le reste (faux). */
     static void piece(VertexConsumer v, PoseStack.Pose m, String id, int teinte, boolean mobile, int l) {
         float[][] b = Boites.brutes(id); var bion = Catalogue.bion(id); if (b == null || bion == null) return; int[] t = bion.enMm();

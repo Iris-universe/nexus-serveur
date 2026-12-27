@@ -1,0 +1,10 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "MIT"
+[[mods]]
+modId = "universel"
+version = "0.1.0"
+displayName = "Client universel (essai)"
+description = '''Essai : le serveur fait tourner les mods, le jeu du joueur n'en reçoit que des données.'''
+[[mixins]]
+config = "universel.mixins.json"

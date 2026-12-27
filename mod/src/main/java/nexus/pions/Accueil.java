@@ -22,8 +22,8 @@ public final class Accueil {
     /** Relu aussi par « /nexus recharger » : les règles et les images peuvent changer sans rien arrêter ; les noms, eux, sont fixés au démarrage. */
     public static void preparer(MinecraftServer s) {
         try {
-            Regles.serveur(Regles.ici(nexus.pions.Declares.dossier())); long t = System.nanoTime(); mods = ModList.get().getMods().stream().map(m -> m.getModId()).filter(m -> !Etranger.commun(m)).sorted().collect(java.util.stream.Collectors.toCollection(ArrayList::new)); if (!Declares.objets().isEmpty() || !Declares.types().isEmpty()) mods.add("nexus:univers"); utile = Description.utile(); if (!utile) { fiche = paquet = new byte[0]; return; }
-            fiche = comprimer(Description.ecrire(s)); long t2 = System.nanoTime(); paquet = ressources(); hf = sha(fiche); hp = sha(paquet); if (fiche.length > Etranger.FICHE_MAX || paquet.length > Etranger.PAQUET_MAX) throw new IOException("trop lourd pour un joueur : " + (fiche.length >> 20) + " + " + (paquet.length >> 20) + " Mo");
+            Regles.serveur(Regles.ici(nexus.pions.Declares.dossier())); long t = System.nanoTime(); mods = ModList.get().getMods().stream().map(m -> m.getModId()).filter(m -> !Etranger.commun(m)).sorted().collect(java.util.stream.Collectors.toCollection(ArrayList::new)); if (!Declares.objets().isEmpty() || !Declares.types().isEmpty()) mods.add("nexus:univers"); utile = Description.utile(); if (!utile) { fiche = paquet = new byte[0]; points = 0; return; }
+            fiche = comprimer(Description.ecrire(s)); long t2 = System.nanoTime(); paquet = ressources(); points = compter(paquet); hf = sha(fiche); hp = sha(paquet); if (fiche.length > Etranger.FICHE_MAX || paquet.length > Etranger.PAQUET_MAX) throw new IOException("trop lourd pour un joueur : " + (fiche.length >> 20) + " + " + (paquet.length >> 20) + " Mo");
             Etranger.LOG.info("Ce que les joueurs reçoivent d'ici : description {} o ({} ms), images et sons {} o ({} ms) ; {}", fiche.length, (t2 - t) / 1000000, paquet.length, (System.nanoTime() - t2) / 1000000, Description.compte);
         } catch (Exception e) { throw new IllegalStateException("L'univers ne peut pas être décrit : " + e.getMessage(), e); }
     }
@@ -32,6 +32,8 @@ public final class Accueil {
         preparer(s); var r = new Etranger.ReglesVues(Regles.SERVEUR.octets()); for (var j : s.getPlayerList().getPlayers()) if (!j.connection.getConnection().isMemoryConnection() && j.connection.hasChannel(Etranger.ReglesVues.T)) net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(j, r); Pesees.relier(s);
     }
     public static byte[] sha(byte[] b) { try { return MessageDigest.getInstance("SHA-256").digest(b); } catch (java.security.NoSuchAlgorithmException e) { throw new IllegalStateException(e); } }
+    /** Les points de toutes les images envoyées (Poids). */ public static long points() { return points; } private static volatile long points;
+    private static long compter(byte[] zip) throws IOException { long n = 0; if (zip.length > 0) try (var z = new ZipInputStream(new ByteArrayInputStream(zip))) { for (ZipEntry e; (e = z.getNextEntry()) != null;) if (e.getName().endsWith(".png")) { byte[] b = z.readNBytes(24); if (b.length == 24) { var d = java.nio.ByteBuffer.wrap(b, 16, 8); n += (long) d.getInt() * d.getInt(); } } } return n; }
     static byte[] comprimer(byte[] b) throws IOException { var o = new ByteArrayOutputStream(); try (var d = new DeflaterOutputStream(o)) { d.write(b); } return o.toByteArray(); }
     public static byte[] gonfler(byte[] b, int max) throws IOException { try (var i = new InflaterInputStream(new ByteArrayInputStream(b))) { var r = i.readNBytes(max + 1); if (r.length > max) throw new IOException("trop gros une fois ouvert"); return r; } }
 

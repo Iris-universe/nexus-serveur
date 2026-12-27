@@ -27,7 +27,7 @@ import org.slf4j.Logger;
 public final class Voisins {
     private static final Logger JOURNAL = com.mojang.logging.LogUtils.getLogger();
     static final int CORPS_MAX = 262144;
-    record Dim(String id, String nom, Set<String> entrer) {}
+    record Dim(String id, String nom, Set<String> entrer, int poids) {}
     static final class Voisin { final String id, url; final byte[] secret; /** Sa clé publique, s'il vient du multivers. */ final String cle; volatile String nom; volatile List<Dim> dims; volatile boolean joueurs; /** Depuis quand il répond. */ volatile long depuis; /** Il a scellé ses portes à notre univers : il le dit lui-même. */ volatile boolean ferme; /** Où un joueur s'y connecte. */ volatile String entree = ""; int rate; /** Ses derniers envois : 120 par minute au plus. */ long minute; int recus; /** La clé qui signe ses objets, dite par lui. */ private volatile String signe; String signe() { return cle != null ? cle : signe; } /** Des portes peuvent s'ouvrir entre nous. */ boolean passe() { return !ferme && !Sceau.banni(this); } Voisin(String i, String u, byte[] c, String k) { id = i; url = u; secret = c; cle = k; nom = i; } }
     private static final Map<String, Voisin> voisins = new ConcurrentHashMap<>();
     private static String publique = "";
@@ -79,7 +79,7 @@ public final class Voisins {
             Reponse r = demander(v, "/etat", new byte[0]); if (r.code != 200) { v.dims = null; return; }
             JsonObject o = JsonParser.parseString(r.texte).getAsJsonObject(); List<Dim> l = new ArrayList<>(); Set<String> c = new HashSet<>(); o.getAsJsonArray("capacites").forEach(x -> c.add(x.getAsString()));
             if (!c.contains("voyageur@1")) { v.dims = null; return; }
-            for (JsonElement e : o.getAsJsonArray("dimensions")) { if (l.size() >= 64) break; JsonObject d = e.getAsJsonObject(); Set<String> s = new HashSet<>(); d.getAsJsonArray("entrer").forEach(x -> s.add(x.getAsString())); l.add(new Dim(d.get("id").getAsString(), Multivers.propre(d.get("nom").getAsString(), "?"), s)); }
+            for (JsonElement e : o.getAsJsonArray("dimensions")) { if (l.size() >= 64) break; JsonObject d = e.getAsJsonObject(); Set<String> s = new HashSet<>(); d.getAsJsonArray("entrer").forEach(x -> s.add(x.getAsString())); l.add(new Dim(d.get("id").getAsString(), Multivers.propre(d.get("nom").getAsString(), "?"), s, d.has("poids") ? Math.clamp(d.get("poids").getAsInt(), 0, 3) : Poids.INCONNU)); }
             v.nom = Multivers.propre(o.get("nom").getAsString(), v.id); if (o.has("cle") && Lien.cleBonne(o.get("cle").getAsString())) v.signe = o.get("cle").getAsString(); v.joueurs = c.contains("chacun@1") && o.has("joueurs") && o.get("joueurs").getAsBoolean(); v.entree = o.has("entree") && o.get("entree").getAsString().length() <= 100 ? o.get("entree").getAsString() : ""; boolean f = o.has("ferme") && o.get("ferme").getAsBoolean(), neuf = f != v.ferme; v.ferme = f; if (v.dims == null) v.depuis = System.currentTimeMillis(); v.dims = List.copyOf(l); if (neuf) { Toile.changer(); if (f) serveur.execute(() -> Passager.renvoyer(v, "Ton univers a scellé ses portes à celui-ci")); } if (v.cle != null) Multivers.nommer(v.cle, v.nom);
         } catch (Exception e) { v.dims = null; }
     }
@@ -133,7 +133,7 @@ public final class Voisins {
     }
     private static String etat(Voisin v) {
         JsonObject o = new JsonObject(); o.addProperty("id", Univers.id()); o.addProperty("nom", Univers.nom()); JsonArray c = new JsonArray(); Univers.CAPACITES.forEach(c::add); o.add("capacites", c); o.addProperty("joueurs", !adresse().isEmpty()); o.addProperty("entree", adresse()); if (Sceau.banni(v)) o.addProperty("ferme", true); if (!Origine.publique().isEmpty()) o.addProperty("cle", Origine.publique()); JsonArray l = new JsonArray();
-        for (ServerLevel w : serveur.getAllLevels()) { if (Miroir.cache(Acces.nom(w))) continue; JsonObject d = new JsonObject(); String i = Acces.nom(w); d.addProperty("id", i); d.addProperty("nom", Univers.nomDe(i)); JsonArray s = new JsonArray(); for (String k : List.of(Acces.SIMPLE, Acces.TABLETTE)) if (Acces.entrer(i, k)) s.add(k); d.add("entrer", s); l.add(d); }
+        for (ServerLevel w : serveur.getAllLevels()) { if (Miroir.cache(Acces.nom(w))) continue; JsonObject d = new JsonObject(); String i = Acces.nom(w); d.addProperty("id", i); d.addProperty("nom", Univers.nomDe(i)); JsonArray s = new JsonArray(); for (String k : List.of(Acces.SIMPLE, Acces.TABLETTE)) if (Acces.entrer(i, k)) s.add(k); d.addProperty("poids", Poids.de(w)); d.add("entrer", s); l.add(d); }
         o.add("dimensions", l); return o.toString();
     }
     // --- préparer l'autre côté : les apparences de ses pièces arrivent pendant que la porte est ouverte ------------------------
