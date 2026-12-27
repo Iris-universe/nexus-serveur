@@ -57,6 +57,7 @@ Justesse (`essais/tir.py` : coups isolés sur des bêtes qui courent, 450 à 470
 Jusqu'à 80 ms, rien ne change, avec ou sans : ces monstres viennent droit sur le joueur, et l'écart est dans le hasard de la mesure (± 2 %). À 150 ms on perd dix points, et le retour en arrière n'en rend qu'une partie.
 
 Images par seconde, moteur de scène seul, 1920 × 1080, puce intégrée de Hibou (Ryzen 5 5500U) : 415 à 562, le 1 % le plus lent au-dessus de 240.
+Dans le vrai client Minecraft (même machine, même définition, en filmant) : 250 en moyenne sur l'aller-retour complet, le 1 % le plus lent 105, la pire image 18 ms. Le film se refait avec `outils/banc-pc/essai-jeu.py` (`lancer JAR`, `route passage`, `arreter`).
 Réseau : 17 Ko/s reçus en plein combat, 1,2 Ko/s envoyés. Premier chargement : 3,3 Mo, gardés ensuite.
 
 ## Limites
@@ -65,6 +66,8 @@ Réseau : 17 Ko/s reçus en plein combat, 1,2 Ko/s envoyés. Premier chargement 
 - On peut lever les yeux, mais le tir vise à l'horizontale et trouve seul la hauteur, comme le jeu d'origine.
 - Épisode 1 seulement (neuf niveaux) ; les autres se liraient pareil.
 - Quand personne n'est dedans, la partie attend : par la porte, on la voit arrêtée.
+- La flamme et le bruit du tir attendent la réponse du serveur (voir la mesure plus haut) ; la marche, elle, est devinée.
+- La partie à plusieurs n'est pas gardée sur disque ; la partie seul l'est.
 - Pas de menu : la difficulté se choisit au lancement (`--difficulte`).
 
 ## Le dialogue avec `pont`

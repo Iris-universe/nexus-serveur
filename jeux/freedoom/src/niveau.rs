@@ -112,7 +112,8 @@ pub fn scene(w: &Wad, f: &Fonds, carte: &str, titre: &str, n_ciel: usize) -> Opt
     let mut h0: Vec<Value> = inits.iter().map(|(h, v)| json!([h, v])).collect(); for (i, s) in c.secteurs.iter().enumerate() { h0.push(json!([h_lumiere(i), s.lumiere as f64 / 255.0])); }
     let decor = json!({"instances": inst, "horloges": h0, "ciel": {"haut": moyenne(0), "horizon": moyenne(im.h / 2), "bas": moyenne(im.h - 1), "image": "ciel", "tours": 1024.0 / im.l as f64, "milieu": 0.78, "hauteur": 0.98}, "penombre": [2.0, 2.5, 2.0], "brouillard": {"couleur": [0, 0, 0], "debut": 900.0, "fin": 1000.0}});
     let _ = Carte { ..c };
-    let porte_ = |id: &'static str| Porte { id, p: porte, yaw: la.to_degrees() };
+    // une porte regarde celui qui arrive : on entre dos à son sens
+    let porte_ = |id: &'static str| Porte { id, p: porte, yaw: (la.to_degrees() + 180.0).rem_euclid(360.0) };
     Some((Scene { nom: titre.into(), formes: fo, images, sons: f.sons.clone(), decor, boites: vec![], plan: Some(plan), depart: nv.depart, portes: vec![porte_("seul"), porte_("ensemble")], voyageur: "", commandes: json!([{"id": "agir", "nom": "Tirer"}, {"id": "servir", "nom": "Ouvrir"}]), reglages_images: regl, figures: Some(f.figures.clone()),
         reglages: Reglages { largeur: 1.0, hauteur: 56.0 * UH, oeil: 41.0 * UH, marche: 1.5625 / 0.09375 * 35.0 * U, course: 1.5625 / 0.09375 * 35.0 * U / 2.0, saut: 0.0, gravite: 1225.0 * UH, accel_sol: 0.0, accel_air: 0.0, marche_haute: 24.0 * UH, frottement: 0.90625f64.powf(35.0 / 60.0), cote: 0.8 },
         plus: json!({"jeu": true, "balance": {"oeil": 8.0 * UH, "periode": 20.0 / 35.0, "main": [16.0, 64.0 / 35.0]}}) }, nv))
