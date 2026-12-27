@@ -6,7 +6,7 @@ Un mod (`jeux/satisfactory`, SML 3.12) : aller d'une usine à un autre univers, 
 | --- | --- |
 | Une porte vers l'usine d'essai ou Freedoom : voir, entrer, agir, revenir à pied | essayé dans le moteur du jeu, hors écran |
 | Accueillir : un vrai Minecraft entre dans l'usine, voit l'hôte, est vu, sonne, arrête une machine | essayé dans le moteur avec une usine inventée, par internet ; environ 100 images par seconde côté Minecraft (RTX 5060) |
-| Lire les vrais bâtiments du jeu | écrit, compile ; **à essayer dans le vrai jeu** (l'outil des moddeurs n'a que des coquilles vides) |
+| Lire les vrais bâtiments du jeu | écrit, compile ; **posé dans un vrai jeu le 27/12, pas encore lancé** (l'outil des moddeurs n'a que des coquilles vides) |
 
 ## S'en servir
 
@@ -51,6 +51,7 @@ Rien n'y entre. Les portes sont dans `Saved/NexusPortes/<partie>.json`, les acte
 
 - Sans le jeu : `pont/essais/visite.rs` (un visiteur), `accueil.rs` (une usine inventée).
 - Dans le moteur : `outils/embarquer.sh`, puis `outils/nxp.sh envoyer compiler essai usine retour accueil` ; `accueil` attend `outils/venir.sh`.
+- Dans le vrai jeu : `outils/poser-tour.sh verifier|installer|retirer` (jeu fermé ; sauvegardes copiées et comparées d'abord). Journal : `Saved/Logs/FactoryGame.log`, lignes `LogNexusPortes`.
 - Un vrai Minecraft qui vient : `outils/banc-pc/essai-satisfactory.py`.
 
 ## D'autres jeux
