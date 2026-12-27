@@ -83,6 +83,8 @@ fn secret(d: &std::path::Path) -> [u8; 32] { let f = d.join("voyageur.cle"); if 
 #[no_mangle] pub extern "C" fn nx_morceau(v: *mut Visiteur, id: u32, r: *mut CMaille, origine: *mut f64) -> bool { sur(v, false, |v| { let Some(m) = v.v.as_ref().and_then(|x| x.morceaux.l.get(&id)) else { return false }; let q = &m.niveau; unsafe { for i in 0..3 { *origine.add(i) = m.origine[i] as f64; } *r = CMaille { sommets: q.sommets.as_ptr(), n: q.sommets.len() as u32, indices: q.indices.as_ptr(), ni: q.indices.len() as u32, parts: q.parts.as_ptr(), np: q.parts.len() as u32 }; } true }) }
 
 /// Pour les essais : combien de morceaux, d'octets reçus, et ce que contient chacun (ses noms).
+/// Ce qui bouge librement : (combien, messages, octets).
+pub fn choses(v: *mut Visiteur) -> Option<(usize, usize, usize)> { let c = &unsafe { v.as_mut() }?.v.as_ref()?.choses; Some((c.combien(), c.recus, c.octets)) }
 pub fn morceaux(v: *mut Visiteur) -> Option<(usize, usize, usize, HashMap<u32, (Vec<String>, usize)>)> { let v = unsafe { v.as_mut() }?.v.as_ref()?; let m = &v.morceaux; Some((m.l.len(), m.recus, m.octets, m.l.iter().map(|(k, x)| (*k, (x.noms.clone(), x.niveau.indices.len() / 6))).collect())) }
 fn rendre<T>(l: &[T], n: *mut u32) -> *const T { unsafe { *n = l.len() as u32; } if l.is_empty() { ptr::null() } else { l.as_ptr() } }
 /// Tout ce qui ne bouge jamais.

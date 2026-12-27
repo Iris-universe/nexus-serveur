@@ -50,6 +50,24 @@ NxAccueil* nx_accueil_ouvrir(NxMonde*, const char* options_json, const NxCorps* 
 void nx_accueil_fermer(NxAccueil*); const char* nx_accueil_etat(NxAccueil*);
 void nx_accueil_hote(NxAccueil*, const float p[3], float lacet, uint32_t allure, bool la); void nx_accueil_marche(NxAccueil*, uint16_t id, float allure);
 const NxVenu* nx_accueil_venus(NxAccueil*, uint32_t* n); const char* nx_accueil_geste(NxAccueil*); void nx_accueil_permettre(NxAccueil*, const char* gestes_json);
+// ---- héberger en direct : un jeu en marche (vivant.rs) ; docs/MOTEURS.md dit ce que la couche d'un moteur doit fournir ----
+// L'ordre : créer ; images, formes, fixes, murs, lumières, sons, cibles ; ouvrir ; puis à chaque image nx_vivant_choses, et lire venus et gestes. Repère du moteur, en mètres : le décalage vers la porte se fait ici.
+typedef struct NxVivant NxVivant;
+typedef struct { float couleur[4], lueur[3], metal, rugueux, seuil; int32_t image; uint8_t fondu, double_face, nu, rien; } NxVMatiere;   // couleurs linéaires ; image : nx_vivant_image, −1 aucune
+typedef struct { int32_t parent; float p[3], q[4], e[3], inverse[12]; } NxVOs;                                                        // au repos, par rapport à son parent (−1 : aucun)
+typedef struct { const NxSommet* sommets; uint32_t n; const uint32_t* indices; uint32_t ni; const NxPart* parts; uint32_t np; const NxVMatiere* matieres; uint32_t nm; const NxVOs* os; uint32_t nos; const uint16_t* liens; const float* poids; } NxVForme; // faces : sens anti-horaire vu de devant ; liens, poids : quatre par point
+typedef struct { uint16_t id, drapeaux; uint32_t forme; float p[3], q[4], e[3], bas[3], haut[3]; uint32_t os, n_os; } NxVChose;        // drapeaux : 1 solide (bas, haut : sa boîte autour de p, axes du monde), 2 déplacée d'un coup
+typedef struct { float p[3], q[4]; } NxVPose;
+typedef struct { float p[3], couleur[3], force, portee; uint32_t soleil; } NxVLumiere;                                                 // soleil : p est sa direction
+typedef struct { uint32_t id; float p[3], v[3], lacet; uint32_t allure /* 0 arrêt, 1 marche, 2 en l'air */, boutons /* 1 saut, 2 course, 4 agir */; } NxVVisiteur;
+NxVivant* nx_vivant_creer(NxMonde*, const char* options_json); // {nom, id, invitation, nouveau_code, seul, porte:[x,y,z], yaw, ciel, brouillard, voyageur:{marche, course, saut, gravite, hauteur, largeur, oeil, marche_haute}}
+int32_t nx_vivant_image(NxVivant*, uint32_t l, uint32_t h, const uint8_t* rgba); int32_t nx_vivant_forme(NxVivant*, const NxVForme*); // aussi pendant la partie ; −1 : refusée
+bool nx_vivant_fixe(NxVivant*, uint32_t forme, const float m[12]); void nx_vivant_murs(NxVivant*, const float* triangles, uint32_t n); void nx_vivant_lumiere(NxVivant*, const NxVLumiere*);
+int32_t nx_vivant_son(NxVivant*, uint32_t hz, const int16_t* ondes, uint32_t n); void nx_vivant_cible(NxVivant*, const char* id, const float p[3], float r, const char* mot);
+bool nx_vivant_ouvrir(NxVivant*); const char* nx_vivant_etat(NxVivant*); void nx_vivant_fermer(NxVivant*); // {ouvert, invitation, nom, cle, port, souci, venus, formes, images, choses}
+void nx_vivant_choses(NxVivant*, const NxVChose*, uint32_t n, const NxVPose* os, uint32_t n_os); void nx_vivant_bruit(NxVivant*, uint32_t son, const float p[3], float volume, float portee);
+const NxVVisiteur* nx_vivant_venus(NxVivant*, uint32_t* n); const char* nx_vivant_geste(NxVivant*); // {quoi: regarde | entre | sort | agit | menu | tombe, qui, …}, nul : plus rien
+void nx_vivant_placer(NxVivant*, uint32_t qui, const float p[3], float lacet); void nx_vivant_dire(NxVivant*, uint32_t qui, const char* json);
 #ifdef __cplusplus
 }
 #endif
