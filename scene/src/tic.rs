@@ -131,7 +131,7 @@ impl Nid {
         if h - self.voulu > 2.5 { self.veut = [0.0; 3]; }
         let (x, z) = (self.veut[0] / 100.0, self.veut[2] / 100.0); let n = x.hypot(z).min(1.0); if n > 0.02 { self.lacet = (-x).atan2(z) as f32; }
         let mut r = self.etre.r.clone(); let haut = self.veut[1] / 100.0; r.saut *= haut.max(0.0).sqrt(); let k = Commande { avance: (n * 127.0).round() as i8, boutons: if haut > 0.05 && r.saut > 0.0 { SAUT } else { 0 }, lacet: self.lacet, ..Default::default() };
-        marche(&mut self.c, &k, &r); if !self.c.p.iter().chain(&self.c.v).all(|x| x.is_finite()) || self.c.p[1] < -30.0 && s.plan.is_none() { self.c = Corps { p: s.depart, ..Default::default() }; } // tombé du monde : il repart, entier
+        marche(&mut self.c, &k, &r); if !self.c.p.iter().chain(&self.c.v).all(|x| x.is_finite()) || self.c.p[1] < -30.0 && s.plan.is_none() && s.arbre.is_none() { self.c = Corps { p: s.depart, ..Default::default() }; } // tombé du monde : il repart, entier
         self.geste = if !self.c.sol { 2 } else if self.c.v[0].hypot(self.c.v[2]) > 0.15 { 1 } else { 0 };
     }
     pub fn vu(&self) -> Option<Vu> { (self.la && self.seuil.is_none() || self.seuil.is_some() && !self.cache).then_some(Vu { p: self.c.p, lacet: self.lacet, geste: self.geste }) }

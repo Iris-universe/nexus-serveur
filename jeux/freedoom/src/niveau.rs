@@ -127,7 +127,7 @@ pub fn scene(w: &Wad, f: &Fonds, carte: &str, titre: &str, n_ciel: usize) -> Opt
         // le corps de Tic : les règles d'ici, donc pas de saut ; son dessin est une figure du jeu (bete.rs)
         tic: nexus_scene::tic::Etre { forme: String::new(), axes: "x,z".into(), r: Reglages { largeur: crate::bete::LARGE * U, hauteur: crate::bete::HAUT * UH, oeil: 20.0 * UH, marche: 3.4, course: 3.4, saut: 0.0, gravite: 1225.0 * UH, marche_haute: 24.0 * UH, ..Default::default() }, ..Default::default() },
         reglages,
-        plus: json!({"jeu": true, "balance": {"oeil": 8.0 * UH, "periode": 20.0 / 35.0, "main": [16.0, 64.0 / 35.0]}}) }, nv))
+        plus: json!({"jeu": true, "balance": {"oeil": 8.0 * UH, "periode": 20.0 / 35.0, "main": [16.0, 64.0 / 35.0]}}), ..Default::default() }, nv))
 }
 fn droite(x: f64, y: f64, dx: f64, dy: f64) -> [f64; 3] { let g = dx.hypot(dy).max(1e-9); [dy / g, -dx / g, (dy * x - dx * y) / g] }
 /// Garde ce qui est à droite : n·p ≥ d.

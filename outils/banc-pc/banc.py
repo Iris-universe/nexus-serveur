@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """banc.py : les images par seconde sur un VRAI PC modeste. Le serveur d'essai et le jeu tournent là-bas (Hibou : Ryzen 5 5500U, puce graphique intégrée, 8 Go), dans un conteneur, en 1080p, sans toucher à son écran.
   banc.py fabriquer [MOD…]        le monde et ses scènes, une fois ; MOD : dossiers de ~/.cache/universel/mods, que le joueur n'aura pas
-  banc.py servir monde|monde-mods le serveur d'essai, avec le monde déjà fait (JAR_SERVEUR= un autre mod ; USINE=1 ou JEU=1 : avec une porte vers l'usine, ou vers le jeu ; AUTRE=1 : un deuxième serveur Minecraft, « bob »)
+  banc.py servir monde|monde-mods le serveur d'essai, avec le monde déjà fait (JAR_SERVEUR= un autre mod ; USINE=1 ou JEU=1 : avec une porte vers l'usine, ou vers le jeu, LEQUEL=freedoom|librequake ; AUTRE=1 : un deuxième serveur Minecraft, « bob »)
   banc.py libre | rendre          arrêter les modèles de langue de Hibou (ils prennent sa mémoire graphique) | les remettre (de toute façon remis au bout de 90 min)
   banc.py jeu NOM [--options "a:1 b:2"] [--scenes vide,terrain,…] [--mem 5120] [--jar X.jar] [--jvm "-D…"] [--mods-moins a,b] [--plus UN.jar] [--config DOSSIER] [--garder] [--lieux "nom=monde,x,y,z,lacet,tangage;…" : des scènes de plus] [--accent : un dossier de jeu accentué]
                                   lance le jeu, passe les scènes, écrit /tmp/banc-pc/NOM.json, NOM.txt et une photo par scène
@@ -54,9 +54,9 @@ def servir(quoi):
         subprocess.run(["portable", f"cat > {L}/serveur/voisins.json"], input=json.dumps({"port": 26692, "ecoute": "127.0.0.1", "voisins": {"usine": {"url": "http://127.0.0.1:26693", "cle": cle}}}), text=True, check=True)
         la(f"docker rm -f {C}u; docker run -d --name {C}u --network host --cpuset-cpus 8-11 -v {L}/outils:/o nexus-banc /o/usine --ecoute 127.0.0.1:26693 --voisin atelier={cle}")
     if os.environ.get("JEU"):   # un vrai jeu derrière la porte (jeux/freedoom) ; JEU="--triche 2 …" : ses options
-        import secrets; cle = secrets.token_hex(32); prets = Path.home() / ".cache/nexus-jeu/pret"; prog = max((Path.home() / ".cache/cargo-cibles/nexus-jeu").glob("*/nexus-freedoom"), key=os.path.getmtime); la(f"mkdir -p {L}/freedoom")
-        subprocess.run(["rsync", "-a", "-e", e, str(prog), str(prets / "pont"), str(prets / "freedoom1.wad"), f"{h}:{L}/freedoom/"], check=True); subprocess.run(["portable", f"cat > {L}/serveur/voisins.json"], input=json.dumps({"port": 26692, "ecoute": "127.0.0.1", "voisins": {"freedoom": {"url": "http://127.0.0.1:26693", "cle": cle}}}), text=True, check=True)
-        la(f"docker rm -f {C}u; docker run -d --name {C}u --network host --cpuset-cpus 8-11 -v {L}/freedoom:/f nexus-banc /f/nexus-freedoom --prets /f --parties /f/parties --ecoute 127.0.0.1:26693 --voisin atelier={cle} {os.environ['JEU'] if os.environ['JEU'] != '1' else ''}")
+        import secrets; cle = secrets.token_hex(32); nj = os.environ.get("LEQUEL", "freedoom"); prets, prog, avec = {"freedoom": (".cache/nexus-jeu/pret", "nexus-jeu", ["pont", "freedoom1.wad"]), "librequake": (".cache/nexus-librequake/pret", "nexus-quake", ["pont", "id1"])}[nj]; prets = Path.home() / prets; prog = max((Path.home() / ".cache/cargo-cibles" / prog).glob(f"*/nexus-{nj}"), key=os.path.getmtime); la(f"mkdir -p {L}/{nj}")
+        subprocess.run(["rsync", "-a", "-e", e, str(prog), *[str(prets / x) for x in avec], f"{h}:{L}/{nj}/"], check=True); subprocess.run(["portable", f"cat > {L}/serveur/voisins.json"], input=json.dumps({"port": 26692, "ecoute": "127.0.0.1", "voisins": {nj: {"url": "http://127.0.0.1:26693", "cle": cle}}}), text=True, check=True)
+        la(f"docker rm -f {C}u; docker run --rm -v {L}/{nj}:/f nexus-banc rm -rf /f/parties; docker run -d --name {C}u --network host --cpuset-cpus 8-11 -v {L}/{nj}:/f nexus-banc /f/nexus-{nj} --prets /f --parties /f/parties --ecoute 127.0.0.1:26693 --voisin atelier={cle} {os.environ['JEU'] if os.environ['JEU'] != '1' else ''}")
     if os.environ.get("AUTRE"):   # un deuxième serveur Minecraft, à côté : l'autre machine (essai-portes.py)
         import secrets; cle = secrets.token_hex(32); f = f"{L}/serveur/voisins.json"; d0 = json.loads(la(f"cat {f}") or "null") or {"port": 26692, "ecoute": "127.0.0.1", "voisins": {}}; d0["public"] = f"127.0.0.1:{PORT}"; d0["voisins"]["bob"] = {"url": "http://127.0.0.1:26697", "cle": cle}
         pose = lambda p, t: subprocess.run(["portable", f"cat > {p}"], input=t, text=True, check=True); pose(f, json.dumps(d0)); B2 = f"{L}/autre"; la(f"docker rm -f {C}b; rm -rf {B2}; mkdir -p {B2}/univers; cp -r {L}/serveur/mods {B2}/; ln -s /l/libraries {B2}/libraries; echo eula=true > {B2}/eula.txt; echo accepts-transfers=true >> {L}/serveur/server.properties")
@@ -67,7 +67,7 @@ def servir(quoi):
     (T / "tunnel.pid").write_text(str(ssh("-L", f"{RCL}:127.0.0.1:{RC}", *(["-L", f"{LOCAL[5]}:127.0.0.1:{RC + 5}"] if os.environ.get("AUTRE") else [])).pid)); attendre()
     # une porte de plus, qui donne sur le sol d'un vrai paysage
     print("serveur prêt ;", rcon(f"execute positioned 590.5 {Y} 200.5 rotated 0 0 run nexus porte simple ici minecraft:overworld 3000 -9999 3000")[0])
-    if os.environ.get("JEU"): time.sleep(15); print(rcon(f"execute positioned 610.5 {Y} 200.5 rotated 0 0 run nexus porte simple freedoom scene:seul 0 0 0")[0])
+    if os.environ.get("JEU"): time.sleep(15); print(rcon(f"execute positioned 610.5 {Y} 200.5 rotated 0 0 run nexus porte simple {os.environ.get('LEQUEL', 'freedoom')} scene:seul 0 0 0")[0])
     if os.environ.get("USINE"): time.sleep(15); print(rcon(f"execute positioned 610.5 {Y} 200.5 rotated 0 0 run nexus porte simple usine scene:minecraft 0 0 0")[0])
 def attendre(p=None):
     for i in range(420):

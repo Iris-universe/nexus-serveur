@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Tout l'univers est un nid : un Tic D'ESSAI se promène dans Minecraft sans rien de posé, passe une porte, vit dans l'usine, rentre. Réseau coupé (sinon il refuse de partir).
-  nexus-banc sur dysno outils/banc-pc/isole.sh essai-tic-univers.py mc | univers | freedoom | pannes | etranger        une minute environ chacun ; plusieurs à la fois avec BANC=1…
+  nexus-banc sur dysno outils/banc-pc/isole.sh essai-tic-univers.py mc | univers | freedoom | librequake | pannes | etranger        une minute environ chacun ; plusieurs à la fois avec BANC=1…
 Il faut le mod et l'usine compilés (BIN/usine) et nexus-lien (lien/dist)."""
 import base64, importlib.util, json, os, re, secrets, shutil, signal, socket, struct, subprocess, sys, tempfile, threading, time
 from pathlib import Path
@@ -10,7 +10,7 @@ BIN = Path(os.environ.get("BIN", "/tmp/cargo-nexus-tic")); LIEN = v.R / "lien/di
 jeu = lambda: n.jeu("a"); la = lambda: jeu().get("la"); corps = lambda: v.combien("a", "@e[type=nexus:promeneur]")
 
 # --- un univers du kit, et quelqu'un qui le regarde
-KIT = {"usine": [BIN / "usine"], "freedoom": [BIN / "nexus-freedoom", "--prets", "/prets", "--parties", U / "parties"]}; QUI = "usine"
+KIT = {"usine": [BIN / "usine"], "freedoom": [BIN / "nexus-freedoom", "--prets", "/prets", "--parties", U / "parties"], "librequake": [BIN / "nexus-librequake", "--prets", os.environ.get("QUAKE", "/quake"), "--parties", U / "parties"]}; QUI = "usine"
 def usine():
     U.mkdir(exist_ok=True); n.NP["usine"] = subprocess.Popen([*KIT[QUI], "--id", "usine", "--ecoute", f"127.0.0.1:{PU}", "--voisin", f"atelier={SECRET}", "--joindre", f"atelier=http://127.0.0.1:{PA}", "--lien", LIEN, "--cle", U / "univers.cle"], stdout=open(W / "usine.log", "a"), stderr=subprocess.STDOUT); return n.NP["usine"]
 def fichier(): return next((f for f in U.glob("tic/*.json") if f.name != "cles.json"), None)
@@ -36,9 +36,9 @@ class Regard(threading.Thread):
                     if "formes" in o: s.formes = list(o["formes"]); s.gens, s.place = {}, {}; s.entre and s.dire({"t": "entre"})
                     elif t == "voyageur": s.gens[o["id"]] = o.get("forme")
                     elif t == "part": s.gens.pop(o["id"], None); s.place.pop(o["id"], None)
-                elif q == 2 and b[0] == 1 and not b[13] & 1:
-                    k, = struct.unpack_from("<H", b, 14)
-                    for i, x, y, z, l, a in struct.iter_unpack("<HffffB", b[16:16 + 19 * k]): s.place.setdefault(i, []).append((x, y, z, a))
+                elif q == 2 and b[0] == 1:
+                    d = 14 + 72 * (b[13] & 1); k, = struct.unpack_from("<H", b, d); d += 2
+                    for i, x, y, z, l, a in struct.iter_unpack("<HffffB", b[d:d + 19 * k]): s.place.setdefault(i, []).append((x, y, z, a))
                 elif q == 2 and b[0] == 2:
                     k, = struct.unpack_from("<H", b, 9); o = 11
                     for _ in range(k):
@@ -85,6 +85,9 @@ def univers():
 def freedoom():
     global QUI, SORTE; QUI, SORTE = "freedoom", "simple"; debut(True); n.veut("na"); ok("la porte s'ouvre sur Freedoom", porte(), PORTE()); R = Regard("ensemble", True); ok("quelqu'un y joue", attendre(lambda: "1 est entré" in (W / "usine.log").read_text(), 20), (W / "usine.log").read_text()[-500:]); ok("il y va", part(16), n.detail() + (W / "usine.log").read_text()[-600:]); ok("dessiné comme les bêtes d'ici", attendre(lambda: R.gens.get(0) == "figure", 6), R.gens)
     ok("il y marche, une image après l'autre", attendre(lambda: len(R.place.get(0, [])) > 60, 12) and len({q[3] for q in R.place[0]}) == 3, {q[3] for q in R.place.get(0, [])}); l = R.place.get(0, []); d = [max(q[i] for q in l) - min(q[i] for q in l) for i in range(3)] if l else []; print("    parcouru", [round(q, 1) for q in d]); ok("pour de vrai", l and max(d) > 1.5, d); ok("il rentre, entier", n.ici("na", 45), n.detail()); ok("plus personne", attendre(lambda: 0 not in R.gens, 6), R.gens); ok("Freedoom n'a pas bronché", n.NP["usine"].poll() is None and "panicked" not in (W / "usine.log").read_text())
+def librequake():
+    global QUI, SORTE; QUI, SORTE = "librequake", "simple"; debut(True); n.veut("na"); lu = lambda: (W / "usine.log").read_text(); ok("la porte s'ouvre sur LibreQuake", porte(), PORTE()); R = Regard("ensemble", True); ok("quelqu'un y joue", attendre(lambda: "1 est entré" in lu(), 30), lu()[-500:]); ok("il y va", part(16), n.detail() + lu()[-600:]); ok("en petite bête", attendre(lambda: R.gens.get(0) == "tic", 6) and "tic" in R.formes, R.gens)
+    ok("il y marche", attendre(lambda: len(R.place.get(0, [])) > 60, 12), len(R.place.get(0, []))); l = R.place.get(0, []); d = [max(q[i] for q in l) - min(q[i] for q in l) for i in range(3)] if l else []; print("    parcouru", [round(q, 1) for q in d]); ok("pour de vrai, sur le sol", l and max(d) > 1.5 and min(q[1] for q in l) > -200, d); ok("il rentre, entier", n.ici("na", 45), n.detail()); ok("plus personne", attendre(lambda: 0 not in R.gens, 6), R.gens); ok("LibreQuake n'a pas bronché", n.NP["usine"].poll() is None and "panicked" not in lu())
 def pannes():
     debut(True); n.veut("na"); ok("la porte s'ouvre", porte(), PORTE()); ok("il est dans l'usine", part(9999), n.detail()); u = n.NP["usine"]; u.kill(); u.wait(); time.sleep(2); ok("usine tuée net : personne ne le recrée", [c for c in chez() if c != "nu"] == [], n.detail()); usine(); ok("elle repart : il s'y réveille", n.ici("nu", 30), n.detail())
     # sa volonté est là-bas : on la lui change en lui faisant croire à une minute plus tard, comme le ferait le temps
@@ -115,7 +118,7 @@ def etranger():
     ouvre(); pars(12); ok("il y retourne", n.ici("nu", 40), n.detail()); r = rcon("a", f"nexus tic confiance {u} non"); ok("on dit non pendant qu'il y est : il rentre quand même", "n'ira plus" in r and n.ici("na", 50), r + n.detail()); ouvre(); pars(5); ok("et n'y retourne plus", n.reste("na", 12), n.detail()); ok("le oui était gardé hors du monde, avec la clé", (v.D / "a/nexus/tic/confiance.json").read_text() == "{}")
 if __name__ == "__main__":
     t0 = time.time(); tmp = tempfile.mkdtemp()
-    try: {"mc": mc, "univers": univers, "freedoom": freedoom, "pannes": pannes, "etranger": etranger}[sys.argv[1]](); fin()
+    try: {"mc": mc, "univers": univers, "freedoom": freedoom, "librequake": librequake, "pannes": pannes, "etranger": etranger}[sys.argv[1]](); fin()
     finally:
         for p in [*n.NP.values(), *v.P.values()]: p.kill()
         shutil.rmtree(tmp)
