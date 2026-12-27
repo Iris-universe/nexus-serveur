@@ -1,6 +1,6 @@
 //! Un univers sur un port : `POST /etat` (le courrier signé du multivers), `GET /f/EMPREINTE` (formes, sons, décor), `/scene` (WebSocket), le reste : la page web.
 //! Le serveur tient les règles : il refait chaque pas des voyageurs, et ne croit d'eux que leurs touches.
-use crate::{hote::{self, Hote}, forme::{Forme, V3}, pas::{self, Boite, Commande, Corps, Plan, Reglages}};
+use crate::{hote::{self, Hote}, forme::{Forme, V3}, pas::{self, Boite, Commande, Corps, Plan, Reglages}, tic::{self, Etre, Vu}};
 use futures_util::{SinkExt, StreamExt};
 use hmac::{Hmac, Mac};
 use serde_json::{json, Value};
@@ -22,6 +22,7 @@ const VISITEURS: usize = 32;
     pub boites: Vec<Boite>, pub reglages: Reglages, pub depart: [f64; 3], pub portes: Vec<Porte>, pub voyageur: &'static str, pub commandes: Value,
     /** Des salles et des murs dans tous les sens, au lieu des boîtes. */ pub plan: Option<Arc<Plan>>, /** Comment se lit une image : {nom: {net, bord, suite, periode}}. */ pub reglages_images: BTreeMap<String, Value>,
     /** Les images découpées que `figures` et `calques` désignent par leur rang. */ pub figures: Option<Value>, /** Ajouté tel quel à « voyageur » : balance, jeu… */ pub plus: Value,
+    /** Le corps de Tic ici (tic.rs). Rien à dire pour qu'il puisse venir. */ pub tic: Etre,
 }
 /// Une image dressée face au joueur : une créature, un objet, un projectile. `f` : son rang dans `Scene.figures` ; `drapeaux` : 1 barre la route, 2 presque invisible, 4 file droit, 8 vit.
 #[derive(Clone, Copy, PartialEq, Debug)] pub struct Figure { pub id: u16, pub f: u16, pub p: [f32; 3], pub lacet: u8, pub lum: u8, pub drapeaux: u8, pub demi: u8 }
@@ -64,6 +65,16 @@ pub trait Univers: Send + 'static {
     fn corrige(&mut self, _qui: u16, _c: &mut Corps) {}
     /// Ce qui bouge librement autour de lui : (numéro de version, heure, tout). Seuls les changements partent.
     fn figures(&self, _qui: u16) -> Option<(u64, f64, &[Figure])> { None }
+
+    // --- Tic (tic.rs) : tout l'univers est son nid. Rien d'obligatoire. ---
+    /// Le lieu où il est : une seule partie, un seul niveau à la fois.
+    fn tic_lieu(&mut self) -> usize { 0 }
+    /// Ce visiteur-là est-il au même endroit que lui ?
+    fn tic_voit(&self, _qui: u16) -> bool { true }
+    /// Un pas de son corps, dans la physique d'ici.
+    fn tic_marche(&mut self, c: &mut Corps, k: &Commande, r: &Reglages, s: &Scene, _heure: f64) { match &s.plan { Some(p) => pas::pas_plan(c, k, r, p, &[], &|_| 0.0), None => pas::pas(c, k, r, &s.boites, &|x| self.vitesse(x)) } }
+    /// Où il est, pour un univers qui le montre à sa façon (`Etre::forme` vide). None : il n'est pas là.
+    fn tic(&mut self, _vu: Option<Vu>) {}
 }
 
 /// Quatre versions du même monde. `Plat` : pas de 3D, une couleur et une boîte par forme.
@@ -77,11 +88,11 @@ impl Version {
     }
 }
 struct Fichier { genre: &'static str, gz: Vec<u8> }
-struct Session { tx: mpsc::Sender<Message>, corps: Option<Corps>, file: VecDeque<Commande>, ack: u32, lacet: f32, budget: f64, entree: Instant, vu: HashMap<u16, ([f32; 4], u8)>, gestes: f64, saute: u32, lieu: usize, genre: Version, attend: bool, figures: HashMap<u16, Figure>, version: u64 }
-struct Etat { sessions: HashMap<u16, Session>, suivant: u16, univers: Box<dyn Univers> }
+struct Session { tx: mpsc::Sender<Message>, corps: Option<Corps>, file: VecDeque<Commande>, ack: u32, lacet: f32, budget: f64, entree: Instant, vu: HashMap<u16, ([f32; 4], u8)>, gestes: f64, saute: u32, lieu: usize, genre: Version, attend: bool, figures: HashMap<u16, Figure>, version: u64, tic: bool }
+struct Etat { sessions: HashMap<u16, Session>, suivant: u16, univers: Box<dyn Univers>, tic: Option<tic::Nid> }
 struct Lieu { scene: Scene, bienvenue: HashMap<Version, Value> }
-struct Maison { etat: Mutex<Etat>, fichiers: HashMap<String, Fichier>, lieux: Vec<Lieu>, debut: Instant, id: String, nom: String, page: Option<&'static str>, entree: String, voisins: HashMap<String, String>, hote: Option<Arc<Hote>> }
-#[derive(Default)] pub struct Options { pub id: String, pub ecoute: String, /** Où un joueur nous joint, si ce n'est pas par la liaison. */ pub adresse: String, /** voisin → clé partagée (voisins.json) */ pub voisins: HashMap<String, String>, /** nexus-lien et le fichier de clé. */ pub lien: Option<(String, String)>, pub page: Option<&'static str>,
+struct Maison { etat: Mutex<Etat>, fichiers: HashMap<String, Fichier>, lieux: Vec<Lieu>, debut: Instant, id: String, nom: String, page: Option<&'static str>, entree: String, voisins: HashMap<String, String>, joindre: HashMap<String, String>, hote: Option<Arc<Hote>>, poste: mpsc::UnboundedSender<(String, Value)> }
+#[derive(Default)] pub struct Options { pub id: String, pub ecoute: String, /** Où un joueur nous joint, si ce n'est pas par la liaison. */ pub adresse: String, /** voisin → clé partagée (voisins.json) */ pub voisins: HashMap<String, String>, /** voisin → où le joindre : Tic peut alors rentrer chez lui par là. */ pub joindre: HashMap<String, String>, /** Tic ne vient pas ici. */ pub sans_tic: bool, /** nexus-lien et le fichier de clé. */ pub lien: Option<(String, String)>, pub page: Option<&'static str>,
     /** Le nom montré, sinon celui de la scène. */ pub nom: Option<String>, /** Hébergé par quelqu'un, sans réglage : hote.rs. */ pub chez_soi: bool, /** Sur invitation. */ pub code: Option<String>, pub relais: bool, pub salon: Option<String>, pub verrou: Option<std::fs::File> }
 
 fn empreinte(b: &[u8]) -> String { hex::encode(Sha256::digest(b)) }
@@ -91,7 +102,7 @@ fn sorties(p: [f64; 3]) -> [f64; 3] { p.map(|x| (x * 1000.0).round() / 1000.0) }
 pub async fn servir(mut u: Box<dyn Univers>, o: Options) -> std::io::Result<()> {
     let mut fichiers: HashMap<String, Fichier> = HashMap::new(); let mut lieux = vec![];
     let mut ranger = |b: Vec<u8>, genre| { let e = empreinte(&b); let n = fichiers.entry(e.clone()).or_insert_with(|| Fichier { genre, gz: gz(&b) }).gz.len(); json!({"sha": e, "octets": b.len(), "gz": n}) };
-    for lieu in 0..u.lieux() { let scene = u.scene_de(lieu); let mut bienvenue = HashMap::new();
+    for lieu in 0..u.lieux() { let mut scene = u.scene_de(lieu); if scene.tic.accueille && scene.tic.forme == "tic" { scene.formes.entry("tic".into()).or_insert_with(tic::creature); } let mut bienvenue = HashMap::new();
     let decor = ranger(scene.decor.to_string().into_bytes(), "application/json"); let sons: BTreeMap<_, _> = scene.sons.iter().map(|(k, b)| (k.clone(), ranger(b.clone(), "audio/wav"))).collect();
     let images: BTreeMap<_, _> = scene.images.iter().map(|(k, b)| { let mut v = ranger(b.clone(), "image/png"); if let Some(Value::Object(r)) = scene.reglages_images.get(k) { v.as_object_mut().unwrap().extend(r.clone()); } (k.clone(), v) }).collect();
     let r = &scene.reglages; let boites: Vec<_> = scene.boites.iter().map(|b| if b.h == 0 { json!([b.a[0], b.a[1], b.a[2], b.b[0], b.b[1], b.b[2]]) } else { json!([b.a[0], b.a[1], b.a[2], b.b[0], b.b[1], b.b[2], b.h, b.dir[0], b.dir[1], b.dir[2]]) }).collect(); let boites = ranger(match &scene.plan { Some(p) => json!({"boites": boites, "plan": pas::en_json(p)}), None => json!(boites) }.to_string().into_bytes(), "application/json"); let figures = scene.figures.as_ref().map(|f| ranger(f.to_string().into_bytes(), "application/json"));
@@ -110,11 +121,17 @@ pub async fn servir(mut u: Box<dyn Univers>, o: Options) -> std::io::Result<()> 
     let mut liaison = None; if o.lien.is_some() { match hote::lier(&o, &nom, port).await { Ok(x) => liaison = Some(x), Err(e) if o.chez_soi => return Err(std::io::Error::other(e.to_string())), Err(e) => eprintln!("liaison : {e}") } }
     let hote = liaison.as_ref().map(|x| x.0.clone()); let entree = if !o.adresse.is_empty() { format!("scene:{}", o.adresse) } else if let Some(h) = &hote { h.entree() } else { format!("scene:127.0.0.1:{port}") }; let (id, nom) = hote.as_ref().map_or((o.id.clone(), nom), |h| (h.id.clone(), h.nom.clone()));
     if let Some(h) = &hote { println!("clé {}", h.moi); if o.chez_soi { println!("\n  « {nom} » est ouvert{}.\n{}  Ctrl+C pour fermer : les visiteurs rentrent chez eux.\n", if h.code.is_some() { " sur invitation" } else { " à tous" }, match h.invitation() { Some(c) => format!("  Le code à donner : {c}\n  Dans Minecraft : /nexus multivers rejoindre CODE\n"), None => "  Il apparaît tout seul dans la tablette et les portails des autres.\n".into() }); } }
-    let m = Arc::new(Maison { etat: Mutex::new(Etat { sessions: HashMap::new(), suivant: 1, univers: u }), fichiers, lieux, debut: Instant::now(), page: if o.code.is_some() { None } else { o.page }, id, nom, entree, voisins: o.voisins, hote });
+    // Tic : son nid parle à un port à lui, sur cette machine seulement, avec une clé
+    let nl = TcpListener::bind("127.0.0.1:0").await?; let nid = o.lien.as_ref().filter(|_| !o.sans_tic && lieux.iter().any(|l| l.scene.tic.accueille)).and_then(|(p, cle)| Some(tic::Nid::new(&id, p.into(), std::path::Path::new(cle).with_file_name("tic"), o.voisins.keys().cloned().collect(), hote::hasard(24).ok()?, nl.local_addr().ok()?.port())));
+    let (poste, colis) = mpsc::unbounded_channel();
+    let m = Arc::new(Maison { etat: Mutex::new(Etat { sessions: HashMap::new(), suivant: 1, univers: u, tic: nid }), joindre: o.joindre, poste, fichiers, lieux, debut: Instant::now(), page: if o.code.is_some() { None } else { o.page }, id, nom, entree, voisins: o.voisins, hote });
     { let m = m.clone(); std::thread::spawn(move || boucle(m)); }
+    if m.etat.lock().unwrap().tic.is_some() { tokio::spawn(facteur(m.clone(), colis)); let m = m.clone(); tokio::spawn(async move { let mut b = tokio::time::interval(Duration::from_secs(1)); loop { tokio::select! {
+        _ = b.tick() => if let Some(t) = &mut m.etat.lock().unwrap().tic { t.eveiller(); },
+        x = nl.accept() => if let Ok((t, _)) = x { let m = m.clone(); tokio::spawn(async move { let _ = timeout(Duration::from_secs(8), ecouter_nid(m, t)).await; }); } } } }); }
     { let m = m.clone(); let chez_soi = o.chez_soi; tokio::spawn(async move { arret().await; if chez_soi { println!("Fermeture…"); }
         // les visiteurs d'abord : leur jeu voit la ligne se fermer et les ramène à leur porte
-        m.etat.lock().unwrap().sessions.clear(); if let Some((h, mut p, ecrit)) = liaison { if chez_soi { h.adieu().await; } tokio::time::sleep(Duration::from_millis(300)).await; ecrit.abort(); let _ = timeout(Duration::from_secs(4), p.wait()).await; } std::process::exit(0); }); }
+        coucher(&m).await; m.etat.lock().unwrap().sessions.clear(); if let Some((h, mut p, ecrit)) = liaison { if chez_soi { h.adieu().await; } tokio::time::sleep(Duration::from_millis(300)).await; ecrit.abort(); let _ = timeout(Duration::from_secs(4), p.wait()).await; } std::process::exit(0); }); }
     loop { let (t, _) = l.accept().await?; let m = m.clone(); tokio::spawn(async move { let _ = t.set_nodelay(true); if let Err(e) = recevoir(m, t).await { if std::env::var("BAVARD").is_ok() { eprintln!("{e}"); } } }); }
 }
 
@@ -129,19 +146,24 @@ fn boucle(m: Arc<Maison>) {
     let mut n = 0u64; let mut avant = 0.0;
     loop {
         n += 1; let but = n as f64 / 60.0; let ici = m.debut.elapsed().as_secs_f64(); if but > ici { std::thread::sleep(Duration::from_secs_f64(but - ici)); } else if ici - but > 0.5 { n = (ici * 60.0) as u64; }
-        let h = m.debut.elapsed().as_secs_f64(); let dt = h - avant; avant = h; let mut g = m.etat.lock().unwrap(); let Etat { sessions, univers, .. } = &mut *g; let mut e = Envoi::default(); univers.tour(h, &mut e);
+        let h = m.debut.elapsed().as_secs_f64(); let dt = h - avant; avant = h; let mut g = m.etat.lock().unwrap(); let Etat { sessions, univers, tic, .. } = &mut *g; let mut e = Envoi::default(); univers.tour(h, &mut e);
         for (i, s) in sessions.iter_mut() { s.budget = (s.budget + dt * 60.0 * 1.03).min(45.0); s.gestes = (s.gestes + dt * 8.0).min(12.0); let ou = univers.lieu(*i);
             // un autre lieu : la même liaison, une autre scène ; ses pas ne comptent plus tant qu'il ne l'a pas chargée
-            if ou != s.lieu { s.lieu = ou; s.file.clear(); s.figures.clear(); s.version = 0; s.attend = s.corps.is_some(); univers.change(*i); accueillir(&m, &**univers, *i, s, h); }
+            if ou != s.lieu { s.lieu = ou; s.file.clear(); s.figures.clear(); s.version = 0; s.attend = s.corps.is_some(); s.tic = false; univers.change(*i); accueillir(&m, &**univers, *i, s, h); }
             let Some(c) = &mut s.corps else { continue }; univers.corrige(*i, c); if s.attend { continue; } let scene = &m.lieux[ou].scene;
             // un pas par touche reçue, jamais plus que le temps écoulé : aller plus vite que les règles ne sert à rien
             while s.budget >= 1.0 { let Some(k) = s.file.pop_front() else { break }; s.budget -= 1.0; univers.marche(*i, c, &k, scene, h); s.ack = k.seq; s.lacet = k.lacet; if c.p[1] < -30.0 && scene.plan.is_none() { *c = Corps { p: scene.depart, ..Default::default() }; } } }
+        // Tic : son corps fait un pas dans la même physique que tout le monde
+        let mut vu = None; if let Some(t) = tic { let ou = univers.tic_lieu(); let scene = &m.lieux[ou].scene; for v in e.tous.iter().chain(e.un.iter().map(|x| &x.1)) { t.entendre(v); }
+            let gens = sessions.iter().filter(|(i, s)| s.lieu == ou && univers.tic_voit(**i)).filter_map(|(_, s)| s.corps.as_ref().map(|c| (c.p, c.v[0].hypot(c.v[2]) > 0.4))).collect(); let allures: HashMap<u16, f64> = if t.la && n % 30 == 0 { t.horloges().map(|x| (x, univers.vitesse(x))).collect() } else { HashMap::new() };
+            t.tour(h, ou, scene, gens, sessions.len(), &allures, &mut |c, k, r| univers.tic_marche(c, k, r, scene, h)); vu = t.vu(); univers.tic(vu);
+            for (i, s) in sessions.iter_mut() { let voit = !t.forme().is_empty() && vu.is_some() && s.lieu == ou && univers.tic_voit(*i); if voit != s.tic { s.tic = voit; s.vu.remove(&0); let _ = s.tx.try_send(Message::Text(if voit { json!({"t": "voyageur", "id": 0, "forme": t.forme()}) } else { json!({"t": "part", "id": 0}) }.to_string())); } } }
         diffuser(sessions, e);
         for (i, s) in sessions.iter_mut() { if let Some((v, t, l)) = univers.figures(*i) { if v != s.version { s.version = v; montrer(s, t, l); } } }
-        if n % 3 == 0 && sessions.values().any(|s| s.corps.is_some()) {
+        if n % 3 == 0 && (vu.is_some() || sessions.values().any(|s| s.corps.is_some())) { let lui = vu.map(|v| (0u16, [v.p[0] as f32, v.p[1] as f32, v.p[2] as f32, v.lacet], v.geste));
             let tous: Vec<(u16, [f32; 4], u8)> = sessions.iter().filter_map(|(i, s)| s.corps.as_ref().map(|c| (*i, [c.p[0] as f32, c.p[1] as f32, c.p[2] as f32, s.lacet], if !c.sol { 2 } else if c.v[0].hypot(c.v[2]) > 0.4 { 1 } else { 0 }))).collect();
             for (i, s) in sessions.iter_mut() { let mut b = vec![1u8]; b.extend(h.to_le_bytes()); b.extend(s.ack.to_le_bytes()); match &s.corps { Some(c) => { b.push(1 | (c.sol as u8) << 1); for x in c.p.iter().chain(&c.v).chain(&c.porte) { b.extend(x.to_le_bytes()); } } None => b.push(0) }
-                let l: Vec<_> = tous.iter().filter(|x| x.0 != *i && s.vu.get(&x.0) != Some(&(x.1, x.2))).collect(); if s.corps.is_none() && l.is_empty() { s.saute += 1; if s.saute < 20 { continue; } } s.saute = 0;
+                let l: Vec<_> = tous.iter().chain(lui.iter().filter(|_| s.tic)).filter(|x| x.0 != *i && s.vu.get(&x.0) != Some(&(x.1, x.2))).collect(); if s.corps.is_none() && l.is_empty() { s.saute += 1; if s.saute < 20 { continue; } } s.saute = 0;
                 b.extend((l.len() as u16).to_le_bytes()); for x in l { b.extend(x.0.to_le_bytes()); for v in x.1 { b.extend(v.to_le_bytes()); } b.push(x.2); s.vu.insert(x.0, (x.1, x.2)); } let _ = s.tx.try_send(Message::Binary(b)); }
         }
     }
@@ -188,7 +210,7 @@ async fn visite(m: Arc<Maison>, t: TcpStream) -> R {
     let moi = { let mut g = m.etat.lock().unwrap(); if g.sessions.len() >= VISITEURS { None } else {
         let mut i = g.suivant; while i == 0 || g.sessions.contains_key(&i) { i = i.wrapping_add(1); } g.suivant = i.wrapping_add(1); let h = m.debut.elapsed().as_secs_f64();
         let visiteur = b["visiteur"].as_str().filter(|x| x.len() == 64 && x.bytes().all(|c| c.is_ascii_hexdigit())).unwrap_or(""); let porte: String = b["porte"].as_str().unwrap_or("").chars().take(40).collect(); g.univers.arrive(i, visiteur, &porte);
-        let s = Session { tx: tx.clone(), corps: None, file: VecDeque::new(), ack: 0, lacet: 0.0, budget: 0.0, entree: Instant::now(), vu: HashMap::new(), gestes: 5.0, saute: 0, lieu: g.univers.lieu(i), genre: v, attend: false, figures: HashMap::new(), version: 0 }; accueillir(&m, &*g.univers, i, &s, h); for (j, s) in &g.sessions { if s.corps.is_some() { let _ = tx.try_send(Message::Text(json!({"t": "voyageur", "id": j}).to_string())); } }
+        let s = Session { tx: tx.clone(), corps: None, file: VecDeque::new(), ack: 0, lacet: 0.0, budget: 0.0, entree: Instant::now(), vu: HashMap::new(), gestes: 5.0, saute: 0, lieu: g.univers.lieu(i), genre: v, attend: false, figures: HashMap::new(), version: 0, tic: false }; accueillir(&m, &*g.univers, i, &s, h); for (j, s) in &g.sessions { if s.corps.is_some() { let _ = tx.try_send(Message::Text(json!({"t": "voyageur", "id": j}).to_string())); } }
         g.sessions.insert(i, s); Some(i) } };
     let Some(moi) = moi else { let _ = ecrit.send(Message::Text(json!({"t": "non", "mot": "Il y a déjà trop de monde"}).to_string())).await; return Ok(()) }; drop(tx);
     let sortie = tokio::spawn(async move { while let Some(x) = rx.recv().await { if !matches!(timeout(Duration::from_secs(10), ecrit.send(x)).await, Ok(Ok(()))) { break; } } let _ = ecrit.close().await; });
@@ -228,6 +250,37 @@ async fn courrier(m: &Maison, chemin: &str, v: &(dyn Fn(&str) -> String + Sync),
     // comparer les sceaux de deux signatures ne dit rien du temps passé
     if Sha256::digest(signer(&secret, [chemin, &t, &n, &de, &nous], corps)) != Sha256::digest(&s) { return (403, String::new(), String::new()); }
     let hote = m.hote.as_ref().filter(|_| !m.voisins.contains_key(&de)); if hote.is_some_and(|h| !h.admis(&cle, chemin, corps)) { return (403, String::new(), String::new()); }
-    let (code, r) = match chemin { "/etat" => (200, json!({"id": m.id, "nom": m.nom, "prive": hote.is_some_and(|h| h.code.is_some()), "capacites": [format!("scene@{VERSION}")], "joueurs": false, "entree": m.entree, "dimensions": m.lieux[0].scene.portes.iter().map(|p| json!({"id": format!("scene:{}", p.id), "nom": m.nom, "entrer": ["simple", "tablette"]})).collect::<Vec<_>>()}).to_string()), "/connus" => (200, hote.map_or("[]".into(), |h| h.connus(corps))), "/porte" | "/fermer" | "/attendu" => (200, "ok".into()), _ => (404, "?".into()) };
+    let (code, r) = match chemin { "/etat" => (200, json!({"id": m.id, "nom": m.nom, "prive": hote.is_some_and(|h| h.code.is_some()), "capacites": [format!("scene@{VERSION}")], "joueurs": false, "entree": m.entree, "dimensions": m.lieux[0].scene.portes.iter().map(|p| json!({"id": format!("scene:{}", p.id), "nom": m.nom, "entrer": ["simple", "tablette"]})).collect::<Vec<_>>()}).to_string()), "/connus" => (200, hote.map_or("[]".into(), |h| h.connus(corps))), "/toile" => porte_dite(m, &de, corps), "/nid" => { let v: Value = serde_json::from_slice(corps).unwrap_or(Value::Null); if hote.is_some() { if let Some(t) = &mut m.etat.lock().unwrap().tic { t.retenir(&de, &cle); } } if m.etat.lock().unwrap().tic.as_mut().is_some_and(|t| t.connue(&de, &cle, hote.is_some()) && t.recevoir(&de, &v)) { (200, "ok".into()) } else { (409, "non".into()) } }
+        "/fermer" => { if let Some(t) = &mut m.etat.lock().unwrap().tic { t.fermee(&de, &String::from_utf8_lossy(corps)); } (200, "ok".into()) } "/porte" | "/attendu" => (200, "ok".into()), _ => (404, "?".into()) };
     (code, signer(&secret, ["reponse", &code.to_string(), &n, &nous, &de], r.as_bytes()), r)
+}
+
+// --- Tic : son nid, d'un côté ; les nids des autres univers, de l'autre (tic.rs) ---------------------------------------------------
+/// Une porte est ouverte entre ce voisin et nous. On n'a rien d'autre à dire du réseau du jeu ; ses messages sont lus, pour qu'il ne les redise pas.
+fn porte_dite(m: &Maison, de: &str, corps: &[u8]) -> (u16, String) {
+    let Ok(o) = serde_json::from_slice::<Value>(corps) else { return (409, "?".into()) }; let h = m.debut.elapsed().as_secs_f64(); let mut g = m.etat.lock().unwrap(); if !g.tic.as_mut().is_some_and(|t| t.porte(de, &o, h)) { return (409, "pas de nid".into()); }
+    (200, json!({"net": false, "vu": o["dernier"].as_i64().unwrap_or(0).max(0), "dernier": 0, "textos": []}).to_string())
+}
+/// Une question de son nid, sur cette machine.
+async fn ecouter_nid(m: Arc<Maison>, mut t: TcpStream) -> R {
+    let mut b = vec![]; let i = loop { if let Some(i) = b.windows(4).position(|w| w == b"\r\n\r\n") { break i + 4; } if b.len() > 8192 || t.read_buf(&mut b).await? == 0 { return Ok(()); } };
+    let tete = String::from_utf8_lossy(&b[..i]).to_string(); let v = |k: &str| tete.lines().filter_map(|l| l.split_once(':')).find(|x| x.0.eq_ignore_ascii_case(k)).map_or("", |x| x.1.trim()).to_string(); let n: usize = v("content-length").parse().unwrap_or(0); if n > 2 << 20 { return Ok(()); }
+    while b.len() < i + n { if t.read_buf(&mut b).await? == 0 { return Ok(()); } } let o: Value = serde_json::from_slice(&b[i..i + n])?;
+    let r = { let h = m.debut.elapsed().as_secs_f64(); let mut g = m.etat.lock().unwrap(); let Etat { univers, tic, .. } = &mut *g; let ou = univers.tic_lieu(); tic.as_mut().filter(|t| Sha256::digest(v("x-nid-cle")) == Sha256::digest(&t.cle)).map(|t| t.repondre(&o, &m.lieux[ou].scene, h)) };
+    let Some((r, courrier)) = r else { return repondre(&mut t, 403, "text/plain", "", b"").await }; for c in courrier { let _ = m.poste.send(c); } repondre(&mut t, 200, "application/json", "", r.to_string().as_bytes()).await
+}
+/// Porte le courrier de son nid chez les autres. Ce qui n'est sûrement pas parti lui revient ; dans le doute, son nid redemande.
+async fn facteur(m: Arc<Maison>, mut colis: mpsc::UnboundedReceiver<(String, Value)>) {
+    while let Some((u, v)) = colis.recv().await { let m = m.clone(); tokio::spawn(async move {
+        let corps = v.to_string(); let cle = m.etat.lock().unwrap().tic.as_ref().and_then(|t| t.cles.get(&u).cloned());
+        let r = if let (Some(url), Some(s)) = (m.joindre.get(&u), m.voisins.get(&u)) { hote::poster_a(url.strip_prefix("http://").unwrap_or(url).trim_end_matches('/'), s, &m.id, &u, "", "/nid", corps.as_bytes()).await } else if let (Some(h), Some(k)) = (&m.hote, cle) { h.poster(&k, "/nid", corps.as_bytes()).await } else { Ok((409, String::new())) };
+        let jamais = match r { Ok((c, _)) => c == 409, Err(e) => e.downcast_ref::<std::io::Error>().is_some_and(|e| e.kind() == std::io::ErrorKind::ConnectionRefused) };
+        if jamais { let h = m.debut.elapsed().as_secs_f64(); if let Some(t) = &mut m.etat.lock().unwrap().tic { t.pas_parti(&u, &v, h); } }
+    }); }
+}
+/// On ferme : s'il est là et qu'une porte est ouverte, il a cinq secondes pour partir s'il en a envie. Sinon il dort ici, entier.
+async fn coucher(m: &Maison) {
+    let part = { let mut g = m.etat.lock().unwrap(); let Some(t) = &mut g.tic else { return }; t.arret = true; (t.la || t.route) && t.peut_partir() };
+    if part { let fin = Instant::now() + Duration::from_secs(5); while Instant::now() < fin && m.etat.lock().unwrap().tic.as_ref().is_some_and(|t| t.la || t.route) { tokio::time::sleep(Duration::from_millis(50)).await; } }
+    let e = m.etat.lock().unwrap().tic.as_mut().and_then(|t| t.fermer()); if let Some(mut e) = e { for _ in 0..80 { if !matches!(e.try_wait(), Ok(None)) { break; } tokio::time::sleep(Duration::from_millis(50)).await; } }
 }

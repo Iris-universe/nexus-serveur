@@ -18,3 +18,5 @@ pub mod hote;
 #[cfg(feature = "monde")] pub mod verifier;
 pub mod pas;
 pub mod serveur;
+/// L'univers entier est un nid de Tic : son corps, ses voisins, ce qu'il sent.
+pub mod tic;
