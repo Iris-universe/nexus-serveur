@@ -25,7 +25,8 @@ def main(jar, quoi):
     B.rcon("damage Essai 0.1"); time.sleep(1); B.rcon("time set noon", "gamerule doDaylightCycle false", "weather clear", f"execute in minecraft:overworld run fill 598 {B.Y - 1} 187 623 {B.Y - 1} 214 smooth_stone", f"execute in minecraft:overworld run fill 598 {B.Y} 187 623 {B.Y + 9} 199 air", f"execute in minecraft:overworld run fill 598 {B.Y} 202 623 {B.Y + 9} 214 air")
     # la face de devant (au sud, on la regarde vers le nord), puis celle de derrière
     for face, z, lacet, ici, la in (("devant", 205, 180, 215, 186), ("derrière", 196, 0, 186, 215)):
-        B.rcon("execute in minecraft:the_end run tp Essai 500.5 80 500.5 0 0"); time.sleep(3); k = quoi + "-" + ("devant" if lacet else "derriere"); E.poser(z) if lacet else B.rcon(f"execute in minecraft:overworld run tp Essai 610.5 {B.Y} {z} 0 0"); time.sleep(6)
+        # par le côté : d'une face à l'autre en ligne droite, on passerait la porte
+        B.rcon("execute in minecraft:the_end run tp Essai 500.5 80 500.5 0 0"); time.sleep(2); B.rcon(f"execute in minecraft:overworld run tp Essai 622.5 {B.Y} 208.5 0 0"); time.sleep(2); B.rcon(f"execute in minecraft:overworld run tp Essai 622.5 {B.Y} 192.5 0 0"); time.sleep(1); k = quoi + "-" + ("devant" if lacet else "derriere"); E.poser(z) if lacet else B.rcon(f"execute in minecraft:overworld run tp Essai 610.5 {B.Y} {z} 0 0"); time.sleep(6)
         m = minecraft(k + "-dehors", la); h, l = m.shape; c = m[int(h * .47):int(h * .53), int(l * .47):int(l * .53)].mean(); ok(f"{quoi}, {face} : la porte montre l'autre monde", c < .1 < m.mean() * 10, f"(le mur se voit dans {m.mean():.0%} de l'image, {c:.0%} au milieu de la porte)")
         r = suivre("attends 0.5", f"mc {lacet}", "attends 0.6", f"face {(lacet + 180) % 360} 1.6"); passe = ": passé" in r; ok(f"{quoi}, {face} : on passe", passe, "" if passe else r)
         if not passe: continue
