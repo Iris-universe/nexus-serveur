@@ -58,6 +58,21 @@ Une porte ouvre sa fenêtre quand quelqu'un est tout près **ou qu'on la voit pa
 
 **`/vue`** accepte donc `par` (le numéro d'une porte de B) et `pour`, et rend `portes` en plus des blocs.
 
-## 4. Essayer
+## 4. Ce que ça coûte
+
+Portable modeste, puce graphique intégrée, 1920 × 1080, tout le modpack, profil léger, le joueur à six mètres. Le serveur tourne sur la même machine.
+
+| Dans la vue | images/s | 1 % le plus lent |
+|---|---|---|
+| aucune porte | 460 | 217 |
+| 1 porte | 227 | 169 |
+| 2 portes | 190 | 141 |
+| 4 portes, les 3 plus proches en direct (ce que fait le profil léger) | 165 | 103 |
+| 4 portes, toutes en direct (la quatrième donne sur une base de 186 machines) | 41 | 26 |
+| 1 porte, et une autre dedans (deux étages) | 184 | 145 |
+
+Une porte coûte ce que coûte le monde qu'elle montre : c'est pourquoi leur nombre est compté, et baisse seul si l'image ralentit.
+
+## 5. Essayer
 
 `outils/essais.sh Ouie` · `outils/essai-portes.py` (trois serveurs, droits compris) · `outils/banc-pc/essai-portes.py` (vrai jeu : passages écoutés toutes les 50 ms, images par seconde, films avec le son). `-Dnexus.essai.ecoute=FICHIER` écrit ce qu'on entend ; `-Dnexus.essai.budget=PORTESxÉTAGES` fige le budget.
