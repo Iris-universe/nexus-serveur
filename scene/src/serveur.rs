@@ -57,6 +57,13 @@ pub trait Univers: Send + 'static {
     /// Il l'a chargée.
     fn pret(&mut self, _qui: u16) {}
     fn place(&self, _qui: u16) -> Option<Place> { None }
+    // --- pour un couloir : on entre par une porte, on ressort par une autre (docs/COULOIR.md) ---
+    /// Cette porte-là s'ouvre-t-elle pour lui ? Fin d'un niveau, clé trouvée… Sans rien dire : il suffit de l'atteindre.
+    fn ouverte(&self, _qui: u16, _porte: &str, _corps: &Corps) -> bool { true }
+    /// Il est ressorti par cette porte ; `sort` suit.
+    fn franchie(&mut self, _qui: u16, _porte: &str, _heure: f64, _e: &mut Envoi) {}
+    /// Par quelles sortes de portes on entre ici : « simple », « tablette », « couloir ».
+    fn entrer(&self, _porte: &str) -> &'static [&'static str] { &["simple", "tablette", "couloir"] }
     fn etat_de(&self, _qui: u16, heure: f64) -> Vec<Value> { self.etat(heure) }
     /// Un pas de ce voyageur, d'après une touche. Le joueur le devine avec le même calcul.
     fn marche(&mut self, _qui: u16, c: &mut Corps, k: &Commande, s: &Scene, _heure: f64) { pas::pas(c, k, &s.reglages, &s.boites, &|x| self.vitesse(x)); }
@@ -77,10 +84,21 @@ impl Version {
     }
 }
 struct Fichier { genre: &'static str, gz: Vec<u8> }
-struct Session { tx: mpsc::Sender<Message>, corps: Option<Corps>, file: VecDeque<Commande>, ack: u32, lacet: f32, budget: f64, entree: Instant, vu: HashMap<u16, ([f32; 4], u8)>, gestes: f64, saute: u32, lieu: usize, genre: Version, attend: bool, figures: HashMap<u16, Figure>, version: u64 }
+struct Session { tx: mpsc::Sender<Message>, corps: Option<Corps>, file: VecDeque<Commande>, ack: u32, lacet: f32, budget: f64, entree: Instant, vu: HashMap<u16, ([f32; 4], u8)>, gestes: f64, saute: u32, lieu: usize, genre: Version, attend: bool, figures: HashMap<u16, Figure>, version: u64, passage: Option<Passage> }
+/// Une traversée, dite par le Minecraft d'où il vient : son numéro, la porte de sortie, et de quoi signer pour ce Minecraft-là. Le voyageur porte nos mots, il ne peut pas les écrire.
+struct Passage { de: String, nous: String, secret: String, numero: String, porte: String, ouverte: bool, /** Il dit être sorti : ses derniers pas se jouent, puis on regarde. */ sort: Option<Instant> }
+impl Passage {
+    fn dire(&self, quoi: &str) -> Value { let h = maintenant().to_string(); let c = format!("{quoi}\n{}", self.porte); json!({"t": "issue", "quoi": quoi, "porte": self.porte, "heure": h, "sceau": signer(&self.secret, ["issue", &h, &self.numero, &self.nous, &self.de], c.as_bytes())}) }
+}
+fn maintenant() -> i64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64 }
 struct Etat { sessions: HashMap<u16, Session>, suivant: u16, univers: Box<dyn Univers> }
 struct Lieu { scene: Scene, bienvenue: HashMap<Version, Value> }
 struct Maison { etat: Mutex<Etat>, fichiers: HashMap<String, Fichier>, lieux: Vec<Lieu>, debut: Instant, id: String, page: Option<&'static str>, entree: Mutex<String>, voisins: HashMap<String, String>, lien: Mutex<Option<Lien>> }
+impl Maison {
+    fn dimensions(&self) -> Vec<Value> { let g = self.etat.lock().unwrap(); let s = &self.lieux[0].scene; s.portes.iter().map(|p| json!({"id": format!("scene:{}", p.id), "nom": s.nom, "entrer": g.univers.entrer(p.id)})).collect() }
+    /// La clé partagée avec ce Minecraft, et notre nom pour lui. Celui qui voyage nous a fait signe avant : sa clé est déjà là.
+    fn connu(&self, de: &str, cle: &str) -> Option<(String, String)> { if let Some(c) = self.voisins.get(de) { return Some((c.clone(), self.id.clone())); } let l = self.lien.lock().unwrap().clone()?; let c = l.cles.lock().unwrap().get(cle).cloned()?; Some((c, l.moi)) }
+}
 pub struct Options { pub id: String, pub ecoute: String, /** Où un joueur nous joint, si ce n'est pas par la liaison. */ pub adresse: String, /** voisin → clé partagée (voisins.json) */ pub voisins: HashMap<String, String>, /** nexus-lien et le fichier de clé. */ pub lien: Option<(String, String)>, pub page: Option<&'static str> }
 
 fn empreinte(b: &[u8]) -> String { hex::encode(Sha256::digest(b)) }
@@ -123,6 +141,10 @@ fn boucle(m: Arc<Maison>) {
             let Some(c) = &mut s.corps else { continue }; univers.corrige(*i, c); if s.attend { continue; } let scene = &m.lieux[ou].scene;
             // un pas par touche reçue, jamais plus que le temps écoulé : aller plus vite que les règles ne sert à rien
             while s.budget >= 1.0 { let Some(k) = s.file.pop_front() else { break }; s.budget -= 1.0; univers.marche(*i, c, &k, scene, h); s.ack = k.seq; s.lacet = k.lacet; if c.p[1] < -30.0 && scene.plan.is_none() { *c = Corps { p: scene.depart, ..Default::default() }; } } }
+        let mut partis = vec![]; for (i, s) in sessions.iter_mut() { let (Some(c), Some(p)) = (&s.corps, &mut s.passage) else { continue };
+            if let Some(fin) = p.sort { if (s.file.is_empty() || Instant::now() > fin) && !s.attend || Instant::now() > fin + Duration::from_secs(1) { let bon = p.ouverte && m.lieux[s.lieu].scene.portes.iter().any(|q| q.id == p.porte && devant(q, &c.p)); let _ = s.tx.try_send(Message::Text(p.dire(if bon { "franchie" } else { "refusee" }).to_string())); partis.push((*i, bon.then(|| p.porte.clone()))); } continue; }
+            if n % 6 == 0 { let o = univers.ouverte(*i, &p.porte, c); if o != p.ouverte { p.ouverte = o; let _ = s.tx.try_send(Message::Text(p.dire(if o { "ouverte" } else { "fermee" }).to_string())); } } }
+        for (i, porte) in partis { if let Some(p) = porte { univers.franchie(i, &p, h, &mut e); } partir(sessions, &mut **univers, i, h, &mut e); }
         diffuser(sessions, e);
         for (i, s) in sessions.iter_mut() { if let Some((v, t, l)) = univers.figures(*i) { if v != s.version { s.version = v; montrer(s, t, l); } } }
         if n % 3 == 0 && sessions.values().any(|s| s.corps.is_some()) {
@@ -149,6 +171,10 @@ fn diffuser(s: &mut HashMap<u16, Session>, e: Envoi) {
     for (i, v) in e.un { if let Some(x) = s.get(&i) { let _ = x.tx.try_send(Message::Text(v.to_string())); } }
     for i in partis { s.remove(&i); } // trop lent, ou déjà parti
 }
+/// À portée de ce passage : ses derniers pas l'ont mené au cadre, à un mètre près.
+fn devant(q: &Porte, p: &[f64; 3]) -> bool { let (s, c) = q.yaw.to_radians().sin_cos(); let (x, y, z) = (p[0] - q.p[0], p[1] - q.p[1], p[2] - q.p[2]); (z * c - x * s).abs() < 1.2 && (x * c + z * s).abs() < 2.5 && y.abs() < 3.0 }
+/// Il ne marche plus ici ; il regarde encore, ou s'en va.
+fn partir(sessions: &mut HashMap<u16, Session>, univers: &mut dyn Univers, i: u16, h: f64, e: &mut Envoi) { let Some(s) = sessions.get_mut(&i) else { return }; s.passage = None; if s.corps.take().is_none() { return; } s.attend = false; univers.sort(i, h, e); for x in sessions.values_mut() { x.vu.remove(&i); } e.tous.push(json!({"t": "part", "id": i})); }
 fn tous(s: &mut HashMap<u16, Session>, v: Value) { diffuser(s, Envoi { tous: vec![v], un: vec![] }); }
 
 // --- le réseau -------------------------------------------------------------------------------------------------------
@@ -174,7 +200,7 @@ async fn visite(m: Arc<Maison>, t: TcpStream) -> R {
     let moi = { let mut g = m.etat.lock().unwrap(); if g.sessions.len() >= VISITEURS { None } else {
         let mut i = g.suivant; while i == 0 || g.sessions.contains_key(&i) { i = i.wrapping_add(1); } g.suivant = i.wrapping_add(1); let h = m.debut.elapsed().as_secs_f64();
         let visiteur = b["visiteur"].as_str().filter(|x| x.len() == 64 && x.bytes().all(|c| c.is_ascii_hexdigit())).unwrap_or(""); let porte: String = b["porte"].as_str().unwrap_or("").chars().take(40).collect(); g.univers.arrive(i, visiteur, &porte);
-        let s = Session { tx: tx.clone(), corps: None, file: VecDeque::new(), ack: 0, lacet: 0.0, budget: 0.0, entree: Instant::now(), vu: HashMap::new(), gestes: 5.0, saute: 0, lieu: g.univers.lieu(i), genre: v, attend: false, figures: HashMap::new(), version: 0 }; accueillir(&m, &*g.univers, i, &s, h); for (j, s) in &g.sessions { if s.corps.is_some() { let _ = tx.try_send(Message::Text(json!({"t": "voyageur", "id": j}).to_string())); } }
+        let s = Session { tx: tx.clone(), corps: None, file: VecDeque::new(), ack: 0, lacet: 0.0, budget: 0.0, entree: Instant::now(), vu: HashMap::new(), gestes: 5.0, saute: 0, lieu: g.univers.lieu(i), genre: v, attend: false, figures: HashMap::new(), version: 0, passage: None }; accueillir(&m, &*g.univers, i, &s, h); for (j, s) in &g.sessions { if s.corps.is_some() { let _ = tx.try_send(Message::Text(json!({"t": "voyageur", "id": j}).to_string())); } }
         g.sessions.insert(i, s); Some(i) } };
     let Some(moi) = moi else { let _ = ecrit.send(Message::Text(json!({"t": "non", "mot": "Il y a déjà trop de monde"}).to_string())).await; return Ok(()) }; drop(tx);
     let sortie = tokio::spawn(async move { while let Some(x) = rx.recv().await { if !matches!(timeout(Duration::from_secs(10), ecrit.send(x)).await, Ok(Ok(()))) { break; } } let _ = ecrit.close().await; });
@@ -196,7 +222,9 @@ fn dit(m: &Maison, g: &mut Etat, moi: u16, v: &Value) {
             if let (Some(q), Some(p)) = (scene.portes.iter().find(|q| v["porte"] == q.id), trois(&v["p"])) { let loin = |a: f64, b: f64, x: f64| (a - b).clamp(-x, x) + b; c.p = [loin(p[0], q.p[0], 5.0), loin(p[1], q.p[1] + 4.0, 4.0), loin(p[2], q.p[2], 5.0)]; if let Some(e) = trois(&v["v"]) { c.v = e.map(|x| x.clamp(-10.0, 10.0)); } }
             let mut e = Envoi::default(); let la = v["lacet"].as_f64().unwrap_or(0.0) as f32; univers.entre(moi, &mut c, if la.is_finite() { la } else { 0.0 }, h, &mut e); s.corps = Some(c); s.attend = false; s.ack = 0; s.file.clear(); s.entree = Instant::now(); s.lacet = v["lacet"].as_f64().unwrap_or(0.0) as f32; let _ = s.tx.try_send(Message::Text(json!({"t": "dedans"}).to_string())); for (i, x) in sessions.iter() { if *i != moi { let _ = x.tx.try_send(Message::Text(json!({"t": "voyageur", "id": moi}).to_string())); } } diffuser(sessions, e); }
         Some("pret") => { if let Some(s) = sessions.get_mut(&moi) { if s.attend { s.attend = false; s.file.clear(); s.ack = v["seq"].as_u64().unwrap_or(0) as u32; univers.pret(moi); } } }
-        Some("sors") => { if let Some(s) = sessions.get_mut(&moi) { if s.corps.take().is_some() { s.attend = false; let mut e = Envoi::default(); univers.sort(moi, h, &mut e); diffuser(sessions, e); for x in sessions.values_mut() { x.vu.remove(&moi); } tous(sessions, json!({"t": "part", "id": moi})); } } }
+        // par la porte de sa traversée : on finit de jouer ses pas, et c'est nous qui disons s'il y est
+        Some("sors") => { if let Some(p) = sessions.get_mut(&moi).and_then(|s| s.passage.as_mut()).filter(|p| v["porte"] == p.porte.as_str()) { p.sort.get_or_insert(Instant::now() + Duration::from_millis(1500)); return; } let mut e = Envoi::default(); partir(sessions, &mut **univers, moi, h, &mut e); diffuser(sessions, e); }
+        Some("passage") => { let t = |k: &str| v[k].as_str().unwrap_or("").to_string(); let (de, numero, porte) = (t("de"), t("numero"), t("porte")); if numero.len() != 36 || de.len() > 64 || porte.len() > 40 { return; } let Some((secret, nous)) = m.connu(&de, &t("cle")) else { return }; if let Some(s) = sessions.get_mut(&moi) { if s.corps.is_some() && s.passage.is_none() { s.passage = Some(Passage { de, nous, secret, numero, porte, ouverte: false, sort: None }); } } }
         Some("geste") => { let Some(s) = sessions.get_mut(&moi) else { return }; let Some(c) = s.corps.clone() else { return }; if s.gestes < 1.0 { return; } s.gestes -= 1.0; let mut e = Envoi::default(); univers.geste(moi, &c, h, v, &mut e); diffuser(sessions, e); }
         Some("echo") => { if let Some(s) = sessions.get(&moi) { let _ = s.tx.try_send(Message::Text(json!({"t": "echo", "n": v["n"], "heure": h}).to_string())); } }
         _ => {}
@@ -213,7 +241,7 @@ async fn courrier(m: &Maison, chemin: &str, v: &(dyn Fn(&str) -> String + Sync),
     let (secret, nous) = match m.voisins.get(&de) { Some(c) => (c.clone(), m.id.clone()), None => { let l = m.lien.lock().unwrap().clone(); let Some(l) = l else { return (403, String::new(), String::new()) }; if cle.len() != 64 || !cle.bytes().all(|c| c.is_ascii_hexdigit()) { return (403, String::new(), String::new()); } let Some(c) = l.commun(&cle).await else { return (403, String::new(), String::new()) }; (c, l.moi.clone()) } };
     // comparer les sceaux de deux signatures ne dit rien du temps passé
     if Sha256::digest(signer(&secret, [chemin, &t, &n, &de, &nous], corps)) != Sha256::digest(&s) { return (403, String::new(), String::new()); }
-    let (code, r) = match chemin { "/etat" => (200, json!({"id": m.id, "nom": m.lieux[0].scene.nom, "capacites": [format!("scene@{VERSION}")], "joueurs": false, "entree": *m.entree.lock().unwrap(), "dimensions": m.lieux[0].scene.portes.iter().map(|p| json!({"id": format!("scene:{}", p.id), "nom": m.lieux[0].scene.nom, "entrer": ["simple", "tablette"]})).collect::<Vec<_>>()}).to_string()), "/connus" => (200, "[]".into()), "/porte" | "/fermer" | "/attendu" => (200, "ok".into()), _ => (404, "?".into()) };
+    let (code, r) = match chemin { "/etat" => (200, json!({"id": m.id, "nom": m.lieux[0].scene.nom, "capacites": [format!("scene@{VERSION}")], "joueurs": false, "entree": *m.entree.lock().unwrap(), "dimensions": m.dimensions()}).to_string()), "/connus" => (200, "[]".into()), "/porte" | "/fermer" | "/attendu" => (200, "ok".into()), _ => (404, "?".into()) };
     (code, signer(&secret, ["reponse", &code.to_string(), &n, &nous, &de], r.as_bytes()), r)
 }
 /// nexus-lien, lancé à côté : il nous rend joignables par notre clé publique, à travers les box, sans rien ouvrir.

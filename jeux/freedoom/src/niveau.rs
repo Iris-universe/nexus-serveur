@@ -10,7 +10,7 @@ pub const UH: f64 = 1.2 / 32.0;
 /// Un angle du moteur (radians, 0 = est, vers la gauche) ↔ un lacet de scène.
 pub fn lacet(a: f64) -> f64 { -a - std::f64::consts::FRAC_PI_2 }
 
-pub struct Niveau { pub plan: Arc<Plan>, pub depart: [f64; 3], pub lacet: f64, pub porte: [f64; 3], pub secteurs: Vec<[i32; 3]>, /** (côté, partie, image) → l'horloge qui la montre */ pub variantes: HashMap<(usize, u8, String), u16>, /** (secteur, image) → pareil pour un sol */ pub sols: HashMap<(usize, String), u16>, pub sol0: Vec<String> }
+pub struct Niveau { pub plan: Arc<Plan>, pub depart: [f64; 3], pub lacet: f64, pub porte: [f64; 3], /** la porte devant l’interrupteur de fin, et de quel côté elle regarde (degrés) */ pub sortie: ([f64; 3], f64), pub secteurs: Vec<[i32; 3]>, /** (côté, partie, image) → l'horloge qui la montre */ pub variantes: HashMap<(usize, u8, String), u16>, /** (secteur, image) → pareil pour un sol */ pub sols: HashMap<(usize, String), u16>, pub sol0: Vec<String> }
 pub fn h_sol(s: usize) -> u16 { 1 + 3 * s as u16 } pub fn h_plafond(s: usize) -> u16 { 2 + 3 * s as u16 } pub fn h_lumiere(s: usize) -> u16 { 3 + 3 * s as u16 }
 
 /// Ce que tous les niveaux partagent.
@@ -108,13 +108,17 @@ pub fn scene(w: &Wad, f: &Fonds, carte: &str, titre: &str, n_ciel: usize) -> Opt
     // un mur plein à moins de r ?
     let mure = |x: f64, z: f64, r: f64| plan.lignes.iter().any(|q| (q.mur || q.derriere < 0 || q.devant < 0) && { let (a, b) = (q.a, q.b); let (dx, dz) = (b[0] - a[0], b[1] - a[1]); let k = (((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz)).clamp(0.0, 1.0); (a[0] + dx * k - x).hypot(a[1] + dz * k - z) < r });
     let mut porte = [px, sol, pz]; for k in (0..=15).rev() { let e = k as f64 * 0.125; let (x, z) = (px - dx * e, pz - dz * e); if (0..=k).all(|j| { let e = j as f64 * 0.125; !mure(px - dx * e, pz - dz * e, 0.8) && plan.entre(px - dx * e, pz - dz * e, 0.55, &zero).is_some_and(|q| q.0 == sol && q.1 - q.0 > 2.5) }) && plan.entre(x, z, 0.85, &zero).is_some_and(|q| q.0 == sol) { porte = [x, sol, z]; break; } }
-    let nv = Niveau { plan: plan.clone(), depart: [px, sol, pz], lacet: la, porte, secteurs: c.secteurs.iter().map(|s| [s.sol, s.plafond, s.lumiere]).collect(), variantes, sols, sol0: c.secteurs.iter().map(|s| s.f_sol.clone()).collect() };
+    // --- la sortie : devant l'interrupteur (ou la ligne) qui finit le niveau, face à celui qui vient
+    let sortie = [11, 52].iter().find_map(|g| c.traits.iter().filter(|t| t.special == *g).find_map(|t| {
+        let (a, b) = (c.points[t.a], c.points[t.b]); let (ax, az, bx, bz) = (a[0] as f64 * U, -a[1] as f64 * U, b[0] as f64 * U, -b[1] as f64 * U); let l = (bx - ax).hypot(bz - az).max(1e-6); let (nx, nz) = (-(bz - az) / l, (bx - ax) / l);
+        [0.9, 0.75, 0.6].iter().find_map(|r| { let (x, z) = ((ax + bx) / 2.0 + nx * r, (az + bz) / 2.0 + nz * r); let y = plan.entre(x + nx * 0.5, z + nz * 0.5, 0.3, &zero)?.0; Some(([x, y, z], (-nx).atan2(nz).to_degrees())) }) })).unwrap_or((porte, la.to_degrees()));
+    let nv = Niveau { sortie, plan: plan.clone(), depart: [px, sol, pz], lacet: la, porte, secteurs: c.secteurs.iter().map(|s| [s.sol, s.plafond, s.lumiere]).collect(), variantes, sols, sol0: c.secteurs.iter().map(|s| s.f_sol.clone()).collect() };
     let mut h0: Vec<Value> = inits.iter().map(|(h, v)| json!([h, v])).collect(); for (i, s) in c.secteurs.iter().enumerate() { h0.push(json!([h_lumiere(i), s.lumiere as f64 / 255.0])); }
     let decor = json!({"instances": inst, "horloges": h0, "ciel": {"haut": moyenne(0), "horizon": moyenne(im.h / 2), "bas": moyenne(im.h - 1), "image": "ciel", "tours": 1024.0 / im.l as f64, "milieu": 0.78, "hauteur": 0.98}, "penombre": [2.0, 2.5, 2.0], "brouillard": {"couleur": [0, 0, 0], "debut": 900.0, "fin": 1000.0}});
     let _ = Carte { ..c };
     // une porte regarde celui qui arrive : on entre dos à son sens
     let porte_ = |id: &'static str| Porte { id, p: porte, yaw: (la.to_degrees() + 180.0).rem_euclid(360.0) };
-    Some((Scene { nom: titre.into(), formes: fo, images, sons: f.sons.clone(), decor, boites: vec![], plan: Some(plan), depart: nv.depart, portes: vec![porte_("seul"), porte_("ensemble")], voyageur: "", commandes: json!([{"id": "agir", "nom": "Tirer"}, {"id": "servir", "nom": "Ouvrir"}]), reglages_images: regl, figures: Some(f.figures.clone()),
+    Some((Scene { nom: titre.into(), formes: fo, images, sons: f.sons.clone(), decor, boites: vec![], plan: Some(plan), depart: nv.depart, portes: vec![porte_("seul"), porte_("ensemble"), porte_("couloir"), Porte { id: "sortie", p: sortie.0, yaw: sortie.1.rem_euclid(360.0) }], voyageur: "", commandes: json!([{"id": "agir", "nom": "Tirer"}, {"id": "servir", "nom": "Ouvrir"}]), reglages_images: regl, figures: Some(f.figures.clone()),
         reglages: Reglages { largeur: 1.0, hauteur: 56.0 * UH, oeil: 41.0 * UH, marche: 1.5625 / 0.09375 * 35.0 * U, course: 1.5625 / 0.09375 * 35.0 * U / 2.0, saut: 0.0, gravite: 1225.0 * UH, accel_sol: 0.0, accel_air: 0.0, marche_haute: 24.0 * UH, frottement: 0.90625f64.powf(35.0 / 60.0), cote: 0.8 },
         plus: json!({"jeu": true, "balance": {"oeil": 8.0 * UH, "periode": 20.0 / 35.0, "main": [16.0, 64.0 / 35.0]}}) }, nv))
 }
