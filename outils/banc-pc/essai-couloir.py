@@ -3,6 +3,7 @@
   essai-couloir.py lancer MOD.jar     serveur, jeu, le couloir posé (2 min) ; AUTRE=1 : B sur un deuxième serveur Minecraft
   essai-couloir.py traverser [NOM]    A → niveau fini pour de vrai → B, sac intact ; NOM : filmé avec le son (1 min)
   essai-couloir.py refus              Échap, porte repassée, sortie fermée, autre porte vers B, univers éteint, mort, retour interdit (1 min)
+  essai-couloir.py libre ; retour ; autre   non obligé ; de B à A ; B sur un autre serveur (1 min chacun)
   essai-couloir.py deconnexion [serveur] ; essai-couloir.py revenu MOD.jar   le jeu, ou le serveur, tué pendant que le corps est à B : il se retrouve à A (1 min chacun)
   essai-couloir.py photo NOM ; essai-couloir.py arreter"""
 import importlib.util, os, re, subprocess, sys, time
@@ -45,6 +46,34 @@ attends 2.5"""
 SORTIE = """face 90 0.5
 va -14 -40.5
 attends 3"""
+RETOUR = """mc 0
+va -9 -40.5
+va -7 -42.6
+face 180 1.3
+touche e
+attends 1.2
+va -6.8 -45.5
+va -3.5 -47.3
+va 6 -47.3
+va 10 -43.5
+va 10 -39
+va 13 -36
+va 14.8 -32.3
+face 270 1.3
+touche e
+attends 1.2
+va 19 -32
+va 25.5 -24
+va 25.5 -17.3
+face 0 1.3
+touche e
+attends 1.2
+va 25.5 -13
+va 18.5 -8
+va -10 -8
+va -17 -8
+attends 3"""
+BOB = B.RC + 5
 def ok(q, v, d=""): print("  ok   " if v else "  RATÉ ", q, "" if v else d, flush=True); v or RATE.append(q)
 def place(): r = B.rcon("data get entity Essai Dimension", "data get entity Essai Pos"); d = re.search(r'"(.+)"', r[0]); return (d[1] if d else "?"), [float(x) for x in re.findall(r"(-?[\d.]+)d", r[1])]
 def sac(): return [re.sub(r"^.*?data: ", "", x) for x in B.rcon("data get entity Essai Inventory", "data get entity Essai XpLevel")]
@@ -55,6 +84,9 @@ def poser():
     X, Y, Z = PB[1:]; f = "execute in minecraft:the_nether run "; B.rcon("kill @e[type=nexus:porte]", f + "forceload add 468 468 532 532"); time.sleep(4)
     B.rcon(f + "fill 484 80 484 516 92 516 air", f + "fill 484 79 484 516 79 516 crimson_nylium", *[f + f"setblock {x} 80 {z} {b}" for x, z, b in ((492, 494, "shroomlight"), (508, 495, "shroomlight"), (496, 490, "crimson_fungus"), (504, 489, "warped_fungus"), (500, 486, "gilded_blackstone"), (493, 503, "warped_roots"))], f + "place feature minecraft:crimson_fungus 495 80 488")
     r = B.rcon(f"execute positioned {PA[1]} {PA[2]} {PA[3]} rotated 180 0 run nexus couloir essai entree freedoom couloir", f"execute in {PB[0]} positioned {X} {Y} {Z} rotated 180 0 run nexus couloir essai sortie sortie", "nexus couloir liste"); print(*r)
+    if os.environ.get("AUTRE"):
+        jusqua(lambda: B.rcon("list", port=BOB)[0], 60); B.rcon("fill -12 -60 -14 12 -52 6 air", "fill -12 -61 -14 12 -61 6 cherry_planks", "place feature minecraft:cherry -4 -60 -8", "setblock 4 -60 -7 sea_lantern", port=BOB)
+        print(*B.rcon("fill 616 149 190 634 149 212 smooth_stone", "fill 616 150 190 634 156 212 air", f"execute positioned {PA[1] + 14} {PA[2]} {PA[3]} rotated 180 0 run nexus couloir loin entree freedoom couloir", f"execute positioned {PA[1] + 14} {PA[2]} {PA[3]} rotated 180 0 run nexus couloir loin ailleurs bob minecraft:overworld 0.5 -60 0.5 0 sortie"))
 def ici(z=205): B.rcon("gamemode survival Essai", f"execute in minecraft:overworld run tp Essai {PA[1]} {PA[2]} {z} 180 0")
 def jeu(jar):
     r = subprocess.run([sys.executable, A / "banc.py", "jeu", "jeu", "--jar", jar, "--plus", str(B.T / "pilote.jar"), "--garder", "--mem", "3072", "--scenes", "vide", "--jvm=-Dpilote=/banc/jeu/pilote.txt", "--options", "guiScale:3 soundCategory_master:1.0 soundCategory_music:0.0"], capture_output=True, text=True); print(r.stdout[-600:]); r.returncode and sys.exit(r.stderr[-1500:])
@@ -94,6 +126,18 @@ def jusqua(q, t=60):
 def attente():
     """Niveau fini, corps à B, pas encore sorti."""
     neuf(); B.rcon(*SAC); ici(); time.sleep(2); s0 = sac(); r = jouer("\n".join((ENTRER, NIVEAU, FIN))); print("\n".join(x[8:] for x in r.splitlines()[-9:])); pres(PB, 3) or G.photo("attente"); ok("le corps attend à B", pres(PB, 3), place()); B.rcon("damage Essai 5 minecraft:generic"); ok("intouchable", "20.0f" in B.rcon("data get entity Essai Health")[0]); return s0
+def autre():
+    """B sur un deuxième serveur Minecraft (lancer avec AUTRE=1)."""
+    neuf(); B.rcon(*SAC, f"execute in minecraft:overworld run tp Essai {PA[1] + 14} {PA[2]} 205 180 0"); time.sleep(3); r = jouer("\n".join((ENTRER, NIVEAU, FIN, SORTIE)) + "\nattends 3"); print("\n".join(x[8:] for x in r.splitlines()[-4:]))
+    ok("parti de ce serveur", "Essai" not in B.rcon("list")[0].split(":")[-1]); p = [float(x) for x in re.findall(r"(-?[\d.]+)d", B.rcon("data get entity Essai Pos", port=BOB)[0])]; ok("arrivé à B, chez bob", len(p) == 3 and abs(p[0] - .5) < 4 and abs(p[2] - .5) < 5, p); G.photo("autre")
+def libre():
+    """Non obligé : « Aller de l'autre côté » au menu."""
+    B.rcon(*SAC, "nexus couloir essai oblige false"); time.sleep(1); ici(); time.sleep(2); s0 = sac(); print(jouer(ENTRER, "touche Escape", "attends 0.8", "clic 0 42", "attends 4", t=25)[-120:]); ok("passé à B sans finir", pres(PB), place()); ok("sac intact", sac() == s0); B.rcon("nexus couloir essai oblige true")
+def retour():
+    """De B à A : interdit, puis permis."""
+    X, Y, Z = PB[1:]; la = lambda: B.rcon("gamemode survival Essai", f"execute in {PB[0]} run tp Essai {X} {Y} {Z - 5} 0 0")
+    neuf(); B.rcon(*SAC); la(); time.sleep(3); r = jouer("attends 0.5", "mc 0", t=12); ok("interdit : la porte ne prend pas", "passé" not in r and place()[0] == PB[0], r[-90:])
+    B.rcon("nexus couloir essai retour true"); time.sleep(1); la(); time.sleep(4); s0 = sac(); r = jouer(RETOUR); print("\n".join(x[8:] for x in r.splitlines()[-5:])); ok("ressorti à A", pres(PA), place()); ok("sac intact", sac() == s0); B.rcon("nexus couloir essai retour false")
 def deconnexion(quoi="jeu"):
     """Le corps est à B, le niveau fini, et le jeu meurt (ou le serveur, juste après une sauvegarde) : au retour, il est à A."""
     couper(attente(), quoi)
@@ -106,7 +150,7 @@ def revenu(jar):
     ok("à A", pres(PA), place()); ok("sac intact", sac() == s0, sac()); ok("on peut le blesser", "damage" in B.rcon("gamemode survival Essai", "damage Essai 1 minecraft:generic")[1].lower())
 if __name__ == "__main__":
     q, a = (sys.argv[1:2] or ["aide"])[0], sys.argv[2:]
-    if q in ("lancer", "traverser", "refus", "poser", "deconnexion", "revenu"): globals()[q](*a)
+    if q in ("lancer", "traverser", "refus", "poser", "autre", "libre", "retour", "deconnexion", "revenu"): globals()[q](*a)
     elif q == "photo": G.photo(*a)
     elif q == "arreter": B.la(f"rm -f {B.L}/alsoft.conf"); subprocess.run([sys.executable, A / "banc.py", "arreter"])
     else: print(__doc__)

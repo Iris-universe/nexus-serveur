@@ -183,7 +183,7 @@ impl Univers for Jeu {
         let Some(mut v) = self.visiteurs.remove(&qui) else { return }; let triche = self.o.triche;
         if let Some(p) = self.parties.get_mut(&v.cle) { if let Some(i) = (0..if p.seul { 1 } else { 4 }).find(|i| p.places[*i].is_none()) {
             p.places[i] = Some(qui); v.place = Some(i); v.attend = false; v.dernier = Commande { lacet: la, ..Default::default() }; v.dit.clear(); v.id = 0; v.tire = false; v.sert = p.etat.joueurs[i].mort; p.suivant = t;
-            let r = (|| -> Result<(), String> { if !p.seul { p.moteur.joindre(i)?; } if triche != 0 { p.moteur.tricher(i, triche)?; } let s = { let b = self.niveaux[p.niveau].porte; p.moteur.poser(i, fx(c.p[0]), fx(-c.p[2]), angle(la), [fx(b[0]), fx(-b[2])])? }; let j = &s.joueurs[i]; if s.mode == 0 { c.p = [mx(j.p[0]), my(j.p[2]).max(c.p[1].min(my(j.p[2]) + 1.0)), -mx(j.p[1])]; } p.etat = Etat { bruits: vec![], ..s }; Ok(()) })(); if let Err(x) = r { eprintln!("entrée : {x}"); }
+            let r = (|| -> Result<(), String> { if !p.seul { p.moteur.joindre(i)?; } if triche != 0 { p.moteur.tricher(i, triche)?; } let s = { let n = &self.niveaux[p.niveau]; let d = |b: &[f64; 3]| (b[0] - c.p[0]).hypot(b[2] - c.p[2]); /* la place sûre est la porte par où il arrive */ let b = if p.couloir && d(&n.sortie.0) < d(&n.porte) { n.sortie.0 } else { n.porte }; p.moteur.poser(i, fx(c.p[0]), fx(-c.p[2]), angle(la), [fx(b[0]), fx(-b[2])])? }; let j = &s.joueurs[i]; if s.mode == 0 { c.p = [mx(j.p[0]), my(j.p[2]).max(c.p[1].min(my(j.p[2]) + 1.0)), -mx(j.p[1])]; } p.etat = Etat { bruits: vec![], ..s }; Ok(()) })(); if let Err(x) = r { eprintln!("entrée : {x}"); }
             v.corps = c.clone(); } }
         self.visiteurs.insert(qui, v); let _ = e;
     }
