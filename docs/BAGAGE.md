@@ -79,6 +79,8 @@ fn bagage(&mut self, qui: u16, b: &Bagage, heure: f64, e: &mut Envoi) { for o in
 fn sortie(&mut self, qui: u16, heure: f64, e: &mut Envoi) -> Value { json!({"nexus:cadeau": [{"id": "usine:plaque", "nom": "Plaque", "nombre": 4}]}) }
 ```
 
+![Les minerais du joueur passent en copie sur le tapis des voyageurs](bagage.webp)
+
 L'usine (`scene/src/bin/usine.rs`) s'en sert : les minerais dont on lui parle passent en copie sur un tapis à gauche en entrant, et deux minerais arrivés au bout font une plaque à emporter.
 
 ### On sait qui le dit, pas si c'est vrai
