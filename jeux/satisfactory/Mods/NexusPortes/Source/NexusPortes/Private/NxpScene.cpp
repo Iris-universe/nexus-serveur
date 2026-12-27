@@ -1,4 +1,6 @@
 #include "NxpScene.h"
+#include "NxpHote.h"
+#include "HAL/IConsoleManager.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -149,11 +151,29 @@ bool FNxpScene::Avancer(double Ms)
 	while (AFaire < uint32(Liste.Num())) { const uint64 Q = Liste[AFaire++]; if (UStaticMesh* M = Mailler(uint32(Q >> 32), uint32(Q))) Morceaux.Add(Q).Maille = M; if ((FPlatformTime::Seconds() - T0) * 1000 > Ms) { MsConstruire += (FPlatformTime::Seconds() - T0) * 1000; return false; } }
 	if (!bFixes)
 	{
-		bFixes = true; uint32 N; const NxMobile* L = nx_fixes(V, &N); TMap<uint64, TPair<TArray<FTransform>, TArray<float>>> P; for (uint32 I = 0; I < N; I++) { auto& Q = P.FindOrAdd(uint64(L[I].forme) << 32 | L[I].morceau); Q.Key.Add(Vers12(L[I].m)); Donnees(L[I], Q.Value); }
+		bFixes = true; Vrais(); uint32 N; const NxMobile* L = nx_fixes(V, &N); TMap<uint64, TPair<TArray<FTransform>, TArray<float>>> P; for (uint32 I = 0; I < N; I++) { auto& Q = P.FindOrAdd(uint64(L[I].forme) << 32 | L[I].morceau); Q.Key.Add(Vers12(L[I].m)); Donnees(L[I], Q.Value); }
 		for (auto& Q : P) if (FMorceau* M = Morceaux.Find(Q.Key)) { M->Fixe = Lot(M->Maille, false); M->Fixe->AddInstances(Q.Value.Key, false); for (int32 I = 0; I < Q.Value.Key.Num(); I++) M->Fixe->SetCustomData(I, MakeArrayView(&Q.Value.Value[I * TEINTES], TEINTES)); M->Fixe->MarkRenderStateDirty(); Dessins++; }
 		Ciel(); Cadre(); MsConstruire += (FPlatformTime::Seconds() - T0) * 1000; return false;
 	}
 	bPret = true; UE_LOG(LogNexusPortes, Log, TEXT("scène construite : %d morceaux, %d images, %.0f ms de travail"), Morceaux.Num(), Textures.Num(), MsConstruire); return true;
+}
+/// Ce que l'univers nomme et que ce jeu-ci a déjà en mémoire, à la même taille : son vrai modèle, à la place de la forme fournie. Sinon rien ne change.
+void FNxpScene::Vrais()
+{
+	static TAutoConsoleVariable<int32> Oui(TEXT("nexus.VraisModeles"), 1, TEXT("Dans un univers venu de ce jeu : 1 ses vrais modèles, 0 les formes simplifiées")); uint32 N; const NxRessource* L = nx_ressources(V, &N); if (!N || !Oui.GetValueOnGameThread()) return;
+	TMap<FString, TArray<uint32>> P; for (uint32 I = 0; I < N; I++) P.FindOrAdd(UTF8_TO_TCHAR(L[I].nom)).Add(I);
+	for (const auto& Q : P)
+	{
+		const FNxpModele* M = ModeleNomme(Q.Key); if (!M) continue; const FVector S = M->B.GetSize(), T = FVector(L[Q.Value[0]].taille[2], L[Q.Value[0]].taille[0], L[Q.Value[0]].taille[1]) * 100; if (!S.Equals(T, FMath::Max(12.0, S.GetMax() * .03))) { UE_LOG(LogNexusPortes, Log, TEXT("« %s » n'a pas la même taille ici (%s, %s) : forme fournie"), *Q.Key, *S.ToCompactString(), *T.ToCompactString()); continue; }
+		const FVector C = M->B.GetCenter(); const FTransform Base = FTransform(FVector(-C.X, -C.Y, -M->B.Min.Z)) * FTransform(FRotator(0, 90, 0)); int32 Mis = 0;   // le X de l'hôte est l'avant de la scène
+		for (const FNxpPiece& X : M->P)
+		{
+			UStaticMesh* Me = X.M.Get(); if (!Me) continue; UInstancedStaticMeshComponent* K = Lot(Me, false); Garder(Me); K->SetNumCustomDataFloats(X.D.Num()); for (int32 J = 0; J < X.Mats.Num(); J++) if (X.Mats[J].IsValid()) K->SetMaterial(J, X.Mats[J].Get());
+			TArray<FTransform> Ou; for (uint32 I : Q.Value) Ou.Add(X.T * Base * Vers12(L[I].m)); K->AddInstances(Ou, false); if (X.D.Num()) for (int32 J = 0; J < Ou.Num(); J++) K->SetCustomData(J, X.D); K->MarkRenderStateDirty(); Dessins++; Mis++;
+		}
+		if (Mis) { nx_avoir(V, TCHAR_TO_UTF8(*Q.Key)); NVrais += Q.Value.Num(); }
+	}
+	UE_LOG(LogNexusPortes, Log, TEXT("vrais modèles : %d sur %d nommés"), NVrais, N);
 }
 void FNxpScene::Ciel()
 {

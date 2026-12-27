@@ -147,7 +147,9 @@ pub fn son(b: &[u8]) -> R<(u32, Vec<i16>)> { let u = |i: usize| u32::from_le_byt
 // --- la scène -------------------------------------------------------------------------------------------------------------
 #[derive(Clone, Debug, PartialEq)] pub enum Genre { Tourne, Va, Anim(String), Defile([f32; 2]), Place { si: i32, vaut: i32 } }
 #[derive(Clone, Debug)] pub struct Mouvement { pub h: u16, pub genre: Genre, pub axe: [f32; 3], pub k: f32, pub ampl: f32 }
-#[derive(Clone, Debug)] pub struct Instance { pub forme: usize, pub m: M, pub echelle: f32, pub teinte: [f32; 3], pub mouv: Option<Mouvement>, /** Le vrai modèle, chez qui a le jeu (docs/RESSOURCES.md). */ pub jeu: String }
+#[derive(Clone, Debug)] pub struct Instance { pub forme: usize, pub m: M, pub echelle: f32, pub teinte: [f32; 3], pub mouv: Option<Mouvement>, /** Le vrai modèle, chez qui a le jeu (docs/RESSOURCES.md) ; « ~nom » : caché chez lui. */ pub jeu: String, pub jeu_taille: [f32; 3] }
+/// « jeu/Nom », rien d'autre : ce n'est jamais un chemin.
+fn ressource(s: &str) -> String { let n = s.strip_prefix('~').unwrap_or(s); let mot = |x: &str, max| !x.is_empty() && x.len() <= max && x.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-'); if n.split_once('/').is_some_and(|(a, b)| mot(a, 32) && mot(b, 100)) { s.into() } else { String::new() } }
 #[derive(Clone, Debug)] pub struct Chemin { pub h: u16, pub points: Vec<[f32; 3]>, pub loin: Vec<f32> }
 #[derive(Clone, Debug)] #[repr(C)] pub struct Lumiere { pub p: [f32; 3], pub couleur: [f32; 3], pub force: f32, pub portee: f32, pub h: u32, pub soleil: u32 }
 #[derive(Clone, Debug)] pub struct Cible { pub id: String, pub p: [f32; 3], pub r: f32, pub texte: String }
@@ -178,7 +180,7 @@ impl Scene {
     fn forme(&self, v: &Value) -> R<usize> { self.formes.iter().position(|f| *v == *f.0).ok_or_else(|| "forme inconnue".into()) }
     fn image(&self, v: &Value) -> R<i32> { if self.images.is_empty() { return Ok(-1); } self.images.iter().position(|f| *v == *f.0).map(|i| i as i32).ok_or_else(|| "image inconnue".into()) }
     pub fn decor(&mut self, o: &Value) -> R<()> {
-        for x in liste(o, "instances", 100_000)? { let e = n(x, "e", 1.0, 0.001, 1000.0)?; let q = if x["r"].is_null() { let a = -n(x, "yaw", 0.0, -1e4, 1e4)?.to_radians() / 2.0; [0.0, a.sin(), 0.0, a.cos()] } else { l(&x["r"], [0.0; 4], 1.0)? }; let i = Instance { forme: self.forme(&x["f"])?, m: trs(l(&x["p"], [0.0; 3], 1e5)?, q, [e; 3]), echelle: e, teinte: l(&x["teinte"], [1.0; 3], 4.0)?, mouv: if x["m"].is_null() { None } else { Some(mouvement(&x["m"])?) }, jeu: x["jeu"].as_str().map(|j| texte(j, 200)).unwrap_or_default() }; self.instances.push(i); }
+        for x in liste(o, "instances", 100_000)? { let e = n(x, "e", 1.0, 0.001, 1000.0)?; let q = if x["r"].is_null() { let a = -n(x, "yaw", 0.0, -1e4, 1e4)?.to_radians() / 2.0; [0.0, a.sin(), 0.0, a.cos()] } else { l(&x["r"], [0.0; 4], 1.0)? }; let i = Instance { forme: self.forme(&x["f"])?, m: trs(l(&x["p"], [0.0; 3], 1e5)?, q, [e; 3]), echelle: e, teinte: l(&x["teinte"], [1.0; 3], 4.0)?, mouv: if x["m"].is_null() { None } else { Some(mouvement(&x["m"])?) }, jeu: x["jeu"].as_str().or(x["jeu"]["nom"].as_str()).map(ressource).unwrap_or_default(), jeu_taille: l(&x["jeu"]["taille"], [0.0; 3], 1e3)? }; self.instances.push(i); }
         for x in liste(o, "chemins", 4096)? { let points = liste(x, "points", 1024)?.iter().map(|p| l(p, [0.0; 3], 1e5)).collect::<R<Vec<_>>>()?; si(points.len() >= 2, "chemin")?; let mut loin = vec![0.0f32]; for w in points.windows(2) { loin.push(loin.last().unwrap() + (0..3).map(|k| (w[1][k] - w[0][k]).powi(2)).sum::<f32>().sqrt()); } self.chemins.push(Chemin { h: h(x)?, points, loin }); }
         for x in liste(o, "convois", 256)? { let i = self.forme(x)?; self.convois.push(i); }
         for x in liste(o, "lumieres", 512)? { let s = x["genre"] == "soleil"; let p = l(&x[if s { "dir" } else { "p" }], [0.0, -1.0, 0.0], 1e5)?; self.lumieres.push(Lumiere { p: if s { unite(p)? } else { p }, couleur: l(&x["couleur"], [1.0; 3], 1.0)?, force: n(x, "force", 1.0, 0.0, 100.0)?, portee: n(x, "portee", 10.0, 0.1, 200.0)?, h: h(x)? as u32, soleil: s as u32 }); }
@@ -207,6 +209,8 @@ fn mouvement(o: &Value) -> R<Mouvement> {
 }
 
 #[cfg(test)] mod essais {
+    /// Un nom de ressource n'est jamais un chemin.
+    #[test] fn noms_de_ressources() { for bon in ["satisfactory/Build_ConstructorMk1_C", "~quake/imp-1"] { assert_eq!(super::ressource(bon), bon); } for mauvais in ["", "x", "/x", "satisfactory/", "satisfactory/../../secret", "satisfactory/a/b", "C:/x", "a/b.uasset", "a\\b/c", "a/é"] { assert_eq!(super::ressource(mauvais), "", "{mauvais}"); } }
     use super::*;
     /// Des fichiers abîmés ou piégés : refusés, jamais de panique.
     #[test] fn mechants() {

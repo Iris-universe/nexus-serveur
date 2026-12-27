@@ -1,0 +1,20 @@
+# un univers nomme deux ressources : « essai/Cube », que le banc a (la forme fournie se cache), et « essai/Absent » (elle reste). L'hôte : pont/essais/accueil.rs
+camera -350 0 160 0 0
+touche J
+inviter @ACCUEIL@
+choix essai
+touche Enter
+portes 1
+prete 60
+camera -120 0 160 0 0
+tenir W
+attendre 1
+lacher W
+dedans 1
+regard 60 0
+attendre .5
+photo 1-gauche
+regard 120 0
+attendre .5
+photo 2-droite
+fin

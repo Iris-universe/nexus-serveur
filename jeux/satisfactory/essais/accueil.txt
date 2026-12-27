@@ -1,7 +1,7 @@
 # accueillir : une usine inventée, une porte ; quelqu'un vient d'ailleurs (outils/venir.sh), sonne, arrête une machine
 usine
 accueillir 1030 0 20 0
-camera 2300 -200 200 170 -8
+camera 1560 -130 182 170 -6
 ouvert
 photo 1-ouvert
 visiteurs 1 90
@@ -14,5 +14,4 @@ touche J
 attendre .3
 photo 4-menu
 touche Escape
-cout
 fin

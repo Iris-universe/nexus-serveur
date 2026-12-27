@@ -29,6 +29,9 @@ Un dossier `univers/` à côté du monde : des blocs, des plantes, des bêtes qu
 ## Ton monde 3D, dans le nexus
 Un monde fait dans Godot, Blender, Unity ou ailleurs s'ouvre depuis ta machine, sans port ni réglage : `univers monde.glb`. Il apparaît dans la tablette et les portails des autres, à tous ou sur invitation ; tu fermes, ils rentrent chez eux. `univers neuf NOM` pour partir d'un exemple. Tout est dans [docs/KIT.md](docs/KIT.md).
 
+## Depuis Satisfactory
+Un mod en cours d'essai : une porte dans ton usine mène à un autre univers, et un ami resté dans Minecraft peut venir se promener chez toi. Voir [docs/SATISFACTORY.md](docs/SATISFACTORY.md).
+
 ## Dans le jeu
 | | |
 |---|---|

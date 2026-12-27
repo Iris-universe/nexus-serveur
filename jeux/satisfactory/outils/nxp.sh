@@ -21,7 +21,7 @@ etape() {
 }
 essai() {
   # @USINE@, @FREEDOOM@ : les codes d'invitation de nos deux hôtes d'essai (essais/hotes.sh)
-  sed "s/@USINE@/$(cat /tmp/nxs/code-usine 2>/dev/null)/; s/@FREEDOOM@/$(cat /tmp/nxs/code-freedoom 2>/dev/null)/" "$D/essais/$1.txt" > "/tmp/nxp-$1.txt"; pc envoyer "/tmp/nxp-$1.txt" "C:/IrisBuild/nxp/$1.txt" >/dev/null; pc envoyer "$D/essais/essai.ps1" C:/IrisBuild/nxp/essai.ps1 >/dev/null
+  sed "s/@ACCUEIL@/$(cat /tmp/nxs/code-accueil 2>/dev/null)/; s/@USINE@/$(cat /tmp/nxs/code-usine 2>/dev/null)/; s/@FREEDOOM@/$(cat /tmp/nxs/code-freedoom 2>/dev/null)/" "$D/essais/$1.txt" > "/tmp/nxp-$1.txt"; pc envoyer "/tmp/nxp-$1.txt" "C:/IrisBuild/nxp/$1.txt" >/dev/null; pc envoyer "$D/essais/essai.ps1" C:/IrisBuild/nxp/essai.ps1 >/dev/null
   pc "powershell -ExecutionPolicy Bypass -File $B\\nxp\\essai.ps1 -Nom $1"; rm -rf "/tmp/nxp-photos/$1"; mkdir -p "/tmp/nxp-photos/$1"
   pc recevoir "C:/IrisBuild/nxp/$1.tgz" "/tmp/nxp-photos/$1.tgz" >/dev/null 2>&1 && tar -C "/tmp/nxp-photos/$1" -xzf "/tmp/nxp-photos/$1.tgz" && ls "/tmp/nxp-photos/$1/photos" | head -30
 }

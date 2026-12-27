@@ -1,4 +1,5 @@
 #include "NxpHote.h"
+#include "NxpEssai.h"
 #include "NxpScene.h"
 #include "NxpSubsystem.h"
 #include "AbstractInstanceManager.h"
@@ -24,6 +25,9 @@
 #include "Components/SplineComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Dom/JsonObject.h"
+#include "Engine/BlueprintGeneratedClass.h"
+#include "Engine/SCS_Node.h"
+#include "Engine/SimpleConstructionScript.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "FGBuildableSubsystem.h"
@@ -43,6 +47,26 @@ TArray<FNxpFaux> FNxpHote::Faux;
 // le repère de l'univers : la porte en 0, on y entre vers +Z, X à gauche, Y en haut, mètres
 static void Place(const FVector& V, float* P) { P[0] = float(-V.Y / 100); P[1] = float(V.Z / 100); P[2] = float(V.X / 100); }
 static FVector Ici(const float* P) { return FVector(P[2], -P[0], P[1]) * 100.0; }
+
+// ---- les vrais modèles, quand c'est ce jeu qui regarde ------------------------------------------------------------------
+const FNxpModele& ModeleDe(UClass* C)
+{
+	static TMap<TWeakObjectPtr<UClass>, TUniquePtr<FNxpModele>> Connus; if (const auto* Q = Connus.Find(C)) return **Q; FNxpModele& R = *Connus.Add(C, MakeUnique<FNxpModele>());
+	const auto Voir = [&R](UStaticMesh* M, const FTransform& T, const TArray<TObjectPtr<UMaterialInterface>>& Ma, const TArray<float>& D) { if (!M || R.P.Num() > 60) return; FNxpPiece P; P.M = M; P.T = T; P.D = D; for (const auto& X : Ma) P.Mats.Add(X.Get()); R.P.Add(P); R.B += M->GetBoundingBox().TransformBy(T); };
+	const AFGBuildable* O = C->GetDefaultObject<AFGBuildable>(); if (const UAbstractInstanceDataObject* D = O->GetLightweightInstanceData()) for (const FInstanceData& I : D->GetInstanceData()) Voir(I.StaticMesh, I.RelativeTransform, I.OverridenMaterials, I.DefaultPerInstanceCustomData);
+	if (R.P.Num()) return R;
+	for (UClass* K = C; K; K = K->GetSuperClass()) if (const UBlueprintGeneratedClass* G = Cast<UBlueprintGeneratedClass>(K)) if (USimpleConstructionScript* S = G->SimpleConstructionScript) for (USCS_Node* N : S->GetAllNodes())
+	{
+		const UStaticMeshComponent* M = N ? Cast<UStaticMeshComponent>(N->GetActualComponentTemplate(Cast<UBlueprintGeneratedClass>(C))) : nullptr; if (!M || !M->GetStaticMesh() || M->bHiddenInGame || !M->GetVisibleFlag()) continue; FTransform T = M->GetRelativeTransform();
+		int32 L = 0; for (USCS_Node* P = S->FindParentNode(N); P && L++ < 16; P = S->FindParentNode(P)) if (const USceneComponent* Q = Cast<USceneComponent>(P->GetActualComponentTemplate(Cast<UBlueprintGeneratedClass>(C)))) T = T * Q->GetRelativeTransform(); Voir(M->GetStaticMesh(), T, M->OverrideMaterials, {});
+	}
+	return R;
+}
+const FNxpModele* ModeleNomme(const FString& Nom)
+{
+	if (Nom == TEXT("essai/Cube") && !FNxpEssai::Dossier().IsEmpty()) { static FNxpModele M; if (M.P.IsEmpty()) { FNxpPiece P; P.M = Cube(); P.T = FTransform(FQuat::Identity, FVector(300, 0, 300), FVector(900, 800, 600)); M.P.Add(P); M.B = Cube()->GetBoundingBox().TransformBy(P.T); } return &M; }
+	FString N; if (!Nom.Split(TEXT("satisfactory/"), nullptr, &N) || !Nom.StartsWith(TEXT("satisfactory/"))) return nullptr; UClass* C = FindFirstObject<UClass>(*N, EFindFirstObjectOptions::ExactClass | EFindFirstObjectOptions::NativeFirst); if (!C) C = FindFirstObject<UClass>(*N); if (!C || !C->IsChildOf(AFGBuildable::StaticClass()) || C->HasAnyClassFlags(CLASS_Abstract)) return nullptr; const FNxpModele& M = ModeleDe(C); return M.P.Num() ? &M : nullptr;
+}
 
 FNxpHote::FNxpHote(UWorld* World, NxMonde* Mo, const FTransform& P, bool bT, bool bM) : Porte(P), bTous(bT), bMachines(bM), W(World), M(Mo)
 {
@@ -75,13 +99,13 @@ bool FNxpHote::Sonder()
 
 // ---- ce qui est construit ----------------------------------------------------------------------------------------------
 static bool Proche(const FTransform& P, const FVector& V) { const FVector D = P.InverseTransformPosition(V); return FMath::Abs(D.Z) < HAUTEUR && D.SizeSquared2D() < RAYON * RAYON; }
-void FNxpHote::Bloc(uint8 Genre, const FTransform& T, const FBox& B, uint16 Id, bool bMarche)
+void FNxpHote::Bloc(uint8 Genre, const FTransform& T, const FBox& B, uint16 Id, bool bMarche, uint32 Modele)
 {
 	static const FLinearColor Teintes[] = { { .55f, .57f, .58f }, { .93f, .5f, .2f }, { .85f, .42f, .18f }, { .9f, .55f, .2f }, { .8f, .5f, .25f }, { .25f, .46f, .6f }, { .33f, .35f, .38f }, { .8f, .8f, .82f }, { .9f, .55f, .25f }, { .52f, .54f, .55f }, { .6f, .6f, .58f } };
 	const FVector S = B.GetSize() * T.GetScale3D().GetAbs(); if (!B.IsValid || S.GetMin() < 1 && S.GetMax() < 30 || S.GetMax() > 12000) return; NxCorps C{}; const FVector K = B.GetCenter(); const FVector P = Porte.InverseTransformPosition(T.TransformPosition(FVector(K.X, K.Y, B.Min.Z))); const FQuat R = Porte.InverseTransformRotation(T.GetRotation());
 	// une boîte qui engloutit l'entrée laisserait le visiteur enfermé : on la montre, on la traverse
 	const FVector E = T.InverseTransformPosition(Porte.TransformPosition(FVector(60, 0, 110))); if (Genre != TAPIS && Genre != TUYAU && B.ExpandBy(FVector(40, 40, 60)).IsInside(E)) Genre = DETAIL; if (Genre == BLOC && S.GetMax() < 40) Genre = DETAIL;
-	C.genre = Genre; C.marche = bMarche; C.id = Id; Place(P, C.p); C.q[0] = float(R.Y); C.q[1] = float(-R.Z); C.q[2] = float(-R.X); C.q[3] = float(R.W); C.taille[0] = float(FMath::Max(2.0, S.Y) / 100); C.taille[1] = float(FMath::Max(2.0, S.Z) / 100); C.taille[2] = float(FMath::Max(2.0, S.X) / 100); const FLinearColor& Q = Teintes[FMath::Min<int32>(Genre, 10)]; C.couleur[0] = Q.R; C.couleur[1] = Q.G; C.couleur[2] = Q.B; L.Add(C);
+	C.genre = Genre; C.marche = bMarche; C.id = Id; C.modele = Modele; Place(P, C.p); C.q[0] = float(R.Y); C.q[1] = float(-R.Z); C.q[2] = float(-R.X); C.q[3] = float(R.W); C.taille[0] = float(FMath::Max(2.0, S.Y) / 100); C.taille[1] = float(FMath::Max(2.0, S.Z) / 100); C.taille[2] = float(FMath::Max(2.0, S.X) / 100); const FLinearColor& Q = Teintes[FMath::Min<int32>(Genre, 10)]; C.couleur[0] = Q.R; C.couleur[1] = Q.G; C.couleur[2] = Q.B; L.Add(C);
 }
 /// Le jeu ne dit pas de quel côté une rampe monte : on touche ses quatre bords.
 void FNxpHote::Rampe(const FTransform& T, const FBox& B)
@@ -110,8 +134,7 @@ void FNxpHote::Batiment(const AFGBuildable* C, AActor* Ac, const FTransform& T)
 	if (C->IsA<AFGBuildableRailroadTrack>()) return;
 	// sa taille : celle de ce qu'il montre ; sinon la place que le jeu lui réserve
 	FBox B(ForceInit); const auto Voir = [&B](const UStaticMesh* Me, const FTransform& R) { if (Me) B += Me->GetBoundingBox().TransformBy(R); };
-	if (const UAbstractInstanceDataObject* D = C->GetLightweightInstanceData()) for (const FInstanceData& I : D->GetInstanceData()) Voir(I.StaticMesh, I.RelativeTransform);
-	if (Ac) { TInlineComponentArray<UStaticMeshComponent*> Co(Ac); for (const UStaticMeshComponent* X : Co) if (X->IsRegistered() && X->IsVisible() && !X->IsA<UInstancedStaticMeshComponent>()) Voir(X->GetStaticMesh(), X->GetComponentTransform().GetRelativeTransform(T)); }
+	const FNxpModele& Mo = ModeleDe(C->GetClass()); if (Mo.P.Num()) B = Mo.B; else if (Ac) { TInlineComponentArray<UStaticMeshComponent*> Co(Ac); for (const UStaticMeshComponent* X : Co) if (X->IsRegistered() && X->IsVisible() && !X->IsA<UInstancedStaticMeshComponent>()) Voir(X->GetStaticMesh(), X->GetComponentTransform().GetRelativeTransform(T)); }
 	if (!B.IsValid || B.GetSize().GetMax() < 5) B = C->GetCombinedClearanceBox(); if (!B.IsValid) return;
 	if (C->IsA<AFGBuildableRamp>() || C->IsA<AFGBuildableStair>() || (C->IsA<AFGBuildableWalkway>() && (A_(TEXT("Ramp")) || A_(TEXT("Stair"))))) { Rampe(T, B); return; }
 	if (C->IsA<AFGBuildableWalkway>() || A_(TEXT("Catwalk"))) { B.Max.Z = FMath::Min(B.Max.Z, B.Min.Z + 25); Bloc(BLOC, T, B); return; }   // le plancher ; les rambardes arrêteraient tout
@@ -121,13 +144,13 @@ void FNxpHote::Batiment(const AFGBuildable* C, AActor* Ac, const FTransform& T)
 		const FVector S = B.GetSize(), K = B.GetCenter(); const int32 X = S.X > S.Y ? 0 : 1; const double L2 = FMath::Min(A_(TEXT("Gate")) ? 350.0 : 110.0, S[X] * .42), H = B.Min.Z + FMath::Min(A_(TEXT("Gate")) ? 700.0 : 300.0, S.Z * .85);
 		FBox G = B, D = B, U = B; G.Max[X] = K[X] - L2; D.Min[X] = K[X] + L2; U.Min[X] = K[X] - L2; U.Max[X] = K[X] + L2; U.Min.Z = H; Bloc(BLOC, T, G); Bloc(BLOC, T, D); Bloc(BLOC, T, U); return;
 	}
-	uint8 G = BLOC; uint16 Id = 0; bool bVa = false;
+	uint8 G = BLOC; uint16 Id = 0; bool bVa = false; uint32 Rm = 0; if (Mo.P.Num() && !A_(TEXT("SKEL_"))) { const FString X = TEXT("satisfactory/") + N; int32 K = Modeles.Find(X); if (K < 0 && Modeles.Num() < 1000) K = Modeles.Add(X); Rm = uint32(K + 1); }
 	if (C->IsA<AFGBuildableLadder>()) G = DETAIL; else if (C->IsA<AFGBuildablePowerPole>() || C->IsA<AFGBuildablePoleBase>()) G = POTEAU; else if (C->IsA<AFGBuildableStorage>()) G = COFFRE; else if (C->IsA<AFGBuildableGenerator>()) G = GENE; else if (C->IsA<AFGBuildableResourceExtractorBase>()) G = FOREUSE; else if (C->IsA<AFGBuildableManufacturer>()) G = A_(TEXT("Smelter")) || A_(TEXT("Foundry")) || A_(TEXT("Blast")) ? FOUR : MACHINE;
-	if (Ac && G >= MACHINE && G <= GENE) { bVa = Marche(Ac) > 0; Id = Vivant(Ac, -1, 1, NomDe(C)); } Bloc(G, T, B, Id, bVa);
+	if (Ac && G >= MACHINE && G <= GENE) { bVa = Marche(Ac) > 0; Id = Vivant(Ac, -1, 1, NomDe(C)); } Bloc(G, T, B, Id, bVa, Rm);
 }
 void FNxpHote::Lire()
 {
-	const double T0 = FPlatformTime::Seconds(); L.Reset(); Vivants.Reset(); Noms.Reset(); struct FTrouve { double D; const AFGBuildable* C; AActor* A; FTransform T; }; TArray<FTrouve> V; const FVector O = Porte.GetLocation();
+	const double T0 = FPlatformTime::Seconds(); L.Reset(); Vivants.Reset(); Noms.Reset(); Modeles.Reset(); struct FTrouve { double D; const AFGBuildable* C; AActor* A; FTransform T; }; TArray<FTrouve> V; const FVector O = Porte.GetLocation();
 	const auto Prendre = [&](const AFGBuildable* C, AActor* Ac, const FTransform& T) { if (C && Proche(Porte, T.GetLocation())) V.Add({ FVector::DistSquared(T.GetLocation(), O), C, Ac, T }); };
 	if (AFGBuildableSubsystem* S = AFGBuildableSubsystem::Get(W.Get())) for (AFGBuildable* B : S->GetAllBuildablesRef()) if (IsValid(B)) Prendre(B, B, B->GetActorTransform());
 	if (AFGLightweightBuildableSubsystem* S = AFGLightweightBuildableSubsystem::Get(W.Get())) for (const auto& Q : S->GetAllLightweightBuildableInstances()) if (Q.Key) for (const FRuntimeBuildableInstanceData& I : Q.Value) if (I.IsValid()) Prendre(Q.Key->GetDefaultObject<AFGBuildable>(), nullptr, I.Transform);
@@ -138,7 +161,8 @@ void FNxpHote::Lire()
 void FNxpHote::Ouvrir()
 {
 	FString N; for (const auto& Q : Noms) { FString T; for (TCHAR C : Q.Value) if (C >= 32 && C != '"' && C != '\\') T.AppendChar(C); N += FString::Printf(TEXT("%s\"%d\":\"%s\""), N.IsEmpty() ? TEXT("") : TEXT(","), Q.Key, *T); }
-	const FString O = FString::Printf(TEXT("{\"id\":\"satisfactory\",\"nom\":\"Une usine de Satisfactory\",\"invitation\":%s,\"gestes\":[%s],\"noms\":{%s}}"), bTous ? TEXT("false") : TEXT("true"), bMachines ? TEXT("\"machines\"") : TEXT(""), *N);
+	FString Mn; for (const FString& Q : Modeles) Mn += FString::Printf(TEXT("%s\"%s\""), Mn.IsEmpty() ? TEXT("") : TEXT(","), *Q);
+	const FString O = FString::Printf(TEXT("{\"id\":\"satisfactory\",\"nom\":\"Une usine de Satisfactory\",\"invitation\":%s,\"gestes\":[%s],\"noms\":{%s},\"modeles\":[%s]}"), bTous ? TEXT("false") : TEXT("true"), bMachines ? TEXT("\"machines\"") : TEXT(""), *N, *Mn);
 	A = nx_accueil_ouvrir(M, TCHAR_TO_UTF8(*O), L.GetData(), L.Num(), Sol.GetData(), COTES); Souci.Empty(); if (!A) Souci = TEXT("la porte ne s'ouvre pas"); Depuis = FPlatformTime::Seconds(); SigneOuvert = SigneHier = 0; bSigne = false; Rang = 0; Somme = 0;
 }
 
@@ -170,7 +194,7 @@ void FNxpHote::Geste(const FString& J)
 void FNxpHote::Suivre(float Dt)
 {
 	uint32 N = 0; const NxVenu* V = A ? nx_accueil_venus(A, &N) : nullptr; TSet<uint32> La;
-	if (A) if (const APlayerController* PC = W->GetFirstPlayerController()) if (const APawn* P = PC->GetPawn()) { float Q[3]; Place(Porte.InverseTransformPosition(P->GetNavAgentLocation()), Q); const UPawnMovementComponent* Mo = P->GetMovementComponent(); nx_accueil_hote(A, Q, FMath::DegreesToRadians(float(PC->GetControlRotation().Yaw - Porte.Rotator().Yaw)), Mo && Mo->IsFalling() ? 2 : P->GetVelocity().SizeSquared2D() > 2500 ? 1 : 0, true); }
+	if (A) if (const APlayerController* PC = W->GetFirstPlayerController()) if (const APawn* P = PC->GetPawn()) { float Q[3]; FVector Pi = P->GetNavAgentLocation(); if (!FNxpEssai::Dossier().IsEmpty()) Pi.Z = P->GetActorLocation().Z - 162; /* au banc, le pion est une caméra */ Place(Porte.InverseTransformPosition(Pi), Q); const UPawnMovementComponent* Mo = P->GetMovementComponent(); nx_accueil_hote(A, Q, FMath::DegreesToRadians(float(PC->GetControlRotation().Yaw - Porte.Rotator().Yaw)), Mo && Mo->IsFalling() ? 2 : P->GetVelocity().SizeSquared2D() > 2500 ? 1 : 0, true); }
 	for (uint32 I = 0; I < N; I++)
 	{
 		La.Add(V[I].id); const FVector P = Porte.TransformPosition(Ici(V[I].p)); const double C = Porte.Rotator().Yaw + FMath::RadiansToDegrees(V[I].lacet); FVu* G = Gens.Find(V[I].id);

@@ -35,13 +35,13 @@ public:
 	void Retour(UTextureRenderTarget2D* T);        // ce qu'on voit de chez nous, dans le cadre
 	void Mire(const FTransform& O);                // essais : des carrés de valeurs connues, pour régler les couleurs
 	FTransform Porte;                              // le bas du passage, X vers l'intérieur
-	NxInfos Infos{}; int32 Dessins = 0; double MsConstruire = 0; TMap<int32, UTexture2D*> Textures;
+	NxInfos Infos{}; int32 Dessins = 0; int32 NVrais = 0; double MsConstruire = 0; TMap<int32, UTexture2D*> Textures;
 	UTexture2D* Image(int32 I) { return Texture(I); }
 	bool Visible(const FVector& Oeil, const FVector& Vers) const;
 private:
 	struct FMorceau { UStaticMesh* Maille = nullptr; UInstancedStaticMeshComponent* Fixe = nullptr; UInstancedStaticMeshComponent* Mobile = nullptr; int32 N = 0; TArray<FTransform> T; TArray<float> D; };
 	UTexture2D* Texture(int32 I); UMaterialInstanceDynamic* Mat(const NxMatiere& M, bool bCases); UStaticMesh* Mailler(uint32 I, uint32 K); FMorceau* Morceau(uint32 Forme, uint32 K);
-	UInstancedStaticMeshComponent* Lot(UStaticMesh* M, bool bBouge); void Ciel(); void Cadre(); void Horloges(); void Dresser(const FVector& Oeil);
+	UInstancedStaticMeshComponent* Lot(UStaticMesh* M, bool bBouge); void Ciel(); void Vrais(); void Cadre(); void Horloges(); void Dresser(const FVector& Oeil);
 	template<class T> T* Garder(T* O) { Gardes.Add(TStrongObjectPtr<UObject>(O)); return O; }
 	NxVisite* V; TUniquePtr<FPreviewScene> Monde; TArray<TStrongObjectPtr<UObject>> Gardes; TMap<uint64, FMorceau> Morceaux; USceneCaptureComponent2D* Camera = nullptr;
 	uint32 AFaire = 0; TArray<uint64> Liste; bool bPret = false, bFixes = false; UTexture2D* TexHorloges = nullptr; TArray<float> VuHorloges;
