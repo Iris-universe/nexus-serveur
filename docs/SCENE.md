@@ -77,9 +77,59 @@ Ce qui reste : l'univers voit l'IP du visiteur en direct (pas par un relais), et
 ## S'adapter à l'appareil
 
 Le serveur fabrique quatre versions de chaque forme et choisit d'après `cap` : fine, moyenne, légère, plate (une boîte et une couleur, pour ceux qui n'ont pas de 3D). La logique est la même : deux appareils très différents sont dans le même univers en même temps.
+La preuve est `scene/web/index.html`, servie par l'univers lui-même à `/` : 3D légère sur un téléphone, plan vu de dessus sans 3D (`?plat`). Une seule page, sans bibliothèque ; elle refait les pas du voyageur au bit près (`outils/scene/web.mjs`).
 Ensuite, chez lui, le client règle seul ombres, lampes, détails et distance d'après le temps que prend chaque image.
 
 ## Une nouvelle sorte d'univers (Bedrock…)
 
 Les portes ne connaissent que : une capacité (`Voisins`), une entrée, et `Preparation` (« prépare », « où en es-tu », « prêt »). Les commandes du voyageur sont des intentions (avancer, côté, sauter, courir, se servir), pas des touches.
 Un monde Bedrock entrerait par un programme qui parle Bedrock d'un côté et cette scène de l'autre ; il faudra ajouter au format des blocs par tronçons (envoyer un monde entier en glTF serait trop lourd) et des créatures.
+
+## Mesures
+
+Moteur de scène seul, 1920 × 1080, puce graphique **intégrée** d'un portable (Ryzen 5 5500U, 27/12/2026), images par seconde (`banc.sh charge`) :
+
+| Machines posées (vues) | Légère | Moyenne | Haute | Ultra |
+| --- | --- | --- | --- | --- |
+| L'usine telle quelle | 315 | 242 | 195 | 144 |
+| + 1 500 (1 400) | 227 | 159 | 127 | 87 |
+| + 6 000 (5 000) | 167 | 120 | 98 | 69 |
+| + 25 000 (11 000) | 140 | 81 | 71 | 54 |
+
+Le fil du jeu n'y passe jamais plus de 2,1 ms : 4,3 millions de triangles tiennent en 157 dessins. Un bloc de Minecraft animé un par un coûte un dessin chacun ; ici, toutes les machines d'une même forme n'en font qu'un.
+
+Réseau (`banc.sh latence`, même portable, retard ajouté) : reçu 3,3 Ko/s, envoyé 0,8 Ko/s par joueur qui court. Premier chargement : 1,8 Mo (qualité haute), 135 Ko (téléphone), 40 Ko (sans 3D) ; ensuite tout est gardé.
+
+| Aller-retour | Touche → mouvement, deviné | sans deviner | Corrections en 20 s |
+| --- | --- | --- | --- |
+| 0 ms | 17 ms | 30 ms | 0 |
+| 40 ms | 21 ms | 77 ms | 0 |
+| 80 ms | 17 ms | 119 ms | 0 |
+| 150 ms | 21 ms | 200 ms | 0 |
+
+Zéro correction parce que le client et le serveur font le même calcul au bit près (`banc.sh pas`, `web.mjs`). Le retard est simulé, sans perte de paquets.
+
+## Quand faudra-t-il un moteur à part ?
+
+Pas pour le nombre d'objets : 25 000 machines passent sur une puce intégrée. Minecraft reste la fenêtre, la souris, les réglages et le lanceur ; dedans, son rendu ne tourne pas.
+Il en faudra un pour : un téléphone ou une console (pas de Java) ; un démarrage en quelques secondes au lieu d'une à deux minutes et 2 à 3 Go de mémoire de moins ; Vulkan, lancer de rayons, ou plus de 5 millions de triangles vus ; la VR. Le format et la liaison ne changeraient pas : la page web en est déjà un deuxième client.
+
+## Quels jeux passent bien
+
+| | Genres | Pourquoi |
+| --- | --- | --- |
+| Bien | usine, gestion, exploration, aventure, énigmes, visite, course de plateforme calme, jeux de plateau | le serveur dit peu, le client anime d'après l'heure ; seul le voyageur est deviné |
+| Avec du travail | tir et combat rapide (revenir en arrière côté serveur pour juger un coup), véhicules (leur physique à deviner aussi), foules de créatures (plus de débit, animations à mélanger), terrain que l'on creuse (envoyer des morceaux de forme) | faisable, chaque genre ajoute une pièce au moteur |
+| Mal | jeux de combat ou de rythme à l'image près, course serrée entre joueurs, physique d'objets que tout le monde pousse | 80 ms ne se cachent pas quand deux joueurs touchent la même chose |
+| Pas du tout | un jeu du commerce existant (Satisfactory…) sans son moteur : sa logique et son rendu sont soudés, et ses modèles ne sont pas à nous ; un rendu très particulier qui exige ses propres shaders | il faudrait réécrire le jeu, pas le brancher |
+
+## Nos programmes, s'ils devenaient des univers
+
+Rien n'est commencé. Chacun garde sa logique et ajoute `scene/` comme bibliothèque (`Univers` : dire son état, recevoir des gestes).
+
+- **IrisLab** : le plus simple. Déjà en Rust ; le calcul tourne à côté, la scène montre la barre, les aimants, les bobines colorées par le champ, avec un pupitre pour lancer un essai. Manque : des couleurs qui changent sur une forme (teinte par instance, en direct).
+- **Univers du nexus** : leurs pièces ont déjà une apparence décrite en données ; il faut un traducteur pièce → glTF. Leur terrain, lui, reste à Minecraft.
+- **Bions et cubions** : les modèles existent (OpenSCAD, CAO) ; à alléger et à exporter en glTF. Un cubion qui tourne = 27 instances et une horloge par tranche. Son écran demande une image qui change (petit flux d'images, pas prévu en version 1).
+- **IrisNeuro** : grille et créatures simples, tout se passe déjà côté calcul ; il manque l'envoi de nombreuses créatures qui bougent librement (le paquet des voyageurs s'étend sans peine à quelques centaines).
+- **Tic** : on n'y touche pas. S'il passait un jour, ce serait par un nid de plus, dans l'univers d'arrivée : son langage et ses règles restent les siens, et la scène ne montrerait que ce que ce nid affiche.
+- **IrisBench** : pas un univers, mais l'atelier : son export glTF suffirait à fournir des modèles.

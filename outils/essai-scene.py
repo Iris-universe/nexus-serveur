@@ -32,7 +32,7 @@ def main(q, *a):
     elif q == "touche": x("keydown", a[0]); time.sleep(float(a[1])); x("keyup", a[0])
     elif q == "tourner": x("mousemove_relative", "--", a[0], a[1])
     elif q == "photo": subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "x11grab", "-video_size", "1280x720", "-i", ":93", "-frames:v", "1", V / f"{a[0]}.png"])
-    elif q == "film": subprocess.Popen(["nice", "ffmpeg", "-loglevel", "error", "-y", "-f", "x11grab", "-framerate", "15", "-video_size", "1280x720", "-i", ":93", "-t", a[0], "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", V / f"{a[1]}.mp4"], stdin=subprocess.DEVNULL, start_new_session=True)
+    elif q == "film": subprocess.Popen(["nice", "ffmpeg", "-loglevel", "error", "-y", "-f", "x11grab", "-framerate", "15", "-video_size", "1280x720", "-i", ":93", "-t", a[0], "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", V / f"{a[1]}.mp4"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     elif q == "rejoindre": x("mousemove", 640, 632, "click", 1); time.sleep(2); x("key", "ctrl+a"); x("type", "--delay", 60, "127.0.0.1:26390"); time.sleep(.5); x("key", "Return")   # depuis la liste des serveurs
     elif q == "cmd": print(rcon(*a))
     elif q == "ranger": subprocess.run(["pkill", "-f", "nexus-client/mc"]); rcon("stop"); arreter(); (S / "voisins.json").unlink(missing_ok=True)
