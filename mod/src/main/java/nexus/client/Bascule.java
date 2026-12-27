@@ -42,7 +42,7 @@ public final class Bascule {
     private static final class Prete {
         final String adresse; final boolean chezMoi; volatile Connection c; volatile IPayloadContext seuil; volatile boolean retient = true, franchir, parti, branchee; final ArrayDeque<Packet<?>> file = new ArrayDeque<>();
         volatile long debut = maintenant(), vu = debut, pret, demande, entre; volatile int terrains; Vec3 base;
-        /** Ce qu'on construit ; où le serveur l'a mis, où il en est. */ Monde monde; Vec3 la, ou; int calme, tour, envois; boolean presse, bref; volatile Connection vieille; volatile int moi; final List<Packet<?>> tard = new ArrayList<>(); long lu, echange; double pire; String morceau = "";
+        /** Ce qu'on construit ; où le serveur l'a mis, où il en est. */ Monde monde; Vec3 la, ou; int calme, tour, envois; boolean presse, bref, part; byte[] billet = {}; volatile Connection vieille; volatile int moi; final List<Packet<?>> tard = new ArrayList<>(); long lu, echange; double pire; String morceau = "";
         Prete(String a, boolean moi) { adresse = a; chezMoi = moi; }
     }
     private static volatile Prete p, suite; private static boolean enCours, rentre; private static LevelRenderer reserve; private static int larg, haut; private static final ArrayDeque<Runnable> ruines = new ArrayDeque<>(); private static long repos; private static int recettes;
@@ -78,7 +78,7 @@ public final class Bascule {
     }
     /** L'autre serveur a fini de se présenter : il attend sur le seuil. Une connexion ordinaire continue tout droit. */
     public static void attente(IPayloadContext x) {
-        Prete q = p; if (q == null || q.c != x.connection()) { x.reply(new Reseau.Franchir(Seuil.poche(moi()))); return; } q.seuil = x; q.pret = maintenant(); listes(x); JOURNAL.info("Prêt à passer chez {} : {} ms de préparation", q.adresse, q.pret - q.debut); if (q.franchir) entrer(q);
+        Prete q = p; if (q == null || q.c != x.connection()) { x.reply(new Reseau.Franchir(new byte[0], Seuil.poche(moi()))); return; } q.seuil = x; q.pret = maintenant(); listes(x); JOURNAL.info("Prêt à passer chez {} : {} ms de préparation", q.adresse, q.pret - q.debut); if (q.franchir) entrer(q);
     }
     /** Les listes de là-bas (biomes, sorts, dimensions…) : des centaines de fichiers à relire, que le jeu lisait d'un coup sur le fil du dessin une fois la porte passée. Ici, à côté, dès l'approche. */
     private static final Map<RegistryDataCollector, java.util.concurrent.CompletableFuture<RegistryAccess>> LISTES = Collections.synchronizedMap(new WeakHashMap<>());
@@ -89,23 +89,18 @@ public final class Bascule {
     /** mixin/ListesMixin. null : pas lues d'avance, ou mal ; le jeu les lit lui-même. */
     public static RegistryAccess listes(RegistryDataCollector c) { var f = LISTES.remove(c); if (f == null) return null; try { return f.get(10, java.util.concurrent.TimeUnit.SECONDS); } catch (Exception e) { JOURNAL.warn("Listes à relire : {}", e.toString()); return null; } }
     private static UUID moi() { return Minecraft.getInstance().getUser().getProfileId(); }
-    public static void sac(byte[] b) { Seuil.ranger(moi(), b); }
-    /** Il a traversé : on y va, avec son sac. */
+    public static void pris(String cle) { Seuil.pris(moi(), cle); }
+    /** Il a traversé : on y va, avec son billet. */
     public static void partir(Reseau.Partir m, Connection de) {
-        if (perime(de)) return; sac(m.sac()); Prete q = p; if (q == null || !q.adresse.equals(m.adresse())) { if (q != null) lacher(q, "ailleurs"); q = ouvrir(m.adresse()); } q.base = new Vec3(m.x(), m.y(), m.z()); q.franchir = true; q.demande = maintenant(); partant(q, de); if (q.seuil != null) entrer(q);
+        if (perime(de)) return; Prete q = p; if (q == null || !q.adresse.equals(m.adresse())) { if (q != null) lacher(q, "ailleurs"); q = ouvrir(m.adresse()); } q.base = new Vec3(m.x(), m.y(), m.z()); q.billet = m.billet(); q.franchir = true; q.demande = maintenant(); partant(q); if (q.seuil != null) entrer(q);
     }
-    private static void entrer(Prete q) { if (q.parti) return; q.parti = true; q.seuil.reply(new Reseau.Franchir(Seuil.poche(moi()))); }
+    private static void entrer(Prete q) { if (q.parti) return; q.parti = true; q.seuil.reply(new Reseau.Franchir(q.billet, Seuil.poche(moi()))); }
 
     // --- ses mains, pendant qu'il part --------------------------------------------------------------------------------------------
-    /** Son sac est déjà parti ; ce qu'il en voit encore ici n'est qu'une image, sans objet derrière. Il ne peut donc rien en faire, ni l'ouvrir. */
-    private static void partant(Prete q, Connection de) { Minecraft mc = Minecraft.getInstance(); q.moi = mc.player == null ? -1 : mc.player.getId(); q.vieille = de; if (mc.screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen) mc.player.closeContainer(); }
+    /** Il n'est déjà plus vraiment ici : jusqu'à l'échange il ne jette, ne pose et n'ouvre rien (Passager, côté serveur). */
+    private static void partant(Prete q) { Minecraft mc = Minecraft.getInstance(); q.part = true; if (mc.screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen) mc.player.closeContainer(); }
     /** Entre le départ et l'échange. */
-    static boolean enRoute() { Prete q = p; return q != null && q.vieille != null; }
-    /** Sur le fil du réseau : le monde qu'il quitte dit que ses mains, son expérience et son armure sont vides. C'est vrai, mais ça ne se montre pas. */
-    public static boolean fantome(Connection c, Packet<?> x) {
-        Prete q = p; if (q == null || q.vieille != c) return false;
-        return x instanceof ClientboundContainerSetSlotPacket s && s.getContainerId() <= 0 || x instanceof ClientboundContainerSetContentPacket t && t.getContainerId() == 0 || x instanceof ClientboundSetExperiencePacket || x instanceof ClientboundUpdateAttributesPacket a && a.getEntityId() == q.moi;
-    }
+    static boolean enRoute() { Prete q = p; return q != null && q.part; }
     private static int vues, vides; // pour les essais
     private static void touches(Minecraft mc) { if (!enRoute()) return; while (mc.options.keyDrop.consumeClick()) { } while (mc.options.keyInventory.consumeClick()) { } while (mc.options.keySwapOffhand.consumeClick()) { } }
 
@@ -136,12 +131,12 @@ public final class Bascule {
         Minecraft mc = Minecraft.getInstance(); if (q != null && q.parti && mc.getConnection() != null && mc.getConnection().getConnection() == c) { JOURNAL.info("Le monde quitté s'est coupé pendant le passage : on continue"); q.presse = true; Seuil.tombe = mc.singleplayerServer; return true; }
         // le serveur où il est s'éteint ou le renvoie, et son monde tourne toujours : il rentre
         if (Seuil.derriere == null || !Seuil.derriere.isRunning() || rentre || mc.player == null || mc.getConnection() == null || mc.getConnection().getConnection() != c) return false;
-        JOURNAL.info("Coupé ({}) : retour dans son monde", d.reason().getString()); mc.gui.getChat().addMessage(d.reason()); if (q != null) lacher(q, "coupé"); rentre = true; Prete r = ouvrir("lien:" + Multivers.publique()); r.franchir = true; r.demande = maintenant(); partant(r, c); return true;
+        JOURNAL.info("Coupé ({}) : retour dans son monde", d.reason().getString()); mc.gui.getChat().addMessage(d.reason()); if (q != null) lacher(q, "coupé"); rentre = true; Prete r = ouvrir("lien:" + Multivers.publique()); r.franchir = true; r.demande = maintenant(); partant(r); return true;
     }
     private static void lacher(Prete q, String pourquoi) { if (p == q) p = null; if (q.c != null) { q.c.disconnect(Component.literal(pourquoi)); if (q.monde != null && q.c.getPacketListener() instanceof ClientPacketListener l) l.close(); } if (q.monde != null) { ruines.addAll(q.monde.ruines(d -> reserve = d)); q.monde = null; } }
     private static void rate(Prete q, String pourquoi) {
         JOURNAL.info("Passage chez {} raté : {}", q.adresse, pourquoi); lacher(q, pourquoi); repos = maintenant() + 3000; Minecraft mc = Minecraft.getInstance(); if (!q.franchir) return;
-        if (q.presse && !rentre && Seuil.derriere != null && Seuil.derriere.isRunning()) { rentre = true; Prete r = ouvrir("lien:" + Multivers.publique()); r.franchir = true; r.demande = maintenant(); if (mc.getConnection() != null) partant(r, mc.getConnection().getConnection()); return; }
+        if (q.presse && !rentre && Seuil.derriere != null && Seuil.derriere.isRunning()) { rentre = true; Prete r = ouvrir("lien:" + Multivers.publique()); r.franchir = true; r.demande = maintenant(); partant(r); return; }
         if (rentre || q.presse) { rentre = false; mc.disconnect(new net.minecraft.client.gui.screens.DisconnectedScreen(new net.minecraft.client.gui.screens.TitleScreen(), Component.translatable("disconnect.lost"), Component.literal(pourquoi))); return; }
         if (mc.getConnection() != null) PacketDistributor.sendToServer(new Reseau.Rate()); if (mc.player != null) mc.player.displayClientMessage(Component.literal("Le passage n'a pas tenu : " + pourquoi), true);
     }
@@ -235,7 +230,7 @@ public final class Bascule {
     private static boolean attendra(Packet<?> x) {
         return x instanceof ClientboundSystemChatPacket || x instanceof ClientboundPlayerChatPacket || x instanceof ClientboundDisguisedChatPacket || x instanceof ClientboundDeleteChatPacket || x instanceof ClientboundBossEventPacket || x instanceof ClientboundSetTitleTextPacket || x instanceof ClientboundSetSubtitleTextPacket || x instanceof ClientboundSetTitlesAnimationPacket
             || x instanceof ClientboundSetActionBarTextPacket || x instanceof ClientboundClearTitlesPacket || x instanceof ClientboundTabListPacket || x instanceof ClientboundOpenScreenPacket || x instanceof ClientboundContainerClosePacket || x instanceof ClientboundOpenBookPacket || x instanceof ClientboundOpenSignEditorPacket || x instanceof ClientboundHorseScreenOpenPacket || x instanceof ClientboundMapItemDataPacket
-            || partir(x) || x instanceof ClientboundPlayerCombatKillPacket || x instanceof ClientboundGameEventPacket g && g.getEvent() == ClientboundGameEventPacket.WIN_GAME || x instanceof ClientboundCustomPayloadPacket c && c.payload().type().id().getNamespace().equals("nexus") && !(c.payload() instanceof Reseau.Apparence) && !(c.payload() instanceof Reseau.Sacoche);
+            || partir(x) || x instanceof ClientboundPlayerCombatKillPacket || x instanceof ClientboundGameEventPacket g && g.getEvent() == ClientboundGameEventPacket.WIN_GAME || x instanceof ClientboundCustomPayloadPacket c && c.payload().type().id().getNamespace().equals("nexus") && !(c.payload() instanceof Reseau.Apparence) && !(c.payload() instanceof Reseau.Pris);
     }
     /** Ce serveur l'envoie déjà ailleurs, ou veut tout reconfigurer : d'abord y être. */
     private static boolean partir(Packet<?> x) { return x instanceof ClientboundTransferPacket || x instanceof ClientboundStartConfigurationPacket || x instanceof ClientboundCustomPayloadPacket c && c.payload() instanceof Reseau.Partir; }
@@ -279,7 +274,7 @@ public final class Bascule {
         k.setDeltaMovement(j.getDeltaMovement()); k.setSprinting(j.isSprinting()); k.setOnGround(j.onGround()); k.setPose(j.getPose()); k.bob = j.bob; k.oBob = j.oBob; k.walkDist = j.walkDist; k.walkDistO = j.walkDistO; k.xBob = j.xBob; k.xBobO = j.xBobO; k.yBob = j.yBob; k.yBobO = j.yBobO;
         k.swinging = j.swinging; k.swingTime = j.swingTime; k.attackAnim = j.attackAnim; k.oAttackAnim = j.oAttackAnim; k.swingingArm = j.swingingArm;
         // le même objet en main, tenu pareil : il ne redescend pas pour remonter
-        k.getInventory().selected = j.getInventory().selected; k.attackStrengthTicker = j.attackStrengthTicker; k.lastItemInMainHand = k.getMainHandItem().copy(); var m = Minecraft.getInstance().gameRenderer.itemInHandRenderer;
+        k.attackStrengthTicker = j.attackStrengthTicker; k.lastItemInMainHand = k.getMainHandItem().copy(); var m = Minecraft.getInstance().gameRenderer.itemInHandRenderer;
         if (ItemStack.isSameItem(m.mainHandItem, k.getMainHandItem())) m.mainHandItem = k.getMainHandItem(); if (ItemStack.isSameItem(m.offHandItem, k.getOffhandItem())) m.offHandItem = k.getOffhandItem();
     }
     /** Il y est. La suite des messages passe encore par la file, à petites doses, jusqu'à ce qu'elle soit vide. */

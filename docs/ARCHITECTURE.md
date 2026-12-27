@@ -57,9 +57,11 @@ On commence par les données : quand une action manque, on l'ajoute au mod, et *
 - Changement qui casse = nouveau numéro (`piece@2`) ; l'ancien reste au moins une version.
 - Pour passer d'un serveur à l'autre, les capacités sont comparées **avant** le départ : on ne se retrouve jamais entre deux.
 
-## 5. Un voyageur ✅ (objets et mobs)
+## 5. Un voyageur ✅
+D'un univers à l'autre passent les joueurs, sans leurs affaires, et les bêtes qui ne portent rien (`Voyage.libre` : ni main, ni selle, ni coffre, ni bloc, ni passager). **Chaque univers garde ses objets** : ce qui n'a pas le droit de passer rebondit sur la porte. Entre les dimensions d'un même univers, tout passe comme avant, objets compris.
+
 Passeport : `id` d'origine, univers et commit d'origine, nom, étiquettes, apparence, et **les données d'origine telles quelles**, que personne ne modifie.
-À l'arrivée, dans l'ordre : l'univers est son univers d'origine → il redevient exactement lui-même · une règle `arrivees` par id · une règle par étiquette ·
+À l'arrivée d'une bête (et pour les objets, d'une dimension incluse à l'autre), dans l'ordre : l'univers est son univers d'origine → il redevient exactement lui-même · une règle `arrivees` par id · une règle par étiquette ·
 l'univers connaît cette pièce (jeu de base ou incluse) → elle marche · sinon **souvenir** (objet : on le garde, on le pose, il ne fait rien) ou **corps paisible** (mob).
 Une règle change le comportement, jamais le passeport.
 
@@ -70,11 +72,11 @@ Une règle change le comportement, jamais le passeport.
 
 Après un plantage, un monde peut revenir à sa dernière sauvegarde : le journal des départs fait disparaître l'original qui reviendrait, le journal des arrivées
 refait apparaître celui qui manque. Vérifié par `outils/essai-voyage.py` : deux serveurs, réponse perdue, les deux tués en plein passage, destination éteinte.
-**Le sac d'un joueur n'est pas un voyageur** : il est à lui, pas à un univers (section suivante, « Le sac »).
+L'arrivée refuse aussi un objet ou une bête chargée (409), au cas où l'autre serveur aurait une version trafiquée.
 
 **Passer d'un serveur à l'autre sans écran** (`client/Bascule`, `mixin/`) :
 - **À l'approche** (24 blocs), le serveur dit au jeu où mène la porte (`Approche`). Il y ouvre une deuxième connexion, fait contrôles et configuration, et s'arrête sur le seuil (`Porche`). Il s'éloigne : 6 s après, elle est lâchée.
-- **À la traversée**, le sac quitte ses mains sur le fil du serveur, est signé sur un fil à part (`nexus-sacs`) et part avec `Partir` : le jeu du joueur le présente lui-même sur le seuil (`Franchir`). Aucun échange entre les deux serveurs. Une note dans le joueur (`nexus_depart`) garde le sac : un raté ou un plantage le lui rend.
+- **À la traversée**, le joueur part avec `Partir` et un petit **billet** signé par l'univers qu'il quitte (deux minutes, à son nom) : par quelle porte, vers où, à quelle place. Son jeu le présente sur le seuil (`Franchir`). Rien d'autre à préparer ni à transporter, aucun échange entre les deux serveurs.
 - **Aucune image arrêtée** : le monde d'ici continue d'être joué **et dessiné** pendant que l'autre se construit à côté. `Monde` range une partie entière (monde, joueur, dessin des terrains, caméra, listes d'Immersive Portals) et l'échange avec celle du jeu ; `Monde.avec` y travaille quelques millisecondes puis la repose.
   - À chaque image, un quart de sa durée (2 à 8 ms) sert à lire les messages de l'autre serveur, un par un, puis à préparer ses terrains sans les dessiner (`Bascule.construire`, `viser`). Un message ne se coupe pas : le plus gros fait la pire image. Ce qui se verrait trop tôt (discussion, titres, écrans) attend l'échange.
   - Quand les terrains autour de lui sont prêts (`pret` : moins on en a, plus on attend, jamais d'image figée), l'échange se fait entre deux images, en quelques millisecondes : position relative, élan et regard gardés. Il naît directement à la bonne place (`Passager.situer`).
@@ -82,28 +84,28 @@ refait apparaître celui qui manque. Vérifié par `outils/essai-voyage.py` : de
   - Pendant ces quelques millisecondes, `Minecraft.player` et `level` sont ceux de l'autre monde, et le joueur peut manquer : rien d'autre que le fil du jeu ne doit les lire (`Greffe` corrige Immersive Portals, qui le faisait).
   - Si le monde quitté tombe pendant la construction, on finit d'entrer dans l'autre. S'il tombe, là ou pendant la visite, ses réglages restent chargés (`ArretMixin`) : ils servent encore là où il est. Pendant ce temps le joueur est déjà dans le décor copié d'en face (`Miroir`), donc l'attente se voit peu.
   - **Les listes de l'autre univers** (biomes, sorts, dimensions…) se lisent sur un fil à part dès qu'on est sur le seuil (`Bascule.listes`, `ListesMixin`). Le jeu les lisait d'un coup sur le fil du dessin, une fois la porte passée.
-- **Ses mains restent pleines** : côté serveur il n'a plus rien dès le départ, et c'est la seule vérité. Son jeu n'est simplement pas prévenu (`suppressRemoteUpdates`, `Bascule.fantome`) : il montre une image de ce qu'il avait. Jusqu'à l'échange, jeter, frapper, poser et ouvrir ne font rien, des deux côtés. Rien ne peut donc être doublé.
+- **Jusqu'à l'échange**, il est encore ici dans un décor : jeter, ramasser, frapper, poser et ouvrir ne font rien, et rien ne le touche. Son inventaire d'ici n'a pas bougé ; un raté ou un plantage n'a donc rien à lui rendre.
 - **Le ciel et la lumière glissent** en 1,5 s (`client/Fondu`) : l'ancien ciel est photographié dans six directions pendant la construction, une par image, puis s'efface sur le nouveau. Brouillard, table de lumière et shader d'univers se mélangent. Avec un shaderpack d'Iris, le ciel ne se fond pas, le reste oui.
 - **Son monde solo tourne derrière** (`Seuil.derriere`) et reste ouvert au multivers ; il se ferme quand on quitte pour de bon. Il partage les listes statiques du jeu avec la partie en cours : registres, étiquettes, réglages et données de l'autre serveur ne les remplacent pas (`RegistresMixin`, `EtiquettesMixin`, `ReglagesMixin`, `DonneesMixin`).
-- **Si ça rate** : refus, silence de 15 s ou coupure, il reste ou rentre chez lui (`Rate`, `coupe`), avec son sac.
+- **Si ça rate** : refus, silence de 15 s ou coupure, il reste ou rentre chez lui (`Rate`, `coupe`), où son inventaire l'attend.
 - **Mesurer** : `Fluidite` relève la durée de chaque image de l'approche à deux secondes après l'arrivée, et en jeu normal juste avant. Chaque passage l'écrit en une ligne dans `logs/latest.log` (« Passage chez … images du passage : pire N ms, … | jeu normal juste avant : … »), avec le plus long morceau de travail. Pour chaque image de plus de 150 ms il dit où est passé le temps : processeur de ce fil, ramasse-miettes, et sous Linux attente d'un processeur et temps volé par l'hébergeur. `Veilleur` écrit où le serveur (1 s) ou l'image (100 ms) était arrêté. Essais : `outils/essai-passage.py` (solo ↔ serveur, porte coupée ou fermée, demi-tour, renvoyé, monde solo tombé, jeu tué ; `mesurer` : plusieurs allers-retours et leur résumé), `outils/essai-visite.py` (serveur à serveur).
 
-Limite connue : si un joueur ramasse un objet tout juste arrivé, quitte, et que le serveur plante avant sa sauvegarde suivante, l'objet peut exister deux fois.
+### Chaque univers garde ton inventaire (`Passager`) ✅
+Inventaire, armure, coffre de l'Ender, expérience, vie, faim, effets : ils restent **dans l'univers où ils sont**, dans la sauvegarde ordinaire du joueur. On revient, on les retrouve. Les dimensions d'un même univers ont le même inventaire. La règle est la même pour un serveur, un voisin de `voisins.json` ou un invité par le multivers.
+- **Jamais venu** : les mains vides, ou ce que l'univers donne : `"depart": [{"id": "minecraft:bread", "count": 3}]` dans `univers.json` (36 piles au plus, écrites comme dans `/give`, avec `components` si besoin). Une seule fois par joueur.
+- **Pourquoi** : on peut visiter un univers qui n'a rien à voir, avec ses propres objets et ses propres règles. Un sac commun obligeait à tout traduire, à tout compter et à se méfier de tout.
+- **Entre deux versions** : la capacité `chacun@1` dit qu'un univers suit cette règle. Un univers resté avant la 0.73 se voit toujours à travers la porte, mais on n'y passe pas : aucun des deux ne peut donc copier un sac.
+- Essais : `EssaisSac`, `outils/essai-chacun.py` (un vrai jeu : passer, mourir, serveur gelé ou tué, monde effacé).
 
-### Le sac (`Sac`, `Passager`) ✅
-Inventaire, coffre de l'Ender, expérience, vie, faim, effets. **Il est au joueur.** Où qu'il entre (porte, menu, après une panne, un renvoi, un bannissement, un monde effacé), il l'a tout de suite. Aucun univers ne le retient, le Néant non plus.
-- **Qui le garde** : le jeu du joueur, dans `nexus/sacs/JOUEUR.sac`, hors de tout monde. L'univers où il joue lui envoie l'état à chaque changement (`Sacoche`, au plus une fois par seconde, et juste avant de le renvoyer ou de s'éteindre). Le fichier est signé par la clé de l'univers qui l'a écrit et porte le compte Minecraft ; retouché, ou à quelqu'un d'autre, il ne vaut rien.
-- **Le compte** : le sac porte une *part* par univers visité : combien de chaque chose y a été pris (+) ou laissé (−), avec un numéro qui monte. Seul cet univers écrit la sienne. Ce que le joueur possède est la somme des parts. Quand deux versions se rencontrent, on prend la plus récente de chaque part et on refait la somme : c'est la seule règle. Une version dépassée n'ajoute donc rien, qu'elle vienne d'un vieux fichier, d'un autre ordinateur ou d'un serveur qui a planté.
-- **À l'entrée** : la part d'ici se lit dans la sauvegarde de ce monde, les autres viennent du sac présenté et de ce que ce monde savait. Puis, à l'entrée et toutes les 10 s, on demande aux univers joignables s'ils ont vu plus récent (`/sac`) ; seule la différence bouge (`Sac.ajuster`), chaque chose reste à sa place.
-- **Un autre ordinateur** : pareil. S'il n'a pas le dernier état, les univers joignables le donnent. Si le plus récent est injoignable, le joueur a ce qu'on connaît et la somme se refait plus tard : ce qu'il a gagné des deux côtés s'ajoute, ce qu'il a utilisé des deux côtés se retire. **Ce qui a servi deux fois** entre-temps est une dette, reprise dès qu'il en a de nouveau (« Repris : déjà utilisé dans un autre univers »).
-- **Le sac et les coffres se sauvent ensemble** (`Passager.commune`) : quand Minecraft écrit de lui-même un joueur, ou un terrain où il vient d'échanger, l'autre est écrit dans le même tick ; et au moins toutes les 30 s s'il a échangé. Un serveur qui plante revient donc en arrière avec ses coffres *et* sa part : ce que la panne a effacé là-bas s'efface aussi du sac, ce qu'il y avait rangé lui revient.
-- **Ce qui n'est pas la même chose** : l'usure, les sorts, le nom, la charge d'un bion ne changent pas le compte ; une épée abîmée reste la même épée. Une boîte compte ce qu'elle contient. En cas de croisement, la version la plus proche de ce qu'il a est gardée.
-- **La mort** suit la règle de l'univers : ce qui tombe tombe là, le sac est ce qu'il est après.
-- **Objet d'un mod absent** : souvenir, intact au retour. Pièce illisible (mod plus vieux) : souvenir aussi, le reste passe. Un univers sans `sac@1` n'ouvre pas ses portes aux joueurs, et le sac reste sur eux.
-- **Un monde solo pas ouvert au multivers** n'est pas un univers : le sac n'y entre pas et n'en sort pas.
-- **Ce qui reste possible** : (1) une coupure dans les quelques millisecondes où terrains et joueur s'écrivent, ou un échange fait à plus de 8 blocs ou juste avant une téléportation, peut encore doubler ou perdre cet échange-là ; (2) quitter un serveur de soi-même puis entrer ailleurs alors que le premier est injoignable : la dernière seconde n'est pas dans le fichier, elle revient quand il répond ; (3) deux ordinateurs en même temps voient chacun le sac, le compte se refait toutes les 10 s ; (4) une potion ou un livre qu'aucune version n'a plus après plusieurs pannes croisées reste dû, pas refait ; (5) le maître d'un univers fait ce qu'il veut chez lui.
-- **Avant la 0.34**, un seul univers gardait le sac. `Anciens` récupère ce qui restait dans `ailleurs/`, `arrives/`, `rendus/` et `partis/`. Le dossier `copies/` n'est plus lu.
-- Essais : `EssaisSac` (3000 vies au hasard, trois univers, deux ordinateurs, des pannes : toujours le même total), `outils/essai-sac.py` (un vrai jeu).
+**L'ancien sac commun (avant la 0.73, `Anciens`, `Sac`)** se retrouve une seule fois, dans **l'univers où le joueur était en dernier**. Partout ailleurs, il n'y avait qu'une copie : elle est retirée.
+- Qui le dit : le fichier de son jeu (`nexus/sacs/JOUEUR.sac`, signé par le dernier univers qui l'a écrit) ; sans lui, la sauvegarde d'ici (parti par une porte, ou non). Les voisins allumés sont interrogés (`/ancien`, 4 s au plus, pendant lesquelles il ne peut rien ranger ni jeter).
+- Une fois pris, l'univers le note et le jeu aussi (`JOUEUR.pris`) : ni un redémarrage, ni un vieux fichier, ni un deuxième ordinateur ne le redonnent.
+- `/ancien-sac` : où il est resté. `/ancien-sac ici` : cet univers-là n'existe plus, le prendre ici. Refusé s'il est allumé ou s'il l'a déjà rendu.
+- Ce qui est retiré ou repris est d'abord écrit dans `nexus_voyages/anciens-sacs/`, dans le monde. Si ça ne s'écrit pas, rien n'est touché.
+- Limite : un univers éteint ne peut pas dire qu'il a déjà rendu le sac. Avec `/ancien-sac ici` depuis un ordinateur qui l'ignore aussi, il peut exister deux fois ; le journal du serveur le note.
+- Essais : `outils/essai-chacun.py ici|ailleurs|passage|arrivee|disparu|machines ANCIEN.jar`.
+
+**Le sac partagé n'est pas perdu** : tout son code (parts, comptes, numéros d'objets, sceau par objet) est au tag `v0.71.0` et sur la branche `garde/sac-partage`. Il a été retiré plutôt qu'éteint par un réglage : il touchait chaque clic d'inventaire et chaque sauvegarde.
 
 ## 6. Les portes et l’accès ✅
 - Adresse : `univers / dimension / x y z / moment`. `moment` est réservé : une version passée d'un univers (commit + sauvegarde) ouverte en lecture seule 💭.
@@ -116,13 +118,13 @@ Inventaire, coffre de l'Ender, expérience, vie, faim, effets. **Il est au joueu
   `"acces": {"neant:neant": {"entrer": ["tablette"], "sortir": ["tablette"]}}`. Sans règle, les deux marchent.
 - Le Néant : la tablette seulement, dans les deux sens. Une porte simple posée là-bas ne s'allume pas.
 - **Précharger pendant l'ouverture** : près d'une porte vers une autre machine, le jeu reçoit déjà les apparences de ses pièces, vérifiées par leur empreinte. Des données seulement, jamais du code.
-- Le contrôle est fait par le serveur de départ **et** par celui d'arrivée, pour les joueurs, objets, mobs, montures, et pour les autres chemins
+- Le contrôle est fait par le serveur de départ **et** par celui d'arrivée, pour les joueurs, les mobs, et pour les autres chemins
   (portails du Nether et de l'End, mods de téléportation, lit et mort : on réapparaît dans la dimension). Un opérateur peut toujours sortir quelqu'un.
 
-## 7. Entre deux serveurs ✅ (objets et mobs)
+## 7. Entre deux serveurs ✅
 - HTTP signé (HMAC-SHA256, heure et numéro unique) avec une clé par paire de serveurs, gardée hors de git. Messages bornés à 256 Ko.
-- Un voisin ajouté à la liste est ouvert comme les autres : objets, mobs et joueurs passent. Un sceau le tient dehors comme les autres.
-- Joueurs et inventaire : le sac est au joueur (§5), il ne passe pas par ce courrier. `/sac` ne sert qu'à dire ce qu'on a vu de plus récent.
+- Un voisin ajouté à la liste est ouvert comme les autres : joueurs et bêtes passent, chaque univers garde ses objets (§5). Un sceau le tient dehors comme les autres.
+- L'inventaire d'un joueur ne passe jamais par ce courrier. `/ancien` sert seulement à retrouver le sac commun d'avant la 0.73.
 - **Voir à travers une porte vers une autre machine** (`Miroir`) : l'autre serveur envoie les blocs autour de l'arrivée (57 × 57 × 37), recopiés dans une dimension cachée où personne n'entre ; la fenêtre donne dessus. Rafraîchi toutes les 10 s, seuls les blocs changés bougent. Le terrain demandé est chargé en tâche de fond des deux côtés : la vue attend, jamais les joueurs. Ni joueurs, ni mobs, ni pièces d'univers : c'est un décor.
 
 ## 8. Proposer une PR
@@ -141,7 +143,7 @@ Il manque une action ou une capacité ? C'est une PR sur le mod commun, d'abord 
 
 ## Écarté
 - **Un objet du jeu par pièce** : chaque idée obligerait chaque joueur à changer de mod.
-- **Traduire tous les mods des autres** : un objet de mod inconnu voyage en souvenir et revient intact. Le traduire demanderait un accord par mod.
+- **Traduire tous les mods des autres** : chaque univers garde ses objets, il n'y a donc rien à traduire.
 - **Fusionner deux mondes comme git** : on partage la recette d'un monde, pas ses blocs. Deux sauvegardes modifiées ne se fusionnent pas proprement.
 - **Suivre la dernière version d'un univers inclus** : un inconnu changerait ton monde pendant la nuit. Toujours un commit exact.
 
@@ -151,7 +153,7 @@ Deux capacités, `envoi@1` et `remise@1`. Le mod sait faire ; l'univers dit avec
 - **Un outil** : `"outil": true` dans une pièce, et `"quand": "viser"`. Ce qu'il vise est cherché par le serveur. `{"action": "envoyer", "vers": "neant:neant", "portee": 8, "joueurs": "non|admin|oui"}` (`non` par défaut).
 - **Un appareil posé** : `{"action": "remise", "vers": …, "rayon": 8, "max": 32, "secondes": 10, "droit": "admin|tous", "zones": 64, "blocs": 400000}`. `max` ne dépasse pas 48. Une seule remise à la fois.
 - **Endroits protégés** : `"protege": [{"dimension": …, "de": [x,y,z], "a": [x,y,z]}]` dans `univers.json`. Ni outil ni remise n'y touche.
-- L'envoi suit les règles d'accès comme une tablette. Vers une autre machine, un mob ou un objet passe ; un bloc ou une zone, pas encore.
+- L'envoi suit les règles d'accès comme une tablette. Vers un autre univers, seule une bête qui ne porte rien passe.
 
 **Tout ou rien.** L'état d'avant et l'état voulu des deux côtés sont écrits sur le disque (`nexus_deplacements/N.nbt`) avant de toucher au monde. Après un plantage, tout est refait en entier au démarrage ; les deux endroits sont fermés pendant l'onde, donc refaire ne copie rien. Fini, le fichier devient `N.fait` : les 30 derniers s'annulent. L'annulation ramène ce qui est vraiment là-bas : ce qui a été pris n'est pas recréé.
 
@@ -310,16 +312,16 @@ Tic est un vrai petit programme qui voyage d'appareil en appareil, hors du jeu a
 - **`nexus-lien`** (Rust, [iroh](https://github.com/n0-computer/iroh)) tourne à côté du jeu et lui donne des ports locaux qui mènent chez les autres. Connexion directe et chiffrée, à travers les box ; si elle ne passe pas, un relais d'iroh fait suivre sans pouvoir lire.
 - **Se trouver** : un tableau de 8 cases dans le réseau distribué de BitTorrent (BEP 44), que tout le monde lit et réécrit, puis de proche en proche (`/connus`). Une ligne du tableau ne prouve rien : c'est la clé qui répond, ou personne. Quelqu'un de malveillant peut vider ou remplir le tableau ; ceux qui se sont déjà rencontrés (`nexus/connus.json`) se retrouvent sans lui.
 - **Le courrier** est le même qu'avec `voisins.json`, signé avec un secret que les deux clés calculent chacune de leur côté.
-- **Ouvert, c'est ouvert** : on vient et on repart avec son sac, ses objets et ses bêtes, par le même journal qu'entre deux serveurs de `voisins.json`. Un univers est ouvert ou fermé ; seule une liste blanche posée par l'hôte retient quelqu'un (« Laisser entrer »). Restent des bornes techniques (`Voisins.trop`) : données valides, tailles, 120 envois par minute, à moins de 512 blocs du départ ou d'une porte.
-- Ce qui reste limité pour un univers venu par la liaison : arriver, regarder et ouvrir une porte à 512 blocs du point de départ (ou près d'une porte déjà ouverte vers lui), 4 portes, 120 arrivées par minute, et seulement des objets et des mobs (pas de wagon à commandes). Le compte Minecraft est toujours vérifié.
-- **Un monde solo s'éteint** : ses invités repartent, leur jeu a déjà leur sac.
-- **Ce que ça n'empêche pas** : le maître d'un univers peut fabriquer ce qu'il veut chez lui, et vider ou remplir le sac d'un joueur venu chez lui. Si ça dérange : le sceau.
+- **Ouvert, c'est ouvert** : on vient, on repart, les bêtes aussi ; chaque univers garde ses objets et l'inventaire de chacun (§5), comme entre deux serveurs de `voisins.json`. Un univers est ouvert ou fermé ; seule une liste blanche posée par l'hôte retient quelqu'un (« Laisser entrer »). Restent des bornes techniques (`Voisins.trop`) : données valides, tailles, 120 envois par minute, à moins de 512 blocs du départ ou d'une porte.
+- Ce qui reste limité pour un univers venu par la liaison : arriver, regarder et ouvrir une porte à 512 blocs du point de départ (ou près d'une porte déjà ouverte vers lui), 4 portes, 120 arrivées par minute, et seulement des bêtes sans rien sur elles (pas de wagon à commandes). Le compte Minecraft est toujours vérifié.
+- **Un monde solo s'éteint** : ses invités repartent chez eux ; ce qu'ils avaient dans ce monde les y attend.
+- **Ce que ça n'empêche pas** : le maître d'un univers peut fabriquer ce qu'il veut chez lui, mais rien n'en sort : ni objet, ni inventaire. Si ça dérange quand même : le sceau.
 - Commandes : `/nexus multivers ouvrir NOM`, `fermer`, `liste`, `visiteurs true|false`, et en secours `bloquer|debloquer UNIVERS` (le même effet qu'un sceau, sans l'objet). Essais : `outils/essai-multivers.py`, `outils/essai-visite.py`.
 
 ### Le sceau (`Sceau`, `outils/piece-sceau.py`, capacité `sceau@1`)
-- **Tenir un univers dehors se fabrique.** Le bion sceau (`nexus:sceau`) est livré par le mod, il existe donc partout. À l'établi, un sceau vierge et **un objet venu de l'univers visé** donnent un sceau à son nom : la signature de l'objet (`Origine.source`) dit la cible. L'objet y reste.
+- **Tenir un univers dehors se fabrique.** Le bion sceau (`nexus:sceau`) est livré par le mod, il existe donc partout. Un sceau vierge, posé à moins de 16 blocs d'une porte ouverte vers l'univers visé et touché par un admin, prend son nom.
 - **Posé, engagé, sous tension** (15 W, par un câble ou une batterie clipsée). Clic droit d'un admin (le propriétaire, chez soi) : engagé ou relâché. Il retient l'endroit où on l'a engagé (`r.sceau.la`) : repris, déplacé ou recopié, il faut le réengager.
-- **Ce qu'il fait** : plus aucune porte, vue, antenne ni objet entre les deux univers, dans les deux sens. L'autre l'apprend par son `/etat` (`ferme`), ferme ses portes et le dit. **Nos joueurs rentrent toujours**, les leurs repartent avec leur sac. Un objet pris dans la fermeture revient d'où il vient.
+- **Ce qu'il fait** : plus aucune porte, vue, antenne ni bête entre les deux univers, dans les deux sens. L'autre l'apprend par son `/etat` (`ferme`), ferme ses portes et le dit. **Nos joueurs rentrent toujours**, les leurs repartent. Une bête prise dans la fermeture revient d'où elle vient.
 - **Le casser, le débrancher ou le relâcher lève tout**, dans la seconde. Il compte même si son endroit n'est pas chargé (`Machines` le garde) ; au réveil du serveur, il compte tout de suite.
 - L'essai utilise le vrai réseau : il lui faut internet.
 
@@ -331,7 +333,7 @@ Tic est un vrai petit programme qui voyage d'appareil en appareil, hors du jeu a
 - **Un pion** (`Pions`, `Greffon`) est un nom inconnu devenu un vrai bloc, objet, créature, fluide, effet, menu… de ce jeu : formes de collision, dureté, lumière, états, propriétés. Il est ajouté au bout des listes du jeu, jamais au milieu, et enlevé après. Deux univers peuvent donner le même nom à deux choses.
 - **Numéros par connexion** (`Table`) : la liste du jeu ne bouge jamais ; pendant qu'on lit ou écrit un message, ses numéros sont ceux de l'autre bout. C'est ce qui permet d'avoir deux univers ouverts à une porte.
 - **Dans une porte** (`Miroir`, `Decalque`, `client/Decors`) : le serveur d'ici ne connaît pas les blocs de là-bas ; il pose un bloc qui leur ressemble et dit aux joueurs proches ce que c'était. Leur jeu, qui a déjà la description, pose le vrai par-dessus.
-- **Ses objets, ailleurs** : des souvenirs (`Voyage`), coffres et sacs compris, à toute profondeur. De retour, ils redeviennent eux-mêmes.
+- **Ses objets restent chez lui** (§5). Ceux rapportés avant la 0.73 sont des souvenirs (`Voyage`), coffres compris, à toute profondeur.
 - **Images et droits** : les images d'un mod sont à qui les a faites. Elles partent chez les visiteurs si le mod le dit (`nexusPartage = true` dans `[modproperties.MOD]` de son `neoforge.mods.toml`) ou si l'hôte en répond (`config/nexus-partage.txt`, un nom par ligne). Sinon le bloc garde sa forme et son nom, sans image, et le journal le dit.
 - `/nexus recharger` relit le tout sans redémarrer ; les joueurs présents le voient à leur prochaine entrée.
 - Essais : `outils/essai-etranger.py` (serveur → serveur, `solo`, `refuse`), `outils/essai-jardin.py` (tous les gestes), `-Dnexus.epreuves=true` (descriptions fausses ou démesurées).
@@ -387,32 +389,9 @@ Règle pour la suite : ce qui manque s'ajoute ici comme une capacité **généri
 
 Un serveur avec une liste blanche refuse les voyageurs, comme tout le monde. `/nexus multivers visiteurs true` : qui arrive par une porte entre quand même ; son univers l'annonce (signé, dix minutes) quand il s'en approche. Une connexion directe reste soumise à la liste, les bannis restent dehors, et un sceau ferme toujours un univers. `false` : seulement la liste. `/nexus multivers fermer` : plus personne du dehors.
 
-## D'où vient un objet (`Origine`, `Cachet`, `Numeros`, `Sejour`, `Sortis`)
+## D'où vient un objet (`Cachet`)
 
-Un univers ne peut ni fabriquer ni copier l'objet signé d'un autre. C'est une information, jamais un refus : ce qui n'est pas vrai passe quand même, sans signature. Chez soi on fait ce qu'on veut (`/give`, créatif) : ce qui en sort est signé par soi, comme le reste.
-
-**Le cachet.** Un objet qui quitte son univers prend un cachet : la clé publique de l'origine, son nom, l'empreinte du contenu, et **un numéro par exemplaire**, en plages (64 diamants sortis ensemble : une seule plage), avec une signature Ed25519 par lot. Deux piles de la même origine s'empilent toujours : les numéros ne comptent pas dans la comparaison et ne partent pas chez les joueurs.
-- Séparer, réunir, glisser, ranger partage et réunit les numéros (`Numeros`, `mixin/PilesMixin`, `ClicsMixin`, `CasiersMixin`). Une pile sans cachet ne coûte rien.
-- L'empreinte ne contient ni l'usure, ni les sorts, ni le nom, ni ce qu'une boîte contient (le contenu a ses propres cachets). Un outil usé, enchanté ou renommé ailleurs reste l'objet de son origine, « changé depuis ». Fabriqué ou amélioré en autre chose (table, netherite) : c'est un nouvel objet, d'ici.
-- Un cachet recopié sur un autre objet, retouché ou inventé : retiré à l'arrivée.
-- Le mod normal ne copie pas une signature : clic molette, paquet créatif, `/give`, `/item`, `/data`, `/loot`, `/summon`, `/clone`, `/setblock`, `/fill` et les structures donnent un objet sans cachet, l'original garde le sien. Déplacer un objet dans l'écran créatif ne le lui retire pas (le serveur se souvient de ce qui vient de quitter une case).
-
-**Un numéro est à un seul endroit.** L'origine tient le registre de ce qui est dehors (`Sortis`, `nexus/registre/UNIVERS/sortis.nbt`, hors du monde : un numéro donné ne se redonne jamais, même si le monde revient en arrière). Chaque univers tient la liste des numéros étrangers qu'il a vus et de qui les a (`Sejour`, avec le monde), et le dit à l'origine par `/numeros`.
-- Un univers dit « je les ai, reçus de tel autre ». L'origine demande à celui qui les avait s'il les a encore. Non : c'est noté. Oui : le nouveau venu est en trop. Personne n'en parle : une minute de patience, et seulement si tout le monde est joignable. Le premier servi garde la signature.
-- Une pile a plus d'objets que de numéros : la pile est séparée, le surplus n'est pas signé.
-- Un univers qui reçoit par une porte est noté tout de suite, même s'il ne dit rien.
-- L'origine, celui qui les avait ou celui qui les a donnés ne répond pas : « pas encore vérifié », et on redemande. Rien ne bloque.
-- Rentré chez lui, l'objet redevient ordinaire et son numéro est clos. Une copie qui rentre garde une ligne : « Copie d'un objet de … , pas signée ».
-- **Avec le sac** : dans le sac d'un même joueur, c'est le compte du sac qui dit combien il en a ; les numéros ne tranchent qu'entre deux porteurs. Un joueur garde les mêmes numéros tant que son sac n'est pas vraiment parti, donc une panne ou un deuxième ordinateur n'en consomment pas.
-- Un compte qui ne tombe pas juste (un mod qui fabrique ses piles autrement) ne fait jamais disparaître un objet : les numéros perdus sont gardés et repris par la pile à qui il en manque, sinon le surplus perd son cachet. `/nexus essai numeros` (essais seulement) compte ces cas : avec tout le modpack, zéro sur 891 objets passés par une chaîne d'entonnoirs et de distributeurs.
-- Taille : 10 000 objets sortis un par un puis dispersés entre trois univers pèsent environ 25 Ko, une pile sortie d'un coup quelques octets. Au-delà de 200 000 morceaux, les plus anciens sont oubliés, et ce qui est oublié n'est jamais refusé.
-
-**Ce qui reste impossible à garantir**
-- Laquelle de deux copies est la vraie : elles sont identiques. Un tricheur qui a l'original peut vendre la copie d'abord ; il y en aura toujours une seule de signée.
-- Un univers trafiqué peut faire ce qu'il veut des exemplaires qu'on lui a vraiment confiés : les changer, les casser, dire qu'il ne les a plus.
-- Tant que l'origine est éteinte, deux copies peuvent être « pas encore vérifiées » en même temps. Ça se règle quand elle revient ; si elle ne revient jamais, ça reste écrit.
-- Les objets sortis avant la 0.43 n'ont pas de numéro : leur infobulle dit « sans numéro ». Un univers resté en 0.42 ne lit pas les nouveaux cachets et les retire.
-- Essais : `EssaisNumeros` (clics au hasard, machines, créatif, commandes, registre), `outils/essai-origine.py honnete`, `tricheur` (trois univers, dont un au mod trafiqué) et `pack` (entonnoirs et distributeurs avec le modpack), `outils/essai-sac.py` (un vrai jeu, des pannes : aucune signature perdue).
+Depuis la 0.73, aucun objet ne passe d'un univers à l'autre (§5) : il n'y a plus rien à signer, à numéroter ni à vérifier. Un objet venu d'ailleurs avant garde sa ligne « ✦ De … » dans son infobulle. Les signatures d'objets, les numéros par exemplaire et le registre sont au tag `v0.71.0`. `Origine` ne garde que la clé de l'univers : elle signe les billets de passage et le courrier.
 
 ## Le téléphone (`TelephoneItem`, `client/Telephone`, `client/Chromium`)
 
@@ -727,7 +706,7 @@ Une tour, de vraies pièces dedans, et **un vrai Linux** qui tourne sur un proce
 - **Programmer un bion** : la pièce `prise-usb-c` dans son groupe, un câble jusqu'à l'ordinateur. `bion lire`, `bion ecrire`. Un plan est une donnée : le bion posé devient la pièce de son nouveau plan (`CadreBE.transformer`), compté pour le joueur au clavier.
 - **Le navigateur tourne chez le joueur** (`client/Navigateur`, MCEF comme au téléphone), jamais dans le Linux ni sur le serveur. L'ordinateur propose une adresse https ; le joueur dit oui une fois par site. Il faut une carte Wi-Fi et une grande antenne.
 - **Le Wi-Fi** : les trames d'une carte vont aux ordinateurs allumés à 64 blocs, dans le jeu seulement ; adresse `10.77.x.y` tirée de la carte. Aucun chemin vers le réseau de l'hôte.
-- **Un disque dans un autre univers** (`Demenage`, `/disque`) : la pièce porte son nom et la clé de l'univers qui a ses fichiers. Au premier allumage, ils sont tirés par le courrier signé, vérifiés, puis effacés là-bas. Univers éteint : 4 bips, rien n'est perdu, on réessaie. Un univers ne donne que les disques partis de chez lui, et un disque rentré change de nom. `outils/essai-disque.py`. L'image figée ne voyage pas : ailleurs, l'ordinateur redémarre.
+- **Un disque passé dans un autre univers avant la 0.73** (`Demenage`, `/disque` ; depuis, les objets ne passent plus) : la pièce porte son nom et la clé de l'univers qui a ses fichiers. Au premier allumage, ils sont tirés par le courrier signé, vérifiés, puis effacés là-bas. Univers éteint : 4 bips, rien n'est perdu, on réessaie. Un univers ne donne que les disques partis de chez lui, et un disque rentré change de nom. L'image figée ne voyage pas : ailleurs, l'ordinateur redémarre.
 - **Le Linux** : `ordi/construire.sh` le refait des sources officielles (noyau, BusyBox, nano, Lua, MicroPython), empreintes dans `sources.txt`. Il est sous GPL : `ordi/sources.sh` fait l'archive à poser à côté du modpack, à refaire à chaque changement de `ordi/`. Rien ne vient d'OpenComputers II ; deux petits correctifs du noyau viennent de la version de Buildroot de l'auteur de Sedna (GPL-2.0).
 - **Pour un autre objet** (dock, poste de travail) : `Ordi.branches` suit les câbles depuis n'importe quelle pièce qui a une accroche `usb-c`.
 - Là où le jeu triche : des disques de 64 et 128 Mo au lieu de gigaoctets, 50 MHz ; l'amorce et le noyau sont fournis par le jeu, pas lus sur le disque ; les câbles internes sont sous-entendus.

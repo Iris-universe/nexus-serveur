@@ -24,11 +24,11 @@ def passer(q,u,x):
     rcon(q,"kill @e[type=nexus:porte]"); r=attendre(lambda:"ouverte" in rcon(q,f"execute positioned {x} -60 8 rotated 0 0 run nexus porte paire {u} minecraft:overworld {x} -60 8"),25); ok("la porte s'ouvre vers "+u,r); rcon(q,f"tp Essai {x} -60 5.5 0 8"); time.sleep(6); photo("p"+q); rcon(q,f"tp Essai {x} -60 8")
 passer("a",ib,8); ok("il arrive chez Bob, de machine à machine",attendre(lambda:la("b"),60)); ok("et n'est plus chez Alice",attendre(lambda:not la("a"),15)); time.sleep(3); photo("chezbob")
 X=lambda *c:subprocess.run(["xdotool",*map(str,c)],env={**os.environ,"DISPLAY":":93"}); X("key","e"); time.sleep(1.5); X("mousemove",500,498); time.sleep(.3); X("mousemove",496,494); time.sleep(1); photo("origine"); X("key","Escape")
-i=rcon("b","data get entity Essai Inventory"); ok("avec son sac","diamond" in i,i); p=rcon("b","data get entity Essai Pos"); print("  ",p); bilan(1); rcon("b","give Essai apple 3")
-passer("b",ia,12); ok("il revient chez Alice",attendre(lambda:la("a"),60)); time.sleep(2); i=rcon("a","data get entity Essai Inventory"); ok("avec son sac et la pomme de là-bas","diamond" in i and "apple" in i,i); bilan(2)
-passer("a",ib,16); ok("il y retourne",attendre(lambda:la("b"),60)); bilan(3)
-# --- le bannissement : quel que soit celui des deux qui scelle, il rentre chez lui avec son sac
-sac=lambda q:sorted(re.findall(r'id: "minecraft:(diamond|apple)"|count: (\d+)',rcon(q,"data get entity Essai Inventory"))); s0=sac("b")
+i=rcon("b","data get entity Essai Inventory"); ok("les mains vides, sans son effet","Slot" not in i and "night_vision" not in rcon("b","data get entity Essai"),i); p=rcon("b","data get entity Essai Pos"); print("  ",p); bilan(1); rcon("b","give Essai apple 3")
+passer("b",ia,12); ok("il revient chez Alice",attendre(lambda:la("a"),60)); time.sleep(2); i=rcon("a","data get entity Essai Inventory"); ok("avec ses diamants, sans la pomme de là-bas","diamond" in i and "count: 7" in i and "apple" not in i,i); bilan(2)
+passer("a",ib,16); ok("il y retourne",attendre(lambda:la("b"),60)); i=rcon("b","data get entity Essai Inventory"); ok("et y retrouve sa pomme, sans les diamants","apple" in i and "diamond" not in i,i); bilan(3)
+# --- le bannissement : quel que soit celui des deux qui scelle, il rentre chez lui et y retrouve tout
+sac=lambda q:sorted(re.findall(r'id: "minecraft:(diamond|apple)"|count: (\d+)',rcon(q,"data get entity Essai Inventory"))); s0=[("diamond",""),("","7")]; s0.sort()
 rcon("b",f"nexus multivers bloquer {ia}"); ok("Bob scelle : le joueur rentre chez Alice",attendre(lambda:la("a"),60) and attendre(lambda:not la("b"),15)); time.sleep(2); ok("avec tout son sac",sac("a")==s0,(s0,sac("a")))
 rcon("b",f"nexus multivers debloquer {ia}"); attendre(lambda:"scellé" not in liste("a")+liste("b"),40); passer("a",ib,20); ok("levé : il y retourne",attendre(lambda:la("b"),60)); time.sleep(2)
 rcon("a",f"nexus multivers bloquer {ib}"); ok("Alice scelle pendant qu'il est chez Bob : il rentre quand même",attendre(lambda:la("a"),60) and attendre(lambda:not la("b"),15)); time.sleep(2); ok("avec tout son sac, encore",sac("a")==s0,(s0,sac("a")))

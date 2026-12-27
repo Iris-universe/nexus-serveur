@@ -20,22 +20,20 @@ if __name__ == "__main__":
     ia = re.search(r"(\w+) · « Chez Alice", liste("b")); ib = re.search(r"(\w+) · « Chez Bob", liste("a")); ok("chacun connaît le nom de l'autre", ia and ib, liste("a") + liste("b")); ia, ib = ia[1], ib[1]; print("  ", ia, ib)
     dossier = str(v.D / "a"); cles = subprocess.run(["find", dossier, "-name", "*.cle"], capture_output=True, text=True).stdout.split(); ok("la clé privée n'est pas dans le monde, et lisible par son propriétaire seul", cles and all("/world/" not in c and os.stat(c).st_mode & 0o77 == 0 for c in cles), cles)
     r = attendre(lambda: "ouverte" in v.porte("a", v.MONDE, "simple", ib, v.MONDE), 25); ok("une porte s'ouvre", r, v.porte("a", v.MONDE, "simple", ib, v.MONDE))
-    # --- ouvert, c'est ouvert : les objets et les bêtes passent, une seule fois ; le reste revient
+    # --- les bêtes passent, une seule fois ; chaque univers garde ses objets
     v.objet("a", v.MONDE, '{id:"minecraft:diamond",count:5}'); d = lambda q: v.combien(q, v.item(q, "minecraft:diamond"))
-    ok("un objet passe, et n'est plus que là-bas", attendre(lambda: d("b") == 1 and d("a") == 0, 15), f"{d('a')} {d('b')}")
     rcon("a", f"execute in {v.MONDE} run summon pig 8 80 8 {{NoAI:1b,NoGravity:1b,Tags:[voyageur]}}"); c = lambda q, x: v.combien(q, f"@e[type={x},tag=voyageur]"); ok("un cochon passe", attendre(lambda: c("b", "pig") == 1 and c("a", "pig") == 0, 15))
-    rcon("a", f"execute in {v.MONDE} run summon chicken 8 80 8 {{NoAI:1b,NoGravity:1b,Tags:[voyageur],Passengers:[{{id:command_block_minecart,Command:'say non'}}]}}"); ok("un wagon à commandes, même porté par une poule, est refusé et revient", attendre(lambda: "seuls les objets et les mobs" in (v.D / "a/sortie.log").read_text(), 15) and attendre(lambda: c("a", "chicken") == 1, 10) and c("b", "chicken") == 0); v.ferme("a"); rcon("a", "kill @e[tag=voyageur]")
-    # --- le sceau : un objet venu de chez Alice dit qui tenir dehors
+    rcon("a", f"execute in {v.MONDE} run summon chicken 8 80 8 {{NoAI:1b,NoGravity:1b,Tags:[voyageur],Passengers:[{{id:command_block_minecart,Command:'say non'}}]}}"); ok("un wagon à commandes, même porté par une poule, reste", (time.sleep(5), c("a", "chicken") == 1 and c("b", "chicken") == 0)[1]); ok("le diamant est resté, seul", d("a") == 1 and d("b") == 0, f"{d('a')} {d('b')}"); v.ferme("a"); rcon("a", "kill @e[tag=voyageur]", "kill @e[type=item]")
+    # --- le sceau
     x, y, z = 4, 80, 4; cle = lambda q: __import__("json").loads((v.D / q / "world/nexus_multivers.json").read_text())["publique"]; ka = cle("a")
-    venu = rcon("b", f"data get entity {v.item('b', 'minecraft:diamond')[:-1]},limit=1] Item"); ok("le diamant arrivé dit d'où il vient", ka in venu, venu)
     la = ((x & 0x3FFFFFF) << 38 | (z & 0x3FFFFFF) << 12 | y & 0xFFF); P = lambda id, X, Z, r: f'{{id:"{id}",c:[B;{X}b,0b,{Z}b,8b],r:{{{r}}}}}'
     SCEAU = f"setblock {x} {y} {z} nexus:cadre{{poses:[{P('nexus:sceau', 30, 30, f'sceau:{{o:{chr(34)}{ka}{chr(34)},u:{chr(34)}{ia}{chr(34)},la:{la}L}}')}]}}"
     rcon("b", SCEAU, "setblock 4 80 0 nexus:generateur"); time.sleep(2); ok("sans courant, il ne tient personne", "scellé" not in liste("b"), liste("b")); rcon("b", "nexus portail 4 80 0 remplir", "nexus essai cable 4 80 0 4 80 4")
     ok("sous tension, la route est scellée des deux côtés", attendre(lambda: "scellé" in liste("b") and "scellé" in liste("a"), 30), liste("b") + liste("a"))
     ok("Alice ne peut plus ouvrir de porte", attendre(lambda: "scellé" in v.porte("a", v.MONDE, "simple", ib, v.MONDE), 15), v.porte("a", v.MONDE, "simple", ib, v.MONDE)); r = v.porte("b", v.MONDE, "simple", ia, v.MONDE); ok("nous non plus", "sceau" in r, r)
     rcon("b", f"setblock {x} {y} {z} air"); ok("cassé : la route revient", attendre(lambda: "scellé" not in liste("a") + liste("b") and "ouverte" in v.porte("a", v.MONDE, "simple", ib, v.MONDE), 40), liste("a") + liste("b"))
-    # un objet lancé juste quand le sceau se pose : refusé là-bas, il revient, une seule fois
-    rcon("b", SCEAU); time.sleep(.2); rcon("b", "nexus essai cable 4 80 0 4 80 4"); attendre(lambda: "scellé" in liste("b"), 10); v.objet("a", v.MONDE, '{id:"minecraft:emerald"}'); e = lambda q: v.combien(q, v.item(q, "minecraft:emerald")); time.sleep(8); ok("un objet pris dans la fermeture n'est ni perdu ni doublé", e("a") == 1 and e("b") == 0, f"{e('a')} {e('b')}"); v.ferme("a")
+    # une bête lancée juste quand le sceau se pose : refusée là-bas, elle revient, une seule fois
+    rcon("b", SCEAU); time.sleep(.2); rcon("b", "nexus essai cable 4 80 0 4 80 4"); attendre(lambda: "scellé" in liste("b"), 10); v.bete("a", v.MONDE, "prise"); e = lambda q: v.betes(q, "prise"); time.sleep(8); ok("une bête prise dans la fermeture n'est ni perdue ni doublée", e("a") == 1 and e("b") == 0, f"{e('a')} {e('b')}"); v.ferme("a")
     # --- bloquer à la main, en secours : pareil, et ça tient après un redémarrage
     rcon("b", f"setblock {x} {y} {z} air", f"nexus multivers bloquer {ia}"); ok("bloqué à la main : scellé pareil", attendre(lambda: "bloqué" in liste("b") and "scellé" in liste("a"), 40), liste("a") + liste("b"))
     rcon("b", "stop"); v.P["b"].wait(60); lancer("b"); v.pret("b"); ok("toujours bloqué après un redémarrage", attendre(lambda: "bloqué" in liste("b") and "allumé, scellé" in liste("a"), 60), liste("a") + liste("b")); rcon("b", f"nexus multivers debloquer {ia}"); ok("débloqué", attendre(lambda: "scellé" not in liste("a") + liste("b") and "bloqué" not in liste("b"), 40), liste("b"))

@@ -28,7 +28,6 @@ public final class Registre {
     static final DeferredRegister<net.minecraft.world.item.crafting.RecipeSerializer<?>> RECETTES = DeferredRegister.create(Registries.RECIPE_SERIALIZER, "nexus");
     static final Supplier<net.minecraft.world.item.crafting.RecipeSerializer<CarteRecette>> CARTE_RECETTE = RECETTES.register("circuit", () -> new net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer<>(CarteRecette::new));
     static final Supplier<net.minecraft.world.item.crafting.RecipeSerializer<EnsembleRecette>> ENSEMBLE_RECETTE = RECETTES.register("ensemble", () -> new net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer<>(EnsembleRecette::new));
-    static final Supplier<net.minecraft.world.item.crafting.RecipeSerializer<Sceau.Recette>> SCEAU_RECETTE = RECETTES.register("sceau", () -> new net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer<>(Sceau.Recette::new));
     static final DeferredRegister<com.mojang.serialization.MapCodec<? extends net.neoforged.neoforge.common.conditions.ICondition>> CONDITIONS = DeferredRegister.create(NeoForgeRegistries.Keys.CONDITION_CODECS, "nexus");
     static final DeferredRegister<net.minecraft.advancements.CriterionTrigger<?>> GESTES = DeferredRegister.create(Registries.TRIGGER_TYPE, "nexus");
     static final Supplier<Progres> PROGRES = GESTES.register("fait", Progres::new);

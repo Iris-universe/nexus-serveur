@@ -81,7 +81,7 @@ final class Envoi {
     }
     /** Un mob, un objet, une monture ou un joueur, avec tout ce qu'il porte. Il arrive à la même place, à la surface. */
     static String entite(ServerLevel l, Entity e, Adresse a, String par) {
-        String non = Porte.refus(l, Acces.TABLETTE, a); if (non != null) return non; if (a.ici() && a.dimension().equals(Acces.nom(l))) return "Il y est déjà";
+        String non = Porte.refus(l, Acces.TABLETTE, a); if (non != null) return non; if (a.ici() && a.dimension().equals(Acces.nom(l))) return "Il y est déjà"; if (!a.ici() && !Voyage.libre(e)) return "Chaque univers garde ses objets : seuls un joueur ou une bête sans rien sur elle y passent";
         String quoi = e.getName().getString() + (e instanceof ItemEntity o ? " ×" + o.getItem().getCount() : ""); noter(par + " envoie " + quoi + (e instanceof Player ? " (joueur)" : "") + " de " + Acces.nom(l) + " " + e.blockPosition().toShortString() + " vers " + Voisins.nom(a)); dissoudre(l, e);
         if (!a.ici()) { Voyage.partir(l, e, Porte.passage(l, e.position(), a)); return null; }
         ServerLevel la = l.getServer().getLevel(a.cle()); Vec3 v = Porte.arrivee(la, a); if (!(e instanceof Player)) e.stopRiding();

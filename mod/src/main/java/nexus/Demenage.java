@@ -10,7 +10,7 @@ import net.minecraft.nbt.*;
 import net.minecraft.server.MinecraftServer;
 
 /**
- * Un disque passé dans un autre univers : la pièce porte son nom et la clé de l'univers où dorment ses fichiers. Allumé ici, il va les chercher là-bas par le courrier signé, sous un nom neuf ; une fois reçus en entier et vérifiés, l'autre les efface.
+ * Un disque passé dans un autre univers avant la 0.73 (plus aucun ne passe) : la pièce porte son nom et la clé de l'univers où dorment ses fichiers. Allumé ici, il va les chercher là-bas par le courrier signé, sous un nom neuf ; une fois reçus en entier et vérifiés, l'autre les efface.
  * Un univers ne donne que les disques partis de chez lui (`partis.json`) : connaître le nom d'un disque resté là ne sert à rien.
  */
 final class Demenage {
@@ -20,11 +20,6 @@ final class Demenage {
     private static synchronized void noter() { Path d = dossier; if (d == null) return; JsonArray a = new JsonArray(); partis.forEach(a::add); try { Files.createDirectories(d); Files.writeString(d.resolve("partis.p"), a.toString()); Files.move(d.resolve("partis.p"), d.resolve("partis.json"), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); } catch (IOException e) { JOURNAL.warn("La liste des disques partis ne s'écrit pas : {}", e.toString()); } }
 
     // --- il part ---------------------------------------------------------------------------------------------------------------
-    /** Ceci passe chez un autre : les disques d'ici qu'il y a dedans, même au fond d'un sac ou d'un portable, pourront y être demandés. */
-    static void partir(Tag t) { Set<String> n = new HashSet<>(); chercher(t, n, 0); if (partis.addAll(n)) noter(); }
-    private static void chercher(Tag t, Set<String> n, int prof) {
-        if (prof > 64) return; if (t instanceof CompoundTag c) { if (c.contains("disque", Tag.TAG_STRING) && c.getString("chez").equals(Origine.publique()) && c.getString("disque").matches("[a-z0-9]{8,32}")) n.add(c.getString("disque")); for (String k : c.getAllKeys()) chercher(c.get(k), n, prof + 1); } else if (t instanceof ListTag l) for (Tag x : l) chercher(x, n, prof + 1);
-    }
     /** Il est rentré, et sert ici : son ancien nom, connu ailleurs, ne vaut plus rien. Rend le nouveau. */
     static String rentrer(Path d, String k) {
         if (!partis.contains(k)) return k; String n = Ordi.neuf(); try { Files.move(d.resolve(Disque.nom(k)), d.resolve(Disque.nom(n)), StandardCopyOption.ATOMIC_MOVE); } catch (IOException e) { return k; } partis.remove(k); noter(); return n;

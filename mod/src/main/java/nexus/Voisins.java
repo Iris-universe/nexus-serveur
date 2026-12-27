@@ -53,7 +53,7 @@ public final class Voisins {
             JOURNAL.info("Multivers : {} écoute, voisins {}", Univers.id(), m.keySet()); Multivers.demarrer(s, ecoute.getAddress().getPort());
         } catch (IOException | RuntimeException e) { throw new IllegalStateException("voisins.json : " + e.getMessage(), e); }
     }
-    static void arreter() { if (ecoute != null) ecoute.stop(0); if (fil != null) fil.shutdownNow(); ecoute = null; fil = null; voisins.clear(); Sortis.arreter(); Numeros.arreter(); Multivers.arreter(); }
+    static void arreter() { if (ecoute != null) ecoute.stop(0); if (fil != null) fil.shutdownNow(); ecoute = null; fil = null; voisins.clear(); Multivers.arreter(); }
     /** Un univers rencontré en route. On prend de ses nouvelles ; éteint, de moins en moins souvent. */
     static void ajouter(Voisin v) { voisins.put(v.id, v); suivre(v); }
     private static void suivre(Voisin v) { Thread.ofVirtual().start(() -> { while (voisins.get(v.id) == v) { regarder(v); v.rate = v.dims != null ? 0 : v.rate + 1; try { Thread.sleep(Math.min(300, 10L << Math.min(v.rate, 5)) * 1000); } catch (InterruptedException e) { return; } } }); }
@@ -80,7 +80,7 @@ public final class Voisins {
             JsonObject o = JsonParser.parseString(r.texte).getAsJsonObject(); List<Dim> l = new ArrayList<>(); Set<String> c = new HashSet<>(); o.getAsJsonArray("capacites").forEach(x -> c.add(x.getAsString()));
             if (!c.contains("voyageur@1")) { v.dims = null; return; }
             for (JsonElement e : o.getAsJsonArray("dimensions")) { if (l.size() >= 64) break; JsonObject d = e.getAsJsonObject(); Set<String> s = new HashSet<>(); d.getAsJsonArray("entrer").forEach(x -> s.add(x.getAsString())); l.add(new Dim(d.get("id").getAsString(), Multivers.propre(d.get("nom").getAsString(), "?"), s, d.has("poids") ? Math.clamp(d.get("poids").getAsInt(), 0, 3) : Poids.INCONNU)); }
-            v.nom = Multivers.propre(o.get("nom").getAsString(), v.id); if (o.has("cle") && Lien.cleBonne(o.get("cle").getAsString())) v.signe = o.get("cle").getAsString(); v.joueurs = c.contains("sac@1") && o.has("joueurs") && o.get("joueurs").getAsBoolean(); v.entree = o.has("entree") && o.get("entree").getAsString().length() <= 100 ? o.get("entree").getAsString() : ""; boolean f = o.has("ferme") && o.get("ferme").getAsBoolean(), neuf = f != v.ferme; v.ferme = f; if (v.dims == null) v.depuis = System.currentTimeMillis(); v.dims = List.copyOf(l); if (neuf) { Toile.changer(); if (f) serveur.execute(() -> Passager.renvoyer(v, "Ton univers a scellé ses portes à celui-ci")); } if (v.cle != null) Multivers.nommer(v.cle, v.nom);
+            v.nom = Multivers.propre(o.get("nom").getAsString(), v.id); if (o.has("cle") && Lien.cleBonne(o.get("cle").getAsString())) v.signe = o.get("cle").getAsString(); v.joueurs = c.contains("chacun@1") && o.has("joueurs") && o.get("joueurs").getAsBoolean(); v.entree = o.has("entree") && o.get("entree").getAsString().length() <= 100 ? o.get("entree").getAsString() : ""; boolean f = o.has("ferme") && o.get("ferme").getAsBoolean(), neuf = f != v.ferme; v.ferme = f; if (v.dims == null) v.depuis = System.currentTimeMillis(); v.dims = List.copyOf(l); if (neuf) { Toile.changer(); if (f) serveur.execute(() -> Passager.renvoyer(v, "Ton univers a scellé ses portes à celui-ci")); } if (v.cle != null) Multivers.nommer(v.cle, v.nom);
         } catch (Exception e) { v.dims = null; }
     }
 
@@ -90,7 +90,7 @@ public final class Voisins {
     static Reponse demander(Voisin v, String chemin, byte[] corps) throws IOException, InterruptedException {
         String t = Long.toString(System.currentTimeMillis()), n = UUID.randomUUID().toString();
         var q = HttpRequest.newBuilder(URI.create(v.url + chemin)).timeout(Duration.ofSeconds(12)).header("X-Nexus-De", Univers.id()).header("X-Nexus-Heure", t).header("X-Nexus-Numero", n).header("X-Nexus-Cle", Multivers.publique()).header("X-Nexus-Signe", signer(v.secret, chemin, t, n, Univers.id(), v.cle == null ? v.id : v.cle, corps)).POST(HttpRequest.BodyPublishers.ofByteArray(corps)).build();
-        var r = client.send(q, HttpResponse.BodyHandlers.ofInputStream()); byte[] b; try (InputStream i = r.body()) { b = i.readNBytes(chemin.equals("/sac") ? 2 * Sac.MAX : CORPS_MAX + 1); }
+        var r = client.send(q, HttpResponse.BodyHandlers.ofInputStream()); byte[] b; try (InputStream i = r.body()) { b = i.readNBytes(CORPS_MAX + 1); }
         if (!egal(r.headers().firstValue("X-Nexus-Signe").orElse(""), signer(v.secret, "reponse", Integer.toString(r.statusCode()), n, v.cle == null ? v.id : v.cle, Univers.id(), b))) throw new IOException("réponse mal signée (" + r.statusCode() + ")");
         return new Reponse(r.statusCode(), new String(b, StandardCharsets.UTF_8));
     }
@@ -111,9 +111,9 @@ public final class Voisins {
             if (!bon || VUS.putIfAbsent(n, ici) != null) { x.sendResponseHeaders(403, -1); return; }
             if (v.dims == null && chemin.equals("/etat")) { Voisin lui = v; Thread.ofVirtual().start(() -> regarder(lui)); } // il se rallume : on n'attend pas notre tour
             Reponse r;
-            try { r = switch (chemin) { case "/etat" -> new Reponse(200, etat(v)); case "/connus" -> Multivers.connus(b); case "/voyageur" -> Voyage.recevoir(serveur, v, b); case "/porte" -> porte(b, v); case "/attendu" -> attendu(b, v); case "/fermer" -> { Porte.fermerPaire(UUID.fromString(new String(b, StandardCharsets.UTF_8)), de); yield new Reponse(200, "ok"); } case "/vue" -> vue(b, v); case "/toile" -> toile(b, v); case "/nid" -> nid(b, v); case "/sac" -> Passager.dit(b); case "/numeros" -> Sortis.repondre(v, b); case "/apparences" -> apparences(b); case "/disque" -> Demenage.repondre(b); default -> new Reponse(404, "?"); }; }
+            try { r = switch (chemin) { case "/etat" -> new Reponse(200, etat(v)); case "/connus" -> Multivers.connus(b); case "/voyageur" -> Voyage.recevoir(serveur, v, b); case "/porte" -> porte(b, v); case "/attendu" -> attendu(b, v); case "/fermer" -> { Porte.fermerPaire(UUID.fromString(new String(b, StandardCharsets.UTF_8)), de); yield new Reponse(200, "ok"); } case "/vue" -> vue(b, v); case "/toile" -> toile(b, v); case "/nid" -> nid(b, v); case "/ancien" -> Anciens.repondre(b); case "/apparences" -> apparences(b); case "/disque" -> Demenage.repondre(b); default -> new Reponse(404, "?"); }; }
             catch (Exception e) { JOURNAL.warn("Voisin {} : {} en échec", de, chemin, e); r = new Reponse(500, "erreur"); }
-            if (perdreReponse && (chemin.equals("/voyageur") || chemin.equals("/sac"))) return;
+            if (perdreReponse && chemin.equals("/voyageur")) return;
             byte[] o = r.texte.getBytes(StandardCharsets.UTF_8); x.getResponseHeaders().set("X-Nexus-Signe", signer(v.secret, "reponse", Integer.toString(r.code), n, nous, de, o)); x.sendResponseHeaders(r.code, o.length == 0 ? -1 : o.length); if (o.length > 0) x.getResponseBody().write(o);
         } catch (IOException e) { JOURNAL.debug("Voisin parti", e); }
     }
