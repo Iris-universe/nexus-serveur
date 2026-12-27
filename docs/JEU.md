@@ -60,6 +60,11 @@ Images par seconde, moteur de scène seul, 1920 × 1080, puce intégrée de Hibo
 Dans le vrai client Minecraft (même machine, même définition, en filmant) : 250 en moyenne sur l'aller-retour complet, le 1 % le plus lent 105, la pire image 18 ms. Le film se refait avec `outils/banc-pc/essai-jeu.py` (`lancer JAR`, `route passage`, `arreter`).
 Réseau : 17 Ko/s reçus en plein combat, 1,2 Ko/s envoyés. Premier chargement : 3,3 Mo, gardés ensuite.
 
+## Mise en ligne
+
+`jeux/freedoom/poser.sh` installe le service `nexus-freedoom` (127.0.0.1:26797, bridé en mémoire et en calcul), avec les sources du moteur et la licence des niveaux à côté. Dans `voisins.json` du serveur Minecraft : un voisin `freedoom`, à cette adresse, avec le même secret que `/etc/nexus-freedoom.env`. Puis `nexus porte simple freedoom scene:seul 0 0 0` là où on veut la porte.
+Retirer : ôter le voisin, relancer le serveur, `systemctl disable --now nexus-freedoom`.
+
 ## Limites
 
 - Pas de musique (les morceaux de Freedoom sont en MIDI ; il faudrait un synthétiseur ou des fichiers rendus d'avance).
