@@ -87,6 +87,8 @@ nexus-bedrock --journal                                    # puis, dans le chat 
 Module : `nexus-bedrock --module`, et `nexus_bedrock.dll` dans une copie du jeu de LeviLauncher (jamais fait).
 Compiler : `cargo build --release --target x86_64-pc-windows-gnu --workspace` dans `jeux/bedrock`. Essais : `cargo test`, puis `faux-jeu` (NEXUS_ESSAI=1 : sans rien montrer) et `essais-ecart.py`.
 
+Essai en un double-clic : `jeux/bedrock/essai/` avec, à côté, `usine.exe`, `irisproxy.exe`, `nexus-bedrock.exe` et le serveur officiel dans `serveur/` (port 19693, `online-mode=false`, `enable-lan-visibility=true` : sans lui, le proxy ne le voit pas). `porte.ps1 -Prepare` crée le monde ; `porte.ps1 -Robot` (avec `robot.exe`, le robot d'IrisClient) vérifie tout sans le jeu : 7/7 sous Windows, dessin compris mais hors de l'écran.
+
 ## Sans rien installer : iPhone, consoles
 
 Ce qu'un serveur peut montrer seul, d'après le protocole. Rien de cette partie n'a été essayé.
