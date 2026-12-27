@@ -26,7 +26,7 @@ public final class Peintre implements AutoCloseable {
     private final FloatBuffer m16 = BufferUtils.createFloatBuffer(16); private FloatBuffer tampon = BufferUtils.createFloatBuffer(16 * 4096); private final FloatBuffer osB = BufferUtils.createFloatBuffer(768);
     /** Ce qui s'est passé à la dernière image. */ public int triangles, dessins, instancesVues; public float msCarte, msFil; public String carte = "";
     /** Une image dressée face à l'œil : sa figure, sa place, où elle regarde, sa lumière. */ public record Dresse(int figure, double x, double y, double z, float lacet, float lumiere, int drapeaux) {}
-    /** Ce qu'on a mis sur la carte pour une image : sa texture, son poids, celles qui la suivent. */ private static final class Texture { int t; long poids; String sha; Scene.Lecture lecture; int[] suite; } private final Map<Integer, Texture> parTexture = new HashMap<>(); private final Map<String, Texture> parSha = new HashMap<>(); private int casesB, casesT, dressesV, dressesB; private float[] cases = new float[1024];
+    /** Ce qu'on a mis sur la carte pour une image : sa texture, son poids, celles qui la suivent. */ private static final class Texture { int t; long poids; Scene.Lecture lecture; int[] suite; } private final Map<Integer, Texture> parTexture = new HashMap<>(); private final Map<String, Texture> parCle = new HashMap<>(); private int casesB, casesT, dressesV, dressesB; private float[] cases = new float[1024];
     public static final long MEMOIRE = 768L << 20;
 
     public record Porte(Vector3d p, Vector3f droite, Vector3f normale, float[] contour) {}
@@ -39,11 +39,13 @@ public final class Peintre implements AutoCloseable {
         while (formes.size() <= rang) formes.add(null); Vue v = new Vue(); v.f = f; v.n = new Niveau[f.niveaux.length]; v.images = new int[f.images.length]; for (int i = 0; i < f.niveaux.length; i++) { int k = i; aCharger.add(() -> v.n[k] = niveau(f.niveaux[k])); } for (int i = 0; i < f.images.length; i++) { int k = i; aCharger.add(() -> v.images[k] = f.images[k] != null ? image(f.images[k]) : -1 - commune(f.communes[k])); } if (f.poses != null) aCharger.add(() -> poses(v)); aCharger.add(() -> formes.set(rang, v));
     }
     /** Une image que plusieurs formes se partagent : une seule fois sur la carte. À donner avant les formes. */
-    public void image(String nom, String sha, ByteBuffer png, Scene.Lecture l) { aCharger.addFirst(() -> { long a = octets; Texture q = new Texture(); q.t = image(png, l); q.poids = octets - a; q.sha = sha; q.lecture = l; parSha.put(sha, q); parTexture.put(q.t, q); communes.put(nom, q.t); }); }
-    /** Déjà sur la carte, d'un autre lieu du même univers ? */
-    public boolean connue(String nom, String sha) { Texture q = parSha.get(sha); if (q == null) return false; communes.put(nom, q.t); return true; }
+    public void image(String nom, String sha, ByteBuffer png, Scene.Lecture l) { aCharger.addFirst(() -> { long a = octets; Texture q = new Texture(); q.t = image(png, l); q.poids = octets - a; q.lecture = l; parCle.put(cle(nom, sha, l), q); parTexture.put(q.t, q); communes.put(nom, q.t); }); }
+    /** Son nom compte : deux images pareilles peuvent être deux moments d'une même suite. Et sa façon d'être lue, qui est gravée dans la texture. */
+    private static String cle(String nom, String sha, Scene.Lecture l) { return sha + (l.net() ? 'n' : '-') + (l.page() ? 'p' : '-') + (l.bord() ? 'b' : '-') + nom; }
+    /** Déjà sur la carte, d'un autre lieu du même univers ? Ce qui la suit est celui du nouveau lieu : l'ancien peut nommer des images qui n'y sont plus. */
+    public boolean connue(String nom, String sha, Scene.Lecture l) { Texture q = parCle.get(cle(nom, sha, l)); if (q == null) return false; q.lecture = l; communes.put(nom, q.t); return true; }
     /** Un autre lieu : les formes s'en vont, les images attendent de savoir si elles resservent. */
-    public void recommencer() { aCharger.clear(); if (pret) for (Vue v : formes) if (v != null) effacer(v); formes.clear(); communes.clear(); scene = null; statique = null; octets = 0; for (Texture q : parSha.values()) octets += q.poids; }
+    public void recommencer() { aCharger.clear(); if (pret) for (Vue v : formes) if (v != null) effacer(v); formes.clear(); communes.clear(); scene = null; statique = null; octets = 0; for (Texture q : parCle.values()) octets += q.poids; }
     private void effacer(Vue v) { for (Niveau n : v.n) if (n != null) { glDeleteVertexArrays(n.vao); glDeleteBuffers(n.vbo); glDeleteBuffers(n.ibo); } for (int i : v.images) if (i > 0) glDeleteTextures(i); if (v.posesT != 0) { glDeleteTextures(v.posesT); glDeleteBuffers(v.posesB); } }
     private void poses(Vue v) { Forme.Poses p = v.f.poses; if (p.n() * p.points() > glGetInteger(GL_MAX_TEXTURE_BUFFER_SIZE)) throw new IllegalArgumentException("trop de poses pour cette carte graphique"); compte(p.donnees().limit()); v.posesB = glGenBuffers(); glBindBuffer(GL_TEXTURE_BUFFER, v.posesB); glBufferData(GL_TEXTURE_BUFFER, p.donnees(), GL_STATIC_DRAW); v.posesT = glGenTextures(); glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_BUFFER, v.posesT); glTexBuffer(GL_TEXTURE_BUFFER, GL_RGBA16UI, v.posesB); glBindBuffer(GL_TEXTURE_BUFFER, 0); glActiveTexture(GL_TEXTURE0); }
     private final Map<String, Integer> communes = new HashMap<>();
@@ -51,7 +53,7 @@ public final class Peintre implements AutoCloseable {
     /** true : tout est sur la carte. Au plus `ms` par image. */
     public boolean avancer(float ms) { if (!pret) preparer(); if (aCharger.isEmpty()) return true; long t = System.nanoTime(); int[] g = garder(); try { do aCharger.poll().run(); while (!aCharger.isEmpty() && System.nanoTime() - t < ms * 1e6f); } finally { rendre(g); } return aCharger.isEmpty(); }
     public void scene(Scene s) {
-        scene = s; statique = null; Set<Integer> la = new HashSet<>(communes.values()); parSha.values().removeIf(q -> { if (la.contains(q.t)) return false; glDeleteTextures(q.t); parTexture.remove(q.t); tailles.remove(q.t); octets -= q.poids; return true; });
+        scene = s; statique = null; Set<Integer> la = new HashSet<>(communes.values()); parCle.values().removeIf(q -> { if (la.contains(q.t)) return false; glDeleteTextures(q.t); parTexture.remove(q.t); tailles.remove(q.t); octets -= q.poids; return true; });
         for (Texture q : parTexture.values()) { q.suite = null; if (q.lecture.suite().length > 1) { q.suite = new int[q.lecture.suite().length]; for (int i = 0; i < q.suite.length; i++) q.suite[i] = commune(q.lecture.suite()[i]); } }
     }
     private int suivie(int t, double heure) { Texture q = parTexture.get(t); return q == null || q.suite == null ? t : q.suite[(int) (((long) java.lang.Math.floor(heure / q.lecture.periode()) % q.suite.length + q.suite.length) % q.suite.length)]; }
@@ -257,6 +259,6 @@ public final class Peintre implements AutoCloseable {
     private void adapter(float ms) { lisse = lisse < 0 ? ms : lisse + (ms - lisse) * .08f; long t = System.nanoTime(); if (change == 0) change = t; if (fixe) return; int q = qualite.ordinal(); if (lisse > 9 && t - change > 1_500_000_000L && q > 0) { qualite = Qualite.values()[q - 1]; change = t; lisse = -1; } else if (lisse < 2.5f && t - change > 6_000_000_000L && q < 3) { qualite = Qualite.values()[q + 1]; change = t; lisse = -1; } }
 
     @Override public void close() {
-        if (!pret) return; aCharger.clear(); for (Vue v : formes) if (v != null) effacer(v); for (Texture q : parSha.values()) glDeleteTextures(q.t); parSha.clear(); parTexture.clear(); tailles.clear(); communes.clear(); glDeleteTextures(casesT); formes.clear(); for (int p : progs) glDeleteProgram(p); for (int b : new int[]{instances, trouB, grainsB, casesB, dressesB}) glDeleteBuffers(b); for (int v : new int[]{vaoVide, trouV, grainsV, dressesV}) glDeleteVertexArrays(v); if (ombreT != 0) { glDeleteTextures(ombreT); glDeleteFramebuffers(ombreF); } glDeleteQueries(requetes); octets = 0; pret = false; scene = null;
+        if (!pret) return; aCharger.clear(); for (Vue v : formes) if (v != null) effacer(v); for (Texture q : parCle.values()) glDeleteTextures(q.t); parCle.clear(); parTexture.clear(); tailles.clear(); communes.clear(); glDeleteTextures(casesT); formes.clear(); for (int p : progs) glDeleteProgram(p); for (int b : new int[]{instances, trouB, grainsB, casesB, dressesB}) glDeleteBuffers(b); for (int v : new int[]{vaoVide, trouV, grainsV, dressesV}) glDeleteVertexArrays(v); if (ombreT != 0) { glDeleteTextures(ombreT); glDeleteFramebuffers(ombreF); } glDeleteQueries(requetes); octets = 0; pret = false; scene = null;
     }
 }

@@ -52,7 +52,7 @@ def poser(z=209): B.rcon("gamemode creative Essai", "clear Essai", f"execute in 
 def lancer(jar, *opt):
     # les sons du jeu dans un fichier, pour le film ; ecran.sh le voit et s'en sert
     subprocess.run(["portable", f"cat > {B.L}/alsoft.conf"], input="[general]\ndrivers=wave\nfrequency=44100\nchannels=stereo\nsample-type=int16\n[wave]\nfile=/banc/photos/son.wav\n", text=True); subprocess.run(["portable", "envoyer", str(A / "ecran.sh"), f"{B.L}/outils/ecran.sh"], check=True, capture_output=True)
-    jar = os.path.abspath(jar); subprocess.run([sys.executable, A / "banc.py", "servir", "monde"], env={**os.environ, "JAR_SERVEUR": jar, "JEU": " ".join(opt) or "1"}, check=True)
+    jar = os.path.abspath(jar); subprocess.run([sys.executable, A / "banc.py", "servir", "monde"], env={**os.environ, "JAR_SERVEUR": jar, **({"USINE": "1"} if os.environ.get("LEQUEL") == "usine" else {"JEU": " ".join(opt) or "1"})}, check=True)
     r = subprocess.run([sys.executable, A / "banc.py", "jeu", "jeu", "--jar", jar, "--plus", str(B.T / "pilote.jar"), "--garder", "--mem", "3072", "--scenes", "vide", f"--jvm=-Dpilote=/banc/jeu/pilote.txt", "--options", os.environ.get("OPTIONS", "guiScale:3 soundCategory_master:1.0 soundCategory_music:0.0")], capture_output=True, text=True); r.returncode and sys.exit(r.stdout + r.stderr); poser(); time.sleep(6); photo("devant")
 def photo(n): x(f"ffmpeg -loglevel error -y -f x11grab -window_id $({fenetre()}) -i $DISPLAY -frames:v 1 /banc/photos/jeu-{n}.png"); subprocess.run(["portable", "recevoir", f"{B.L}/photos/jeu-{n}.png", str(B.T)], capture_output=True); print(B.T / f"jeu-{n}.png")
 def route(nom, feuille=None):
