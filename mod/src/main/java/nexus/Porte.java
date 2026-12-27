@@ -246,7 +246,9 @@ public class Porte extends Entity {
         Adresse a = vers.ici() ? vers : miroir != null ? miroir.chez() : null; ServerLevel w = !pres ? null : a != null ? l.getServer().getLevel(a.cle()) : miroir != null ? miroir.monde() : null; Vec3 c = w == null ? null : a != null ? arrivee(w, a) : miroir.arrivee();
         if (pres && !la) { Fenetre.fermer(fenetres); fenetres = w == null ? List.of() : Fenetre.ouvrir(l, this, w, c); entityData.set(VOIT, !fenetres.isEmpty()); }
         else if (!pres && !fenetres.isEmpty()) { Fenetre.fermer(fenetres); fenetres = List.of(); entityData.set(VOIT, false); }
-        if (par == null) deuxieme(moi && !fenetres.isEmpty() ? w : null, c, ici);
+        // celui qui marche déjà dans le décor voit encore ses portes, le temps que l'autre serveur l'accueille
+        List<ServerPlayer> qui = ici; if (a == null && w != null) { qui = new ArrayList<>(ici); qui.addAll(w.getPlayers(j -> j.isAlive() && j.position().distanceToSqr(c) < 48 * 48)); }
+        if (par == null) deuxieme(moi && !fenetres.isEmpty() ? w : null, c, qui);
     }
     @Override public void remove(RemovalReason r) { super.remove(r); if (!level().isClientSide && pupitre == null) Toile.changer(); if (!level().isClientSide) { for (Porte q : dedans) if (!q.isRemoved()) { q.vue = -1; q.regarder((ServerLevel) q.level()); } dedans.clear(); } if (miroir != null) { miroir.fermer(); miroir = null; } Fenetre.fermer(fenetres); fenetres = List.of(); }
     private void passer(ServerLevel l, Entity e) {
