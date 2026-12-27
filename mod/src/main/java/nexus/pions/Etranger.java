@@ -31,7 +31,10 @@ public final class Etranger {
     /** Les noms du jeu nu, relevés avant que les mods n'ajoutent les leurs : certains se rangent sous « minecraft ». */
     private static final Map<Registry<?>, Set<ResourceLocation>> NU = new IdentityHashMap<>();
     static { for (var r : BuiltInRegistries.REGISTRY) NU.put(r, Set.copyOf(r.keySet())); }
-    static boolean base(Registry<?> r, ResourceLocation id) { return id.getNamespace().equals("minecraft") && NU.containsKey(r) ? NU.get(r).contains(id) : connu(id); }
+    /** Le lait de NeoForge n'existe que si un mod le demande (Mekanism), et il s'appelle minecraft:milk dans une liste que NU n'a pas. */
+    private static final ResourceLocation LAIT = ResourceLocation.withDefaultNamespace("milk");
+    static boolean base(Registry<?> r, ResourceLocation id) { return !(r == (Object) net.neoforged.neoforge.registries.NeoForgeRegistries.FLUID_TYPES && id.equals(LAIT)) && deBase(r, id); }
+    private static boolean deBase(Registry<?> r, ResourceLocation id) { return id.getNamespace().equals("minecraft") && NU.containsKey(r) ? NU.get(r).contains(id) : connu(id); }
 
     static ResourceLocation id(String s) { return ResourceLocation.fromNamespaceAndPath("nexus", s); }
     private static <T extends CustomPacketPayload> CustomPacketPayload.Type<T> type(String s) { return new CustomPacketPayload.Type<>(id(s)); }

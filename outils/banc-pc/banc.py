@@ -21,7 +21,7 @@ def la(cmd, **k): return subprocess.run(["portable", cmd], capture_output=True, 
 SCENES = {"vide": ("minecraft:the_end", 500.5, 80, 500.5, 0, 0), "terrain": ("minecraft:overworld", 0.5, 130, 0.5, 180, 18), "marche": ("minecraft:overworld", 0.5, 130, 0.5, 180, 18), "base": ("minecraft:overworld", 230.5, Y, 165.5, 0, 12), "betes": ("minecraft:overworld", 400.5, Y + 3, 183.5, 0, 15), "porte": ("minecraft:overworld", 600.5, Y, 205.5, 180, 0), "porte-pres": ("minecraft:overworld", 590.5, Y, 202.3, 180, 0), "telephone": ("minecraft:overworld", 0.5, 130, 0.5, 180, 18), "pions": ("minecraft:overworld", 800.5, Y + 2, 180.5, 0, 10)}
 def aller(n, yaw=None): d, x, y, z, w, p = SCENES[n]; return f"execute in {d} run tp Essai {x} {y} {z} {w if yaw is None else yaw} {p}"
 def preparer(mods):
-    arreter_serveur(); shutil.rmtree(S, ignore_errors=True); (S / "mods").mkdir(parents=True); (S / "libraries").symlink_to(NF / "libraries"); jar = Path(os.environ.get("JAR_SERVEUR") or max((R / "mod/build/libs").glob("nexus-*.jar"), key=os.path.getmtime)); shutil.copy(jar, S / "mods")
+    arreter_serveur(); shutil.rmtree(S, ignore_errors=True); (S / "mods").mkdir(parents=True); (S / "libraries").symlink_to(NF / "libraries"); jar = Path(os.environ.get("JAR_SERVEUR") or max((R / "mod/build/libs").glob("nexus-*.jar"), key=os.path.getmtime)); shutil.copy(jar, S / "mods/nexus-neoforge-banc.jar")
     cache = Path.home() / ".cache/nexus-client/jeu/mods"
     for m in json.loads((R / "serveur/mods.lock.json").read_text()).values():
         if m["cote"] == "deux": shutil.copy(cache / m["fichier"], S / "mods")
