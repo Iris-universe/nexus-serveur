@@ -61,9 +61,26 @@ fn solides(c: &Corps3, r: &mut Vec<Boite>) {
     for i in 0..nx { for k in 0..nz { mettre([-a + i as f64 * t[0] / nx as f64, 0.0, -b + k as f64 * t[2] / nz as f64], [-a + (i + 1) as f64 * t[0] / nx as f64, t[1], -b + (k + 1) as f64 * t[2] / nz as f64]); } }
 }
 
+/// Là où l'on arrive : 1,9 m de chaque côté de la porte, d'un mètre avant à 3 m après.
+const PALIER: ([f64; 2], [f64; 2]) = ([-1.9, -1.0], [1.9, 3.0]);
+/// Un vrai sol n'est jamais pile à la hauteur de la porte. Qui arrive les pieds dans une boîte, même d'un millimètre, la traverse et tombe sans fin :
+/// on vide donc l'arrivée de tout ce qui dépasse, et on y met un sol exactement à zéro (la porte est posée sur du solide, le jeu l'a vérifié).
+fn palier(r: &mut Vec<Boite>) {
+    let (lo, hi) = PALIER; let mut n = Vec::with_capacity(r.len() + 32);
+    for b in r.drain(..) {
+        if b.b[1] <= 0.0 || b.a[1] >= 2.2 || b.b[0] <= lo[0] || b.a[0] >= hi[0] || b.b[2] <= lo[1] || b.a[2] >= hi[1] { n.push(b); continue; }
+        let mut reste = |a: [f64; 3], c: [f64; 3]| if (0..3).all(|i| c[i] - a[i] > 1e-6) { n.push(Boite { a, b: c, h: b.h, dir: b.dir }); }; let (a, c) = (b.a, b.b); let (x0, x1) = (a[0].max(lo[0]), c[0].min(hi[0]));
+        reste(a, [lo[0], c[1], c[2]]); reste([hi[0], a[1], a[2]], c); reste([x0, a[1], a[2]], [x1, c[1], lo[1]]); reste([x0, a[1], hi[1]], [x1, c[1], c[2]]);
+        let (z0, z1) = (a[2].max(lo[1]), c[2].min(hi[1])); reste([x0, a[1], z0], [x1, 0.0, z1]); reste([x0, 2.2, z0], [x1, c[1], z1]);
+    }
+    n.push(Boite { a: [lo[0], -0.3, lo[1]], b: [hi[0], 0.0, hi[1]], h: 0, dir: [0.0; 3] }); *r = n;
+}
+
 /// Le terrain : une grille de hauteurs, un point par mètre, la porte au milieu. Pas un nombre : rien là.
 struct Sol { cotes: usize, h: Vec<f32> }
 impl Sol {
+    /// Un trou de quelques mètres est un rayon qui n'a rien trouvé, pas un gouffre : ses bords le referment.
+    fn boucher(&mut self) { let n = self.cotes as i64; for _ in 0..4 { let v = self.h.clone(); for j in 0..n { for i in 0..n { let k = (j * n + i) as usize; if v[k].is_finite() { continue; } let l: Vec<f32> = [(-1, 0), (1, 0), (0, -1), (0, 1)].iter().map(|d| (i + d.0, j + d.1)).filter(|q| q.0 >= 0 && q.1 >= 0 && q.0 < n && q.1 < n).map(|q| v[(q.1 * n + q.0) as usize]).filter(|x| x.is_finite()).collect(); if l.len() > 1 { self.h[k] = l.iter().sum::<f32>() / l.len() as f32; } } } } }
     fn a(&self, i: i64, j: i64) -> f32 { let n = self.cotes as i64; self.h[(j.clamp(0, n - 1) * n + i.clamp(0, n - 1)) as usize] }
     fn forme(&self) -> Forme { let n = self.cotes; let de = -(n as f32 - 1.0) / 2.0; Forme::new(matieres(), |d, l| { let pas = 1usize << l; d.en(TERRE); let v = |x: usize| x.min(n - 1); let mut rangs: HashMap<(usize, usize), u32> = HashMap::new();
         for j in (0..n).step_by(pas) { for i in (0..n).step_by(pas) { let c = [(v(i), v(j)), (v(i + pas), v(j)), (v(i + pas), v(j + pas)), (v(i), v(j + pas))]; if c.iter().any(|k| !self.a(k.0 as i64, k.1 as i64).is_finite()) || c[0].0 == c[1].0 || c[0].1 == c[2].1 { continue; }
@@ -103,6 +120,7 @@ impl Univers for Chez {
         // trop de tailles différentes : ce qui reste, le plus loin, est fondu par carrés de 16 m
         let mut carres: BTreeMap<(i32, i32), Vec<&Corps3>> = BTreeMap::new(); for c in reste { carres.entry(((c.p[0] / 16.0).floor() as i32, (c.p[2] / 16.0).floor() as i32)).or_default().push(c); }
         for ((x, z), l) in carres { let f = format!("l{x}_{z}"); formes.insert(f.clone(), Forme::new(matieres(), |d, _| for c in &l { let k: Vec<usize> = d.mailles.iter().map(|m| m.p.len()).collect(); dessiner(d, 2, c.genre, c.taille, hexa(c.couleur)); for (n, m) in d.mailles.iter_mut().enumerate() { for j in k.get(n).copied().unwrap_or(0)..m.p.len() { let v = tourner(c.q, m.p[j].map(|x| x as f64)); m.p[j] = std::array::from_fn(|q| v[q] as f32 + c.p[q]); m.n[j] = tourner(c.q, m.n[j].map(|x| x as f64)).map(|x| x as f32); } } })); i.push(json!({"f": f, "p": [0, 0, 0]})); }
+        palier(&mut boites);
         formes.insert("ventilo".into(), Forme::new(matieres(), |d, l| { d.en(METAL).teinte(0xD5DADD).cylindre([0.0; 3], 1, 0.12, 0.16, [12, 8, 6][l]); for k in 0..4 { d.tour = k as f32 * std::f32::consts::FRAC_PI_2; d.teinte(if k == 0 { 0xE8963C } else { 0xB4BABE }).boite([0.1, 0.05, -0.12], [0.75, 0.1, 0.12], 0.0); } d.tour = 0.0; }));
         formes.insert("meche".into(), Forme::new(matieres(), |d, l| { d.en(METAL).teinte(0x8F9599).tourne([0.0; 3], 1, &[(0.02, 0.0), (0.35, 0.5), (0.3, 1.3), (0.0, 1.35)], [14, 10, 6][l]); for k in 0..3 { d.tour = k as f32 * 2.094; d.teinte(0xC9CED1).boite([0.2, 0.3, -0.05], [0.42, 0.95, 0.05], 0.0); } d.tour = 0.0; }));
         formes.insert("cloche".into(), Forme::new(matieres(), |d, l| { let r = [16, 10, 8][l]; d.en(PEINT).teinte(0x33383D).cylindre([0.0; 3], 1, 0.06, 1.05, r); d.en(METAL).teinte(0xE0B04A).tourne([0.0, 1.05, 0.0], 1, &[(0.2, 0.0), (0.17, 0.09), (0.08, 0.17), (0.0, 0.18)], r); }));
@@ -138,7 +156,7 @@ impl Univers for Chez {
 #[no_mangle] pub extern "C" fn nx_accueil_ouvrir(m: *mut Monde, options: *const c_char, l: *const Corps3, n: u32, sol: *const f32, cotes: u32) -> *mut Accueil {
     sur(m, ptr::null_mut(), |m| {
         let o: Value = serde_json::from_str(texte(options)).unwrap_or(Value::Null); let corps: Vec<Corps3> = if l.is_null() { vec![] } else { unsafe { std::slice::from_raw_parts(l, (n as usize).min(CORPS)) }.iter().filter(|c| c.p.iter().chain(&c.q).chain(&c.taille).chain(&c.couleur).all(|x| x.is_finite() && x.abs() < 1e4) && c.taille.iter().all(|x| *x > 0.0)).copied().collect() };
-        let sol = if sol.is_null() || !(2..=257).contains(&cotes) { None } else { Some(Sol { cotes: cotes as usize, h: unsafe { std::slice::from_raw_parts(sol, (cotes * cotes) as usize) }.iter().map(|x| if x.is_finite() && x.abs() < 1000.0 { *x } else { f32::NAN }).collect() }) };
+        let mut sol = if sol.is_null() || !(2..=257).contains(&cotes) { None } else { Some(Sol { cotes: cotes as usize, h: unsafe { std::slice::from_raw_parts(sol, (cotes * cotes) as usize) }.iter().map(|x| if x.is_finite() && x.abs() < 1000.0 { *x } else { f32::NAN }).collect() }) }; if let Some(s) = &mut sol { s.boucher(); }
         let p = Arc::new(Mutex::new(Partage { permis: permis(&o["gestes"]), ..Default::default() })); let nom: String = o["nom"].as_str().unwrap_or("Une usine").chars().filter(|c| !c.is_control()).take(40).collect();
         let u = Chez { nom: nom.clone(), modeles: o["modeles"].as_array().into_iter().flatten().take(2000).map(|x| x.as_str().unwrap_or("").to_string()).collect(), noms: o["noms"].as_object().into_iter().flatten().filter_map(|(k, v)| Some((k.parse().ok()?, v.as_str()?.chars().filter(|c| !c.is_control()).take(40).collect()))).collect(), h: corps.iter().filter(|c| c.id != 0).map(|c| (c.id, Horloge { odo: 0.0, t0: 0.0, v: if c.marche != 0 { 1.0 } else { 0.0 } })).collect(), corps, sol, p: p.clone(), lacets: HashMap::new(), sonne: -9.0, touche: vec![] };
         let fin = Arc::new(tokio::sync::Notify::new()); let q = p.clone(); let mut r = Options { id: o["id"].as_str().unwrap_or("satisfactory").into(), ecoute: "127.0.0.1:0".into(), nom: Some(nom), salon: m.salon.clone(), interne: Some(crate::interne()), arreter: Some(fin.clone()), ouvert: Some(Box::new(move |x| q.lock().unwrap().ouvert = Some(x))), ..Default::default() };
@@ -159,3 +177,16 @@ fn permis(v: &Value) -> HashSet<String> { v.as_array().into_iter().flatten().fil
 /// Un geste de visiteur, en JSON, ou rien : {quoi: "cloche"} ou {quoi: "machine", id, marche}. Déjà vérifié : permis, et assez près.
 #[no_mangle] pub extern "C" fn nx_accueil_geste(a: *mut Accueil) -> *const c_char { sur(a, ptr::null(), |a| { let Some(g) = a.p.lock().unwrap().gestes.pop_front() else { return ptr::null() }; a.texte = CString::new(g.to_string()).unwrap_or_default(); a.texte.as_ptr() }) }
 #[no_mangle] pub extern "C" fn nx_accueil_permettre(a: *mut Accueil, gestes: *const c_char) { let g = permis(&serde_json::from_str(texte(gestes)).unwrap_or(Value::Null)); sur(a, (), |a| a.p.lock().unwrap().permis = g) }
+
+#[cfg(test)] mod essais { use super::*;
+    fn chez(corps: Vec<Corps3>, h: impl Fn(f32, f32) -> f32) -> Chez { let n = 121usize; let mut sol = Sol { cotes: n, h: (0..n * n).map(|k| h((k % n) as f32 - 60.0, (k / n) as f32 - 60.0)).collect() }; sol.boucher(); Chez { nom: "essai".into(), noms: HashMap::new(), modeles: vec![], corps, sol: Some(sol), h: BTreeMap::new(), p: Default::default(), lacets: HashMap::new(), sonne: 0.0, touche: vec![] } }
+    /// Il arrive, reste debout, puis marche tout droit : jamais il ne tombe.
+    fn tient(c: Chez, quoi: &str) { let s = c.scene(); assert!(s.boites.len() <= 50_000, "{quoi} : {} boîtes", s.boites.len());
+        for (x, z) in [(0.0, 0.0), (0.0, 1.5), (-1.2, 0.1), (1.2, 0.4)] { for lacet in [0.0f32, 0.6, -0.6] { let mut q = Corps { p: [x, if z > 1.0 { 0.05 } else { 0.0 }, z], ..Default::default() };
+            for i in 0..240 { pas::pas(&mut q, &Commande { avance: if i < 60 { 0 } else { 127 }, lacet, ..Default::default() }, &s.reglages, &s.boites, &|_| 0.0); if i == 59 { assert!(q.sol && q.p[1].abs() < 0.06, "{quoi} : pas debout à l'arrivée, {:?}", q); } assert!(q.p[1] > -8.0, "{quoi} : tombe depuis {x},{z} : {:?}", q); } } } }
+    fn dalle(i: i32, k: i32, deg: f32, y: f32) -> Corps3 { let r = deg.to_radians(); let (x, z) = (i as f32 * 8.0, k as f32 * 8.0); let d = r / 2.0; Corps3 { genre: 0, marche: 0, id: 0, p: [x * r.cos() + z * r.sin(), y - 1.0, -x * r.sin() + z * r.cos()], q: [0.0, d.sin(), 0.0, d.cos()], taille: [8.0, 1.0, 8.0], couleur: [0.5; 3], modele: 0 } }
+    #[test] fn terrain_bossele() { for k in 0..12 { let f = k as f32; tient(chez(vec![], move |x, z| 0.4 * ((x + f) * 0.7).sin() * ((z - f) * 0.5).cos() + 0.02 * f), &format!("bosses {k}")); } }
+    #[test] fn dalles_qui_depassent() { for deg in [0.0, 17.0, 45.0, 78.0] { for haut in [-0.02f32, 0.0, 0.004, 0.03, 0.12] { let l = (-6..7).flat_map(|i| (-6..7).map(move |k| dalle(i, k, deg, haut))).collect(); tient(chez(l, |_, _| f32::NAN), &format!("dalles à {deg}°, {haut} m")); } } }
+    #[test] fn trous_du_sol() { tient(chez(vec![], |x, z| if (x as i32).rem_euclid(9) < 4 && (z as i32).rem_euclid(9) < 4 { f32::NAN } else { 0.1 }), "trous"); }
+    #[test] fn rien_du_tout() { let s = chez(vec![], |_, _| f32::NAN).scene(); let mut q = Corps { p: s.depart, ..Default::default() }; for _ in 0..120 { pas::pas(&mut q, &Commande::default(), &s.reglages, &s.boites, &|_| 0.0); } assert!(q.sol); }
+}

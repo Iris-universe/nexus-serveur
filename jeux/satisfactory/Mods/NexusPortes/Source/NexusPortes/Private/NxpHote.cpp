@@ -91,10 +91,15 @@ void FNxpHote::Image(float Dt)
 bool FNxpHote::Sonder()
 {
 	FCollisionQueryParams Q; Q.AddIgnoredActor(Cadre.Get()); for (FConstPlayerControllerIterator I = W->GetPlayerControllerIterator(); I; ++I) if (I->IsValid()) Q.AddIgnoredActor((*I)->GetPawn()); const FVector Haut(0, 0, 1);
-	const auto Percer = [&](FVector D, const FVector& F, FHitResult& H) { const FVector Pas = (F - D).GetSafeNormal() * 5; for (int32 K = 0; K < 10; K++) { if (!W->LineTraceSingleByChannel(H, D, F, ECC_Visibility, Q)) return false; const AActor* O = H.GetActor(); if (!(O && (O->IsA<AFGBuildable>() || O->IsA<APawn>() || O->IsA<AAbstractInstanceManager>())) && !Cast<UInstancedStaticMeshComponent>(H.GetComponent())) return true; D = H.ImpactPoint + Pas; } return false; };
+	// ce qui ne porte pas le terrain (bâtiments, arbres, bêtes) est ignoré pour de bon : un pas de quelques centimètres ne sortait jamais d'une fondation, et le sol dessous manquait
+	for (const auto& X : Passe) if (X.IsValid()) Q.AddIgnoredComponent(X.Get());
+	const auto Voir = [&](const FVector& D, const FVector& F, FHitResult& H, ECollisionChannel Canal) { for (int32 K = 0; K < 48; K++) { if (!W->LineTraceSingleByChannel(H, D, F, Canal, Q)) return false; const AActor* O = H.GetActor(); UPrimitiveComponent* C = H.GetComponent(); if (!C) return true; if (!(O && (O->IsA<AFGBuildable>() || O->IsA<APawn>() || O->IsA<AAbstractInstanceManager>())) && !Cast<UInstancedStaticMeshComponent>(C)) return !H.bStartPenetrating; Q.AddIgnoredComponent(C); Passe.Add(C); } return false; };
+	// ce qui se voit, sinon ce qui arrête un corps
+	const auto Percer = [&](const FVector& D, const FVector& F, FHitResult& H) { return Voir(D, F, H, ECC_Visibility) || Voir(D, F, H, ECC_Pawn); };
 	if (Point == 0) { FHitResult H; const FVector D = Porte.TransformPosition(FVector(0, 0, 150)); Plafond = Percer(D, D + Haut * 6000, H) ? FMath::Max(200.0, H.Distance + 100) : 6000; }   // dans une grotte : le sol, pas la roche au-dessus
 	for (int32 N = 0; N < 400 && Point < COTES * COTES; N++, Point++) { const double X = (Point % COTES - COTES / 2) * 100.0, Z = (Point / COTES - COTES / 2) * 100.0; const FVector D = Porte.TransformPosition(FVector(Z, -X, 0)); FHitResult H; Sol[Point] = Percer(D + Haut * Plafond, D - Haut * 6000, H) ? float((H.ImpactPoint.Z - Porte.GetLocation().Z) / 100) : NAN; }
-	return Point >= COTES * COTES;
+	if (Point < COTES * COTES) return false; int32 Trous = 0; float Bas = 1e9f, Haute = -1e9f; for (float H : Sol) if (FMath::IsFinite(H)) { Bas = FMath::Min(Bas, H); Haute = FMath::Max(Haute, H); } else Trous++;
+	UE_LOG(LogNexusPortes, Log, TEXT("accueil : sol lu, %d trous sur %d, de %.1f à %.1f m, %.2f m à la porte, %d choses ignorées"), Trous, Sol.Num(), Bas, Haute, Sol[COTES * COTES / 2], Passe.Num()); return true;
 }
 
 // ---- ce qui est construit ----------------------------------------------------------------------------------------------
