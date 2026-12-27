@@ -1,0 +1,5 @@
+*.lib
+Binaries/
+Intermediate/
+Saved/
+Source/ThirdParty/NexusPont/nexus_pont.h

@@ -1,0 +1,16 @@
+camera -350 60 160 0 0
+touche J
+inviter @USINE@
+choix usine
+touche Enter
+prete 60
+camera -250 60 160 0 0
+tenir W
+attendre 1.5
+lacher W
+attendre .5
+dedans 1
+mire
+attendre 1
+photo a
+fin

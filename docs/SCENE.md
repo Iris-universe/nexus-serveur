@@ -68,7 +68,7 @@ Bornes vérifiées à la lecture (`Scene.java`, `Forme.java`) : tout ce qui dép
 | Formes | glTF 2.0 binaire, `MSFT_lod` (6 niveaux), `KHR_mesh_quantization`, `KHR_materials_emissive_strength`, un squelette, des animations | 512 formes, 24 Mo, 1,5 M sommets, 64 os |
 | Images | PNG, partagées entre formes par `uri: "scene:NOM"` | 2048 × 2048, 256 |
 | Sons | WAV 16 bits, une voix | 1 Mo, 64 |
-| Instances | forme, place, teinte, mouvement (`tourne`, `va`, `anim`, `defile`) + horloge | 100 000 |
+| Instances | forme, place, teinte, mouvement (`tourne`, `va`, `anim`, `defile`) + horloge ; `jeu` : le vrai modèle, chez qui l'a (`RESSOURCES.md`) | 100 000 |
 | Chemins et convois | des points, une horloge ; ce qui roule dessus | 4 096 chemins, 20 000 objets |
 | Lumières, particules, sources, cibles, ciel, brume | des nombres | 512 / 1 024 / 512 / 4 096 |
 | Collisions | des boîtes ; un tapis emporte | 50 000 |
@@ -158,7 +158,7 @@ Il en faudra un pour : un téléphone ou une console (pas de Java) ; un démarra
 | Bien | usine, gestion, exploration, aventure, énigmes, visite, course de plateforme calme, jeux de plateau | le serveur dit peu, le client anime d'après l'heure ; seul le voyageur est deviné |
 | Avec du travail | tir et combat rapide (revenir en arrière côté serveur pour juger un coup), véhicules (leur physique à deviner aussi), foules de créatures (plus de débit, animations à mélanger), terrain que l'on creuse (envoyer des morceaux de forme) | faisable, chaque genre ajoute une pièce au moteur |
 | Mal | jeux de combat ou de rythme à l'image près, course serrée entre joueurs, physique d'objets que tout le monde pousse | 80 ms ne se cachent pas quand deux joueurs touchent la même chose |
-| Pas du tout | un jeu du commerce existant (Satisfactory…) sans son moteur : sa logique et son rendu sont soudés, et ses modèles ne sont pas à nous ; un rendu très particulier qui exige ses propres shaders | il faudrait réécrire le jeu, pas le brancher |
+| Pas du tout | un jeu du commerce sans son moteur : sa logique et son rendu sont soudés, et ses modèles ne sont pas à nous. Mais un mod peut faire le pont, le jeu tournant chez l'hôte (`SATISFACTORY.md`) ; un rendu très particulier qui exige ses propres shaders | il faudrait réécrire le jeu, pas le brancher |
 
 ## Nos programmes, s'ils devenaient des univers
 
