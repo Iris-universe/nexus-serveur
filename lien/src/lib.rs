@@ -7,6 +7,7 @@
 //!   cle CLE                     le secret commun avec CLE, calculé des deux côtés sans jamais voyager      → cle CLE SECRET
 //!   chemin CLE                  par où ça passe                                                            → chemin CLE direct|relais|rien MS
 //!   annoncer SALON              se dire présent à tous, sans serveur : un tableau dans le réseau distribué de BitTorrent → annonce SALON, puis « vu CLE » à chaque univers trouvé
+//!   ecouter SALON               pareil, sans se dire présent : pour un joueur qui visite et n'héberge rien
 //! Il s'arrête quand le jeu ferme son entrée.
 //! nexus-lien nid : le nid de Tic de cet univers (src/nid).
 use curve25519_dalek::{edwards::CompressedEdwardsY, scalar::{clamp_integer, Scalar}};
@@ -32,7 +33,7 @@ fn fraiches(v: &[u8], m: u32) -> Vec<([u8; 32], u32)> { v.chunks_exact(LIGNE).fi
 
 /// Le tableau : quelques cases que tout le monde peut lire et réécrire (leur clé se déduit du nom du salon). Chacun y ajoute sa ligne et garde celles des autres.
 /// N'importe qui peut y écrire n'importe quoi : ce n'est qu'une liste de gens à aller voir, et seul celui qui a la clé privée peut répondre.
-async fn tableau(moi: [u8; 32], salon: String, dit: Dit) {
+async fn tableau(moi: [u8; 32], salon: String, dit: Dit, ecrire: bool) {
     let Ok(dht) = Dht::builder().build() else { return }; let k = SigningKey::from_bytes(&Sha256::digest(format!("nexus/tableau/1/{salon}")).into()); let public = k.verifying_key().to_bytes();
     let mut dits: HashMap<[u8; 32], u32> = HashMap::new(); let ma = moi[0] % CASES; let mut tour = 0u64;
     loop {
@@ -45,7 +46,7 @@ async fn tableau(moi: [u8; 32], salon: String, dit: Dit) {
         while let Some(Ok((c, mut l, vue))) = lues.join_next().await {
             // redit au plus une fois par demi-heure
             for (q, _) in &l { if *q != moi && dits.get(q).is_none_or(|t| m - t >= 30) { dits.insert(*q, m); let _ = dit.send(format!("vu {}", hex::encode(q))); } }
-            if c == ma { l.retain(|x| x.0 != moi); l.sort_by_key(|x| std::cmp::Reverse(x.1)); l.insert(0, (moi, m)); l.truncate(27); let v: Vec<u8> = l.iter().flat_map(|(q, t)| q.iter().copied().chain(t.to_be_bytes())).collect();
+            if c == ma && ecrire { l.retain(|x| x.0 != moi); l.sort_by_key(|x| std::cmp::Reverse(x.1)); l.insert(0, (moi, m)); l.truncate(27); let v: Vec<u8> = l.iter().flat_map(|(q, t)| q.iter().copied().chain(t.to_be_bytes())).collect();
                 let maintenant = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs() as i64; let seq = maintenant.max(vue.map_or(0, |x| x.saturating_add(1))); let r = dht.put_mutable(MutableItem::new(&k, &v, seq, Some(&[c])), None).await; eprintln!("tableau : {} lignes, {}", l.len(), if r.is_ok() { "écrit" } else { "pas écrit" }); }
         }
         dits.retain(|_, t| m - *t < 120); tour += 1;
@@ -120,7 +121,7 @@ impl Lien {
             "servir" => { let g = genre(m.get(1)?)?; self.servis.lock().await.insert(g, m.get(2)?.parse().ok()?); format!("servi {}", m[1]) }
             "vers" => { let (k, g) = (k(1)?, genre(m.get(2)?)?); format!("porte {} {} {}", m[1], m[2], self.porte(k, g).await.ok()?) }
             "cle" => format!("cle {} {}", m[1], commun(&self.cle, &k(1)?)?),
-            "annoncer" => { let s = m.get(1)?.to_string(); let mut t = self.tableau.lock().await; if let Some(h) = t.take() { h.abort(); } *t = Some(tokio::spawn(tableau(*self.ici.id().as_bytes(), s, self.dit.clone()))); format!("annonce {}", m[1]) }
+            "annoncer" | "ecouter" => { let s = m.get(1)?.to_string(); let mut t = self.tableau.lock().await; if let Some(h) = t.take() { h.abort(); } *t = Some(tokio::spawn(tableau(*self.ici.id().as_bytes(), s, self.dit.clone(), m[0] == "annoncer"))); format!("annonce {}", m[1]) }
             "chemin" => { let c = self.ligne(k(1)?).await.ok(); let p = c.as_ref().and_then(|c| c.paths().iter().find(|p| p.is_selected()).map(|p| (p.is_ip(), p.stats().rtt.as_millis())));
                 match p { Some((ip, ms)) => format!("chemin {} {} {ms}", m[1], if ip { "direct" } else { "relais" }), None => format!("chemin {} rien 0", m[1]) } }
             _ => return None,

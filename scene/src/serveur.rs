@@ -110,7 +110,7 @@ impl Maison {
 }
 #[derive(Default)] pub struct Options { pub id: String, pub ecoute: String, /** Où un joueur nous joint, si ce n'est pas par la liaison. */ pub adresse: String, /** voisin → clé partagée (voisins.json) */ pub voisins: HashMap<String, String>, /** nexus-lien et le fichier de clé. */ pub lien: Option<(String, String)>, pub page: Option<&'static str>,
     /** Le nom montré, sinon celui de la scène. */ pub nom: Option<String>, /** Hébergé par quelqu'un, sans réglage : hote.rs. */ pub chez_soi: bool, /** Sur invitation. */ pub code: Option<String>, pub relais: bool, pub salon: Option<String>, pub verrou: Option<std::fs::File>,
-    /** La liaison sans programme à côté. */ pub interne: Option<hote::Interne>, /** Dans un autre programme : ce qui nous ferme, au lieu de Ctrl+C ; `servir` rend alors la main. */ pub arreter: Option<Arc<tokio::sync::Notify>>, /** Appelé une fois ouvert. */ pub ouvert: Option<Box<dyn FnOnce(Ouvert) + Send>> }
+    /** La liaison sans programme à côté. */ pub interne: Option<hote::Interne>, /** Dans un autre programme : ce qui nous ferme, au lieu de Ctrl+C ; `servir` rend alors la main. */ pub arreter: Option<Arc<tokio::sync::Notify>>, /** Appelé une fois ouvert. */ pub ouvert: Option<Box<dyn FnOnce(Ouvert) + Send + Sync>> }
 /// Ce qu'on peut dire d'un univers qui vient d'ouvrir. `invitation` : le code à donner, s'il est sur invitation.
 #[derive(Clone, Debug, Default)] pub struct Ouvert { pub port: u16, pub cle: String, pub nom: String, pub invitation: Option<String> }
 

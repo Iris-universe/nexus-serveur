@@ -21,3 +21,7 @@ pub mod peint;
 /// Pentes, étages, eau, portes qui bougent : un monde de plans.
 pub mod arbre;
 pub mod serveur;
+/// Lire une scène reçue.
+pub mod lecture;
+/// Visiter un univers : le client, sans moteur.
+pub mod visite;
