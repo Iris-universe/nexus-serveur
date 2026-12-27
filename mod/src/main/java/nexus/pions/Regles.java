@@ -60,7 +60,7 @@ public final class Regles {
     private static final Map<String, Optional<ParticleOptions>> LUES = Collections.synchronizedMap(new HashMap<>());
     public static ParticleOptions particule(String s, HolderLookup.Provider r) { return LUES.computeIfAbsent(s, k -> { try { return Optional.of(ParticleArgument.readParticle(new StringReader(k), r)); } catch (Exception e) { Etranger.LOG.warn("Particule illisible « {} » : {}", k, e.getMessage()); return Optional.empty(); } }).orElse(null); }
 
-    private final JsonObject brut; private final Map<String, List<Dimension>> dimensions = new HashMap<>(); private final List<Colonne> colonnes = new ArrayList<>(); public final Map<ResourceLocation, Fond> ciels = new HashMap<>(); public final List<Rencontre> rencontres = new ArrayList<>(); public final List<Poussiere> poussieres = new ArrayList<>(); public final List<Ressenti> ressentis = new ArrayList<>();
+    private final JsonObject brut; private final Map<String, List<Dimension>> dimensions = new HashMap<>(); private final List<Colonne> colonnes = new ArrayList<>(); public final Map<ResourceLocation, Fond> ciels = new HashMap<>(); public final List<Rencontre> rencontres = new ArrayList<>(); public final List<Poussiere> poussieres = new ArrayList<>(); public final List<Ressenti> ressentis = new ArrayList<>(); /** Dimension → jusqu'où son paysage se voit, en blocs (Panorama). */ public final Map<String, Integer> panoramas = new HashMap<>();
     private Regles(JsonObject o) {
         brut = o; int n = 0;
         for (JsonElement e : liste(o, "pesanteurs")) {
@@ -79,6 +79,7 @@ public final class Regles {
             poussieres.add(new Poussiere(new Bloc(x.get("bloc").getAsString()), x.get("quoi").getAsString(), Formule.lire(x.has("chance") ? x.get("chance").getAsString() : "1", f), w));
         }
         for (JsonElement e : liste(o, "ressentis")) { if (ressentis.size() >= MAX) throw non("trop de ressentis"); ressentis.add(new Ressenti(e.getAsJsonObject())); }
+        for (JsonElement e : liste(o, "panoramas")) { JsonObject x = e.getAsJsonObject(); if (panoramas.size() >= MAX) throw non("trop de panoramas"); panoramas.put(ResourceLocation.parse(x.get("dimension").getAsString()).toString(), (int) nombre(x, "portee", 1024, 128, Panorama.PORTEE)); }
         if (octets().length > OCTETS) throw non("règles trop lourdes");
     }
     private static IllegalArgumentException non(String m) { return new IllegalArgumentException(m); }
@@ -89,7 +90,7 @@ public final class Regles {
     public byte[] octets() { return brut.toString().getBytes(StandardCharsets.UTF_8); }
     /** Venues d'ailleurs. */
     public static Regles relire(byte[] b) { if (b.length > OCTETS) throw non("règles trop lourdes"); return b.length < 3 ? VIDE : new Regles(JsonParser.parseString(new String(b, StandardCharsets.UTF_8)).getAsJsonObject()); }
-    private static final List<String> CHAMPS = List.of("pesanteurs", "ciels", "rencontres", "particules", "ressentis");
+    private static final List<String> CHAMPS = List.of("pesanteurs", "ciels", "rencontres", "particules", "ressentis", "panoramas");
     /** Celles des mods du serveur, puis celles du dossier de l'univers. */
     static Regles ici(Path d) {
         JsonObject o = new JsonObject(); List<Path> l = new ArrayList<>(); for (var f : ModList.get().getModFiles()) { Path p = f.getFile().findResource("nexus/regles.json"); if (Files.isRegularFile(p)) l.add(p); } if (Files.isRegularFile(d.resolve("regles.json"))) l.add(d.resolve("regles.json"));
@@ -101,6 +102,7 @@ public final class Regles {
     }
     static void serveur(Regles r) { SERVEUR = r; } public static Regles ici() { return SERVEUR; }
     public static Regles de(Level l) { return !l.isClientSide ? SERVEUR : Etranger.jeu == null ? VIDE : Etranger.jeu.regles(l); }
+    /** L'autre monde, tête en bas au-dessus de celui-ci ; null : personne. */ public String enFace(String d) { Rencontre r = rencontre(d); return r == null ? null : r.a.equals(d) ? r.b : r.a; }
     public Rencontre rencontre(String d) { for (Rencontre r : rencontres) if (r.est(d)) return r; return null; }
 
     // --- peser -----------------------------------------------------------------------------------------------------------

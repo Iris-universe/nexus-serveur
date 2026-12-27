@@ -72,9 +72,9 @@ public final class Rendu {
 
     static void brancher(IEventBus jeu) {
         jeu.addListener((ViewportEvent.ComputeFogColor e) -> { Vu v = a(e.getCamera().getPosition().x); if (v == null || !clair(e.getCamera())) return; Voute w = v.voute(); if (w != null) { float[] f = w.fond(Minecraft.getInstance().level, (float) e.getPartialTick(), e.getCamera().getLookVector()); e.setRed(f[0]); e.setGreen(f[1]); e.setBlue(f[2]); return; } if (v.brouillard < 0) return; e.setRed(r(v.brouillard)); e.setGreen(g(v.brouillard)); e.setBlue(b(v.brouillard)); });
-        jeu.addListener((ViewportEvent.RenderFog e) -> { if (e.getMode() != FogRenderer.FogMode.FOG_TERRAIN || e.getType() != FogType.NONE) return; Vu v = a(e.getCamera().getPosition().x); if (v == null || !clair(e.getCamera())) return; if (v.part >= 0 && v.voute() != null) { e.setNearPlaneDistance(java.lang.Math.min(e.getNearPlaneDistance(), e.getFarPlaneDistance() * v.part)); e.setCanceled(true); return; } if (v.fin <= 0) return; float f = java.lang.Math.min(v.fin, e.getFarPlaneDistance()); e.setNearPlaneDistance(java.lang.Math.min(v.debut, f - 1)); e.setFarPlaneDistance(f); e.setCanceled(true); });
+        jeu.addListener((ViewportEvent.RenderFog e) -> { if (e.getMode() != FogRenderer.FogMode.FOG_TERRAIN || e.getType() != FogType.NONE) return; if (clair(e.getCamera()) && Panoramas.brume(e)) return; Vu v = a(e.getCamera().getPosition().x); if (v == null || !clair(e.getCamera())) return; if (v.part >= 0 && v.voute() != null) { e.setNearPlaneDistance(java.lang.Math.min(e.getNearPlaneDistance(), e.getFarPlaneDistance() * v.part)); e.setCanceled(true); return; } if (v.fin <= 0) return; float f = java.lang.Math.min(v.fin, e.getFarPlaneDistance()); e.setNearPlaneDistance(java.lang.Math.min(v.debut, f - 1)); e.setFarPlaneDistance(f); e.setCanceled(true); });
         jeu.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> { RECUS.forEach((c, l) -> { if (!c.isConnected()) l.values().forEach(Vu::jeter); }); RECUS.keySet().removeIf(c -> !c.isConnected()); });
-        jeu.addListener(Rendu::commande); jeu.addListener(Ambiance::tour); jeu.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> { if (!Bascule.enCours()) Lointains.quitter(); });
+        Panoramas.brancher(jeu); jeu.addListener(Rendu::commande); jeu.addListener(Ambiance::tour); jeu.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> { if (!Bascule.enCours()) Lointains.quitter(); });
         jeu.addListener((ClientTickEvent.Post e) -> { while (TOUCHE.consumeClick()) changer(); prevenir(); });
     }
     static final KeyMapping TOUCHE = new KeyMapping("key.nexus.rendus", com.mojang.blaze3d.platform.InputConstants.KEY_F9, "key.categories.nexus");
@@ -88,7 +88,7 @@ public final class Rendu {
     private static void prevenir() { Minecraft mc = Minecraft.getInstance(); if (mc.level == null) { prevenu = null; return; } if (mc.level == prevenu) return; if (++depuis % 40 != 0) return; prevenu = mc.level; Vu v = courant(); if (v != null && v.exige && v.glsl != null && !Shaders.marche(v.glsl)) dire("Cet univers a son propre rendu, coupé ou impossible ici : version simple"); }
 
     /** Ni sous l'eau, ni aveugle : là, le jeu a raison. */
-    private static boolean clair(Camera c) { return c.getFluidInCamera() == FogType.NONE && !(c.getEntity() instanceof LivingEntity e && (e.hasEffect(MobEffects.BLINDNESS) || e.hasEffect(MobEffects.DARKNESS))); }
+    static boolean clair(Camera c) { return c.getFluidInCamera() == FogType.NONE && !(c.getEntity() instanceof LivingEntity e && (e.hasEffect(MobEffects.BLINDNESS) || e.hasEffect(MobEffects.DARKNESS))); }
     static float r(int c) { return (c >> 16 & 255) / 255f; } static float g(int c) { return (c >> 8 & 255) / 255f; } static float b(int c) { return (c & 255) / 255f; }
 
     /** mixin/LumiereMixin : la couleur de chaque niveau de lumière. */
