@@ -106,6 +106,7 @@ public final class Voyages {
         /** À travers une porte, son double est exactement dans le cadre : il ne se dessine pas. */
         @Override public boolean shouldRender(Porte p, net.minecraft.client.renderer.culling.Frustum f, double x, double y, double z) {
             if (OU != null) try { Vec3 v = (Vec3) OU.invokeExact(); if (v != null && Math.abs(v.x - p.getX()) < .1 && Math.abs(v.z - p.getZ()) < .1 && v.y > p.getY() && v.y < p.getY() + Math.max(2.6, 8)) return false; } catch (Throwable t) { throw new IllegalStateException(t); }
+            if (Ailleurs.bout(p)) return false;
             return super.shouldRender(p, f, x, y, z);
         }
         @Override protected boolean shouldShowName(Porte p) { return !p.grande() && entityRenderDispatcher.distanceToSqr(p) < 64; }

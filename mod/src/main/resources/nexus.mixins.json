@@ -8,7 +8,7 @@
     "PionEntreeMixin", "PionEnvoiMixin", "PionNegociationMixin", "PionComposantMixin", "PionCommandesMixin", "PionMenuMixin", "PionLivreMixin", "PionEtatsMixin", "PionNomsMixin", "PionNumerosMixin", "PionReleveMixin", "PionDonneesMixin", "PionGesteMixin", "PionDecodeurMixin", "PionEncodeurMixin", "PionDecoupeMixin", "PionPaletteMixin", "PionEvenementMixin", "PionChuteMixin", "PionEtiquettesMixin", "PionPesanteurMixin", "PionConduiteMixin", "PionDescendreMixin", "PionEnumsMixin", "PionDrapeauxMixin"],
   "client": ["LiaisonMixin", "AnnoncesMixin", "ReglagesMixin", "DonneesMixin", "JeuMixin", "PartieMixin", "CommunMixin", "RecettesMixin", "EtiquettesMixin", "DessinMixin", "EntreeMixin", "TamponsMixin", "DeplacementsMixin", "ArretMixin", "CielMixin", "NuagesMixin", "LumiereMixin", "ObjetMixin", "ListesMixin", "ChaleurMixin", "PionCartesMixin", "PionListesMixin", "PionTerrainMixin", "PionCielMixin", "PionEffetMixin",
     "VueMixin", "CreaturesMixin", "ParticulesMixin", "MachinesMixin", "DebitMixin",
-    "AilleursMixin", "AilleursCameraMixin", "AilleursTouchesMixin", "EcouteMixin", "AilleursAvisMixin", "AilleursContoursMixin", "AilleursCorpsMixin", "EcransMixin",
+    "AilleursMixin", "AilleursCameraMixin", "AilleursTouchesMixin", "EcouteMixin", "AilleursAvisMixin", "AilleursContoursMixin", "AilleursCorpsMixin", "AilleursRegardMixin", "EcransMixin",
     "VoieMixin", "MorceauxMixin"],
   "injectors": {"defaultRequire": 1}
 }

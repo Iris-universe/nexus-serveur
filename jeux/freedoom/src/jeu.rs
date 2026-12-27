@@ -7,12 +7,12 @@ use std::{collections::HashMap, f64::consts::FRAC_PI_2, sync::Arc};
 const TIC: f64 = 1.0 / 35.0;
 /// Parties ouvertes à la fois, et parties gardées sur le disque.
 const PARTIES: usize = 16; const GARDEES: usize = 1000;
-pub struct Options { pub pont: String, pub wad: String, pub parties: String, pub difficulte: u8, pub carte: u8, pub triche: u8 }
+pub struct Options { pub pont: String, pub wad: String, pub parties: String, pub difficulte: u8, pub carte: u8, /** le niveau qui sert de couloir */ pub couloir: u8, pub triche: u8 }
 
 /// Une horloge telle que le joueur la connaît : (place, depuis, vitesse).
 #[derive(Clone, Copy, Default, PartialEq)] struct Montre { x: f64, t: f64, v: f64 }
 impl Montre { fn a(&self, t: f64) -> f64 { self.x + self.v * (t - self.t) } }
-struct Partie { moteur: Moteur, etat: Etat, niveau: usize, compte: u16, places: [Option<u16>; 4], montres: HashMap<u16, Montre>, suivant: f64, version: u64, heure: f64, solides: Vec<(u16, Boite)>, seul: bool, repos: f64, garde: f64, fini: f64, cotes: Vec<(u16, u8, String)>, sols: Vec<u16> }
+struct Partie { moteur: Moteur, etat: Etat, niveau: usize, compte: u16, places: [Option<u16>; 4], montres: HashMap<u16, Montre>, suivant: f64, version: u64, heure: f64, solides: Vec<(u16, Boite)>, seul: bool, repos: f64, garde: f64, fini: f64, cotes: Vec<(u16, u8, String)>, sols: Vec<u16>, /** Un seul niveau à traverser ; fini, plus rien n’y bouge et la porte de sortie s’ouvre. */ couloir: bool, sorti: bool }
 struct Visiteur { cle: String, place: Option<usize>, attend: bool, corps: Corps, precedent: [f64; 3], but: [i32; 3], but_y: f64, dernier: Commande, tire: bool, sert: bool, choix: u8, remis: Option<(Corps, bool)>, figures: Vec<Figure>, dit: HashMap<&'static str, String>, regard: Option<f32>, id: u16, recul: f64, immobile: bool }
 pub struct Jeu { o: Options, scenes: Vec<Option<Scene>>, niveaux: Vec<Arc<Niveau>>, fonds: Fonds, noms: crate::moteur::Noms, rang_image: HashMap<(u16, u8), u16>, parties: HashMap<String, Partie>, visiteurs: HashMap<u16, Visiteur> }
 
@@ -30,12 +30,12 @@ impl Jeu {
         let mut rang_image = HashMap::new(); for (i, s) in noms.sprites.iter().enumerate() { for v in 0..29u8 { if let Some(r) = fonds.rangs.get(&format!("{s}{}", (b'A' + v) as char)) { rang_image.insert((i as u16, v), *r); } } }
         Ok(Jeu { o, scenes, niveaux, fonds, noms, rang_image, parties: HashMap::new(), visiteurs: HashMap::new() })
     }
-    fn ouvrir(&mut self, cle: &str, seul: bool) -> Result<(), String> {
+    fn ouvrir(&mut self, cle: &str, seul: bool, couloir: bool) -> Result<(), String> {
         if self.parties.contains_key(cle) { return Ok(()); }
         if self.parties.len() >= PARTIES { let v = self.parties.iter().filter(|(k, p)| p.places.iter().all(|x| x.is_none()) && !self.visiteurs.values().any(|v| v.cle == **k)).map(|(k, _)| k.clone()).next().ok_or("trop de parties en cours")?; self.parties.remove(&v); }
         if seul { self.ranger(); }
-        let mut m = Moteur::lancer(&self.o.pont, &self.o.wad, &format!("{}/{cle}", self.o.parties))?; let mut e = if seul { m.reprendre()? } else { Etat::default() }; if !e.ok || e.episode != 1 { e = m.commencer(self.o.difficulte, 1, self.o.carte, !seul)?; } if !seul { e = m.quitter(0)?; }
-        let mut p = Partie { moteur: m, etat: e, niveau: 0, compte: 0, places: [None; 4], montres: HashMap::new(), suivant: 0.0, version: 1, heure: 0.0, solides: vec![], seul, repos: 0.0, garde: 0.0, fini: 0.0, cotes: vec![], sols: vec![] }; self.neuf(&mut p); self.parties.insert(cle.into(), p); Ok(())
+        let mut m = Moteur::lancer(&self.o.pont, &self.o.wad, &format!("{}/{cle}", self.o.parties))?; let mut e = if seul { m.reprendre()? } else { Etat::default() }; if !e.ok || e.episode != 1 { e = m.commencer(self.o.difficulte, 1, if couloir { self.o.couloir } else { self.o.carte }, !seul)?; } if !seul { e = m.quitter(0)?; }
+        let mut p = Partie { moteur: m, etat: e, niveau: 0, compte: 0, places: [None; 4], montres: HashMap::new(), suivant: 0.0, version: 1, heure: 0.0, solides: vec![], seul, repos: 0.0, garde: 0.0, fini: 0.0, cotes: vec![], sols: vec![], couloir, sorti: false }; self.neuf(&mut p); self.parties.insert(cle.into(), p); Ok(())
     }
     /// Mille parties gardées au plus (100 Ko chacune) : les plus anciennes s'en vont.
     fn ranger(&self) {
@@ -116,7 +116,16 @@ impl Jeu {
         let r = self.tic(p, &ordres, t, &mut vis, e); self.visiteurs.extend(vis); r
     }
     fn tic(&self, p: &mut Partie, ordres: &[Ordre; 4], t: f64, vis: &mut HashMap<u16, Visiteur>, e: &mut Envoi) -> Result<(), String> {
-        let avant = p.etat.mode; p.etat = p.moteur.avancer(ordres)?; p.heure = t; p.version += 1;
+        if p.sorti { return Ok(()); } let avant = p.etat.mode; let e2 = p.moteur.avancer(ordres)?; p.heure = t; p.version += 1;
+        // un couloir s'arrête là : le niveau reste comme il était, vidé de ce qui mord, et l'on sort par la porte
+        if p.couloir && e2.mode != 0 {
+            p.sorti = true; p.etat.choses.retain(|c| c.drapeaux & 24 == 0); self.solides(p); let s = self.niveaux[p.niveau].sortie; let (nz, nx) = { let (s, c) = s.1.to_radians().sin_cos(); (c, -s) };
+            for (q, v) in vis.iter_mut() { v.figures = self.figures(p, v.id); let mut l = vec![]; self.mot(&mut l, "LA SORTIE EST OUVERTE", 160, 24, true); e.un.push((*q, json!({"t": "calques", "c": {"avis": {"l": l, "fin": t + 5.0}}}))); e.un.push((*q, json!({"t": "voile", "c": [0, 0, 0, 0], "clair": 0})));
+                // collé à l'interrupteur, il est déjà derrière le cadre : un pas en arrière
+                let c = &mut v.corps; let d = (c.p[0] - s.0[0]) * nx + (c.p[2] - s.0[2]) * nz; if d.abs() < 1.5 && d < 0.6 { c.p[0] += nx * (0.6 - d); c.p[2] += nz * (0.6 - d); c.v = [0.0; 3]; v.remis = Some((c.clone(), false)); } }
+            return Ok(());
+        }
+        p.etat = e2;
         // entre deux niveaux : un bouton, après une seconde, mène au suivant
         if p.etat.mode != 0 { if avant == 0 { p.fini = t; } if t - p.fini > 1.0 && ordres.iter().any(|o| o.la && (o.tire || o.sert)) { p.etat = p.moteur.suite()?; } }
         let nouveau = p.etat.niveau != p.compte && p.etat.mode == 0; let mut h = vec![]; if nouveau { self.neuf(p); } else if p.etat.mode == 0 { let n = self.niveaux[p.niveau].clone(); self.montres(p, &n, t, false, &mut h); }
@@ -158,15 +167,15 @@ impl Univers for Jeu {
             if !la { p.suivant = t; if regarde || p.repos == 0.0 { p.repos = t; } else if t - p.repos > if p.seul { 600.0 } else { 1800.0 } { self.parties.remove(&c); } continue; } p.repos = t; if t - p.suivant > 0.25 { p.suivant = t; }
             while self.parties.get(&c).is_some_and(|p| p.suivant <= t) { let p = self.parties.get_mut(&c).unwrap(); let s = p.suivant; p.suivant += TIC; let (places, seul) = (p.places, p.seul); if let Err(x) = self.avancer(&c, s, e) { eprintln!("partie {}… : {x}, elle reprend de sa sauvegarde", &c[..8.min(c.len())]);
                 // le moteur est tombé : un autre reprend la dernière sauvegarde
-                if self.ouvrir(&c, seul).is_ok() { let p = self.parties.get_mut(&c).unwrap(); p.places = places; p.suivant = t; if !seul { for (i, x) in places.iter().enumerate() { if x.is_some() { let _ = p.moteur.joindre(i); } } } p.compte = p.compte.wrapping_sub(1); } break; } }
+                let couloir = self.parties.get(&c).is_some_and(|p| p.couloir); if self.ouvrir(&c, seul, couloir).is_ok() { let p = self.parties.get_mut(&c).unwrap(); p.places = places; p.suivant = t; if !seul { for (i, x) in places.iter().enumerate() { if x.is_some() { let _ = p.moteur.joindre(i); } } } p.compte = p.compte.wrapping_sub(1); } break; } }
         }
     }
     fn geste(&mut self, _: u16, _: &Corps, _: f64, _: &Value, _: &mut Envoi) {}
     fn etat(&self, _: f64) -> Vec<Value> { vec![] }
     fn vitesse(&self, _: u16) -> f64 { 0.0 }
     fn arrive(&mut self, qui: u16, visiteur: &str, porte: &str) {
-        let (cle, seul) = if porte == "ensemble" { ("ensemble".to_string(), false) } else if visiteur.is_empty() { (format!("passant-{qui}"), true) } else { (visiteur.to_string(), true) };
-        if let Err(e) = self.ouvrir(&cle, seul) { eprintln!("partie : {e}"); }
+        let couloir = matches!(porte, "couloir" | "sortie"); let (cle, seul) = if porte == "ensemble" { ("ensemble".to_string(), false) } else if visiteur.is_empty() { (format!("passant-{qui}"), true) } else if couloir { (visiteur.chars().rev().collect(), true) } else { (visiteur.to_string(), true) };
+        if let Err(e) = self.ouvrir(&cle, seul, couloir) { eprintln!("partie : {e}"); }
         self.visiteurs.insert(qui, Visiteur { cle: cle.clone(), place: None, attend: false, corps: Corps::default(), precedent: [0.0; 3], but: [0; 3], but_y: 0.0, dernier: Commande::default(), tire: false, sert: false, choix: 0, remis: None, figures: self.parties.get(&cle).map_or(vec![], |p| self.figures(p, p.etat.joueurs[0].id)), dit: HashMap::new(), regard: None, id: 0, recul: 0.0, immobile: false });
     }
     fn parti(&mut self, qui: u16) { if let Some(v) = self.visiteurs.remove(&qui) { if v.cle.starts_with("passant-") { self.parties.remove(&v.cle); let _ = std::fs::remove_dir_all(format!("{}/{}", self.o.parties, v.cle)); } } }
@@ -174,11 +183,19 @@ impl Univers for Jeu {
         let Some(mut v) = self.visiteurs.remove(&qui) else { return }; let triche = self.o.triche;
         if let Some(p) = self.parties.get_mut(&v.cle) { if let Some(i) = (0..if p.seul { 1 } else { 4 }).find(|i| p.places[*i].is_none()) {
             p.places[i] = Some(qui); v.place = Some(i); v.attend = false; v.dernier = Commande { lacet: la, ..Default::default() }; v.dit.clear(); v.id = 0; v.tire = false; v.sert = p.etat.joueurs[i].mort; p.suivant = t;
-            let r = (|| -> Result<(), String> { if !p.seul { p.moteur.joindre(i)?; } if triche != 0 { p.moteur.tricher(i, triche)?; } let s = { let b = self.niveaux[p.niveau].porte; p.moteur.poser(i, fx(c.p[0]), fx(-c.p[2]), angle(la), [fx(b[0]), fx(-b[2])])? }; let j = &s.joueurs[i]; if s.mode == 0 { c.p = [mx(j.p[0]), my(j.p[2]).max(c.p[1].min(my(j.p[2]) + 1.0)), -mx(j.p[1])]; } p.etat = Etat { bruits: vec![], ..s }; Ok(()) })(); if let Err(x) = r { eprintln!("entrée : {x}"); }
+            let r = (|| -> Result<(), String> { if !p.seul { p.moteur.joindre(i)?; } if triche != 0 { p.moteur.tricher(i, triche)?; } let s = { let n = &self.niveaux[p.niveau]; let d = |b: &[f64; 3]| (b[0] - c.p[0]).hypot(b[2] - c.p[2]); /* la place sûre est la porte par où il arrive */ let b = if p.couloir && d(&n.sortie.0) < d(&n.porte) { n.sortie.0 } else { n.porte }; p.moteur.poser(i, fx(c.p[0]), fx(-c.p[2]), angle(la), [fx(b[0]), fx(-b[2])])? }; let j = &s.joueurs[i]; if s.mode == 0 { c.p = [mx(j.p[0]), my(j.p[2]).max(c.p[1].min(my(j.p[2]) + 1.0)), -mx(j.p[1])]; } p.etat = Etat { bruits: vec![], ..s }; Ok(()) })(); if let Err(x) = r { eprintln!("entrée : {x}"); }
             v.corps = c.clone(); } }
         self.visiteurs.insert(qui, v); let _ = e;
     }
     fn sort(&mut self, qui: u16, _: f64, _: &mut Envoi) { if let Some(v) = self.visiteurs.get_mut(&qui) { if let (Some(i), Some(p)) = (v.place.take(), self.parties.get_mut(&v.cle)) { p.places[i] = None; let _ = if p.seul { p.moteur.garder() } else { p.moteur.quitter(i) }; } v.remis = None; v.dit.clear(); } }
+    /// Dans un sens, il faut finir le niveau ; dans l'autre, l'atteindre suffit.
+    fn ouverte(&self, qui: u16, porte: &str, _: &Corps) -> bool { porte != "sortie" || self.visiteurs.get(&qui).and_then(|v| self.parties.get(&v.cle)).is_some_and(|p| p.sorti) }
+    /// Le prochain passage se rejoue depuis le début.
+    fn franchie(&mut self, qui: u16, _: &str, _: f64, e: &mut Envoi) {
+        let Some(cle) = self.visiteurs.get(&qui).map(|v| v.cle.clone()) else { return }; let Some(mut p) = self.parties.remove(&cle) else { return }; if !p.couloir { self.parties.insert(cle, p); return; }
+        match p.moteur.commencer(self.o.difficulte, 1, self.o.couloir, false) { Ok(x) => { p.etat = x; p.sorti = false; p.version += 1; self.neuf(&mut p); self.solides(&mut p); let _ = p.moteur.garder(); let (figures, tout) = (self.figures(&p, p.etat.joueurs[0].id), self.tout(&p)); for (q, v) in self.visiteurs.iter_mut().filter(|(_, v)| v.cle == cle) { v.figures = figures.clone(); e.un.extend(tout.iter().map(|x| (*q, x.clone()))); } self.parties.insert(cle, p); } Err(x) => eprintln!("couloir : {x}") }
+    }
+    fn entrer(&self, porte: &str) -> &'static [&'static str] { if matches!(porte, "couloir" | "sortie") { &["couloir"] } else { &["simple", "tablette", "couloir"] } }
     fn lieu(&self, qui: u16) -> usize { self.visiteurs.get(&qui).and_then(|v| self.parties.get(&v.cle)).map_or(0, |p| p.niveau) }
     fn change(&mut self, qui: u16) { if let Some(v) = self.visiteurs.get_mut(&qui) { v.attend = v.place.is_some(); } }
     fn pret(&mut self, qui: u16) { if let Some(v) = self.visiteurs.get_mut(&qui) { v.attend = false; v.tire = false; v.sert = false; } }
