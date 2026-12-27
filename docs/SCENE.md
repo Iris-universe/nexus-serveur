@@ -98,7 +98,18 @@ Moteur de scène seul, 1920 × 1080, puce graphique **intégrée** d'un portable
 
 Le fil du jeu n'y passe jamais plus de 2,1 ms : 4,3 millions de triangles tiennent en 157 dessins. Un bloc de Minecraft animé un par un coûte un dessin chacun ; ici, toutes les machines d'une même forme n'en font qu'un.
 
-Réseau (`banc.sh latence`, même portable, retard ajouté) : reçu 3,3 Ko/s, envoyé 0,8 Ko/s par joueur qui court. Premier chargement : 1,8 Mo (qualité haute), 135 Ko (téléphone), 40 Ko (sans 3D) ; ensuite tout est gardé.
+**Dans Minecraft**, avec tout le modpack (NeoForge, Sodium, Iris, Immersive Portals), même portable, 1920 × 1080, vue à 8 tronçons, pendant qu'un film s'enregistre, l'usine jointe par nexus-lien depuis une autre maison :
+
+| | Images par seconde | 1 % les plus lentes |
+| --- | --- | --- |
+| Devant la porte, l'usine visible dedans | 137 | 64 |
+| Dans l'usine, juste après le passage | 117 | 51 |
+| Demi-tour : Minecraft visible dans la porte | 129 | 60 |
+| Promenade dans l'usine | 137 | 56 |
+
+L'image la plus lente du passage dure 40 ms : aucun chargement ne se voit. Pas encore essayé : un paquet de shaders Iris, une carte NVIDIA ou Intel, deux joueurs avec le vrai jeu.
+
+Réseau (`banc.sh latence`, même portable, retard ajouté) : reçu 3,3 Ko/s, envoyé 0,8 Ko/s par joueur qui court. Premier chargement : 1,8 Mo (le mod), 115 Ko (page web en 3D), 22 Ko (sans 3D) ; ensuite tout est gardé.
 
 | Aller-retour | Touche → mouvement, deviné | sans deviner | Corrections en 20 s |
 | --- | --- | --- | --- |
