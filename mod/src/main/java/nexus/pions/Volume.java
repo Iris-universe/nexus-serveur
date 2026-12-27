@@ -23,6 +23,12 @@ public final class Volume {
     /** Niveau 0 : une empreinte par chunk, 0 s'il n'existe pas ; sert à savoir si un bloc a changé. */ long[] empreintes = new long[16];
     Volume(int n, int x, int z, int bas, int haut) { niveau = n; this.x = x; this.z = z; this.bas = bas; this.haut = haut; }
     int mailles() { return haut >> niveau; }
+    /** Le même paysage, bloc pour bloc : ni l'ordre des matières ni ce qui est caché ne comptent. */
+    boolean pareil(Volume v) {
+        if (bas != v.bas || haut != v.haut || !Arrays.equals(debut, v.debut) || !Arrays.equals(combien, v.combien) || quoi.length != v.quoi.length) return false;
+        for (int i = 0; i < quoi.length; i++) if (matieres[quoi[i]] != v.matieres[v.quoi[i]]) return false;
+        for (int i = 0; i < biome.length; i++) if (!biomes[biome[i] & 255].equals(v.biomes[v.biome[i] & 255])) return false; return true;
+    }
 
     // --- ce qu'est un état de bloc, vu de loin ----------------------------------------------------------------------------------
     public static final byte VIDE = 0, /** Cache tout ce qui est derrière. */ OPAQUE = 1, /** Du volume, mais ajouré ou pas tout à fait un cube : feuilles, verre, dalles. */ GROS = 2, EAU = 3, /** Fleurs, torches, barrières : visibles de près seulement. */ MENU = 4;

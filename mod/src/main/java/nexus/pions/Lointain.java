@@ -48,7 +48,7 @@ public final class Lointain {
     }
 
     // --- le serveur : un seul fil fait tout, le fil du jeu ne fait que demander et envoyer -----------------------------------------------
-    private static final int DEBIT = 120, REESSAI = 600_000; /** Un changement attend un peu : on construit rarement un seul bloc. */ private static final int CALME = 8_000, /** Le même carré n'est pas refait plus souvent : l'herbe pousse et l'eau coule toutes seules. */ REPOS = 120_000;
+    private static final int DEBIT = 120, REESSAI = 600_000; /** Un changement attend un peu : on construit rarement un seul bloc. */ private static final int CALME = 8_000, /** Le même carré n'est pas refait plus souvent : l'herbe pousse et l'eau coule toutes seules. */ REPOS = 30_000;
     private static final class Garde<V> extends LinkedHashMap<Demande, V> { final int max; Garde(int m) { super(64, .75f, true); max = m; } @Override protected boolean removeEldestEntry(Map.Entry<Demande, V> e) { return size() > max; } }
     private static final Map<Demande, Vu> PRETS = Collections.synchronizedMap(new Garde<>(600)); private static final Map<Demande, Long> ABSENTS = new ConcurrentHashMap<>();
     // à lui seul
@@ -112,15 +112,24 @@ public final class Lointain {
         if (Regles.SERVEUR.panoramas.isEmpty() || !(e.getLevel() instanceof ServerLevel l)) return; String d = l.dimension().location().toString(); if (monde(l.getServer(), d) == null) return; CompoundTag t = e.getData(); if (!Volume.fini(t)) return; ChunkPos c = e.getChunk().getPos();
         faire(0, () -> {
             Demande k = new Demande(d, 0, c.x >> 2, c.z >> 2); long[] m = EMPREINTES.get(k); if (m == null) { Volume v = absent(k) ? null : relire(dossier(l).resolve(nom(k))); if (v == null) { if (ABSENTS.remove(k) != null || vide(dossier(l).resolve(nom(k))) || grand(l, k)) CHANGES.putIfAbsent(k, System.currentTimeMillis()); return; } EMPREINTES.put(k, m = v.empreintes); }
-            long h = Volume.empreinte(t); int i = (c.z & 3) << 2 | c.x & 3; if (m[i] == h) return; m[i] = h; long a = System.currentTimeMillis(); CHANGES.put(k, a); for (int j = 0; j < 9; j++) { int x = c.x + j % 3 - 1 >> 2, z = c.z + j / 3 - 1 >> 2; CHANGES.putIfAbsent(new Demande(d, 0, x, z), a); }
+            long h = Volume.empreinte(t); int i = (c.z & 3) << 2 | c.x & 3; if (m[i] == h) return; m[i] = h; long a = System.currentTimeMillis(); CHANGES.put(k, a);
         });
     }
     /** Un carré plus gros a déjà été fait sans lui. */ private static boolean grand(ServerLevel l, Demande k) { for (int n = 1; n < Volume.NIVEAUX; n++) if (Files.exists(dossier(l).resolve(n + "." + (k.x >> n) + "." + (k.z >> n)))) return true; return false; }
+    private static void oublier(Path p) { try { Files.deleteIfExists(p); } catch (IOException e) { /* il sera refait par-dessus */ } }
     private static void changements(MinecraftServer s) {
-        if (CHANGES.isEmpty()) return; long t = System.currentTimeMillis(); Map<String, List<Long>> m = new HashMap<>(); for (var i = CHANGES.entrySet().iterator(); i.hasNext(); ) { var e = i.next(); if (t - e.getValue() < CALME || t - REFAITS.getOrDefault(e.getKey(), 0L) < REPOS) continue; var l = m.computeIfAbsent(e.getKey().dimension, k -> new ArrayList<>()); if (l.size() >= 4096) continue; l.add(ChunkPos.asLong(e.getKey().x, e.getKey().z)); REFAITS.put(e.getKey(), t); i.remove(); }
+        if (CHANGES.isEmpty()) return; long t = System.currentTimeMillis(); Map<String, List<Long>> m = new HashMap<>(); for (var i = CHANGES.entrySet().iterator(); i.hasNext(); ) { var e = i.next(); if (t - e.getValue() < CALME || t - REFAITS.getOrDefault(e.getKey(), 0L) < REPOS) continue; var l = m.computeIfAbsent(e.getKey().dimension, k -> new ArrayList<>()); if (l.size() >= 400) continue; l.add(ChunkPos.asLong(e.getKey().x, e.getKey().z)); REFAITS.put(e.getKey(), t); i.remove(); }
         if (REFAITS.size() > 5000) REFAITS.values().removeIf(v -> t - v > REPOS); m.forEach((d, l) -> { ServerLevel w = monde(s, d); if (w != null) faire(0, () -> {
-            for (long p : l) for (int n = 0; n < Volume.NIVEAUX; n++) { Demande k = new Demande(d, n, ChunkPos.getX(p) >> n, ChunkPos.getZ(p) >> n); VOLUMES.remove(k); PRETS.remove(k); ABSENTS.remove(k); if (n == 0) EMPREINTES.remove(k); try { Files.deleteIfExists(dossier(w).resolve(nom(k))); } catch (IOException e) { /* il sera refait par-dessus */ } }
-            Change c = new Change(d, l); s.execute(() -> { for (ServerPlayer j : s.getPlayerList().getPlayers()) if (j.connection.hasChannel(Change.T)) PacketDistributor.sendToPlayer(j, c); }); }); });
+            // Sous terre, il se passe toujours quelque chose : on refait le carré, et on ne prévient que si ce qu'on voit de loin a changé.
+            Set<Long> vus = new LinkedHashSet<>();
+            for (long p : l) {
+                int x = ChunkPos.getX(p), z = ChunkPos.getZ(p); Demande k = new Demande(d, 0, x, z); Volume avant = VOLUMES.remove(k); Path f = dossier(w).resolve(nom(k)); if (avant == null) avant = relire(f);
+                EMPREINTES.remove(k); ABSENTS.remove(k); oublier(f); Volume apres = prendre(w, k); if (avant != null && apres != null && avant.pareil(apres)) continue;
+                for (int n = 1; n < Volume.NIVEAUX; n++) { Demande g = new Demande(d, n, x >> n, z >> n); VOLUMES.remove(g); ABSENTS.remove(g); oublier(dossier(w).resolve(nom(g))); }
+                for (int q = 0; q < 9; q++) vus.add(ChunkPos.asLong(x + q % 3 - 1, z + q / 3 - 1)); // le bord des voisins le montre aussi
+            }
+            if (vus.isEmpty()) return; for (long p : vus) for (int n = 0; n < Volume.NIVEAUX; n++) PRETS.remove(new Demande(d, n, ChunkPos.getX(p) >> n, ChunkPos.getZ(p) >> n));
+            Change c = new Change(d, new ArrayList<>(vus)); s.execute(() -> { for (ServerPlayer j : s.getPlayerList().getPlayers()) if (j.connection.hasChannel(Change.T)) PacketDistributor.sendToPlayer(j, c); }); }); });
     }
 
     // --- d'avance ---------------------------------------------------------------------------------------------------------------------------

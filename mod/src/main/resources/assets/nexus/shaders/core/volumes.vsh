@@ -20,7 +20,8 @@ flat out float face;
 invariant gl_Position;
 void main() {
     bloc = Place.xyz * Unite; ou = bloc + ChunkOffset; int w = int(Place.w + 0.5); face = float(w & 7); dessus = w >> 3; teinte = Color.rgb; dedans = Tuile.zw / 32.0; image = vec4(Tuile.xy, exp2(Jour.z), Jour.w);
-    couleur = Color.a * texture(Sampler2, clamp(Jour.xy / 256.0, vec2(0.5 / 16.0), vec2(15.5 / 16.0))).rgb;
+    // La planche de lumière du jeu : les blocs en largeur, le ciel en hauteur.
+    couleur = Color.a * texture(Sampler2, clamp(Jour.yx / 256.0, vec2(0.5 / 16.0), vec2(15.5 / 16.0))).rgb;
     gl_Position = ProjMat * ModelViewMat * vec4(ou, 1.0);
     gl_Position.z = gl_Position.w - 0.05;
 }
