@@ -34,6 +34,7 @@ final class Failles {
     private static final Map<UUID, Porte> SIENNES = new HashMap<>(); private static final Map<UUID, Long> DERNIERE = new HashMap<>();
     /** La scène où il est ; et celle vers où sa faille l'emmènerait, ou le ramènerait. */ private static final Map<UUID, Adresse> OU = new HashMap<>(), VERS = new HashMap<>();
     static void est(ServerPlayer j, Adresse a) { VERS.remove(j.getUUID()); if (a == null) OU.remove(j.getUUID()); else OU.put(j.getUUID(), a); }
+    static void sienne(ServerPlayer j, Porte p) { if (p != null) SIENNES.put(j.getUUID(), p); }
     static void vider() { SIENNES.clear(); DERNIERE.clear(); OU.clear(); VERS.clear(); }
     /** Une phrase, là où il est : dans Minecraft ou dans une scène. */
     static void dire(ServerPlayer j, String mot) { if (j.connection.hasChannel(Reseau.Fendue.T)) PacketDistributor.sendToPlayer(j, new Reseau.Fendue(false, mot, "")); }

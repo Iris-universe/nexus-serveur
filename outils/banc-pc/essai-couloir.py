@@ -107,7 +107,7 @@ def lancer(jar):
 def jouer(*l, t=75):
     """La feuille de route, sans film ; rend le journal du pilote."""
     B.la(f": > {G.J}/pilote.txt.journal"); subprocess.run(["portable", f"cat > {G.J}/p.tmp && mv {G.J}/p.tmp {G.J}/pilote.txt"], input="\n".join(l), text=True); fin = time.time() + t
-    while time.time() < fin and "FINI" not in (r := B.la(f"cat {G.J}/pilote.txt.journal")) and "BLOQU" not in r: time.sleep(.7)
+    while time.time() < fin and "FINI" not in (r := B.la(f"cat {G.J}/pilote.txt.journal")) and "BLOQU" not in r and "PAS OUV" not in r: time.sleep(.7)
     if "BLOQU" in r: G.photo("bloque"); jouer("touche Escape", "attends 0.6", "clic 0 16", t=6)
     return r
 ENTRER = "attends 0.5\nmc 180"

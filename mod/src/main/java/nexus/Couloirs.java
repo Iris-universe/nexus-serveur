@@ -122,7 +122,7 @@ public final class Couloirs extends SavedData {
         Vec3 v = cadre.add(sens(b.yaw).scale(loin ? -t.cote : t.cote)); if (!Porte.libre(w, v)) v = cadre;
         if (loin) Passager.note(j).put(NOTE, Adresse.CODEC.encodeStart(NbtOps.INSTANCE, t.retour).getOrThrow()); t.loin = loin; t.monde = w; t.cadre = cadre; t.ancre = v; passer(j, w, v); if (!loin) Passager.note(j).remove(NOTE);
         // la même faille, de ce côté-ci : par elle, on pourra revenir
-        if (loin && !t.forme.isEmpty() && t.jumelle == null) { if (b.ou.ici()) t.jumelle = Porte.faille(w, cadre, b.yaw, t.scene, t.forme, t.paire, j.getUUID(), 1, Failles.DUREE); else Voisins.fendre(b.ou, t.retour, t.paire, System.currentTimeMillis() + Failles.DUREE, b.yaw, t.forme); }
+        if (loin && !t.forme.isEmpty() && t.jumelle == null) { if (b.ou.ici()) { t.jumelle = Porte.faille(w, cadre, b.yaw, t.scene, t.forme, t.paire, j.getUUID(), 1, Failles.DUREE); Failles.sienne(j, t.jumelle); } else Voisins.fendre(b.ou, t.retour, t.paire, System.currentTimeMillis() + Failles.DUREE, b.yaw, t.forme); }
         PacketDistributor.sendToPlayer(j, new Reseau.Rive(loin, Acces.nom(w), cadre.x, cadre.y, cadre.z, b.yaw, b.w, b.h, v.x, v.y, v.z)); return true;
     }
     private static void tour(MinecraftServer s) {

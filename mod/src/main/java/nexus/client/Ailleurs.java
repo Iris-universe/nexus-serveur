@@ -107,6 +107,7 @@ public final class Ailleurs {
     }
     /** Demandée, pas encore vue : l'univers dit où, notre serveur dit si. */ private static String attendue; private static int numero; private static long attente; private static Reseau.Fendue accord;
     static void reponse(Reseau.Fendue f) { if (dedans == null) return; if (!f.oui()) { attendue = null; if (fente != null) recoudre(); } else accord = f; }
+    static boolean devantSoi() { if (attendue != null) return true; if (fente == null || mc().player == null) return false; Scene.Porte i = fente.ici(); if (i == null) return false; if (!fente.passee) return true; double l = cadre.lacet(mc().player.getYRot()), x = i.p()[0] - oeil.x, z = i.p()[2] - oeil.z, d = java.lang.Math.hypot(x, z); return d < .3 || (-java.lang.Math.sin(l) * x + java.lang.Math.cos(l) * z) / d > .4; }
     /** false : il n'y en a pas. */
     static boolean recoudre() { if (attendue != null) { attendue = null; Failles.dire("fermer"); return true; } if (fente == null || fente.v.d.fermee()) return false; fente.v.d.fermer(Failles.t()); coudre(fente); Failles.dire("fermer"); return true; }
     private static void coudre(Fente f) { if (f.de.v != null) f.de.v.recoudre(); }
@@ -126,7 +127,10 @@ public final class Ailleurs {
     private static void tourner(LocalPlayer j, double lacet, Cadre q) { float y = (float) java.lang.Math.toDegrees(lacet + q.tour), dy = y - j.getYRot(); j.setYRot(y); j.yRotO += dy; j.yHeadRot = j.yHeadRotO = j.yBodyRot = y; }
     /** D'une scène à l'autre : la même image, un autre monde autour. */
     private static boolean sauter(LocalPlayer j, Vector3d a) {
-        Fente f = fente; if (f.mc || f.fin == 0 || f.v.d.fermee() || f.v.k() < .5f || !f.prete()) return false; Scene.Porte ici = f.ici(), dela = f.dela(); Vector3d o = new Vector3d(ici.p()[0], ici.p()[1], ici.p()[2]); if (!Cadre.passe(Failles.lieu(o, ici.yaw(), f.v.c, 1), f.v.c.moitie, f.v.c.haut, a, oeil)) return false;
+        Fente f = fente;
+        if (f.mc || f.fin == 0 || f.v.d.fermee() || f.v.k() < .5f || !f.prete()) return false; Scene.Porte ici = f.ici(), dela = f.dela(); Vector3d o = new Vector3d(ici.p()[0], ici.p()[1], ici.p()[2]); Peintre.Porte q0 = Failles.lieu(o, ici.yaw(), f.v.c, 1); Vector3d haut = new Vector3d(0, 1, 0);
+        // l'œil, ou la taille s'il tombe d'une marche en passant
+        if (!Cadre.passe(q0, f.v.c.moitie, f.v.c.haut, a, oeil) && !Cadre.passe(q0, f.v.c.moitie, f.v.c.haut, new Vector3d(a).add(haut), new Vector3d(oeil).add(haut))) return false;
         Cadre q = Cadre.entre(ici, dela, f.v.c, 1); Chez de = dedans, la = f.autre(); Visite v = de.v; Vector3d p = v.pieds(), x = q.versLa(new Vec3(p.x, p.y, p.z)), e = Cadre.tourner(v.corps.v[0], java.lang.Math.max(-3, v.corps.v[1]), v.corps.v[2], -q.tour); x.y = java.lang.Math.max(x.y, q.la.y + .001);
         double l = cadre.lacet(j.getYRot()) - q.tour; la.v.entrer(f.passee ? FAILLE : la.porte(), new double[]{x.x, x.y, x.z}, new double[]{e.x, e.y, e.z}, (float) l); v.sortir(); de.oreille.taire(); dedans = la; oeil = q.versLa(new Vec3(oeil.x, oeil.y, oeil.z)); avantLa = null; image0 = 0; la.lieu = la.v.changements;
         if (f.passee) { Porte r = f.aPorte != null && f.aPorte.isRemoved() ? null : f.aPorte; porte = r; tourner(j, l, f.aCadre); cadre = f.aCadre; bout = f.aBout; } else { f.aPorte = porte; f.aCadre = cadre; f.aBout = bout; Vector3d z = q.la; Cadre n = new Cadre(cadre.versIci(o), cadre.tour + q.tour, z, q.porte, q.moitie, q.haut); porte = null; cadre = n; bout = ""; }

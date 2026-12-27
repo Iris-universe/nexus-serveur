@@ -12,10 +12,10 @@ import nexus.client.Ailleurs;
 import nexus.scene.*;
 
 /** Un joueur de banc : il suit une feuille de route (-Dpilote=FICHIER, relue dès qu'elle paraît) avec de vraies touches (xdotool) et un regard qui tourne doucement. Jamais dans le modpack.
- * mc Z (avancer jusqu'à la porte) · va X Z [à combien de mètres près] · face DEGRÉS SECONDES · tire SECONDES [1 : en avançant] · leve DEGRÉS SECONDES (négatif : vers le haut) · attends S · touche K · clic X Y (depuis le milieu) · dit MOT */
+ * mc Z (avancer jusqu'à la porte) · va X Z [à combien de mètres près] · face DEGRÉS SECONDES · tire SECONDES [1 : en avançant] · leve DEGRÉS SECONDES (négatif : vers le haut) · attends S · touche K · clic X Y (depuis le milieu) · demi S (demi-tour) · tape MOT (au clavier) · tiens K S (une touche) · perce S (attendre que la faille soit passable, S secondes au plus) · avance S (droit devant) */
 @Mod(value = "pilote", dist = Dist.CLIENT)
 public final class Pilote {
-    private final Path feuille = Path.of(System.getProperty("pilote", "pilote.txt")); private final Deque<String[]> suite = new ArrayDeque<>(); private final Set<String> tenues = new HashSet<>(); private long avant, debut; private double tourne, haut; private long vuA; private PrintWriter j;
+    private final Path feuille = Path.of(System.getProperty("pilote", "pilote.txt")); private final Deque<String[]> suite = new ArrayDeque<>(); private final Set<String> tenues = new HashSet<>(); private long avant, debut; private double tourne, haut; private long vuA; private double cap = 1e9; private PrintWriter j;
     public Pilote() throws IOException { j = new PrintWriter(new FileWriter(feuille + ".journal", true), true); NeoForge.EVENT_BUS.addListener((RenderFrameEvent.Pre e) -> { try { image(); } catch (IOException | ReflectiveOperationException | RuntimeException x) { j.println("X " + x); suite.clear(); } }); }
     private static void x(String... a) throws IOException { String[] c = new String[a.length + 1]; c[0] = "xdotool"; System.arraycopy(a, 0, c, 1, a.length); new ProcessBuilder(c).start(); }
     private void tenir(String k, boolean oui) throws IOException { if (oui ? tenues.add(k) : tenues.remove(k)) x(oui ? "keydown" : "keyup", k); }
@@ -38,6 +38,13 @@ public final class Pilote {
             case "tire" -> { tenir("w", q.length > 2 && s % 1.2 < .7); if (v == null) { suivant("dehors"); return; } if (v.scene.vise) { var o = v.pieds(); Vivants.Vu m = null; double pres = 24; for (var c : v.vivants.vus(v.heure())) { double d = Math.hypot(c.x() - o.x, c.z() - o.z); if (d < pres && d > .1 && Math.abs(c.y() - o.y) < 6 && libre(v, o, c)) { pres = d; m = c; } }
                 if (m != null) { haut = -Math.toDegrees(Math.atan2(m.y() + m.haut() - o.y - v.scene.voyageur.oeil(), pres)); if (regarder(mc, Math.toDegrees(Math.atan2(-(m.x() - o.x), m.z() - o.z) + tour()), dt, 260)) v.impulsions |= Pas.AGIR; vuA = t; } if (s < .05) vuA = t; if (s > Double.parseDouble(q[1]) || m == null && t - vuA > 2e9) { haut = 0; int n = 0, w = 0; for (var c : v.vivants.vus(v.heure())) { n++; if (libre(v, o, c)) w++; } suivant((m == null ? "plus personne" : "encore là") + " (" + n + " connus, " + w + " visibles)"); } return; } var o = v.pieds(); Peintre.Dresse m = null; double pres = 30; for (var c : List.copyOf(v.dresses(v.heure()))) { double d = Math.hypot(c.x() - o.x, c.z() - o.z); if ((c.drapeaux() & 8) != 0 && d < pres && Math.abs(c.y() - o.y) < 3) { pres = d; m = c; } } if (m != null && regarder(mc, Math.toDegrees(Math.atan2(-(m.x() - o.x), m.z() - o.z) + tour()), dt, 260)) v.impulsions |= Pas.AGIR; if (s > Double.parseDouble(q[1]) || m == null && s > .6) suivant(m == null ? "plus personne" : "encore là"); }
             case "attends" -> { tenir("w", false); tourne = 0; if (s > Double.parseDouble(q[1])) suivant("ok"); }
+            case "demi" -> { if (cap == 1e9) cap = mc.player.getYRot() + 180; boolean b = regarder(mc, cap, dt, 260); if (s > Double.parseDouble(q[1])) { cap = 1e9; suivant(b ? "demi-tour" : "en tournant"); } }
+            // repartir de rien : aucun menu, dans Minecraft
+            case "libre" -> { tenir("w", false); mc.setScreen(null); if (v != null) { var m = Ailleurs.class.getDeclaredMethod("revenir", boolean.class, String.class); m.setAccessible(true); m.invoke(null, false, "banc"); } suivant("ok"); }
+            case "tape" -> { x("type", "--delay", "70", String.join(" ", Arrays.copyOfRange(q, 1, q.length))); suivant("ok"); }
+            case "tiens" -> { tenir(q[1], s < Double.parseDouble(q[2])); if (s >= Double.parseDouble(q[2])) suivant("ok"); }
+            case "perce" -> { tenir("w", false); if (nexus.client.Failles.passable()) suivant(String.format(Locale.ROOT, "ouverte en %.2f s", s)); else if (s > Double.parseDouble(q[1])) suivant("PAS OUVERTE"); }
+            case "avance" -> { tenir("w", s < Double.parseDouble(q[1])); if (s >= Double.parseDouble(q[1])) suivant(v == null ? "dans Minecraft" : "dans " + v.scene.nom); }
             case "leve" -> { haut = Double.parseDouble(q[1]); regarder(mc, mc.player.getYRot(), dt, 1); if (s > Double.parseDouble(q[2])) suivant("ok"); }
             case "touche" -> { x("key", q[1]); suivant("ok"); }
             // la souris de X fait tomber Xwayland dans un menu : on donne le clic au menu lui-même. X Y depuis le milieu de l'écran

@@ -116,7 +116,7 @@ public class Porte extends Entity {
         if (Scenes.est(vers)) { if (scene().isEmpty()) entityData.set(SCENE, Scenes.entree(vers)); if (tickCount % 10 == 1) Preparation.viser(l, position(), 48, vers); pret = accusee = Preparation.avance(j, vers) >= 1; if (tickCount < 10) return; /* ce qu'il en disait avant, son jeu vient de le redire */ }
         else if (!Fenetre.POSSIBLE) { pret = accusee = !vers.ici() || Miroir.pret(l.getServer().getLevel(vers.cle()), new net.minecraft.world.level.ChunkPos(BlockPos.containing(vers.x(), 0, vers.z())), 2); } else pret = !fenetres.isEmpty();
         if (pret && (accusee || ++attente > 60)) { entityData.set(ETAT, 1); entityData.set(NEE, l.getGameTime()); fin = System.currentTimeMillis() + Failles.DUREE; Adresse retour = Adresse.ici(l, position());
-            if (!vers.ici()) { if (!Scenes.est(vers)) Voisins.fendre(vers, retour, paire, fin, getYRot(), forme()); } else { ServerLevel w = l.getServer().getLevel(vers.cle()); faille(w, arrivee(w, vers), getYRot(), retour, forme(), paire, null, 1, Failles.DUREE); } }
+            if (!vers.ici()) { if (!Scenes.est(vers)) Voisins.fendre(vers, retour, paire, fin, getYRot(), forme()); } else { ServerLevel w = l.getServer().getLevel(vers.cle()); faille(w, arrivee(w, vers), getYRot(), retour, forme(), paire, j.getUUID(), 1, Failles.DUREE); } }
         else if (tickCount > Failles.PATIENCE) { Failles.dire(j, "L'autre côté ne répond pas"); eteindre(); }
     }
     // --- le bout d'un couloir (Couloirs) ---
@@ -185,7 +185,7 @@ public class Porte extends Entity {
     private final Map<UUID, Vec3> avant = new HashMap<>();
     /** Un joueur passe quand il traverse le cadre, pas quand il le frôle. On le devance d'un ou deux tours : c'est le temps que met son jeu à l'apprendre. */
     private boolean traverse(ServerPlayer j) {
-        Vec3 n = normale(), o = j.position().subtract(position()), a = avant.put(j.getUUID(), o); if (a == null) return getBoundingBox().intersects(j.getBoundingBox()); // apparu dedans
+        Vec3 n = normale(), o = j.position().subtract(position()), a = avant.put(j.getUUID(), o); if (a == null) return !faille() && getBoundingBox().intersects(j.getBoundingBox()); // apparu dedans
         Vec3 pas = o.subtract(a), bientot = o.add(pas.scale(1.5)); double d = a.dot(n), e = bientot.dot(n); if (d * e > 0 || d == 0 || pas.lengthSqr() < 1e-8) return false;
         Vec3 c = a.lerp(bientot, d / (d - e)); return Math.abs(c.x * -n.z + c.z * n.x) < (grande() ? largeur() / 2.0 - .1 : faille() ? .6 : .8) && c.y > -1.2 && c.y < (grande() ? hauteur() - .1 : 2.2);
     }
@@ -249,7 +249,7 @@ public class Porte extends Entity {
         AABB pres = getBoundingBox().inflate(1.5); avant.keySet().removeIf(u -> !(l.getPlayerByUUID(u) instanceof Player j) || !pres.intersects(j.getBoundingBox()));
         for (ServerPlayer j : l.players().toArray(ServerPlayer[]::new)) {
             if (j.isPassenger() || j.isSpectator() || !j.isAlive() || !pres.intersects(j.getBoundingBox())) continue; boolean oui = traverse(j);
-            if (j.isOnPortalCooldown()) { if (getBoundingBox().intersects(j.getBoundingBox())) j.setPortalCooldown(); continue; } if (oui) passer(l, j);
+            if (j.isOnPortalCooldown()) { /* une faille se repasse aussitôt : on attend seulement qu'il soit vraiment d'un côté */ if (faille() ? Math.abs(j.position().subtract(position()).dot(normale())) < .3 && getBoundingBox().intersects(j.getBoundingBox()) : getBoundingBox().intersects(j.getBoundingBox())) j.setPortalCooldown(faille() ? 5 : 40); continue; } if (oui) passer(l, j);
         }
         for (Entity e : l.getEntities(this, getBoundingBox(), x -> !(x instanceof Porte) && !(x instanceof CubionTuyau) && !(x instanceof Player) && !x.isPassenger() && x.isAlive())) {
             if (e.isOnPortalCooldown()) { e.setPortalCooldown(); continue; }     // il vient d'arriver : il doit d'abord s'écarter
@@ -293,7 +293,7 @@ public class Porte extends Entity {
         ServerLevel la = l.getServer().getLevel(vers.cle()); if (la == null || refus(l, sorte(), vers) != null) return;
         Vec3 v = sortie(la, e), n = e.getDeltaMovement(); Entity a;
         if (la == l) { e.teleportTo(v.x, v.y, v.z); a = e; } else if (voit() && (a = Fenetre.passer(e, la, v)) != null) { } else a = Acces.passer(e, new DimensionTransition(la, v, n, e.getYRot(), e.getXRot(), DimensionTransition.DO_NOTHING));
-        if (a != null) { if (la != l) a = Voyage.changer(la, a); a.setPortalCooldown(40); }
+        if (a != null) { if (la != l) a = Voyage.changer(la, a); a.setPortalCooldown(faille() ? 8 : 40); }
     }
     /** Le même endroit par rapport au double ; un objet ou un mob ressort de l'autre côté du cadre. */
     private Vec3 sortie(ServerLevel la, Entity e) {

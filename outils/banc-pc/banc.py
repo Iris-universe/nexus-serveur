@@ -49,14 +49,14 @@ def servir(quoi):
     arreter_serveur(); d = T / quoi; jar = os.environ.get("JAR_SERVEUR"); e = subprocess.run(["portable", "ssh-cmd"], capture_output=True, text=True).stdout.strip(); h = subprocess.run(["portable", "hote"], capture_output=True, text=True).stdout.strip()
     if jar: [x.unlink() for x in (d / "mods").glob("nexus-*.jar")]; shutil.copy(jar, d / "mods/nexus-neoforge-banc.jar")   # toujours le même nom : deux versions du mod côte à côte, et c'est l'une au hasard
     subprocess.run(["rsync", "-a", "--delete", "--exclude", "libraries", "-e", e, f"{d}/", f"{h}:{L}/serveur/"], check=True)
-    if os.environ.get("USINE"):   # un univers qui n'est pas un Minecraft (scene/), sur la même machine
-        import secrets; cle = secrets.token_hex(32); subprocess.run(["portable", "envoyer", str(max((Path.home() / ".cache/cargo-cibles/nexus-scene").glob("*/usine"), key=os.path.getmtime)), f"{L}/outils/usine"], check=True, capture_output=True)
-        subprocess.run(["portable", f"cat > {L}/serveur/voisins.json"], input=json.dumps({"port": 26692, "ecoute": "127.0.0.1", "voisins": {"usine": {"url": "http://127.0.0.1:26693", "cle": cle}}}), text=True, check=True)
-        la(f"docker rm -f {C}u; docker run -d --name {C}u --network host --cpuset-cpus 8-11 -v {L}/outils:/o nexus-banc /o/usine --ecoute 127.0.0.1:26693 --voisin atelier={cle}")
     if os.environ.get("JEU"):   # un vrai jeu derrière la porte (jeux/freedoom) ; JEU="--triche 2 …" : ses options
-        import secrets; cle = secrets.token_hex(32); nj = os.environ.get("LEQUEL", "freedoom"); prets, prog, avec = {"freedoom": (".cache/nexus-jeu/pret", "nexus-jeu", ["pont", "freedoom1.wad"]), "librequake": (".cache/nexus-librequake/pret", "nexus-quake", ["pont", "id1"])}[nj]; prets = Path.home() / prets; prog = max((Path.home() / ".cache/cargo-cibles" / prog).glob(f"*/nexus-{nj}"), key=os.path.getmtime); la(f"mkdir -p {L}/{nj}")
+        import secrets; cle = secrets.token_hex(32); nj = os.environ.get("LEQUEL", "freedoom"); prets, prog, avec = {"freedoom": (".cache/nexus-jeu/pret", "nexus-jeu", ["pont", "freedoom1.wad"]), "librequake": (".cache/nexus-librequake/pret", "nexus-quake", ["pont", "id1"])}[nj]; prets = Path.home() / prets; prog = os.environ.get("JEU_BIN") or max((Path.home() / ".cache/cargo-cibles" / prog).glob(f"*/nexus-{nj}"), key=os.path.getmtime); la(f"mkdir -p {L}/{nj}")
         subprocess.run(["rsync", "-a", "-e", e, str(prog), *[str(prets / x) for x in avec], f"{h}:{L}/{nj}/"], check=True); subprocess.run(["portable", f"cat > {L}/serveur/voisins.json"], input=json.dumps({"port": 26692, "ecoute": "127.0.0.1", "voisins": {nj: {"url": "http://127.0.0.1:26693", "cle": cle}}}), text=True, check=True)
         la(f"docker rm -f {C}u; docker run --rm -v {L}/{nj}:/f nexus-banc rm -rf /f/parties; docker run -d --name {C}u --network host --cpuset-cpus 8-11 -v {L}/{nj}:/f nexus-banc /f/nexus-{nj} --prets /f --parties /f/parties --ecoute 127.0.0.1:26693 --voisin atelier={cle} {os.environ['JEU'] if os.environ['JEU'] != '1' else ''}")
+    if os.environ.get("USINE"):   # un univers qui n'est pas un Minecraft (scene/), sur la même machine
+        import secrets; cle = secrets.token_hex(32); subprocess.run(["portable", "envoyer", os.environ.get("USINE_BIN") or str(max((Path.home() / ".cache/cargo-cibles/nexus-scene").glob("*/usine"), key=os.path.getmtime)), f"{L}/outils/usine"], check=True, capture_output=True)
+        f, deux = f"{L}/serveur/voisins.json", bool(os.environ.get("JEU")); p, nom = (26694, "v") if deux else (26693, "u"); d0 = json.loads(la(f"cat {f}")) if deux else {"port": 26692, "ecoute": "127.0.0.1", "voisins": {}}; d0["voisins"]["usine"] = {"url": f"http://127.0.0.1:{p}", "cle": cle}
+        subprocess.run(["portable", f"cat > {f}"], input=json.dumps(d0), text=True, check=True); la(f"docker rm -f {C}{nom}; docker run -d --name {C}{nom} --network host --cpuset-cpus 8-11 -v {L}/outils:/o nexus-banc /o/usine --ecoute 127.0.0.1:{p} --voisin atelier={cle}")
     if os.environ.get("AUTRE"):   # un deuxième serveur Minecraft, à côté : l'autre machine (essai-portes.py)
         import secrets; cle = secrets.token_hex(32); f = f"{L}/serveur/voisins.json"; d0 = json.loads(la(f"cat {f}") or "null") or {"port": 26692, "ecoute": "127.0.0.1", "voisins": {}}; d0["public"] = f"127.0.0.1:{PORT}"; d0["voisins"]["bob"] = {"url": "http://127.0.0.1:26697", "cle": cle}
         pose = lambda p, t: subprocess.run(["portable", f"cat > {p}"], input=t, text=True, check=True); pose(f, json.dumps(d0)); B2 = f"{L}/autre"; la(f"docker rm -f {C}b; rm -rf {B2}; mkdir -p {B2}/univers; cp -r {L}/serveur/mods {B2}/; ln -s /l/libraries {B2}/libraries; echo eula=true > {B2}/eula.txt; echo accepts-transfers=true >> {L}/serveur/server.properties")
@@ -68,7 +68,7 @@ def servir(quoi):
     # une porte de plus, qui donne sur le sol d'un vrai paysage
     print("serveur prêt ;", rcon(f"execute positioned 590.5 {Y} 200.5 rotated 0 0 run nexus porte simple ici minecraft:overworld 3000 -9999 3000")[0])
     if os.environ.get("JEU"): time.sleep(15); print(rcon(f"execute positioned 610.5 {Y} 200.5 rotated 0 0 run nexus porte simple {os.environ.get('LEQUEL', 'freedoom')} scene:seul 0 0 0")[0])
-    if os.environ.get("USINE"): time.sleep(15); print(rcon(f"execute positioned 610.5 {Y} 200.5 rotated 0 0 run nexus porte simple usine scene:minecraft 0 0 0")[0])
+    if os.environ.get("USINE") and not os.environ.get("JEU"): time.sleep(15); print(rcon(f"execute positioned 610.5 {Y} 200.5 rotated 0 0 run nexus porte simple usine scene:minecraft 0 0 0")[0])
 def attendre(p=None):
     for i in range(420):
         if not p and i % 10 == 9 and (T / "tunnel.pid").exists() and la(f"docker inspect -f '{{{{.State.Running}}}}' {C}s").strip() == "false": sys.exit("serveur mort : " + la(f"docker logs {C}s 2>&1 | grep -aE 'BIND|FATAL|Exception' | head -4"))
@@ -93,7 +93,7 @@ def decor(mods):
         rcon(*[f"setblock {775 + (i % 50)} {Y + (i // 2000)} {186 + (i // 50) % 40} {blocs[i % len(blocs)]}" for i in range(min(1600, 1600 if blocs else 0))])
         q = [e for e in os.environ.get("BETES", "naturalist:lion naturalist:bear naturalist:elephant naturalist:giraffe occultism:fae_foliot").split()]; rcon(*[f"summon {q[i % len(q)]} {778 + (i * 7) % 45} {Y + 1} {186 + (i * 13) % 38} {{PersistenceRequired:1b,Silent:1b}}" for i in range(80)])
 def arreter_serveur():
-    la(f"docker rm -f {C}s {C}u {C}b")
+    la(f"docker rm -f {C}s {C}u {C}v {C}b")
     for n in ("tunnel", "serveur"):
         f = T / f"{n}.pid"
         if f.exists():
