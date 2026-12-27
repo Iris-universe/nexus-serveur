@@ -7,7 +7,7 @@
                                   lance le jeu, passe les scènes, écrit /tmp/banc-pc/NOM.json, NOM.txt et une photo par scène
   banc.py tableau NOM…            les résultats côte à côte
   banc.py arreter                 serveur, tunnel et jeu
-Scènes : vide (l'End, rien autour), terrain, marche (terrain qui arrive), base (186 machines du nexus), betes (300 créatures), porte (Immersive Portals, à 5 m), porte-pres (elle remplit presque l.écran), telephone (MCEF), pions (blocs et bêtes de mods absents chez le joueur).
+Scènes : vide (l'End, rien autour), terrain, marche (terrain qui arrive), base (186 machines du nexus), betes (300 créatures), porte (Immersive Portals, à 5 m), porte-pres (elle remplit presque l.écran), telephone (MCEF), tablette (la liste des univers et leur poids), pions (blocs et bêtes de mods absents chez le joueur).
 Chaque scène : 6 s pour se poser, 8 s immobile, 8 s à tourner sur soi."""
 import argparse, json, math, os, re, shutil, socket, struct, subprocess, sys, time
 from pathlib import Path
@@ -18,7 +18,7 @@ def rcon(*cmds):
     def env(t, x): b = struct.pack("<ii", 1, t) + x.encode() + b"\0\0"; s.sendall(struct.pack("<i", len(b)) + b); return f.read(struct.unpack("<i", f.read(4))[0])[8:-2].decode("utf8", "replace")
     env(3, "essai"); r = [env(2, c) for c in cmds]; s.close(); return r
 def la(cmd, **k): return subprocess.run(["portable", cmd], capture_output=True, text=True, **k).stdout
-SCENES = {"vide": ("minecraft:the_end", 500.5, 80, 500.5, 0, 0), "terrain": ("minecraft:overworld", 0.5, 130, 0.5, 180, 18), "marche": ("minecraft:overworld", 0.5, 130, 0.5, 180, 18), "base": ("minecraft:overworld", 230.5, Y, 165.5, 0, 12), "betes": ("minecraft:overworld", 400.5, Y + 3, 183.5, 0, 15), "porte": ("minecraft:overworld", 600.5, Y, 205.5, 180, 0), "porte-pres": ("minecraft:overworld", 590.5, Y, 202.3, 180, 0), "telephone": ("minecraft:overworld", 0.5, 130, 0.5, 180, 18), "pions": ("minecraft:overworld", 800.5, Y + 2, 180.5, 0, 10)}
+SCENES = {"vide": ("minecraft:the_end", 500.5, 80, 500.5, 0, 0), "terrain": ("minecraft:overworld", 0.5, 130, 0.5, 180, 18), "marche": ("minecraft:overworld", 0.5, 130, 0.5, 180, 18), "base": ("minecraft:overworld", 230.5, Y, 165.5, 0, 12), "betes": ("minecraft:overworld", 400.5, Y + 3, 183.5, 0, 15), "porte": ("minecraft:overworld", 600.5, Y, 205.5, 180, 0), "porte-pres": ("minecraft:overworld", 590.5, Y, 202.3, 180, 0), "telephone": ("minecraft:overworld", 0.5, 130, 0.5, 180, 18), "tablette": ("minecraft:overworld", 0.5, 130, 0.5, 180, 18), "pions": ("minecraft:overworld", 800.5, Y + 2, 180.5, 0, 10)}
 def aller(n, yaw=None): d, x, y, z, w, p = SCENES[n]; return f"execute in {d} run tp Essai {x} {y} {z} {w if yaw is None else yaw} {p}"
 def preparer(mods):
     arreter_serveur(); shutil.rmtree(S, ignore_errors=True); (S / "mods").mkdir(parents=True); (S / "libraries").symlink_to(NF / "libraries"); jar = Path(os.environ.get("JAR_SERVEUR") or max((R / "mod/build/libs").glob("nexus-*.jar"), key=os.path.getmtime)); shutil.copy(jar, S / "mods/nexus-neoforge-banc.jar")
@@ -111,9 +111,9 @@ def jeu(a):
     fen = {}; subprocess.run(["pkill", "-f", "gpu_busy_percent"]); suivi = subprocess.Popen(["portable", f"while sleep .5; do echo $(date +%s%3N) $(cat /sys/class/drm/card0/device/gpu_busy_percent /sys/class/drm/card0/device/mem_info_vram_used /sys/class/drm/card0/device/mem_info_gtt_used) $(ps -C java -o rss=,cputimes= --sort=-rss | head -1) $(ps -C jcef_helper -o rss= | paste -sd+ | bc) ; done"], stdout=open(T / "suivi.txt", "w")); dec = la("date +%s%3N"); dec = int(dec) - time.time() * 1000
     for n in a.scenes.split(","):
         rcon("gamemode creative Essai", "clear Essai", aller(n)); time.sleep(1); rcon("fly" if 0 else "list")
-        if n == "telephone": rcon("item replace entity Essai weapon.mainhand with nexus:telephone"); time.sleep(1); la(f"touch {J}/mesure.txt.clic"); time.sleep(6)
+        if n in ("telephone", "tablette"): rcon(f"item replace entity Essai weapon.mainhand with nexus:{n}"); time.sleep(1); la(f"touch {J}/mesure.txt.clic"); time.sleep(6)
         time.sleep(6); a0 = time.time() * 1000 + dec; time.sleep(8); a1 = time.time() * 1000 + dec; d, X, YY, Z, w, p = SCENES[n]
-        if n != "telephone":
+        if n not in ("telephone", "tablette"):
             while time.time() * 1000 + dec < a1 + 8000: t1 = time.time(); k = (time.time() * 1000 + dec - a1) / 100; rcon(aller(n, w + k * 4.5) if n != "marche" else f"tp Essai {X} {YY} {Z - k * 0.8} {w} {p}"); time.sleep(max(0, .1 - time.time() + t1))
         a2 = time.time() * 1000 + dec
         if n == "marche": rcon(aller(n))

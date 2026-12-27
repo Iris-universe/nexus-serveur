@@ -54,7 +54,7 @@ Sur un VPS 4 cœurs chargé, sans carte graphique, tout en local (**pas de vrai 
 | Hôte (serveur + jumeau), Mekanism | 1,3 à 1,4 Go ; le même serveur seul : 0,8 Go et 0,2 cœur |
 | Processeur de l'hôte | 0,2 cœur sans rien autour, 0,4 devant des machines et créatures, 0,5 écran ouvert (0,7, 0,7 et 3,1 avant) |
 
-Donc **environ 0,5 Go de mémoire et un quart de cœur par jumeau**. Il ne sert qu'un écran à la fois : le joueur suivant attend que l'autre ferme le sien. Bon entre amis, pas pour 50 joueurs.
+Donc **environ 0,5 Go de mémoire et un quart de cœur par jumeau**. Il ne sert qu'un vrai écran à la fois : pendant ce temps, l'autre joueur a une version simple avec les mêmes cases. Bon entre amis, pas pour 50 joueurs.
 Les animations sont calculées une fois et envoyées à tous les joueurs proches. Détail des mesures : [PC-MODESTE.md](PC-MODESTE.md).
 
 ## Ce qui manque, et pourquoi
@@ -62,7 +62,7 @@ Les animations sont calculées une fois et envoyées à tous les joueurs proches
 - **Certains objets en main ou en case** (7 à 42 par mod chez Iron Chests, Mekanism, Ars, Powah, Silent Gear) sont dessinés par du code : même remède.
 - **Animations de Create** : un tour d'aube arrive par images successives, 5 à 10 par seconde lissées. Beau de près, cher pour une usine entière (non mesuré).
 - **Un clic qui se fie au jeu du joueur** (touches spéciales, molette, objets qui visent) n'est pas relié : seulement clic, touche et molette **dans un écran**.
-- **Particules** des mods : une simple par défaut. **Dimensions** des mods : pas essayées. **Deux joueurs à la fois** : pas essayé.
+- **Particules** des mods : une simple par défaut. **Dimensions** des mods : pas essayées. **Deux joueurs à la fois** : essayé avec Mekanism, voir [PC-MODESTE.md](PC-MODESTE.md).
 
 ## Niveau C : ce qui reste impossible
 Raisonné, pas mesuré.

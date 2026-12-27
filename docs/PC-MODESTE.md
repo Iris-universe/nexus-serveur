@@ -75,9 +75,12 @@ Serveur compris, 4 fils, Mekanism, sans carte graphique (`outils/banc-pc/jumeau.
 | Un joueur, rien autour | 0,66 | 0,23 |
 | Un joueur près des machines et créatures | 0,69 | 0,40 |
 | **Un écran de machine ouvert** | **3,08** | **0,46** |
-| Mémoire | 1,41 à 1,48 Go | 1,29 à 1,38 Go |
+| Deux joueurs près des machines | non mesuré | 0,35 |
+| Deux joueurs, chacun sa machine ouverte | non mesuré | 0,44 |
+| Mémoire | 1,41 à 1,48 Go | 1,29 à 1,42 Go |
 
-Le jumeau peignait chaque image au processeur, pour personne : il envoie des triangles, pas une photo. Il ne peint plus. Il dort quand aucun écran n'est ouvert et que rien ne bouge près d'un joueur. Une animation est calculée une fois et envoyée à tous les joueurs à moins de 48 blocs. Les écrans, eux, servent un joueur à la fois : le suivant attend.
+Le jumeau peignait chaque image au processeur, pour personne : il envoie des triangles, pas une photo. Il ne peint plus. Il dort quand aucun écran n'est ouvert et que rien ne bouge près d'un joueur. Une animation est calculée une fois et envoyée à tous les joueurs à moins de 48 blocs. Les écrans, eux, servent un joueur à la fois : l'autre garde une version simple, avec les mêmes cases (vu à deux).
+Avec les bêtes animées de Naturalist devant un joueur : 0,42 cœur et 12 Ko/s pour 13 bêtes.
 Il dort mais ne s'éteint pas : il vit dans le même programme que le serveur, et le rallumer prendrait 45 s. Sa mémoire (environ 0,5 Go) reste donc prise.
 
 ## Refaire les mesures
@@ -87,6 +90,6 @@ Il dort mais ne s'éteint pas : il vit dans le même programme que le serveur, e
 - **Une seule machine modeste.** Une puce Intel plus vieille (UHD 620, par exemple) est bien plus faible : jamais essayée.
 - **Pas « tous les serveurs ».** Un hôte peut toujours bâtir plus lourd que nos scènes. Les bornes et la qualité qui baisse limitent la chute, elles ne garantissent pas 60 images par seconde.
 - **Les bornes de données et d'images** sont vérifiées par des essais de calcul, pas avec un vrai serveur malveillant. Un shader d'univers trop lourd est coupé au cran 4, comme les autres.
-- **Deux joueurs avec le jumeau** : l'écran à tour de rôle et les animations partagées sont écrits, pas essayés à deux.
+- **Plus de deux joueurs avec le jumeau**, et le retour du vrai écran quand l'autre joueur ferme le sien : pas essayés.
 - **Le jumeau n'est pas dans le mod publié.** Sans lui, un univers à mods montre ses blocs, mais ses bêtes ne sont que des contours ou des silhouettes ; les blocs dont le modèle est fabriqué par du code Java (tuyaux de Mekanism) restent en damier violet.
 - **Mémoire des univers visités** : bornée pendant la partie, rendue seulement en revenant au menu.
