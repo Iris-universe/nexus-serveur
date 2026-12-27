@@ -79,7 +79,7 @@ public final class Aisance {
     public static int vue(int v) { int c = REGLE.cran(); return c < 3 ? v : Math.min(v, Math.max(c >= 5 ? 4 : 5, v - (c - 2) * 2)); }
     /** mixin/ip/PorteeMixin : jusqu'où on voit par une porte. Toujours au moins deux tronçons : la vue reste. */
     public static int porte(int v) { int c = REGLE.cran(); return Math.max(2, Math.min(v, c == 0 ? profil.porte : c < 3 ? Math.min(profil.porte, 3) : 2)); }
-    /** Pour mesurer ce que coûte chaque porte : « portes,étages », sans que la qualité bouge. */ private static final int[] ESSAI = java.util.Arrays.stream(System.getProperty("nexus.essai.budget", "").split(",")).filter(s -> !s.isEmpty()).mapToInt(Integer::parseInt).toArray();
+    /** Pour mesurer ce que coûte chaque porte : « portes x étages » (4x2), sans que la qualité bouge. */ private static final int[] ESSAI = java.util.Arrays.stream(System.getProperty("nexus.essai.budget", "").split("[,x]")).filter(s -> !s.isEmpty()).mapToInt(Integer::parseInt).toArray();
     public static int etages(int n) { return ESSAI.length > 1 ? ESSAI[1] : Math.max(1, Math.min(n, REGLE.cran() > 0 ? 1 : profil.etages)); }
     /** Combien de portes montrent l'autre monde en direct dans une image (client/Vues) ; jamais moins d'une. */
     public static int portes() { if (ESSAI.length > 0) return ESSAI[0]; int c = REGLE.cran(); return c == 0 ? profil.portes : c < 3 ? Math.max(1, profil.portes / 2) : 1; }
