@@ -39,7 +39,7 @@ class Voyageur:
             await asyncio.sleep(.02)
     async def sors(s, porte=None): await s.ws.send(json.dumps({"t": "sors", **({"porte": porte} if porte else {})}))
 def voyageur(port, porte): v = Voyageur(port); v.porte = porte; return v
-def port(n): return 26700 + os.getpid() % 200 + n
+def port(n): return 28100 + os.getpid() % 800 + n   # loin des vrais services
 def lancer(p, n, *a): return subprocess.Popen([p, "--ecoute", f"127.0.0.1:{port(n)}", "--voisin", f"mc={CLE}", *a], stdout=subprocess.DEVNULL)
 async def usine():
     async with voyageur(port(0), "minecraft") as v:

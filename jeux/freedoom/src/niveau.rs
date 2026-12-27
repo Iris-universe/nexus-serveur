@@ -1,6 +1,6 @@
 //! D'un niveau du WAD à une scène du nexus : des salles pour marcher, des faces pour voir, une horloge pour chaque hauteur et chaque lumière.
 use crate::wad::{png, Carte, Image, Wad};
-use nexus_scene::{batiment::{self, Coin, Face, Peau}, pas::{Ligne, Plan, Reglages, Salle}, serveur::{Porte, Scene}};
+use nexus_scene::{batiment::{self, Coin, Face, Peau}, pas::{pas_plan, Commande, Corps, Ligne, Plan, Reglages, Salle}, serveur::{Porte, Scene}};
 use serde_json::{json, Value};
 use std::{collections::{BTreeMap, HashMap}, sync::Arc};
 
@@ -109,9 +109,14 @@ pub fn scene(w: &Wad, f: &Fonds, carte: &str, titre: &str, n_ciel: usize) -> Opt
     let mure = |x: f64, z: f64, r: f64| plan.lignes.iter().any(|q| (q.mur || q.derriere < 0 || q.devant < 0) && { let (a, b) = (q.a, q.b); let (dx, dz) = (b[0] - a[0], b[1] - a[1]); let k = (((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz)).clamp(0.0, 1.0); (a[0] + dx * k - x).hypot(a[1] + dz * k - z) < r });
     let mut porte = [px, sol, pz]; for k in (0..=15).rev() { let e = k as f64 * 0.125; let (x, z) = (px - dx * e, pz - dz * e); if (0..=k).all(|j| { let e = j as f64 * 0.125; !mure(px - dx * e, pz - dz * e, 0.8) && plan.entre(px - dx * e, pz - dz * e, 0.55, &zero).is_some_and(|q| q.0 == sol && q.1 - q.0 > 2.5) }) && plan.entre(x, z, 0.85, &zero).is_some_and(|q| q.0 == sol) { porte = [x, sol, z]; break; } }
     // --- la sortie : devant l'interrupteur (ou la ligne) qui finit le niveau, face à celui qui vient
+    let reglages = Reglages { largeur: 1.0, hauteur: 56.0 * UH, oeil: 41.0 * UH, marche: 1.5625 / 0.09375 * 35.0 * U, course: 1.5625 / 0.09375 * 35.0 * U / 2.0, saut: 0.0, gravite: 1225.0 * UH, accel_sol: 0.0, accel_air: 0.0, marche_haute: 24.0 * UH, frottement: 0.90625f64.powf(35.0 / 60.0), cote: 0.8 };
     let sortie = [11, 52].iter().find_map(|g| c.traits.iter().filter(|t| t.special == *g).find_map(|t| {
         let (a, b) = (c.points[t.a], c.points[t.b]); let (ax, az, bx, bz) = (a[0] as f64 * U, -a[1] as f64 * U, b[0] as f64 * U, -b[1] as f64 * U); let l = (bx - ax).hypot(bz - az).max(1e-6); let (nx, nz) = (-(bz - az) / l, (bx - ax) / l);
-        [0.9, 0.75, 0.6].iter().find_map(|r| { let (x, z) = ((ax + bx) / 2.0 + nx * r, (az + bz) / 2.0 + nz * r); let y = plan.entre(x + nx * 0.5, z + nz * 0.5, 0.3, &zero)?.0; Some(([x, y, z], (-nx).atan2(nz).to_degrees())) }) })).unwrap_or((porte, la.to_degrees()));
+        let (x, z) = ((ax + bx) / 2.0, (az + bz) / 2.0); let pied = |r: f64| plan.entre(x + nx * r, z + nz * r, 0.5, &zero).filter(|q| q.1 - q.0 >= 56.0 * UH);
+        // un interrupteur est souvent au fond d'une niche : on marche droit dessus, et la porte se met là où un corps entier la dépasse
+        let r0 = [2.0, 1.6, 1.3, 1.0].into_iter().find(|r| pied(*r).is_some())?; let mut k = Corps { p: [x + nx * r0, pied(r0)?.0, z + nz * r0], sol: true, ..Default::default() }; let va = Commande { avance: 127, lacet: nx.atan2(-nz) as f32, ..Default::default() };
+        for _ in 0..60 { pas_plan(&mut k, &va, &reglages, &plan, &[], &zero); } let r = ((k.p[0] - x) * nx + (k.p[2] - z) * nz + 0.2).clamp(0.6, 1.8);
+        Some(([x + nx * r, pied(r.max(1.0))?.0, z + nz * r], (-nx).atan2(nz).to_degrees())) })).unwrap_or((porte, la.to_degrees()));
     let nv = Niveau { sortie, plan: plan.clone(), depart: [px, sol, pz], lacet: la, porte, secteurs: c.secteurs.iter().map(|s| [s.sol, s.plafond, s.lumiere]).collect(), variantes, sols, sol0: c.secteurs.iter().map(|s| s.f_sol.clone()).collect() };
     let mut h0: Vec<Value> = inits.iter().map(|(h, v)| json!([h, v])).collect(); for (i, s) in c.secteurs.iter().enumerate() { h0.push(json!([h_lumiere(i), s.lumiere as f64 / 255.0])); }
     let decor = json!({"instances": inst, "horloges": h0, "ciel": {"haut": moyenne(0), "horizon": moyenne(im.h / 2), "bas": moyenne(im.h - 1), "image": "ciel", "tours": 1024.0 / im.l as f64, "milieu": 0.78, "hauteur": 0.98}, "penombre": [2.0, 2.5, 2.0], "brouillard": {"couleur": [0, 0, 0], "debut": 900.0, "fin": 1000.0}});
@@ -119,7 +124,7 @@ pub fn scene(w: &Wad, f: &Fonds, carte: &str, titre: &str, n_ciel: usize) -> Opt
     // une porte regarde celui qui arrive : on entre dos à son sens
     let porte_ = |id: &'static str| Porte { id, p: porte, yaw: (la.to_degrees() + 180.0).rem_euclid(360.0) };
     Some((Scene { nom: titre.into(), formes: fo, images, sons: f.sons.clone(), decor, boites: vec![], plan: Some(plan), depart: nv.depart, portes: vec![porte_("seul"), porte_("ensemble"), porte_("couloir"), Porte { id: "sortie", p: sortie.0, yaw: sortie.1.rem_euclid(360.0) }], voyageur: "", commandes: json!([{"id": "agir", "nom": "Tirer"}, {"id": "servir", "nom": "Ouvrir"}]), reglages_images: regl, figures: Some(f.figures.clone()),
-        reglages: Reglages { largeur: 1.0, hauteur: 56.0 * UH, oeil: 41.0 * UH, marche: 1.5625 / 0.09375 * 35.0 * U, course: 1.5625 / 0.09375 * 35.0 * U / 2.0, saut: 0.0, gravite: 1225.0 * UH, accel_sol: 0.0, accel_air: 0.0, marche_haute: 24.0 * UH, frottement: 0.90625f64.powf(35.0 / 60.0), cote: 0.8 },
+        reglages,
         plus: json!({"jeu": true, "balance": {"oeil": 8.0 * UH, "periode": 20.0 / 35.0, "main": [16.0, 64.0 / 35.0]}}) }, nv))
 }
 fn droite(x: f64, y: f64, dx: f64, dy: f64) -> [f64; 3] { let g = dx.hypot(dy).max(1e-9); [dy / g, -dx / g, (dy * x - dx * y) / g] }
