@@ -70,6 +70,12 @@ touche e
 attends 1.2
 va 25.5 -13
 va 18.5 -8
+va 7 -8
+face 90 1
+touche e
+attends 1.3
+va 4.5 -8
+attends 4.5
 va -10 -8
 va -17 -8
 attends 3"""
