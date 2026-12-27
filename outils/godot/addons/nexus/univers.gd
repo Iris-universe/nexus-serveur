@@ -8,7 +8,7 @@ var la := false; var infos := {}; var lieu := -1
 ## Dans l'univers, pas seulement devant sa porte.
 var dedans := false
 var _formes := {}; var _mats := {}; var _shaders := {}; var _images := {}; var _lots := {}; var _afaire: Array = []; var _suites := {}; var _lampes: Array = []; var _env: WorldEnvironment; var _soleil: DirectionalLight3D
-var _horloges: Image; var _tex_horloges: ImageTexture; var _figures := {}; var _blocs := {}; var _mats_blocs: Array = []; var _blocs_afaire: Array = []; var _sons := {}; var _bruits: Array = []; var _decor: Node3D; var _brise := false
+var _horloges: Image; var _tex_horloges: ImageTexture; var _figures := {}; var _blocs := {}; var _mats_blocs: Array = []; var _blocs_afaire: Array = []; var _sons := {}; var _bruits: Array = []; var _decor: Node3D; var _brise := false; var _suit_horloges := false
 
 func ouvrir(c: RefCounted, e: String) -> void:
 	coeur = c; entree = e; visite = ClassDB.instantiate("NexusVisite"); visite.creer(c, e)
@@ -98,7 +98,7 @@ func _matiere(m: Dictionary, cases: bool) -> ShaderMaterial:
 	var t := _texture(m.image); var s := ShaderMaterial.new(); s.shader = _shader(m, cases, t); s.set_shader_parameter("couleur", Vector4(m.couleur.r, m.couleur.g, m.couleur.b, m.couleur.a)); s.set_shader_parameter("lueur", m.lueur); s.set_shader_parameter("metal", m.metal); s.set_shader_parameter("rugueux", m.rugueux); s.set_shader_parameter("seuil", m.seuil); s.set_shader_parameter("v_par_m", m.v_par_m)
 	if t: s.set_shader_parameter("image", t)
 	if t and t.get_meta("suite") > 0: _suites[s] = m.image
-	if cases: s.set_shader_parameter("horloges", _tex_horloges)
+	if cases: s.set_shader_parameter("horloges", _tex_horloges); _suit_horloges = true
 	if m.nu: var p: Color = infos.get("penombre", Color.BLACK); s.set_shader_parameter("penombre", Vector3(p.r, p.g, p.b))
 	if m.ciel: _pano(s)
 	_mats[cle] = s; return s
@@ -162,7 +162,7 @@ func _bouger() -> void:
 	for k in _lots:
 		if not vus.has(k): _lots[k].visible = false
 	for s in _suites: s.set_shader_parameter("image", _texture(visite.image_en_ce_moment(_suites[s])))
-	var h: PackedFloat32Array = visite.horloges()
+	var h: PackedFloat32Array = visite.horloges() if _suit_horloges else PackedFloat32Array()
 	if h.size() > 1: h.resize(65536); _horloges.set_data(256, 256, false, Image.FORMAT_RF, h.to_byte_array()); _tex_horloges.update(_horloges)
 	if infos.get("jeu", 0):
 		var c: float = visite.clair()

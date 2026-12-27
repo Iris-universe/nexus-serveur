@@ -83,7 +83,9 @@ func _ouvrir() -> void:
 	_ouvre = true; await get_tree().process_frame; await get_tree().process_frame
 	var h := hauteur if hauteur > 0.0 else _haut(joueur); var o := {"nom": nom if nom != "" else str(ProjectSettings.get_setting("application/config/name", "Un jeu")), "id": str(get_path()).md5_text().left(8) if nom == "" else nom, "invitation": ouvert == Qui.SUR_INVITATION, "porte": [global_position.x, global_position.y, global_position.z], "yaw": -rad_to_deg(global_rotation.y), "seul": OS.get_environment("NEXUS_SEUL") == "1",
 		"voyageur": {"hauteur": h, "oeil": h * 0.9, "largeur": h / 3.0, "marche": vitesse, "course": vitesse * 1.6, "gravite": 18.0, "saut": sqrt(2.0 * 18.0 * saut), "marche_haute": h * 0.3}, "sans_soleil": true}
+	# seulement pour un banc d'essai : une adresse fixe, un nom, un serveur voisin réglé à la main
 	if OS.get_environment("NEXUS_ECOUTE") != "": o["ecoute"] = OS.get_environment("NEXUS_ECOUTE")
+	if OS.get_environment("NEXUS_VOISIN") != "": var v := OS.get_environment("NEXUS_VOISIN").split("="); o["voisins"] = {v[1]: v[2]}; o["id"] = v[0]
 	var scene := get_tree().current_scene; o.merge(NexusPartage.Exporter._ciel(scene)); vivant = ClassDB.instantiate("NexusVivant"); vivant.creer(coeur(), JSON.stringify(o)); _partage = NexusPartage.new(); _partage.vivant = vivant; _partage.racine = scene; _partage.seulement_coches = partage == Quoi.SEULEMENT_COCHES; add_child(_partage)
 	for n in get_tree().get_nodes_in_group("nexus_cible"):
 		if n is Node3D and scene.is_ancestor_of(n): vivant.cible(str(scene.get_path_to(n)).right(40), n.global_position, n.get_meta("nexus_rayon", 0.8), n.get_meta("nexus_mot", "Utiliser"))
@@ -154,7 +156,7 @@ func _plan_de(t: Texture2D) -> MeshInstance3D:
 	s.shader.code = "shader_type spatial;\nrender_mode unshaded, cull_disabled, fog_disabled;\nuniform sampler2D vue : source_color, filter_linear; uniform float la;\nvoid fragment() { vec2 p = UV * 6.0; float o = sin(p.x * 3.0 + TIME) * sin(p.y * 4.0 - TIME * 1.3); ALBEDO = mix(vec3(0.05, 0.16, 0.2) + 0.04 * o, texture(vue, SCREEN_UV).rgb, la); }\n"; s.set_shader_parameter("vue", t); q.material_override = s; return q
 
 func _joindre(e: String) -> void:
-	_quitter(); _entree = e; _vue = SubViewport.new(); _vue.own_world_3d = true; _vue.name = "Univers"; _vue.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE; _vue.msaa_3d = get_viewport().msaa_3d; _vue.positional_shadow_atlas_size = 2048; add_child(_vue); _vue.size = get_viewport().get_visible_rect().size; _cam = Camera3D.new(); _vue.add_child(_cam); _cam.current = true; univers = NexusUnivers.new(); _vue.add_child(univers); _plan = _plan_de(_vue.get_texture()); add_child(_plan)
+	_quitter(); _entree = e; _vue = SubViewport.new(); _vue.own_world_3d = true; _vue.name = "Univers"; _vue.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE; _vue.msaa_3d = get_viewport().msaa_3d; _vue.positional_shadow_atlas_size = 2048; add_child(_vue); _vue.size = get_viewport().get_visible_rect().size; _cam = Camera3D.new(); _vue.add_child(_cam); _cam.current = true; univers = NexusUnivers.new(); univers.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; _vue.add_child(univers); _plan = _plan_de(_vue.get_texture()); add_child(_plan)
 	univers.rompu.connect(_rompu); univers.pret.connect(_pret)
 	univers.ouvrir(coeur(), e)
 
@@ -191,7 +193,7 @@ func _process(d: float) -> void:
 		_essai = 1.0; var e := _ou_aller()
 		if e != "" and Time.get_ticks_msec() - _rate.get(e, -99999) > 10000: _joindre(e)
 	if univers and univers.la:
-		var q := global_transform.orthonormalized(); var devant := (q.affine_inverse() * cam.global_position).z > 0.0; _plan.visible = devant or loin < 3.0
+		var q := global_transform.orthonormalized(); _plan.visible = true
 		_viser(_cam, cam, _arrive * q.affine_inverse(), _arrive); univers.figures(_cam.global_transform); _vue.render_target_update_mode = SubViewport.UPDATE_ALWAYS if _plan.visible and loin < 60.0 and cam.is_position_in_frustum(global_position + Vector3.UP) or loin < 4.0 else SubViewport.UPDATE_DISABLED
 		if _vue.size != Vector2i(get_viewport().get_visible_rect().size): _vue.size = get_viewport().get_visible_rect().size
 		if joueur: _passe()
@@ -205,16 +207,16 @@ func _viser(c: Camera3D, de: Camera3D, t: Transform3D, porte: Transform3D) -> vo
 
 func _passe() -> void:
 	var p := global_transform.orthonormalized().affine_inverse() * joueur.global_position; var a := _avant; _avant = p
-	if a == Vector3.INF or a.z <= 0.0 or p.z > 0.0: return
-	var k := a.z / maxf(a.z - p.z, 1e-6); var ou := a.lerp(p, k)
-	if absf(ou.x) < taille.x / 2.0 and ou.y > -0.7 and ou.y < taille.y - 0.2: aller()
+	if a == Vector3.INF or (a.z > 0.0) == (p.z > 0.0): return
+	var k := a.z / (a.z - p.z); var ou := a.lerp(p, k)
+	if absf(ou.x) < taille.x / 2.0 and ou.y > -0.7 and ou.y < taille.y - 0.2: aller(1.0 if a.z > 0.0 else -1.0)
 
-## Le joueur part. Son corps reste à la porte, sans rien recevoir du clavier ; le jeu continue.
-func aller() -> void:
+## Le joueur part. Son corps reste à la porte, sans rien recevoir du clavier ; le jeu continue. `par` : 1 s'il la prend de face, −1 par derrière.
+func aller(par := 1.0) -> void:
 	if univers == null or not univers.la or dehors: return
 	dehors = true; var q := _arrive * global_transform.orthonormalized().affine_inverse(); var v: Vector3 = joueur.velocity if joueur is CharacterBody3D else Vector3.ZERO; var cam := get_viewport().get_camera_3d(); var l := q.basis * (cam.global_basis if cam else global_basis); _tourne = l.get_euler().y; _leve = 0.0; var p := q * joueur.global_position; p.y = _arrive.origin.y + maxf(p.y - _arrive.origin.y, 0.0)
-	if (-Basis(Vector3.UP, _tourne).z).dot(-_arrive.basis.z) < 0.2: _tourne = univers.infos.tourne
-	univers.visite.entrer(p - _arrive.basis.z * 0.05, q.basis * v, _tourne); univers.dedans = true
+	if (-Basis(Vector3.UP, _tourne).z).dot(-_arrive.basis.z * par) < 0.2: _tourne = univers.infos.tourne + (0.0 if par > 0.0 else PI)
+	univers.visite.entrer(p - _arrive.basis.z * 0.05 * par, q.basis * v, _tourne); univers.dedans = true
 	_rendre = [[joueur, joueur.process_mode, joueur.visible]]; joueur.process_mode = Node.PROCESS_MODE_DISABLED; joueur.visible = false
 	# la caméra du jeu a souvent son propre code : il se tait aussi
 	var n: Node = cam
@@ -226,7 +228,8 @@ func aller() -> void:
 	_toile = CanvasLayer.new(); _toile.layer = 127; add_child(_toile); var t := TextureRect.new(); t.texture = _vue.get_texture(); t.set_anchors_preset(Control.PRESET_FULL_RECT); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; _toile.add_child(t); var x := NexusCalques.new(); x.univers = univers; x.set_anchors_preset(Control.PRESET_FULL_RECT); x.mouse_filter = Control.MOUSE_FILTER_IGNORE; _toile.add_child(x); _mot = Label.new(); _mot.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); _mot.position.y -= 90.0; _mot.grow_horizontal = Control.GROW_DIRECTION_BOTH; _mot.add_theme_constant_override("outline_size", 6); _mot.add_theme_color_override("font_outline_color", Color.BLACK); _toile.add_child(_mot)
 	_vue.render_target_update_mode = SubViewport.UPDATE_ALWAYS; _vue.audio_listener_enable_3d = true; _souris = Input.mouse_mode; Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if not piloter else _souris; _pieds = Vector3.INF; parti.emit(univers.visite.nom())
 
-func revenir() -> void:
+## `par` : le côté de la porte où il ressort.
+func revenir(par := 1.0) -> void:
 	if not dehors: return
 	dehors = false; _avant = Vector3.INF; get_viewport().disable_3d = false; Input.mouse_mode = _souris
 	if univers and univers.visite: univers.visite.sortir(); univers.dedans = false
@@ -240,7 +243,7 @@ func revenir() -> void:
 		x[0].process_mode = x[1]
 		if x[2] != null: x[0].visible = x[2]
 	if is_instance_valid(joueur):
-		joueur.global_position = q * Vector3(0, 0.05, 0.6)
+		joueur.global_position = q * Vector3(0, 0.05, 0.6 * par)
 		if joueur is CharacterBody3D: joueur.velocity = Vector3.ZERO
 	_rendre.clear(); revenu.emit()
 
@@ -259,7 +262,7 @@ func _voyager(_d: float) -> void:
 	var h := global_transform.orthonormalized() * _arrive.affine_inverse(); _viser(_cam_retour, _cam, h, global_transform.orthonormalized()); var c: String = v.cible(_cam.global_position, -_cam.global_basis.z, false); _mot.text = c + "  [E]" if c != "" else ""
 	# repasser la porte, dans l'autre sens
 	var l := _arrive.affine_inverse() * ou; var avant := _pieds; _pieds = l
-	if avant != Vector3.INF and avant.z < 0.0 and l.z >= 0.0 and absf(l.x) < taille.x / 2.0 and absf(l.y) < taille.y: revenir(); return
+	if avant != Vector3.INF and (avant.z < 0.0) != (l.z < 0.0) and absf(l.x) < taille.x / 2.0 and absf(l.y) < taille.y: revenir(1.0 if l.z >= 0.0 else -1.0); return
 	var me: String = v.menu()
 	if me != "": _menu(JSON.parse_string(me))
 

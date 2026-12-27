@@ -57,7 +57,7 @@ impl Univers for Chez {
     }
 }
 
-/// `options` : {nom, id, invitation, nouveau_code, seul, porte: [x, y, z], yaw (degrés, par où l'on arrive), ciel, brouillard, voyageur: {marche, course, saut, gravite, …}}.
+/// `options` : {nom, id, invitation, nouveau_code, seul, voisins: {nom: clé} (un serveur réglé à la main), porte: [x, y, z], yaw (degrés, par où l'on arrive), ciel, brouillard, voyageur: {marche, course, saut, gravite, …}}.
 #[no_mangle] pub extern "C" fn nx_vivant_creer(m: *mut Monde, options: *const c_char) -> *mut Vivant { let monde = m as *const Monde; sur(m, ptr::null_mut(), |_| {
     let o: Value = serde_json::from_str(texte(options)).unwrap_or(Value::Null); let n = |i: usize| o["porte"][i].as_f64().filter(|x| x.is_finite()).unwrap_or(0.0); let origine = [n(0), n(1), n(2)]; let yaw = o["yaw"].as_f64().filter(|x| x.is_finite()).unwrap_or(0.0).rem_euclid(360.0);
     let mut scene = Scene::default(); scene.formes.insert("voyageur".into(), monde::voyageur());
@@ -98,6 +98,7 @@ fn quaternion(m: [f32; 9]) -> [f32; 4] { let t = m[0] + m[4] + m[8]; nexus_scene
         let (boites, _) = tokio::task::spawn_blocking(move || monde::solides(&tri, Some([0.0, 0.0]))).await.map_err(|e| e.to_string())??; if let Some(y) = monde::sol(&boites, [0.0; 3], 1.5) { for q in &mut s.portes { q.p[1] = y; } s.depart[1] += y; } else { return Err("la porte n'est pas posée sur un sol".into()); } s.boites = boites;
         let q = p.clone(); let mut r = Options { id: hote::court(o["id"].as_str().unwrap_or(&nom)), ecoute: o["ecoute"].as_str().unwrap_or("127.0.0.1:0").into(), nom: Some(nom), salon, interne: Some(interne()), arreter: Some(fin), ouvert: Some(Box::new(move |x| q.lock().unwrap().ouvert = Some(x))), ..Default::default() };
         if !seul { hote::chez_soi(&mut r, o["invitation"] != json!(false), o["nouveau_code"] == json!(true)).map_err(|e| e.to_string())?; } else { r.interne = None; }
+        for (k, x) in o["voisins"].as_object().into_iter().flatten() { if let Some(x) = x.as_str() { r.voisins.insert(k.clone(), x.into()); } }
         let u = Chez { scene: Mutex::new(Some(s)), p: p.clone(), origine, version: 0, heure: 0.0, choses: vec![], os: vec![], murs: vec![], vus: HashMap::new(), visees, noms: HashMap::new() }; serveur::servir(Box::new(u), r).await.map_err(|e| e.to_string()) }.await;
         let mut q = q.lock().unwrap(); q.ouvert = None; q.venus.clear(); if let Err(e) = r { q.souci = e; } }); true }) }
 
