@@ -26,10 +26,10 @@ final class Scenes {
     static void franchir(ServerPlayer j, Reseau.Seuils f) {
         if (!f.dedans()) { Couloirs.ramener(j, "à sa demande"); revenir(j); return; }
         if (!(j.level().getEntity(f.porte()) instanceof Porte p) || p.scene().isEmpty() || !p.ouverte() || p.distanceToSqr(j) > 100 || !j.isAlive() || j.isSpectator()) { PacketDistributor.sendToPlayer(j, new Reseau.Seuils(f.porte(), false)); return; }
-        if (AILLEURS.put(j.getUUID(), f.porte()) == null) { j.stopRiding(); j.stopUsingItem(); dire(j); if (!p.couloir().isEmpty()) Couloirs.entrer(j, p); }
+        if (AILLEURS.put(j.getUUID(), f.porte()) == null) { j.stopRiding(); j.stopUsingItem(); dire(j); Failles.est(j, p.vers()); if (!p.couloir().isEmpty()) Couloirs.entrer(j, p); }
     }
     static void sortir(ServerPlayer j) { revenir(j); }
-    private static void revenir(ServerPlayer j) { if (AILLEURS.remove(j.getUUID()) != null) dire(j); }
+    private static void revenir(ServerPlayer j) { if (AILLEURS.remove(j.getUUID()) != null) { dire(j); Failles.est(j, null); } }
     private static void dire(ServerPlayer j) { for (ServerPlayer x : j.server.getPlayerList().getPlayers()) montrer(x); }
     private static void montrer(ServerPlayer x) { if (x.connection.hasChannel(Reseau.Absents.T)) PacketDistributor.sendToPlayer(x, new Reseau.Absents(AILLEURS.keySet().stream().limit(256).toList())); }
 
@@ -43,7 +43,7 @@ final class Scenes {
         jeu.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> { if (e.getEntity() instanceof ServerPlayer j) { revenir(j); Preparation.partir(j); } });
         jeu.addListener((PlayerEvent.PlayerChangedDimensionEvent e) -> { if (e.getEntity() instanceof ServerPlayer j && !Couloirs.tenu(j)) revenir(j); });
         jeu.addListener((PlayerEvent.PlayerRespawnEvent e) -> { if (e.getEntity() instanceof ServerPlayer j) revenir(j); });
-        jeu.addListener((net.neoforged.neoforge.event.server.ServerStoppedEvent e) -> { AILLEURS.clear(); Preparation.vider(); });
+        jeu.addListener((net.neoforged.neoforge.event.server.ServerStoppedEvent e) -> { AILLEURS.clear(); Preparation.vider(); Failles.vider(); });
     }
     private Scenes() {}
 }

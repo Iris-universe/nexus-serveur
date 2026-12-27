@@ -29,6 +29,8 @@ public class Porte extends Entity {
     private static final EntityDataAccessor<Boolean> OUVERTE = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.BOOLEAN), VOIT = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> LARGEUR = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.INT), HAUTEUR = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.INT);
     /** Heure du monde où elle se fermera faute de courant ; 0 : on n'en voit pas la fin. */ private static final EntityDataAccessor<Long> FIN = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.LONG);
+    /** Une faille (Failles) : son contour (scene/Contour) ; où elle en est, 0 la fissure, 1 ouverte, 2 elle se referme ; à qui elle est ; quand elle s'est ouverte. */ private static final EntityDataAccessor<String> FORME = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.STRING), A = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<Integer> ETAT = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.INT); private static final EntityDataAccessor<Long> NEE = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.LONG);
     private Miroir miroir;
     private final Set<UUID> prets = new HashSet<>();
     private List<Entity> fenetres = List.of();
@@ -89,16 +91,34 @@ public class Porte extends Entity {
     public float taille, tailleAvant;
 
     public Porte(EntityType<? extends Porte> t, Level l) { super(t, l); noPhysics = true; setNoGravity(true); }
-    @Override protected void defineSynchedData(SynchedEntityData.Builder b) { b.define(SORTE, Acces.SIMPLE); b.define(NOM, ""); b.define(OUVERTE, true); b.define(VOIT, false); b.define(LARGEUR, 0); b.define(HAUTEUR, 0); b.define(FIN, 0L); b.define(SCENE, ""); }
+    @Override protected void defineSynchedData(SynchedEntityData.Builder b) { b.define(SORTE, Acces.SIMPLE); b.define(NOM, ""); b.define(OUVERTE, true); b.define(VOIT, false); b.define(LARGEUR, 0); b.define(HAUTEUR, 0); b.define(FIN, 0L); b.define(SCENE, ""); b.define(FORME, ""); b.define(A, ""); b.define(ETAT, 1); b.define(NEE, 0L); }
     public String scene() { return entityData.get(SCENE); }
     /** Le jeu a cette scène sous la main et la dessine dans le cadre (client/Ailleurs). */ public boolean montre;
     public String sorte() { return entityData.get(SORTE); }
     public String destination() { return entityData.get(NOM); }
-    public boolean ouverte() { return entityData.get(OUVERTE); }
+    public boolean ouverte() { return entityData.get(OUVERTE) && (etat() == 1 || !faille()); }
     /** On voit l'autre monde dans le cadre (Fenetre). */
     public boolean voit() { return entityData.get(VOIT) || montre; }
     /** Seulement la fenêtre d'un autre Minecraft. */ public boolean fenetre() { return entityData.get(VOIT); }
     public Adresse vers() { return vers; }
+    // --- une faille (Failles) ---
+    public String forme() { return entityData.get(FORME); } public boolean faille() { return !forme().isEmpty(); } public int etat() { return entityData.get(ETAT); } public String a() { return entityData.get(A); }
+    /** Depuis combien de ticks elle est ouverte. */ public long age() { return level().getGameTime() - entityData.get(NEE); }
+    /** Chez le joueur : son image prend ce contour. */ public Porte forme(String f) { entityData.set(FORME, f); return this; }
+    private boolean accusee; private int attente, fermeture; /** Le jeu de celui qui l'ouvre a déjà ce qu'il y a derrière. */ void accuser() { accusee = true; }
+    /** L'accès est déjà vérifié. etat 0 : elle attend d'être prête pour s'ouvrir, et pose son double à ce moment-là. */
+    static Porte faille(ServerLevel l, Vec3 ou, float yaw, Adresse vers, String forme, UUID paire, UUID a, int etat, long ms) {
+        Porte p = new Porte(Registre.PORTE.get(), l); p.vers = vers; p.libre = true; p.paire = paire; p.fin = System.currentTimeMillis() + ms; p.moveTo(ou.x, ou.y, ou.z, yaw, 0); p.entityData.set(SORTE, Acces.TABLETTE); p.entityData.set(NOM, Voisins.nom(vers)); p.entityData.set(FORME, forme); p.entityData.set(A, a == null ? "" : a.toString()); p.entityData.set(ETAT, etat); p.entityData.set(NEE, l.getGameTime()); String s = Scenes.entree(vers); if (!s.isEmpty()) p.entityData.set(SCENE, s); return l.addFreshEntity(p) ? p : null;
+    }
+    /** La fissure est là ; elle ne s'écarte que quand on peut passer sans rien attendre. */
+    private void preparer(ServerLevel l) {
+        ServerPlayer j = a().isEmpty() ? null : l.getServer().getPlayerList().getPlayer(UUID.fromString(a())); if (j == null) { eteindre(); return; } boolean pret;
+        if (Scenes.est(vers)) { if (scene().isEmpty()) entityData.set(SCENE, Scenes.entree(vers)); if (tickCount % 10 == 1) Preparation.viser(l, position(), 48, vers); pret = accusee = Preparation.avance(j, vers) >= 1; if (tickCount < 10) return; /* ce qu'il en disait avant, son jeu vient de le redire */ }
+        else if (!Fenetre.POSSIBLE) { pret = accusee = !vers.ici() || Miroir.pret(l.getServer().getLevel(vers.cle()), new net.minecraft.world.level.ChunkPos(BlockPos.containing(vers.x(), 0, vers.z())), 2); } else pret = !fenetres.isEmpty();
+        if (pret && (accusee || ++attente > 60)) { entityData.set(ETAT, 1); entityData.set(NEE, l.getGameTime()); fin = System.currentTimeMillis() + Failles.DUREE; Adresse retour = Adresse.ici(l, position());
+            if (!vers.ici()) { if (!Scenes.est(vers)) Voisins.fendre(vers, retour, paire, fin, getYRot(), forme()); } else { ServerLevel w = l.getServer().getLevel(vers.cle()); faille(w, arrivee(w, vers), getYRot(), retour, forme(), paire, null, 1, Failles.DUREE); } }
+        else if (tickCount > Failles.PATIENCE) { Failles.dire(j, "L'autre côté ne répond pas"); eteindre(); }
+    }
     // --- le bout d'un couloir (Couloirs) ---
     private String couloir = ""; private boolean fond; String couloir() { return couloir; } /** La sortie, pas l'entrée. */ boolean fond() { return fond; }
     /** null si elle est posée, sinon pourquoi non. */
@@ -167,7 +187,7 @@ public class Porte extends Entity {
     private boolean traverse(ServerPlayer j) {
         Vec3 n = normale(), o = j.position().subtract(position()), a = avant.put(j.getUUID(), o); if (a == null) return getBoundingBox().intersects(j.getBoundingBox()); // apparu dedans
         Vec3 pas = o.subtract(a), bientot = o.add(pas.scale(1.5)); double d = a.dot(n), e = bientot.dot(n); if (d * e > 0 || d == 0 || pas.lengthSqr() < 1e-8) return false;
-        Vec3 c = a.lerp(bientot, d / (d - e)); return Math.abs(c.x * -n.z + c.z * n.x) < (grande() ? largeur() / 2.0 - .1 : .8) && c.y > -1.2 && c.y < (grande() ? hauteur() - .1 : 2.2);
+        Vec3 c = a.lerp(bientot, d / (d - e)); return Math.abs(c.x * -n.z + c.z * n.x) < (grande() ? largeur() / 2.0 - .1 : faille() ? .6 : .8) && c.y > -1.2 && c.y < (grande() ? hauteur() - .1 : 2.2);
     }
 
     // --- une porte vue par une autre porte (docs/PORTES.md) ------------------------------------------------------------------------
@@ -204,6 +224,7 @@ public class Porte extends Entity {
         super.tick();
         if (level().isClientSide) { tailleAvant = taille; taille += ((ouverte() ? 1 : .25f) - taille) * .18f; return; }
         ServerLevel l = (ServerLevel) level(); if (par != null) return; dernier = l.getServer().getTickCount(); suivre();
+        if (faille()) { if (etat() == 2) { if (++fermeture > 11) discard(); else if (Fenetre.POSSIBLE && tickCount % 10 == 5 && !Scenes.est(vers)) regarder(l); return; } if (etat() == 0 && !isRemoved()) preparer(l); if (etat() == 2) return; }
         Fermee dit = paire == null ? null : FERMEES.get(paire); if (vers == null || fin > 0 && System.currentTimeMillis() >= fin || dit != null && (dit.de.isEmpty() || dit.de.equals(vers.univers())) || pupitre != null && finie(l)) { eteindre(); return; }
         if (pupitre == null && !libre && sorte().equals(Acces.SIMPLE)) { spawnAtLocation(new ItemStack(Registre.O_PORTE.get())); eteindre(); return; }   // une porte simple d'avant la 0.12 : rendue, à déballer
         if (tickCount % 20 == 1 && ouverte()) Horizon.porte(vers, l.getServer().overworld().getGameTime());
@@ -223,7 +244,7 @@ public class Porte extends Entity {
         // son jeu se connecte là-bas pendant qu'il approche : à la porte, il n'y a plus rien à attendre
         if (!vers.ici() && tickCount % 20 == 4 && ouverte() && Voisins.voisin(vers.univers()) instanceof Voisins.Voisin v && !v.entree.isEmpty()) for (ServerPlayer j : l.players()) if (j.distanceToSqr(this) < Fenetre.PRES * Fenetre.PRES && j.isAlive() && j.connection.hasChannel(Reseau.Approche.T) && prochaine(j)) Voisins.annoncer(v, j.getUUID(), () -> { if (!j.hasDisconnected()) net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(j, new Reseau.Approche(v.entree)); });
         if (miroir != null && !miroir.dort) { miroir.tour(l.getServer()); miroir.ecouter(l.getPlayers(j -> j.distanceToSqr(this) < 18 * 18)); }
-        if (Fenetre.POSSIBLE && tickCount % 10 == 5) regarder(l);
+        if (Fenetre.POSSIBLE && (tickCount % 10 == 5 || etat() == 0 && tickCount % 2 == 1)) regarder(l);
         if (!ouverte()) return;
         AABB pres = getBoundingBox().inflate(1.5); avant.keySet().removeIf(u -> !(l.getPlayerByUUID(u) instanceof Player j) || !pres.intersects(j.getBoundingBox()));
         for (ServerPlayer j : l.players().toArray(ServerPlayer[]::new)) {
@@ -248,14 +269,16 @@ public class Porte extends Entity {
             ServerLevel w = l.getServer().getLevel(p.vers.cle()); if (w == null || !w.hasChunkAt(BlockPos.containing(p.vers.x(), 0, p.vers.z()))) continue; BlockPos q = BlockPos.containing(arrivee(w, p.vers).add(c.subtract(p.position()))).relative(d); if (w.isLoaded(q)) return new Suite(w, q); }
         return null;
     }
+    /** Une faille n'attend pas le terrain d'en face : elle le demande, et regarde quand il est là. */
+    private ServerLevel la(ServerLevel w, Adresse a) { return w == null || !faille() || !fenetres.isEmpty() || Miroir.pret(w, new net.minecraft.world.level.ChunkPos(BlockPos.containing(a.x(), 0, a.z())), 2) ? w : null; }
     private void regarder(ServerLevel l) {
-        boolean la = !fenetres.isEmpty() && fenetres.stream().noneMatch(Entity::isRemoved), montree = l.getServer().getTickCount() <= vue; int r = la ? Fenetre.LOIN : Fenetre.PRES; List<ServerPlayer> ici = par != null ? List.of() : l.getPlayers(j -> j.isAlive() && !j.isSpectator() && j.distanceToSqr(this) < r * r);
-        boolean moi = ouverte() && (!ici.isEmpty() || par == null && miroir != null && miroir.habite()), pres = moi || ouverte() && montree && !muette; if (!montree) yeux = List.of();
+        boolean la = !fenetres.isEmpty() && fenetres.stream().noneMatch(Entity::isRemoved), montree = l.getServer().getTickCount() <= vue; int r = la ? Fenetre.LOIN : Fenetre.PRES; boolean vive = entityData.get(OUVERTE); List<ServerPlayer> ici = par != null ? List.of() : l.getPlayers(j -> j.isAlive() && !j.isSpectator() && j.distanceToSqr(this) < r * r);
+        boolean moi = vive && (!ici.isEmpty() || par == null && miroir != null && miroir.habite()), pres = moi || vive && montree && !muette; if (!montree) yeux = List.of();
         long t = l.getServer().getTickCount(); if (pres) vuLe = t; if (miroir != null && miroir.ferme()) miroir = null; if (pres && !vers.ici() && miroir == null) miroir = Miroir.ouvrir(vers, par);
         // celui qui revient sur ses pas la retrouve ouverte
-        if (miroir != null) { miroir.dort = !pres; if (!pres && t - vuLe > (ouverte() ? 1200 : 0)) { miroir.fermer(); miroir = null; } }
+        if (miroir != null) { miroir.dort = !pres; if (!pres && t - vuLe > (vive ? 1200 : 0)) { miroir.fermer(); miroir = null; } }
         if (miroir != null) { Set<ServerPlayer> q = new LinkedHashSet<>(yeux); q.addAll(l.getPlayers(j -> j.distanceToSqr(this) < Fenetre.LOIN * Fenetre.LOIN)); miroir.montrer(List.copyOf(q)); }
-        Adresse a = vers.ici() ? vers : miroir != null ? miroir.chez() : null; ServerLevel w = !pres ? null : a != null ? l.getServer().getLevel(a.cle()) : miroir != null ? miroir.monde() : null; Vec3 c = w == null ? null : a != null ? arrivee(w, a) : miroir.arrivee();
+        Adresse a = vers.ici() ? vers : miroir != null ? miroir.chez() : null; ServerLevel w = !pres ? null : a != null ? la(l.getServer().getLevel(a.cle()), a) : miroir != null ? miroir.monde() : null; Vec3 c = w == null ? null : a != null ? arrivee(w, a) : miroir.arrivee();
         if (pres && !la) { Fenetre.fermer(fenetres); fenetres = w == null ? List.of() : Fenetre.ouvrir(l, this, w, c); entityData.set(VOIT, !fenetres.isEmpty()); }
         else if (!pres && !fenetres.isEmpty()) { Fenetre.fermer(fenetres); fenetres = List.of(); entityData.set(VOIT, false); }
         // celui qui marche déjà dans le décor voit encore ses portes, le temps que l'autre serveur l'accueille
@@ -289,7 +312,7 @@ public class Porte extends Entity {
     }
     /** Fermée à la main : son double aussi, ici ou sur l'autre machine. */
     void fermer() { if (pupitre != null) { return; } if (paire != null && vers != null) { fermerPaire(paire, ""); if (!vers.ici()) Voisins.fermerPaire(vers.univers(), paire, fin); } eteindre(); }
-    private void eteindre() { level().playSound(null, getX(), getY(), getZ(), SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(), SoundSource.BLOCKS, .6f, 1.5f); discard(); }
+    private void eteindre() { if (faille()) { if (etat() != 2) { fermeture = 0; entityData.set(ETAT, 2); } return; } level().playSound(null, getX(), getY(), getZ(), SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(), SoundSource.BLOCKS, .6f, 1.5f); discard(); }
     /** Clic gauche : celle d'une tablette se referme. Un portail se ferme à son cadre. */
     @Override public boolean hurt(DamageSource s, float f) {
         if (par != null || pupitre != null || grande() || sorte().equals(Acces.COULOIR)) return false; if (level().isClientSide || isRemoved()) return true;
@@ -298,6 +321,6 @@ public class Porte extends Entity {
     }
     @Override public boolean isPickable() { return !isRemoved() && !grande(); }
     @Override public Component getName() { return Component.literal(destination().isEmpty() ? "Porte" : destination()); }
-    @Override protected void addAdditionalSaveData(CompoundTag t) { t.putString("sorte", sorte()); t.putString("nom", destination()); t.putLong("fin", fin); t.putBoolean("libre", libre); if (!couloir.isEmpty()) { t.putString("couloir", couloir); t.putBoolean("fond", fond); if (grande()) { t.putInt("w", largeur()); t.putInt("h", hauteur()); } } if (pupitre != null) { t.putLong("pupitre", pupitre.asLong()); t.putBoolean("origine", origine); t.putInt("w", largeur()); t.putInt("h", hauteur()); t.putInt("aw", autreL); t.putInt("ah", autreH); } if (paire != null) t.putUUID("paire", paire); if (vers != null) Adresse.CODEC.encodeStart(NbtOps.INSTANCE, vers).ifSuccess(x -> t.put("vers", x)); }
-    @Override protected void readAdditionalSaveData(CompoundTag t) { couloir = t.getString("couloir"); fond = t.getBoolean("fond"); entityData.set(SORTE, !couloir.isEmpty() ? Acces.COULOIR : t.getString("sorte").equals(Acces.TABLETTE) ? Acces.TABLETTE : Acces.SIMPLE); if (!couloir.isEmpty() && t.getInt("w") > 0) { entityData.set(LARGEUR, Math.clamp(t.getInt("w"), 1, Cadre.MAX)); entityData.set(HAUTEUR, Math.clamp(t.getInt("h"), Cadre.HAUT, Cadre.MAX)); } entityData.set(NOM, t.getString("nom")); libre = t.getBoolean("libre"); pupitre = t.contains("pupitre") ? BlockPos.of(t.getLong("pupitre")) : null; origine = t.getBoolean("origine"); if (pupitre != null) { entityData.set(LARGEUR, t.contains("w") ? Math.clamp(t.getInt("w"), 1, Cadre.MAX) : 3); entityData.set(HAUTEUR, t.contains("h") ? Math.clamp(t.getInt("h"), Cadre.HAUT, Cadre.MAX) : 3); autreL = t.getInt("aw"); autreH = t.getInt("ah"); } fin = t.contains("fin") ? t.getLong("fin") : t.getInt("reste") > 0 ? System.currentTimeMillis() + t.getInt("reste") * 50L : 0; paire = t.hasUUID("paire") ? t.getUUID("paire") : null; vers = Adresse.CODEC.parse(NbtOps.INSTANCE, t.get("vers")).result().orElse(null); }
+    @Override protected void addAdditionalSaveData(CompoundTag t) { t.putString("sorte", sorte()); t.putString("nom", destination()); t.putLong("fin", fin); t.putBoolean("libre", libre); if (faille()) t.putString("forme", forme()); if (!couloir.isEmpty()) { t.putString("couloir", couloir); t.putBoolean("fond", fond); if (grande()) { t.putInt("w", largeur()); t.putInt("h", hauteur()); } } if (pupitre != null) { t.putLong("pupitre", pupitre.asLong()); t.putBoolean("origine", origine); t.putInt("w", largeur()); t.putInt("h", hauteur()); t.putInt("aw", autreL); t.putInt("ah", autreH); } if (paire != null) t.putUUID("paire", paire); if (vers != null) Adresse.CODEC.encodeStart(NbtOps.INSTANCE, vers).ifSuccess(x -> t.put("vers", x)); }
+    @Override protected void readAdditionalSaveData(CompoundTag t) { couloir = t.getString("couloir"); fond = t.getBoolean("fond"); entityData.set(FORME, t.getString("forme")); entityData.set(SORTE, !couloir.isEmpty() ? Acces.COULOIR : t.getString("sorte").equals(Acces.TABLETTE) ? Acces.TABLETTE : Acces.SIMPLE); if (!couloir.isEmpty() && t.getInt("w") > 0) { entityData.set(LARGEUR, Math.clamp(t.getInt("w"), 1, Cadre.MAX)); entityData.set(HAUTEUR, Math.clamp(t.getInt("h"), Cadre.HAUT, Cadre.MAX)); } entityData.set(NOM, t.getString("nom")); libre = t.getBoolean("libre"); pupitre = t.contains("pupitre") ? BlockPos.of(t.getLong("pupitre")) : null; origine = t.getBoolean("origine"); if (pupitre != null) { entityData.set(LARGEUR, t.contains("w") ? Math.clamp(t.getInt("w"), 1, Cadre.MAX) : 3); entityData.set(HAUTEUR, t.contains("h") ? Math.clamp(t.getInt("h"), Cadre.HAUT, Cadre.MAX) : 3); autreL = t.getInt("aw"); autreH = t.getInt("ah"); } fin = t.contains("fin") ? t.getLong("fin") : t.getInt("reste") > 0 ? System.currentTimeMillis() + t.getInt("reste") * 50L : 0; paire = t.hasUUID("paire") ? t.getUUID("paire") : null; vers = Adresse.CODEC.parse(NbtOps.INSTANCE, t.get("vers")).result().orElse(null); }
 }

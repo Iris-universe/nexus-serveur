@@ -24,9 +24,9 @@ final class Fenetre {
         List<Entity> r = new ArrayList<>(); double a = Math.toRadians(p.getYRot());
         for (int s = -1; s <= 1; s += 2) {
             Entity e = type.create(l); if (e == null) break; CompoundTag t = new CompoundTag(); ListTag pos = new ListTag(); for (double v : new double[]{p.getX(), p.getY() + p.milieu(), p.getZ()}) pos.add(DoubleTag.valueOf(v)); t.put("Pos", pos);
-            t.putDouble("width", p.grande() ? p.largeur() : 2 * MOITIE_L); t.putDouble("height", p.grande() ? p.hauteur() : 2 * MOITIE_H); vecteur(t, "axisW", new Vec3(s * Math.cos(a), 0, s * Math.sin(a))); vecteur(t, "axisH", new Vec3(0, 1, 0)); vecteur(t, "destination", arrivee.add(0, p.milieu(), 0)); t.putString("dimensionTo", Acces.nom(vers));
+            nexus.scene.Contour f = nexus.scene.Contour.lire(p.forme()); t.putDouble("width", p.grande() ? p.largeur() : 2 * (f != null ? f.large() : MOITIE_L)); t.putDouble("height", p.grande() ? p.hauteur() : 2 * (f != null ? f.haute(MILIEU) : MOITIE_H)); vecteur(t, "axisW", new Vec3(s * Math.cos(a), 0, s * Math.sin(a))); vecteur(t, "axisH", new Vec3(0, 1, 0)); vecteur(t, "destination", arrivee.add(0, p.milieu(), 0)); t.putString("dimensionTo", Acces.nom(vers));
             for (String k : List.of("teleportable", "interactable", "hasCrossPortalCollision", "fuseView")) t.putBoolean(k, false); for (String k : List.of("doRenderPlayer", "isVisible")) t.putBoolean(k, true);
-            t.putDouble("scale", 1); t.putDouble("rotationA", 1); t.putString("portalTag", "nexus"); if (!p.grande()) t.put("portalShape", ovale());
+            t.putDouble("scale", 1); t.putDouble("rotationA", 1); t.putString("portalTag", "nexus"); if (!p.grande()) t.put("portalShape", f != null ? contour(f, s) : ovale());
             e.load(t); NOTRES.add(e.getUUID()); if (l.addFreshEntity(e)) r.add(e); else NOTRES.remove(e.getUUID());
         }
         return r;
@@ -49,6 +49,11 @@ final class Fenetre {
     private static CompoundTag ovale() {
         ListTag p = new ListTag(), t = new ListTag(); int n = 28; p.add(DoubleTag.valueOf(0)); p.add(DoubleTag.valueOf(0));
         for (int i = 0; i < n; i++) { p.add(DoubleTag.valueOf(Math.cos(i * 2 * Math.PI / n))); p.add(DoubleTag.valueOf(Math.sin(i * 2 * Math.PI / n))); for (int k : new int[]{0, 1 + i, 1 + (i + 1) % n}) t.add(IntTag.valueOf(k)); }
+        CompoundTag m = new CompoundTag(), o = new CompoundTag(); m.put("pointCoords", p); m.put("triangles", t); o.putString("type", "specialFlat"); o.put("shape", m); return o;
+    }
+    /** Un contour quelconque, vu par cette face : l'autre le voit à l'envers. */
+    private static CompoundTag contour(nexus.scene.Contour k, int s) {
+        ListTag p = new ListTag(), t = new ListTag(); float w = k.large(), h = k.haute(MILIEU); for (int i = 0; i < k.xy.length; i += 2) { p.add(DoubleTag.valueOf(s * k.xy[i] / w)); p.add(DoubleTag.valueOf((k.xy[i + 1] - MILIEU) / h)); } int[] x = k.triangles; for (int i = 0; i < x.length; i += 3) for (int q : s > 0 ? new int[]{x[i], x[i + 1], x[i + 2]} : new int[]{x[i], x[i + 2], x[i + 1]}) t.add(IntTag.valueOf(q));
         CompoundTag m = new CompoundTag(), o = new CompoundTag(); m.put("pointCoords", p); m.put("triangles", t); o.putString("type", "specialFlat"); o.put("shape", m); return o;
     }
     private static void vecteur(CompoundTag t, String k, Vec3 v) { t.putDouble(k + "X", v.x); t.putDouble(k + "Y", v.y); t.putDouble(k + "Z", v.z); }

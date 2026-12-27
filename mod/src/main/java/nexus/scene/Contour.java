@@ -4,7 +4,7 @@ import java.util.*;
 
 /**
  * Le bord d'un passage, de n'importe quelle forme : des points en mètres, x vers la droite de la porte, y depuis son sol. Une donnée, écrite dans une phrase courte :
- * « faille:GRAINE » (une déchirure, différente à chaque graine et la même pour tous), ou « x,y x,y … » (un contour dessiné par un univers).
+ * « faille:GRAINE » (une déchirure, différente à chaque graine et la même pour tous), ou « x,y x,y … » (un contour dessiné par un univers ; « GRAINE|x,y … » en distingue deux du même dessin).
  * Il s'ouvre et se ferme : chaque point part de sa racine, sur la fissure. Sans rien de Minecraft ni de la carte graphique.
  */
 public final class Contour {
@@ -18,7 +18,7 @@ public final class Contour {
     public static String faille(long graine) { return "faille:" + graine; }
     /** null : ce n'est pas un contour. */
     public static Contour lire(String s) {
-        if (s == null || s.isEmpty() || s.length() > LONG) return null; synchronized (CONNUS) { if (CONNUS.containsKey(s)) return CONNUS.get(s); Contour c = null; try { c = s.startsWith("faille:") ? new Contour(Long.parseLong(s.substring(7))) : new Contour(points(s)); } catch (IllegalArgumentException e) { /* pas un contour */ } CONNUS.put(s, c); return c; }
+        if (s == null || s.isEmpty() || s.length() > LONG) return null; synchronized (CONNUS) { if (CONNUS.containsKey(s)) return CONNUS.get(s); Contour c = null; try { c = s.startsWith("faille:") ? new Contour(Long.parseLong(s.substring(7))) : new Contour(points(s.substring(s.indexOf('|') + 1))); } catch (IllegalArgumentException e) { /* pas un contour */ } CONNUS.put(s, c); return c; }
     }
     private static final Map<String, Contour> CONNUS = new LinkedHashMap<>(16, .75f, true) { @Override protected boolean removeEldestEntry(Map.Entry<String, Contour> e) { return size() > 64; } };
     private static float[] points(String s) {
@@ -62,6 +62,8 @@ public final class Contour {
         int n = 3 + r.nextInt(2); float[] p = new float[n * 2]; p[0] = x; p[1] = y; for (int i = 1; i < n; i++) { double b = a + (i % 2 * 2 - 1) * (.25 + .5 * r.nextFloat()); x += (float) Math.cos(b) * l / (n - 1) * 1.6f; y += (float) Math.sin(b) * l / (n - 1) * 1.6f; p[i * 2] = x; p[i * 2 + 1] = y; } float fin = Math.min(1, ne + .3f); branches.add(new Branche(bord, p, ne, fin));
         if (reste > 0 && r.nextInt(3) > 0) { int i = 1 + r.nextInt(n - 1); branche(r, bord, p[i * 2], p[i * 2 + 1], a + (r.nextBoolean() ? .9 : -.9), l * .6f, ne + (fin - ne) * i / (n - 1), reste - 1); }
     }
+    /** La plus petite moitié de rectangle, autour de ce milieu, qui le contient. */
+    public float large() { float m = 0; for (int i = 0; i < xy.length; i += 2) m = Math.max(m, Math.abs(xy[i])); return m * 1.02f; } public float haute(double milieu) { float m = 0; for (int i = 1; i < xy.length; i += 2) m = Math.max(m, (float) Math.abs(xy[i] - milieu)); return m * 1.02f; }
     /** Le bord, ouvert à k (0 : la fissure seule, 1 : en grand). */
     public float[] a(float k, float[] r) { if (r == null || r.length != xy.length) r = new float[xy.length]; for (int i = 0; i < r.length; i++) r[i] = racine[i] + (xy[i] - racine[i]) * k; return r; }
     /** Ce point est-il dans le passage grand ouvert ? */

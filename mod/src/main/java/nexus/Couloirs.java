@@ -59,8 +59,8 @@ public final class Couloirs extends SavedData {
 
     // --- les traversées en cours --------------------------------------------------------------------------------------------------
     private static final class Traversee {
-        final UUID numero = UUID.randomUUID(); final Couloir c; final Voisins.Voisin v; final Bout de, vers; final Adresse retour; final float yaw, pitch; /** De quel côté du cadre il est entré. */ final int cote;
-        boolean ouverte, loin, demande, saut; int sursis, prochain; Vec3 ancre, cadre; ServerLevel monde; Miroir miroir;
+        final UUID numero = UUID.randomUUID(); final Couloir c; final Voisins.Voisin v; final Bout de; Bout vers; final Adresse retour; final float yaw, pitch; /** De quel côté du cadre il est entré. */ final int cote;
+        boolean ouverte, loin, demande, saut; int sursis, prochain; /** Une faille, pas un couloir posé : son contour, la scène d'où il regarde, et sa jumelle de ce côté-ci. */ String forme = ""; Adresse scene; Porte jumelle; UUID paire; boolean finie; Vec3 ancre, cadre; ServerLevel monde; Miroir miroir;
         Traversee(Couloir c, Voisins.Voisin v, Bout de, Bout vers, Adresse retour, float yaw, float pitch, int cote) { this.cote = cote; this.c = c; this.v = v; this.de = de; this.vers = vers; this.retour = retour; this.yaw = yaw; this.pitch = pitch; }
         void fermer() { if (miroir != null) { miroir.fermer(); miroir = null; } }
     }
@@ -75,16 +75,23 @@ public final class Couloirs extends SavedData {
         Traversee t = new Traversee(c, v, de, vers, Adresse.ici(l, d), j.getYRot(), j.getXRot(), cote); arreter(j); EN_COURS.put(j.getUUID(), t);
         PacketDistributor.sendToPlayer(j, new Reseau.Traversee(t.numero.toString(), Univers.id(), Multivers.publique(), vers.scene, c.oblige));
     }
+    /** Une faille ouverte dans une scène vers un Minecraft : la même traversée, sans rien d'obligé. On peut y renoncer : le corps revient alors à A, et lui reste dans la scène. */
+    static boolean fendre(ServerPlayer j, Adresse vers, String forme, Adresse scene) {
+        Voisins.Voisin v = Voisins.voisin(scene.univers()); if (v == null || tenu(j) || !j.connection.hasChannel(Reseau.Traversee.T)) return false; Couloir c = new Couloir("(faille)"); c.univers = v.id; c.oblige = false; Adresse ici = Adresse.ici(j.level(), j.position());
+        Traversee t = new Traversee(c, v, new Bout(ici, j.getYRot(), "", 0, 0), new Bout(vers, net.minecraft.util.Mth.wrapDegrees(j.getYRot() + 180), Failles.NOM, 0, 0), ici, j.getYRot(), j.getXRot(), 1); t.forme = forme; t.scene = scene; t.paire = UUID.randomUUID(); EN_COURS.put(j.getUUID(), t);
+        PacketDistributor.sendToPlayer(j, new Reseau.Traversee(t.numero.toString(), Univers.id(), "", Failles.NOM, false)); return true;
+    }
+    static void recoudre(ServerPlayer j) { Traversee t = EN_COURS.get(j.getUUID()); if (t == null || t.forme.isEmpty() || t.finie || t.sursis > 0) return; t.finie = true; t.demande = false; t.prochain = Math.max(t.prochain, j.server.getTickCount() + 12); if (t.jumelle != null) t.jumelle.fermer(); else if (t.loin && !t.vers.ou.ici()) Voisins.fermerPaire(t.vers.ou.univers(), t.paire, System.currentTimeMillis() + Failles.DUREE); }
     /** Ce que son jeu rapporte. Il ne fait que porter les mots de l'univers : sans leur signature, rien ne s'ouvre. */
     static void dire(ServerPlayer j, Reseau.Issue m) {
         Traversee t = EN_COURS.get(j.getUUID()); if (t == null) return;
         switch (m.quoi()) {
             case "ouverte" -> { if (scelle(t, m)) t.ouverte = true; }
             case "fermee" -> { t.ouverte = false; t.demande = false; }
-            case "la" -> t.demande = t.ouverte || !t.c.oblige;
+            case "la" -> t.demande = !t.finie && ( t.ouverte || !t.c.oblige);
             case "ici" -> { if (t.sursis == 0 && !t.saut) t.demande = false; }
-            case "saut" -> { if (!t.c.oblige) t.saut = t.demande = true; }
-            case "sorti" -> { if (t.loin && t.ouverte && t.sursis == 0) t.sursis = j.server.getTickCount() + SURSIS; }
+            case "saut" -> { if (!t.c.oblige && t.forme.isEmpty()) t.saut = t.demande = true; }
+            case "sorti" -> { if (!t.forme.isEmpty()) { if (t.loin && t.sursis == 0) t.sursis = j.server.getTickCount() + 3; } else if (t.loin && t.ouverte && t.sursis == 0) t.sursis = j.server.getTickCount() + SURSIS; }
             case "franchie" -> { if (t.loin && scelle(t, m)) finir(j, t); }
             case "refusee" -> ramener(j, "la sortie n'était pas franchie");
             default -> { }
@@ -94,7 +101,7 @@ public final class Couloirs extends SavedData {
     /** Il est à B. */
     private static void finir(ServerPlayer j, Traversee t) {
         EN_COURS.remove(j.getUUID()); Passager.note(j).remove(NOTE); Scenes.sortir(j); JOURNAL.info("{} a traversé {} par le couloir {}", j.getScoreboardName(), t.v.nom, t.c.nom); if (t.vers.ou.ici()) { t.fermer(); return; }
-        Vec3 ecart = j.position().subtract(t.cadre); if (ecart.lengthSqr() > 100) ecart = Vec3.ZERO; Passager.partir(j, t.vers.ou, Acces.COULOIR, ecart, j.position(), t.retour); t.fermer();
+        Vec3 ecart = j.position().subtract(t.cadre); if (ecart.lengthSqr() > 100) ecart = Vec3.ZERO; Passager.partir(j, t.vers.ou, t.forme.isEmpty() ? Acces.COULOIR : Acces.TABLETTE, ecart, j.position(), t.retour); t.fermer();
     }
     /** Retour à A : à sa demande, ou parce que l'univers n'a pas dit oui. */
     static void ramener(ServerPlayer j, String pourquoi) {
@@ -108,11 +115,14 @@ public final class Couloirs extends SavedData {
     }
     /** Le corps change de bout, sans que rien ne change à l'écran sinon la vue par la porte. */
     private static boolean basculer(ServerPlayer j, Traversee t, boolean loin) {
+        if (loin && !t.forme.isEmpty() && t.vers.ou.ici() && t.vers.ou.y() <= Adresse.SURFACE + 1) { Adresse a = t.vers.ou; ServerLevel l = j.server.getLevel(a.cle()); if (l == null || !Miroir.pret(l, new ChunkPos(BlockPos.containing(a.x(), 0, a.z())), 2)) return false; Vec3 p = Porte.arrivee(l, a); t.vers = new Bout(new Adresse(a.univers(), a.dimension(), p.x, p.y, p.z, ""), t.vers.yaw, t.vers.scene, 0, 0); }
         Bout b = loin ? t.vers : t.de; ServerLevel w; Vec3 cadre;
         if (b.ou.ici()) { w = j.server.getLevel(b.ou.cle()); if (w == null) return false; cadre = b.place(); if (!Miroir.pret(w, new ChunkPos(BlockPos.containing(cadre)), 2)) return false; } else { w = t.miroir == null ? null : t.miroir.monde(); if (w == null) return false; cadre = t.miroir.arrivee(); }
         // du côté où l'on marchera
         Vec3 v = cadre.add(sens(b.yaw).scale(loin ? -t.cote : t.cote)); if (!Porte.libre(w, v)) v = cadre;
         if (loin) Passager.note(j).put(NOTE, Adresse.CODEC.encodeStart(NbtOps.INSTANCE, t.retour).getOrThrow()); t.loin = loin; t.monde = w; t.cadre = cadre; t.ancre = v; passer(j, w, v); if (!loin) Passager.note(j).remove(NOTE);
+        // la même faille, de ce côté-ci : par elle, on pourra revenir
+        if (loin && !t.forme.isEmpty() && t.jumelle == null) { if (b.ou.ici()) t.jumelle = Porte.faille(w, cadre, b.yaw, t.scene, t.forme, t.paire, j.getUUID(), 1, Failles.DUREE); else Voisins.fendre(b.ou, t.retour, t.paire, System.currentTimeMillis() + Failles.DUREE, b.yaw, t.forme); }
         PacketDistributor.sendToPlayer(j, new Reseau.Rive(loin, Acces.nom(w), cadre.x, cadre.y, cadre.z, b.yaw, b.w, b.h, v.x, v.y, v.z)); return true;
     }
     private static void tour(MinecraftServer s) {
@@ -123,6 +133,7 @@ public final class Couloirs extends SavedData {
                 if (t.miroir == null) t.miroir = Miroir.ouvrir(t.vers.ou, null); if (t.miroir != null) { t.miroir.tour(s); if (n % 20 == 0) t.miroir.montrer(List.of(j)); }
                 Voisins.Voisin v = Voisins.voisin(t.vers.ou.univers()); if (n % 40 == 0 && v != null && !v.entree.isEmpty() && j.connection.hasChannel(Reseau.Approche.T)) Voisins.annoncer(v, j.getUUID(), () -> { if (!j.hasDisconnected()) PacketDistributor.sendToPlayer(j, new Reseau.Approche(v.entree)); });
             }
+            if (!t.forme.isEmpty()) { if (t.sursis > 0) { if (n > t.sursis) finir(j, t); continue; } if (t.jumelle != null && (t.jumelle.isRemoved() || t.jumelle.etat() == 2)) recoudre(j); if (t.finie && !t.loin) { EN_COURS.remove(e.getKey()); t.fermer(); continue; } }
             if (t.sursis > 0) { if (n > t.sursis) { ramener(j, "pas de signature"); continue; } if (j.level() != t.monde || j.position().distanceToSqr(t.cadre) > 20 * 20) ramener(j, "trop loin sans signature"); continue; }
             if (t.demande != t.loin) { if (n >= t.prochain && basculer(j, t, t.demande)) t.prochain = n + 20; continue; }
             if (t.saut && t.loin) { finir(j, t); continue; }
