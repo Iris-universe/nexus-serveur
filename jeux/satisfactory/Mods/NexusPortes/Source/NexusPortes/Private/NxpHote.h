@@ -18,7 +18,7 @@ public:
 	FNxpHote(UWorld* W, NxMonde* M, const FTransform& Porte, bool bTous, bool bMachines); ~FNxpHote();
 	void Image(float Dt); void Regler(bool bNouveauTous, bool bNouveauMachines);
 	bool Ouvert() const { return bOuvert; } int32 Venus() const { return Gens.Num(); }
-	FTransform Porte; bool bTous, bMachines; FString Invitation, Souci, Avis; int32 Corps() const { return L.Num(); }
+	TSet<TWeakObjectPtr<class UPrimitiveComponent>> Passe; FTransform Porte; bool bTous, bMachines; FString Invitation, Souci, Avis; int32 Corps() const { return L.Num(); }
 	static TArray<FNxpFaux> Faux; TArray<FString> Gestes; double MsPire = 0;
 private:
 	struct FVivant { TWeakObjectPtr<AActor> A; int32 Faux = -1; float Vu = -1, Allure = 1; }; struct FVu { TWeakObjectPtr<AActor> A; FVector P; double C; };

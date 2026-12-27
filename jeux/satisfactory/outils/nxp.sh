@@ -23,6 +23,7 @@ etape() {
 essai() {
   # @USINE@, @FREEDOOM@ : les codes d'invitation de nos deux hôtes d'essai (essais/hotes.sh)
   sed "s/@ACCUEIL@/$(cat /tmp/nxs/code-accueil 2>/dev/null)/; s/@MINECRAFT@/$(cat /tmp/nxs/code-minecraft 2>/dev/null)/; s/@USINE@/$(cat /tmp/nxs/code-usine 2>/dev/null)/; s/@FREEDOOM@/$(cat /tmp/nxs/code-freedoom 2>/dev/null)/" "$D/essais/$1.txt" > "/tmp/$X-$1.txt"; pc envoyer "/tmp/$X-$1.txt" "C:/IrisBuild/$X/$1.txt" >/dev/null; pc envoyer "$D/essais/essai.ps1" C:/IrisBuild/$X/essai.ps1 >/dev/null
+  if [ "$1" = invitations ]; then pc envoyer /tmp/nxs/invitations C:/IrisBuild/$X/invitations-invitations.txt >/dev/null; fi
   pc "powershell -ExecutionPolicy Bypass -File $B\\$X\\essai.ps1 -Nom $1 -Projet $P -Nxp $X"; rm -rf "/tmp/$X-photos/$1"; mkdir -p "/tmp/$X-photos/$1"
   pc recevoir "C:/IrisBuild/$X/$1.tgz" "/tmp/$X-photos/$1.tgz" >/dev/null 2>&1 && tar -C "/tmp/$X-photos/$1" -xzf "/tmp/$X-photos/$1.tgz" && ls "/tmp/$X-photos/$1/photos" | head -30
 }
