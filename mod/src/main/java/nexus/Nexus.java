@@ -52,7 +52,8 @@ public class Nexus {
                 catch (RuntimeException x) { c.getSource().sendFailure(Component.literal("Rien changé. " + x.getMessage())); return 0; }
             }))
             // /nexus tic : où il est, et les chemins · /nexus tic confiance <univers> oui|non : il peut aller là-bas, ou pas
-            .then(Commands.literal("panorama").executes(c -> { String t = nexus.pions.Panorama.etat(); c.getSource().sendSuccess(() -> Component.literal(t), false); return 1; }))
+            .then(Commands.literal("panorama").executes(c -> { String t = nexus.pions.Panorama.etat() + "\n" + nexus.pions.Lointain.etat(); c.getSource().sendSuccess(() -> Component.literal(t), false); return 1; })
+                .then(Commands.literal("cuire").requires(c -> c.hasPermission(2)).then(Commands.argument("rayon", com.mojang.brigadier.arguments.IntegerArgumentType.integer(64, 4096)).executes(c -> { var o = c.getSource().getPosition(); nexus.pions.Lointain.cuire(c.getSource().getServer(), (int) o.x, (int) o.z, com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "rayon")); c.getSource().sendSuccess(() -> Component.literal(nexus.pions.Lointain.etat()), false); return 1; }))))
             .then(Commands.literal("aurore").executes(c -> Horizon.lever(c.getSource().getServer()) ? 1 : 0))
             .then(Commands.literal("ordis").executes(c -> { String t = Ordi.etat(); c.getSource().sendSuccess(() -> Component.literal(t), false); return 1; })
                 // seulement dans l'atelier du mod : tout allumer autour, tout faire travailler

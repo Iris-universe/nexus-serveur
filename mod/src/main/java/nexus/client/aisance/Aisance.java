@@ -78,8 +78,8 @@ public final class Aisance {
     /** mixin/VueMixin : la distance de vue, jamais plus que le réglage du joueur. */
     public static int vue(int v) { int c = REGLE.cran(); return c < 3 ? v : Math.min(v, Math.max(c >= 5 ? 4 : 5, v - (c - 2) * 2)); }
     /** mixin/ip/PorteeMixin : jusqu'où on voit par une porte. Toujours au moins deux tronçons : la vue reste. */
-    public static int porte(int v) { int c = REGLE.cran(); return Math.max(2, Math.min(v, c == 0 ? profil.porte : c < 3 ? Math.min(profil.porte, 3) : 2)); }
-    /** Pour mesurer ce que coûte chaque porte : « portes x étages » (4x2), sans que la qualité bouge. */ private static final int[] ESSAI = java.util.Arrays.stream(System.getProperty("nexus.essai.budget", "").split("[,x]")).filter(s -> !s.isEmpty()).mapToInt(Integer::parseInt).toArray();
+    public static int porte(int v) { if (ESSAI.length > 2) return Math.min(v, ESSAI[2]); int c = REGLE.cran(); return Math.max(2, Math.min(v, c == 0 ? profil.porte : c < 3 ? Math.min(profil.porte, 3) : 2)); }
+    /** Pour mesurer ce que coûte chaque porte : « portes x étages » (4x2), et jusqu'où on y voit (4x2x32), sans que la qualité bouge. */ private static final int[] ESSAI = java.util.Arrays.stream(System.getProperty("nexus.essai.budget", "").split("[,x]")).filter(s -> !s.isEmpty()).mapToInt(Integer::parseInt).toArray();
     public static int etages(int n) { return ESSAI.length > 1 ? ESSAI[1] : Math.max(1, Math.min(n, REGLE.cran() > 0 ? 1 : profil.etages)); }
     /** Combien de portes montrent l'autre monde en direct dans une image (client/Vues) ; jamais moins d'une. */
     public static int portes() { if (ESSAI.length > 0) return ESSAI[0]; int c = REGLE.cran(); return c == 0 ? profil.portes : c < 3 ? Math.max(1, profil.portes / 2) : 1; }
@@ -87,6 +87,7 @@ public final class Aisance {
     /** Jusqu'où dessiner le paysage au-delà des chunks, en blocs (client/Panoramas) ; 0 : rien. */
     public static int panorama(int portee) { int c = REGLE.cran(), p = profil == Profil.LEGER ? 512 : profil == Profil.NORMAL ? 1024 : 2048; return c >= 4 ? 0 : Math.min(portee, c >= 2 ? p / 2 : p); }
     /** Ses mailles les plus fines : 0 pour deux blocs, 1 pour quatre. */ public static int mailles() { return profil == Profil.LEGER || REGLE.cran() > 0 ? 1 : 0; }
+    /** Jusqu'où le vrai terrain garde un bloc par maille (client/Volumes), en part de 304 blocs. */ public static float finesse() { int c = REGLE.cran(); return (profil == Profil.LEGER ? .5f : 1) * (c == 0 ? 1 : c < 3 ? .7f : .5f); }
     private static int creatures() { int c = REGLE.cran(); return c < 2 ? profil.creatures : c < 4 ? profil.creatures / 2 : profil.creatures / 4; }
     public static boolean shadersCoupes() { return profil == Profil.LEGER || REGLE.cran() >= 4; }
     private static int restent, minute;
