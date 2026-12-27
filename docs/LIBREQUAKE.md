@@ -98,5 +98,5 @@ Retirer : ôter le voisin, relancer le serveur, `systemctl disable --now nexus-l
 - Pas de musique (LibreQuake n'en livre pas dans ses paquets).
 - Le bruit et la flamme du tir attendent la réponse du serveur ; la marche, elle, est devinée.
 - Certains niveaux sont très sombres, comme sur un écran d'époque sans réglage de luminosité.
-- Un petit gel peut se voir au premier retour vers la porte en filmant ; pas retrouvé sans filmer.
+- En filmant, le jeu a gelé une fois trois secondes ; pas revu dans les quatre passages suivants.
 - Pas de menu : la difficulté se choisit au lancement (`--difficulte`).
