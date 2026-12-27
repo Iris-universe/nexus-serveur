@@ -3,7 +3,7 @@
   banc.py fabriquer [MOD…]        le monde et ses scènes, une fois ; MOD : dossiers de ~/.cache/universel/mods, que le joueur n'aura pas
   banc.py servir monde|monde-mods le serveur d'essai, avec le monde déjà fait (JAR_SERVEUR= un autre mod)
   banc.py libre | rendre          arrêter les modèles de langue de Hibou (ils prennent sa mémoire graphique) | les remettre (de toute façon remis au bout de 90 min)
-  banc.py jeu NOM [--options "a:1 b:2"] [--scenes vide,terrain,…] [--mem 5120] [--jar X.jar] [--jvm "-D…"] [--mods-moins a,b] [--config DOSSIER] [--garder]
+  banc.py jeu NOM [--options "a:1 b:2"] [--scenes vide,terrain,…] [--mem 5120] [--jar X.jar] [--jvm "-D…"] [--mods-moins a,b] [--config DOSSIER] [--garder] [--lieux "nom=monde,x,y,z,lacet,tangage;…" : des scènes de plus] [--accent : un dossier de jeu accentué]
                                   lance le jeu, passe les scènes, écrit /tmp/banc-pc/NOM.json, NOM.txt et une photo par scène
   banc.py tableau NOM…            les résultats côte à côte
   banc.py arreter                 serveur, tunnel et jeu
@@ -58,7 +58,8 @@ def servir(quoi):
     print("serveur prêt ;", rcon(f"execute positioned 590.5 {Y} 200.5 rotated 0 0 run nexus porte simple ici minecraft:overworld 3000 -9999 3000")[0])
     if os.environ.get("USINE"): time.sleep(15); print(rcon(f"execute positioned 610.5 {Y} 200.5 rotated 0 0 run nexus porte simple usine scene:minecraft 0 0 0")[0])
 def attendre(p=None):
-    for _ in range(420):
+    for i in range(420):
+        if not p and i % 10 == 9 and (T / "tunnel.pid").exists() and la(f"docker inspect -f '{{{{.State.Running}}}}' {C}s").strip() == "false": sys.exit("serveur mort : " + la(f"docker logs {C}s 2>&1 | grep -aE 'BIND|FATAL|Exception' | head -4"))
         try: return rcon("list")
         except (OSError, struct.error): time.sleep(1)
         if p and p.poll() is not None: sys.exit((T / "serveur.log").read_text()[-2500:])
@@ -104,7 +105,7 @@ def jeu(a):
     J = f"{L}/jeu"; la(f"rm -rf {J}/config {J}/nexus/profil* {J}/mods {J}/options.txt {J}/mesure.txt*; mkdir -p {J}/config; [ -z '{'1' if a.froid else ''}' ] || rm -rf {J}/nexus; mv {L}/m {J}/mods; cat > {J}/options.txt <<'F'\n" + "\n".join(f"{k}:{v}" for k, v in opt.items()) + "\nF")
     cfg = Path(a.config or R / "serveur/client"); subprocess.run(["bash", "-c", f'cd "{cfg}" && tar c . | portable "tar x -C {J}"'], check=True)
     t0 = time.time(); arg = " ".join(f"--jvm-arg={x}" for x in [f"-Xms1024M", f"-Xmx{a.mem}M", "-Dmesure=/banc/jeu/mesure.txt", *(a.jvm or "").split()])
-    la(f"docker run -d --name {C} --network host --cpuset-cpus {a.coeurs} --device /dev/dri --group-add 992 --group-add 44 --security-opt seccomp=unconfined --shm-size 512m -e vblank_mode=0 -e JAVA_TOOL_OPTIONS='{a.outils or str()}' -v {L}:/banc nexus-banc bash /banc/outils/ecran.sh /opt/v/bin/portablemc --main-dir /banc/mc start neoforge::21.1.268 --mc-dir /banc/jeu {arg} --resolution 1920x1080 -u Essai --join-server 127.0.0.1 --join-server-port {PORT}")
+    la(f"docker run -d --name {C} --network host --cpuset-cpus {a.coeurs} --device /dev/dri --group-add 992 --group-add 44 --security-opt seccomp=unconfined --shm-size 512m -e vblank_mode=0 -e JAVA_TOOL_OPTIONS='{a.outils or str()}' -v {L}:/banc {f"-v {J}:/banc-Rémy -e LC_ALL=C.UTF-8" if a.accent else ""} nexus-banc bash /banc/outils/ecran.sh /opt/v/bin/portablemc --main-dir /banc/mc start neoforge::21.1.268 --mc-dir {"/banc-Rémy" if a.accent else "/banc/jeu"} {arg} --resolution 1920x1080 -u Essai --join-server 127.0.0.1 --join-server-port {PORT}")
     for _ in range(100):
         time.sleep(1)
         if "Essai" in rcon("list")[0]: break
@@ -114,8 +115,10 @@ def jeu(a):
         if re.search(r"^E \d+ jeu$", la(f"cat {J}/mesure.txt"), re.M): break
         time.sleep(1)
     fen = {}; subprocess.run(["pkill", "-f", "gpu_busy_percent"]); suivi = subprocess.Popen(["portable", f"while sleep .5; do echo $(date +%s%3N) $(cat /sys/class/drm/card0/device/gpu_busy_percent /sys/class/drm/card0/device/mem_info_vram_used /sys/class/drm/card0/device/mem_info_gtt_used) $(ps -C java -o rss=,cputimes= --sort=-rss | head -1) $(ps -C jcef_helper -o rss= | paste -sd+ | bc) ; done"], stdout=open(T / "suivi.txt", "w")); dec = la("date +%s%3N"); dec = int(dec) - time.time() * 1000
+    for l in filter(None, (a.lieux or "").split(";")): n, v = l.split("="); d, *v = v.split(","); SCENES[n] = (d, *map(float, v)); a.scenes += "," + n
     for n in a.scenes.split(","):
         rcon("gamemode creative Essai", "clear Essai", aller(n)); time.sleep(1); rcon("fly" if 0 else "list")
+        if n in (a.lieux or ""): time.sleep(20); la(f"echo vole > {J}/mesure.txt.ordre"); time.sleep(1); rcon(aller(n))   # le temps de fabriquer le terrain ; on flotte sur place
         if n in ("telephone", "tablette"): rcon(f"item replace entity Essai weapon.mainhand with nexus:{n}"); time.sleep(1); la(f"touch {J}/mesure.txt.clic"); time.sleep(6)
         if n == "usine-dedans": time.sleep(2); x("xdotool keydown w; sleep 1.5; xdotool keyup w"); f = x("for i in $(xdotool search --name .); do xdotool getwindowname $i; done"); "usine" in f or sys.exit("il n'est pas entré dans l'usine : " + f)
         time.sleep(6); a0 = time.time() * 1000 + dec; time.sleep(8); a1 = time.time() * 1000 + dec; d, X, YY, Z, w, p = SCENES[n]
@@ -147,5 +150,5 @@ if __name__ == "__main__":
     elif q == ["arreter"]: arreter_serveur(); la(f"docker rm -f {C}")
     elif q == ["tableau"]: tableau(sys.argv[2:])
     elif q == ["jeu"]:
-        p = argparse.ArgumentParser(); p.add_argument("nom"); p.add_argument("--options"); p.add_argument("--outils"); p.add_argument("--scenes", default="vide,terrain,marche,base,betes,porte,telephone"); p.add_argument("--mem", type=int, default=5120); p.add_argument("--jar"); p.add_argument("--jvm"); p.add_argument("--mods-moins", dest="mods_moins"); p.add_argument("--config"); p.add_argument("--coeurs", default="0-7"); p.add_argument("--froid", action="store_true"); p.add_argument("--garder", action="store_true"); jeu(p.parse_args(sys.argv[2:]))
+        p = argparse.ArgumentParser(); p.add_argument("nom"); p.add_argument("--options"); p.add_argument("--outils"); p.add_argument("--scenes", default="vide,terrain,marche,base,betes,porte,telephone"); p.add_argument("--mem", type=int, default=5120); p.add_argument("--jar"); p.add_argument("--jvm"); p.add_argument("--mods-moins", dest="mods_moins"); p.add_argument("--config"); p.add_argument("--coeurs", default="0-7"); p.add_argument("--froid", action="store_true"); p.add_argument("--garder", action="store_true"); p.add_argument("--lieux"); p.add_argument("--accent", action="store_true"); jeu(p.parse_args(sys.argv[2:]))
     else: print(__doc__)

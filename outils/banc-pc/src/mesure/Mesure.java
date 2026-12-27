@@ -18,7 +18,28 @@ public final class Mesure {
         f = new PrintWriter(new FileWriter(System.getProperty("mesure", "mesure.txt")), true); f.println("D " + System.currentTimeMillis() + " " + ManagementFactory.getRuntimeMXBean().getStartTime());
         NeoForge.EVENT_BUS.addListener((RenderFrameEvent.Post e) -> image());
     }
+    // --- « ordre » : des gestes pour outils/banc-pc/essai-premier.py, un par ligne ; et ce qui s'est retourné, compté à chaque image
+    private String monde = "?"; private int passages, penchees, visites; private static final java.util.Set<String> TENUES = new java.util.HashSet<>();
+    private void ordres() {
+        var mc = Minecraft.getInstance(); if (mc.player == null) return; String m = mc.player.level().dimension().location().toString(); if (!m.equals(monde)) { passages++; monde = m; }
+        try { var a = Class.forName("nexus.client.Ailleurs"); if (a.getMethod("dedans").invoke(null).equals(true)) { visites++; var v = a.getDeclaredField("vueMc"); v.setAccessible(true); var x = (org.joml.Matrix4f) v.get(null); if (Math.abs(x.m01()) > .02 || x.m11() < 0) penchees++; } } catch (ReflectiveOperationException e) {}
+        var o = new File(System.getProperty("mesure", "mesure.txt") + ".ordre"); if (o.exists()) try { var l = java.nio.file.Files.readAllLines(o.toPath()); o.delete(); for (String q : l) ordre(mc, q.split(" ")); } catch (IOException | ReflectiveOperationException e) { f.println("X " + e); }
+        for (String k : TENUES) touche(mc, k).setDown(true);
+    }
+    private static net.minecraft.client.KeyMapping touche(Minecraft mc, String k) { return k.equals("saut") ? mc.options.keyJump : k.equals("avant") ? mc.options.keyUp : mc.options.keyShift; }
+    private void ordre(Minecraft mc, String[] q) throws ReflectiveOperationException {
+        switch (q[0]) {
+            case "inventaire" -> { var g = net.minecraft.client.MouseHandler.class.getDeclaredField("mouseGrabbed"); g.setAccessible(true); g.set(mc.mouseHandler, false); mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)); }
+            case "fermer" -> mc.setScreen(null);
+            case "vole" -> { mc.player.getAbilities().flying = true; mc.player.onUpdateAbilities(); }
+            case "tenir" -> TENUES.add(q[1]); case "lacher" -> { TENUES.remove(q[1]); touche(mc, q[1]).setDown(false); }
+            case "regard" -> { mc.player.setYRot(Float.parseFloat(q[1])); mc.player.setXRot(Float.parseFloat(q[2])); }
+            case "etat" -> { f.println("O " + System.currentTimeMillis() + " passages=" + passages + " visites=" + visites + " penchees=" + penchees + " oeil=" + String.format(Locale.ROOT, "%.4f", mc.player.getEyeY()) + " monde=" + monde + " ecran=" + ecran); passages = penchees = visites = 0; }
+            default -> {}
+        }
+    }
     private void image() {
+        ordres();
         long t = System.nanoTime(); if (avant != 0) images.append(images.isEmpty() ? "" : ",").append(String.format(Locale.ROOT, "%.1f", (t - avant) / 1e6)); avant = t; var mc = Minecraft.getInstance();
         String e = mc.getOverlay() != null ? "chargement" : mc.screen != null ? mc.screen.getClass().getSimpleName() : mc.level == null ? "rien" : "jeu"; if (!e.equals(ecran)) f.println("E " + System.currentTimeMillis() + " " + (ecran = e));
         // « clic » : ouvrir ce qu'on tient. L'écran virtuel plante quand le jeu relâche la souris : on lui dit qu'elle l'est déjà

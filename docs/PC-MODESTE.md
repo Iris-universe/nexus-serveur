@@ -30,7 +30,7 @@ D'une série à l'autre, la même scène varie de 10 % (la base d'avant : 54 pui
 1. **Les robots posés, la moitié du temps d'une image devant une base.** Leur forme était recalculée au processeur à chaque image, même à l'arrêt. Elle reste maintenant sur la carte graphique (`client/Robots`) et ne se refait que si la lumière, les images ou le robot changent. Ce qui bouge (roue, hélice, panneau) reste vivant.
 2. **Les petites boîtes** (`Impression.boite`) : même dessin, sans rien allouer.
 3. **Les détails plus petits qu'un quart de pixel** : fils de 6 mm, LED de 4 mm, barres de tapis. `Aisance.detail` dit jusqu'où.
-4. **Chromium**, 0,3 Go dès l'écran-titre : il ne démarre qu'à la première page ouverte (`aisance/Paresse`).
+4. **Chromium**, 0,3 Go dès l'écran-titre : il ne démarre qu'à la première page ouverte (`aisance/Paresse`). Dans la 0.74.0, ce démarrage tardif a coûté cher : tant que Chromium n'est pas là, MCEF dort une seconde sur le fil du jeu à chaque écran ouvert ou fermé. Depuis la 0.74.1, `mixin/Greffe` retire cette attente ; `outils/banc-pc/essai-premier.py` le vérifie, ainsi que l'image d'une visite et le plan de rencontre.
 
 ## Deux portes fermées, trouvées en mesurant
 La 0.71.0 refusait d'entrer chez un serveur dont un mod a ses propres messages en jeu (Mekanism, Farmer's Delight) ou se sert du lait de NeoForge. Les deux sont corrigés (`PionNegociationMixin`, `Etranger.base`). C'est le serveur qui doit avoir le nouveau mod pour le premier.

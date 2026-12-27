@@ -61,6 +61,9 @@ public final class Ailleurs {
     // --- où l'on est ------------------------------------------------------------------------------------------------------------
     private static Chez dedans; private static Porte porte; private static Cadre cadre; private static Vec3 retour, avantOeil; private static Porte avantPorte; private static Vector3d oeil = new Vector3d(), avantLa; private static float hauteurOeil; private static CameraType camera; private static long image0; private static Vec3 oeilIci = Vec3.ZERO; private static final Map<Porte, Vec3> AVANT = new WeakHashMap<>();
     public static boolean dedans() { return dedans != null; }
+    /** Immersive Portals rappelle le dessin du jeu pour chaque monde vu par une porte. Seul le premier appel est l'image du joueur : les autres ne touchent à rien d'ici, sinon la scène prend leur vue (celle d'un monde retourné, par exemple). */
+    private static int etage; public static void etage(int k) { etage += k; } public static boolean imbrique() { return etage > 1; }
+    /** Son corps ne bouge pas tant qu'il est là-bas : ni chute, ni vol, ni choc. */ public static boolean fige(net.minecraft.world.entity.Entity e) { return dedans != null && e == mc().player; }
     /** Où est la caméra de Minecraft pendant qu'on est là-bas : au même endroit par rapport à la porte. */ public static Vec3 oeilIci() { return oeilIci; }
     private static Minecraft mc() { return Minecraft.getInstance(); }
 
@@ -83,7 +86,7 @@ public final class Ailleurs {
 
     // --- à chaque image, avant tout le reste ----------------------------------------------------------------------------------------
     public static void image(DeltaTracker d) {
-        Minecraft mc = mc(); long t = net.minecraft.Util.getMillis(); if (CHEZ.isEmpty()) return;
+        if (CHEZ.isEmpty() || imbrique()) return; Minecraft mc = mc(); long t = net.minecraft.Util.getMillis();
         for (Chez c : List.copyOf(CHEZ.values())) {
             if (c.v == null && c.adresse != null && c.non == null) { c.v = new Visite(c.adresse, CACHE, capacites(), new Peintre()); String q = System.getProperty("nexus.scene.qualite"); if (q != null) { c.v.peintre.qualite = Peintre.Qualite.valueOf(q); c.v.peintre.fixe = true; } mc.getMainRenderTarget().enableStencil(); }
             if (c.v != null) { c.v.tour(); if (c.v.souci() != null) { JOURNAL.info("Univers {} : {}", c.entree, c.v.souci()); if (dedans == c) revenir(false, "coupé"); c.fermer(); c.non = "parti"; } }
@@ -140,7 +143,7 @@ public final class Ailleurs {
     private static Matrix4f vueMc = new Matrix4f(), projMc = new Matrix4f(); private static boolean ouvert;
     /** Minecraft ne se dessine plus que derrière la porte, et seulement si elle se voit. rendre : son dessin, avec la vue et la projection données. */
     public static void monde(Matrix4f vue, Matrix4f projection, BiConsumer<Matrix4f, Matrix4f> rendre) {
-        if (dedans == null) { rendre.accept(vue, projection); return; } Minecraft mc = mc(); vueMc = new Matrix4f(vue); projMc = new Matrix4f(projection); ouvert = false; if (porte == null) return; Vec3 o = oeilIci; AABB b = porte.getBoundingBoxForCulling().move(-o.x, -o.y, -o.z); if (o.distanceToSqr(cadre.ici) > 64 * 64) return;
+        if (dedans == null || imbrique()) { rendre.accept(vue, projection); return; } Minecraft mc = mc(); vueMc = new Matrix4f(vue); projMc = new Matrix4f(projection); ouvert = false; if (porte == null) return; Vec3 o = oeilIci; AABB b = porte.getBoundingBoxForCulling().move(-o.x, -o.y, -o.z); if (o.distanceToSqr(cadre.ici) > 64 * 64) return;
         FrustumIntersection f = new FrustumIntersection(new Matrix4f(projection).mul(vue)); double d = distance(); if (d > 1 && !f.testAab((float) b.minX, (float) b.minY, (float) b.minZ, (float) b.maxX, (float) b.maxY, (float) b.maxZ)) return; ouvert = true;
         Matrix4f p = d < .06 ? projection : coupee(projection, vue, d); boolean s = mc.smartCull; mc.smartCull = false; mc.gameRenderer.resetProjectionMatrix(p); try { rendre.accept(vue, p); } finally { mc.smartCull = s; mc.gameRenderer.resetProjectionMatrix(projection); }
     }
@@ -153,7 +156,7 @@ public final class Ailleurs {
     }
     /** Après Minecraft, par-dessus lui. */
     public static void finir() {
-        if (dedans == null) return; Visite v = dedans.v; double t = v.heure(); Matrix4f vue = cadre.vue(vueMc); mc().getMainRenderTarget().bindWrite(true); if (!ouvert) { GL11.glClearColor(0, 0, 0, 1); }
+        if (dedans == null || imbrique()) return; Visite v = dedans.v; double t = v.heure(); Matrix4f vue = cadre.vue(vueMc); mc().getMainRenderTarget().bindWrite(true); if (!ouvert) { GL11.glClearColor(0, 0, 0, 1); }
         v.peintre.partout(new Peintre.Image(vue, lointain(projMc), oeil, t, v.horloges, v.mobiles(t, porte == null ? null : cadre.porte)), ouvert ? cadre.porte : null);
     }
 

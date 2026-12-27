@@ -20,7 +20,7 @@ final class Chromium implements Telephone.Page {
 
     /** @param qui le téléphone, ou le mur : chacun sa page */ static Telephone.Page creer(String qui) { return new Chromium(qui); }
     @Override public boolean pret() {
-        if (b != null) return true; if (!MCEF.isInitialized()) nexus.client.aisance.Paresse.reveiller(MCEF::initialize); if (!MCEF.isInitialized()) return false; brancher(); panne = null; b = MCEF.createBrowser(adresse, false); OUVERTES.add(this); regler(); return true;
+        if (b != null) return true; if (!nexus.client.aisance.Paresse.pret()) return false; brancher(); panne = null; b = MCEF.createBrowser(adresse, false); OUVERTES.add(this); regler(); return true;
     }
     private static boolean web(String u) { return u != null && (u.startsWith("https://") || u.equals("about:blank")); }
     private static void brancher() {
@@ -37,7 +37,8 @@ final class Chromium implements Telephone.Page {
     private static final String FIN = "{const s=document.createElement('style');s.textContent='::-webkit-scrollbar{width:0;height:0}';document.head.append(s)}";
     private volatile double niveau;
     private void regler() { niveau = Math.log(zoom) / Math.log(1.2); if (b != null) { b.resize(l, h); b.setZoomLevel(niveau); } }
-    @Override public String panne() { return panne; }
+    @Override public String panne() { return b == null && nexus.client.aisance.Paresse.panne() != null ? nexus.client.aisance.Paresse.panne() : panne; }
+    @Override public String attente() { return nexus.client.aisance.Paresse.attente(); }
     @Override public void taille(int l, int h, double z) { this.l = Math.max(1, l); this.h = Math.max(1, h); zoom = z; regler(); }
     @Override public void aller(String u) { panne = null; if (b != null) b.loadURL(u); else note(u); }
     @Override public void retour() { panne = null; if (b.canGoBack()) b.goBack(); }

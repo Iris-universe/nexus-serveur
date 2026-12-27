@@ -14,6 +14,6 @@ import org.spongepowered.asm.mixin.injection.callback.*;
 @Mixin(Camera.class)
 abstract class AilleursCameraMixin {
     @Shadow protected abstract void setPosition(Vec3 v);
-    @Inject(method = "setup", at = @At("RETURN")) private void nexus$place(BlockGetter l, Entity e, boolean d, boolean m, float f, CallbackInfo c) { if (Ailleurs.dedans() && (Object) this == Minecraft.getInstance().gameRenderer.getMainCamera()) setPosition(Ailleurs.oeilIci()); }
+    @Inject(method = "setup", at = @At("RETURN")) private void nexus$place(BlockGetter l, Entity e, boolean d, boolean m, float f, CallbackInfo c) { if (Ailleurs.dedans() && !Ailleurs.imbrique() && (Object) this == Minecraft.getInstance().gameRenderer.getMainCamera()) setPosition(Ailleurs.oeilIci()); }
     @Inject(method = "getFluidInCamera", at = @At("HEAD"), cancellable = true) private void nexus$sec(CallbackInfoReturnable<FogType> c) { if (Ailleurs.dedans()) c.setReturnValue(FogType.NONE); }
 }

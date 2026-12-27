@@ -22,7 +22,7 @@ public final class Navigateur extends Screen {
     @Override public void onClose() { minecraft.setScreen(avant); }
     @Override public void removed() { page.fermer(); }
     @Override public void render(GuiGraphics g, int mx, int my, float p) {
-        super.render(g, mx, my, p); g.fill(x0 - 2, 4, x0 + l + 2, y0 + h + 2, 0xFF14161D); boolean la = page.pret() && page.panne() == null; if (la) page.dessiner(g, x0, y0, l, h); else g.drawCenteredString(font, page.pret() ? page.panne() : "Le navigateur démarre…", width / 2, height / 2, 0xFFE6E8F2);
+        super.render(g, mx, my, p); g.fill(x0 - 2, 4, x0 + l + 2, y0 + h + 2, 0xFF14161D); boolean la = page.pret() && page.panne() == null; if (la) page.dessiner(g, x0, y0, l, h); else g.drawCenteredString(font, page.panne() != null ? page.panne() : page.attente(), width / 2, height / 2, 0xFFE6E8F2);
         g.drawString(font, "◀", x0 + 4, 9, 0xFFE6E8F2); g.drawString(font, "↻", x0 + 22, 9, 0xFFE6E8F2); g.drawString(font, "Échap : retour à l'ordinateur", x0 + 42, 9, 0xFF8F98B4);
     }
     private boolean sur(double x, double y) { return page.pret() && page.panne() == null && x >= x0 && y >= y0 && x < x0 + l && y < y0 + h; }

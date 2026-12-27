@@ -4,6 +4,6 @@
   "compatibilityLevel": "JAVA_21",
   "minVersion": "0.8",
   "mixins": ["LointainMixin", "MontureMixin"],
-  "client": ["PorteeMixin", "EtagesMixin", "NavigateurMixin"],
+  "client": ["PorteeMixin", "EtagesMixin", "SeuilImmobileMixin", "SeuilVueMixin", "SeuilTourMixin"],
   "injectors": {"defaultRequire": 1}
 }
