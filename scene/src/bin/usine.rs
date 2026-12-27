@@ -166,7 +166,7 @@ impl Univers for Usine {
             for x in [-11.0f64, 1.6, 12.6] { p("lampe", x, 0.0, z - 3.6, 0.0); lum.push(json!({"genre": "point", "p": [x, 4.0, z - 2.5], "couleur": [1.0, 0.74, 0.45], "force": 9.0, "portee": 11.0})); }
             for a in 0..7 { p("tuyau", -14.0 + 4.0 * a as f64, 0.3, z + 3.9, 0.0); } bloc([-16.0, 0.0, z + 3.7], [12.0, 0.5, z + 4.1]); bloc([11.4, 0.0, z + 2.0], [12.6, 2.5, z + 3.2]); bloc([-18.75, 0.0, z - 3.6], [-17.85, 1.3, z - 2.8]);
         }
-        // le tapis des voyageurs, juste à droite de la porte
+        // le tapis des voyageurs, à gauche en entrant
         for q in 0..5 { let x = BOUT.0 + 1.0 + 2.0 * q as f64; p("tapis", x, 0.0, ZA, 0.0); mobiles.push(json!({"f": "ruban", "p": [x, 0.0, ZA], "m": {"h": h(APPORT, 0), "genre": "defile", "k": [-1.0, 0.0]}})); } chemins.push(json!({"h": h(APPORT, 0), "points": [[BOUT.0, 0.62, ZA], [BOUT.1, 0.62, ZA]]})); tapis.push(Boite { a: [BOUT.0, 0.0, ZA - 0.67], b: [BOUT.1, 0.62, ZA + 0.67], h: h(APPORT, 0), dir: [1.0, 0.0, 0.0] });
         p("reserve", 15.0, 0.0, ZA, 0.0); bloc([13.2, 0.0, ZA - 1.5], [16.7, 3.0, ZA + 1.5]); mobiles.push(json!({"f": "borne", "p": [1.8, 0.0, 4.2], "yaw": 180.0})); bloc([1.35, 0.0, 3.8], [2.25, 1.3, 4.6]); cib.push(json!({"id": "apport", "p": [1.8, 1.3, 4.2], "r": 0.7, "texte": "Ce que tu apportes"}));
         // la passerelle, son escalier, et d'où on voit tout

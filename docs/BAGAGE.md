@@ -67,7 +67,7 @@ Bornes : 16 sujets, 6 étages, 4 000 valeurs, 200 caractères par texte. Des don
 
 ### Le passage
 
-1. L'arrivée tire un nombre au hasard. Une scène l'envoie dans `bienvenue.jeton` ; entre deux Minecraft, c'est l'empreinte SHA-256 du billet de passage.
+1. Le joueur passe une porte. L’arrivée tire un nombre au hasard. Une scène l'envoie dans `bienvenue.jeton` ; entre deux Minecraft, c'est l'empreinte SHA-256 du billet de passage.
 2. L'univers quitté écrit ce nombre dans `pour`, la clé de l'arrivée dans `vers`, et signe. Le jeu du joueur porte le tout : il peut le lire ou le jeter, pas le changer.
 3. L'arrivée refuse ce qui n'est pas pour elle, pas pour ce passage, déjà servi, vieux de plus de 2 minutes, mal signé, ou signé par un univers qui n'est pas son voisin.
 4. En sortant d'une scène, elle peut donner à son tour : même format, avec dans `pour` le nombre reçu dans `retour`.
@@ -79,7 +79,7 @@ fn bagage(&mut self, qui: u16, b: &Bagage, heure: f64, e: &mut Envoi) { for o in
 fn sortie(&mut self, qui: u16, heure: f64, e: &mut Envoi) -> Value { json!({"nexus:cadeau": [{"id": "usine:plaque", "nom": "Plaque", "nombre": 4}]}) }
 ```
 
-L'usine (`scene/src/bin/usine.rs`) s'en sert : les minerais dont on lui parle passent en copie sur un tapis à droite de la porte, et deux minerais arrivés au bout font une plaque à emporter.
+L'usine (`scene/src/bin/usine.rs`) s'en sert : les minerais dont on lui parle passent en copie sur un tapis à gauche en entrant, et deux minerais arrivés au bout font une plaque à emporter.
 
 ### On sait qui le dit, pas si c'est vrai
 
