@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Quelqu'un lance un univers sur sa machine, sans rien déclarer nulle part ; il apparaît dans les portes d'un Minecraft sur une autre machine, on y entre, il ferme, on rentre avec son sac.
   essai-heberger.py [--sans-jeu] [--ici]     la scène tourne sur Hibou (commande portable), ou ici ; le serveur Minecraft et le vrai jeu, ici. 1 min sans le jeu, 3 min avec ; images dans /tmp/nexus-vue
-  SCENE= un autre programme que l'usine (seul fichier), ARGS= ses options, PORTE= sa porte ; MONDE= un dossier fait par `univers` ou l'export Godot"""
+  SCENE= un autre programme que l'usine (seul fichier), ARGS= ses options, PORTE= sa porte ; DOSSIER= un monde fait par `univers` ou l'export Godot"""
 import importlib.util, os, re, shutil, subprocess, sys, threading, time
 from pathlib import Path
 R = Path(__file__).resolve().parent; s = importlib.util.spec_from_file_location("m", R / "essai-multivers.py"); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); v = m.v; rcon, attendre, ok = v.rcon, v.attendre, v.ok
 JEU, ICI = "--sans-jeu" not in sys.argv, "--ici" in sys.argv; INV = Path.home() / ".cache/nexus-client/invite"; V = Path("/tmp/nexus-vue"); C = Path.home() / ".cache/cargo-cibles"
-MONDE = os.environ.get("MONDE"); SCENE = Path(os.environ.get("SCENE") or max((p for q in ("release", "vite") if (p := C / "nexus-scene" / q / ("univers" if MONDE else "usine")).exists()), key=os.path.getmtime)); LIEN = C / "nexus-lien/x86_64-unknown-linux-musl/release/nexus-lien"; LA = "/tmp/nexus-heberger"
+MONDE = os.environ.get("DOSSIER"); SCENE = Path(os.environ.get("SCENE") or max((p for q in ("release", "vite") if (p := C / "nexus-scene" / q / ("univers" if MONDE else "usine")).exists()), key=os.path.getmtime)); LIEN = C / "nexus-lien/x86_64-unknown-linux-musl/release/nexus-lien"; LA = "/tmp/nexus-heberger"
 liste = lambda: rcon("a", "nexus multivers liste"); lire = lambda p: p.read_text(errors="replace") if p.exists() else ""; T0 = time.time()
 def la(c): return subprocess.run(["bash", "-c", c] if ICI else ["portable", c], capture_output=True, text=True).stdout
 def poser():
