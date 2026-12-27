@@ -5,7 +5,7 @@ package nexus.scene;
  * scene/essais/pas.json : le même long trajet dans les trois langages. Rien de Minecraft ici.
  */
 public final class Pas {
-    public static final double D = 1 / 60.0; private static final double E = 1e-7; public static final int SAUT = 1, COURSE = 2; /** Pour les jeux : l'action principale, se servir ; un choix de 1 à 12 dans les quatre bits du haut. */ public static final int AGIR = 4, SERVIR = 8;
+    public static final double D = 1 / 60.0; private static final double E = 1e-7; public static final int SAUT = 1, COURSE = 2, /** L'horloge d'une boîte qui bouge d'elle-même : d est sa vitesse. */ MOBILE = 65535; /** Pour les jeux : l'action principale, se servir ; un choix de 1 à 12 dans les quatre bits du haut. */ public static final int AGIR = 4, SERVIR = 8;
     public record Reglages(double largeur, double hauteur, double oeil, double marche, double course, double saut, double gravite, double accelSol, double accelAir, double marcheHaute, double frottement, double cote) { public Reglages(double l, double h, double o, double m, double c, double s, double g, double a, double b, double k) { this(l, h, o, m, c, s, g, a, b, k, 0, 1); } }
     /** Une boîte où l'on ne passe pas ; h : l'horloge du tapis qui emporte vers d (0 : aucune). */
     public record Boite(double[] a, double[] b, int h, double[] d) {}
@@ -15,10 +15,10 @@ public final class Pas {
         public final double[] p = new double[3], v = new double[3], porte = new double[3]; public boolean sol; /** La boîte qui vient d'arrêter, -1 : aucune. À lui : le jeu et le serveur d'un monde solo marchent sur deux fils. */ int qui;
         public void copier(Corps c) { System.arraycopy(c.p, 0, p, 0, 3); System.arraycopy(c.v, 0, v, 0, 3); System.arraycopy(c.porte, 0, porte, 0, 3); sol = c.sol; }
     }
-    private static double glisse(Corps c, double[] p, Reglages r, int axe, double d, Boite[] boites) {
+    private static double glisse(Corps c, double[] p, Reglages r, int axe, double d, Boite[] boites, Boite[] choses) {
         double l = r.largeur / 2, a0 = p[0] - l, a1 = p[1], a2 = p[2] - l, b0 = p[0] + l, b1 = p[1] + r.hauteur, b2 = p[2] + l; c.qui = -1;
-        for (int i = 0; i < boites.length; i++) {
-            double[] x = boites[i].a, y = boites[i].b;
+        for (int i = 0; i < boites.length + choses.length; i++) {
+            Boite q = i < boites.length ? boites[i] : choses[i - boites.length]; double[] x = q.a, y = q.b;
             if (axe != 0 && (b0 <= x[0] + E || a0 >= y[0] - E) || axe != 1 && (b1 <= x[1] + E || a1 >= y[1] - E) || axe != 2 && (b2 <= x[2] + E || a2 >= y[2] - E)) continue;
             double a = axe == 0 ? a0 : axe == 1 ? a1 : a2, b = axe == 0 ? b0 : axe == 1 ? b1 : b2;
             if (d > 0 && b <= x[axe] + E) { double m = Math.max(x[axe] - b, 0); if (m < d) { d = m; c.qui = i; } }
@@ -26,16 +26,27 @@ public final class Pas {
         }
         return d;
     }
-    public static void pas(Corps c, Commande k, Reglages r, Boite[] boites, Vitesses vit) {
+    private static final Boite[] RIEN = {};
+    public static void pas(Corps c, Commande k, Reglages r, Boite[] boites, Vitesses vit) { avec(c, k, r, boites, RIEN, vit); }
+    /** Pareil, avec des boîtes qui bougent (Choses) : elles nous portent, nous montent, nous poussent. Sans elles, exactement le même calcul. */
+    public static void pas(Corps c, Commande k, Reglages r, Boite[] boites, Boite[] choses, Vitesses vit) {
+        double l = r.largeur / 2; for (Boite m : choses) {
+            double[] a = m.a, b = m.b; if (c.p[0] + l <= a[0] + E || c.p[0] - l >= b[0] - E || c.p[2] + l <= a[2] + E || c.p[2] - l >= b[2] - E) continue; double d = b[1] - c.p[1];
+            if (d > 0 && d <= .6 && c.v[1] <= m.d[1] + .5) { c.p[1] = b[1]; c.v[1] = 0; c.sol = true; } else if (d < 0 && c.sol && m.d[1] < 0 && d > m.d[1] * D * 4 - .02) { c.p[1] = b[1]; c.v[1] = 0; }
+            else if (d > .6 && c.p[1] + r.hauteur > a[1] + E) { double[] q = {b[0] - c.p[0] + l, a[0] - c.p[0] - l, b[2] - c.p[2] + l, a[2] - c.p[2] - l}; int i = 0; for (int j = 1; j < 4; j++) if (Math.abs(q[j]) < Math.abs(q[i])) i = j; int axe = i < 2 ? 0 : 2; c.p[axe] += glisse(c, c.p, r, axe, q[i], boites, RIEN); }
+        }
+        avec(c, k, r, boites, choses, vit);
+    }
+    private static void avec(Corps c, Commande k, Reglages r, Boite[] boites, Boite[] choses, Vitesses vit) {
         double s = Math.sin(k.lacet), o = Math.cos(k.lacet), a = k.avance / 127.0, g = k.cote / 127.0, n = Math.sqrt(a * a + g * g); if (n > 1) { a /= n; g /= n; }
         double v = (k.boutons & COURSE) != 0 ? r.course : r.marche, dx = (-s * a + o * g) * v - c.v[0], dz = (o * a + s * g) * v - c.v[2], m = (c.sol ? r.accelSol : r.accelAir) * D, q = Math.sqrt(dx * dx + dz * dz);
         if (q > m) { dx *= m / q; dz *= m / q; } c.v[0] += dx; c.v[2] += dz; boolean auSol = c.sol;
         if (c.sol && (k.boutons & SAUT) != 0) { c.v[1] = r.saut; c.sol = false; for (int i = 0; i < 3; i++) { c.v[i] += c.porte[i]; c.porte[i] = 0; } }
-        c.v[1] = Math.max(c.v[1] - r.gravite * D, -60); double dy = c.v[1] * D; c.p[1] += glisse(c, c.p, r, 1, dy, boites); int sous = c.qui; c.sol = false;
-        if (sous >= 0) { c.v[1] = 0; if (dy < 0) { c.sol = true; Boite b = boites[sous]; double w = b.h != 0 ? vit.de(b.h) : 0; for (int i = 0; i < 3; i++) c.porte[i] = b.d[i] * w; } } else java.util.Arrays.fill(c.porte, 0);
-        dx = (c.v[0] + c.porte[0]) * D; dz = (c.v[2] + c.porte[2]) * D; double[] p = c.p.clone(); double x = glisse(c, p, r, 0, dx, boites); p[0] += x; double z = glisse(c, p, r, 2, dz, boites); p[2] += z;
+        c.v[1] = Math.max(c.v[1] - r.gravite * D, -60); double dy = c.v[1] * D; c.p[1] += glisse(c, c.p, r, 1, dy, boites, choses); int sous = c.qui; c.sol = false;
+        if (sous >= 0) { c.v[1] = 0; if (dy < 0) { c.sol = true; Boite b = sous < boites.length ? boites[sous] : choses[sous - boites.length]; double w = b.h == MOBILE ? 1 : b.h != 0 ? vit.de(b.h) : 0; for (int i = 0; i < 3; i++) c.porte[i] = b.d[i] * w; } } else java.util.Arrays.fill(c.porte, 0);
+        dx = (c.v[0] + c.porte[0]) * D; dz = (c.v[2] + c.porte[2]) * D; double[] p = c.p.clone(); double x = glisse(c, p, r, 0, dx, boites, choses); p[0] += x; double z = glisse(c, p, r, 2, dz, boites, choses); p[2] += z;
         if ((x != dx || z != dz) && (auSol || c.sol)) {
-            double[] h = c.p.clone(); double haut = glisse(c, h, r, 1, r.marcheHaute, boites); h[1] += haut; double x2 = glisse(c, h, r, 0, dx, boites); h[0] += x2; double z2 = glisse(c, h, r, 2, dz, boites); h[2] += z2; h[1] += glisse(c, h, r, 1, -haut, boites);
+            double[] h = c.p.clone(); double haut = glisse(c, h, r, 1, r.marcheHaute, boites, choses); h[1] += haut; double x2 = glisse(c, h, r, 0, dx, boites, choses); h[0] += x2; double z2 = glisse(c, h, r, 2, dz, boites, choses); h[2] += z2; h[1] += glisse(c, h, r, 1, -haut, boites, choses);
             if (x2 * x2 + z2 * z2 > x * x + z * z + 1e-12) { p = h; x = x2; z = z2; }
         }
         if (x != dx) c.v[0] = 0; if (z != dz) c.v[2] = 0; System.arraycopy(p, 0, c.p, 0, 3);

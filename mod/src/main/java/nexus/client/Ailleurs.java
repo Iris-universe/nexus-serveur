@@ -170,7 +170,7 @@ public final class Ailleurs {
             var m = javax.crypto.Mac.getInstance("HmacSHA256"); m.init(new javax.crypto.spec.SecretKeySpec(k, "HmacSHA256")); return HexFormat.of().formatHex(m.doFinal(sansPasse(entree).getBytes(java.nio.charset.StandardCharsets.UTF_8))); } catch (IOException | java.security.GeneralSecurityException e) { JOURNAL.warn("Pas de nom de voyageur : {}", e.toString()); return ""; }
     }
     private static byte[] secret;
-    private static JsonObject capacites() { JsonObject o = new JsonObject(); o.addProperty("trois_d", true); o.addProperty("memoire_mo", java.lang.Runtime.getRuntime().maxMemory() >> 20); o.addProperty("triangles", 2_000_000); o.addProperty("debit_kbps", 20_000); return o; }
+    private static JsonObject capacites() { JsonObject o = new JsonObject(); o.addProperty("trois_d", true); o.addProperty("memoire_mo", java.lang.Runtime.getRuntime().maxMemory() >> 20); o.addProperty("triangles", 2_000_000); o.addProperty("debit_kbps", 20_000); o.addProperty("choses", 1); return o; }
 
     // --- à chaque image, avant tout le reste ----------------------------------------------------------------------------------------
     public static void image(DeltaTracker d) {

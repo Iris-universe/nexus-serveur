@@ -15,7 +15,7 @@ import org.lwjgl.opengl.GL;
 /** Le banc du moteur de scène, sans Minecraft : voir outils/scene/banc.sh. */
 public class Banc {
     static final Path CACHE = Path.of("/tmp/nexus-scene-cache");
-    public static void main(String[] a) throws Exception { switch (a[0]) { case "pas" -> { pas(a[1]); plan(a[2]); arbre(a[3]); } case "jeu" -> jeu(a); case "tir" -> tir(a); case "mechants" -> mechants(a[1]); case "salles" -> salles(a[1]); case "lieux" -> lieux(); case "cache" -> cache(); case "faille" -> faille(a); case "photo" -> photo(a); case "latence" -> latence(a); case "charge" -> charge(a); default -> throw new IllegalArgumentException(a[0]); } System.exit(0); }
+    public static void main(String[] a) throws Exception { switch (a[0]) { case "pas" -> { pas(a[1]); plan(a[2]); arbre(a[3]); choses(a[4]); } case "jeu" -> jeu(a); case "tir" -> tir(a); case "mechants" -> mechants(a[1]); case "salles" -> salles(a[1]); case "lieux" -> lieux(); case "cache" -> cache(); case "faille" -> faille(a); case "photo" -> photo(a); case "latence" -> latence(a); case "charge" -> charge(a); default -> throw new IllegalArgumentException(a[0]); } System.exit(0); }
     static void dire(String f, Object... x) { System.out.println(String.format(Locale.ROOT, f, x)); }
 
     static void pas(String f) throws Exception {
@@ -39,6 +39,19 @@ public class Banc {
         for (int i = 0; i < k.size(); i++) { JsonArray x = k.get(i).getAsJsonArray(); for (int j = 0; j < n; j++) { e.pas(c, new Pas.Commande(0, x.get(0).getAsInt(), x.get(1).getAsInt(), x.get(2).getAsInt(), x.get(3).getAsFloat(), x.get(4).getAsFloat()), r, so, m); z[0]++; } double[] q = t(p.get(i)); for (int j = 0; j < 3; j++) pire = Math.max(pire, Math.abs(q[j] - c.p[j])); if (premier < 0 && pire >= 1e-9) premier = i * n; }
         dire("arbre : %d pas refaits dans un monde de plans, pire écart avec le Rust %.1e m : %s", k.size() * n, pire, pire < 1e-9 ? "BON" : "FAUX, dès le pas " + premier); if (pire >= 1e-9) System.exit(1);
     }
+    /** Les mêmes messages, le même trajet et les mêmes images que `choses::trajet_commun` en Rust : ascenseur, plateforme, mur qui pousse, os. */
+    static void choses(String f) throws Exception {
+        JsonObject o = JsonParser.parseString(Files.readString(Path.of(f))).getAsJsonObject(); List<Pas.Boite> b = new ArrayList<>(); for (JsonElement e : o.getAsJsonArray("boites")) { JsonArray x = e.getAsJsonArray(); b.add(new Pas.Boite(t(x.get(0)), t(x.get(1)), 0, new double[3])); } Pas.Boite[] bo = b.toArray(Pas.Boite[]::new);
+        Choses l = new Choses(); Pas.Corps c = new Pas.Corps(); c.sol = true; Pas.Reglages r = new Pas.Reglages(.6, 1.8, 1.62, 4.6, 7.5, 6.2, 18, 55, 14, .55); JsonArray ms = o.getAsJsonArray("messages"), ks = o.getAsJsonArray("commandes"), ps = o.getAsJsonArray("positions"), vs = o.getAsJsonArray("vus"); int im = 0, ip = 0, iv = 0; double pire = 0, vue = 0; Pas.Commande k = null;
+        Forme os = Forme.lire(java.util.HexFormat.of().parseHex(o.get("forme").getAsString())), cube = Forme.cube(); double[][] places = {{-3, 2.5, 0}, {0, 1, 4}, {3, 0, -4}};
+        for (int i = 0; i < 3600; i++) { double t = i * Pas.D; if (im < ms.size() && ms.get(im).getAsJsonArray().get(0).getAsInt() == i) { ByteBuffer m = ByteBuffer.wrap(java.util.HexFormat.of().parseHex(ms.get(im++).getAsJsonArray().get(1).getAsString())).order(java.nio.ByteOrder.LITTLE_ENDIAN); m.get(); l.lire(m, 2, t); }
+            if (i % 50 == 0) { JsonArray x = ks.get(i / 50).getAsJsonArray(); k = new Pas.Commande(i, x.get(0).getAsInt(), x.get(1).getAsInt(), x.get(2).getAsInt(), x.get(3).getAsFloat()); } if (i % 450 == 0) { c = new Pas.Corps(); System.arraycopy(places[i / 450 % 3], 0, c.p, 0, 3); }
+            l.tour(t, Pas.D); List<Pas.Boite> so = new ArrayList<>(); l.solides(so, c.p, t); Pas.pas(c, k, r, bo, so.toArray(Pas.Boite[]::new), h -> 0);
+            if (i % 25 == 24) { double[] q = t(ps.get(ip++)); for (int j = 0; j < 3; j++) pire = Math.max(pire, Math.abs(q[j] - c.p[j])); List<Peintre.Mobile> d = new ArrayList<>(); l.dessiner(t - .01, t, List.of(0, 1), g -> g == 1 ? os : cube, d);
+                for (Peintre.Mobile m : d) { JsonArray v = vs.get(iv++).getAsJsonArray(); if (v.get(0).getAsInt() != m.forme) throw new IllegalStateException("pas la même chose"); double[] z = nombres(v.get(1)); float[] y = {m.m.m00(), m.m.m10(), m.m.m20(), m.m.m30(), m.m.m01(), m.m.m11(), m.m.m21(), m.m.m31(), m.m.m02(), m.m.m12(), m.m.m22(), m.m.m32()}; for (int j = 0; j < 12; j++) vue = Math.max(vue, Math.abs(z[j] - y[j])); int j = 0; for (JsonElement e : v.get(2).getAsJsonArray()) for (double x : nombres(e)) vue = Math.max(vue, Math.abs(x - m.os[j++])); } } }
+        boolean bon = pire < 1e-4 && vue < 1e-3 && iv == vs.size() && im == ms.size(); dire("choses : %d messages, 3600 pas, %d places vues ; pire écart avec le Rust %.1e m (marche), %.1e (image) : %s", im, iv, pire, vue, bon ? "BON" : "FAUX"); if (!bon) System.exit(1);
+    }
+    static double[] nombres(JsonElement e) { return e.getAsJsonArray().asList().stream().mapToDouble(JsonElement::getAsDouble).toArray(); }
     static ByteBuffer png(int rgb) throws Exception { var i = new java.awt.image.BufferedImage(16, 16, java.awt.image.BufferedImage.TYPE_INT_RGB); for (int k = 0; k < 256; k++) i.setRGB(k & 15, k >> 4, rgb); var o = new java.io.ByteArrayOutputStream(); javax.imageio.ImageIO.write(i, "png", o); return BufferUtils.createByteBuffer(o.size()).put(o.toByteArray()).flip(); }
     /** D'un niveau à l'autre, une image déjà sur la carte garde son nom mais pas forcément celles qui la suivent (partie du 27/12/2026 : « image inconnue »). */
     static void lieux() throws Exception {
