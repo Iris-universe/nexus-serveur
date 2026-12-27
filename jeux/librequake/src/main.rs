@@ -9,6 +9,6 @@ async fn main() {
     let p = match lus::Paquets::ouvrir(&[format!("{prets}/id1/pak0.pak"), format!("{prets}/id1/pak1.pak")]) { Ok(p) => p, Err(e) => { eprintln!("{prets}/id1 : {e} (lancer moteur/preparer.sh)"); std::process::exit(1) } };
     let o = jeu::Options { prets, parties: v("--parties").unwrap_or_else(|| if cfg!(windows) { nexus_scene::hote::dossier("librequake").join("parties").to_string_lossy().into_owned() } else { format!("{ici}/.local/share/nexus-librequake") }), difficulte: v("--difficulte").and_then(|x| x.parse().ok()).unwrap_or(1).min(3), carte: v("--carte").unwrap_or("lq_e0m1".into()), cartes: v("--cartes").unwrap_or_default(), triche: v("--triche").and_then(|x| x.parse().ok()).unwrap_or(0), depart: v("--depart").and_then(|x| x.split(',').map(|k| k.parse().ok()).collect::<Option<Vec<f32>>>()?.try_into().ok()) };
     let j = match jeu::Jeu::new(o, &p) { Ok(j) => j, Err(e) => { eprintln!("{e}"); std::process::exit(1) } };
-    println!("{} niveaux lus en {} ms", j.combien(), t.elapsed().as_millis()); drop(p);
+    println!("{} niveaux lus en {} ms, porte {}", j.combien(), t.elapsed().as_millis(), j.porte()); drop(p);
     nexus_scene::hote::heberger(Box::new(j), "librequake", &a[1..], None).await;
 }

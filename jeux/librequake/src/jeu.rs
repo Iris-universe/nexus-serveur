@@ -26,6 +26,7 @@ fn mode(porte: &str) -> u8 { match porte { "ensemble" => 1, "duel" => 2, _ => 0 
 
 impl Jeu {
     pub fn combien(&self) -> usize { self.cartes.len() }
+    pub fn porte(&self) -> String { let c = &self.cartes[self.rang(&self.o.carte).unwrap_or(0)]; format!("en {:.1} {:.1} {:.1}, regard {:.0}°", c.porte[0], c.porte[1], c.porte[2], c.lacet.to_degrees()) }
     pub fn new(o: Options, p: &Paquets) -> Result<Self, String> {
         let toutes: Vec<String> = EPISODE.iter().map(|s| s.to_string()).chain((1..=4).flat_map(|e| (1..=8).map(move |m| format!("lq_e{e}m{m}")))).chain(["lq_end".into()]).collect(); let mut suites = HashMap::new();
         for v in VIDES { if let Some(s) = p.lire(&format!("maps/{v}.bsp")).and_then(|b| crate::lus::Niveau::lire(b, None)).and_then(|n| n.entites.iter().find(|e| e.get("classname").is_some_and(|c| c == "trigger_changelevel")).and_then(|e| e.get("map").cloned())) { suites.insert(v.to_string(), s); } }

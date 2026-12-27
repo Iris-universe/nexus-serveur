@@ -71,7 +71,7 @@ public final class Arbre {
     /** Jusqu'où il est dans un liquide au dernier pas : 0 à 3. */ public int niveau;
 
     /** Rien du monde entre deux places où l'on tient (pieds), là où étaient les portes au dernier pas. */
-    public boolean voit(double x, double y, double z, double X, double Y, double Z) { if (h == null) return false; aller(x, y + .1, z, X - x, Y - y, Z - z, -1); return ft > .97; }
+    public boolean voit(double x, double y, double z, double X, double Y, double Z) { if (h == null) return false; Pas.Boite[] s = solides; solides = new Pas.Boite[0]; aller(x, y + .1, z, X - x, Y - y, Z - z, -1); solides = s; return ft > .97; }
     public void pas(Pas.Corps c, Pas.Commande k, Pas.Reglages reglages, Pas.Boite[] creatures, Montres montres) {
         h = montres; r = reglages; solides = creatures; double[] p = c.p, v = c.v; double mh = r.marcheHaute();
         for (int i = 0; i < corps.length; i++) {
