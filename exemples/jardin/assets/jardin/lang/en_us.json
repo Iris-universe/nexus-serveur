@@ -1,0 +1,14 @@
+{
+ "block.jardin.marbre": "Marble",
+ "block.jardin.colonne": "Column",
+ "block.jardin.lanterne": "Garden Lantern",
+ "block.jardin.pelouse": "Lawn",
+ "block.jardin.banc": "Bench",
+ "block.jardin.ressort": "Spring Pad",
+ "block.jardin.trefle": "Clover",
+ "item.jardin.graine": "Clover Seed",
+ "item.jardin.trefle_feuille": "Clover Leaf",
+ "item.jardin.eclat": "Shard",
+ "entity.jardin.planeur": "Glider",
+ "subtitles.jardin.planeur": "A glider hums"
+}

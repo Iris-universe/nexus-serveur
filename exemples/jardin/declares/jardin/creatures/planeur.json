@@ -1,0 +1,21 @@
+{
+ "taille": [
+  1.2,
+  1
+ ],
+ "vie": 20,
+ "vitesse": 0.25,
+ "vole": true,
+ "monture": true,
+ "mange": [
+  "jardin:trefle_feuille"
+ ],
+ "sieges": [
+  [
+   0,
+   0.9,
+   0
+  ]
+ ],
+ "cri": "jardin:planeur.cri"
+}

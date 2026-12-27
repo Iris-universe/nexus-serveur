@@ -1,0 +1,16 @@
+{
+ "variants": {
+  "age=0": {
+   "model": "jardin:block/trefle0"
+  },
+  "age=1": {
+   "model": "jardin:block/trefle1"
+  },
+  "age=2": {
+   "model": "jardin:block/trefle2"
+  },
+  "age=3": {
+   "model": "jardin:block/trefle3"
+  }
+ }
+}

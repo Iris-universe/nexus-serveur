@@ -13,4 +13,7 @@ abstract class EtiquettesMixin {
     @Shadow @Final private Map<ResourceKey<? extends Registry<?>>, TagNetworkSerialization.NetworkPayload> tags;
     @ModifyVariable(method = "updateTags", at = @At("HEAD"), argsOnly = true)
     private boolean nexus$pareil(boolean memoire, RegistryAccess a) { return memoire || nexus.client.Bascule.memesEtiquettes(tags, a); }
+    /** Les pions, eux, ne sont à personne d'autre : ils prennent toujours les leurs. */
+    @org.spongepowered.asm.mixin.injection.Inject(method = "updateTags", at = @At("TAIL"))
+    private void nexus$pions(RegistryAccess a, boolean memoire, org.spongepowered.asm.mixin.injection.callback.CallbackInfo c) { nexus.pions.client.Etiquettes.poser(tags); }
 }

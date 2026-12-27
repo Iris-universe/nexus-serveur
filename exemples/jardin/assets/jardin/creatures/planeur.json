@@ -1,0 +1,195 @@
+{
+ "texture": "jardin:creature/planeur",
+ "taille": [
+  64,
+  64
+ ],
+ "ombre": 0.7,
+ "tour": [
+  [
+   "batt",
+   "batt + 0.25 + borne(vy, 0, 0.6)"
+  ],
+  [
+   "penche",
+   "vers(penche, borne(virage * 4, -40, 40), 0.2)"
+  ]
+ ],
+ "roulis": "penche",
+ "tangage": "borne(-vy * 60, -35, 35)",
+ "os": [
+  {
+   "nom": "corps",
+   "pivot": [
+    0,
+    14,
+    0
+   ],
+   "cubes": [
+    {
+     "o": [
+      -4,
+      -3,
+      -8
+     ],
+     "d": [
+      8,
+      6,
+      16
+     ],
+     "uv": [
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nom": "tete",
+   "parent": "corps",
+   "pivot": [
+    0,
+    -1,
+    -8
+   ],
+   "cubes": [
+    {
+     "o": [
+      -3,
+      -3,
+      -5
+     ],
+     "d": [
+      6,
+      5,
+      5
+     ],
+     "uv": [
+      34,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "nom": "aile_g",
+   "parent": "corps",
+   "pivot": [
+    4,
+    -2,
+    0
+   ],
+   "cubes": [
+    {
+     "o": [
+      0,
+      0,
+      -6
+     ],
+     "d": [
+      16,
+      0,
+      12
+     ],
+     "uv": [
+      0,
+      32
+     ]
+    }
+   ]
+  },
+  {
+   "nom": "aile_d",
+   "parent": "corps",
+   "pivot": [
+    -4,
+    -2,
+    0
+   ],
+   "cubes": [
+    {
+     "o": [
+      -16,
+      0,
+      -6
+     ],
+     "d": [
+      16,
+      0,
+      12
+     ],
+     "uv": [
+      0,
+      32
+     ],
+     "miroir": true
+    }
+   ]
+  },
+  {
+   "nom": "queue",
+   "parent": "corps",
+   "pivot": [
+    0,
+    -1,
+    8
+   ],
+   "cubes": [
+    {
+     "o": [
+      -2,
+      -1,
+      0
+     ],
+     "d": [
+      4,
+      2,
+      9
+     ],
+     "uv": [
+      0,
+      22
+     ]
+    }
+   ]
+  }
+ ],
+ "anime": {
+  "aile*.rz": "sin(batt) * -28",
+  "tete.ry": "lacet",
+  "tete.rx": "hauteur",
+  "queue.ry": "sin(age * 0.12) * 14",
+  "queue.rx": "borne(vy * 50, -30, 30)"
+ },
+ "sons": [
+  {
+   "son": "minecraft:entity.phantom.flap",
+   "si": "sin(batt) > 0.95 && !sol",
+   "volume": "0.3",
+   "ton": "1.4"
+  }
+ ],
+ "particules": [
+  {
+   "quoi": "minecraft:end_rod",
+   "nombre": "vh > 0.3 ? 1 : 0",
+   "y": "0.4"
+  }
+ ],
+ "monture": {
+  "places": [
+   [
+    "0",
+    "0.95",
+    "0"
+   ]
+  ],
+  "pilote": "1",
+  "retient": "sol == 0",
+  "marche": "0",
+  "lacet": "vers(cap, cap + angle(regard - cap), 0.2)",
+  "dx": "vers(mx, px * avant * 0.55, 0.12)",
+  "dy": "vers(my, saut * 0.35 - accroupi * 0.35 + py * avant * 0.45, 0.15)",
+  "dz": "vers(mz, pz * avant * 0.55, 0.12)"
+ }
+}

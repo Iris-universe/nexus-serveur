@@ -1,0 +1,20 @@
+{
+ "variants": {
+  "facing=north": {
+   "model": "jardin:block/banc",
+   "y": 0
+  },
+  "facing=east": {
+   "model": "jardin:block/banc",
+   "y": 90
+  },
+  "facing=south": {
+   "model": "jardin:block/banc",
+   "y": 180
+  },
+  "facing=west": {
+   "model": "jardin:block/banc",
+   "y": 270
+  }
+ }
+}

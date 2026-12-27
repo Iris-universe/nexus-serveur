@@ -27,7 +27,7 @@ final class Miroir {
     private static final int PAR_TOUR = 12_000, PLACES = 16, SOUVENT = 200;
     private static final Miroir[] PRIS = new Miroir[PLACES];
 
-    final int place; private final Adresse vers; private ServerLevel monde; private Vec3 arrivee; private int[] blocs; private BlockState[] palette; private int ici = -1; private long demande = -SOUVENT; private boolean entier, ferme;
+    final int place; private final Adresse vers; private ServerLevel monde; private Vec3 arrivee; private int[] blocs; private BlockState[] palette; private int ici = -1; private long demande = -SOUVENT; private boolean entier, ferme; /** Ce que ce serveur ne connaît pas dans ce décor, et qui le sait déjà. */ private byte[] calque = {}; private final Map<UUID, byte[]> dit = new HashMap<>();
     private Miroir(int p, Adresse a) { place = p; vers = a; PRIS[p] = this; }
     static Miroir ouvrir(Adresse a) { for (int i = 0; i < PLACES; i++) if (PRIS[i] == null || PRIS[i].ferme && !PRIS[i].habite()) return new Miroir(i, a); return null; }
     /** Porte fermée : le décor reste tel quel tant que quelqu'un y marche encore, entre deux mondes. */
@@ -50,11 +50,13 @@ final class Miroir {
         if (change > 0) { var z = new BoundingBox(o.getX() - 1, o.getY() - 1, o.getZ() - 1, o.getX() + L, o.getY() + H, o.getZ() + L); monde.getFluidTicks().clearArea(z); monde.getBlockTicks().clearArea(z); }
         if (ici >= blocs.length) { ici = -1; entier = true; }
     }
+    /** Ceux qui sont près de la porte apprennent quels vrais blocs sont dans le décor : leur jeu les a peut-être. */
+    void montrer(List<net.minecraft.server.level.ServerPlayer> l) { if (blocs == null) return; dit.keySet().removeIf(u -> l.stream().noneMatch(j -> j.getUUID().equals(u))); for (var j : l) if (dit.get(j.getUUID()) != calque) { nexus.pions.Decalque.envoyer(j, place, calque); dit.put(j.getUUID(), calque); } }
     private void recevoir(MinecraftServer s, CompoundTag t) {
         int[] b = t.getIntArray("blocs"); ListTag l = t.getList("palette", Tag.TAG_COMPOUND); if (b.length != L * L * H || l.isEmpty() || l.size() > 4096) { JOURNAL.warn("Vue illisible depuis {}", vers.univers()); return; } for (int x : b) if (x < 0 || x >= l.size()) return;
         String ciel = t.getString("ciel"); ServerLevel m = s.getLevel(ResourceKey.create(Registries.DIMENSION, Registre.id(ciel.equals("minecraft:the_end") ? "miroir_end" : ciel.equals("minecraft:the_nether") ? "miroir_nether" : "miroir"))); if (m == null) return;
-        BlockState[] q = new BlockState[l.size()]; for (int i = 0; i < q.length; i++) { BlockState x = NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), l.getCompound(i)); q[i] = x.hasBlockEntity() && !(x.getBlock() instanceof AnneauBlock || x.getBlock() instanceof AbstractChestBlock || x.getBlock() instanceof SignBlock || x.getBlock() instanceof BedBlock || x.getBlock() instanceof AbstractFurnaceBlock || x.getBlock() instanceof BarrelBlock) ? Blocks.AIR.defaultBlockState() : x; }
-        if (m != monde) entier = false; monde = m; palette = q; blocs = b; BlockPos o = coin(); Rendus.miroir(Acces.nom(m) + "|" + place, t.getByteArray("rendu"), t.getInt("cx") - (o.getX() + R), t.getInt("cy") - Y, t.getInt("cz") - (o.getZ() + R)); arrivee = new Vec3(o.getX() + R + t.getDouble("dx"), Y + t.getDouble("dy"), o.getZ() + R + t.getDouble("dz")); ici = 0;
+        BlockState[] q = new BlockState[l.size()]; BitSet quels = new BitSet(); for (int i = 0; i < q.length; i++) { CompoundTag c = l.getCompound(i); if (c.contains("nu") && nexus.pions.Decalque.inconnu(c)) { quels.set(i); c = c.getCompound("nu"); } BlockState x = NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), c); q[i] = x.hasBlockEntity() && !(x.getBlock() instanceof AnneauBlock || x.getBlock() instanceof AbstractChestBlock || x.getBlock() instanceof SignBlock || x.getBlock() instanceof BedBlock || x.getBlock() instanceof AbstractFurnaceBlock || x.getBlock() instanceof BarrelBlock) ? Blocks.AIR.defaultBlockState() : x; }
+        if (m != monde) entier = false; monde = m; palette = q; blocs = b; BlockPos o = coin(); byte[] n = nexus.pions.Decalque.ecrire(Acces.nom(m), o, L, H, b, l, quels, t); if (!Arrays.equals(n, calque)) calque = n; Rendus.miroir(Acces.nom(m) + "|" + place, t.getByteArray("rendu"), t.getInt("cx") - (o.getX() + R), t.getInt("cy") - Y, t.getInt("cz") - (o.getZ() + R)); arrivee = new Vec3(o.getX() + R + t.getDouble("dx"), Y + t.getDouble("dy"), o.getZ() + R + t.getDouble("dz")); ici = 0;
     }
 
     // --- chez l'autre : prendre la vue -----------------------------------------------------------------------------------
@@ -74,7 +76,7 @@ final class Miroir {
             var chunk = l.getChunkAt(p.set(c.getX() - R + x, 0, c.getZ() - R + z));
             for (int y = 0; y < H; y++) { p.set(c.getX() - R + x, c.getY() - BAS + y, c.getZ() - R + z); if (l.isOutsideBuildHeight(p)) continue; BlockState e = chunk.getBlockState(p); if (!e.isAir()) b[(y * L + z) * L + x] = m.computeIfAbsent(e, q -> m.size()); }
         }
-        CompoundTag o = new CompoundTag(); ListTag pal = new ListTag(); for (BlockState e : m.keySet()) pal.add(NbtUtils.writeBlockState(e)); o.put("palette", pal); o.putIntArray("blocs", b); o.putString("ciel", l.dimensionType().effectsLocation().toString()); o.putDouble("dx", v.x - c.getX()); o.putDouble("dy", v.y - c.getY()); o.putDouble("dz", v.z - c.getZ());
-        o.putByteArray("rendu", Rendus.de(a.dimension())); o.putInt("cx", c.getX()); o.putInt("cy", c.getY()); o.putInt("cz", c.getZ()); byte[] r = Voisins.octets(o); PRISES.put(k, new Prise(t, r)); return r;
+        CompoundTag o = new CompoundTag(); ListTag pal = new ListTag(); for (BlockState e : m.keySet()) { CompoundTag q = NbtUtils.writeBlockState(e), nu = nexus.pions.Decalque.nu(e); if (nu != null) q.put("nu", nu); pal.add(q); } o.put("palette", pal); o.putIntArray("blocs", b); o.putString("ciel", l.dimensionType().effectsLocation().toString()); o.putDouble("dx", v.x - c.getX()); o.putDouble("dy", v.y - c.getY()); o.putDouble("dz", v.z - c.getZ());
+        nexus.pions.Decalque.teintes(l, new BlockPos(c.getX() - R, c.getY(), c.getZ() - R), L, o); o.putByteArray("rendu", Rendus.de(a.dimension())); o.putInt("cx", c.getX()); o.putInt("cy", c.getY()); o.putInt("cz", c.getZ()); byte[] r = Voisins.octets(o); PRISES.put(k, new Prise(t, r)); return r;
     }
 }

@@ -1,0 +1,12 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "ingredients": [
+  {
+   "item": "jardin:trefle_feuille"
+  }
+ ],
+ "result": {
+  "id": "jardin:graine",
+  "count": 2
+ }
+}

@@ -310,11 +310,11 @@ Tic est un vrai petit programme qui voyage d'appareil en appareil, hors du jeu a
 - **`nexus-lien`** (Rust, [iroh](https://github.com/n0-computer/iroh)) tourne à côté du jeu et lui donne des ports locaux qui mènent chez les autres. Connexion directe et chiffrée, à travers les box ; si elle ne passe pas, un relais d'iroh fait suivre sans pouvoir lire.
 - **Se trouver** : un tableau de 8 cases dans le réseau distribué de BitTorrent (BEP 44), que tout le monde lit et réécrit, puis de proche en proche (`/connus`). Une ligne du tableau ne prouve rien : c'est la clé qui répond, ou personne. Quelqu'un de malveillant peut vider ou remplir le tableau ; ceux qui se sont déjà rencontrés (`nexus/connus.json`) se retrouvent sans lui.
 - **Le courrier** est le même qu'avec `voisins.json`, signé avec un secret que les deux clés calculent chacune de leur côté.
-- **Ouvert, c'est ouvert** : on vient et on repart avec son sac, ses objets et ses bêtes, par le même journal qu'entre deux serveurs de `voisins.json`. Pas de liste, pas de réglage : un univers est ouvert ou fermé. Restent des bornes techniques (`Voisins.trop`) : données valides, tailles, 120 envois par minute, à moins de 512 blocs du départ ou d'une porte.
+- **Ouvert, c'est ouvert** : on vient et on repart avec son sac, ses objets et ses bêtes, par le même journal qu'entre deux serveurs de `voisins.json`. Un univers est ouvert ou fermé ; seule une liste blanche posée par l'hôte retient quelqu'un (« Laisser entrer »). Restent des bornes techniques (`Voisins.trop`) : données valides, tailles, 120 envois par minute, à moins de 512 blocs du départ ou d'une porte.
 - Ce qui reste limité pour un univers venu par la liaison : arriver, regarder et ouvrir une porte à 512 blocs du point de départ (ou près d'une porte déjà ouverte vers lui), 4 portes, 120 arrivées par minute, et seulement des objets et des mobs (pas de wagon à commandes). Le compte Minecraft est toujours vérifié.
 - **Un monde solo s'éteint** : ses invités repartent, leur jeu a déjà leur sac.
 - **Ce que ça n'empêche pas** : le maître d'un univers peut fabriquer ce qu'il veut chez lui, et vider ou remplir le sac d'un joueur venu chez lui. Si ça dérange : le sceau.
-- Commandes : `/nexus multivers ouvrir NOM`, `fermer`, `liste`, et en secours `bloquer|debloquer UNIVERS` (le même effet qu'un sceau, sans l'objet). Essais : `outils/essai-multivers.py`, `outils/essai-visite.py`.
+- Commandes : `/nexus multivers ouvrir NOM`, `fermer`, `liste`, `visiteurs true|false`, et en secours `bloquer|debloquer UNIVERS` (le même effet qu'un sceau, sans l'objet). Essais : `outils/essai-multivers.py`, `outils/essai-visite.py`.
 
 ### Le sceau (`Sceau`, `outils/piece-sceau.py`, capacité `sceau@1`)
 - **Tenir un univers dehors se fabrique.** Le bion sceau (`nexus:sceau`) est livré par le mod, il existe donc partout. À l'établi, un sceau vierge et **un objet venu de l'univers visé** donnent un sceau à son nom : la signature de l'objet (`Origine.source`) dit la cible. L'objet y reste.
@@ -322,6 +322,70 @@ Tic est un vrai petit programme qui voyage d'appareil en appareil, hors du jeu a
 - **Ce qu'il fait** : plus aucune porte, vue, antenne ni objet entre les deux univers, dans les deux sens. L'autre l'apprend par son `/etat` (`ferme`), ferme ses portes et le dit. **Nos joueurs rentrent toujours**, les leurs repartent avec leur sac. Un objet pris dans la fermeture revient d'où il vient.
 - **Le casser, le débrancher ou le relâcher lève tout**, dans la seconde. Il compte même si son endroit n'est pas chargé (`Machines` le garde) ; au réveil du serveur, il compte tout de suite.
 - L'essai utilise le vrai réseau : il lui faut internet.
+
+## Les pions : entrer chez quelqu'un sans son mod (`nexus.pions`, capacité `inconnus@1`)
+
+**But : un seul modpack pour tous les univers.** Un serveur ajoute des blocs, des objets, des plantes, des bêtes ; le visiteur arrive avec le modpack public et les voit, les pose, les mange, les monte. Rien ne s'installe, aucun code ne voyage : son jeu ne reçoit que des nombres, des mots, des images et des sons, tous bornés et relus (`Description`, `Lot`, `Formule`).
+
+- **À l'entrée** (`Accueil`, une étape de la configuration) : le serveur dit la signature de sa *description* (tout ce que ses mods et son dossier `univers/` ont enregistré et que le modpack n'a pas) puis de son *paquet* (images, modèles, sons, textes). Le jeu garde les deux sur le disque (`nexus/pions/`, par signature) : la deuxième visite ne télécharge rien. Un serveur sans rien de plus ne dit rien.
+- **Un pion** (`Pions`, `Greffon`) est un nom inconnu devenu un vrai bloc, objet, créature, fluide, effet, menu… de ce jeu : formes de collision, dureté, lumière, états, propriétés. Il est ajouté au bout des listes du jeu, jamais au milieu, et enlevé après. Deux univers peuvent donner le même nom à deux choses.
+- **Numéros par connexion** (`Table`) : la liste du jeu ne bouge jamais ; pendant qu'on lit ou écrit un message, ses numéros sont ceux de l'autre bout. C'est ce qui permet d'avoir deux univers ouverts à une porte.
+- **Dans une porte** (`Miroir`, `Decalque`, `client/Decors`) : le serveur d'ici ne connaît pas les blocs de là-bas ; il pose un bloc qui leur ressemble et dit aux joueurs proches ce que c'était. Leur jeu, qui a déjà la description, pose le vrai par-dessus.
+- **Ses objets, ailleurs** : des souvenirs (`Voyage`), coffres et sacs compris, à toute profondeur. De retour, ils redeviennent eux-mêmes.
+- **Images et droits** : les images d'un mod sont à qui les a faites. Elles partent chez les visiteurs si le mod le dit (`nexusPartage = true` dans `[modproperties.MOD]` de son `neoforge.mods.toml`) ou si l'hôte en répond (`config/nexus-partage.txt`, un nom par ligne). Sinon le bloc garde sa forme et son nom, sans image, et le journal le dit.
+- `/nexus recharger` relit le tout sans redémarrer ; les joueurs présents le voient à leur prochaine entrée.
+- Essais : `outils/essai-etranger.py` (serveur → serveur, `solo`, `refuse`), `outils/essai-jardin.py` (tous les gestes), `-Dnexus.epreuves=true` (descriptions fausses ou démesurées).
+
+### Déclarer sans Java (`Declares`, `outils/exemple-univers.py`)
+
+Un univers est un dossier `univers/` à côté du monde. `exemples/jardin` est un univers entier fait ainsi : le copier est la meilleure façon de commencer. Un serveur peut aussi avoir de vrais mods à lui, en plus ou à la place : ses joueurs n'en ont pas besoin.
+
+| Fichier | Champs |
+| --- | --- |
+| `declares/ESPACE/blocs/NOM.json` (`bloc@1`) | `durete` `resistance` `outil` `son` `lumiere` `glisse` `vitesse` `saut` `traverse` `ajoure` `remplacable` `brule` `couleur` · `forme` : boîtes `[x1,y1,z1,x2,y2,z2]` · `tourne` : `axe` ou `face` · `objet: false` : pas d'objet |
+| le même, une plante (`plante@1`) | `sol` : blocs ou `#étiquettes` · `pousse` : `{etapes, chance}` · `cueille` : `{objet, nombre, reste}` · `de_travers` |
+| `declares/ESPACE/objets/NOM.json` | `pile` `rarete` `brille` `ignifuge` · `pose` : un bloc · `mange` : `{faim, saturation, toujours, vite, effets: [{effet, duree, force, chance}]}` |
+| `declares/ESPACE/creatures/NOM.json` (`creature@1`) | `taille` `yeux` `vie` `vitesse` `degats` `genre` (`paisible`, `hostile`) `vole` `monture` `sieges` `mange` `cri` `mal` |
+| `assets/ESPACE/…` | images, modèles, sons, textes : un resource pack ordinaire |
+| `data/…` | recettes, butins, dimensions, biomes, apparitions : un datapack ordinaire |
+
+### Les règles d'un univers (`Regles`, `Pesees`, `Rencontres`, `client/Cieux`)
+
+`univers/regles.json`, ou `nexus/regles.json` dans le jar d'un mod du serveur. Le serveur les applique et les envoie ; le jeu applique les mêmes, sinon il se verrait tomber autrement que le serveur ne le croit.
+
+- **`pesanteurs`** (`pesanteur@1`) : `{dimension, facteur, zone}` pour tout un monde ou une boîte ; `{dimension, plan, epaisseur, au_plan}` : elle s'efface en approchant d'un plan ; `{bloc, hauteur, rayon, facteur, fondu}` : une colonne au-dessus d'un bloc. `bloc` s'écrit `espace:nom[propriété=valeur,autre!=valeur]`.
+- **`rencontres`** (`rencontre@1`) : `{a, b, plan, bas}`, deux dimensions tête contre tête reliées par un plan sans bord. On voit l'autre à l'envers et on y tombe. La première chute après le passage ne blesse pas.
+- **`ciels`** (`ciel@1`) : par nom d'`effects` d'un type de dimension : `nuages` `sol` `genre` (`normal`, `fin`, `aucun`) `eclaire` `ambiante` `teinte` `brume`.
+- **`particules`** (`particules@1`) : `{bloc, quoi, chance, x, y, z, vx, vy, vz}` ; des formules avec `h1 h2 h3` (hasards) et `dx dy dz` (une face au hasard).
+
+### Une créature animée (`Allure`, `Formule`, `client/Betes`)
+
+`assets/ESPACE/creatures/NOM.json`, pour une bête déclarée comme pour celle d'un mod du serveur. Des **os** (`nom`, `parent`, `pivot`, `rot`, `cubes: [{o, d, uv, gonfle, miroir}]`), une `texture` (ou plusieurs, choisies par `peau`), des `couches` (lueur, selle…) et des **formules** : `"aile*.rz": "sin(batt) * 40"` bouge les deux ailes en miroir. Axes : `rx ry rz` (degrés), `x y z`, `sx sy sz`, `vu` (montré ou caché).
+
+- `entrees` : ce que le serveur en dit en direct (`Gestes.etats(entité, valeurs…)`, dans l'ordre du fichier) ; `tour` : ce qui se souvient, vingt fois par seconde ; `image` : calculs du moment.
+- Une formule lit `pas elan age lacet hauteur petit sol eau blesse mort attaque vie vx vy vz vh cap virage poids taille monte moi…` (`Allure.CONNUS`). Fonctions : `sin cos sind cosd abs rac bas angle signe exp min max atan2 hypot puis borne vers doux hasard`, `a ? b : c`.
+- `sons` et `particules` partent quand leur formule devient vraie. `roulis`, `tangage`, `garrot` : le corps penche en vol. `echelle`, `ombre`, `camera` (recul).
+- **`monture`** : `places`, puis `marche` (à pied, le jeu s'en charge) ou `dx dy dz lacet tangage` : la vitesse du tour suivant, écrite en formules avec `avant cote saut accroupi regard regard_v mx my mz g`. C'est le jeu du cavalier qui la mène, donc sans retard. `retient` : s'accroupir ne fait pas descendre.
+- **`touche@1`** : trois touches libres (réglables dans les options). Le serveur les reçoit par l'événement `Gestes.Appui`, une créature les lit par `touche1` à `touche3`.
+
+### Ce qu'un univers peut demander, et ce qui manque
+
+| Au jeu du joueur | |
+| --- | --- |
+| Blocs, plantes, objets, outils, nourriture, fluides, effets, sons, particules, onglets, recettes | oui |
+| Dimensions, biomes, relief, ciel, brume, pesanteur, mondes qui se touchent | oui |
+| Créatures animées, qui volent, qu'on monte | oui |
+| Coffres et machines à cases d'un mod | oui, dans une fenêtre simple |
+| Écrans dessinés en Java (cartes, jauges, onglets) | **non** : la fenêtre simple |
+| Bloc ou bête dessinés et animés par du code Java | **non** : son modèle ordinaire, ou une boîte ; une bête se refait en os et formules |
+| Touches, sons ou effets décidés par le code client d'un mod | **non**, sauf les trois touches libres |
+| Shader propre à un univers | par `rendu` (« Le rendu d'un univers ») |
+
+Règle pour la suite : ce qui manque s'ajoute ici comme une capacité **générique**, utilisable par n'importe quel univers et réglée par des données ; jamais le contenu d'un univers.
+
+### Laisser entrer (`Voisins.attendu`, mixin `Visiteurs`)
+
+Un serveur avec une liste blanche refuse les voyageurs, comme tout le monde. `/nexus multivers visiteurs true` : qui arrive par une porte entre quand même ; son univers l'annonce (signé, dix minutes) quand il s'en approche. Une connexion directe reste soumise à la liste, les bannis restent dehors, et un sceau ferme toujours un univers. `false` : seulement la liste. `/nexus multivers fermer` : plus personne du dehors.
 
 ## D'où vient un objet (`Origine`, `Cachet`, `Numeros`, `Sejour`, `Sortis`)
 

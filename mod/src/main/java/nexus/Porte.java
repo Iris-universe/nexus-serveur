@@ -120,8 +120,13 @@ public class Porte extends Entity {
         return Voisins.refus(vers, sorte);
     }
     static Vec3 surface(ServerLevel l, double x, double z) {
-        if (Espace.est(l)) return Espace.quai(l, x, z); BlockPos p = BlockPos.containing(x, 0, z); l.getChunk(p); int y = l.dimensionType().hasCeiling() ? sousPlafond(l, p) : l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ());
+        if (Espace.est(l)) return Espace.quai(l, x, z); var deux = nexus.pions.Regles.ici().rencontre(l.dimension().location().toString()); if (deux != null) { Vec3 v = sousPlan(l, x, z, deux.plan()); if (v != null) return v; } BlockPos p = BlockPos.containing(x, 0, z); l.getChunk(p); int y = l.dimensionType().hasCeiling() ? sousPlafond(l, p) : l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ());
         if (y <= l.getMinBuildHeight()) y = Math.max(l.getMinBuildHeight() + 1, l.getSeaLevel()); return new Vec3(p.getX() + .5, y, p.getZ() + .5);
+    }
+    /** Deux mondes qui se rencontrent en haut : le premier sol sec à l'air libre sous le plan, au plus près. */
+    private static Vec3 sousPlan(ServerLevel l, double x, double z, int plan) { int cx = Mth.floor(x), cz = Mth.floor(z); for (int r = 0; r <= 64; r += 4) for (int i = -r; i <= r; i += 4) for (int j = -r; j <= r; j += Math.abs(i) == r || r == 0 ? 4 : 2 * r) { int y = solSec(l, cx + i, cz + j, plan); if (y != Integer.MIN_VALUE) return new Vec3(cx + i + .5, y, cz + j + .5); } return null; }
+    private static int solSec(ServerLevel l, int x, int z, int plan) {
+        var c = l.getChunk(x >> 4, z >> 4); var p = new BlockPos.MutableBlockPos(); int vide = 0; for (int y = plan - 1; y > l.getMinBuildHeight(); y--) { var b = c.getBlockState(p.set(x, y, z)); if (!b.getFluidState().isEmpty()) break; if (b.getCollisionShape(l, p).isEmpty()) { vide++; continue; } if (vide >= 5 && b.isFaceSturdy(l, p, Direction.UP)) return y + 1; break; } return Integer.MIN_VALUE;
     }
     private static int sousPlafond(ServerLevel l, BlockPos p) { for (int y = l.getMinBuildHeight() + l.getLogicalHeight() - 6; y > l.getMinBuildHeight() + 2; y--) { BlockPos q = p.atY(y); if (l.getBlockState(q).isAir() && l.getBlockState(q.above()).isAir() && l.getBlockState(q.below()).blocksMotion()) return y; } return 64; }
     /** Toujours le même point pour la même adresse : c'est là qu'est le double, et là que la vue se cale. */
@@ -167,7 +172,7 @@ public class Porte extends Entity {
         // vers une autre machine : ses pièces se préparent chez ceux qui sont près
         if (!vers.ici() && tickCount % 100 == 1 && ouverte()) for (ServerPlayer j : l.players()) if (j.distanceToSqr(this) < 1024 && prets.add(j.getUUID())) Voisins.preparer(vers, m -> { if (!j.hasDisconnected() && j.connection.hasChannel(Reseau.Preparer.T)) m.forEach((k, b) -> net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(j, new Reseau.Preparer(k, b))); });
         // son jeu se connecte là-bas pendant qu'il approche : à la porte, il n'y a plus rien à attendre
-        if (!vers.ici() && tickCount % 20 == 4 && ouverte() && Voisins.voisin(vers.univers()) instanceof Voisins.Voisin v && !v.entree.isEmpty()) for (ServerPlayer j : l.players()) if (j.distanceToSqr(this) < Fenetre.PRES * Fenetre.PRES && j.isAlive() && j.connection.hasChannel(Reseau.Approche.T)) net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(j, new Reseau.Approche(v.entree));
+        if (!vers.ici() && tickCount % 20 == 4 && ouverte() && Voisins.voisin(vers.univers()) instanceof Voisins.Voisin v && !v.entree.isEmpty()) for (ServerPlayer j : l.players()) if (j.distanceToSqr(this) < Fenetre.PRES * Fenetre.PRES && j.isAlive() && j.connection.hasChannel(Reseau.Approche.T)) Voisins.annoncer(v, j.getUUID(), () -> { if (!j.hasDisconnected()) net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(j, new Reseau.Approche(v.entree)); });
         if (miroir != null) miroir.tour(l.getServer());
         if (Fenetre.POSSIBLE && tickCount % 10 == 5) regarder(l);
         if (!ouverte()) return;
@@ -193,7 +198,7 @@ public class Porte extends Entity {
     }
     private void regarder(ServerLevel l) {
         boolean la = !fenetres.isEmpty() && fenetres.stream().noneMatch(Entity::isRemoved), pres = ouverte() && l.hasNearbyAlivePlayer(getX(), getY(), getZ(), la ? Fenetre.LOIN : Fenetre.PRES);
-        if (pres && !vers.ici() && miroir == null) miroir = Miroir.ouvrir(vers); if (!pres && miroir != null) { miroir.fermer(); miroir = null; }
+        if (pres && !vers.ici() && miroir == null) miroir = Miroir.ouvrir(vers); if (!pres && miroir != null) { miroir.fermer(); miroir = null; } if (miroir != null) miroir.montrer(l.getPlayers(j -> j.distanceToSqr(this) < Fenetre.LOIN * Fenetre.LOIN));
         if (pres && !la) { Fenetre.fermer(fenetres); ServerLevel w = vers.ici() ? l.getServer().getLevel(vers.cle()) : miroir != null ? miroir.monde() : null; fenetres = w == null ? List.of() : Fenetre.ouvrir(l, this, w, vers.ici() ? arrivee(w, vers) : miroir.arrivee()); entityData.set(VOIT, !fenetres.isEmpty()); }
         else if (!pres && !fenetres.isEmpty()) { Fenetre.fermer(fenetres); fenetres = List.of(); entityData.set(VOIT, false); }
     }

@@ -1,0 +1,26 @@
+{
+ "type": "jardin:jardin",
+ "generator": {
+  "type": "minecraft:flat",
+  "settings": {
+   "biome": "jardin:nuit",
+   "lakes": false,
+   "features": false,
+   "layers": [
+    {
+     "block": "minecraft:bedrock",
+     "height": 1
+    },
+    {
+     "block": "jardin:marbre",
+     "height": 126
+    },
+    {
+     "block": "jardin:marbre",
+     "height": 1
+    }
+   ],
+   "structure_overrides": []
+  }
+ }
+}

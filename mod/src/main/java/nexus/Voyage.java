@@ -86,7 +86,7 @@ public final class Voyage {
             ItemStack s = o.getItem(); CustomData orig = s.get(Registre.ORIGINE.get()); id = Univers.idDe(s);
             // un souvenir repart avec ses données d'origine, intactes
             for (ItemStack x : Sejour.objet(serveur, s, "", Sejour.ICI)) { ItemEntity y = new ItemEntity(l, e.getX(), e.getY(), e.getZ(), x); y.setPortalCooldown(40); l.addFreshEntity(y); }
-            if (orig != null) { brut = Origine.souvenir(orig.copyTag(), s); brut.putInt("count", s.getCount()); } else brut = (CompoundTag) s.save(l.registryAccess(), new CompoundTag());
+            if (orig != null) { brut = Origine.souvenir(orig.copyTag(), s); brut.putInt("count", s.getCount()); } else brut = dedans((CompoundTag) s.save(l.registryAccess(), new CompoundTag()), Voyage::reveil);
         } else {
             Corps c = e instanceof Corps k ? k : null;
             if (c != null && c.origine() != null) { brut = c.origine().copy(); id = c.id(); } else { if (!e.save(brut)) return null; Sejour.bete(serveur, brut, "", Sejour.ICI); id = c != null ? c.id() : EntityType.getKey(e.getType()).toString(); }
@@ -106,7 +106,7 @@ public final class Voyage {
     /** Les pièces d'univers citées n'importe où dedans : l'objet, ce qu'un cubion contient, un coffre plein… */
     private static void noms(Tag t, Set<String> l) { if (t instanceof CompoundTag c) c.getAllKeys().forEach(k -> noms(c.get(k), l)); else if (t instanceof ListTag x) x.forEach(k -> noms(k, l)); else if (t instanceof StringTag s && l.size() < 256 && Catalogue.venues().containsKey(s.getAsString())) l.add(s.getAsString()); }
     private static Tag renommer(Tag t, Map<String, String> m) {
-        if (t instanceof CompoundTag c) { CompoundTag o = new CompoundTag(); for (String k : c.getAllKeys()) o.put(k, renommer(c.get(k), m)); return o; }
+        if (t instanceof CompoundTag c) { CompoundTag o = new CompoundTag(); for (String k : c.getAllKeys()) { Tag v = renommer(c.get(k), m); if (k.equals("nexus:origine") && v instanceof CompoundTag n && c.get(k) instanceof CompoundTag a && a.contains("id")) n.put("id", a.get("id").copy()); /* ce que c'est vraiment ne change jamais de nom */ o.put(k, v); } return o; }
         if (t instanceof ListTag x) { ListTag o = new ListTag(); x.forEach(k -> o.add(renommer(k, m))); return o; }
         return t instanceof StringTag s && m.containsKey(s.getAsString()) ? StringTag.valueOf(m.get(s.getAsString())) : t.copy();
     }
@@ -177,9 +177,23 @@ public final class Voyage {
         for (String k : d.getAllKeys()) try { m.put(k, Univers.adopter(k, com.google.gson.JsonParser.parseString(d.getString(k)).getAsJsonObject())); } catch (RuntimeException e) { JOURNAL.warn("Pièce illisible {} : {}", k, e.toString()); m.put(k, Univers.souvenir(k, k)); }
         if (!m.isEmpty()) { Univers.annoncer(); t.put("donnees", renommer(t.get("donnees"), m)); } if (m.containsKey(t.getString("id"))) t.putString("id", m.get(t.getString("id")));
     }
+    /** null : quelque chose, dedans ou dessus, ne se lit pas ici. */
+    private static ItemStack entier(ServerLevel l, CompoundTag b) { return ItemStack.CODEC.parse(l.registryAccess().createSerializationContext(NbtOps.INSTANCE), b).result().orElse(null); }
+    /** La même pile, avec ce qui y est rangé passé par f. */
+    static CompoundTag dedans(CompoundTag b, java.util.function.UnaryOperator<CompoundTag> f) {
+        CompoundTag k = b.getCompound("components"); CompoundTag r = null; for (String n : List.of("minecraft:container", "minecraft:bundle_contents", "minecraft:charged_projectiles")) { ListTag x = k.getList(n, Tag.TAG_COMPOUND), y = new ListTag(); if (x.isEmpty()) continue; boolean cases = n.endsWith("container");
+            for (Tag t : x) { CompoundTag c = (CompoundTag) t; if (cases) { CompoundTag o = c.copy(); o.put("item", f.apply(c.getCompound("item"))); y.add(o); } else y.add(f.apply(c)); } if (r == null) r = b.copy(); r.getCompound("components").put(n, y); }
+        return r == null ? b : r;
+    }
+    /** Un souvenir repart comme ce qu'il est vraiment, où qu'il soit rangé. */
+    static CompoundTag reveil(CompoundTag s) {
+        CompoundTag c = s.getCompound("components"); if (!c.contains("nexus:origine")) return dedans(s, Voyage::reveil); CompoundTag o = c.getCompound("nexus:origine").copy(); if (c.contains("nexus:cachet")) { CompoundTag k = o.getCompound("components"); k.put("nexus:cachet", c.get("nexus:cachet").copy()); o.put("components", k); } o.putInt("count", s.getInt("count")); if (s.contains("Slot")) o.put("Slot", s.get("Slot").copy()); return o;
+    }
     /** Un objet d'un mod absent ici devient un souvenir, avec ses données intactes. */
     static ItemStack objet(ServerLevel l, CompoundTag b, String id, String nom) {
-        ItemStack s = ItemStack.parse(l.registryAccess(), b).orElse(ItemStack.EMPTY); if (!s.isEmpty() || b.isEmpty()) return s;
+        if (b.isEmpty()) return ItemStack.EMPTY; ItemStack s = entier(l, b); if (s != null) return s;
+        // une boîte d'ici où est rangé quelque chose d'ailleurs : elle reste une boîte, seul ce qu'elle contient devient un souvenir. Le jeu, lui, la viderait sans le dire
+        CompoundTag c = dedans(b, x -> entier(l, x) != null ? x : objet(l, x, x.getString("id"), x.getString("id")).save(l.registryAccess()) instanceof CompoundTag y ? y : x); if (!c.equals(b) && entier(l, c) instanceof ItemStack y) return y;
         s = CadreBE.objet(Univers.souvenir(id, nom)); s.set(Registre.ORIGINE.get(), CustomData.of(b)); Origine.devenir(b.copy(), s); s.setCount(Math.clamp(b.getInt("count"), 1, 64)); return s;
     }
     private static Entity creer(ServerLevel l, Adresse a, CompoundTag t) {

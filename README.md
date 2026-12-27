@@ -23,6 +23,9 @@ Sans xb, avec Node 18 : `node serveur-mc.mjs lancer` (le fichier est dans la [de
 C'est à toi d'accepter le [contrat de Minecraft](https://aka.ms/MinecraftEULA). Comptes vérifiés et liste blanche dès le départ, RCON éteint. Le ploxion Minecraft (▣ mon serveur) le lance et l'arrête, même du téléphone.
 Le modifier : `serveur/serveur-mc.mjs` (une seule adresse de téléchargement, `SOURCE`), `outils/serveur.py` fabrique ce qu'il télécharge, `--source DOSSIER` pour essayer. `serveur/installer.sh` reste celui de notre serveur (systemd).
 
+## Ton univers à toi
+Un dossier `univers/` à côté du monde : des blocs, des plantes, des bêtes qu'on monte, des dimensions, une pesanteur, un ciel, en fichiers JSON et en images, sans Java. Personne n'installe quoi que ce soit pour y entrer : le modpack public suffit. Pour commencer, copie [`exemples/jardin`](exemples/jardin) ; tout est dans [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), « Déclarer sans Java ». Un serveur en liste blanche laisse entrer ceux qui passent une porte avec `/nexus multivers visiteurs true`.
+
 ## Dans le jeu
 | | |
 |---|---|
@@ -42,6 +45,7 @@ Le modifier : `serveur/serveur-mc.mjs` (une seule adresse de téléchargement, `
 | **Tuyaux** | deux tuyaux voisins se relient seuls. **Clé à tuyau** : clic droit sur une branche pour la couper, encore un clic pour la remettre |
 | **Cubion sur tuyau** | pose une frame autour d'un tuyau, puis ses deux faces miroir (A et B) : il roule, tourne sur lui-même et s'arrête au bout. Une seule face, il ne bouge pas |
 | **Multivers** | en solo : Échap, « Ouvrir au multivers ». Ton monde tourne chez toi, les autres y entrent par une porte, avec leur sac |
+| **Chez les autres** | un univers peut avoir ses propres blocs, plantes, bêtes et mondes : tu les vois et tu joues avec, sans rien installer. Ce que tu en rapportes devient un souvenir, et redevient lui-même là-bas |
 | **Portes** | tablette (60 s, partout) ou portail électrique (un rectangle de cadres, du courant ; partout sauf le Néant). Clic droit sur le cadre : où aller |
 | **Vers le Néant** | un bâton (ce qu'il vise part, intact) et un bion d'origine (une zone redevient comme au premier jour, ce qui était bâti part en un morceau) ; un admin peut ramener la zone |
 | **Origine** | un objet venu d'un autre univers dit d'où il vient, signé ; une copie dit qu'elle en est une |

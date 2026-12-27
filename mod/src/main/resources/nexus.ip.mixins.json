@@ -1,0 +1,8 @@
+{
+  "required": false,
+  "package": "nexus.mixin.ip",
+  "compatibilityLevel": "JAVA_21",
+  "minVersion": "0.8",
+  "mixins": ["LointainMixin", "MontureMixin"],
+  "injectors": {"defaultRequire": 1}
+}

@@ -1,0 +1,15 @@
+{
+ "mange": {
+  "faim": 2,
+  "saturation": 0.4,
+  "toujours": true,
+  "vite": true,
+  "effets": [
+   {
+    "effet": "minecraft:jump_boost",
+    "duree": 200,
+    "force": 1
+   }
+  ]
+ }
+}
