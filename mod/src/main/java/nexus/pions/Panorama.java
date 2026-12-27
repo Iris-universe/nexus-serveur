@@ -98,14 +98,12 @@ public final class Panorama {
                 if (eau) k = froid ? 0xA5C2F5 | GRAIN / 4 : fois(v.getWaterColor(), .72f);
                 else if (b.is(BiomeTags.IS_BADLANDS)) k = 0xB4683A | GRAIN; else if (b.is(BiomeTags.IS_BEACH) || b.is(net.neoforged.neoforge.common.Tags.Biomes.IS_DESERT)) k = 0xDBCFA0 | GRAIN / 2; else if (b.is(BiomeTags.IS_NETHER)) k = 0x6B2B2A | GRAIN; else if (b.is(BiomeTags.IS_END)) k = 0xDBDE9E | GRAIN;
                 else {
-                    int herbe = v.getSpecialEffects().getGrassColorOverride().orElseGet(() -> climat(v)); boolean dense = b.is(BiomeTags.IS_JUNGLE) || b.is(BiomeTags.IS_TAIGA) || b.is(BiomeTags.IS_FOREST);
+                    int herbe = v.getSpecialEffects().getGrassColorOverride().orElseGet(() -> Decalque.climat(v, true)); boolean dense = b.is(BiomeTags.IS_JUNGLE) || b.is(BiomeTags.IS_TAIGA) || b.is(BiomeTags.IS_FOREST);
                     if (dense && hasard(x, z) < .62f) { h += 5 + (int) (hasard(z, x) * 4); k = froid ? 0xDDE6E8 | GRAIN : fois(v.getSpecialEffects().getFoliageColorOverride().orElse(herbe), .5f) | GRAIN; } else k = froid ? 0xF3FAFA | GRAIN / 4 : fois(herbe, .6f) | GRAIN;
                 } c.poser(i, j, h, k);
             }
         };
     }
-    /** La table des couleurs d'herbe n'existe que dans le jeu d'un joueur : ses trois coins suffisent. */
-    private static int climat(Biome b) { float t = Math.clamp(b.getModifiedClimateSettings().temperature(), 0, 1), p = Math.clamp(b.getModifiedClimateSettings().downfall(), 0, 1) * t; return melange(melange(0x80B497, 0xBFB755, t), 0x47CD33, p); }
     /** De 0 à 1, toujours le même au même endroit. */ public static float hasard(int x, int z) { int h = x * 374761393 + z * 668265263; h = (h ^ h >>> 13) * 1274126177; return ((h ^ h >>> 16) & 0xFFFF) / 65536f; }
     public static int fois(int c, float f) { int o = 0; for (int i = 0; i < 24; i += 8) o |= Math.clamp((int) ((c >> i & 255) * f), 0, 255) << i; return o; }
     public static int melange(int a, int b, float f) { int o = 0; for (int i = 0; i < 24; i += 8) o |= (int) ((a >> i & 255) + ((b >> i & 255) - (a >> i & 255)) * f) << i; return o; }

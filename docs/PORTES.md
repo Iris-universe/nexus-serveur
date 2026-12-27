@@ -78,3 +78,7 @@ Une porte coûte ce que coûte le monde qu'elle montre : c'est pourquoi leur nom
 ## 5. Essayer
 
 `outils/essais.sh Ouie` · `outils/essai-portes.py` (trois serveurs, droits compris) · `outils/banc-pc/essai-portes.py` (vrai jeu : passages écoutés toutes les 50 ms, images par seconde, films avec le son). `-Dnexus.essai.ecoute=FICHIER` écrit ce qu'on entend ; `-Dnexus.essai.budget=PORTESxÉTAGES` fige le budget.
+
+`outils/banc-pc/essai-sol.py` : le sol d'un autre serveur vu par une porte, biome par biome, puis la même teinte une fois passé. Avec `SOL_BOB=normal`, le voisin a du relief.
+
+**Les couleurs d'un autre serveur.** L'herbe et les feuilles prennent leur couleur dans une image que seul le jeu d'un joueur possède : sur un serveur, `Biome.getGrassColor` rend du noir. `/vue` donne donc le climat de chaque biome (`climats`), et le jeu lit sa propre image ; `teintes` garde une couleur approchée pour les jeux plus anciens. Un vieux serveur qui envoie du noir est montré avec la couleur d'un pré.
