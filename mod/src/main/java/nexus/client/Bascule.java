@@ -255,9 +255,8 @@ public final class Bascule {
             if (mc.singleplayerServer != null) { Catalogue.sortir(); Seuil.derriere = Seuil.tombe == mc.singleplayerServer ? null : mc.singleplayerServer; }
             vieux.getConnection().disconnect(Component.literal("passé par une porte")); vieux.close(); if (q.chezMoi) Seuil.derriere = null;
             q.monde.mettre(); LocalPlayer k = mc.player; mc.gameRenderer.mainCamera = camera; mc.gameRenderer.resetData(); mc.gameRenderer.lightTexture().updateLightTexture = true; mc.gui.getBossOverlay().reset(); mc.particleEngine.setLevel(mc.level); mc.hitResult = null; mc.crosshairPickEntity = null;
-            for (SoundSource s : List.of(SoundSource.AMBIENT, SoundSource.WEATHER, SoundSource.NEUTRAL, SoundSource.HOSTILE)) mc.getSoundManager().stop(null, s);
             Vec3 v = q.ou != null ? q.ou : q.la; if (q.ou != null) { Vec3 w = q.la.add(ici.subtract(q.base)); if (w.distanceToSqr(v) < 4 && mc.level.noCollision(k, k.getDimensions(j.getPose()).makeBoundingBox(w).deflate(.02))) v = w; }
-            continuer(j, k, v, pas); ClientPacketListener neuf = k.connection; net.neoforged.neoforge.client.ClientHooks.firePlayerLogin(mc.gameMode, k, neuf.getConnection());
+            Ecoute.echanger((ClientLevel) j.level(), mc.level, v.subtract(ici)); continuer(j, k, v, pas); ClientPacketListener neuf = k.connection; net.neoforged.neoforge.client.ClientHooks.firePlayerLogin(mc.gameMode, k, neuf.getConnection());
             n = q.tard.size(); while (!q.tard.isEmpty() && !partir(q.tard.getFirst())) lire(q, q.tard.removeFirst(), neuf);
             // ce serveur l'envoie déjà ailleurs : ça se lit une fois l'échange fini, sinon c'est la connexion où il arrive qu'on lâcherait
             synchronized (q.file) { while (!q.tard.isEmpty()) q.file.addFirst(q.tard.removeLast()); }

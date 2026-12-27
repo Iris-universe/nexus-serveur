@@ -60,6 +60,7 @@ public final class Ailleurs {
 
     // --- où l'on est ------------------------------------------------------------------------------------------------------------
     private static Chez dedans; private static Porte porte; private static Cadre cadre; private static Vec3 retour, avantOeil; private static Porte avantPorte; private static Vector3d oeil = new Vector3d(), avantLa; private static float hauteurOeil; private static CameraType camera; private static long image0; private static Vec3 oeilIci = Vec3.ZERO; private static final Map<Porte, Vec3> AVANT = new WeakHashMap<>();
+    /** Les portes à scène de tous les mondes qu'on tient. */ static List<Porte> portes() { return portes; }
     public static boolean dedans() { return dedans != null; }
     /** Immersive Portals rappelle le dessin du jeu pour chaque monde vu par une porte. Seul le premier appel est l'image du joueur : les autres ne touchent à rien d'ici, sinon la scène prend leur vue (celle d'un monde retourné, par exemple). */
     private static int etage; public static void etage(int k) { etage += k; } public static boolean imbrique() { return etage > 1; }
@@ -106,17 +107,17 @@ public final class Ailleurs {
         float k = d.getGameTimeDeltaPartialTick(true);
         if (dedans == null) {
             Vec3 o = j.getEyePosition(k); for (Porte p : portes) {
-                Chez c = CHEZ.get(p.scene()); p.montre = !p.isRemoved() && p.ouverte() && c != null && c.v != null && c.v.prete() && Cadre.de(p, c.v.scene, c.porte()) != null; Vec3 a = AVANT.put(p, o); if (!p.montre || a == null || j.isPassenger() || j.isSpectator() || mc.getCameraEntity() != j) continue;
+                Chez c = CHEZ.get(p.scene()); p.montre = !p.isRemoved() && Vues.scene(p) && p.ouverte() && c != null && c.v != null && c.v.prete() && Cadre.de(p, c.v.scene, c.porte()) != null; if (p.level() != j.level()) continue; Vec3 a = AVANT.put(p, o); if (!p.montre || a == null || j.isPassenger() || j.isSpectator() || mc.getCameraEntity() != j) continue;
                 Cadre q = Cadre.de(p, c.v.scene, c.porte()); if (q.traverse(q.versLa(a), q.versLa(o))) { entrer(c, p, q, j, k, o.subtract(a)); break; }
             }
         }
-        if (dedans != null) avancer(mc, j, t);
+        if (dedans != null) { /* d'une scène, on revoit Minecraft par sa porte ; les autres portes à scène y sont des tourbillons */ for (Porte p : portes) if (p != porte) p.montre = false; avancer(mc, j, t); }
     }
     private static net.minecraft.world.level.Level porteMonde;
     private static void entrer(Chez c, Porte p, Cadre q, LocalPlayer j, float k, Vec3 pas) {
         Minecraft mc = mc(); Vec3 pieds = j.getPosition(k); dedans = c; porte = p; porteMonde = j.level(); cadre = q; Vec3 dir = new Vec3(pas.x, 0, pas.z).normalize(); retour = pieds.subtract(dir.scale(1)); Vector3d x = q.versLa(pieds); Vec3 e = j.getDeltaMovement(); Vector3d v = Cadre.tourner(e.x * 20, java.lang.Math.max(e.y * 20, -3), e.z * 20, -q.tour); x.y = java.lang.Math.max(x.y, q.la.y + .001);
         c.v.entrer(c.porte(), new double[]{x.x, x.y, x.z}, new double[]{v.x, v.y, v.z}, q.lacet(j.getViewYRot(k))); hauteurOeil = (float) (j.getEyePosition(k).y - pieds.y); avantLa = null; image0 = 0;
-        camera = mc.options.getCameraType(); mc.options.setCameraType(CameraType.FIRST_PERSON); KeyMapping.releaseAll(); j.setSprinting(false); j.setDeltaMovement(Vec3.ZERO); mc.gameMode.stopDestroyBlock(); mc.getSoundManager().pause(); if (mc.screen != null) mc.setScreen(null); mc.getWindow().setTitle(c.v.scene.nom); PacketDistributor.sendToServer(new Reseau.Seuils(p.getId(), true));
+        camera = mc.options.getCameraType(); mc.options.setCameraType(CameraType.FIRST_PERSON); KeyMapping.releaseAll(); j.setSprinting(false); j.setDeltaMovement(Vec3.ZERO); mc.gameMode.stopDestroyBlock(); if (mc.screen != null) mc.setScreen(null); mc.getWindow().setTitle(c.v.scene.nom); PacketDistributor.sendToServer(new Reseau.Seuils(p.getId(), true));
     }
     /** Un pas là-bas, puis où est l'œil ; repasser la porte ramène dans Minecraft, au même endroit et du même élan. */
     private static void avancer(Minecraft mc, LocalPlayer j, long t) {
@@ -136,9 +137,9 @@ public final class Ailleurs {
     private static void revenir(boolean perdu, String cause) {
         Minecraft mc = mc(); Chez c = dedans; if (c == null) return; dedans = null; JOURNAL.info("Retour de {} : {}", c.entree, cause); if (c.v != null) { if (c.v.voyage) c.v.sortir(); c.oreille.taire(); } LocalPlayer j = mc.player;
         if (j != null && !perdu) { Vec3 e = j.getDeltaMovement(); j.moveTo(retour.x, retour.y, retour.z, j.getYRot(), j.getXRot()); j.xo = j.xOld = retour.x; j.yo = j.yOld = retour.y; j.zo = j.zOld = retour.z; j.setDeltaMovement(e); j.fallDistance = 0; }
-        if (camera != null) mc.options.setCameraType(camera); if (mc.screen instanceof Fenetres) mc.setScreen(null); mc.getSoundManager().resume(); KeyMapping.releaseAll(); if (mc.screen == null) KeyMapping.setAll(); mc.updateTitle(); AVANT.clear(); if (mc.getConnection() != null) PacketDistributor.sendToServer(new Reseau.Seuils(porte == null ? 0 : porte.getId(), false)); porte = null; porteMonde = null;
+        if (camera != null) mc.options.setCameraType(camera); if (mc.screen instanceof Fenetres) mc.setScreen(null); KeyMapping.releaseAll(); if (mc.screen == null) KeyMapping.setAll(); mc.updateTitle(); AVANT.clear(); if (mc.getConnection() != null) PacketDistributor.sendToServer(new Reseau.Seuils(porte == null ? 0 : porte.getId(), false)); porte = null; porteMonde = null;
     }
-    private static void quitter() { if (dedans != null) { dedans = null; if (camera != null) mc().options.setCameraType(camera); mc().updateTitle(); mc().getSoundManager().resume(); } CHEZ.values().forEach(Chez::fermer); CHEZ.clear(); portes = List.of(); absents = Set.of(); AVANT.clear(); porte = null; porteMonde = null; Thread.ofVirtual().start(() -> Ligne.ranger(CACHE)); }
+    private static void quitter() { if (dedans != null) { dedans = null; if (camera != null) mc().options.setCameraType(camera); mc().updateTitle(); } CHEZ.values().forEach(Chez::fermer); CHEZ.clear(); portes = List.of(); absents = Set.of(); AVANT.clear(); porte = null; porteMonde = null; Thread.ofVirtual().start(() -> Ligne.ranger(CACHE)); }
 
     // --- la scène dans le cadre ------------------------------------------------------------------------------------------------------
     /** La même image, avec d'autres distances : la scène va plus loin que la vue de Minecraft. */
@@ -177,11 +178,14 @@ public final class Ailleurs {
     }
 
     // --- les sons ------------------------------------------------------------------------------------------------------------------------
+    /** Pendant une visite, ce qu'on entend de Minecraft entre par la porte ; null : il est dans Minecraft. */
+    static Ecoute.Passage passage() { return dedans == null || cadre == null ? null : new Ecoute.Passage(null, porte == null || porte.isRemoved() || !porte.ouverte() ? RIEN : Ecoute.trou(porte), a -> a, a -> a); }
+    private static final nexus.scene.Ouie.Trou RIEN = new nexus.scene.Ouie.Trou(new Vector3d(0, -1e6, 0), new Vector3d(1, 0, 0), new Vector3d(0, 1, 0), 0, 0);
     private static void ecouter(RenderFrameEvent.Post e) {
-        Minecraft mc = mc(); if (CHEZ.isEmpty() || mc.player == null) return; float son = mc.options.getSoundSourceVolume(SoundSource.MASTER); Camera cam = mc.gameRenderer.getMainCamera(); Matrix4f m = new Matrix4f().rotation(cam.rotation().conjugate(new Quaternionf()));
-        for (Chez c : CHEZ.values()) { if (c.v == null || !c.v.prete()) continue; if (c == dedans) { c.oreille.tour(c.v, cadre.vue(m), oeil, son); continue; } Porte p = null; for (Porte x : portes) if (x.montre && x.scene().equals(c.entree) && (p == null || x.distanceToSqr(cam.getPosition()) < p.distanceToSqr(cam.getPosition()))) p = x;
+        Minecraft mc = mc(); if (CHEZ.isEmpty() || mc.player == null) return; float son = mc.options.getSoundSourceVolume(SoundSource.BLOCKS); /* celui du volume principal est déjà dans l'oreille du jeu */ Camera cam = mc.gameRenderer.getMainCamera(); Matrix4f m = new Matrix4f().rotation(cam.rotation().conjugate(new Quaternionf()));
+        for (Chez c : CHEZ.values()) { if (c.v == null || !c.v.prete()) continue; if (c == dedans) { c.oreille.trou = null; c.oreille.tour(c.v, cadre.vue(m), oeil, son); continue; } Porte p = null; for (Porte x : portes) if (x.montre && x.level() == mc.player.level() && x.scene().equals(c.entree) && (p == null || x.distanceToSqr(cam.getPosition()) < p.distanceToSqr(cam.getPosition()))) p = x;
             // d'ici, on n'entend que ce qui passe par l'ouverture
-            if (p == null || dedans != null) { c.oreille.taire(); continue; } Cadre q = Cadre.de(p, c.v.scene, c.porte()); if (q != null) c.oreille.tour(c.v, q.vue(m), q.versLa(cam.getPosition()), son * .7f * (float) java.lang.Math.max(0, 1 - java.lang.Math.sqrt(p.distanceToSqr(cam.getPosition())) / 14)); }
+            Cadre q = p == null || dedans != null ? null : Cadre.de(p, c.v.scene, c.porte()); if (q == null) { c.oreille.taire(); continue; } var t = q.porte; double h = p.grande() ? p.hauteur() / 2. : 1.172; c.oreille.trou = new nexus.scene.Ouie.Trou(new Vector3d(q.la).add(0, p.milieu(), 0), new Vector3d(t.droite()), new Vector3d(0, 1, 0), q.moitie, h); c.oreille.tour(c.v, q.vue(m), q.versLa(cam.getPosition()), son); }
     }
 
     // --- les commandes ------------------------------------------------------------------------------------------------------------------------
@@ -237,7 +241,7 @@ public final class Ailleurs {
         jeu.addListener(EventPriority.HIGHEST, (ScreenEvent.Opening e) -> { Screen s = e.getNewScreen(); if (dedans == null || s == null || s instanceof Fenetres) return; if (s instanceof PauseScreen) { e.setNewScreen(new Pause()); return; } if (s instanceof DeathScreen || s instanceof DisconnectedScreen || s instanceof ReceivingLevelScreen || s instanceof TitleScreen || s instanceof ConnectScreen || s instanceof GenericMessageScreen || s instanceof ProgressScreen) { revenir(true, "corps parti"); return; } if (s instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> && mc().player != null) mc().player.closeContainer(); e.setCanceled(true); });
     }
     private static void tour() { /* fermer un écran remet le titre de Minecraft */ if (dedans != null && dedans.v != null && dedans.v.scene != null && mc().player != null && mc().player.tickCount % 5 == 0) mc().getWindow().setTitle(dedans.v.scene.nom);
-        Minecraft mc = mc(); if (mc.level == null || mc.player == null) return; List<Porte> l = new ArrayList<>(); for (var e : mc.level.entitiesForRendering()) if (e instanceof Porte p && !p.scene().isEmpty()) l.add(p); portes = l;
+        Minecraft mc = mc(); if (mc.level == null || mc.player == null) return; List<Porte> l = new ArrayList<>(); for (var w : Ouvertures.mondes((net.minecraft.client.multiplayer.ClientLevel) mc.player.level())) for (var e : w.entitiesForRendering()) if (e instanceof Porte p && !p.scene().isEmpty()) l.add(p); for (Porte p : portes) if (!l.contains(p)) p.montre = false; portes = l;
         for (Chez c : CHEZ.values()) { int a = c.v == null ? 0 : (int) (c.v.avancement() * 100); if (c.v != null && c.v.prete()) a = 100; if (c == dedans && a < 100) continue; if (a != c.dit && (a == 100 || a < c.dit || a >= c.dit + 5)) { c.dit = a; PacketDistributor.sendToServer(new Reseau.Avance(c.entree, a)); } }
     }
     private Ailleurs() {}

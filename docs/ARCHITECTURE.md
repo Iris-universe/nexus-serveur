@@ -125,7 +125,8 @@ Inventaire, armure, coffre de l'Ender, expérience, vie, faim, effets : ils rest
 - HTTP signé (HMAC-SHA256, heure et numéro unique) avec une clé par paire de serveurs, gardée hors de git. Messages bornés à 256 Ko.
 - Un voisin ajouté à la liste est ouvert comme les autres : joueurs et bêtes passent, chaque univers garde ses objets (§5). Un sceau le tient dehors comme les autres.
 - L'inventaire d'un joueur ne passe jamais par ce courrier. `/ancien` sert seulement à retrouver le sac commun d'avant la 0.73.
-- **Voir à travers une porte vers une autre machine** (`Miroir`) : l'autre serveur envoie les blocs autour de l'arrivée (57 × 57 × 37), recopiés dans une dimension cachée où personne n'entre ; la fenêtre donne dessus. Rafraîchi toutes les 10 s, seuls les blocs changés bougent. Le terrain demandé est chargé en tâche de fond des deux côtés : la vue attend, jamais les joueurs. Ni joueurs, ni mobs, ni pièces d'univers : c'est un décor.
+- **Voir à travers une porte vers une autre machine** (`Miroir`) : l'autre serveur envoie les blocs autour de l'arrivée (57 × 57 × 37), recopiés dans une dimension cachée où personne n'entre ; la fenêtre donne dessus. Rafraîchi toutes les 10 s, seuls les blocs changés bougent. Le terrain demandé est chargé en tâche de fond des deux côtés : la vue attend, jamais les joueurs. Ni joueurs, ni mobs, ni pièces d'univers : c'est un décor. Ses portes ouvertes y sont, et on l'entend.
+- **Le son par une porte, plusieurs portes à la fois, une porte dans une porte** : [PORTES.md](PORTES.md).
 
 ## 8. Proposer une PR
 La question à se poser : *un deuxième univers peut-il s'en servir sans écrire de Java ?* Si oui, c'est une mécanique, elle va dans le mod. Sinon, c'est une

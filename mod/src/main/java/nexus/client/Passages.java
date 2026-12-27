@@ -25,7 +25,7 @@ public final class Passages {
         int[] c = BLEU; long reste = e.reste(); float a = e.largeur() / 2f * k, h = e.hauteur() / 2f * k, vif = reste < 0 ? 1 : Mth.clamp(.35f + .65f * reste / Portail.PALIT, .35f, 1);
         if (e.faible()) { float w = Mth.sin(t * 23) * Mth.sin(t * 7.3f); vif *= .75f + .45f * w; if (w < -.6f) vif = .06f; }   // le courant manque
         var m = ps.last(); int X = e.largeur() * 5, Y = e.hauteur() * 5;
-        if (!e.voit()) { VertexConsumer v = b.getBuffer(RenderType.debugQuads()); for (int i = 0; i < X; i++) for (int j = 0; j < Y; j++) for (int[] q : new int[][]{{0, 0}, {1, 0}, {1, 1}, {0, 1}}) point(v, m, 2f * (i + q[0]) / X - 1, 2f * (j + q[1]) / Y - 1, a, h, t, c, vif); }
+        if (!Vues.voit(e)) { VertexConsumer v = b.getBuffer(RenderType.debugQuads()); for (int i = 0; i < X; i++) for (int j = 0; j < Y; j++) for (int[] q : new int[][]{{0, 0}, {1, 0}, {1, 1}, {0, 1}}) point(v, m, 2f * (i + q[0]) / X - 1, 2f * (j + q[1]) / Y - 1, a, h, t, c, vif); }
         // un filet de lumière le long du cadre, jusque dans les coins
         VertexConsumer v = b.getBuffer(RenderType.lightning()); float d = .16f + .03f * Mth.sin(t * 3); float[][] o = {{-a, -h}, {a, -h}, {a, h}, {-a, h}}, n = {{-a + d, -h + d}, {a - d, -h + d}, {a - d, h - d}, {-a + d, h - d}};
         for (int i = 0; i < 4; i++) { int j = (i + 1) % 4; for (int s = 0; s < 2; s++) { float[][] q = s == 0 ? new float[][]{o[i], o[j], n[j], n[i]} : new float[][]{n[i], n[j], o[j], o[i]}; for (int p = 0; p < 4; p++) { boolean bord = p < 2 == (s == 0); int z = bord ? c[2] : c[1]; v.addVertex(m, q[p][0], q[p][1], s == 0 ? .03f : -.03f).setColor(z >> 16 & 255, z >> 8 & 255, z & 255, bord ? (int) (225 * vif) : 0); } } }
