@@ -325,6 +325,11 @@ Tic est un vrai petit programme qui voyage d'appareil en appareil, hors du jeu a
 - **Le casser, le débrancher ou le relâcher lève tout**, dans la seconde. Il compte même si son endroit n'est pas chargé (`Machines` le garde) ; au réveil du serveur, il compte tout de suite.
 - L'essai utilise le vrai réseau : il lui faut internet.
 
+## Un univers qui n'est pas un Minecraft (`Scenes`, `Preparation`, `nexus.scene`, `client/Ailleurs`, dossier `scene/`, capacité `scene@1`)
+
+Essayé avec le vrai client. Le serveur de l'univers envoie une scène (formes, images, sons, mouvements), le jeu la dessine : dans la porte d'abord, partout une fois passé.
+Le format, les bornes, la sécurité, les mesures et les essais : [SCENE.md](SCENE.md).
+
 ## Les pions : entrer chez quelqu'un sans son mod (`nexus.pions`, capacité `inconnus@1`)
 
 **But : un seul modpack pour tous les univers.** Un serveur ajoute des blocs, des objets, des plantes, des bêtes ; le visiteur arrive avec le modpack public et les voit, les pose, les mange, les monte. Rien ne s'installe, aucun code ne voyage : son jeu ne reçoit que des nombres, des mots, des images et des sons, tous bornés et relus (`Description`, `Lot`, `Formule`).

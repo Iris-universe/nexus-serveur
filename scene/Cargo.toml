@@ -1,0 +1,31 @@
+[package]
+name = "nexus-scene"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Un univers pour le nexus, sans Minecraft : le format de scène, un serveur, et une petite usine en exemple"
+
+[dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "sync", "time", "process"] }
+tokio-tungstenite = { version = "0.24", default-features = false, features = ["handshake"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+serde_json = "1"
+sha2 = "0.10"
+hmac = "0.12"
+hex = "0.4"
+flate2 = "1"
+png = "0.17"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+
+# pour essayer vite : cargo build --profile vite
+[profile.vite]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true
+strip = false

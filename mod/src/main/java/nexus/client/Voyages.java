@@ -113,7 +113,7 @@ public final class Voyages {
         @Override public void render(Porte e, float yaw, float p, PoseStack ps, MultiBufferSource b, int l) {
             float k = Mth.lerp(p, e.tailleAvant, e.taille), t = (e.tickCount + p) / 20; if (k < .01f) return; boolean tab = e.sorte().equals(Acces.TABLETTE);
             int[] c = tab ? new int[]{0x2B1A5E, 0x8F6BFF, 0xE9DFFF} : new int[]{0x062B3A, 0x28B5C8, 0xD8FBFF};
-            ps.pushPose(); ps.translate(0, e.milieu(), 0); ps.mulPose(Axis.YP.rotationDegrees(-e.getYRot())); if (e.grande()) { Passages.rectangle(e, k, t, ps, b, getFont(), Math.sqrt(entityRenderDispatcher.distanceToSqr(e))); ps.popPose(); return; } ps.scale(.82f * k, 1.24f * k, 1);
+            ps.pushPose(); ps.translate(0, e.milieu(), 0); ps.mulPose(Axis.YP.rotationDegrees(-e.getYRot())); if (e.grande() && Ailleurs.apres(e)) { ps.popPose(); return; } if (e.grande()) { Passages.rectangle(e, k, t, ps, b, getFont(), Math.sqrt(entityRenderDispatcher.distanceToSqr(e))); ps.popPose(); return; } ps.scale(.82f * k, 1.24f * k, 1);
             var m = ps.last(); VertexConsumer v = b.getBuffer(RenderType.debugQuads()); int S = 40, A = 9;
             if (!e.voit()) for (int a = 0; a < A; a++) for (int s = 0; s < S; s++) {
                 float r0 = a / (float) A, r1 = (a + 1f) / A;

@@ -27,7 +27,9 @@ public final class Maison {
     }
 
     /** Le port d'ici qui mène au jeu de cet univers. La liaison du joueur reste ouverte d'une porte à l'autre. */
-    static int port(String cle) throws IOException { Lien l; synchronized (Maison.class) { if (lien == null || !lien.vivant()) lien = new Lien(Path.of("nexus", "cles", "joueur.cle"), false); l = lien; } return l.vers(cle, "jeu"); }
+    static int port(String cle) throws IOException { Lien l; synchronized (Maison.class) { if (lien == null || !lien.vivant()) lien = new Lien(Path.of("nexus", "cles", "joueur.cle"), false); l = lien; } int p = l.vers(cle, "jeu"); PORTS.add(p); return p; }
+    private static final java.util.Set<Integer> PORTS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /** Ce port d'ici mène chez quelqu'un d'autre. */ static boolean parLien(int port) { return PORTS.contains(port); }
 
     static void pause(ScreenEvent.Init.Post e) {
         Minecraft mc = Minecraft.getInstance(); if (!(e.getScreen() instanceof PauseScreen p) || !p.showsPauseMenu() || mc.getSingleplayerServer() == null) return;

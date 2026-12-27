@@ -25,6 +25,7 @@ import net.minecraft.world.phys.*;
  */
 public class Porte extends Entity {
     private static final EntityDataAccessor<String> SORTE = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.STRING), NOM = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.STRING);
+    /** Elle mène à un univers qui n'est pas un Minecraft : où le jeu du joueur s'y relie (Scenes). */ private static final EntityDataAccessor<String> SCENE = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Boolean> OUVERTE = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.BOOLEAN), VOIT = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> LARGEUR = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.INT), HAUTEUR = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.INT);
     /** Heure du monde où elle se fermera faute de courant ; 0 : on n'en voit pas la fin. */ private static final EntityDataAccessor<Long> FIN = SynchedEntityData.defineId(Porte.class, EntityDataSerializers.LONG);
@@ -88,12 +89,14 @@ public class Porte extends Entity {
     public float taille, tailleAvant;
 
     public Porte(EntityType<? extends Porte> t, Level l) { super(t, l); noPhysics = true; setNoGravity(true); }
-    @Override protected void defineSynchedData(SynchedEntityData.Builder b) { b.define(SORTE, Acces.SIMPLE); b.define(NOM, ""); b.define(OUVERTE, true); b.define(VOIT, false); b.define(LARGEUR, 0); b.define(HAUTEUR, 0); b.define(FIN, 0L); }
+    @Override protected void defineSynchedData(SynchedEntityData.Builder b) { b.define(SORTE, Acces.SIMPLE); b.define(NOM, ""); b.define(OUVERTE, true); b.define(VOIT, false); b.define(LARGEUR, 0); b.define(HAUTEUR, 0); b.define(FIN, 0L); b.define(SCENE, ""); }
+    public String scene() { return entityData.get(SCENE); }
+    /** Le jeu a cette scène sous la main et la dessine dans le cadre (client/Ailleurs). */ public boolean montre;
     public String sorte() { return entityData.get(SORTE); }
     public String destination() { return entityData.get(NOM); }
     public boolean ouverte() { return entityData.get(OUVERTE); }
     /** On voit l'autre monde dans le cadre (Fenetre). */
-    public boolean voit() { return entityData.get(VOIT); }
+    public boolean voit() { return entityData.get(VOIT) || montre; }
     public Adresse vers() { return vers; }
 
     /** Un passage qui n'existe que le temps d'un envoi (Envoi) : jamais posé dans le monde. */
@@ -169,6 +172,10 @@ public class Porte extends Entity {
         // redite par le voisin après un redémarrage : une seule reste
         if (pupitre != null && !origine && tickCount % 20 == 3 && l.getEntitiesOfClass(Porte.class, getBoundingBox(), x -> x != this && paire.equals(x.paire) && !x.origine && x.getId() < getId()).size() > 0) { discard(); return; }
         if (tickCount % 40 == 1) { boolean o = refus(l, sorte(), vers) == null; if (o != ouverte()) entityData.set(OUVERTE, o); }
+        boolean ailleurs = Scenes.est(vers);
+        if (ailleurs || !scene().isEmpty()) {   // ce n'est pas un Minecraft : le jeu de chacun s'y relie, regarde et passe tout seul
+            if (tickCount % 20 == 5) { String s = Scenes.entree(vers); if (!s.isEmpty() && !s.equals(scene())) entityData.set(SCENE, s); if (ouverte()) Preparation.viser(l, position(), 48, vers); } return;
+        }
         // vers une autre machine : ses pièces se préparent chez ceux qui sont près
         if (!vers.ici() && tickCount % 100 == 1 && ouverte()) for (ServerPlayer j : l.players()) if (j.distanceToSqr(this) < 1024 && prets.add(j.getUUID())) Voisins.preparer(vers, m -> { if (!j.hasDisconnected() && j.connection.hasChannel(Reseau.Preparer.T)) m.forEach((k, b) -> net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(j, new Reseau.Preparer(k, b))); });
         // son jeu se connecte là-bas pendant qu'il approche : à la porte, il n'y a plus rien à attendre
