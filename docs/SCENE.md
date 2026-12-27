@@ -1,5 +1,7 @@
 # Un univers qui n'est pas un Minecraft
 
+Pour ouvrir le sien : [KIT.md](KIT.md). Pour écrire le sien dans un autre langage : [PROTOCOLE.md](PROTOCOLE.md).
+
 Le serveur de l'univers fait la logique. Le client reçoit une **scène** (des données) et la dessine à la qualité que son PC permet.
 Aujourd'hui le client est le mod nexus : on voit l'autre univers dans le cadre de la porte, on passe, et plus rien de Minecraft ne reste.
 

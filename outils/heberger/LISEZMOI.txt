@@ -1,0 +1,21 @@
+OUVRIR UN UNIVERS DEPUIS TON PC
+
+Double-clique :
+  usine      une usine qui tourne, à visiter
+  freedoom   un vrai jeu de tir, seul ou jusqu'à quatre
+Une fenêtre s'ouvre et dit « ouvert à tous ». C'est tout : dans Minecraft (avec le mod nexus), ton univers est dans la tablette et dans les portails des autres. Rien à régler sur ta box, pas d'adresse à donner.
+Ferme la fenêtre : il disparaît, et les visiteurs rentrent chez eux avec leurs affaires.
+
+Windows peut dire « éditeur inconnu » (Informations complémentaires, puis Exécuter quand même) : ces programmes ne sont pas signés.
+Ceux qui viennent en direct peuvent voir ton adresse IP. « --relais » la cache.
+
+DEPUIS UN TERMINAL
+  usine --nom "Chez moi"      le nom que les autres voient
+  usine --invitation          seulement ceux à qui tu donnes le code
+  univers MONDE.glb           ton propre monde 3D (Blender, Godot, Unity, three.js…)
+  univers neuf MON_UNIVERS    un univers de départ, à modifier
+  univers verifier ADRESSE    ce qui est bon et ce qui manque
+  … --help                    le reste
+
+LICENCES
+Ces programmes : MIT. Le moteur du jeu (pont) : GPL-2.0, ses sources sont dans pont-sources.tar.gz. Freedoom : BSD, voir FREEDOOM-LICENCE.txt.

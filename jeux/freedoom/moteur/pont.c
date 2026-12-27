@@ -8,6 +8,10 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <unistd.h>
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 #include "doomdef.h"
 #include "doomstat.h"
 #include "d_mode.h"
@@ -147,6 +151,9 @@ static void commencer(int difficulte, int episode, int carte, int ensemble) { me
 
 int main(int argc, char **argv) {
     if (argc < 3) { fprintf(stderr, "pont WAD DOSSIER_DE_LA_PARTIE\n"); return 2; }
+#ifdef _WIN32
+    _setmode(0, _O_BINARY); _setmode(1, _O_BINARY);
+#endif
     sortie = dup(1); dup2(2, 1); setvbuf(stdin, NULL, _IOFBF, 1 << 16); myargc = 1; myargv = argv; // ce que le moteur imprime va au journal
     Z_Init(); V_Init(); if (!W_AddFile(argv[1])) I_Error("WAD illisible"); W_GenerateHashTable();
     gamemission = doom; gamemode = retail; gameversion = exe_ultimate; if (W_CheckNumForName("MAP01") >= 0) { gamemission = doom2; gamemode = commercial; gameversion = exe_doom_1_9; }

@@ -8,5 +8,13 @@
 /// Des murs, des sols et des plafonds qui bougent et s'éclairent salle par salle.
 pub mod batiment;
 pub mod forme;
+/// Héberger chez soi : la liaison, l'annonce, les invitations.
+pub mod hote;
+/// Un monde 3D fait ailleurs (glTF) devient un univers.
+#[cfg(feature = "monde")] pub mod monde;
+/// Un univers en dossier : son monde, ses formes, ses sons, et un programme dans n'importe quel langage.
+#[cfg(feature = "monde")] pub mod programme;
+/// Dire ce qui est bon et ce qui manque dans un univers.
+#[cfg(feature = "monde")] pub mod verifier;
 pub mod pas;
 pub mod serveur;

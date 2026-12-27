@@ -12,6 +12,7 @@ sed -i 's/^    struct mobj_s\*\ttracer;.*/&\n    int nexus_id;/' "$S/p_mobj.h"; 
 cd "$S"; rm -f doomgeneric_*.c i_allegro*.c i_sdl*.c gusconf.c mus2mid.c icon.c i_cdmus.c.orig; W="-Wl,--wrap=S_StartSound,--wrap=P_PlayerThink,--wrap=P_DamageMobj,--wrap=P_TeleportMove"
 for f in *.c; do echo "$f"; done | xargs -P 4 -I{} gcc -O2 -g0 -w -fcommon -fno-strict-aliasing -fwrapv -std=gnu11 -DNORMALUNIX -DLINUX -D_DEFAULT_SOURCE -c {}
 gcc -O2 -s *.o $W -lm -o "$D/pont.neuf"; rm -f *.o; mv "$D/pont.neuf" "$D/pont"
+if command -v x86_64-w64-mingw32-gcc >/dev/null; then for f in *.c; do echo "$f"; done | xargs -P 4 -I{} x86_64-w64-mingw32-gcc -O2 -g0 -w -fcommon -fno-strict-aliasing -fwrapv -std=gnu11 -c {}; x86_64-w64-mingw32-gcc -O2 -s *.o $W -static -lm -o "$D/pont.exe"; rm -f *.o; fi   # pour héberger depuis Windows
 tar -C "$T" -czf "$D/pont-sources.tar.gz" source   # la GPL demande que les sources suivent le programme
 if [ ! -f "$D/freedoom1.wad" ]; then curl -fsSL -o "$T/f.zip" https://github.com/freedoom/freedoom/releases/download/v$FV/freedoom-$FV.zip; echo "$FS  $T/f.zip" | sha256sum -c --quiet; python3 -I - "$T/f.zip" "$D" $FV <<'P'
 import sys, zipfile
