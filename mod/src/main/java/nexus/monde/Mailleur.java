@@ -37,13 +37,14 @@ final class Mailleur {
     }
 
     /** Une copie de ce qu'il faut, avec un bloc de plus tout autour. `vus` et `murs` : les formes que seul le monde connaît. */
-    static final class Releve { final SectionPos s; final BlockState[] b = new BlockState[N * N * N]; final byte[] lum = new byte[N * N * N]; final Map<Integer, List<AABB>> vus = new HashMap<>(), murs = new HashMap<>(); Releve(SectionPos s) { this.s = s; } }
+    static final class Releve { final SectionPos s; final BlockState[] b = new BlockState[N * N * N]; final byte[] lum = new byte[N * N * N]; final Map<Integer, List<AABB>> vus = new HashMap<>(), murs = new HashMap<>(); /** La couleur du biome, par carré de quatre blocs. */ final int[] herbe = new int[16], feuille = new int[16]; Releve(SectionPos s) { this.s = s; }
+        int peindre(int c, int x, int z) { int k = (z >> 2) * 4 + (x >> 2); return c == Teintes.VERT || c == Teintes.TIGE ? herbe[k] : c == Teintes.FEUILLE ? feuille[k] : c; } }
     private static int i(int x, int y, int z) { return ((y + 1) * N + z + 1) * N + x + 1; }
     private static final BlockState AIR = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
     /** null : rien que de l'air. */
     static Releve relever(ServerLevel l, SectionPos s) {
         LevelChunkSection[][] c = new LevelChunkSection[9][]; for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) { LevelChunk k = l.getChunkSource().getChunkNow(s.x() + dx, s.z() + dz); if (k != null) c[(dz + 1) * 3 + dx + 1] = k.getSections(); }
-        int iy = l.getSectionIndexFromSectionY(s.y()); if (c[4] == null || iy < 0 || iy >= c[4].length || c[4][iy].hasOnlyAir()) return null; Releve r = new Releve(s); var le = l.getLightEngine(); DataLayer[] ciel = new DataLayer[27], feu = new DataLayer[27];
+        int iy = l.getSectionIndexFromSectionY(s.y()); if (c[4] == null || iy < 0 || iy >= c[4].length || c[4][iy].hasOnlyAir()) return null; Releve r = new Releve(s); for (int k = 0; k < 16; k++) { var bi = c[4][iy].getNoiseBiome(k & 3, 2, k >> 2).value(); r.herbe[k] = Teintes.biome(bi, true); r.feuille[k] = Teintes.biome(bi, false); } var le = l.getLightEngine(); DataLayer[] ciel = new DataLayer[27], feu = new DataLayer[27];
         for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) for (int x = -1; x <= 1; x++) { int k = ((y + 1) * 3 + z + 1) * 3 + x + 1; var q = SectionPos.of(s.x() + x, s.y() + y, s.z() + z); ciel[k] = le.getLayerListener(LightLayer.SKY).getDataLayerData(q); feu[k] = le.getLayerListener(LightLayer.BLOCK).getDataLayerData(q); }
         boolean aCiel = l.dimensionType().hasSkyLight(); int fond = aCiel ? 0 : Math.round(l.dimensionType().ambientLight() * 9);
         for (int y = -1; y <= 16; y++) for (int z = -1; z <= 16; z++) for (int x = -1; x <= 16; x++) {
@@ -76,7 +77,7 @@ final class Mailleur {
             for (int k = 0; k < 16; k++) { boolean rien = true;
                 for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) { p[a] = k; p[u] = x; p[v] = y; int j = i(p[0], p[1], p[2]), h = i(p[0] + d[0], p[1] + d[1], p[2] + d[2]); Etat q = e[j], w = e[h]; long c = 0;
                     if (q.cube && !r.vus.containsKey(j) && !w.cache && !(w == q || w.cube && w.nom == q.nom && !q.cache)) { int ao = 0; for (int i = 0; i < 4; i++) { int su = i == 1 || i == 2 ? 1 : -1, sv = i >= 2 ? 1 : -1; int[] g = {p[0] + d[0], p[1] + d[1], p[2] + d[2]}; g[u] += su; boolean b1 = e[i(g[0], g[1], g[2])].cache; g[v] += sv; boolean b2 = e[i(g[0], g[1], g[2])].cache; g[u] -= su; boolean b3 = e[i(g[0], g[1], g[2])].cache; ao |= (b1 && b3 ? 0 : 3 - (b1 ? 1 : 0) - (b2 ? 1 : 0) - (b3 ? 1 : 0)) << i * 2; }
-                        c = 1L + s.rang(q, q.t.grain(), couleur(q.t, f)) | (long) clarte(Math.max(r.lum[h], q.lum)) << 20 | (long) ao << 28; }
+                        c = 1L + s.rang(q, q.t.grain(), r.peindre(couleur(q.t, f), p[0], p[2])) | (long) clarte(Math.max(r.lum[h], q.lum)) << 20 | (long) ao << 28; }
                     else if (q.liquide > 0 && f == 3 && w.liquide == 0) c = 1L + s.rang(q, q.liquide == 1 ? Teintes.EAU : Teintes.LUEUR, (q.liquide == 1 ? MER : FEU).dessus()) | (long) clarte(Math.max(r.lum[h], q.lum)) << 20 | 255L << 28 | 1L << 40;
                     m[y * 16 + x] = c; rien &= c == 0; }
                 if (rien) continue;
@@ -85,9 +86,9 @@ final class Mailleur {
             } }
         // ce qui ne remplit pas sa case : chaque boîte de sa forme
         for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) { int j = i(x, y, z); Etat q = e[j]; if (q.vide) continue; List<AABB> vus = r.vus.get(j); if (q.cube && vus == null) continue; int ici = r.lum[j];
-            if (q.plante) { double h = q.formes.isEmpty() ? .9 : Math.clamp(q.formes.get(0).maxY + .15, .3, 1); s.face(s.rang(q, Teintes.PLANTE, q.t.cote()), 6, clarte(Math.max(ici, q.lum)), 255, x + .5, y, z + .5, .45, h); continue; }
+            if (q.plante) { double h = q.formes.isEmpty() ? .9 : Math.clamp(q.formes.get(0).maxY + .15, .3, 1); s.face(s.rang(q, Teintes.PLANTE, r.peindre(q.t.cote(), x, z)), 6, clarte(Math.max(ici, q.lum)), 255, x + .5, y, z + .5, .45, h); continue; }
             for (AABB b : vus == null ? q.formes : vus) for (int f = 0; f < 6; f++) { int a = f / 2; boolean plus = (f & 1) == 1; double[] lo = {b.minX, b.minY, b.minZ}, hi = {b.maxX, b.maxY, b.maxZ}, w = {x, y, z}; double c = plus ? hi[a] : lo[a]; int h = i(x + SENS[f][0], y + SENS[f][1], z + SENS[f][2]); boolean bord = plus ? c >= 1 - 1e-6 : c <= 1e-6; if (bord && e[h].cache) continue;
-                int u = (a + 1) % 3, v = (a + 2) % 3; if (hi[u] - lo[u] < .002 || hi[v] - lo[v] < .002) continue; s.face(s.rang(q, q.t.grain(), couleur(q.t, f)), f, clarte(Math.max(q.lum, bord ? r.lum[h] : Math.max(ici, f == 3 ? r.lum[i(x, y + 1, z)] : 0))), f == 2 ? 0xAA : 255, w[a] + c, w[u] + lo[u], w[v] + lo[v], w[u] + hi[u], w[v] + hi[v]); } }
+                int u = (a + 1) % 3, v = (a + 2) % 3; if (hi[u] - lo[u] < .002 || hi[v] - lo[v] < .002) continue; s.face(s.rang(q, q.t.grain(), r.peindre(couleur(q.t, f), x, z)), f, clarte(Math.max(q.lum, bord ? r.lum[h] : Math.max(ici, f == 3 ? r.lum[i(x, y + 1, z)] : 0))), f == 2 ? 0xAA : 255, w[a] + c, w[u] + lo[u], w[v] + lo[v], w[u] + hi[u], w[v] + hi[v]); } }
         // les murs : le plein d'abord, en grands blocs
         List<double[]> murs = new ArrayList<>(); boolean[] pl = new boolean[4096]; for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) { int j = i(x, y, z); Etat q = e[j]; if (q.vide) continue; List<AABB> w = r.murs.get(j); if (w == null ? q.murPlein : plein(w)) { pl[(y << 8) + (z << 4) + x] = true; continue; }
             for (AABB b : w == null ? q.murs : w) murs.add(new double[]{x + b.minX, y + b.minY, z + b.minZ, x + b.maxX, y + b.maxY, z + b.maxZ}); if (q.liquide > 0 && e[i(x, y + 1, z)].liquide == 0) murs.add(new double[]{x, y + .75, z, x + 1, y + .875, z + 1}); /* on marche sur l'eau : ici personne ne nage */ }

@@ -3,7 +3,7 @@ camera -600 0 160 0 0
 attendre 1
 touche J
 inviter @MINECRAFT@
-choix Nexus
+choix Minecraft
 photo 1-menu
 camera -350 0 160 0 0
 touche Enter

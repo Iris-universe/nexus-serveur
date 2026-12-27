@@ -19,7 +19,12 @@ final class Teintes {
     /** grain : rang dans Formes.GRAINS, ou LUEUR ; dessus, cote, dessous : 0xRRGGBB. */ record Teinte(int grain, int dessus, int cote, int dessous) {}
     static final int PIERRE = 0, TERRE = 1, HERBE = 2, PLANCHES = 3, TRONC = 4, FEUILLES = 5, SABLE = 6, LAINE = 7, METAL = 8, VERRE = 9, EAU = 10, PLANTE = 11, TAILLE = 12, LUEUR = 13;
     private static final Map<Block, int[]> MOYENNES = new ConcurrentHashMap<>(); private static final int[] RIEN = {};
-    private static final int VERT = 0x7FB24A, FEUILLE = 0x5E9438;
+    /** Ces trois-là prennent la couleur du biome (biome()). */ static final int VERT = 0x7FB24A, FEUILLE = 0x4C7F2C, TIGE = 0x69A03C;
+    /** L'herbe (ou les feuilles) d'un biome : selon sa chaleur et sa pluie, entre trois couleurs ; sinon ce que le biome dit lui-même. */
+    static int biome(net.minecraft.world.level.biome.Biome b, boolean herbe) {
+        var e = b.getSpecialEffects(); var dit = herbe ? e.getGrassColorOverride() : e.getFoliageColorOverride(); double t = Math.clamp(b.getBaseTemperature(), 0, 1), h = Math.clamp(b.getModifiedClimateSettings().downfall(), 0, 1) * t; int froid = herbe ? 0x80B497 : 0x60A17B, sec = herbe ? 0xBFB755 : 0xAEA42A, humide = herbe ? 0x47CD33 : 0x1ABF00, r = 0;
+        for (int i = 0; i <= 16; i += 8) { double x = dit.isPresent() ? dit.get() >> i & 255 : (froid >> i & 255) * (1 - t) + (sec >> i & 255) * (t - h) + (humide >> i & 255) * h; r |= (int) Math.clamp(x * (herbe ? .7 : .6), 0, 255) << i; } return r;
+    }
 
     static Teinte de(BlockState s) {
         Block b = s.getBlock(); int g = grain(s), carte; try { carte = s.getMapColor(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).col; } catch (RuntimeException e) { carte = 0x808080; } if (carte == 0) carte = g == VERRE ? 0xDDEEF4 : 0x8C8C8C;
@@ -30,7 +35,7 @@ final class Teintes {
         return new Teinte(g, carte, carte, carte);
     }
     /** Une fleur de Minecraft a la couleur d'une feuille sur les cartes. */
-    private static int fleur(Block b) { String n = BuiltInRegistries.BLOCK.getKey(b).getPath(); String[] k = {"dandelion", "poppy", "blue_orchid", "allium", "azure", "red_tulip", "orange_tulip", "white_tulip", "pink_tulip", "oxeye", "cornflower", "lily_of", "sunflower", "lilac", "rose", "peony", "torchflower", "wheat", "carrots", "beetroot", "sugar"}; int[] c = {0xF5D537, 0xD8352A, 0x3FA9E0, 0xB578DE, 0xE6E8E0, 0xD0392F, 0xE8862E, 0xE9EDE6, 0xE8A9D0, 0xEDEDE0, 0x4468D8, 0xF2F5F0, 0xF2C52B, 0xBE86C4, 0xC92A2A, 0xE4B1D8, 0xE8782A, 0xD0B04A, 0x5FA03A, 0x5FA03A, 0x8FC267}; for (int i = 0; i < k.length; i++) if (n.contains(k[i])) return c[i]; return 0x69A03C; }
+    private static int fleur(Block b) { String n = BuiltInRegistries.BLOCK.getKey(b).getPath(); String[] k = {"dandelion", "poppy", "blue_orchid", "allium", "azure", "red_tulip", "orange_tulip", "white_tulip", "pink_tulip", "oxeye", "cornflower", "lily_of", "sunflower", "lilac", "rose", "peony", "torchflower", "wheat", "carrots", "beetroot", "sugar"}; int[] c = {0xF5D537, 0xD8352A, 0x3FA9E0, 0xB578DE, 0xE6E8E0, 0xD0392F, 0xE8862E, 0xE9EDE6, 0xE8A9D0, 0xEDEDE0, 0x4468D8, 0xF2F5F0, 0xF2C52B, 0xBE86C4, 0xC92A2A, 0xE4B1D8, 0xE8782A, 0xD0B04A, 0x5FA03A, 0x5FA03A, 0x8FC267}; for (int i = 0; i < k.length; i++) if (n.contains(k[i])) return c[i]; return TIGE; }
     private static boolean gris(int c) { int r = c >> 16 & 255, v = c >> 8 & 255, b = c & 255; return Math.max(r, Math.max(v, b)) - Math.min(r, Math.min(v, b)) < 14; }
     private static int fois(int a, int b) { int r = 0; for (int i = 0; i <= 16; i += 8) r |= Math.min(255, (a >> i & 255) * (b >> i & 255) / 190) << i; return r; }
     private static int grain(BlockState s) {
