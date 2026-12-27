@@ -27,10 +27,10 @@ public final class Sons {
     public static void suivre(CadreBE b) { if (b.poses().stream().anyMatch(p -> Son.lecteur(p.pose))) { CADRES.add(b); tour = 0; } else CADRES.remove(b); }
     static void quitter() {
         CADRES.removeIf(Bascule::reste); List<Piste> l = new ArrayList<>(); PISTES.values().forEach(m -> l.addAll(m.values())); AIRS.values().forEach(a -> { if (a.s != null) l.add(a.s); });
-        if (Bascule.enCours()) { long t = Util.getMillis(); for (Piste p : l) { p.orpheline = t; ORPHELINES.add(p); } } else { l.forEach(Piste::finir); ORPHELINES.forEach(Piste::finir); ORPHELINES.clear(); } PISTES.clear(); AIRS.clear(); ECRANS.clear();
+        if (Bascule.enCours()) { long t = Util.getMillis(); ORPHELINES.addAll(l); for (Piste p : ORPHELINES) p.orpheline = t; } else { l.forEach(Piste::finir); ORPHELINES.forEach(Piste::finir); ORPHELINES.clear(); } PISTES.clear(); AIRS.clear(); ECRANS.clear();
     }
     /** Laissées par le monde qu'on vient de quitter : reprises par celui qui joue le même morceau au même moment, sinon elles s'éteignent (Ecoute.echanger). */ private static final List<Piste> ORPHELINES = new ArrayList<>();
-    private static Piste reprendre(String id, long ne, Level m) { for (var i = ORPHELINES.iterator(); i.hasNext(); ) { Piste p = i.next(); if (p.id.equals(id) && Math.abs(p.ne - ne) < 2500 && !p.isStopped()) { i.remove(); p.orpheline = 0; Ecoute.adopter(p, m); return p; } } return null; }
+    private static Piste reprendre(String id, long ne, Level m) { for (var i = ORPHELINES.iterator(); i.hasNext(); ) { Piste p = i.next(); if (p.id.equals(id) && Math.abs(p.ne - ne) < 2500 && !p.isStopped()) { i.remove(); p.orpheline = 0; p.saute = true; Ecoute.adopter(p, m); return p; } } return null; }
     // --- les morceaux d'une autre machine ------------------------------------------------------------------------------------------------
     private static final class Air { Reseau.AirVu v; String monde; long ne, vu; Piste s; } private static final Map<String, Air> AIRS = new HashMap<>();
     public static void airs(Reseau.Airs p) {
@@ -38,11 +38,11 @@ public final class Sons {
         String de = p.monde() + "|" + p.place() + "|"; AIRS.entrySet().removeIf(e -> { if (!e.getKey().startsWith(de) || e.getValue().vu == t) return false; if (e.getValue().s != null) e.getValue().s.finir(); return true; });
     }
     /** Un tourne-disque du monde où l'on arrive : lui ne redit rien à qui arrive en cours de route, c'est donc le morceau entendu par la porte qui continue. */
-    private static boolean tourne(ClientLevel l, Piste p, long t) {
-        Vec3 a = Ecoute.ou(p, new Vec3(p.vx, p.vy, p.vz)); var b = l.getBlockState(net.minecraft.core.BlockPos.containing(a)); var m = Son.morceau(l.registryAccess(), p.id); if (m == null || t - p.ne > m.lengthInTicks() * 50L || !b.is(net.minecraft.world.level.block.Blocks.JUKEBOX) || !b.getValue(net.minecraft.world.level.block.JukeboxBlock.HAS_RECORD)) return false; p.placer(new Vec3(p.vx, p.vy, p.vz), Math.max(0, 1 - Ecoute.chemin(l, a) / 48)); return true;
+    private static boolean tourne(Piste p, long t) {
+        if (!(Ecoute.monde(p) instanceof ClientLevel l) || Ecoute.decor(l)) return false; Vec3 a = Ecoute.vraie(p, new Vec3(p.vx, p.vy, p.vz)); var b = l.getBlockState(net.minecraft.core.BlockPos.containing(a)); var m = Son.morceau(l.registryAccess(), p.id); if (m == null || t - p.ne > m.lengthInTicks() * 50L || !b.is(net.minecraft.world.level.block.Blocks.JUKEBOX) || !b.getValue(net.minecraft.world.level.block.JukeboxBlock.HAS_RECORD)) return false; p.placer(new Vec3(p.vx, p.vy, p.vz), Math.max(0, 1 - Ecoute.chemin(l, a) / 48)); return true;
     }
     private static void jouerAirs(Minecraft mc, ClientLevel l) {
-        long t = Util.getMillis(); ORPHELINES.removeIf(p -> { if (tourne(l, p, t)) return false; if (t - p.orpheline < 5000) return false; p.finir(); return true; });
+        long t = Util.getMillis(); ORPHELINES.removeIf(p -> { if (tourne(p, t)) return false; if (t - p.orpheline < 5000) return false; p.finir(); return true; });
         AIRS.values().removeIf(x -> { if (t - x.vu < 5000) return false; if (x.s != null) x.s.finir(); return true; });
         for (Air x : AIRS.values()) { ClientLevel w = null; for (ClientLevel q : Ouvertures.mondes(l)) if (q.dimension().location().toString().equals(x.monde)) w = q; if (w == null) continue; Vec3 p = new Vec3(x.v.x(), x.v.y(), x.v.z()); double f = x.v.force() * Math.max(0, 1 - Ecoute.chemin(w, p) / x.v.portee());
             if (x.s != null && x.s.isStopped()) x.s = null; if (x.s == null) { if (f <= 0) continue; var m = Son.morceau(l.registryAccess(), x.v.id()); if (m == null || t - x.ne > m.lengthInTicks() * 50L) continue; x.s = reprendre(x.v.id(), x.ne, w); if (x.s == null) { x.s = new Piste(m.soundEvent().value(), x.v.id(), 0, (t - x.ne) / 1000., x.ne); x.s.placer(p, f); Ecoute.naitre(x.s, w); mc.getSoundManager().play(x.s); } } x.s.placer(p, f); }
@@ -68,9 +68,9 @@ public final class Sons {
 
     /** Un morceau qui joue. */
     private static final class Piste extends AbstractTickableSoundInstance {
-        final String id; long debut, orpheline; /** Quand il a commencé, à l'heure de ce PC. */ final long ne; final double saut; private double vx, vy, vz; private float vise; private volatile Flux flux; private int age, lance = -1;
+        final String id; long debut, orpheline; /** Quand il a commencé, à l'heure de ce PC. */ final long ne; final double saut; private double vx, vy, vz; private float vise; private volatile Flux flux; private int age, lance = -1; /** Il change de monde : sa place aussi, d'un coup. */ private boolean saute;
         Piste(SoundEvent s, String id, long debut, double saut, long ne) { super(s, SoundSource.RECORDS, SoundInstance.createUnseededRandom()); this.id = id; this.debut = debut; this.ne = ne; this.saut = saut < 1 ? 0 : saut; attenuation = Attenuation.NONE; volume = 0; }
-        void placer(Vec3 p, double v) { vx = p.x; vy = p.y; vz = p.z; vise = (float) v; if (age == 0) { x = vx; y = vy; z = vz; volume = vise; } } void finir() { stop(); }
+        void placer(Vec3 p, double v) { vx = p.x; vy = p.y; vz = p.z; vise = (float) v; if (age == 0) volume = vise; if (age == 0 || saute) { x = vx; y = vy; z = vz; saute = false; } } void finir() { stop(); }
         @Override public boolean canStartSilent() { return true; }
         @Override public void tick() { age++; if (lance < 0 && flux != null && flux.commence) lance = age; volume += (vise - volume) * .35f; x += (vx - x) * .5; y += (vy - y) * .5; z += (vz - z) * .5; }
         @Override public CompletableFuture<AudioStream> getStream(SoundBufferLibrary b, Sound s, boolean boucle) { long n = System.nanoTime(); return super.getStream(b, s, boucle).thenApplyAsync(a -> { try { return flux = new Flux(a, saut == 0 ? 0 : saut, saut == 0 ? 0 : n); } catch (IOException e) { throw new java.io.UncheckedIOException(e); } }, Util.nonCriticalIoPool()); }

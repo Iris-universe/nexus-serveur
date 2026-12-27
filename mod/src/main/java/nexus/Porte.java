@@ -164,7 +164,7 @@ public class Porte extends Entity {
     /** Au plus tant de portes dans le monde qu'on voit par une porte ; jusqu'où ; et on ne va jamais plus loin que ces deux étages. */
     static final int DEDANS = 3, AUTOUR = 24;
     /** L'image d'une porte de l'autre univers, dans son décor (Miroir). `par` : son numéro là-bas. Jamais gardée ; ne fait passer personne. */ private UUID par;
-    /** Jusqu'à quand une autre porte la montre (tours du serveur), à qui, et son dernier tour à elle. */ private long vue = -1, dernier = -1; private List<ServerPlayer> yeux = List.of();
+    /** Jusqu'à quand une autre porte la montre (tours du serveur), à qui, et son dernier tour à elle. */ private long vue = -1, dernier = -1, vuLe; private List<ServerPlayer> yeux = List.of();
     private final Set<Porte> dedans = new LinkedHashSet<>();
     static Porte decor(ServerLevel w, Vec3 v, CompoundTag c, Adresse vers, UUID par) {
         Porte p = new Porte(Registre.PORTE.get(), w); p.par = par; p.vers = vers; p.libre = true; p.muette = c.getBoolean("scene"); p.entityData.set(SORTE, c.getBoolean("tab") ? Acces.TABLETTE : Acces.SIMPLE); p.entityData.set(NOM, Multivers.propre(c.getString("nom"), "?")); int l = c.getInt("w"), h = c.getInt("h"); if (l > 0 && h > 0) { p.entityData.set(LARGEUR, Math.clamp(l, 1, Cadre.MAX)); p.entityData.set(HAUTEUR, Math.clamp(h, Cadre.HAUT, Cadre.MAX)); }
@@ -180,7 +180,7 @@ public class Porte extends Entity {
         dedans.removeIf(q -> { if (l.contains(q)) return false; if (q.isRemoved()) return true; if (t <= q.vue) return false; q.regarder((ServerLevel) q.level()); return true; });
     }
     /** Une porte lointaine n'a pas de tour à elle : c'est celle qui la montre qui le fait. */
-    private void suivre() { long t = level().getServer().getTickCount(); for (Porte q : dedans) if (q.miroir != null && q.dernier < t - 1 && !q.isRemoved()) q.miroir.tour(level().getServer()); }
+    private void suivre() { long t = level().getServer().getTickCount(); for (Porte q : dedans) if (q.miroir != null && !q.miroir.dort && q.dernier < t - 1 && !q.isRemoved()) q.miroir.tour(level().getServer()); }
     @Override public boolean shouldBeSaved() { return par == null && super.shouldBeSaved(); }
 
     // --- vers un autre serveur : une seule connexion d'avance ----------------------------------------------------------------------
@@ -211,7 +211,7 @@ public class Porte extends Entity {
         if (!vers.ici() && tickCount % 100 == 1 && ouverte()) for (ServerPlayer j : l.players()) if (j.distanceToSqr(this) < 1024 && prets.add(j.getUUID())) Voisins.preparer(vers, m -> { if (!j.hasDisconnected() && j.connection.hasChannel(Reseau.Preparer.T)) m.forEach((k, b) -> net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(j, new Reseau.Preparer(k, b))); });
         // son jeu se connecte là-bas pendant qu'il approche : à la porte, il n'y a plus rien à attendre
         if (!vers.ici() && tickCount % 20 == 4 && ouverte() && Voisins.voisin(vers.univers()) instanceof Voisins.Voisin v && !v.entree.isEmpty()) for (ServerPlayer j : l.players()) if (j.distanceToSqr(this) < Fenetre.PRES * Fenetre.PRES && j.isAlive() && j.connection.hasChannel(Reseau.Approche.T) && prochaine(j)) Voisins.annoncer(v, j.getUUID(), () -> { if (!j.hasDisconnected()) net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(j, new Reseau.Approche(v.entree)); });
-        if (miroir != null) { miroir.tour(l.getServer()); miroir.ecouter(l.getPlayers(j -> j.distanceToSqr(this) < 18 * 18)); }
+        if (miroir != null && !miroir.dort) { miroir.tour(l.getServer()); miroir.ecouter(l.getPlayers(j -> j.distanceToSqr(this) < 18 * 18)); }
         if (Fenetre.POSSIBLE && tickCount % 10 == 5) regarder(l);
         if (!ouverte()) return;
         AABB pres = getBoundingBox().inflate(1.5); avant.keySet().removeIf(u -> !(l.getPlayerByUUID(u) instanceof Player j) || !pres.intersects(j.getBoundingBox()));
@@ -239,7 +239,9 @@ public class Porte extends Entity {
     private void regarder(ServerLevel l) {
         boolean la = !fenetres.isEmpty() && fenetres.stream().noneMatch(Entity::isRemoved), montree = l.getServer().getTickCount() <= vue; int r = la ? Fenetre.LOIN : Fenetre.PRES; List<ServerPlayer> ici = par != null ? List.of() : l.getPlayers(j -> j.isAlive() && !j.isSpectator() && j.distanceToSqr(this) < r * r);
         boolean moi = ouverte() && (!ici.isEmpty() || par == null && miroir != null && miroir.habite()), pres = moi || ouverte() && montree && !muette; if (!montree) yeux = List.of();
-        if (pres && !vers.ici() && miroir == null) miroir = Miroir.ouvrir(vers, par); if (!pres && miroir != null) { miroir.fermer(); miroir = null; }
+        long t = l.getServer().getTickCount(); if (pres) vuLe = t; if (miroir != null && miroir.ferme()) miroir = null; if (pres && !vers.ici() && miroir == null) miroir = Miroir.ouvrir(vers, par);
+        // celui qui revient sur ses pas la retrouve ouverte
+        if (miroir != null) { miroir.dort = !pres; if (!pres && t - vuLe > (ouverte() ? 1200 : 0)) { miroir.fermer(); miroir = null; } }
         if (miroir != null) { Set<ServerPlayer> q = new LinkedHashSet<>(yeux); q.addAll(l.getPlayers(j -> j.distanceToSqr(this) < Fenetre.LOIN * Fenetre.LOIN)); miroir.montrer(List.copyOf(q)); }
         Adresse a = vers.ici() ? vers : miroir != null ? miroir.chez() : null; ServerLevel w = !pres ? null : a != null ? l.getServer().getLevel(a.cle()) : miroir != null ? miroir.monde() : null; Vec3 c = w == null ? null : a != null ? arrivee(w, a) : miroir.arrivee();
         if (pres && !la) { Fenetre.fermer(fenetres); fenetres = w == null ? List.of() : Fenetre.ouvrir(l, this, w, c); entityData.set(VOIT, !fenetres.isEmpty()); }

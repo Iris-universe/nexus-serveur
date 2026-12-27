@@ -59,9 +59,10 @@ public final class Ecoute {
     }
     /** Trop de sons du dehors : le plus faible se tait, ou celui-ci. */
     private static boolean place(SoundInstance s, Voix x) {
-        int n = 0; SoundInstance faible = null; float f = Float.MAX_VALUE; for (var e : VOIX.entrySet()) if (e.getValue().dehors) { n++; float g = e.getValue().force * e.getKey().getVolume(); if (g < f && !e.getKey().isLooping()) { f = g; faible = e.getKey(); } }
-        if (n < Aisance.voix()) return true; if (faible == null || x.force * s.getVolume() <= f) return false; mc().getSoundManager().stop(faible); VOIX.remove(faible); return true;
+        int n = 0; SoundInstance faible = null; float f = Float.MAX_VALUE; for (var e : VOIX.entrySet()) if (e.getValue().dehors) { n++; float g = e.getValue().force * demande(e.getKey()); if (g < f && !e.getKey().isLooping()) { f = g; faible = e.getKey(); } }
+        if (n < Aisance.voix()) return true; if (faible == null || x.force * demande(s) <= f) return false; mc().getSoundManager().stop(faible); VOIX.remove(faible); return true;
     }
+    /** Sa force, même avant que le jeu ait choisi le fichier à jouer. */ private static float demande(SoundInstance s) { return s.getSound() == null ? 1 : s.getVolume(); }
     /** Où il est, ce qu'on en entend : rempli dans `x`. */
     private static void viser(SoundInstance s, Voix x, ClientLevel ici) {
         if (x.tete) { x.dehors = Ailleurs.dedans(); x.force = x.dehors ? 0 : 1; x.clair = 1; return; }
@@ -107,8 +108,13 @@ public final class Ecoute {
         long t = net.minecraft.Util.getMillis(); echange = t; boolean decor = decor(vieux); Passage p = null;
         if (decor) { double d = 1e9; for (Passage q : ouvertures()) if (q.distance(oreilleAvant) < d) { d = q.distance(oreilleAvant); p = q; } if (p != null) p = p.bouger(k); }
         else { Porte q = null; for (var e : vieux.entitiesForRendering()) if (e instanceof Porte z && z.distanceToSqr(oreilleAvant) < 64 && (q == null || z.distanceToSqr(oreilleAvant) < q.distanceToSqr(oreilleAvant))) q = z; if (q != null) p = new Passage(vieux, trou(q), a -> a, a -> a).bouger(k); }
-        for (Voix x : VOIX.values()) { if (x.tete) continue; if (decor && x.monde == vieux) { x.monde = neuf; x.decale = x.decale.add(k); x.pose = false; } if (x.monde != neuf) x.fin = t + 2500; }
+        suivre(k); for (Voix x : VOIX.values()) { if (x.tete) continue; if (decor && x.monde == vieux) { x.monde = neuf; x.decale = x.decale.add(k); x.pose = false; } if (x.monde != neuf) x.fin = t + 4000; }
         VOIX.forEach((s, x) -> { if (x.fin > 0 && !s.isLooping() && !(s instanceof TickableSoundInstance)) x.fin = t + 12_000; }); derriere = p; derriereFin = t + 12_000; passages = List.of(); avant = neuf; oreilleAvant = oreilleAvant.add(k);
+    }
+    /** L'oreille et tout ce qu'elle entend font le même saut, en même temps : on n'entend rien bouger. Sans ça, l'oreille arrive une image après les sons. */
+    private static void suivre(Vec3 k) {
+        SoundEngine m = mc().getSoundManager().soundEngine; VOIX.forEach((s, x) -> { if (x.tete) return; Vec3 p = ou(s, new Vec3(s.getX(), s.getY(), s.getZ())).add(k); x.x += k.x; x.y += k.y; x.z += k.z; var c = m.instanceToChannel.get(s); if (c != null) c.execute(q -> q.setSelfPosition(p)); });
+        Camera c = mc().gameRenderer.getMainCamera(); c.setPosition(c.getPosition().add(k)); var t = m.listener.getTransform(); m.listener.setTransform(new com.mojang.blaze3d.audio.ListenerTransform(t.position().add(k), t.forward(), t.up()));
     }
     static boolean decor(Level l) { return l != null && l.dimension().location().getNamespace().equals("nexus") && l.dimension().location().getPath().startsWith("miroir"); }
     /** Le serveur d'arrivée redit, une seconde plus tard, ce qui vient de sonner dans le monde quitté : il l'a déjà entendu. */
@@ -118,6 +124,8 @@ public final class Ecoute {
     }
     /** Le ton demandé, pas encore multiplié par celui du fichier choisi. */ private static float ton(SoundInstance s) { return s instanceof AbstractSoundInstance a ? a.pitch : s.getPitch(); }
     /** Un morceau de lecteur orphelin du monde quitté, repris par celui qui le raconte ici. */
+    /** Le monde où ce son se trouve, s'il joue. */ static Level monde(SoundInstance s) { Voix x = VOIX.get(s); return x == null ? null : x.monde; }
+    /** La vraie place d'un point donné par ce son (il a pu changer de serveur). */ static Vec3 vraie(SoundInstance s, Vec3 p) { Voix x = VOIX.get(s); return x == null ? p : p.add(x.decale); }
     /** Avant de le jouer : ce son naît dans ce monde-là. */ static void naitre(SoundInstance s, Level m) { ATTENTE.put(s, m); }
     static void adopter(SoundInstance s, Level m) { Voix x = VOIX.get(s); if (x != null) { x.monde = m; x.fin = 0; x.decale = Vec3.ZERO; x.pose = false; } }
 
@@ -130,7 +138,7 @@ public final class Ecoute {
         @Override public void tick() { volume += (vise - volume) * .06f; if (vise == 0 && volume < .01f) stop(); } @Override public boolean canStartSilent() { return true; }
     }
     private static void tour(ClientTickEvent.Post e) {
-        Minecraft mc = mc(); ClientLevel ici = chezLui(); if (ici == null || mc.isPaused()) return; Vec3 o = oreille(); passages = Ouvertures.autour(ici, o); Set<Level> vus = new HashSet<>();
+        Minecraft mc = mc(); ClientLevel ici = chezLui(); if (ici == null || mc.isPaused()) return; Vec3 o = oreille(); if (avant != null && ici != avant && !Bascule.enCours()) { passer(ici, o); avant = ici; } passages = Ouvertures.autour(ici, o); Set<Level> vus = new HashSet<>();
         for (Passage p : ouvertures()) { if (p.distance(o) > Ouie.LOIN) continue; Level m = p.la == null ? ici : p.la; if (!(m instanceof ClientLevel l) || !vus.add(m)) continue; Vec3 la = p.versLa.apply(vec(p.trou.milieu())); pluie(l, la); nappe(l, la); }
         NAPPES.entrySet().removeIf(n -> { if (n.getValue().isStopped()) return true; if (!vus.contains(n.getKey())) n.getValue().vise = 0; return false; });
     }
@@ -152,14 +160,14 @@ public final class Ecoute {
     private static final java.io.PrintStream JOURNAL = ouvrir(); private static long note;
     private static java.io.PrintStream ouvrir() { String f = System.getProperty("nexus.essai.ecoute"); if (f == null) return null; try { return new java.io.PrintStream(new java.io.FileOutputStream(f, true), true); } catch (java.io.IOException e) { return null; } }
     private static void noter(long t) {
-        if (t - note < 50) return; note = t; StringBuilder b = new StringBuilder("V " + t + " " + chezLui().dimension().location() + " " + passages.size() + (derriere == null ? " -" : " d") + (visite == null ? "-" : "v"));
+        if (t - note < 50) return; note = t; StringBuilder b = new StringBuilder("V " + System.currentTimeMillis() + " " + chezLui().dimension().location() + " " + passages.size() + (derriere == null ? " -" : " d") + (visite == null ? "-" : "v"));
         VOIX.forEach((s, x) -> { if (x.tete || !mc().getSoundManager().soundEngine.instanceToChannel.containsKey(s)) return; Vec3 o = oreille(), p = ou(s, new Vec3(s.getX(), s.getY(), s.getZ())); double d = p.distanceTo(o), n = s.getAttenuation() == SoundInstance.Attenuation.NONE ? 1 : Math.max(0, 1 - d / (Math.max(s.getVolume(), 1) * s.getSound().getAttenuationDistance())); b.append(String.format(Locale.ROOT, " %s#%x:%s:%.3f:%.2f:%.1f", s.getLocation().getPath(), System.identityHashCode(s) & 0xFFFFF, x.dehors ? "dehors" : "ici", x.force * s.getVolume() * n, x.clair, d)); }); JOURNAL.println(b);
     }
 
-    static void brancher(IEventBus jeu) {
+    static void brancher(IEventBus jeu, IEventBus mod) {
+        mod.addListener((net.neoforged.neoforge.client.event.sound.SoundEngineLoadEvent e) -> VOIX.clear());
         jeu.addListener((RenderFrameEvent.Post e) -> image()); jeu.addListener(Ecoute::tour);
         jeu.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> { if (Bascule.enCours()) return; VOIX.clear(); NAPPES.clear(); passages = List.of(); derriere = visite = null; avant = null; ENTENDUS.clear(); });
-        jeu.addListener((net.neoforged.neoforge.client.event.sound.SoundEngineLoadEvent e) -> VOIX.clear());
     }
     private Ecoute() {}
 }

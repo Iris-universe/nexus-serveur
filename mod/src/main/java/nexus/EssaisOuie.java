@@ -53,6 +53,6 @@ public class EssaisOuie {
     @GameTest(template = "grand") public static void une_image_de_porte_ne_fait_rien_passer(GameTestHelper h) {
         var l = h.getLevel(); Vec3 c = h.absoluteVec(new Vec3(5.5, 2, 5.5)); CompoundTag t = new CompoundTag(); t.putString("nom", "Loin§c"); t.putFloat("yaw", Float.NaN); t.putInt("w", 999); t.putInt("h", 999); Porte p = Porte.decor(l, c, t, Adresse.ici(l, c.add(4, 0, 4)), UUID.randomUUID());
         h.assertTrue(p != null && !p.shouldBeSaved() && !p.isPickable() && p.largeur() <= Cadre.MAX && p.hauteur() <= Cadre.MAX && Float.isFinite(p.getYRot()) && p.destination().equals("Loinc"), "mal faite : " + p.largeur() + " " + p.destination());
-        var m = h.spawnWithNoFreeWill(net.minecraft.world.entity.EntityType.PIG, new Vec3(5.5, 2, 5.5)); h.runAfterDelay(20, () -> { h.assertTrue(!p.isRemoved() && m.position().distanceTo(c) < 2, "elle a fait passer quelque chose"); p.discard(); m.discard(); h.succeed(); });
+        var m = h.spawnWithNoFreeWill(net.minecraft.world.entity.EntityType.PIG, new Vec3(5.5, 2, 5.5)); h.runAfterDelay(20, () -> { h.assertTrue(!p.isRemoved() && Math.hypot(m.getX() - c.x, m.getZ() - c.z) < 1, "elle a fait passer quelque chose"); p.discard(); m.discard(); h.succeed(); });
     }
 }

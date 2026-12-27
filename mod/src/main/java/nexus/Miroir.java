@@ -33,9 +33,12 @@ final class Miroir {
     private Miroir(int p, Adresse a, UUID u) { place = p; vers = a; par = u; oreille = u == null ? new Bruits.Oreille(a) : null; PRIS[p] = this; }
     static int placeDe(Vec3 v) { return (int) Math.round(v.x / 512); }
     Adresse chez() { return chez; }
-    static Miroir ouvrir(Adresse a, UUID par) { for (int i = 0; i < PLACES; i++) if (PRIS[i] == null || PRIS[i].ferme && !PRIS[i].habite()) return new Miroir(i, a, par); return null; }
+    static Miroir ouvrir(Adresse a, UUID par) {
+        if (Arrays.stream(PRIS).allMatch(m -> m != null && !(m.ferme && !m.habite()))) for (Miroir m : PRIS) if (m.dort && !m.habite()) { m.fermer(); break; }
+        for (int i = 0; i < PLACES; i++) if (PRIS[i] == null || PRIS[i].ferme && !PRIS[i].habite()) return new Miroir(i, a, par); return null; }
     /** Porte fermée : le décor reste tel quel tant que quelqu'un y marche encore, entre deux mondes. */
     void fermer() { ferme = true; portes.values().forEach(Porte::discard); portes.clear(); if (oreille != null && arrivee != null) oreille.taire(monde, arrivee); if (PRIS[place] == this && !habite()) PRIS[place] = null; }
+    /** Personne ne regarde plus : le décor reste prêt un moment, sans rien demander ; sa place est à prendre. */ boolean dort; boolean ferme() { return ferme; }
     boolean habite() { if (monde != null) for (var j : monde.players()) if (Math.abs(j.getX() - place * 512) < 256) return true; return false; }
     static void vider() { Arrays.fill(PRIS, null); }
     static boolean cache(String dim) { return dim.startsWith("nexus:miroir"); }
