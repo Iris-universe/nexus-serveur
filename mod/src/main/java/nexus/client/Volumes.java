@@ -29,7 +29,7 @@ public final class Volumes {
     /** Les images du jeu ont été relues : tout se retaille. */ private static volatile boolean vieux;
 
     // --- les carrés -----------------------------------------------------------------------------------------------------------
-    private static final int ENVOLS = 16, MAX = 900, RACINE = 3; /** Rien là-bas, ou un carré changé : redemander après. */ private static final long ABSENT = 60_000, PERDU = 10_000;
+    private static final int /** Demandes en route, et par tour : moins que ce que le serveur accepte (Lointain.DEBIT), une demande refusée se perdrait dix secondes. */ ENVOLS = 24, PAR_TOUR = 4, MAX = 900, RACINE = 3; /** Rien là-bas, ou un carré changé : redemander après. */ private static final long ABSENT = 60_000, PERDU = 10_000;
     private static final class Bout { long demande, vu, absent; boolean pret, perime; final VertexBuffer[] formes = new VertexBuffer[3]; int bas, haut, points, chunks, monde; float unite; boolean[] la; Future<Tailleur.Taille> atelier; void jeter() { lacher(); if (atelier != null) { var a = atelier; atelier = null; if (!a.cancel(false)) try { a.get().jeter(); } catch (Exception x) { /* rien de taillé */ } } } void lacher() { for (int i = 0; i < 3; i++) { if (formes[i] != null) formes[i].close(); formes[i] = null; } } }
     private static final Map<Connection, Map<Lointain.Demande, Bout>> ETATS = new WeakHashMap<>();
     private static Map<Lointain.Demande, Bout> etat() { var n = Minecraft.getInstance().getConnection(); return n == null ? null : ETATS.computeIfAbsent(n.getConnection(), k -> new HashMap<>()); }
@@ -48,11 +48,11 @@ public final class Volumes {
     /** quarts : par quart du carré, la distance d'où il se montre (0 : partout, la finesse d'en dessous n'est pas là). fin : où il s'efface. */
     private record Vue(Bout b, float x, float y, float z, int tx, int tz, float cote, double loin, float[] quarts, float fin, boolean perce) {}
     /** Ce qu'on voit d'un monde : à dessiner en deux fois, l'eau après tous les autres. */ record Champ(List<Vue> l, Matrix4f vue, Matrix4f projection, int portee, int masque) {}
-    static int dessines, points; private static long image;
+    /** Seulement les mailles du panorama (« /qualite loin mailles »). */ public static boolean simple; static int dessines, points; private static long image;
 
     /** Les carrés à montrer de ce monde ; demande ceux qui manquent. */
     static Champ champ(String d, Vec3 o, Matrix4f vue, Matrix4f projection, FrustumIntersection champ, int r, double vrais, int masque) {
-        var e = etat(); if (e == null || perce == null || entier == null || !Minecraft.getInstance().getConnection().hasChannel(Lointain.Demande.T)) return null; image = net.minecraft.Util.getMillis(); List<Vue> l = new ArrayList<>(); int c = Volume.cote(RACINE); float[] p = portees();
+        var e = etat(); if (simple || e == null || perce == null || entier == null || !Minecraft.getInstance().getConnection().hasChannel(Lointain.Demande.T)) return null; image = net.minecraft.Util.getMillis(); List<Vue> l = new ArrayList<>(); int c = Volume.cote(RACINE); float[] p = portees();
         for (int z = Math.floorDiv(Mth.floor(o.z) - r, c); z <= Math.floorDiv(Mth.floor(o.z) + r, c); z++) for (int x = Math.floorDiv(Mth.floor(o.x) - r, c); x <= Math.floorDiv(Mth.floor(o.x) + r, c); x++) choisir(e, d, RACINE, x, z, o, r, p, 1e9f, vrais, champ, l);
         l.sort(Comparator.comparingDouble(Vue::loin)); return new Champ(l, new Matrix4f(vue), new Matrix4f(projection), r, masque);
     }
@@ -88,11 +88,11 @@ public final class Volumes {
     static void tour() {
         if (vieux) { vieux = false; Tailleur.oublier(); ETATS.values().forEach(e -> { e.values().forEach(Bout::jeter); e.clear(); }); } var e = etat(); if (e == null) { VOEUX.clear(); return; } long t = net.minecraft.Util.getMillis(); int vols = 0, poses = 0;
         for (var i = e.values().iterator(); i.hasNext(); ) {
-            Bout b = i.next(); if (b.atelier != null && b.atelier.isDone() && poses < 3) { Tailleur.Taille m = null; try { m = b.atelier.get(); } catch (InterruptedException | ExecutionException x) { com.mojang.logging.LogUtils.getLogger().warn("Lointain : un carré perdu", x); } b.atelier = null; if (m != null && m.la != null) { poses++; b.lacher(); b.points = 0; for (int f = 0; f < 3; f++) if (m.formes[f] != null) { VertexBuffer v = b.formes[f] = new VertexBuffer(VertexBuffer.Usage.STATIC); v.bind(); b.points += m.formes[f].drawState().vertexCount(); v.upload(m.formes[f]); m.formes[f] = null; } VertexBuffer.unbind(); b.bas = m.bas; b.haut = m.haut; b.monde = m.monde; b.unite = m.unite; b.la = m.la; b.chunks = m.chunks; b.pret = true; m.jeter(); } else b.absent = t; }
+            Bout b = i.next(); if (b.atelier != null && b.atelier.isDone() && poses < 4) { Tailleur.Taille m = null; try { m = b.atelier.get(); } catch (InterruptedException | ExecutionException x) { com.mojang.logging.LogUtils.getLogger().warn("Lointain : un carré perdu", x); } b.atelier = null; if (m != null && m.la != null) { poses++; b.lacher(); b.points = 0; for (int f = 0; f < 3; f++) if (m.formes[f] != null) { VertexBuffer v = b.formes[f] = new VertexBuffer(VertexBuffer.Usage.STATIC); v.bind(); b.points += m.formes[f].drawState().vertexCount(); v.upload(m.formes[f]); m.formes[f] = null; } VertexBuffer.unbind(); b.bas = m.bas; b.haut = m.haut; b.monde = m.monde; b.unite = m.unite; b.la = m.la; b.chunks = m.chunks; b.pret = true; m.jeter(); } else b.absent = t; }
             if (b.atelier != null || t - b.demande < PERDU) vols++; if (t - b.vu > (e.size() > MAX ? 3_000 : 60_000) && t - b.demande > PERDU) { b.jeter(); i.remove(); }
         }
-        if (!VOEUX.isEmpty()) { VOEUX.sort(Comparator.comparingDouble(Voeu::loin)); for (Voeu v : VOEUX) { if (vols >= ENVOLS) break; Bout b = e.get(v.quoi); if (b == null || b.atelier != null || t - b.demande < PERDU) continue; b.demande = t; vols++; net.neoforged.neoforge.network.PacketDistributor.sendToServer(v.quoi); } } VOEUX.clear();
+        if (!VOEUX.isEmpty()) { VOEUX.sort(Comparator.comparingDouble(Voeu::loin)); int neufs = 0; for (Voeu v : VOEUX) { if (vols >= ENVOLS || neufs >= PAR_TOUR) break; Bout b = e.get(v.quoi); if (b == null || b.atelier != null || t - b.demande < PERDU) continue; b.demande = t; vols++; neufs++; net.neoforged.neoforge.network.PacketDistributor.sendToServer(v.quoi); } } VOEUX.clear();
     }
-    static String mesure() { var e = etat(); return dessines + " formes de vrai terrain, " + points + " sommets, " + (e == null ? 0 : e.values().stream().filter(b -> b.pret).count()) + " carrés en mémoire (" + (e == null ? 0 : e.values().stream().mapToLong(b -> b.points).sum() * 24 >> 20) + " Mo)"; }
+    static String mesure() { var e = etat(); return dessines + " formes de vrai terrain, " + points + " sommets, " + (e == null ? 0 : e.values().stream().filter(b -> b.pret).count()) + " carrés en mémoire, " + (e == null ? 0 : e.values().stream().filter(b -> !b.pret && b.absent == 0 && image - b.vu < 500).count()) + " attendus (" + (e == null ? 0 : e.values().stream().mapToLong(b -> b.points).sum() * 24 >> 20) + " Mo)"; }
     private Volumes() {}
 }

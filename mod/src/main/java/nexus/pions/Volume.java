@@ -74,8 +74,11 @@ public final class Volume {
     }
     static boolean fini(CompoundTag t) { String s = t.getString("Status"); return s.equals("minecraft:full") || s.equals("full"); }
     private static int nom(List<String> l, String n) { int i = l.indexOf(n); if (i < 0 && l.size() < 256) { i = l.size(); l.add(n); } return Math.max(i, 0); }
-    /** Les blocs d'un chunk, sans la lumière ni rien qui bouge tout seul. */
-    static long empreinte(CompoundTag t) { long h = 1; ListTag l = t.getList("sections", Tag.TAG_COMPOUND); for (int i = 0; i < l.size(); i++) { CompoundTag b = l.getCompound(i).getCompound("block_states"); h = h * 31 + b.getList("palette", Tag.TAG_COMPOUND).hashCode(); for (long d : b.getLongArray("data")) h = (h ^ d) * 0x9E3779B97F4A7C15L; h ^= h >>> 29; } return h == 0 ? 1 : h; }
+    /** Les blocs d'un chunk, sans la lumière ni rien qui bouge tout seul. Bloc par bloc : en relisant un chunk, le jeu change l'ordre de sa palette. */
+    static long empreinte(CompoundTag t) {
+        long h = 1; ListTag l = t.getList("sections", Tag.TAG_COMPOUND); for (int i = 0; i < l.size(); i++) { CompoundTag b = l.getCompound(i).getCompound("block_states"); ListTag p = b.getList("palette", Tag.TAG_COMPOUND); if (p.isEmpty()) continue; int[] n = new int[p.size()]; for (int k = 0; k < n.length; k++) n[k] = p.getCompound(k).hashCode(); long[] d = b.getLongArray("data"); boolean un = true; for (int k = 1; k < n.length; k++) un &= n[k] == n[0];
+            h = h * 31 + l.getCompound(i).getByte("Y"); if (d.length == 0 || un) { h = (h ^ n[0]) * 0x9E3779B97F4A7C15L; h ^= h >>> 29; continue; } int bits = Math.max(4, 32 - Integer.numberOfLeadingZeros(n.length - 1)), par = 64 / bits, m = (1 << bits) - 1, avant = n[0], fois = 0; for (int k = 0; k < 4096; k++) { int w = (int) (d[k / par] >>> (k % par) * bits) & m, v = w < n.length ? n[w] : 0; if (v == avant) { fois++; continue; } h = (h ^ avant * 31L + fois) * 0x9E3779B97F4A7C15L; h ^= h >>> 29; avant = v; fois = 1; } if (fois == 4096) h = (h ^ avant) * 0x9E3779B97F4A7C15L; else h = (h ^ avant * 31L + fois) * 0x9E3779B97F4A7C15L; h ^= h >>> 29; } return h == 0 ? 1 : h;
+    }
     private void chunk(int[] g, int cx, int cz, CompoundTag t, List<String> noms) {
         var blocs = net.minecraft.core.registries.BuiltInRegistries.BLOCK.asLookup(); ListTag l = t.getList("sections", Tag.TAG_COMPOUND); int n = haut >> 4; CompoundTag[] s = new CompoundTag[n + 1]; for (int i = 0; i < l.size(); i++) { CompoundTag q = l.getCompound(i); int k = q.getByte("Y") - (bas >> 4); if (k >= 0 && k <= n) s[k] = q; }
         // le jour descend : une tranche sans lumière écrite prolonge celle du dessus, jusqu'au premier bloc opaque
@@ -111,6 +114,8 @@ public final class Volume {
     static int fondre(int[] m, int n) {
         int plein = 0, eau = 0, jour = 0, feu = 0; boolean tronc = false; for (int k : m) { byte t = nature(k); if (t == OPAQUE || t == GROS) { plein++; tronc |= tronc(k); } else { if (t == EAU) eau++; if (k >= 0) { jour = Math.max(jour, k >> 4 & 15); feu = Math.max(feu, k & 15); } } }
         if (plein < 4 && !(tronc && n == 1 && plein >= 2)) { int l = jour << 4 | feu; if (plein + eau >= 4) for (int i = 7; i >= 0; i--) if (nature(m[i]) == EAU) return m[i] & ~0xFF | l; return l; }
+        // de l'eau peu profonde reste de l'eau : c'est elle qu'on voit
+        int dessus = 0, sec = 0, une = 0; for (int i = 4; i < 8; i++) { byte t = nature(m[i]); if (t == EAU) { dessus++; une = m[i]; } else if (t == OPAQUE || t == GROS) sec++; } if (dessus >= 2 && dessus >= sec) return une & ~0xFF | jour << 4 | feu;
         // la matière la plus fréquente de l'étage du haut qui en a une
         for (int e = 4; e >= 0; e -= 4) { int mieux = PLEIN, fois = 0; for (int i = e; i < e + 4; i++) { byte t = nature(m[i]); if (m[i] == PLEIN || t != OPAQUE && t != GROS) continue; int f = 0; for (int j = e; j < e + 4; j++) if (m[j] >= 0 && m[j] >>> 8 == m[i] >>> 8) f++; if (f > fois) { fois = f; mieux = m[i]; } } if (mieux != PLEIN) return nature(mieux) == GROS ? mieux & ~0xFF | Math.max(mieux & 0xF0, jour << 4) | Math.max(mieux & 15, feu) : mieux; } return PLEIN;
     }
@@ -150,7 +155,7 @@ public final class Volume {
     private static int court(byte[] t, int[] n, int k) { int v = 0; for (int d = 0; d < 28; d += 7) { byte b = t[n[k]++]; v |= (b & 127) << d; if (b >= 0) return v; } throw new IndexOutOfBoundsException(); }
 
     // --- sur le disque : les états par leur nom, qui survit à un changement de mods ------------------------------------------------------
-    private static final int VERSION = 2;
+    private static final int VERSION = 4;
     byte[] ecrire() {
         var s = new ByteArrayOutputStream(); try (var o = new DataOutputStream(new BufferedOutputStream(new DeflaterOutputStream(s, new Deflater(6))))) {
             o.writeInt(VERSION); o.writeByte(niveau); o.writeInt(x); o.writeInt(z); o.writeInt(bas); o.writeInt(haut); for (long e : empreintes) o.writeLong(e); o.writeInt(biomes.length); for (String b : biomes) o.writeUTF(b); o.write(biome); var noms = new LinkedHashMap<Integer, Integer>(); for (int m : matieres) if (m >= 0) noms.computeIfAbsent(m >>> 8, k -> noms.size());
@@ -165,5 +170,8 @@ public final class Volume {
             v.matieres = new int[o.readInt()]; for (int i = 0; i < v.matieres.length; i++) { int m = o.readInt(), l = o.readUnsignedByte(); v.matieres[i] = m < 0 ? m : cle(e[m], l); } v.debut = new int[COTE * COTE + 1]; for (int c = 0; c < COTE * COTE; c++) v.debut[c + 1] = v.debut[c] + o.readUnsignedShort(); int n = v.debut[COTE * COTE]; v.quoi = new char[n]; v.combien = new char[n]; for (int i = 0; i < n; i++) v.quoi[i] = o.readChar(); for (int i = 0; i < n; i++) v.combien[i] = o.readChar(); return v;
         }
     }
+    /** Pour les essais : le carré où est ce chunk, seul de son espèce, passé par le disque puis préparé pour un joueur à cette finesse. */
+    public static Recu essaiCarre(CompoundTag t, int cx, int cz, int bas, int haut, int niveau) throws IOException { CompoundTag[] c = new CompoundTag[16]; c[(cz & 3) << 2 | cx & 3] = t; Volume v = relire(lire(cx >> 2, cz >> 2, bas, haut, c, null).ecrire()); for (int n = 1; n <= niveau; n++) { Volume[] q = new Volume[4]; q[(v.z & 1) << 1 | v.x & 1] = v; v = reunir(n, v.x >> 1, v.z >> 1, q); } Volume[] neuf = new Volume[9]; neuf[4] = v; var e = envoyer(neuf); return recevoir(niveau, e.etats(), e.corps()); }
+    public static byte[] essaiCorps(CompoundTag t, int cx, int cz, int bas, int haut, List<BlockState> etats) { CompoundTag[] c = new CompoundTag[16]; c[(cz & 3) << 2 | cx & 3] = t; Volume[] neuf = new Volume[9]; neuf[4] = lire(cx >> 2, cz >> 2, bas, haut, c, null); var e = envoyer(neuf); etats.addAll(e.etats()); return e.corps(); } public static long essaiEmpreinte(CompoundTag t) { return empreinte(t); }
     /** Pour les essais. */ public static int essaiFondre(int[] m, int n) { apprendre(); return fondre(m, n); }
 }

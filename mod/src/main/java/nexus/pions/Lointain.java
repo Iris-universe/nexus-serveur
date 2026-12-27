@@ -48,13 +48,13 @@ public final class Lointain {
     }
 
     // --- le serveur : un seul fil fait tout, le fil du jeu ne fait que demander et envoyer -----------------------------------------------
-    private static final int DEBIT = 60, REESSAI = 60_000; /** Un changement attend un peu : on construit rarement un seul bloc. */ private static final int CALME = 8_000;
+    private static final int DEBIT = 120, REESSAI = 600_000; /** Un changement attend un peu : on construit rarement un seul bloc. */ private static final int CALME = 8_000;
     private static final class Garde<V> extends LinkedHashMap<Demande, V> { final int max; Garde(int m) { super(64, .75f, true); max = m; } @Override protected boolean removeEldestEntry(Map.Entry<Demande, V> e) { return size() > max; } }
     private static final Map<Demande, Vu> PRETS = Collections.synchronizedMap(new Garde<>(600)); private static final Map<Demande, Long> ABSENTS = new ConcurrentHashMap<>();
     // à lui seul
-    private static final Map<Demande, Volume> VOLUMES = new Garde<>(160); private static final Map<Demande, long[]> EMPREINTES = new Garde<>(4000); private static final Map<Demande, Long> CHANGES = new ConcurrentHashMap<>();
+    private static final Map<Demande, Volume> VOLUMES = new Garde<>(400); private static final Map<Demande, long[]> EMPREINTES = new Garde<>(4000); private static final Map<Demande, Long> CHANGES = new ConcurrentHashMap<>();
     private static final Map<Demande, Set<UUID>> ATTENDUS = new HashMap<>(); private static final Map<UUID, int[]> COMPTES = new HashMap<>();
-    private static ThreadPoolExecutor fil; private static volatile long calcul, octets; private static volatile int nombre, envois; private static volatile String cuisson = "";
+    private static ThreadPoolExecutor fil; private static volatile long calcul, octets, disque; private static volatile int nombre, envois; private static volatile String cuisson = "";
     /** Un joueur qui attend passe avant ce qu'on prépare d'avance. */
     private record Tache(int rang, long numero, Runnable quoi) implements Runnable, Comparable<Tache> { public void run() { quoi.run(); } public int compareTo(Tache t) { return rang != t.rang ? Integer.compare(rang, t.rang) : Long.compare(numero, t.numero); } }
     private static final java.util.concurrent.atomic.AtomicLong NUMERO = new java.util.concurrent.atomic.AtomicLong(); private static void faire(int rang, Runnable r) { fil().execute(new Tache(rang, NUMERO.getAndIncrement(), r)); }
@@ -81,7 +81,7 @@ public final class Lointain {
     private static String nom(Demande d) { return d.niveau + "." + d.x + "." + d.z; }
     private static Volume relire(Path p) { try { return Files.exists(p) ? Volume.relire(Files.readAllBytes(p)) : null; } catch (IOException | RuntimeException e) { Etranger.LOG.warn("Lointain : {} illisible, refait", p); return null; } }
     private static Volume prendre(ServerLevel l, Demande d) {
-        Volume v = VOLUMES.get(d); if (v != null) return v; if (absent(d)) return null; Path p = dossier(l).resolve(nom(d)); int bas = l.getMinBuildHeight(), haut = l.getHeight();
+        Volume v = VOLUMES.get(d); if (v != null) return v; if (absent(d)) return null; Path p = dossier(l).resolve(nom(d)); int bas = l.getMinBuildHeight(), haut = l.getHeight(); if (!possible(l, d)) return null;
         v = relire(p); if (v != null && (v.bas != bas || v.haut != haut)) v = null;
         if (v == null) {
             long a;
@@ -92,8 +92,18 @@ public final class Lointain {
         }
         if (d.niveau == 0) EMPREINTES.put(d, v.empreintes); VOLUMES.put(d, v); return v;
     }
+    /** Y a-t-il là au moins un fichier de région, ou un carré du modèle ? Sinon, inutile de demander mille chunks un par un. */
+    private static boolean possible(ServerLevel l, Demande d) {
+        int r = Math.max(0, d.niveau - 3), c = d.niveau >= 3 ? 1 << r : 1; for (int j = 0; j < c; j++) for (int i = 0; i < c; i++) { int x = d.niveau >= 3 ? (d.x << r) + i : d.x >> 3 - d.niveau, z = d.niveau >= 3 ? (d.z << r) + j : d.z >> 3 - d.niveau; if (region(l, new Demande(d.dimension, -1, x, z))) return true; } return false;
+    }
+    /** Par région (512 blocs) : jusqu'à quand on s'en souvient. */ private static final Map<Demande, Long> REGIONS = new HashMap<>(); private static final Map<String, Set<Long>> MODELES = new HashMap<>();
+    private static boolean region(ServerLevel l, Demande k) {
+        long t = System.currentTimeMillis(); Long v = REGIONS.get(k); if (v != null && Math.abs(v) > t) return v > 0;
+        boolean la = Files.exists(net.minecraft.world.level.dimension.DimensionType.getStorageFolder(l.dimension(), l.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT)).resolve("region/r." + k.x + "." + k.z + ".mca")) || MODELES.computeIfAbsent(k.dimension, n -> { Set<Long> m = new HashSet<>(); try (var f = Files.list(net.neoforged.fml.loading.FMLPaths.GAMEDIR.get().resolve("nexus/lointain/modele").resolve(nom(l)))) { f.forEach(p -> { String[] q = p.getFileName().toString().split("\\."); if (q.length == 3 && q[0].equals("0")) try { m.add(ChunkPos.asLong(Integer.parseInt(q[1]) >> 3, Integer.parseInt(q[2]) >> 3)); } catch (NumberFormatException e) { /* autre chose */ } }); } catch (IOException e) { /* pas de modèle */ } return m; }).contains(ChunkPos.asLong(k.x, k.z));
+        if (REGIONS.size() > 10_000) REGIONS.clear(); REGIONS.put(k, la ? t + 3_600_000 : -(t + 20_000)); return la;
+    }
     /** Le chunk tel qu'il est écrit, sans jamais le fabriquer ; ce qui attend d'être écrit compte aussi. */
-    private static CompoundTag chunk(ServerLevel l, int x, int z) { try { return l.getChunkSource().chunkMap.read(new ChunkPos(x, z)).get(20, TimeUnit.SECONDS).orElse(null); } catch (InterruptedException | ExecutionException | TimeoutException e) { return null; } }
+    private static CompoundTag chunk(ServerLevel l, int x, int z) { long a = System.nanoTime(); try { return l.getChunkSource().chunkMap.read(new ChunkPos(x, z)).get(20, TimeUnit.SECONDS).orElse(null); } catch (InterruptedException | ExecutionException | TimeoutException e) { return null; } finally { disque += System.nanoTime() - a; } }
 
     // --- quand quelqu'un construit --------------------------------------------------------------------------------------------------------
     /** Un chunk part vers le disque (dix secondes au plus après un changement) : ses blocs sont-ils ceux qu'on montre au loin ? */
@@ -117,7 +127,7 @@ public final class Lointain {
     public static void cuire(MinecraftServer s, int cx, int cz, int rayon) {
         for (String d : Regles.SERVEUR.panoramas.keySet()) { ServerLevel l = monde(s, d); if (l == null) continue; for (int n = 0; n < Volume.NIVEAUX; n++) { int c = Volume.cote(n), n0 = n; for (int z = Math.floorDiv(cz - rayon, c); z <= Math.floorDiv(cz + rayon, c); z++) { int z0 = z; faire(2, () -> { for (int x = Math.floorDiv(cx - rayon, c); x <= Math.floorDiv(cx + rayon, c); x++) { cuisson = d + " " + n0 + "." + x + "." + z0; try { prendre(l, new Demande(d, n0, x, z0)); } catch (RuntimeException e) { Etranger.LOG.error("Lointain {}", cuisson, e); } } cuisson = ""; }); } } }
     }
-    public static String etat() { return "Vrai terrain : " + nombre + " carrés faits en " + calcul / 1_000_000 + " ms · " + envois + " envoyés, " + octets / 1024 + " Ko · " + (fil == null ? 0 : fil.getQueue().size()) + " en attente " + cuisson; }
-    static void vider() { synchronized (Lointain.class) { if (fil != null) { fil.shutdownNow(); try { fil.awaitTermination(5, TimeUnit.SECONDS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } } fil = null; } PRETS.clear(); ABSENTS.clear(); VOLUMES.clear(); EMPREINTES.clear(); CHANGES.clear(); ATTENDUS.clear(); COMPTES.clear(); calcul = octets = 0; nombre = envois = 0; }
+    public static String etat() { return "Vrai terrain : " + nombre + " carrés faits en " + calcul / 1_000_000 + " ms (et " + disque / 1_000_000 + " à lire les chunks) · " + envois + " envoyés, " + octets / 1024 + " Ko · " + (fil == null ? 0 : fil.getQueue().size()) + " en attente " + cuisson; }
+    static void vider() { synchronized (Lointain.class) { if (fil != null) { fil.shutdownNow(); try { fil.awaitTermination(5, TimeUnit.SECONDS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } } fil = null; } PRETS.clear(); ABSENTS.clear(); VOLUMES.clear(); EMPREINTES.clear(); REGIONS.clear(); MODELES.clear(); CHANGES.clear(); ATTENDUS.clear(); COMPTES.clear(); calcul = octets = disque = 0; nombre = envois = 0; }
     private Lointain() {}
 }

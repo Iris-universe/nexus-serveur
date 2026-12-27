@@ -385,9 +385,22 @@ Le serveur n'envoie que les chunks proches ; le reste du paysage se dessine quan
 - **Deux mondes qui se rencontrent** : si les deux ont un panorama, l'autre est dessiné tête en bas dans la même image. Les montagnes qui percent le plan se rejoignent sans rien de plus. Vu aussi par une porte.
 - **Le raccord** : le panorama s'efface sous les tronçons déjà affichés depuis un moment, sauf sur la dernière rangée, où il passe dessous pour boucher les différences de hauteur. Sa profondeur est celle d'un point deux fois plus loin : toujours derrière les vrais blocs, jamais coupé au fond. La brume des vrais blocs devient la sienne.
 - **Selon le PC** (`Aisance.panorama`) : 512 blocs en léger, 1024 en normal, la portée demandée en beau ; moitié moins quand ça rame, puis plus rien. F9 jusqu'à « aucun » le coupe. `/qualite` dit ce qui est dessiné, `/nexus panorama` ce que ça coûte au serveur.
-- **Pas là** : avec un paquet de shaders allumé (Iris), par la porte d'un autre serveur (on n'en reçoit qu'un décor), et ce que les joueurs ont bâti au loin.
+- **Pas là** : avec un paquet de shaders allumé (Iris), par la porte d'un autre serveur (on n'en reçoit qu'un décor).
 - **Écarté** : Distant Horizons (LGPL) s'annonce incompatible avec Immersive Portals et demanderait un mod et des chunks de plus ; Voxy est pour Fabric, tous droits réservés.
 - Essais : `EssaisPanorama`.
+
+### Le vrai terrain au loin (`Volume`, `Lointain`, `client/Tailleur`, `client/Volumes`)
+
+Pour les mêmes dimensions que `panoramas`, partout où les chunks existent déjà, les mailles du panorama laissent la place aux **vrais blocs** : arches, falaises creuses, arbres, constructions. Là où rien n'est encore fabriqué, le panorama reste. Aucun réglage de plus.
+
+- **Côté serveur** : seize chunks lus sur le disque (jamais fabriqués) font un carré de 64 × 64 colonnes ; quatre carrés en font un plus gros (1, 2, 4, 8, 16 blocs par maille). Ce que personne ne peut voir (roche enterrée, grottes à plus de 14 blocs du jour) est retiré. Environ 12 Ko le carré, gardé dans `nexus/lointain/MONDE/DIMENSION/` : dossier à jeter sans risque, il se refait. Un seul fil, de basse priorité ; un joueur qui attend passe avant ce qu'on prépare d'avance.
+- **Quand on construit** : à l'écriture d'un chunk, l'empreinte de ses blocs est comparée ; si elle a changé, ses carrés sont refaits et les jeux prévenus (une vingtaine de secondes en tout).
+- **D'avance** : `/nexus panorama cuire RAYON` autour de soi. `nexus/lointain/modele/ESPACE.DIMENSION/0.x.z` : des carrés tirés du même monde (même graine, mêmes mods) fabriqué sur une autre machine ; ils servent tant que le vrai chunk n'existe pas. C'est ainsi que 1000 blocs autour du départ tiennent en quelques Mo au lieu de centaines de Mo de chunks.
+- **Côté joueur** : les faces sont taillées comme celles des chunks (images et finesses de la planche des blocs, teintes de biome, ombre des coins, lumière), celles qui se ressemblent n'en font qu'une dont l'image se répète. Un bloc par maille jusqu'à 304 blocs, 2 jusqu'à 480, 4 jusqu'à 736, 8 ensuite ; la moitié en profil léger, moins quand ça rame. **D'une finesse à l'autre, le passage se fait point par point de l'image** (un grain que les deux carrés partagent) : rien ne saute en marchant.
+- **Un univers étranger** : les états de blocs voyagent par leurs numéros de connexion (`Table`), comme les chunks ; un pion s'y dessine donc aussi. Tout ce qui arrive est borné (`Volume.recevoir`).
+- `/qualite loin mailles` revient au panorama seul le temps d'une partie, pour comparer. Pas de dimension sans ciel (Nether).
+- Méthode inspirée de Distant Horizons et de Voxy (finesses emboîtées, blocs cachés retirés), aucun code repris.
+- Essais : `EssaisLointain`.
 
 ### Ce qu'un joueur ressent (`Ressenti`, `client/Ressentis`, `client/Oreille`, `client/Regard`, capacité `ressenti@1`)
 

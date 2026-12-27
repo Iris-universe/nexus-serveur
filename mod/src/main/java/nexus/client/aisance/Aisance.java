@@ -56,10 +56,11 @@ public final class Aisance {
         o.save(); if (!b) shaders(false);
     }
     private static void shaders(boolean oui) { try { Object api = Class.forName("net.irisshaders.iris.api.v0.IrisApi").getMethod("getInstance").invoke(null), c = api.getClass().getMethod("getConfig").invoke(api); if ((boolean) Class.forName("net.irisshaders.iris.api.v0.IrisApiConfig").getMethod("areShadersEnabled").invoke(c) != oui) Class.forName("net.irisshaders.iris.api.v0.IrisApiConfig").getMethod("setShadersEnabledAndApply", boolean.class).invoke(c, oui); } catch (ReflectiveOperationException | RuntimeException e) { /* pas d'Iris */ } }
-    /** « /qualite » : ce qui est choisi ; « /qualite leger|normal|beau|auto » : changer, options du jeu comprises. */
+    /** « /qualite » : ce qui est choisi ; « /qualite leger|normal|beau|auto » : changer, options du jeu comprises ; « /qualite loin vrai|mailles » : le paysage au loin, jusqu'à la fin de la partie. */
     private static void commande(RegisterClientCommandsEvent e) {
         var r = net.minecraft.commands.Commands.literal("qualite").executes(c -> { dire("Qualité : " + nom(profil) + (REGLE.cran() == 0 ? "" : ", baissée de " + REGLE.cran() + " sur " + Regulateur.CRANS) + " · " + ips + " images/s · " + nexus.client.Panoramas.mesure()); return 1; });
         for (Choix x : Choix.values()) r.then(net.minecraft.commands.Commands.literal(x.name().toLowerCase(Locale.ROOT)).executes(c -> { CHOIX.set(x); spec.save(); profil = x == Choix.AUTO ? deviner() : Profil.valueOf(x.name()); REGLE.remettre(); regler(profil); Minecraft.getInstance().levelRenderer.allChanged(); dire("Qualité : " + nom(profil)); return 1; }));
+        r.then(net.minecraft.commands.Commands.literal("loin").then(net.minecraft.commands.Commands.literal("vrai").executes(c -> { nexus.client.Volumes.simple = false; dire("Au loin : le vrai terrain"); return 1; })).then(net.minecraft.commands.Commands.literal("mailles").executes(c -> { nexus.client.Volumes.simple = true; dire("Au loin : de grosses mailles"); return 1; })));
         e.getDispatcher().register(r);
     }
     private static String nom(Profil p) { return switch (p) { case LEGER -> "légère"; case NORMAL -> "normale"; case BEAU -> "belle"; }; }

@@ -109,7 +109,7 @@ final class Tailleur {
         for (int n = 0; n < N; n++) {
             boolean un = false; int o = plat ? ou(1, 1 + n, 1) : d < 4 ? ou(1, 1, 1 + n) : ou(1 + n, 1, 1); Arrays.fill(id, -1);
             for (int a = 0; a < A; a++) for (int b = 0; b < B; b++) {
-                int i = o + a * da + b * db, m = g[i]; if (r.rien[m]) continue; Bloc k = blocs[m]; if (k != null && (k.faces == null || r.niveau == 0 && !k.cube && !k.eau)) continue; int v = g[i + dn]; if (cache[v]) continue; Bloc w = blocs[v];
+                int i = o + a * da + b * db, m = g[i]; if (r.rien[m]) continue; Bloc k = blocs[m]; if (k != null && (k.faces == null || r.niveau == 0 && !k.cube && !k.eau)) continue; int v = g[i + dn]; if (cache[v]) { if (!plat && (n == 0 || n == N - 1) && (d & 1) == (n == 0 ? 0 : 1) && k != null && k.cache) jupe(i, m, a * B + b, id, coins, a, n, d); un |= id[a * B + b] != -1; continue; } Bloc w = blocs[v];
                 if (k != null && w != null && !k.cache) { if (k.eau && w.eau && k.etat.getFluidState().getType().isSame(w.etat.getFluidState().getType())) continue; if (k.feuille && w.feuille) continue; if (w.etat == k.etat && k.etat.skipRendering(w.etat, Direction.from3DDataValue(d))) continue; }
                 if (k != null && k.eau && d != 1 && !(r.niveau == 0 ? w == null || !w.eau : true)) continue; int cx = plat || d < 4 ? a : n, cz = plat ? b : d < 4 ? n : a; int bio = 0; if (k != null) for (Couche c : k.faces[d]) if (c.teinte >= 0) bio = r.biome[(cz >> 2) * 16 + (cx >> 2)] & 255; if (bio >= biomes.length) bio = 0;
                 id[a * B + b] = m | bio << 16; int f = i + dn; coins[a * B + b] = coin(f, -da, -db) | (long) coin(f, da, -db) << 15 | (long) coin(f, -da, db) << 30 | (long) coin(f, da, db) << 45; un = true;
@@ -121,6 +121,10 @@ final class Tailleur {
                 for (int q = 0; q < la; q++) Arrays.fill(id, p + q * B, p + q * B + lb, -1); poser(d, n, a, b, la, lb, k, new int[]{(int) c0, (int) c1, (int) c2, (int) c3});
             }
         }
+    }
+    /** Au bord du carré, la surface descend de deux mailles même contre de la matière : le voisin peut être plus gros ou plus fin, et rien ne doit se voir entre les deux. */
+    private void jupe(int i, int m, int p, int[] id, long[] coins, int a, int n, int d) {
+        int u = !cache[g[i + 1]] ? g[i + 1] : i % H + 2 < H && !cache[g[i + 2]] ? g[i + 2] : -1; if (u < 0) return; int bio = r.biome[((d < 4 ? n : a) >> 2) * 16 + ((d < 4 ? a : n) >> 2)] & 255, j = jour[u]; long c = (long) (j >> 4) * 4 << 6 | (j & 15) * 4L; id[p] = m | (bio >= biomes.length ? 0 : bio) << 16; coins[p] = c | c << 15 | c << 30 | c << 45;
     }
     /** Un coin de face, comme le jeu : l'ombre et la lumière moyennes des quatre mailles qui s'y touchent, devant elle. */
     private int coin(int f, int da, int db) {
