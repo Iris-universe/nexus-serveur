@@ -111,15 +111,15 @@ public final class Peintre implements AutoCloseable {
     // --- dessiner ----------------------------------------------------------------------------------------------------------------
     /** Une image : `vue` et `projection` partent de l'œil ; `oeil` et tout le reste en mètres de la scène. */
     public record Image(Matrix4f vue, Matrix4f projection, Vector3d oeil, double t, Horloges horloges, List<Mobile> mobiles) {}
-    /** La scène dans le cadre d'une porte, par-dessus ce qui est déjà dessiné et derrière ce qui est devant. couche : celle du pochoir d'un autre portail, 0 sinon. */
-    public void dansLaPorte(Image im, Porte porte, int couche) {
+    /** La scène dans le cadre d'une porte, par-dessus ce qui est déjà dessiné et derrière ce qui est devant. couche : celle du pochoir d'un autre portail, 0 sinon. hote : la projection de l'image où l'on dessine ; seules ses profondeurs diffèrent. */
+    public void dansLaPorte(Image im, Porte porte, int couche, Matrix4f hote) {
         if (!pret || scene == null) return; long t = System.nanoTime(); int[] g = garder(); mesurer(); try {
-            Matrix4f vp = new Matrix4f(im.projection).mul(im.vue); if (statique == null) ranger(); triangles = dessins = instancesVues = 0; Vector4f plan = plan(im, porte); preparerOmbres(im, g[14]);
+            Matrix4f vp = new Matrix4f(im.projection).mul(im.vue), vh = new Matrix4f(hote).mul(im.vue); if (statique == null) ranger(); triangles = dessins = instancesVues = 0; Vector4f plan = plan(im, porte); preparerOmbres(im, g[14]);
             // le septième bit du pochoir est à nous : les autres portails gardent les leurs
-            glEnable(GL_STENCIL_TEST); glStencilMask(128); glStencilFunc(GL_EQUAL, 128 | couche, 127); glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE); glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL); glDepthMask(false); glColorMask(false, false, false, false); trou(vp, im.oeil, porte);
+            glEnable(GL_STENCIL_TEST); glStencilMask(128); glStencilFunc(GL_EQUAL, 128 | couche, 127); glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE); glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL); glDepthMask(false); glColorMask(false, false, false, false); trou(vh, im.oeil, porte);
             glStencilFunc(GL_EQUAL, 128 | couche, 255); glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP); glDepthMask(true); glDepthFunc(GL_ALWAYS); fond(im, false); glColorMask(true, true, true, true);
             tout(im, vp, plan);
-            glColorMask(false, false, false, false); glDepthMask(true); glDepthFunc(GL_ALWAYS); trou(vp, im.oeil, porte); glStencilMask(128); glStencilOp(GL_ZERO, GL_ZERO, GL_ZERO); glDepthMask(false); glStencilFunc(GL_EQUAL, 128, 128); trou(vp, im.oeil, porte);
+            glColorMask(false, false, false, false); glDepthMask(true); glDepthFunc(GL_ALWAYS); trou(vh, im.oeil, porte); glStencilMask(128); glStencilOp(GL_ZERO, GL_ZERO, GL_ZERO); glDepthMask(false); glStencilFunc(GL_EQUAL, 128, 128); trou(vh, im.oeil, porte);
         } finally { rendre(g); mesurerFin(); msFil = (System.nanoTime() - t) / 1e6f; }
     }
     /** La scène partout ; par la porte, s'il y en a une, l'image déjà là reste visible. */

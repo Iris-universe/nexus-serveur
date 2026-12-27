@@ -45,7 +45,7 @@ public class Banc {
     /** photo ADRESSE SORTIE QUALITE x,y,z,lacet,tangage[,porte]… */
     static void photo(String[] a) throws Exception {
         ouvrir(); Peintre p = new Peintre(); p.fixe = true; p.qualite = Peintre.Qualite.valueOf(a[3]); Visite v = visiter(a[1], p);
-        for (int i = 4; i < a.length; i++) { String[] q = a[i].split(","); double[] c = new double[5]; for (int k = 0; k < 5; k++) c[k] = Double.parseDouble(q[k]); boolean cadre = q.length > 5; for (int k = 0; k < 3; k++) { v.tour(); glBindFramebuffer(GL_FRAMEBUFFER, fbo); glClearColor(.45f, .65f, .95f, 1); glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT); Peintre.Porte o = porte(3, 3); Peintre.Image im = vue(v, c[0], c[1], c[2], c[3], c[4], o); if (cadre) p.dansLaPorte(im, o, 0); else p.partout(im, q.length == 5 && c[1] < 0 ? null : o); int e = glGetError(); if (e != 0) dire("erreur OpenGL %x", e); }
+        for (int i = 4; i < a.length; i++) { String[] q = a[i].split(","); double[] c = new double[5]; for (int k = 0; k < 5; k++) c[k] = Double.parseDouble(q[k]); boolean cadre = q.length > 5; for (int k = 0; k < 3; k++) { v.tour(); glBindFramebuffer(GL_FRAMEBUFFER, fbo); glClearColor(.45f, .65f, .95f, 1); glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT); Peintre.Porte o = porte(3, 3); Peintre.Image im = vue(v, c[0], c[1], c[2], c[3], c[4], o); if (cadre) p.dansLaPorte(im, o, 0, im.projection()); else p.partout(im, q.length == 5 && c[1] < 0 ? null : o); int e = glGetError(); if (e != 0) dire("erreur OpenGL %x", e); }
             image(a[2] + (i - 4) + ".png"); dire("%s : %d triangles, %d dessins, %d instances, fil %.1f ms", a[i], p.triangles, p.dessins, p.instancesVues, p.msFil); }
     }
 

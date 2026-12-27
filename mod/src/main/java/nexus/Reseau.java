@@ -296,6 +296,11 @@ public final class Reseau {
         static final Type<Sacoche> T = Reseau.type("sac"); static final StreamCodec<ByteBuf, Sacoche> C = ByteBufCodecs.byteArray(Sac.MAX).map(Sacoche::new, Sacoche::sac);
         @Override public Type<Sacoche> type() { return T; }
     }
+    /** Un univers qui n'est pas un Minecraft (Scenes, Preparation, client/Ailleurs). Viser : charge-le ; Avance : où j'en suis, sur 100 ; Seuils : je passe la porte, ou j'en reviens ; Absents : qui est ailleurs. */
+    public record Viser(String entree) implements CustomPacketPayload { static final Type<Viser> T = Reseau.type("viser"); static final StreamCodec<ByteBuf, Viser> C = StreamCodec.composite(COURT, Viser::entree, Viser::new); @Override public Type<Viser> type() { return T; } }
+    public record Avance(String entree, int pour) implements CustomPacketPayload { static final Type<Avance> T = Reseau.type("avance"); static final StreamCodec<ByteBuf, Avance> C = StreamCodec.composite(COURT, Avance::entree, ByteBufCodecs.VAR_INT, Avance::pour, Avance::new); @Override public Type<Avance> type() { return T; } }
+    public record Seuils(int porte, boolean dedans) implements CustomPacketPayload { static final Type<Seuils> T = Reseau.type("seuils"); static final StreamCodec<ByteBuf, Seuils> C = StreamCodec.composite(ByteBufCodecs.VAR_INT, Seuils::porte, ByteBufCodecs.BOOL, Seuils::dedans, Seuils::new); @Override public Type<Seuils> type() { return T; } }
+    public record Absents(List<UUID> liste) implements CustomPacketPayload { static final Type<Absents> T = Reseau.type("absents"); static final StreamCodec<ByteBuf, Absents> C = net.minecraft.core.UUIDUtil.STREAM_CODEC.apply(ByteBufCodecs.list(256)).map(Absents::new, Absents::liste); @Override public Type<Absents> type() { return T; } }
     /** Une porte vers cette adresse est tout près : son jeu s'y connecte d'avance. Redit tant qu'il est près. */
     public record Approche(String adresse) implements CustomPacketPayload {
         static final Type<Approche> T = Reseau.type("approche");
@@ -501,6 +506,8 @@ public final class Reseau {
     static void enregistrer(RegisterPayloadHandlersEvent e) {
         var r = e.registrar(LANGAGE); nexus.pions.Etranger.canaux(e);
         r.playToClient(Pieces.T, Pieces.C, (p, c) -> { if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) return; Catalogue.recevoir(p.liste); nexus.client.NexusClient.pieces(p); });
+        // facultatifs : un jeu ou un serveur d'avant ne les a pas, et ses portes restent des tourbillons
+        var o = e.registrar("1").optional(); o.playToClient(Viser.T, Viser.C, (p, c) -> nexus.client.Ailleurs.viser(p.entree)); o.playToServer(Avance.T, Avance.C, (p, c) -> Preparation.dit((ServerPlayer) c.player(), p)); o.playBidirectional(Seuils.T, Seuils.C, (p, c) -> { if (c.player() instanceof ServerPlayer j) Scenes.franchir(j, p); else nexus.client.Ailleurs.refuse(); }); o.playToClient(Absents.T, Absents.C, (p, c) -> nexus.client.Ailleurs.absents(p.liste));
         e.registrar("1").optional().playToClient(RenduVu.T, RenduVu.C, (p, c) -> nexus.client.Rendu.recevoir(p, c.connection())); e.registrar("1").optional().playToClient(MondesVus.T, MondesVus.C, (p, c) -> nexus.client.Rendu.mondes(p));
         r.playToClient(EnsemblesVus.T, EnsemblesVus.C, (p, c) -> { if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) return; Ensembles.recevoir(p.liste); nexus.client.EnsembleVue.recus(); });
         r.playToClient(EnsembleVu.T, EnsembleVu.C, (p, c) -> nexus.client.EnsembleEcran.capture(p)); r.playToServer(EnsembleGeste.T, EnsembleGeste.C, (p, c) -> { ServerPlayer j = (ServerPlayer) c.player(); Ensembles.geste(j, p, pres(j)); });
