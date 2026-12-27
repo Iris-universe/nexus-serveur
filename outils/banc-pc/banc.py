@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """banc.py : les images par seconde sur un VRAI PC modeste. Le serveur d'essai et le jeu tournent là-bas (Hibou : Ryzen 5 5500U, puce graphique intégrée, 8 Go), dans un conteneur, en 1080p, sans toucher à son écran.
   banc.py fabriquer [MOD…]        le monde et ses scènes, une fois ; MOD : dossiers de ~/.cache/universel/mods, que le joueur n'aura pas
-  banc.py servir monde|monde-mods le serveur d'essai, avec le monde déjà fait (JAR_SERVEUR= un autre mod)
+  banc.py servir monde|monde-mods le serveur d'essai, avec le monde déjà fait (JAR_SERVEUR= un autre mod ; USINE=1 ou JEU=1 : avec une porte vers l'usine, ou vers le jeu)
   banc.py libre | rendre          arrêter les modèles de langue de Hibou (ils prennent sa mémoire graphique) | les remettre (de toute façon remis au bout de 90 min)
-  banc.py jeu NOM [--options "a:1 b:2"] [--scenes vide,terrain,…] [--mem 5120] [--jar X.jar] [--jvm "-D…"] [--mods-moins a,b] [--config DOSSIER] [--garder] [--lieux "nom=monde,x,y,z,lacet,tangage;…" : des scènes de plus] [--accent : un dossier de jeu accentué]
+  banc.py jeu NOM [--options "a:1 b:2"] [--scenes vide,terrain,…] [--mem 5120] [--jar X.jar] [--jvm "-D…"] [--mods-moins a,b] [--plus UN.jar] [--config DOSSIER] [--garder] [--lieux "nom=monde,x,y,z,lacet,tangage;…" : des scènes de plus] [--accent : un dossier de jeu accentué]
                                   lance le jeu, passe les scènes, écrit /tmp/banc-pc/NOM.json, NOM.txt et une photo par scène
   banc.py tableau NOM…            les résultats côte à côte
   banc.py arreter                 serveur, tunnel et jeu
@@ -52,10 +52,15 @@ def servir(quoi):
         import secrets; cle = secrets.token_hex(32); subprocess.run(["portable", "envoyer", str(max((Path.home() / ".cache/cargo-cibles/nexus-scene").glob("*/usine"), key=os.path.getmtime)), f"{L}/outils/usine"], check=True, capture_output=True)
         subprocess.run(["portable", f"cat > {L}/serveur/voisins.json"], input=json.dumps({"port": 26692, "ecoute": "127.0.0.1", "voisins": {"usine": {"url": "http://127.0.0.1:26693", "cle": cle}}}), text=True, check=True)
         la(f"docker rm -f {C}u; docker run -d --name {C}u --network host --cpuset-cpus 8-11 -v {L}/outils:/o nexus-banc /o/usine --ecoute 127.0.0.1:26693 --voisin atelier={cle}")
+    if os.environ.get("JEU"):   # un vrai jeu derrière la porte (jeux/freedoom) ; JEU="--triche 2 …" : ses options
+        import secrets; cle = secrets.token_hex(32); prets = Path.home() / ".cache/nexus-jeu/pret"; prog = max((Path.home() / ".cache/cargo-cibles/nexus-jeu").glob("*/nexus-freedoom"), key=os.path.getmtime); la(f"mkdir -p {L}/freedoom")
+        subprocess.run(["rsync", "-a", "-e", e, str(prog), str(prets / "pont"), str(prets / "freedoom1.wad"), f"{h}:{L}/freedoom/"], check=True); subprocess.run(["portable", f"cat > {L}/serveur/voisins.json"], input=json.dumps({"port": 26692, "ecoute": "127.0.0.1", "voisins": {"freedoom": {"url": "http://127.0.0.1:26693", "cle": cle}}}), text=True, check=True)
+        la(f"docker rm -f {C}u; docker run -d --name {C}u --network host --cpuset-cpus 8-11 -v {L}/freedoom:/f nexus-banc /f/nexus-freedoom --prets /f --parties /f/parties --ecoute 127.0.0.1:26693 --voisin atelier={cle} {os.environ['JEU'] if os.environ['JEU'] != '1' else ''}")
     la(f"docker run -d --name {C}s --network host --cpuset-cpus 8-11 -v {L}/serveur:/s -w /s nexus-banc bash -c 'exec java {os.environ.get('JVM_SERVEUR', '')} -Dnexus.essai.voyage=banc-pc -Xmx{os.environ.get('MEM_SERVEUR', '1500')}M @$(ls libraries/net/neoforged/neoforge/*/unix_args.txt) nogui'")
     (T / "tunnel.pid").write_text(str(ssh("-L", f"{RC}:127.0.0.1:{RC}").pid)); attendre()
     # une porte de plus, qui donne sur le sol d'un vrai paysage
     print("serveur prêt ;", rcon(f"execute positioned 590.5 {Y} 200.5 rotated 0 0 run nexus porte simple ici minecraft:overworld 3000 -9999 3000")[0])
+    if os.environ.get("JEU"): time.sleep(15); print(rcon(f"execute positioned 610.5 {Y} 200.5 rotated 0 0 run nexus porte simple freedoom scene:seul 0 0 0")[0])
     if os.environ.get("USINE"): time.sleep(15); print(rcon(f"execute positioned 610.5 {Y} 200.5 rotated 0 0 run nexus porte simple usine scene:minecraft 0 0 0")[0])
 def attendre(p=None):
     for i in range(420):
@@ -98,6 +103,7 @@ def jeu(a):
     la(f"docker rm -f {C}; rm -rf {L}/m {L}/photos/*; mkdir -p {L}/m {L}/photos; cp {L}/mods-actuel/*.jar {L}/m/; cp {L}/outils/mesure.jar {L}/m/; cp -r {L}/mods-actuel/mcef-libraries {L}/m/")
     for x in filter(None, (a.mods_moins or "").split(",")): la(f"rm -f {L}/m/{x}*.jar")
     if a.jar: la(f"rm -f {L}/m/nexus-*.jar"); subprocess.run(["portable", "envoyer", a.jar, f"{L}/m/nexus-neoforge-banc.jar"], check=True, capture_output=True)
+    for x in a.plus or []: subprocess.run(["portable", "envoyer", x, f"{L}/m/{Path(x).name}"], check=True, capture_output=True)
     m = {l.split()[0] for l in la(f"md5sum {L}/m/nexus-*.jar {L}/serveur/mods/nexus-*.jar").splitlines()}
     if len(m) != 1: sys.exit("le jeu et le serveur n'ont pas le même mod : servir avec JAR_SERVEUR=, ou jeu --jar")
     opt = {"tutorialStep": "none", "onboardAccessibility": "false", "skipMultiplayerWarning": "true", "joinedFirstServer": "true", "maxFps": "260", "enableVsync": "false", "lang": "fr_fr", "pauseOnLostFocus": "false", "soundCategory_master": "0.0", "guiScale": "2"}
@@ -150,5 +156,5 @@ if __name__ == "__main__":
     elif q == ["arreter"]: arreter_serveur(); la(f"docker rm -f {C}")
     elif q == ["tableau"]: tableau(sys.argv[2:])
     elif q == ["jeu"]:
-        p = argparse.ArgumentParser(); p.add_argument("nom"); p.add_argument("--options"); p.add_argument("--outils"); p.add_argument("--scenes", default="vide,terrain,marche,base,betes,porte,telephone"); p.add_argument("--mem", type=int, default=5120); p.add_argument("--jar"); p.add_argument("--jvm"); p.add_argument("--mods-moins", dest="mods_moins"); p.add_argument("--config"); p.add_argument("--coeurs", default="0-7"); p.add_argument("--froid", action="store_true"); p.add_argument("--garder", action="store_true"); p.add_argument("--lieux"); p.add_argument("--accent", action="store_true"); jeu(p.parse_args(sys.argv[2:]))
+        p = argparse.ArgumentParser(); p.add_argument("nom"); p.add_argument("--options"); p.add_argument("--outils"); p.add_argument("--scenes", default="vide,terrain,marche,base,betes,porte,telephone"); p.add_argument("--mem", type=int, default=5120); p.add_argument("--jar"); p.add_argument("--jvm"); p.add_argument("--mods-moins", dest="mods_moins"); p.add_argument("--config"); p.add_argument("--plus", action="append"); p.add_argument("--coeurs", default="0-7"); p.add_argument("--froid", action="store_true"); p.add_argument("--garder", action="store_true"); p.add_argument("--lieux"); p.add_argument("--accent", action="store_true"); jeu(p.parse_args(sys.argv[2:]))
     else: print(__doc__)

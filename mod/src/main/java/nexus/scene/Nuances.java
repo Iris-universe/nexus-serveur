@@ -10,23 +10,30 @@ final class Nuances {
         vec3 ciel(vec3 d) { float h = d.y; vec3 c = h > 0.0 ? mix(uHorizon, uHaut, 1.0 - pow(1.0 - h, 3.0)) : mix(uHorizon, uBas, 1.0 - pow(1.0 - min(-h * 1.6, 1.0), 3.0)); float s = max(dot(d, -uSoleil), 0.0); return c + uSoleilC * (0.10 * pow(s, 6.0) + 0.16 * pow(s, 60.0)); }
         vec3 sortie(vec3 c) { c = max(c, vec3(0.0)); c = c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14); return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)); }
         """;
+    /** La lumière d'une salle, moins vive au loin ; et un ciel peint tout autour. */
+    static final String SALLE = """
+        uniform vec3 uPenombre; uniform float uClair; uniform vec4 uPano; uniform vec3 uPanoH, uPanoB; uniform bool uPeint;
+        float eclaire(float l, float d) { l = min(l + uClair, 1.0); if (uPenombre.x == 0.0) return l; return clamp(1.0 - uPenombre.x * (1.0 - l) + uPenombre.y / (1.0 + uPenombre.z * d), 0.04, 1.0); }
+        vec3 peint(sampler2D s, vec3 d) { float h = atan(d.y, length(d.xz)), v = uPano.y - h / uPano.z; vec3 c = textureLod(s, vec2(atan(d.x, -d.z) / 6.2831853 * uPano.x, clamp(v, 0.004, 0.996)), 0.0).rgb; c = mix(c, uPanoH, smoothstep(0.12, -0.25, v)); return mix(c, uPanoB, smoothstep(0.98, 1.2, v)); }
+        """;
     static final String FORME_V = """
         #version 150 core
         in vec3 aP; in vec4 aN; in vec4 aC; in vec2 aU; in vec4 aJ; in vec4 aW; in vec4 i0, i1, i2, i3;
-        uniform mat4 uVP; uniform vec3 uOeil; uniform vec4 uPlan; uniform bool uSquelette; uniform vec4 uOs[192]; uniform vec2 uGlisse;
-        out vec3 vP, vN; out vec4 vC; out vec2 vU;
+        uniform mat4 uVP; uniform vec3 uOeil; uniform vec4 uPlan; uniform bool uSquelette; uniform vec4 uOs[192]; uniform vec2 uGlisse; uniform bool uCases; uniform samplerBuffer sCases; uniform float uVparM;
+        out vec3 vP, vN; out vec4 vC; out vec2 vU; out float vL;
         void main() {
-            vec4 p = vec4(aP, 1.0); vec3 n = aN.xyz;
+            vec4 p = vec4(aP, 1.0); vec3 n = aN.xyz; vL = 1.0; float cache = 0.0, dv = 0.0;
+            if (uCases) { ivec4 k = ivec4(int(aJ.x + 0.5) + 256 * int(aJ.y + 0.5), int(aJ.z + 0.5) + 256 * int(aJ.w + 0.5), int(aW.x * 255.0 + 0.5) + 256 * int(aW.y * 255.0 + 0.5), int(aW.z * 255.0 + 0.5) + 256 * int(aW.w * 255.0 + 0.5)); float m = texelFetch(sCases, k.x).r; p.y += m; dv = (texelFetch(sCases, k.y).r - m) * uVparM; if (k.z > 0) vL = texelFetch(sCases, k.z).r; if (k.w > 0 && texelFetch(sCases, k.w).r < 0.5) cache = 1.0; }
             if (uSquelette) { vec3 q = vec3(0.0), m = vec3(0.0); for (int k = 0; k < 4; k++) { float w = aW[k]; if (w <= 0.0) continue; int b = int(aJ[k] + 0.5) * 3; q += w * vec3(dot(uOs[b], p), dot(uOs[b + 1], p), dot(uOs[b + 2], p)); m += w * vec3(dot(uOs[b].xyz, n), dot(uOs[b + 1].xyz, n), dot(uOs[b + 2].xyz, n)); } p = vec4(q, 1.0); n = m; }
-            vP = vec3(dot(i0, p), dot(i1, p), dot(i2, p)) - uOeil; vN = vec3(dot(i0.xyz, n), dot(i1.xyz, n), dot(i2.xyz, n)); vC = vec4(aC.rgb * i3.rgb, aC.a); vU = aU + uGlisse * i3.w; gl_ClipDistance[0] = dot(uPlan, vec4(vP, 1.0)); gl_Position = uVP * vec4(vP, 1.0);
+            vP = vec3(dot(i0, p), dot(i1, p), dot(i2, p)) - uOeil; vN = vec3(dot(i0.xyz, n), dot(i1.xyz, n), dot(i2.xyz, n)); vC = vec4(aC.rgb * i3.rgb, aC.a); vU = aU + uGlisse * i3.w + vec2(0.0, dv); gl_ClipDistance[0] = dot(uPlan, vec4(vP, 1.0)); gl_Position = cache > 0.5 ? vec4(2.0, 2.0, 2.0, 1.0) : uVP * vec4(vP, 1.0);
         }
         """;
     static final String FORME_F = """
         #version 150 core
-        in vec3 vP, vN; in vec4 vC; in vec2 vU; out vec4 sortieC;
+        in vec3 vP, vN; in vec4 vC; in vec2 vU; in float vL; out vec4 sortieC; uniform bool uNu, uFenetre, uDouble;
         uniform vec4 uCouleur; uniform vec2 uMat; uniform vec3 uLueur; uniform bool uImage; uniform float uSeuil; uniform sampler2D sImage; uniform sampler2DShadow sOmbre; uniform int uOmbre; uniform mat4 uSoleilM; uniform float uTexel, uOmbreLoin;
         uniform int uPoints; uniform vec4 uPointP[24]; uniform vec3 uPointC[24]; uniform vec2 uBrumeL;
-        """ + CIEL + """
+        """ + CIEL + SALLE + """
         float ombre(vec3 n) {
             if (uOmbre == 0) return 1.0; vec4 q = uSoleilM * vec4(vP + n * 0.05, 1.0); vec3 s = q.xyz * 0.5 + 0.5; if (any(lessThan(s, vec3(0.0))) || any(greaterThan(s, vec3(1.0)))) return 1.0; float r = 0.0; s.z -= 0.0012;
             for (int x = -uOmbre; x <= uOmbre; x++) for (int y = -uOmbre; y <= uOmbre; y++) r += texture(sOmbre, vec3(s.xy + vec2(x, y) * uTexel, s.z)); float k = float(2 * uOmbre + 1); r /= k * k; return mix(r, 1.0, smoothstep(uOmbreLoin * 0.8, uOmbreLoin, length(vP)));
@@ -36,6 +43,8 @@ final class Nuances {
             vec3 f = f0 + (1.0 - f0) * pow(1.0 - max(dot(h, v), 0.0), 5.0); vec3 s = f * (a2 / (3.1416 * d * d)) / (4.0 * (nl * (1.0 - k) + k) * (nv * (1.0 - k) + k)); return (base * (1.0 - me) * (1.0 - f) / 3.1416 + min(s, vec3(8.0))) * c * nl;
         }
         void main() {
+            // une face ne se voit que du côté où elle regarde : un mur qu'un plafond a retourné n'existe plus
+            if (uNu) { if (!uDouble && dot(vN, vP) > 0.0) discard; if (uFenetre) { sortieC = vec4(uPeint ? peint(sImage, vP) : sortie(ciel(normalize(vP))), 1.0); return; } vec4 t = uImage ? texture(sImage, vU) : vec4(1.0); if (t.a * uCouleur.a < uSeuil) discard; sortieC = vec4(t.rgb * vC.rgb * uCouleur.rgb * eclaire(vL, length(vP)), uCouleur.a); return; }
             vec4 b = vC * uCouleur; if (uImage) { vec4 t = texture(sImage, vU); b *= vec4(pow(t.rgb, vec3(2.2)), t.a); } if (b.a < uSeuil) discard;
             vec3 n = normalize(vN), v = normalize(-vP); if (!gl_FrontFacing) n = -n; float me = uMat.x, ru = uMat.y; vec3 f0 = mix(vec3(0.04), b.rgb, me);
             vec3 c = lumiere(b.rgb, n, v, -uSoleil, uSoleilC * ombre(n), me, ru, f0);
@@ -47,7 +56,7 @@ final class Nuances {
         """;
     static final String OMBRE_F = """
         #version 150 core
-        in vec3 vP, vN; in vec4 vC; in vec2 vU; void main() {}
+        in vec3 vP, vN; in vec4 vC; in vec2 vU; in float vL; void main() {}
         """;
     /** Un triangle qui couvre l'écran ; uFond : à quelle profondeur. */
     static final String PLEIN_V = """
@@ -56,9 +65,10 @@ final class Nuances {
         """;
     static final String CIEL_F = """
         #version 150 core
-        in vec3 vD; out vec4 sortieC;
-        """ + CIEL + """
+        in vec3 vD; out vec4 sortieC; uniform sampler2D sImage;
+        """ + CIEL + SALLE + """
         void main() {
+            if (uPeint) { sortieC = vec4(peint(sImage, vD), 1.0); return; }
             vec3 d = normalize(vD), c = ciel(d);
             for (int i = 0; i < uAstres; i++) { vec3 a = uAstre[i].xyz; float r = uAstre[i].w, k = dot(d, a); if (k <= 0.0) continue; vec3 e = d / k - a; float q = length(e) / r; if (q >= 1.02) continue; float bord = smoothstep(1.02, 0.98, q); vec3 n = normalize(e / r - a * sqrt(max(0.0, 1.0 - min(q, 1.0) * min(q, 1.0)))); float l = uAstreC[i].w > 0.5 ? smoothstep(-0.15, 0.6, dot(n, -uSoleil)) : 1.0; c = mix(c, c * 0.35 + uAstreC[i].rgb * (0.12 + 0.75 * l), bord * smoothstep(-0.02, 0.22, d.y)); }
             float s = dot(d, -uSoleil); c += uSoleilC * 3.0 * smoothstep(0.99965, 0.99985, s); if (d.y < 0.0) c = mix(c, uBrume, smoothstep(0.0, -0.08, d.y) * 0.6); sortieC = vec4(sortie(c), 1.0);
@@ -77,5 +87,19 @@ final class Nuances {
         """ + CIEL + """
         void main() { float r = dot(vU, vU); if (r >= 1.0) discard; float a = vC.a * (1.0 - r) * (1.0 - r) * (1.0 - smoothstep(uBrumeL.x, uBrumeL.y, vL)); vec3 c = uFeu ? vC.rgb * 3.0 : vC.rgb * (uHorizon * 0.7 + uHaut * 0.5 + uSoleilC * 0.12); sortieC = vec4(sortie(c), a); }
         """;
+    /** Une image dressée, toujours tournée vers l'œil, droite. d : place et lumière ; r : son morceau de page ; q : gauche, bas, droite, haut, en mètres ; f : 1 = presque invisible. */
+    static final String DRESSE_V = """
+        #version 150 core
+        in vec4 aD, aR, aQ; in float aF; uniform mat4 uVP; uniform vec3 uX; uniform vec4 uPlan; out vec2 vU; out vec3 vP; flat out float vL, vF;
+        void main() { vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1); vP = aD.xyz + uX * mix(aQ.x, aQ.z, c.x) + vec3(0.0, mix(aQ.y, aQ.w, c.y), 0.0); vU = vec2(mix(aR.x, aR.z, c.x), mix(aR.w, aR.y, c.y)); vL = aD.w; vF = aF; gl_ClipDistance[0] = dot(uPlan, vec4(vP, 1.0)); gl_Position = uVP * vec4(vP, 1.0); }
+        """;
+    static final String DRESSE_F = """
+        #version 150 core
+        in vec2 vU; in vec3 vP; flat in float vL, vF; out vec4 sortieC; uniform sampler2D sImage;
+        """ + SALLE + """
+        void main() { vec4 t = texture(sImage, vU); if (t.a < 0.5) discard; if (vF > 0.5) { if (mod(floor(gl_FragCoord.x * 0.5) + floor(gl_FragCoord.y * 0.5), 2.0) < 0.5) discard; t.rgb *= 0.25; } sortieC = vec4(t.rgb * eclaire(vL, length(vP)), 1.0); }
+        """;
+    /** Une image posée sur l'écran, ou une couleur unie (uImage faux). */
+    static final String CALQUE_V = "#version 150 core\nuniform vec4 uOu, uDe; out vec2 vU; void main() { vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1); vU = mix(uDe.xy, uDe.zw, c); gl_Position = vec4(mix(uOu.xy, uOu.zw, c), 0.0, 1.0); }\n", CALQUE_F = "#version 150 core\nin vec2 vU; uniform sampler2D sImage; uniform vec4 uTeinte; uniform bool uImage; out vec4 sortieC; void main() { vec4 t = uImage ? texture(sImage, vU) : vec4(1.0); if (uImage && t.a < 0.5) discard; sortieC = vec4(t.rgb * uTeinte.rgb, uTeinte.a); }\n";
     private Nuances() {}
 }

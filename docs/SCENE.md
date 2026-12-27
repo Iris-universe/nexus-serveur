@@ -9,6 +9,7 @@ Aujourd'hui le client est le mod nexus : on voit l'autre univers dans le cadre d
 | `mod/…/nexus/scene/` (Java) | la visite et le dessin, sans une ligne de Minecraft : OpenGL 3.3, OpenAL, Gson |
 | `mod/…/nexus/client/Ailleurs.java` | le raccord avec Minecraft : la porte, le passage, ce qui se cache, le retour |
 | `mod/…/nexus/Scenes.java`, `Preparation.java` | le côté serveur Minecraft : le corps qui attend à la porte ; « prépare cette destination » / « prêt » |
+| `jeux/freedoom/` | un vrai jeu par ce format : [JEU.md](JEU.md) |
 | `outils/scene/banc.sh`, `outils/essai-scene.py` | essais sans Minecraft ; essai complet avec le vrai client |
 
 ## Qui fait quoi
@@ -32,6 +33,8 @@ Aucun sac n'est partagé : chaque univers garde le sien, aucun objet ne passe la
 | `bonjour` {scene, cap} | version du format et capacités : `trois_d`, `memoire_mo`, `triangles`, `debit_kbps` |
 | `entre` {porte, p, v, lacet} · `sors` | il passe la porte, avec sa place et son élan · il repart |
 | binaire `1` | les pas : numéro, avance, côté, boutons, lacet (11 octets chacun, 60 par seconde) |
+| binaire `2` | pareil dans un jeu, avec l'heure de l'image que le joueur regardait : de quoi juger un tir |
+| `pret` {seq} | le nouveau lieu est chargé, il y est |
 | `geste` {cible} ou {menu, bouton} | se servir de quelque chose |
 
 | Du serveur | |
@@ -39,7 +42,12 @@ Aucun sac n'est partagé : chaque univers garde le sien, aucun objet ne passe la
 | `bienvenue` | nom, listes de fichiers (empreintes, poids), voyageur, portes, départ |
 | `e` {h, n, x} | horloges changées ; objets posés ; objets arrivés |
 | binaire `1` | 20 fois par seconde : heure, dernier pas compté, sa place exacte, celle des autres |
+| binaire `2` | les créatures et objets dressés qui ont changé : numéro, figure, place, sens, lumière, drapeaux |
+| `calques` · `voile` · `corps` · `regard` | ce qu'on tient, la barre, un tableau · une couleur sur l'écran · immobile, hauteur de l'œil · où regarder |
+| `bienvenue` une deuxième fois | un autre lieu du même univers (un niveau) : seules les images nouvelles se chargent |
 | `voyageur` · `part` · `menu` · `non` | |
+
+`bonjour` peut aussi porter `visiteur` (un nom propre à cet univers, pour y retrouver sa partie) et `porte`.
 
 **Une horloge** est (position, vitesse, depuis quand). Un tapis de 200 objets coûte zéro octet tant qu'il roule.
 
@@ -56,6 +64,12 @@ Bornes vérifiées à la lecture (`Scene.java`, `Forme.java`) : tout ce qui dép
 | Chemins et convois | des points, une horloge ; ce qui roule dessus | 4 096 chemins, 20 000 objets |
 | Lumières, particules, sources, cibles, ciel, brume | des nombres | 512 / 1 024 / 512 / 4 096 |
 | Collisions | des boîtes ; un tapis emporte | 50 000 |
+| Salles (`plan`) | des lignes dans tous les sens entre des salles ; sols et plafonds de hauteurs différentes, qui suivent une horloge | 16 384 salles, 65 536 lignes |
+| Cases (`_CASES`, u16 × 4 par sommet) | l'horloge qui monte ce sommet, celle où s'accroche l'image, celle de sa lumière, celle qui le montre | |
+| Figures | des images dressées face au joueur, une ou plusieurs vues tout autour, découpées dans des pages | 8 192 à la fois |
+| Calques | des figures posées sur l'écran, sur une toile de 320 × 200 ou autre | 512 par calque, 4 calques |
+| Images | `net` (points nets), `page`, `bord`, `suite` et `periode` (images qui s'enchaînent) | |
+| Ciel et pénombre | une image tout autour ; la lumière d'une salle qui baisse avec la distance | |
 | Voyageur | taille, œil, marche, course, saut, pesanteur… | |
 | Menus | lignes de texte et boutons ; le client les dessine avec sa police | |
 | Portes | place, sens, nom | 64 |

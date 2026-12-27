@@ -5,6 +5,8 @@
 //! - [`serveur`] : HTTP + WebSocket sur un seul port, et le courrier signé du multivers.
 //!
 //! Un univers donne un [`serveur::Univers`] : sa scène (des données), et ce qui se passe à chaque tour.
+/// Des murs, des sols et des plafonds qui bougent et s'éclairent salle par salle.
+pub mod batiment;
 pub mod forme;
 pub mod pas;
 pub mod serveur;
