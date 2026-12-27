@@ -16,7 +16,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerRespawnPositionEvent;
  * Tout chemin qui n'est pas une porte du nexus (Nether, End, autre mod, commande) compte comme « simple ».
  */
 public final class Acces {
-    public static final String SIMPLE = "simple", TABLETTE = "tablette";
+    public static final String SIMPLE = "simple", TABLETTE = "tablette", /** Au bout d'un univers traversé (Couloirs). */ COULOIR = "couloir";
     record Regle(Set<String> entrer, Set<String> sortir) {}
     private static Map<String, Regle> regles = Map.of();
     /** Ce qui passe en ce moment par une porte déjà contrôlée (fil du serveur seulement). */
@@ -31,8 +31,8 @@ public final class Acces {
         return m;
     }
     private static Set<String> sortes(JsonObject o, String k) {
-        if (!o.has(k)) return Set.of(SIMPLE, TABLETTE);
-        Set<String> s = new HashSet<>(); for (JsonElement e : o.getAsJsonArray(k)) { if (!Set.of(SIMPLE, TABLETTE).contains(e.getAsString())) throw new IllegalStateException("acces : « simple » ou « tablette », pas « " + e.getAsString() + " »"); s.add(e.getAsString()); }
+        if (!o.has(k)) return Set.of(SIMPLE, TABLETTE, COULOIR);
+        Set<String> s = new HashSet<>(); for (JsonElement e : o.getAsJsonArray(k)) { if (!Set.of(SIMPLE, TABLETTE, COULOIR).contains(e.getAsString())) throw new IllegalStateException("acces : « simple », « tablette » ou « couloir », pas « " + e.getAsString() + " »"); s.add(e.getAsString()); }
         return Set.copyOf(s);
     }
     static void poser(Map<String, Regle> m) { regles = Map.copyOf(m); }
