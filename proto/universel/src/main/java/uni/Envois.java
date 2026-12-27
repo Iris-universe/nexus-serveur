@@ -19,7 +19,7 @@ public class Envois {
     public static final Map<Connection, Integer> tus = new ConcurrentHashMap<>(), dits = new ConcurrentHashMap<>();
     public static final Map<String, Integer> parCanal = new ConcurrentHashMap<>();
     /** Le jumeau reçoit aussi ce que le joueur ne sait pas lire, et ses menus de mods. */
-    public static java.util.function.BiConsumer<ServerCommonPacketListenerImpl, Packet<?>> miroir; static int menu = -1;
+    public static java.util.function.BiConsumer<ServerCommonPacketListenerImpl, Packet<?>> miroir; static int menu = -1; /** Celui que le jumeau sert en ce moment. */ public static volatile Object pour;
     static void refleter(Packet<?> p, ServerCommonPacketListenerImpl l) {
         if (p instanceof ClientboundOpenScreenPacket o) { menu = Universel.connu(BuiltInRegistries.MENU.getKey(o.getType())) ? -1 : o.getContainerId(); if (menu >= 0) miroir.accept(l, p); }
         else if (p instanceof ClientboundCustomPayloadPacket x) { var id = x.payload().type().id(); if (x.payload() instanceof net.neoforged.neoforge.network.payload.AdvancedOpenScreenPayload a) { menu = a.windowId(); miroir.accept(l, p); } else if (!Universel.connu(id) || id.toString().equals("neoforge:advanced_container_set_data")) miroir.accept(l, p); }
@@ -28,7 +28,7 @@ public class Envois {
     }
     public static Packet<?> filtrer(Packet<?> p, ServerCommonPacketListenerImpl l) {
         var c = l.getConnection(); if (!Universel.universels.contains(c)) return p;
-        if (miroir != null) refleter(p, l);
+        if (miroir != null && l == pour) refleter(p, l);
         // un lot qui ne contiendrait que des paquets tus ne doit pas partir vide : le jeu couperait
         if (p instanceof ClientboundBundlePacket lot) { var r = new ArrayList<Packet<? super net.minecraft.network.protocol.game.ClientGamePacketListener>>(); for (var x : lot.subPackets()) { var y = filtrer(x, l); if (y != null) r.add((Packet<? super net.minecraft.network.protocol.game.ClientGamePacketListener>) y); } return r.isEmpty() ? null : new ClientboundBundlePacket(r); }
         if (p instanceof ClientboundCustomPayloadPacket x) {

@@ -4,7 +4,7 @@ import java.util.*;
 
 /** Combien de fois couper chaque image en deux pour que tout tienne dans ce que ce PC accepte. Rien du jeu ici : la règle s'essaie seule. */
 public final class Reduction {
-    /** @param l largeur, puis hauteur @param pas largeur et hauteur doivent rester multiples de ça une fois réduites (les pas d'une animation) */ public record Image(String nom, int l, int h) { long points() { return (long) l * h; } }
+    /** @param l largeur, puis hauteur */ public record Image(String nom, int l, int h) { long points() { return (long) l * h; } }
     private static boolean divisible(Image i, int n) { int k = 1 << n; return i.l % k == 0 && i.h % k == 0 && i.l / k >= 16 && i.h / k >= 16; }
     private static long points(Image i, int n) { return i.points() >> 2 * n; }
     /** nom → nombre de moitiés ; absente : telle quelle. Les plus grandes d'abord : une petite image réduite se voit, une grande presque pas. */

@@ -22,26 +22,53 @@ import org.joml.*;
 public final class Robots {
     /** Le trajet se montre deux tours en retard : le bloc suivant arrive avant que celui-ci soit fini, rien ne saccade. */ private static final int RETARD = 2, RESTE = 4;
     /** Il ne va nulle part. */ private static final CadreBE.Va LA = new CadreBE.Va(0, 1, 0, 0, 0, 0, false, false, 0, 0, 0);
-    private static final class Vue { List<BakedQuad> corps, leds; List<CadreBE.Vu> appuis; } private static final Map<CadreBE, Vue> TOUS = new WeakHashMap<>();
-    static void quitter() { TOUS.keySet().removeIf(Bascule::reste); }
+    private static final class Vue { List<BakedQuad> corps, leds; List<CadreBE.Vu> appuis; VertexBuffer maille; CadreBE.Va va; int lumiere; boolean vol; } private static final Map<CadreBE, Vue> TOUS = new WeakHashMap<>();
+    static void quitter() { TOUS.keySet().removeIf(Bascule::reste); menage(); }
+    /** Les images ont changé de place sur la planche : toutes les formes sont à refaire. */ static void recharger() { TOUS.replaceAll((b, v) -> new Vue()); menage(); }
     public static void suivre(CadreBE b) { if (b.roule()) TOUS.put(b, new Vue()); else TOUS.remove(b); }
     /** Le milieu de la jante, en mm. */ private static final double RAYON = .032;
 
     static void dessin(RenderLevelStageEvent e) {
-        if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES || TOUS.isEmpty()) return; Minecraft mc = Minecraft.getInstance(); if (mc.level == null) return; Vec3 cam = e.getCamera().getPosition(); PoseStack ps = e.getPoseStack(); var buf = mc.renderBuffers().bufferSource(); boolean un = false;
+        if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES || TOUS.isEmpty()) return; Minecraft mc = Minecraft.getInstance(); if (mc.level == null) return; Vec3 cam = e.getCamera().getPosition(); PoseStack ps = e.getPoseStack(); var buf = mc.renderBuffers().bufferSource(); boolean un = false, paquet = Shaders.paquet();
         for (CadreBE b : List.copyOf(TOUS.keySet())) {
             if (b.isRemoved()) { TOUS.remove(b); continue; } if (b.getLevel() != mc.level) continue; var va = b.va == null ? LA : b.va; double t = mc.level.getGameTime() - va.t0() - RETARD + e.getPartialTick().getGameTimeDeltaPartialTick(false); if (t >= va.duree()) b.arrive = true;
-            BlockPos o = b.getBlockPos(); if (Vec3.atCenterOf(o).distanceToSqr(cam) > 160 * 160 || !e.getFrustum().isVisible(new net.minecraft.world.phys.AABB(o).inflate(1))) continue; un = true; double p = java.lang.Math.clamp(t / va.duree(), 0, 1); robot(mc, ps, buf, b, TOUS.get(b), va, p, java.lang.Math.clamp((t - va.duree()) / RESTE, 0, 1), cam);
+            Vue v = TOUS.get(b); BlockPos o = b.getBlockPos(); if (Vec3.atCenterOf(o).distanceToSqr(cam) > 160 * 160 || !e.getFrustum().isVisible(new net.minecraft.world.phys.AABB(o).inflate(1))) continue;
+            if (b.arrive && t >= va.duree() + RESTE && !paquet && arrete(mc, b, v, va)) { ARRETES.add(b); un |= vivants(ps, buf, b, v, va, cam); continue; }
+            un = true; double p = java.lang.Math.clamp(t / va.duree(), 0, 1); robot(mc, ps, buf, b, v, va, p, java.lang.Math.clamp((t - va.duree()) / RESTE, 0, 1), cam);
         }
-        if (un) buf.endBatch(RenderType.cutout());
+        if (un) buf.endBatch(RenderType.cutout()); if (!ARRETES.isEmpty()) montrer(ps, e.getProjectionMatrix(), cam); if (++images % 200 == 0) menage();
     }
+    // --- arrêté : sa forme reste sur la carte graphique. La recalculer à chaque image prenait la moitié du temps devant une base ------------------
+    private static final List<CadreBE> ARRETES = new ArrayList<>(); /** Les formes gardées sur la carte, et à qui elles sont. */ private static final Map<Vue, java.lang.ref.WeakReference<CadreBE>> MAILLES = new IdentityHashMap<>(); private static int images;
+    /** Sa forme est prête : tout ce qui n'y bouge pas. Les panneaux, et les hélices en l'air, restent à part (vivants). */
+    private static boolean arrete(Minecraft mc, CadreBE b, Vue v, CadreBE.Va va) {
+        BlockPos o = b.getBlockPos(); boolean vol = mc.level.getBlockState(o.below()).canBeReplaced();
+        int l = LevelRenderer.getLightColor(mc.level, BlockPos.containing(o.getX() + .5, o.getY() + .2, o.getZ() + .5)); if (v.maille != null && v.va == va && v.lumiere == l && v.vol == vol) return true;
+        preparer(b, v); try (ByteBufferBuilder m = new ByteBufferBuilder(1 << 16)) {
+            BufferBuilder c = new BufferBuilder(m, VertexFormat.Mode.QUADS, DefaultVertexFormat.BLOCK); PoseStack ps = new PoseStack(); corps(mc, ps, c, v, l); if (!vol) for (var x : v.appuis) appui(ps, c, x, va, 1, 1, l, false);
+            MeshData d = c.build(); if (d == null) return false; if (v.maille == null) { v.maille = new VertexBuffer(VertexBuffer.Usage.STATIC); MAILLES.put(v, new java.lang.ref.WeakReference<>(b)); } v.maille.bind(); v.maille.upload(d); VertexBuffer.unbind(); v.va = va; v.lumiere = l; v.vol = vol; return true;
+        }
+    }
+    private static boolean vivants(PoseStack ps, MultiBufferSource.BufferSource buf, CadreBE b, Vue v, CadreBE.Va va, Vec3 cam) {
+        boolean un = v.vol && !v.appuis.isEmpty(); if (!un) for (Posee x : b.poses()) un |= Ailes.est(x.pose); if (!un) return false; BlockPos o = b.getBlockPos(); VertexConsumer c = buf.getBuffer(RenderType.cutout()); ps.pushPose(); ps.translate(o.getX() - cam.x, o.getY() - cam.y, o.getZ() - cam.z);
+        if (v.vol) for (var x : v.appuis) appui(ps, c, x, va, 1, 1, v.lumiere, true); for (Posee x : b.poses()) if (Ailes.est(x.pose)) Ailes.piece(ps, c, b, x, CadreModele.seule(x.pose, b.vus()), v.lumiere); ps.popPose(); return true;
+    }
+    private static void montrer(PoseStack ps, Matrix4f projection, Vec3 cam) {
+        RenderType r = RenderType.cutout(); r.setupRenderState(); var s = com.mojang.blaze3d.systems.RenderSystem.getShader(); Matrix4f vue = new Matrix4f(com.mojang.blaze3d.systems.RenderSystem.getModelViewMatrix()).mul(ps.last().pose()), m = new Matrix4f(); if (s.CHUNK_OFFSET != null) s.CHUNK_OFFSET.set(0f, 0f, 0f);
+        for (CadreBE b : ARRETES) { BlockPos o = b.getBlockPos(); float x = (float) (o.getX() - cam.x), y = (float) (o.getY() - cam.y), z = (float) (o.getZ() - cam.z); Vue v = TOUS.get(b); if (v == null || v.maille == null) continue; v.maille.bind(); if (s.CHUNK_OFFSET != null) { s.CHUNK_OFFSET.set(x, y, z); v.maille.drawWithShader(vue, projection, s); } else v.maille.drawWithShader(vue.translate(x, y, z, m), projection, s); }
+        VertexBuffer.unbind(); if (s.CHUNK_OFFSET != null) s.CHUNK_OFFSET.set(0f, 0f, 0f); r.clearRenderState(); ARRETES.clear();
+    }
+    /** Rend à la carte les formes de ceux qui ne sont plus là, ou qui ont changé. */
+    private static void menage() { MAILLES.entrySet().removeIf(e -> { CadreBE b = e.getValue().get(); if (b != null && !b.isRemoved() && TOUS.get(b) == e.getKey()) return false; e.getKey().maille.close(); e.getKey().maille = null; return true; }); }
     /** Où il en est de son trajet : en montant, il se hausse d'abord ; en descendant, il avance d'abord. */
     private static Vec3 ou(CadreBE.Va va, double p) { if (va.vole()) return new Vec3(va.dx() + va.ox() / 64., va.dy() + va.oy() / 64., va.dz() + va.oz() / 64.).scale(1 - p); double h = va.dy() == 0 ? p : va.dy() < 0 ? java.lang.Math.max(0, p * 1.8 - .8) : java.lang.Math.min(1, p * 1.8), y = va.dy() == 0 ? p : va.dy() < 0 ? java.lang.Math.min(1, p * 1.6) : java.lang.Math.max(0, p * 1.8 - .8); return new Vec3(va.dx() * (1 - h), va.dy() * (1 - y), va.dz() * (1 - h)); }
+    private static void preparer(CadreBE b, Vue v) { if (v.corps == null) { List<CadreBE.Vu> corps = new ArrayList<>(); v.appuis = new ArrayList<>(); for (var x : b.vus()) (mobile(x.pose()) ? v.appuis : corps).add(x); v.leds = new ArrayList<>(); v.corps = CadreModele.monde(corps, v.leds); } }
+    private static void corps(Minecraft mc, PoseStack ps, VertexConsumer c, Vue v, int l) { for (BakedQuad q : v.corps) { float s = mc.level.getShade(q.getDirection(), q.isShade()); c.putBulkData(ps.last(), q, s, s, s, 1, l, OverlayTexture.NO_OVERLAY, true); } for (BakedQuad q : v.leds) c.putBulkData(ps.last(), q, 1, 1, 1, 1, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, true); }
     private static void robot(Minecraft mc, PoseStack ps, MultiBufferSource.BufferSource buf, CadreBE b, Vue v, CadreBE.Va va, double p, double fin, Vec3 cam) {
-        if (v.corps == null) { List<CadreBE.Vu> corps = new ArrayList<>(); v.appuis = new ArrayList<>(); for (var x : b.vus()) (mobile(x.pose()) ? v.appuis : corps).add(x); v.leds = new ArrayList<>(); v.corps = CadreModele.monde(corps, v.leds); }
+        preparer(b, v);
         BlockPos o = b.getBlockPos(); Vec3 d = ou(va, p); int l = LevelRenderer.getLightColor(mc.level, BlockPos.containing(o.getX() + .5 + d.x, o.getY() + .2 + java.lang.Math.max(0, d.y), o.getZ() + .5 + d.z));
         ps.pushPose(); ps.translate(o.getX() + d.x - cam.x, o.getY() + d.y - cam.y, o.getZ() + d.z - cam.z); if (va.quart() != 0) { ps.translate(.5, 0, .5); ps.mulPose(com.mojang.math.Axis.YP.rotationDegrees((float) (90 * va.quart() * (1 - p)))); ps.translate(-.5, 0, -.5); }
-        VertexConsumer c = buf.getBuffer(RenderType.cutout()); for (BakedQuad q : v.corps) { float s = mc.level.getShade(q.getDirection(), q.isShade()); c.putBulkData(ps.last(), q, s, s, s, 1, l, OverlayTexture.NO_OVERLAY, true); } for (BakedQuad q : v.leds) c.putBulkData(ps.last(), q, 1, 1, 1, 1, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, true);
+        VertexConsumer c = buf.getBuffer(RenderType.cutout()); corps(mc, ps, c, v, l);
         boolean vol = fin < 1 && va.vole() || mc.level.getBlockState(o.below()).canBeReplaced(); for (var x : v.appuis) appui(ps, c, x, va, p, fin, l, vol); for (Posee x : b.poses()) if (Ailes.est(x.pose)) Ailes.piece(ps, c, b, x, CadreModele.seule(x.pose, b.vus()), l);
         ps.translate(-o.getX(), -o.getY(), -o.getZ()); if (!b.arrive) for (Posee x : b.poses()) if (x.reglage.contains("fore")) Convois.automate(mc, ps, buf, b, x, mc.level.getGameTime(), 0); ps.popPose();
     }

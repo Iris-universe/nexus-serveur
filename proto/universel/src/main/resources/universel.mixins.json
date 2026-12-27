@@ -1,3 +1,3 @@
 { "required": true, "package": "uni.mixin", "compatibilityLevel": "JAVA_21", "minVersion": "0.8",
   "mixins": ["EntreeMixin", "EnvoiMixin", "NegociationMixin", "ComposantMixin", "CommandesMixin", "MenuMixin", "LivreMixin", "EtatsMixin", "NumerosMixin", "RegistresMixin", "DonneesMixin", "EnumsMixin", "DrapeauxMixin"],
-  "client": ["CartesMixin", "PeintureMixin", "TexteMixin", "ObjetMixin", "CadreMixin", "CasesMixin", "FondMixin", "SortieMixin", "OrphelinsMixin"], "injectors": { "defaultRequire": 1 } }
+  "client": ["TourMixin", "TextureMixin", "PlancheMixin", "CartesMixin", "PeintureMixin", "TexteMixin", "ObjetMixin", "CadreMixin", "CasesMixin", "FondMixin", "SortieMixin", "OrphelinsMixin"], "injectors": { "defaultRequire": 1 } }

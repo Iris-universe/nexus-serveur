@@ -12,17 +12,17 @@ import nexus.*;
 
 /** Les câbles de données : chaque bout branché dessine sa moitié. Et l'anneau du testeur, vert ou rouge, plus ou moins plein. */
 public final class Cordons {
-    private static final Set<CadreBE> SUIVIS = Collections.newSetFromMap(new WeakHashMap<>()); private static final double LOIN = 64 * 64;
+    private static final Set<CadreBE> SUIVIS = Collections.newSetFromMap(new WeakHashMap<>()); 
     private static boolean concerne(CadreBE b) { for (Posee p : b.poses()) if (p.reglage.contains("bout") || p.reglage.contains("verdict")) return true; return false; }
     public static void suivre(CadreBE b) { if (concerne(b)) SUIVIS.add(b); }
     static void dessiner(RenderLevelStageEvent e, Minecraft mc) {
         if (SUIVIS.isEmpty()) return; SUIVIS.removeIf(b -> b.isRemoved() || b.getLevel() != mc.level || !concerne(b)); Vec3 cam = e.getCamera().getPosition(); var buf = mc.renderBuffers().bufferSource(); VertexConsumer v = null;
         for (CadreBE b : SUIVIS) {
-            BlockPos o = b.getBlockPos(); if (o.distToCenterSqr(cam) > LOIN) continue; Vec3 coin = Vec3.atLowerCornerOf(o);
+            BlockPos o = b.getBlockPos(); if (o.distToCenterSqr(cam) > nexus.client.aisance.Aisance.detail(32)) continue; boolean pres = o.distToCenterSqr(cam) < nexus.client.aisance.Aisance.detail(16);   // un fil fait 6 mm, une LED 4 : au-delà, moins d'un quart de pixel Vec3 coin = Vec3.atLowerCornerOf(o);
             for (Posee p : b.poses()) {
                 int[] q = p.reglage.getIntArray("bout"); int k = p.reglage.getInt("verdict"); if (q.length != 6 && k == 0) continue; if (v == null) v = buf.getBuffer(Electricite.matiere());
                 if (q.length == 6) Electricite.cable(e.getPoseStack(), v, mc.level, cam, coin.add(p.pose.boite().getCenter()), new Vec3(q[0] + q[3] / 1024., q[1] + q[4] / 1024., q[2] + q[5] / 1024.), .5, couleur(p.pose.id()), .0032f);
-                if (k > 0) { int i = 0, n = p.reglage.getInt("led"); for (Vec3 c : Liaison.anneau(p.pose)) led(e, v, coin.add(c).subtract(cam), i++ < n ? k > 2 ? 0x58E88C : 0xFF4040 : 0x2A2E3C); }
+                if (k > 0 && pres) { int i = 0, n = p.reglage.getInt("led"); for (Vec3 c : Liaison.anneau(p.pose)) led(e, v, coin.add(c).subtract(cam), i++ < n ? k > 2 ? 0x58E88C : 0xFF4040 : 0x2A2E3C); }
             }
         }
         if (v != null) buf.endBatch(Electricite.matiere());

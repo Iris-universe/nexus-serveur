@@ -73,7 +73,7 @@ def prism(out, url, adresse):
     def ch(b): b = b.encode(); return struct.pack(">H", len(b)) + b
     dat = b"\x0a" + ch("") + b"\x09" + ch("servers") + b"\x0a" + struct.pack(">i", 1) + b"\x08" + ch("name") + ch("Nexus") + b"\x08" + ch("ip") + ch(adresse) + b"\x00\x00"
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr("instance.cfg", f'[General]\nConfigVersion=1.2\nInstanceType=OneSix\nname=Nexus\niconKey=default\nOverrideCommands=true\nPreLaunchCommand="\\"$INST_JAVA\\" -jar packwiz-installer-bootstrap.jar {url}/pack.toml"\nOverrideMemory=true\nMinMemAlloc=1024\nMaxMemAlloc=5120\n')
+        z.writestr("instance.cfg", f'[General]\nConfigVersion=1.2\nInstanceType=OneSix\nname=Nexus\niconKey=default\nOverrideCommands=true\nPreLaunchCommand="\\"$INST_JAVA\\" -jar packwiz-installer-bootstrap.jar {url}/pack.toml"\nOverrideMemory=true\nMinMemAlloc=1024\nMaxMemAlloc=3072\n')
         z.writestr("mmc-pack.json", json.dumps({"formatVersion": 1, "components": [{"uid": "net.minecraft", "version": "1.21.1", "important": True}, {"uid": "net.neoforged", "version": "21.1.268"}]}))
         z.writestr(".minecraft/packwiz-installer-bootstrap.jar", boot); z.writestr(".minecraft/servers.dat", dat)
     print(out)

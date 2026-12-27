@@ -112,6 +112,8 @@ public final class Aisance {
         // coin i : bit 0 = z, bit 1 = y, bit 2 = x
         for (int f = 0; f < 6; f++) { float k = OMBRE[f] * j; int r = (int) ((c >> 16 & 255) * k), g = (int) ((c >> 8 & 255) * k), b = (int) ((c & 255) * k); for (int i : FACES[f]) v.addVertex(m, (i & 4) == 0 ? x0 : x1, (i & 2) == 0 ? y0 : y1, (i & 1) == 0 ? z0 : z1).setColor(r, g, b, 255); }
     }
+    /** Jusqu'où dessiner un détail qui se perd à cette distance, en blocs ; rend le carré. */
+    public static double detail(double blocs) { double k = profil == Profil.LEGER ? .6 : profil == Profil.BEAU ? 1.5 : 1; return Mth.square(blocs * (REGLE.cran() < 2 ? k : k * .6)); }
     /** mixin/MachinesMixin : ce bloc animé, d'aussi loin ? */
     public static boolean machine(Vec3 centre, Vec3 oeil) { int c = REGLE.cran(); return !pret || centre.distanceToSqr(oeil) < Mth.square(c < 2 ? profil.machines : profil.machines / 2.0); }
     private Aisance() {}

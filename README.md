@@ -8,7 +8,7 @@ Java 1.21.1, NeoForge. Tout le code d'ici est libre (MIT).
 ## Jouer
 1. Installe [Prism Launcher](https://prismlauncher.org/) ou l'appli Modrinth.
 2. Importe le fichier `nexus.mrpack` de la [dernière version](../../releases/latest) : il va chercher tous les mods tout seul.
-3. Donne 5 Go de mémoire au jeu, puis entre l'adresse du serveur (liste blanche : demande une invitation).
+3. Donne 3 Go de mémoire au jeu, puis entre l'adresse du serveur (liste blanche : demande une invitation).
 
 ## Ton serveur, sur ta machine
 Avec [xb](https://labo.j0bot.ch/px/installer), sur un ordinateur Linux, Windows ou macOS (64 bits, 3 Go de mémoire au moins, 8 pour être à l'aise) :

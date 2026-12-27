@@ -49,6 +49,7 @@ public class NexusClient {
         bus.addListener((ModelEvent.ModifyBakingResult e) -> e.getModels().replaceAll((k, m) -> k.id().equals(Registre.id("anneau")) && !k.variant().equals("inventory") ? new Passages.CadreVu(m) : k.id().equals(Registre.id("cadre")) ? new CadreModele(m)
             : k.id().equals(Registre.id("tuyau")) && !k.variant().equals("inventory") ? new TuyauModele(m) : k.id().equals(Registre.id("cubion")) && k.variant().equals("inventory") ? new CadreModele.Contenu(m) : k.id().equals(Registre.id("ensemble")) && k.variant().equals("inventory") ? new EnsembleVue.EnMain(m) : k.id().equals(Registre.id("piece")) && k.variant().equals("inventory") ? new Boites.EnMain(m) : k.variant().equals("inventory") && Catalogue.BIONS.containsKey(k.id().getPath()) && Catalogue.BIONS.get(k.id().getPath()).leds() > 0 ? new Matrice.EnMain(new Clips.EnMain(m, Catalogue.BIONS.get(k.id().getPath())), Catalogue.BIONS.get(k.id().getPath())) : k.variant().equals("inventory") && Catalogue.BIONS.containsKey(k.id().getPath()) && !Catalogue.BIONS.get(k.id().getPath()).connecteurs().isEmpty() ? new Clips.EnMain(m, Catalogue.BIONS.get(k.id().getPath())) : m));
         bus.addListener((ModelEvent.BakingCompleted e) -> CadreModele.recharger(e.getModels()));
+        bus.addListener((net.neoforged.neoforge.client.event.TextureAtlasStitchedEvent e) -> { if (e.getAtlas().location().equals(InventoryMenu.BLOCK_ATLAS)) { blanc = null; Robots.recharger(); } });
         bus.addListener(Projecteurs::nuanceur); bus.addListener(Voute::nuanceurs);
         bus.addListener((RegisterKeyMappingsEvent e) -> { e.register(ZOOM); e.register(REGARDER); e.register(QUART); e.register(Rendu.TOUCHE); e.register(Tenues.TOUCHE); }); Tenues.brancher(bus, NeoForge.EVENT_BUS); bus.addListener((RegisterGuiLayersEvent e) -> e.registerBelow(VanillaGuiLayers.CROSSHAIR, Registre.id("visiere"), (g, t) -> Tenues.visiere(g)));
         bus.addListener((RegisterGuiLayersEvent e) -> e.registerAbove(VanillaGuiLayers.CROSSHAIR, Registre.id("visee"), (g, t) -> etiquette(g))); bus.addListener((RegisterGuiLayersEvent e) -> e.registerAbove(VanillaGuiLayers.HOTBAR, Registre.id("barres"), (g, t) -> Telephone.barres(g)));
@@ -79,6 +80,7 @@ public class NexusClient {
     public static void piece(Reseau.PieceNeuve p) { Boites.piece(p); }
     public static void preparer(Reseau.Preparer a) { Boites.preparer(a); }
     public static void apparence(Reseau.Apparence a) { Boites.recue(a); }
+    private static TextureAtlasSprite blanc; /** Le point blanc de tout ce qu'on peint : demandé des milliers de fois par image. */ static TextureAtlasSprite blanc() { return blanc != null ? blanc : (blanc = image("blanc")); }
     static TextureAtlasSprite image(String n) { return Minecraft.getInstance().getModelManager().getAtlas(InventoryMenu.BLOCK_ATLAS).getSprite(Registre.id("block/" + n)); }
 
     // --- voir de près : la touche, ou accroupi avec un bion en main ----------------------------------------------

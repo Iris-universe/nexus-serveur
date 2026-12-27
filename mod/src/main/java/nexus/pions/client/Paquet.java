@@ -29,9 +29,10 @@ public class Paquet implements PackResources {
         Etranger.LOG.info("Images et sons ouverts : {} fichiers, {} Mo, {} Mpixels, refusés {}", f.size(), total >> 20, pixels >> 20, refus);
     }
     /** Ce que ce PC accepte d'images (client/aisance) : les plus grandes sont réduites de moitié, autant de fois qu'il faut. Le serveur n'y peut rien, et l'univers reste entier. Sur n'importe quel fil. */
+    long points; /* ce que ses images prennent encore */
     void alleger(int cote, long budget) {
         var l = new ArrayList<nexus.client.aisance.Reduction.Image>(); f.forEach((k, b) -> { if (k.endsWith(".png")) { var d = java.nio.ByteBuffer.wrap(b, 16, 8); l.add(new nexus.client.aisance.Reduction.Image(k, d.getInt(), d.getInt())); } });
-        var plan = nexus.client.aisance.Reduction.plan(l, cote, budget); if (plan.isEmpty()) return; long t = System.nanoTime(); int[] n = {0};
+        var plan = nexus.client.aisance.Reduction.plan(l, cote, budget); for (var i : l) points += (long) i.l() * i.h() >> 2 * plan.getOrDefault(i.nom(), 0); if (plan.isEmpty()) return; long t = System.nanoTime(); int[] n = {0};
         plan.entrySet().parallelStream().limit(100_000).forEach(e -> { try { byte[] m = f.get(e.getKey() + ".mcmeta"), mm = m == null ? null : animation(m, 1 << e.getValue()); if (m != null && mm == null) return; byte[] b = moitie(f.get(e.getKey()), 1 << e.getValue()); synchronized (n) { f.replace(e.getKey(), b); if (mm != null) f.replace(e.getKey() + ".mcmeta", mm); n[0]++; } } catch (IOException | RuntimeException x) { Etranger.LOG.warn("Image {} pas réduite : {}", e.getKey(), x.toString()); } });
         Etranger.LOG.info("Images réduites pour ce PC : {} sur {}, en {} ms", n[0], l.size(), (System.nanoTime() - t) / 1_000_000);
     }

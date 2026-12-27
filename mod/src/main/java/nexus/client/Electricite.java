@@ -31,7 +31,7 @@ public final class Electricite {
     }
     static void cable(PoseStack ps, VertexConsumer v, Level l, Vec3 o, Vec3 a, Vec3 b, double fin, int c) { cable(ps, v, l, o, a, b, fin, c, R); }
     static void cable(PoseStack ps, VertexConsumer v, Level l, Vec3 o, Vec3 a, Vec3 b, double fin, int c, float rayon) {
-        TextureAtlasSprite s = NexusClient.image("blanc"); float u = s.getU(.5f), w = s.getV(.5f); var m = ps.last();
+        TextureAtlasSprite s = NexusClient.blanc(); float u = s.getU(.5f), w = s.getV(.5f); var m = ps.last();
         Vec3 dir = b.subtract(a).normalize(), cote = Math.abs(dir.y) > .95 ? new Vec3(1, 0, 0) : dir.cross(new Vec3(0, 1, 0)).normalize(), haut = cote.cross(dir).normalize(); Vec3[] k = {cote.add(haut), haut.subtract(cote), cote.add(haut).reverse(), cote.subtract(haut)};
         int n = Math.max(2, (int) Math.min(SEG * 2, a.distanceTo(b) * fin + 2)); Vec3 p = a;
         for (int i = 1; i <= n; i++) {

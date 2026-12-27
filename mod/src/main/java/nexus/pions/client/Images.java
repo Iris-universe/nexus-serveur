@@ -40,6 +40,7 @@ public final class Images {
     /** Les images lues d'avance, hors du fil du dessin. */ record Pretes(Map<ResourceLocation, SpriteContents> l) {}
     private record Pose(Lot lot, Paquet paquet) {}
     private static final Map<String, Pose> POSES = new LinkedHashMap<>(); private static final Map<Object, TextureAtlasSprite> EFFETS = new IdentityHashMap<>(); private static Langue langue; private static CompletableFuture<Void> recharge; private static boolean entier;
+    /** Ce que prennent les images de tous les univers gardés, en points. */ static long points() { return points; } private static volatile long points; private static void compter() { points = POSES.values().stream().mapToLong(p -> p.paquet.points).sum(); }
     static CompletableFuture<Void> recharge() { var r = recharge; return r == null || r.isDone() ? null : r; }
 
     static void brancher(IEventBus bus) {
@@ -105,7 +106,7 @@ public final class Images {
 
     // --- poser, retirer
     static void poser(Lot l, Paquet p, Pretes q) {
-        POSES.put(l.cle, new Pose(l, p)); if (installer(l, p, q)) return; if (entier) { Etranger.LOG.warn("Il manque de la place pour des images de cet univers"); return; }
+        POSES.put(l.cle, new Pose(l, p)); compter(); if (installer(l, p, q)) return; if (entier) { Etranger.LOG.warn("Il manque de la place pour des images de cet univers"); return; }
         entier = true; Etranger.LOG.info("Beaucoup d'images : le jeu recharge les siennes avec elles, une fois"); recharge = Minecraft.getInstance().reloadResourcePacks();
     }
     private static String ici(Lot l, Registry<?> r, ResourceLocation k) { return k.toString(); }
@@ -170,7 +171,7 @@ public final class Images {
     }
 
     static void retirer(List<Lot> lots) {
-        Minecraft mc = Minecraft.getInstance(); ModelManager mm = mc.getModelManager(); Set<Paquet> partis = Collections.newSetFromMap(new IdentityHashMap<>()); for (Lot l : lots) { Pose p = POSES.remove(l.cle); if (p != null) partis.add(p.paquet); }
+        Minecraft mc = Minecraft.getInstance(); ModelManager mm = mc.getModelManager(); Set<Paquet> partis = Collections.newSetFromMap(new IdentityHashMap<>()); for (Lot l : lots) { Pose p = POSES.remove(l.cle); if (p != null) partis.add(p.paquet); } compter();
         var etats = new IdentityHashMap<>(mm.getBlockModelShaper().modelByStateCache); etats.keySet().removeIf(s -> Greffon.pion(s.getBlock())); mm.getBlockModelShaper().replaceCache(etats);
         for (Lot l : lots) { l.liste(BuiltInRegistries.PARTICLE_TYPE).values().forEach(t -> mc.particleEngine.providers.remove(nom(BuiltInRegistries.PARTICLE_TYPE, t))); } var noms = new HashSet<ResourceLocation>(); for (Lot l : lots) for (Registry<?> r : List.of(BuiltInRegistries.BLOCK, BuiltInRegistries.ITEM)) for (Object o : l.liste(r).values()) noms.add(nom(r, o)); try { mm.bakedRegistry.keySet().removeIf(k -> noms.contains(k.id())); } catch (UnsupportedOperationException e) { /* il les gardera jusqu'au prochain rechargement */ }
         if (mc.getResourceManager() instanceof ReloadableResourceManager r && r.resources instanceof MultiPackResourceManager m) { var n = new HashMap<>(m.namespacedManagers); n.values().removeIf(f -> { f.fallbacks.removeIf(x -> partis.contains(x.resources())); return f.fallbacks.isEmpty(); }); m.namespacedManagers = n; }
