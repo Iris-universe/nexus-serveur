@@ -44,7 +44,8 @@ public final class Toile {
     static int parCable(Courant.Circuit c) { return CABLES.getOrDefault(c, -1); }
     static Set<Integer> dehors() { return NET_ICI.keySet(); }
     record Passage(String univers, Set<Integer> reseaux, ResourceKey<Level> monde, Vec3 ici) {}
-    static List<Passage> passages(MinecraftServer s) { long t = System.currentTimeMillis(); List<Passage> l = new ArrayList<>(); for (var e : LOIN.entrySet()) { Loin x = e.getValue(); if (x.fin <= t || x.vu < 0 || sorties.stream().noneMatch(y -> y.paire.equals(e.getKey()))) continue; var v = Voisins.voisin(x.univers); if (v == null || !v.passe()) continue; var r = reseaux(s.getLevel(x.monde), x.ici); if (!r.isEmpty()) l.add(new Passage(x.univers, r, x.monde, x.ici)); } return l; }
+    /** Sans antenne près d'elle, une porte n'a pas de réseau : elle reste un passage. */
+    static List<Passage> passages(MinecraftServer s) { long t = System.currentTimeMillis(); List<Passage> l = new ArrayList<>(); for (var e : LOIN.entrySet()) { Loin x = e.getValue(); if (x.fin <= t || x.vu < 0 || sorties.stream().noneMatch(y -> y.paire.equals(e.getKey()))) continue; var v = Voisins.voisin(x.univers); if (v == null || !v.passe()) continue; l.add(new Passage(x.univers, reseaux(s.getLevel(x.monde), x.ici), x.monde, x.ici)); } return l; }
 
     // --- la toile ------------------------------------------------------------------------------------------------------------------
     private static int tete(int[] u, int i) { while (u[i] != i) i = u[i] = u[u[i]]; return i; }
@@ -69,7 +70,7 @@ public final class Toile {
         evaluer(s);
     }
     private static void porte(MinecraftServer s, List<Relais> l, int[] u, List<Sortie> dehors, ServerLevel w, Vec3 ici, Adresse vers, UUID paire) {
-        Set<Integer> a = autour(l, w, ici); if (a.isEmpty()) return; if (!vers.ici()) { if (paire != null) dehors.add(new Sortie(w, ici, vers, paire)); return; }
+        if (!vers.ici()) { if (paire != null) dehors.add(new Sortie(w, ici, vers, paire)); return; } Set<Integer> a = autour(l, w, ici); if (a.isEmpty()) return;
         ServerLevel la = s.getLevel(vers.cle()); if (la == null) return; Set<Integer> b; if (vers.y() > Adresse.SURFACE + 1) b = autour(l, la, new Vec3(vers.x(), vers.y(), vers.z()));
         else { b = new TreeSet<>(); for (int i = 0; i < l.size(); i++) { var x = l.get(i); if (x.l == la && x.s.portee > 0 && Math.hypot(x.s.p.x - vers.x(), x.s.p.z - vers.z()) <= x.s.portee) b.add(i); } }
         if (b.isEmpty()) return; List<Integer> tous = new ArrayList<>(a); tous.addAll(b); unir(u, tous);

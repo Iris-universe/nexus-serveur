@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""Tout l'univers est un nid : un Tic D'ESSAI se promène dans Minecraft sans rien de posé, passe une porte, vit dans l'usine, rentre. Réseau coupé (sinon il refuse de partir).
+  nexus-banc sur dysno outils/banc-pc/isole.sh essai-tic-univers.py mc | univers | pannes        une minute environ chacun ; plusieurs à la fois avec BANC=1…
+Il faut le mod et l'usine compilés (BIN/usine) et nexus-lien (lien/dist)."""
+import base64, importlib.util, json, os, re, secrets, shutil, signal, socket, struct, subprocess, sys, tempfile, threading, time
+from pathlib import Path
+s = importlib.util.spec_from_file_location("n", Path(__file__).with_name("essai-nid.py")); n = importlib.util.module_from_spec(s); s.loader.exec_module(n)
+v, ok, rcon, attendre, M, W = n.v, n.ok, n.rcon, n.attendre, n.M, n.W
+BIN = Path(os.environ.get("BIN", "/tmp/cargo-nexus-tic")); LIEN = v.R / "lien/dist/nexus-lien/linux-x64"; U = v.D / "usine"; PU, PA = 26461, v.S["a"][3]; SECRET = secrets.token_hex(32)
+jeu = lambda: n.jeu("a"); la = lambda: jeu().get("la"); corps = lambda: v.combien("a", "@e[type=nexus:promeneur]")
+
+# --- l'usine, et quelqu'un qui la regarde
+def usine():
+    U.mkdir(exist_ok=True); n.NP["usine"] = subprocess.Popen([BIN / "usine", "--ecoute", f"127.0.0.1:{PU}", "--voisin", f"atelier={SECRET}", "--joindre", f"atelier=http://127.0.0.1:{PA}", "--lien", LIEN, "--cle", U / "usine.cle"], stdout=open(W / "usine.log", "a"), stderr=subprocess.STDOUT); return n.NP["usine"]
+def hote():
+    f = next(iter(U.glob("tic/usine*.json")), None)
+    try: return json.loads(f.read_text()) if f else {}
+    except (OSError, ValueError): return {}
+def chez(): h = hote(); return [x for x in n.PORTS if n.etat(x).get("tic")] + (["nu"] if h.get("tic") and not h.get("route") else [])
+class Regard(threading.Thread):
+    """Un visiteur sans corps : qui est là, sous quelle forme, où."""
+    def __init__(s): super().__init__(daemon=True); s.gens, s.place, s.formes, s.fini = {}, {}, [], False; s.start()
+    def run(s):
+        c = socket.create_connection(("127.0.0.1", PU)); c.sendall(f"GET /nexus HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: {base64.b64encode(os.urandom(16)).decode()}\r\n\r\n".encode()); f = c.makefile("rb")
+        while f.readline().strip(): pass
+        try:
+            while (h := f.read(2)):
+                l = h[1] & 127; l = struct.unpack(">H", f.read(2))[0] if l == 126 else struct.unpack(">Q", f.read(8))[0] if l == 127 else l; b = f.read(l); q = h[0] & 15
+                if q == 1:
+                    o = json.loads(b); t = o.get("t")
+                    if t == "bienvenue": s.formes = list(o.get("formes", {}))
+                    elif t == "voyageur": s.gens[o["id"]] = o.get("forme")
+                    elif t == "part": s.gens.pop(o["id"], None); s.place.pop(o["id"], None)
+                elif q == 2 and b[0] == 1:
+                    s.brut = b
+                    for o, d in PAQUET(b): s.place.setdefault(o, []).append(d)
+        except (OSError, ValueError): pass
+        s.fini = True
+def PAQUET(b):
+    k, = struct.unpack_from(">H", b, TETE); return [(i, (x, y, z, a)) for i, x, y, z, l, a in struct.iter_unpack(">HffffB", b[TETE + 2:TETE + 2 + 19 * k])]
+TETE = 14
+
+def debut(avec):
+    v.preparer(); v.S.pop("b"); u = json.loads((v.D / "a/univers/univers.json").read_text()) if (v.D / "a/univers/univers.json").exists() else None
+    (v.D / "a/voisins.json").write_text(json.dumps({"port": PA, "voisins": {"usine": {"url": f"http://127.0.0.1:{PU}", "cle": SECRET}}})); (v.D / "a/nexus").mkdir(exist_ok=True); (v.D / "a/nexus/nid.json").write_text(json.dumps({"port": n.JEU["na"][1], "cle": n.CLE["na"]}))
+    W.mkdir(); (W / "dehors").mkdir(); (W / "dehors/tic.tic").write_text("TIC 3\ng 1\nne 1796209200\npropre 0\nfuseau 3600\nk 0\n%%\n" + n.FIN); n.chez = chez; v.lancer("a"); avec and usine(); v.pret("a"); threading.Thread(target=n.veiller, daemon=True).start()
+    rcon("a", "gamerule doMobSpawning false", "gamerule doDaylightCycle false", "time set 6000", "forceload add -16 -16 31 31", "setworldspawn 8 -60 8"); [n.nid(x) for x in n.PORTS]; ok("Tic d'essai est dehors", n.ici("dehors"), n.detail())
+    n.programme("dehors", '(si (dans "na" ouverts) (fait "aller" "na"))\n(fait "montrer" "attend")\n'); ok("rien de posé dans ce monde : il vient quand même", n.ici("na", 40), n.detail()); ok("il a un corps, un seul", attendre(lambda: jeu().get("corps", -1) >= 0 and corps() == 1, 15), jeu()); print("   ", jeu().get("la"))
+def fin():
+    n.programme("na", '(fait "aller" "dehors")\n'); time.sleep(1); n.ici("dehors", 40); time.sleep(1); f = [str(p.relative_to(W)) for p in W.rglob("tic.tic")]; ok("à la fin, un seul fichier de lui ; jamais deux Tic", f == ["dehors/tic.tic"] and not hote().get("tic") and n.MAX[0] == 1, (f, n.MAX)); ok("et plus de corps", attendre(lambda: corps() == 0, 10))
+    e = [l for l in (v.D / "a/sortie.log").read_text().splitlines() if ("/ERROR]" in l or "Exception" in l) and "No key layers" not in l and "[nexus] toile" not in l and not re.search("ggdrasil|authlib|UnknownHost", l)]; ok("journal du jeu sans erreur", not e, "\n".join(e[:6])); e = [l for p in W.glob("*.log") for l in p.read_text(errors="replace").splitlines() if "raté" in l or "jeu :" in l or "Traceback" in l or "panicked" in l]; ok("journaux des nids sans erreur", not e, "\n".join(e[:6]))
+def moteur(): return {q[0]: q[1:] for q in jeu().get("moteur", [])}
+
+def mc():
+    debut(False); n.veut("na"); time.sleep(3); p = la(); time.sleep(3); ok("sans ordre, il ne bouge pas", max(abs(a - b) for a, b in zip(p, la())) < .02, (p, la()))
+    rcon("a", "fill 24 -60 -16 24 -55 31 stone", "fill -16 -60 -16 23 -57 31 air"); n.veut("na", '"bouge" (liste (liste "x" 100))'); t = time.time(); a = la(); time.sleep(2); b = la(); print(f"    {(b[0] - a[0]) / (time.time() - t):.2f} m/s"); ok("il marche vers +x", b[0] > a[0] + 2, (a, b)); ok("le mur l'arrête, et il le sent", attendre(lambda: abs(la()[0] - 23.75) < .02 and moteur().get("x") == [0, -100], 15), (la(), moteur()))
+    rcon("a", "fill 10 -60 -16 11 -60 31 stone"); n.veut("na", '"bouge" (liste (liste "x" -100))'); time.sleep(8); ok("un bloc plein est trop haut pour un pas", abs(la()[0] - 12.25) < .02, la()); n.veut("na", '"bouge" (liste (liste "x" -100) (liste "y" 100))'); ok("en sautant, il passe", attendre(lambda: la()[0] < 9, 12), la())
+    rcon("a", "fill -16 -60 -16 23 -59 31 water"); n.veut("na", '"bouge" (liste (liste "y" 100))'); ok("dans l'eau, il nage", attendre(lambda: la()[1] > -58.9, 10), la()); rcon("a", "fill -16 -60 -16 23 -59 31 air")
+    n.programme("na", '(si suit (fait "bouge" suit))\n' + n.FIN); time.sleep(3); p = la(); rcon("a", f"nexus essai quelquun {p[0] - 7:.2f} -60 {p[2] + 7:.2f}"); q = (p[0] - 7, p[2] + 7); ok("il sent où est quelqu'un, et s'il veut, il y va", attendre(lambda: abs(la()[0] - q[0]) + abs(la()[2] - q[1]) < 1.5, 12), (p, la(), jeu())); ok("il sent qu'il y a quelqu'un", dict(jeu()["sens"]).get("personnes", 0) > 0 if jeu()["sens"] else False, jeu()["sens"]); rcon("a", "nexus essai quelquun"); n.veut("na")
+    c = jeu()["corps"]; rcon("a", "kill @e[type=nexus:promeneur]"); ok("tué : lui n'a rien, il a un autre corps, un seul", attendre(lambda: jeu()["corps"] not in (c, -1), 8) and corps() == 1 and chez() == ["na"], jeu()); p = la(); rcon("a", f"summon tnt {p[0]:.1f} {p[1]:.1f} {p[2]:.1f} {{fuse:1}}"); time.sleep(3); ok("une explosion non plus", corps() == 1 and chez() == ["na"], jeu())
+    p = la(); x, y, z = int(p[0] // 1) + 3, int(p[1] // 1), int(p[2] // 1); rcon("a", n.cadre(x, y, z, n.pose("bion_interface", 28, 0, 28))); L = lambda: n.lieu("a", "bioninterface"); attendre(L, 12); n.veut("na", f'"lieu" "{L()}"'); ok("un appareil à côté : il peut y entrer, son corps s'en va", attendre(lambda: jeu()["tic"] == L() and corps() == 0, 15), jeu()); n.veut("na", '"lieu" "univers"'); ok("et en ressortir, à côté", attendre(lambda: jeu()["tic"] == "univers" and corps() == 1, 15) and sum((a - b) ** 2 for a, b in zip(la(), (x, y, z))) < 9, (la(), (x, y, z)))
+    r = rcon("a", "nexus tic"); ok("/nexus tic dit où il se promène", "se promène ici" in r, r); rcon("a", "save-all flush"); time.sleep(1); ok("rien de lui dans le monde sauvegardé", subprocess.run(["grep", "-rlaE", "TIC 3|nexus:promeneur", str(v.D / "a/world")], capture_output=True).stdout == b"")
+    rcon("a", "stop"); v.P["a"].wait(60); ok("le jeu s'arrête : il sort", n.ici("dehors", 45), n.detail()); v.lancer("a"); v.pret("a"); rcon("a", "forceload add -16 -16 31 31"); n.programme("dehors", '(si (dans "na" ouverts) (fait "aller" "na"))\n(fait "montrer" "attend")\n'); ok("relancé : il revient", n.ici("na", 40) and attendre(lambda: corps() == 1, 15), n.detail())
+
+PORTE = lambda: rcon("a", f"execute in {M} positioned 8 -60 12 run nexus porte paire usine scene:minecraft 0 0 0")
+def porte(t=40): v.ferme("a"); time.sleep(.5); return attendre(lambda: "ouverte" in PORTE(), t) and attendre(lambda: "usine" in rcon("a", "nexus tic"), 12)
+# là-bas il marche, compte ses tours, et rentre au bout de K
+def voyage(k): return f'(si (= ici "univers-usine") (fais (mets k (+ k 1)) (fait "bouge" (liste (liste "x" 60) (liste "z" -40))) (si (> k {k}) (fait "aller" "na"))))\n(si (= ici "na") (fais (si (> k 0) (mets fini 1)) (si (et (= k 0) (dans "univers-usine" ouverts)) (fait "aller" "univers-usine"))))\n' + n.FIN
+def part(k): n.programme("na", "(mets k 0)\n" + n.FIN); time.sleep(2.5); n.programme("na", voyage(k)); return n.ici("nu", 45)
+def univers():
+    debut(True); n.veut("na"); ok("la porte s'ouvre sur l'usine", porte(), rcon("a", "nexus tic") + PORTE()); R = Regard(); time.sleep(1); ok("personne d'autre dans l'usine", 0 not in R.gens, R.gens)
+    n.programme("na", '(si (dans "univers-usine" ouverts) (fait "aller" "univers-usine"))\n' + n.FIN) if False else None
+    ok("il passe la porte : il vit dans l'usine", part(14), n.detail() + (W / "usine.log").read_text()[-600:]); ok("en petit robot", attendre(lambda: R.gens.get(0) == "robot", 5) and "robot" in R.formes, (R.gens, R.formes)); ok("son corps n'est plus dans Minecraft", attendre(lambda: corps() == 0, 5)); r = attendre(lambda: (t := rcon("a", "nexus tic")) and "Tic est dans l'univers" in t and t, 10); ok("et chez nous on sait où il est", bool(r), rcon("a", "nexus tic"))
+    ok("il y marche", attendre(lambda: len(R.place.get(0, [])) > 60, 12), len(R.place.get(0, []))); l = R.place.get(0, []); d = [max(q[i] for q in l) - min(q[i] for q in l) for i in range(3)] if l else []; print("    vu", len(l), "fois, il a parcouru", [round(q, 1) for q in d]); ok("il s'y est déplacé pour de vrai", l and max(d) > 2, l[-3:])
+    ok("et il revient tout seul", n.ici("na", 45), n.detail()); ok("on le voit repartir", attendre(lambda: 0 not in R.gens, 5), R.gens); ok("il est de nouveau dans Minecraft, près de la porte", attendre(lambda: corps() == 1, 10) and sum((a - b) ** 2 for a, b in zip(la(), (8, -60, 12))) < 60, la())
+    ok("il y retourne", porte() and part(3), n.detail()); v.ferme("a"); ok("porte fermée derrière lui : il vit là-bas", n.reste("nu", 14), n.detail()); ok("rouverte : il rentre", porte() and n.ici("na", 45), n.detail())
+def pannes():
+    debut(True); n.veut("na"); ok("la porte s'ouvre", porte(), PORTE()); ok("il est dans l'usine", part(9999), n.detail()); u = n.NP["usine"]; u.kill(); u.wait(); time.sleep(2); ok("usine tuée net : personne ne le recrée", [c for c in chez() if c != "nu"] == [], n.detail()); usine(); ok("elle repart : il s'y réveille", n.ici("nu", 30), n.detail())
+    # sa volonté est là-bas : on la lui change en lui faisant croire à une minute plus tard, comme le ferait le temps
+    n.NP["usine"].terminate(); n.NP["usine"].wait(20); time.sleep(1); f = next(U.glob("tic/usine*.json")); ok("usine arrêtée, sans envie de partir : il y dort, entier", chez() == ["nu"] and "TIC 3" in f.read_text(), n.detail()); f.write_text(f.read_text().replace("(> k 9999)", "(> k 0)")); usine(); ok("rouverte : il rentre", porte() and n.ici("na", 50), n.detail())
+    L = lambda: (W / "na.log").read_text().count("passe la porte")
+    for i in range(3):
+        n.programme("na", "(mets k 0)\n" + n.FIN); porte(); time.sleep(2); k = L(); n.programme("na", voyage(2)); attendre(lambda: L() > k, 40)
+        if i == 0: n.NP["usine"].kill(); n.NP["usine"].wait(); time.sleep(2); usine()
+        if i == 1: n.NP["na"].kill(); n.NP["na"].wait(); time.sleep(1); n.nid("na")
+        if i == 2: v.tuer("a"); v.lancer("a"); v.pret("a"); rcon("a", "forceload add -16 -16 31 31")
+        c = attendre(lambda: len(chez()) == 1, 50); ok(["l'usine", "son nid", "Minecraft"][i] + " tué net pendant le passage : un seul, quelque part", c, n.detail()); porte(); ok("et il finit chez lui", attendre(lambda: porte(10) and n.ici("na", 25) or n.ici("dehors", 1), 90), n.detail())
+        if chez() == ["dehors"]: n.programme("dehors", '(si (dans "na" ouverts) (fait "aller" "na"))\n(fait "montrer" "attend")\n'); n.ici("na", 40)
+if __name__ == "__main__":
+    t0 = time.time(); tmp = tempfile.mkdtemp()
+    try: {"mc": mc, "univers": univers, "pannes": pannes}[sys.argv[1]](); fin()
+    finally:
+        for p in [*n.NP.values(), *v.P.values()]: p.kill()
+        shutil.rmtree(tmp)
+    print(f"{len(v.FAUTES)} échec(s), {time.time() - t0:.0f} s"); sys.exit(bool(v.FAUTES))

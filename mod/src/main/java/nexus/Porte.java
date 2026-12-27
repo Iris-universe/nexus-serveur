@@ -221,6 +221,7 @@ public class Porte extends Entity {
         }
         for (Entity e : l.getEntities(this, getBoundingBox(), x -> !(x instanceof Porte) && !(x instanceof CubionTuyau) && !(x instanceof Player) && !x.isPassenger() && x.isAlive())) {
             if (e.isOnPortalCooldown()) { e.setPortalCooldown(); continue; }     // il vient d'arriver : il doit d'abord s'écarter
+            if (e instanceof Promeneur) { ServerLevel la = vers.ici() ? l.getServer().getLevel(vers.cle()) : null; if (la != null && refus(l, sorte(), vers) == null) Promeneur.passer(la, sortie(la, e)); continue; } // vers un autre univers, c'est lui qui part, pas son corps
             // chaque univers garde ses objets : ce qui n'a pas le droit de passer rebondit
             if (!vers.ici() && !Voyage.libre(e)) { Vec3 m = e.getDeltaMovement(); e.setDeltaMovement(m.x * -.5, m.y, m.z * -.5); e.hurtMarked = true; e.setPortalCooldown(40); continue; }
             if ((e instanceof ItemEntity || e instanceof Mob || e instanceof net.minecraft.world.entity.vehicle.VehicleEntity || e.getControllingPassenger() instanceof Player)) passer(l, e);

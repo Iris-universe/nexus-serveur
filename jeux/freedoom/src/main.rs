@@ -1,5 +1,5 @@
 //! Un jeu derrière une porte : les niveaux de Freedoom (licence BSD), joués par un moteur à part (moteur/, GPL), montrés par le format de scène du nexus.
-mod jeu; mod moteur; mod niveau; mod wad;
+mod bete; mod jeu; mod moteur; mod niveau; mod wad;
 
 #[tokio::main]
 async fn main() {

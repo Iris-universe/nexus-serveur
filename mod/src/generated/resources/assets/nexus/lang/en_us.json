@@ -24,6 +24,7 @@
  "block.nexus.prise": "Outlet",
  "block.nexus.anneau": "Portal frame",
  "block.nexus.pupitre": "Portal console",
+ "entity.nexus.promeneur": "Tic",
  "entity.nexus.vaisseau": "Ship",
  "entity.nexus.cubion_tuyau": "Pipe cubion",
  "key.categories.nexus": "Nexus",

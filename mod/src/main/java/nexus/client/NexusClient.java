@@ -53,9 +53,11 @@ public class NexusClient {
         bus.addListener(Projecteurs::nuanceur); bus.addListener(Voute::nuanceurs);
         bus.addListener((RegisterKeyMappingsEvent e) -> { e.register(ZOOM); e.register(REGARDER); e.register(QUART); e.register(Rendu.TOUCHE); e.register(Tenues.TOUCHE); }); Tenues.brancher(bus, NeoForge.EVENT_BUS); bus.addListener((RegisterGuiLayersEvent e) -> e.registerBelow(VanillaGuiLayers.CROSSHAIR, Registre.id("visiere"), (g, t) -> Tenues.visiere(g)));
         bus.addListener((RegisterGuiLayersEvent e) -> e.registerAbove(VanillaGuiLayers.CROSSHAIR, Registre.id("visee"), (g, t) -> etiquette(g))); bus.addListener((RegisterGuiLayersEvent e) -> e.registerAbove(VanillaGuiLayers.HOTBAR, Registre.id("barres"), (g, t) -> Telephone.barres(g)));
+        bus.addListener((EntityRenderersEvent.RegisterLayerDefinitions e) -> e.registerLayerDefinition(PromeneurVu.COUCHE, PromeneurVu::forme));
         bus.addListener((EntityRenderersEvent.RegisterRenderers e) -> {
             e.registerEntityRenderer(Registre.VAISSEAU.get(), VaisseauVu::new);
             e.registerEntityRenderer(Registre.CUBION_TUYAU.get(), CubionVu::new);
+            e.registerEntityRenderer(Registre.PROMENEUR.get(), PromeneurVu::new);
             e.registerEntityRenderer(Registre.PORTE.get(), Voyages.PorteVue::new); e.registerEntityRenderer(Registre.CORPS.get(), Voyages.CorpsVu::new);
             e.registerBlockEntityRenderer(Registre.ELEC_BE.get(), c -> new Electricite.Cables());
             e.registerBlockEntityRenderer(Registre.ETAL_BE.get(), c -> new EtalVu(c.getItemRenderer()));

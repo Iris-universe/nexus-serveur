@@ -39,9 +39,9 @@ public final class Tic {
 
     // --- peindre, dans son repère : (0, 0) au milieu du corps, 21 de demi-côté, y vers le bas, z vers celui qui regarde --------------------
     private static final class Peintre {
-        final VertexConsumer v; final Matrix4f m; final float dz; final int a; float z;
+        final VertexConsumer v; final Matrix4f m; final float dz; final int a; float z, clarte = 1;
         Peintre(VertexConsumer v, Matrix4f m, float dz, int a) { this.v = v; this.m = m; this.dz = dz; this.a = a; }
-        void coin(float x, float y, float z, int c) { v.addVertex(m, x, y, z).setColor(c >> 16 & 255, c >> 8 & 255, c & 255, a); }
+        void coin(float x, float y, float z, int c) { if (clarte < 1) c = ombre(c, (int) (clarte * 100)); v.addVertex(m, x, y, z).setColor(c >> 16 & 255, c >> 8 & 255, c & 255, a); }
         void quad(float x1, float y1, float x2, float y2, float x3, float y3, float x4, float y4, int c) { coin(x1, y1, z, c); coin(x2, y2, z, c); coin(x3, y3, z, c); coin(x4, y4, z, c); }
         void boite(float x1, float y1, float x2, float y2, int c) { quad(x1, y1, x1, y2, x2, y2, x2, y1, c); z += dz; }
         void trait(float x1, float y1, float x2, float y2, float e, int c) { float dx = x2 - x1, dy = y2 - y1, l = Mth.sqrt(dx * dx + dy * dy); if (l < 1e-4f) return; float nx = -dy / l * e / 2, ny = dx / l * e / 2; quad(x1 + nx, y1 + ny, x2 + nx, y2 + ny, x2 - nx, y2 - ny, x1 - nx, y1 - ny, c); z += dz; }
@@ -106,7 +106,7 @@ public final class Tic {
 
     // --- dans le monde ------------------------------------------------------------------------------------------------------------------------
     static void dessin(RenderLevelStageEvent e) {
-        if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS || !la() || vu.ou() == 3 || vu.genre() == Nid.PROJECTION) return; Minecraft mc = Minecraft.getInstance(); if (mc.level == null) return; glisser();
+        if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS || !la() || vu.ou() >= 3 || vu.genre() == Nid.PROJECTION) return; Minecraft mc = Minecraft.getInstance(); if (mc.level == null) return; glisser();
         PoseStack ps = e.getPoseStack(); Vec3 cam = e.getCamera().getPosition(), c; Direction dir = Direction.NORTH; Pose q = vu.pose(); var buf = mc.renderBuffers().bufferSource();
         if (vu.ou() == 2) { var t = mc.level.getEntity(vu.entite()); if (t == null || vu.genre() != 3 && vu.genre() != Nid.QUATRE) return; c = t.getPosition(e.getPartialTick().getGameTimeDeltaPartialTick(false)).add(0, .19, 0); }
         else { if (!(mc.level.getBlockEntity(vu.pos()) instanceof CadreBE b) || b.trouver(q) == null || q.bion() == null) return; dir = q.dir(); c = Vec3.atLowerCornerOf(vu.pos()).add((q.mm(Direction.Axis.X) + q.mmMax(Direction.Axis.X)) / 2048., (q.mm(Direction.Axis.Y) + q.mmMax(Direction.Axis.Y)) / 2048., (q.mm(Direction.Axis.Z) + q.mmMax(Direction.Axis.Z)) / 2048.); }
@@ -122,6 +122,8 @@ public final class Tic {
         }
         buf.endBatch(RenderType.debugQuads()); ps.popPose();
     }
+    /** Son vrai cadran, sur le corps que ce jeu lui donne (PromeneurVu). Sans nouvelles de lui : le même, tout simple. */
+    static void visage(PoseStack ps, net.minecraft.client.renderer.MultiBufferSource b, int entite, float clarte, float dz) { if (!la() || vu.ou() != 4 || vu.entite() != entite) allure = Allure.lire(texte = ""); Peintre p = new Peintre(b.getBuffer(RenderType.debugQuads()), ps.last().pose(), dz, 255); p.clarte = clarte; devant(p); }
     /** La lueur du plexi : du petit carré de l'écran vers le large. */
     private static void rayon(VertexConsumer v, Matrix4f m, Direction d, boolean pose) {
         if (!pose) return; Vector3f n = d.step(), u = d.getAxis() == Direction.Axis.Y ? new Vector3f(1, 0, 0) : new Vector3f(0, 1, 0), w = new Vector3f(n).cross(u); float a = .012f, b = .05f, p = -.064f, h = .052f; int[][] s = {{1, 1}, {1, -1}, {-1, -1}, {-1, 1}};
