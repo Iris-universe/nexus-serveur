@@ -5,7 +5,7 @@ Un mod (`jeux/satisfactory`, SML 3.12) : aller d'une usine à un autre univers, 
 | | État |
 | --- | --- |
 | Une porte vers l'usine d'essai ou Freedoom : voir, entrer, agir, revenir à pied | essayé dans le moteur du jeu, hors écran |
-| Accueillir : un visiteur marche dans l'usine, voit l'hôte, est vu, sonne | essayé dans le moteur, avec une usine inventée |
+| Accueillir : un vrai Minecraft entre dans l'usine, voit l'hôte, est vu, sonne, arrête une machine | essayé dans le moteur avec une usine inventée, par internet ; environ 100 images par seconde côté Minecraft (RTX 5060) |
 | Lire les vrais bâtiments du jeu | écrit, compile ; **à essayer dans le vrai jeu** (l'outil des moddeurs n'a que des coquilles vides) |
 
 ## S'en servir
