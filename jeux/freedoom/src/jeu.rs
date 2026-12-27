@@ -7,7 +7,7 @@ use std::{collections::HashMap, f64::consts::FRAC_PI_2, sync::Arc};
 const TIC: f64 = 1.0 / 35.0;
 /// Ce que le joueur voit bouger a ce retard sur l'heure de l'univers (Visite.RETARD, plus une image).
 const PARTIES: usize = 16;
-pub struct Options { pub pont: String, pub wad: String, pub parties: String, pub difficulte: u8, pub triche: u8 }
+pub struct Options { pub pont: String, pub wad: String, pub parties: String, pub difficulte: u8, pub carte: u8, pub triche: u8 }
 
 /// Une horloge telle que le joueur la connaît : (place, depuis, vitesse).
 #[derive(Clone, Copy, Default, PartialEq)] struct Montre { x: f64, t: f64, v: f64 }
@@ -33,7 +33,7 @@ impl Jeu {
     fn ouvrir(&mut self, cle: &str, seul: bool) -> Result<(), String> {
         if self.parties.contains_key(cle) { return Ok(()); }
         if self.parties.len() >= PARTIES { let v = self.parties.iter().filter(|(k, p)| p.places.iter().all(|x| x.is_none()) && !self.visiteurs.values().any(|v| v.cle == **k)).map(|(k, _)| k.clone()).next().ok_or("trop de parties en cours")?; self.parties.remove(&v); }
-        let mut m = Moteur::lancer(&self.o.pont, &self.o.wad, &format!("{}/{cle}", self.o.parties))?; let mut e = if seul { m.reprendre()? } else { Etat::default() }; if !e.ok || e.episode != 1 { e = m.commencer(self.o.difficulte, 1, 1, !seul)?; } if !seul { e = m.quitter(0)?; }
+        let mut m = Moteur::lancer(&self.o.pont, &self.o.wad, &format!("{}/{cle}", self.o.parties))?; let mut e = if seul { m.reprendre()? } else { Etat::default() }; if !e.ok || e.episode != 1 { e = m.commencer(self.o.difficulte, 1, self.o.carte, !seul)?; } if !seul { e = m.quitter(0)?; }
         let mut p = Partie { moteur: m, etat: e, niveau: 0, compte: 0, places: [None; 4], montres: HashMap::new(), suivant: 0.0, version: 1, heure: 0.0, solides: vec![], seul, repos: 0.0, garde: 0.0, fini: 0.0, cotes: vec![], sols: vec![] }; self.neuf(&mut p); self.parties.insert(cle.into(), p); Ok(())
     }
     /// Le moteur a chargé un niveau : les horloges repartent de ce qu'il dit.
@@ -168,7 +168,7 @@ impl Univers for Jeu {
         let Some(mut v) = self.visiteurs.remove(&qui) else { return }; let triche = self.o.triche;
         if let Some(p) = self.parties.get_mut(&v.cle) { if let Some(i) = (0..if p.seul { 1 } else { 4 }).find(|i| p.places[*i].is_none()) {
             p.places[i] = Some(qui); v.place = Some(i); v.attend = false; v.dernier = Commande { lacet: la, ..Default::default() }; v.dit.clear(); v.id = 0; v.tire = false; v.sert = p.etat.joueurs[i].mort; p.suivant = t;
-            let r = (|| -> Result<(), String> { if !p.seul { p.moteur.joindre(i)?; } if triche != 0 { p.moteur.tricher(i, triche)?; } let s = p.moteur.poser(i, fx(c.p[0]), fx(-c.p[2]), angle(la))?; let j = &s.joueurs[i]; if s.mode == 0 { c.p = [mx(j.p[0]), my(j.p[2]).max(c.p[1].min(my(j.p[2]) + 1.0)), -mx(j.p[1])]; } p.etat = Etat { bruits: vec![], ..s }; Ok(()) })(); if let Err(x) = r { eprintln!("entrée : {x}"); }
+            let r = (|| -> Result<(), String> { if !p.seul { p.moteur.joindre(i)?; } if triche != 0 { p.moteur.tricher(i, triche)?; } let s = { let b = self.niveaux[p.niveau].porte; p.moteur.poser(i, fx(c.p[0]), fx(-c.p[2]), angle(la), [fx(b[0]), fx(-b[2])])? }; let j = &s.joueurs[i]; if s.mode == 0 { c.p = [mx(j.p[0]), my(j.p[2]).max(c.p[1].min(my(j.p[2]) + 1.0)), -mx(j.p[1])]; } p.etat = Etat { bruits: vec![], ..s }; Ok(()) })(); if let Err(x) = r { eprintln!("entrée : {x}"); }
             v.corps = c.clone(); } }
         self.visiteurs.insert(qui, v); let _ = e;
     }

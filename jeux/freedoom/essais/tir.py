@@ -45,7 +45,7 @@ def combat(rtt, compense, tics=2880):
                         if not vivants: break
                         c = hasard.choice(vivants); a = hasard.random() * math.tau; u = (c[3] / 65536, c[4] / 65536)
                         if not degage(M, u, (u[0] + 320 * math.cos(a), u[1] + 320 * math.sin(a))): continue
-                        r = p.dire(bytes([8, 0]) + struct.pack('<iiI', int(c[3] + 320 * 65536 * math.cos(a)), int(c[4] + 320 * 65536 * math.sin(a)), 0)); moi, l = choses(r)
+                        q = (int(c[3] + 320 * 65536 * math.cos(a)), int(c[4] + 320 * 65536 * math.sin(a))); r = p.dire(bytes([8, 0]) + struct.pack('<iiIii', *q, 0, *q)); moi, l = choses(r)
                         if r[0] and abs(moi[3] - c[5]) < 24 * 65536: cible = c[0]; break
                     passe = []; p.dire(bytes([9, 0, 3]))
                 passe.append(l); vieux = passe[max(0, len(passe) - 1 - recul)]; x, y, z = moi[1:]; q = next((c for c in vieux if c[0] == cible and c[2] & 16), None); a = math.atan2(q[4] - y, q[3] - x) if q else 0

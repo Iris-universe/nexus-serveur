@@ -105,6 +105,10 @@ void __wrap_P_DamageMobj(mobj_t *t, mobj_t *i, mobj_t *s, int d) {
 boolean __real_P_TeleportMove(mobj_t *, fixed_t, fixed_t);
 boolean __wrap_P_TeleportMove(mobj_t *t, fixed_t x, fixed_t y) { boolean r = __real_P_TeleportMove(t, x, y); if (r && t->player) teleporte[t->player - players] = true; return r; }
 
+// Aucun mur entre ces deux places ?
+static boolean passe(intercept_t *q) { line_t *l = q->d.line; return (l->flags & ML_TWOSIDED) && !(l->flags & ML_BLOCKING); }
+static boolean degage(fixed_t x, fixed_t y, fixed_t u, fixed_t v) { return (x == u && y == v) || P_PathTraverse(x, y, u, v, PT_ADDLINES, passe); }
+
 // --- dire tout l'état ------------------------------------------------------------------------------------------------------
 static int niveau, *textures0, numero;
 static const char *texture_nom(int t) { return (const char *) textures[t]; }
@@ -160,8 +164,8 @@ int main(int argc, char **argv) {
             case 5: { int i = r8() & 3; if (!playeringame[i] || !players[i].mo) { playeringame[i] = true; players[i].playerstate = PST_REBORN; P_SpawnPlayer(&playerstarts[i]); } break; }
             case 6: { int i = r8() & 3; ordres[i].la = false; if (netgame && playeringame[i] && players[i].mo) { mobj_t *m = players[i].mo; m->player = NULL; players[i].mo = NULL; playeringame[i] = false; for (thinker_t *t = thinkercap.next; t != &thinkercap; t = t->next) if (t->function.acp1 == (actionf_p1) P_MobjThinker) { mobj_t *x = (mobj_t *) t; if (x->target == m) x->target = NULL; if (x->tracer == m) x->tracer = NULL; } for (int j = 0; j < numsectors; j++) if (sectors[j].soundtarget == m) sectors[j].soundtarget = NULL; P_RemoveMobj(m); } break; }
             case 7: if (gamestate == GS_INTERMISSION) G_WorldDone(); else if (gamestate == GS_FINALE) commencer(gameskill, 1, 1, netgame); break;
-            case 8: { int i = r8() & 3; fixed_t x = r32(), y = r32(); angle_t a = r32(); rep = 0; if (playeringame[i] && players[i].mo) { // quelqu'un s'y tient déjà ? juste à côté : arriver sur un autre le tuerait
-                static const int cote[9][2] = {{0, 0}, {40, 0}, {-40, 0}, {0, 40}, {0, -40}, {40, 40}, {-40, 40}, {40, -40}, {-40, -40}}; for (int k = 0; k < 9 && !rep; k++) { fixed_t u = x + cote[k][0] * FRACUNIT, v = y + cote[k][1] * FRACUNIT; if (!P_CheckPosition(players[i].mo, u, v)) continue; if (k && abs(tmfloorz - R_PointInSubsector(x, y)->sector->floorheight) > 24 * FRACUNIT) continue; rep = P_TeleportMove(players[i].mo, u, v); } } if (rep) { mobj_t *m = players[i].mo; m->z = m->floorz; m->angle = a; m->momx = m->momy = m->momz = 0; ordres[i].x = m->x; ordres[i].y = m->y; ordres[i].z = m->z; } teleporte[i] = false; break; }
+            case 8: { int i = r8() & 3; fixed_t x = r32(), y = r32(); angle_t a = r32(); fixed_t bx = r32(), by = r32(); rep = 0; if (playeringame[i] && players[i].mo) { // quelqu'un s'y tient déjà ? juste à côté : arriver sur un autre le tuerait
+                static const int cote[9][2] = {{0, 0}, {40, 0}, {-40, 0}, {0, 40}, {0, -40}, {40, 40}, {-40, 40}, {40, -40}, {-40, -40}}; for (int k = 0; k < 18 && !rep; k++) { if (k == 9) { x = bx; y = by; } fixed_t u = x + cote[k % 9][0] * FRACUNIT, v = y + cote[k % 9][1] * FRACUNIT; if (!P_CheckPosition(players[i].mo, u, v) || !degage(bx, by, u, v)) continue; if (abs(tmfloorz - R_PointInSubsector(bx, by)->sector->floorheight) > 24 * FRACUNIT) continue; rep = P_TeleportMove(players[i].mo, u, v); } } if (rep) { mobj_t *m = players[i].mo; m->z = m->floorz; m->angle = a; m->momx = m->momy = m->momz = 0; ordres[i].x = m->x; ordres[i].y = m->y; ordres[i].z = m->z; } teleporte[i] = false; break; }
             // pour les essais seulement : donner tout, ou ne rien craindre
             case 9: { int i = r8() & 3, t = r8(); player_t *p = &players[i]; if (t & 1) { for (int j = 0; j < NUMWEAPONS; j++) p->weaponowned[j] = true; for (int j = 0; j < NUMAMMO; j++) p->ammo[j] = p->maxammo[j]; for (int j = 0; j < NUMCARDS; j++) p->cards[j] = true; } if (t & 2) p->cheats |= CF_GODMODE; if (t & 4) G_ExitLevel(); break; }
             default: return 0;

@@ -37,7 +37,8 @@ impl Moteur {
     pub fn joindre(&mut self, i: usize) -> Result<Etat, String> { self.dire(&[5, i as u8]) }
     pub fn quitter(&mut self, i: usize) -> Result<Etat, String> { self.dire(&[6, i as u8]) }
     pub fn suite(&mut self) -> Result<Etat, String> { self.dire(&[7]) }
-    pub fn poser(&mut self, i: usize, x: i32, y: i32, a: u32) -> Result<Etat, String> { let mut b = vec![8, i as u8]; b.extend(x.to_le_bytes()); b.extend(y.to_le_bytes()); b.extend(a.to_le_bytes()); self.dire(&b) }
+    /// base : une place sûre (la porte) d'où l'on doit pouvoir venir sans traverser de mur.
+    pub fn poser(&mut self, i: usize, x: i32, y: i32, a: u32, base: [i32; 2]) -> Result<Etat, String> { let mut b = vec![8, i as u8]; b.extend(x.to_le_bytes()); b.extend(y.to_le_bytes()); b.extend(a.to_le_bytes()); for k in base { b.extend(k.to_le_bytes()); } self.dire(&b) }
     /// Pour les essais : 1 tout avoir, 2 ne rien craindre, 4 finir le niveau.
     pub fn tricher(&mut self, i: usize, quoi: u8) -> Result<Etat, String> { self.dire(&[9, i as u8, quoi]) }
 }
