@@ -58,7 +58,7 @@ public final class Visite {
         switch (o.get("t").getAsString()) {
             case "bienvenue" -> bienvenue(o); case "non" -> souci = Scene.texte(o.get("mot").getAsString(), 80); case "e" -> evenement(o);
             case "voyageur" -> { int i = o.get("id").getAsInt(); if (i != scene.moi && autres.size() < 256) { Autre a = new Autre(); a.forme = o.has("forme") ? scene.formes.indexOf(o.get("forme").getAsString()) : scene.formeVoyageur; autres.putIfAbsent(i, a); } } case "part" -> autres.remove(o.get("id").getAsInt()); case "dedans" -> dedans = true;
-            case "menu" -> menu = o; case "echo" -> { echo = (maintenant() - o.get("n").getAsDouble()) * 1000; if (echo >= 0 && echo < 2000) trajet = trajet < 0 ? echo / 1000 : trajet + (echo / 1000 - trajet) * .3; } case "regard" -> { if (chargee) regarder(o.get("lacet").getAsFloat()); }
+            case "issue" -> { if (issues.size() < 16) issues.add(new String[]{Scene.texte(o.get("quoi").getAsString(), 16), Scene.texte(o.get("heure").getAsString(), 16), Scene.texte(o.get("sceau").getAsString(), 64)}); } case "menu" -> menu = o; case "echo" -> { echo = (maintenant() - o.get("n").getAsDouble()) * 1000; if (echo >= 0 && echo < 2000) trajet = trajet < 0 ? echo / 1000 : trajet + (echo / 1000 - trajet) * .3; } case "regard" -> { if (chargee) regarder(o.get("lacet").getAsFloat()); }
             case "calques" -> calques(o.getAsJsonObject("c")); case "voile" -> { JsonArray a = o.getAsJsonArray("c"); for (int i = 0; i < 4; i++) voile[i] = Math.clamp(0f, 1f, a.get(i).getAsFloat()); clair = Math.clamp(0f, 1f, o.get("clair").getAsFloat()); } case "corps" -> { immobile = o.get("immobile").getAsBoolean(); if (o.has("oeil")) oeil = Math.clamp(.05f, 8f, o.get("oeil").getAsFloat()); } default -> { }
         }
     }
@@ -93,7 +93,12 @@ public final class Visite {
         JsonObject o = new JsonObject(); o.addProperty("t", "entre"); if (porte != null) { o.addProperty("porte", porte); o.add("p", liste(p)); o.add("v", liste(v)); } o.addProperty("lacet", lacet); ligne.dire(o);
     }
     private static JsonArray liste(double[] v) { JsonArray a = new JsonArray(); for (double x : v) a.add(x); return a; }
-    public void sortir() { voyage = false; dedans = false; menu = null; calques.clear(); voile[3] = 0; clair = 0; immobile = false; oeil = -1; JsonObject o = new JsonObject(); o.addProperty("t", "sors"); ligne.dire(o); }
+    /** Ce que l'univers dit d'une traversée (quoi, heure, sceau), à porter au Minecraft qui l'attend. */ public final Deque<String[]> issues = new ArrayDeque<>();
+    /** Une traversée : à qui il doit signer, son numéro, et la porte par où l'on ressort. */
+    public void passage(String de, String cle, String numero, String porte) { JsonObject o = new JsonObject(); o.addProperty("t", "passage"); o.addProperty("de", de); o.addProperty("cle", cle); o.addProperty("numero", numero); o.addProperty("porte", porte); ligne.dire(o); }
+    public void sortir() { sortir(null); }
+    /** par : la porte de sortie d'une traversée ; l'univers vérifie que nos derniers pas y mènent. */
+    public void sortir(String par) { voyage = false; dedans = false; menu = null; calques.clear(); voile[3] = 0; clair = 0; immobile = false; oeil = -1; JsonObject o = new JsonObject(); o.addProperty("t", "sors"); if (par != null) o.addProperty("porte", par); ligne.dire(o); }
     /** Avance d'autant de pas de 1/60 s que le temps passé. avance, cote : -1 à 1. */
     public void marcher(float avance, float cote, boolean saut, boolean course, float lacet) { marcher(avance, cote, (saut ? Pas.SAUT : 0) | (course ? Pas.COURSE : 0), lacet); }
     /** Un bouton touché entre deux pas, ou un choix : part avec le prochain, une seule fois. */ public int impulsions; public void choisir(int n) { impulsions = impulsions & 15 | (n & 15) << 4; }

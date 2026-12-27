@@ -77,7 +77,7 @@ final class Miroir {
     }
 
     // --- chez l'autre : prendre la vue -----------------------------------------------------------------------------------
-    private static boolean pret(ServerLevel l, net.minecraft.world.level.ChunkPos c, int r) {
+    static boolean pret(ServerLevel l, net.minecraft.world.level.ChunkPos c, int r) {
         l.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, c, r, c.getWorldPosition()); boolean ok = true;
         for (int x = -r; x <= r; x++) for (int z = -r; z <= r; z++) ok &= l.getChunkSource().getChunkNow(c.x + x, c.z + z) != null; return ok;
     }

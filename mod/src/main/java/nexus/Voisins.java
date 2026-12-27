@@ -98,6 +98,8 @@ public final class Voisins {
         try { Mac m = Mac.getInstance("HmacSHA256"); m.init(new SecretKeySpec(cle, "HmacSHA256")); m.update((quoi + "\n" + heure + "\n" + n + "\n" + de + "\n" + a + "\n").getBytes(StandardCharsets.UTF_8)); return HexFormat.of().formatHex(m.doFinal(corps)); }
         catch (GeneralSecurityException e) { throw new IllegalStateException(e); }
     }
+    /** Un mot qu'un univers confie à un joueur pour nous : signé pour cette traversée-là, il y a moins de deux minutes. */
+    static boolean scelle(Voisin v, String heure, String numero, String corps, String sceau) { return heure.matches("\\d{1,15}") && Math.abs(System.currentTimeMillis() - Long.parseLong(heure)) < 120_000 && egal(sceau, signer(v.secret, "issue", heure, numero, v.cle == null ? v.id : v.cle, Univers.id(), corps.getBytes(StandardCharsets.UTF_8))); }
     private static boolean egal(String a, String b) { return MessageDigest.isEqual(a.getBytes(StandardCharsets.UTF_8), b.getBytes(StandardCharsets.UTF_8)); }
     private static void repondre(HttpExchange x) {
         try (x) {
@@ -135,7 +137,7 @@ public final class Voisins {
     }
     private static String etat(Voisin v) {
         JsonObject o = new JsonObject(); o.addProperty("id", Univers.id()); o.addProperty("nom", Univers.nom()); JsonArray c = new JsonArray(); Univers.CAPACITES.forEach(c::add); o.add("capacites", c); o.addProperty("joueurs", !adresse().isEmpty()); o.addProperty("entree", adresse()); if (Multivers.prive()) o.addProperty("prive", true); if (Sceau.banni(v)) o.addProperty("ferme", true); if (!Origine.publique().isEmpty()) o.addProperty("cle", Origine.publique()); JsonArray l = new JsonArray();
-        for (ServerLevel w : serveur.getAllLevels()) { if (Miroir.cache(Acces.nom(w))) continue; JsonObject d = new JsonObject(); String i = Acces.nom(w); d.addProperty("id", i); d.addProperty("nom", Univers.nomDe(i)); JsonArray s = new JsonArray(); for (String k : List.of(Acces.SIMPLE, Acces.TABLETTE)) if (Acces.entrer(i, k)) s.add(k); d.addProperty("poids", Poids.de(w)); d.add("entrer", s); l.add(d); }
+        for (ServerLevel w : serveur.getAllLevels()) { if (Miroir.cache(Acces.nom(w))) continue; JsonObject d = new JsonObject(); String i = Acces.nom(w); d.addProperty("id", i); d.addProperty("nom", Univers.nomDe(i)); JsonArray s = new JsonArray(); for (String k : List.of(Acces.SIMPLE, Acces.TABLETTE, Acces.COULOIR)) if (Acces.entrer(i, k)) s.add(k); d.addProperty("poids", Poids.de(w)); d.add("entrer", s); l.add(d); }
         o.add("dimensions", l); return o.toString();
     }
     // --- préparer l'autre côté : les apparences de ses pièces arrivent pendant que la porte est ouverte ------------------------
@@ -226,7 +228,7 @@ public final class Voisins {
         CompoundTag t = lire(b); Adresse vers = Adresse.CODEC.parse(NbtOps.INSTANCE, t.get("vers")).getOrThrow(), retour = Adresse.CODEC.parse(NbtOps.INSTANCE, t.get("retour")).getOrThrow();
         UUID paire = t.hasUUID("paire") ? t.getUUID("paire") : null;
         return serveur.submit(() -> {
-            if (Sceau.banni(v)) return new Reponse(409, "scellé"); if (v.cle != null && (!retour.univers().equals(v.id) || !vers.bonne() || !atteignable(vers, v) || !Porte.peuEncore(serveur, v.id, paire))) return new Reponse(409, "trop de portes");
+            if (Sceau.banni(v)) return new Reponse(409, "scellé"); if (Couloirs.garde(serveur, vers.dimension(), vers.x(), vers.z(), Acces.TABLETTE) != null) return new Reponse(409, "gardé"); if (v.cle != null && (!retour.univers().equals(v.id) || !vers.bonne() || !atteignable(vers, v) || !Porte.peuEncore(serveur, v.id, paire))) return new Reponse(409, "trop de portes");
             ServerLevel l = vers.bonne() ? serveur.getLevel(vers.cle()) : null; boolean grand = t.contains("pupitre"); if (l == null || !Acces.entrer(vers.dimension(), grand ? Acces.SIMPLE : Acces.TABLETTE)) return new Reponse(409, "refusé");
             if (grand) {
                 float yaw = Math.abs(net.minecraft.util.Mth.wrapDegrees(t.getFloat("yaw"))) > 45 ? 90 : 0; Vec3 la = Porte.arrivee(l, vers); int w = t.contains("w") ? Math.clamp(t.getInt("w"), 1, Cadre.MAX) : 3, h = t.contains("h") ? Math.clamp(t.getInt("h"), Cadre.HAUT, Cadre.MAX) : 3; int[] d = Porte.place(l, la, yaw == 0, w, h);

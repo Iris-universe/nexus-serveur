@@ -88,6 +88,8 @@ impl Hote {
     }
     /// Un port d'ici qui mène chez cette clé.
     pub async fn vers(&self, k: &str, genre: &str) -> Option<u16> { self.demander(format!("vers {k} {genre}"), format!("porte {k} {genre}")).await?.parse().ok() }
+    /// La clé partagée avec celui-ci, s'il nous a déjà fait signe.
+    pub fn deja(&self, c: &str) -> Option<String> { self.secrets.lock().unwrap().get(c).cloned() }
     /// Le secret partagé avec cette clé ; il ne voyage jamais.
     pub async fn secret(&self, c: &str) -> Option<String> {
         if let Some(s) = self.secrets.lock().unwrap().get(c) { return Some(s.clone()); } let s = self.demander(format!("cle {c}"), format!("cle {c}")).await?;

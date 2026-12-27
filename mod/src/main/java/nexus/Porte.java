@@ -99,6 +99,15 @@ public class Porte extends Entity {
     public boolean voit() { return entityData.get(VOIT) || montre; }
     /** Seulement la fenêtre d'un autre Minecraft. */ public boolean fenetre() { return entityData.get(VOIT); }
     public Adresse vers() { return vers; }
+    // --- le bout d'un couloir (Couloirs) ---
+    private String couloir = ""; private boolean fond; String couloir() { return couloir; } /** La sortie, pas l'entrée. */ boolean fond() { return fond; }
+    /** null si elle est posée, sinon pourquoi non. */
+    static String couloir(ServerLevel l, Couloirs.Bout b, String univers, String nom, boolean fond) {
+        Adresse a = new Adresse(univers, "scene:" + b.scene(), 0, 0, 0, ""); String non = refus(l, Acces.COULOIR, a); if (non != null) return non; Porte p = new Porte(Registre.PORTE.get(), l); p.vers = a; p.libre = true; p.couloir = nom; p.fond = fond; p.entityData.set(SORTE, Acces.COULOIR); p.entityData.set(NOM, Voisins.nom(a)); p.entityData.set(OUVERTE, Couloirs.entrable(l.getServer(), nom, fond));
+        if (b.w() > 0) { p.entityData.set(LARGEUR, b.w()); p.entityData.set(HAUTEUR, b.h()); } p.moveTo(b.ou().x(), b.ou().y(), b.ou().z(), b.yaw(), 0); return l.addFreshEntity(p) ? null : "la porte n'a pas pu se poser";
+    }
+    /** Chez le joueur seulement : la forme d'un cadre là où est son corps. Jamais ajoutée au monde. */
+    public static Porte image(Level l, Vec3 ou, float yaw, int w, int h) { Porte p = new Porte(Registre.PORTE.get(), l); if (w > 0) { p.entityData.set(LARGEUR, w); p.entityData.set(HAUTEUR, h); } p.moveTo(ou.x, ou.y, ou.z, yaw, 0); p.setBoundingBox(p.makeBoundingBox()); p.montre = true; return p; }
 
     /** Un passage qui n'existe que le temps d'un envoi (Envoi) : jamais posé dans le monde. */
     static Porte passage(ServerLevel l, Vec3 ou, Adresse vers) { Porte p = new Porte(Registre.PORTE.get(), l); p.vers = vers; p.entityData.set(SORTE, Acces.TABLETTE); p.setPos(ou); return p; }
@@ -120,7 +129,7 @@ public class Porte extends Entity {
     static String refus(ServerLevel l, String sorte, Adresse vers) {
         if (!vers.bonne()) return "Cette adresse n'existe pas";
         if (!Acces.sortir(Acces.nom(l), sorte)) return "Rien ne s'allume ici : il faut la tablette";
-        if (vers.ici()) { if (l.getServer().getLevel(vers.cle()) == null) return "Cette dimension n'existe pas"; if (!Acces.entre(Acces.nom(l), vers.dimension(), sorte)) return "Seule la tablette mène là-bas"; return null; }
+        if (vers.ici()) { if (l.getServer().getLevel(vers.cle()) == null) return "Cette dimension n'existe pas"; if (!Acces.entre(Acces.nom(l), vers.dimension(), sorte)) return "Seule la tablette mène là-bas"; return Couloirs.garde(l.getServer(), vers.dimension(), vers.x(), vers.z(), sorte); }
         return Voisins.refus(vers, sorte);
     }
     static Vec3 surface(ServerLevel l, double x, double z) {
@@ -202,7 +211,8 @@ public class Porte extends Entity {
         if (pupitre == null && tickCount == 2) Toile.porte(this);
         // redite par le voisin après un redémarrage : une seule reste
         if (pupitre != null && !origine && tickCount % 20 == 3 && l.getEntitiesOfClass(Porte.class, getBoundingBox(), x -> x != this && paire.equals(x.paire) && !x.origine && x.getId() < getId()).size() > 0) { discard(); return; }
-        if (tickCount % 40 == 1) { boolean o = refus(l, sorte(), vers) == null; if (o != ouverte()) entityData.set(OUVERTE, o); }
+        if (!couloir.isEmpty() && !Couloirs.tient(this, couloir, fond)) { discard(); return; }
+        if (tickCount % 40 == 1) { boolean o = refus(l, sorte(), vers) == null && (couloir.isEmpty() || Couloirs.entrable(l.getServer(), couloir, fond)); if (o != ouverte()) entityData.set(OUVERTE, o); }
         boolean ailleurs = Scenes.est(vers);
         if (ailleurs || !scene().isEmpty()) {   // ce n'est pas un Minecraft : le jeu de chacun s'y relie, regarde et passe tout seul
             if (tickCount % 20 == 5) { String s = Scenes.entree(vers); if (!s.isEmpty() && !s.equals(scene())) entityData.set(SCENE, s); if (ouverte()) Preparation.viser(l, position(), 48, vers); } return;
@@ -281,12 +291,12 @@ public class Porte extends Entity {
     private void eteindre() { level().playSound(null, getX(), getY(), getZ(), SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(), SoundSource.BLOCKS, .6f, 1.5f); discard(); }
     /** Clic gauche : celle d'une tablette se referme. Un portail se ferme à son cadre. */
     @Override public boolean hurt(DamageSource s, float f) {
-        if (par != null || pupitre != null || grande()) return false; if (level().isClientSide || isRemoved()) return true;
+        if (par != null || pupitre != null || grande() || sorte().equals(Acces.COULOIR)) return false; if (level().isClientSide || isRemoved()) return true;
         if (!(s.getEntity() instanceof Player j) || !j.mayBuild()) return false;
         fermer(); return true;
     }
     @Override public boolean isPickable() { return !isRemoved() && !grande(); }
     @Override public Component getName() { return Component.literal(destination().isEmpty() ? "Porte" : destination()); }
-    @Override protected void addAdditionalSaveData(CompoundTag t) { t.putString("sorte", sorte()); t.putString("nom", destination()); t.putLong("fin", fin); t.putBoolean("libre", libre); if (pupitre != null) { t.putLong("pupitre", pupitre.asLong()); t.putBoolean("origine", origine); t.putInt("w", largeur()); t.putInt("h", hauteur()); t.putInt("aw", autreL); t.putInt("ah", autreH); } if (paire != null) t.putUUID("paire", paire); if (vers != null) Adresse.CODEC.encodeStart(NbtOps.INSTANCE, vers).ifSuccess(x -> t.put("vers", x)); }
-    @Override protected void readAdditionalSaveData(CompoundTag t) { entityData.set(SORTE, t.getString("sorte").equals(Acces.TABLETTE) ? Acces.TABLETTE : Acces.SIMPLE); entityData.set(NOM, t.getString("nom")); libre = t.getBoolean("libre"); pupitre = t.contains("pupitre") ? BlockPos.of(t.getLong("pupitre")) : null; origine = t.getBoolean("origine"); if (pupitre != null) { entityData.set(LARGEUR, t.contains("w") ? Math.clamp(t.getInt("w"), 1, Cadre.MAX) : 3); entityData.set(HAUTEUR, t.contains("h") ? Math.clamp(t.getInt("h"), Cadre.HAUT, Cadre.MAX) : 3); autreL = t.getInt("aw"); autreH = t.getInt("ah"); } fin = t.contains("fin") ? t.getLong("fin") : t.getInt("reste") > 0 ? System.currentTimeMillis() + t.getInt("reste") * 50L : 0; paire = t.hasUUID("paire") ? t.getUUID("paire") : null; vers = Adresse.CODEC.parse(NbtOps.INSTANCE, t.get("vers")).result().orElse(null); }
+    @Override protected void addAdditionalSaveData(CompoundTag t) { t.putString("sorte", sorte()); t.putString("nom", destination()); t.putLong("fin", fin); t.putBoolean("libre", libre); if (!couloir.isEmpty()) { t.putString("couloir", couloir); t.putBoolean("fond", fond); if (grande()) { t.putInt("w", largeur()); t.putInt("h", hauteur()); } } if (pupitre != null) { t.putLong("pupitre", pupitre.asLong()); t.putBoolean("origine", origine); t.putInt("w", largeur()); t.putInt("h", hauteur()); t.putInt("aw", autreL); t.putInt("ah", autreH); } if (paire != null) t.putUUID("paire", paire); if (vers != null) Adresse.CODEC.encodeStart(NbtOps.INSTANCE, vers).ifSuccess(x -> t.put("vers", x)); }
+    @Override protected void readAdditionalSaveData(CompoundTag t) { couloir = t.getString("couloir"); fond = t.getBoolean("fond"); entityData.set(SORTE, !couloir.isEmpty() ? Acces.COULOIR : t.getString("sorte").equals(Acces.TABLETTE) ? Acces.TABLETTE : Acces.SIMPLE); if (!couloir.isEmpty() && t.getInt("w") > 0) { entityData.set(LARGEUR, Math.clamp(t.getInt("w"), 1, Cadre.MAX)); entityData.set(HAUTEUR, Math.clamp(t.getInt("h"), Cadre.HAUT, Cadre.MAX)); } entityData.set(NOM, t.getString("nom")); libre = t.getBoolean("libre"); pupitre = t.contains("pupitre") ? BlockPos.of(t.getLong("pupitre")) : null; origine = t.getBoolean("origine"); if (pupitre != null) { entityData.set(LARGEUR, t.contains("w") ? Math.clamp(t.getInt("w"), 1, Cadre.MAX) : 3); entityData.set(HAUTEUR, t.contains("h") ? Math.clamp(t.getInt("h"), Cadre.HAUT, Cadre.MAX) : 3); autreL = t.getInt("aw"); autreH = t.getInt("ah"); } fin = t.contains("fin") ? t.getLong("fin") : t.getInt("reste") > 0 ? System.currentTimeMillis() + t.getInt("reste") * 50L : 0; paire = t.hasUUID("paire") ? t.getUUID("paire") : null; vers = Adresse.CODEC.parse(NbtOps.INSTANCE, t.get("vers")).result().orElse(null); }
 }
