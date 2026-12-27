@@ -28,7 +28,7 @@ def main(jar, quoi):
         # par le côté : d'une face à l'autre en ligne droite, on passerait la porte
         B.rcon("execute in minecraft:the_end run tp Essai 500.5 80 500.5 0 0"); time.sleep(2); B.rcon(f"execute in minecraft:overworld run tp Essai 622.5 {B.Y} 208.5 0 0"); time.sleep(2); B.rcon(f"execute in minecraft:overworld run tp Essai 622.5 {B.Y} 192.5 0 0"); time.sleep(1); k = quoi + "-" + ("devant" if lacet else "derriere"); E.poser(z) if lacet else B.rcon(f"execute in minecraft:overworld run tp Essai 610.5 {B.Y} {z} 0 0"); time.sleep(6)
         m = minecraft(k + "-dehors", la); h, l = m.shape; c = m[int(h * .47):int(h * .53), int(l * .47):int(l * .53)].mean(); ok(f"{quoi}, {face} : la porte montre l'autre monde", c < .1 < m.mean() * 10, f"(le mur se voit dans {m.mean():.0%} de l'image, {c:.0%} au milieu de la porte)")
-        r = suivre("attends 0.5", f"mc {lacet}", "attends 0.6", f"face {(lacet + 180) % 360} 1.6"); passe = ": passé" in r; ok(f"{quoi}, {face} : on passe", passe, "" if passe else r)
+        r = suivre("attends 0.5", f"mc {lacet}", "attends 0.6", "porte 1.6"); passe = ": passé" in r; ok(f"{quoi}, {face} : on passe", passe, "" if passe else r)
         if not passe: continue
         m = minecraft(k + "-dedans", ici); ok(f"{quoi}, {face} : en se retournant, on revoit Minecraft par la porte", .002 < m.mean() < .9, f"({m.mean():.1%} de l'image)")
         r = suivre("sort", fin=14); ok(f"{quoi}, {face} : on ressort par la même face", "revenu dans Minecraft" in r, "" if "revenu" in r else r)
