@@ -80,6 +80,9 @@ public final class Aisance {
     /** mixin/ip/PorteeMixin : jusqu'où on voit par une porte. Toujours au moins deux tronçons : la vue reste. */
     public static int porte(int v) { int c = REGLE.cran(); return Math.max(2, Math.min(v, c == 0 ? profil.porte : c < 3 ? Math.min(profil.porte, 3) : 2)); }
     public static int etages(int n) { return Math.max(1, Math.min(n, REGLE.cran() > 0 ? 1 : profil.etages)); }
+    /** Combien de portes montrent l'autre monde en direct dans une image (client/Vues) ; jamais moins d'une. */
+    public static int portes() { int c = REGLE.cran(); return c == 0 ? profil.portes : c < 3 ? Math.max(1, profil.portes / 2) : 1; }
+    /** Sons d'autres mondes en même temps (client/Ecoute). */ public static int voix() { return REGLE.cran() < 3 ? profil.voix : profil.voix / 2; }
     private static int creatures() { int c = REGLE.cran(); return c < 2 ? profil.creatures : c < 4 ? profil.creatures / 2 : profil.creatures / 4; }
     public static boolean shadersCoupes() { return profil == Profil.LEGER || REGLE.cran() >= 4; }
     private static int restent, minute;
