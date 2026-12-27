@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""banc.py : les images par seconde sur un VRAI PC modeste. Le serveur d'essai tourne ici, le jeu là-bas (Hibou : Ryzen 5 5500U, puce graphique intégrée, 8 Go), dans un conteneur, en 1080p, sans toucher à son écran.
+"""banc.py : les images par seconde sur un VRAI PC modeste. Le serveur d'essai et le jeu tournent là-bas (Hibou : Ryzen 5 5500U, puce graphique intégrée, 8 Go), dans un conteneur, en 1080p, sans toucher à son écran.
   banc.py fabriquer [MOD…]        le monde et ses scènes, une fois ; MOD : dossiers de ~/.cache/universel/mods, que le joueur n'aura pas
   banc.py servir monde|monde-mods le serveur d'essai, avec le monde déjà fait (JAR_SERVEUR= un autre mod)
   banc.py libre | rendre          arrêter les modèles de langue de Hibou (ils prennent sa mémoire graphique) | les remettre (de toute façon remis au bout de 90 min)
@@ -37,18 +37,19 @@ def fabriquer(mods):
     preparer(mods); (S / "libraries").unlink(); e = subprocess.run(["portable", "ssh-cmd"], capture_output=True, text=True).stdout.strip(); h = subprocess.run(["portable", "hote"], capture_output=True, text=True).stdout.strip()
     la(f"docker rm -f {C}s; mkdir -p {L}/serveur"); subprocess.run(["rsync", "-a", "--delete", "--exclude", "libraries", "-e", e, f"{S}/", f"{h}:{L}/serveur/"], check=True); subprocess.run(["rsync", "-a", "-e", e, f"{NF}/libraries", f"{h}:{L}/serveur/"], check=True)
     print(la(f"docker run -d --name {C}s --network host -v {L}/serveur:/s -w /s nexus-banc bash -c 'exec java -Dnexus.essai.voyage=banc-pc -Xmx2500M @$(ls libraries/net/neoforged/neoforge/*/unix_args.txt) nogui'")[:12])
-    v = subprocess.Popen(["bash", "-c", f'exec $(portable ssh-cmd) -N -L {RC}:127.0.0.1:{RC} "$(portable hote)"'], start_new_session=True)
+    v = subprocess.Popen(["bash", "-c", f'exec $(portable ssh-cmd | sed "s/^ssh/ssh -o ControlMaster=no -o ControlPath=none/") -N -L {RC}:127.0.0.1:{RC} "$(portable hote)"'], start_new_session=True)
     try: attendre(); decor(mods); rcon("save-all flush"); rcon("stop"); la(f"docker wait {C}s")
     except BaseException: print(la(f"docker logs --tail 15 {C}s 2>&1")); raise
-    finally: v.kill(); la(f"docker rm -f {C}s")
+    finally: os.killpg(v.pid, 15); la(f"docker rm -f {C}s")
     d = T / ("monde-mods" if mods else "monde"); shutil.rmtree(d, ignore_errors=True); subprocess.run(["rsync", "-a", "--exclude", "libraries", "-e", e, f"{h}:{L}/serveur/", f"{d}/"], check=True); (d / "libraries").symlink_to(NF / "libraries"); print("monde gardé :", d)
+def ssh(*o): return subprocess.Popen(["bash", "-c", f'exec $(portable ssh-cmd | sed "s/^ssh/ssh -o ControlMaster=no -o ControlPath=none/") -N -o ExitOnForwardFailure=yes {" ".join(o)} "$(portable hote)"'], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 def servir(quoi):
-    arreter_serveur(); d = T / quoi; a = next((NF / "libraries/net/neoforged/neoforge").glob("*/unix_args.txt")); jar = os.environ.get("JAR_SERVEUR")
+    """Le serveur tourne à côté du jeu, sur les fils 8 à 11 que le jeu n'a pas : le VPS est trop bridé pour tenir 20 tours par seconde. Il prend un peu de la mémoire et de la chaleur du PC : les chiffres sont donc plutôt pessimistes."""
+    arreter_serveur(); d = T / quoi; jar = os.environ.get("JAR_SERVEUR"); e = subprocess.run(["portable", "ssh-cmd"], capture_output=True, text=True).stdout.strip(); h = subprocess.run(["portable", "hote"], capture_output=True, text=True).stdout.strip()
     if jar: [x.unlink() for x in (d / "mods").glob("nexus-*.jar")]; shutil.copy(jar, d / "mods")
-    p = subprocess.Popen(["nice", JAVA, "-Dnexus.essai.voyage=banc-pc", f"-Xmx{os.environ.get('MEM_SERVEUR', '1600')}M", f"@{a}", "nogui"], cwd=d, stdout=open(T / "serveur.log", "w"), stderr=subprocess.STDOUT, start_new_session=True); (T / "serveur.pid").write_text(str(p.pid))
-    attendre(p); tunnel(); print("serveur prêt")
-def tunnel():
-    (T / "tunnel.pid").write_text(str(subprocess.Popen(["bash", "-c", f'exec $(portable ssh-cmd) -N -o ExitOnForwardFailure=yes -R {PORT}:127.0.0.1:{PORT} "$(portable hote)"'], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).pid))
+    subprocess.run(["rsync", "-a", "--delete", "--exclude", "libraries", "-e", e, f"{d}/", f"{h}:{L}/serveur/"], check=True)
+    la(f"docker run -d --name {C}s --network host --cpuset-cpus 8-11 -v {L}/serveur:/s -w /s nexus-banc bash -c 'exec java {os.environ.get('JVM_SERVEUR', '')} -Dnexus.essai.voyage=banc-pc -Xmx{os.environ.get('MEM_SERVEUR', '1500')}M @$(ls libraries/net/neoforged/neoforge/*/unix_args.txt) nogui'")
+    (T / "tunnel.pid").write_text(str(ssh("-L", f"{RC}:127.0.0.1:{RC}").pid)); attendre(); print("serveur prêt")
 def attendre(p=None):
     for _ in range(420):
         try: return rcon("list")
@@ -72,6 +73,7 @@ def decor(mods):
         rcon(*[f"setblock {775 + (i % 50)} {Y + (i // 2000)} {186 + (i // 50) % 40} {blocs[i % len(blocs)]}" for i in range(min(1600, 1600 if blocs else 0))])
         q = [e for e in os.environ.get("BETES", "naturalist:lion naturalist:bear naturalist:elephant naturalist:giraffe occultism:fae_foliot").split()]; rcon(*[f"summon {q[i % len(q)]} {778 + (i * 7) % 45} {Y + 1} {186 + (i * 13) % 38} {{PersistenceRequired:1b,Silent:1b}}" for i in range(80)])
 def arreter_serveur():
+    la(f"docker rm -f {C}s")
     for n in ("tunnel", "serveur"):
         f = T / f"{n}.pid"
         if f.exists():
@@ -85,7 +87,7 @@ def stats(l):
     if not l: return None
     s = sorted(l); n = len(s); return {"ips": round(1000 * n / sum(s), 1), "p99": s[min(n - 1, int(n * .99))], "pire": s[-1], "median": s[n // 2]}
 def jeu(a):
-    la(f"docker rm -f {C}; rm -rf {L}/m; mkdir -p {L}/m {L}/photos; cp {L}/mods-actuel/*.jar {L}/m/; cp {L}/outils/mesure.jar {L}/m/; cp -r {L}/mods-actuel/mcef-libraries {L}/m/")
+    la(f"docker rm -f {C}; rm -rf {L}/m {L}/photos/*; mkdir -p {L}/m {L}/photos; cp {L}/mods-actuel/*.jar {L}/m/; cp {L}/outils/mesure.jar {L}/m/; cp -r {L}/mods-actuel/mcef-libraries {L}/m/")
     for x in filter(None, (a.mods_moins or "").split(",")): la(f"rm -f {L}/m/{x}*.jar")
     if a.jar: la(f"rm -f {L}/m/nexus-*.jar"); subprocess.run(["portable", "envoyer", a.jar, f"{L}/m/{Path(a.jar).name}"], check=True, capture_output=True)
     opt = {"tutorialStep": "none", "onboardAccessibility": "false", "skipMultiplayerWarning": "true", "joinedFirstServer": "true", "maxFps": "260", "enableVsync": "false", "lang": "fr_fr", "pauseOnLostFocus": "false", "soundCategory_master": "0.0", "guiScale": "2"}
@@ -113,14 +115,14 @@ def jeu(a):
         a2 = time.time() * 1000 + dec
         if n == "marche": rcon(aller(n))
         else: rcon(aller(n)); time.sleep(.6)
-        x(f"import -version >/dev/null 2>&1; ffmpeg -loglevel error -y -f x11grab -video_size 1920x1080 -i $DISPLAY -frames:v 1 /banc/photos/{a.nom}-{n}.png")
+        x(f"ffmpeg -loglevel error -y -f x11grab -window_id $(xdotool search --name Minecraft | tail -1) -i $DISPLAY -frames:v 1 /banc/photos/{a.nom}-{n}.png")
         if n == "telephone": x("xdotool key Escape")
         fen[n] = (a0, a1, a2)
     suivi.kill(); m = la(f"cat {J}/mesure.txt"); subprocess.run(["portable", "recevoir", f"{L}/photos/{a.nom}-*.png", str(T)], capture_output=True); (T / f"{a.nom}.mesure").write_text(m); (T / f"{a.nom}.log").write_text(la(f"docker logs {C} 2>&1 | tail -3000"))
-    li = [l.split() for l in m.splitlines()]; sec = [(int(l[1]), l) for l in li if l[0] == "S" and len(l) > 9]; su = [list(map(float, l.split())) for l in (T / "suivi.txt").read_text().splitlines() if len(l.split()) >= 6]
+    li = [l.split() for l in m.splitlines()]; sec = [(int(l[1]), l) for l in li if l[0] == "S" and len(l) > 8]; su = [list(map(float, l.split())) for l in (T / "suivi.txt").read_text().splitlines() if len(l.split()) >= 6]
     nais = int(li[0][2]); res["jeu_visible_s"] = next((round((int(l[1]) - nais) / 1000, 1) for l in li if l[0] == "E" and l[2] == "jeu"), None)
     for n, (a0, a1, a2) in fen.items():
-        im = lambda u, v: [float(z) for t, l in sec if u + 1000 <= t <= v for z in l[9].split(",")]; g = [l for l in su if a0 <= l[0] <= a2]; k = [l for t, l in sec if a0 <= t <= a2]
+        im = lambda u, v: [float(z) for t, l in sec if u + 1000 <= t <= v for z in l[8].split(",")]; g = [l for l in su if a0 <= l[0] <= a2]; k = [l for t, l in sec if a0 <= t <= a2]
         res["scenes"][n] = {"fixe": stats(im(a0, a1)), "bouge": stats(im(a1, a2)), "puce_%": round(sum(l[1] for l in g) / max(1, len(g))), "graph_mo": round(max((l[2] + l[3] for l in g), default=0) / 1e6), "rss_mo": round(max((l[4] for l in g), default=0) / 1024), "coeurs": round((g[-1][5] - g[0][5]) / max(1, (g[-1][0] - g[0][0]) / 1000), 1) if len(g) > 1 else 0, "web_mo": round(max((l[6] for l in g if len(l) > 6), default=0) / 1024), "tas_min_mo": min((int(l[2]) for l in k), default=0), "tas_max_mo": max((int(l[2]) for l in k), default=0), "entites": int(k[-1][6]) if k else 0, "vue": int(k[-1][7]) if k else 0}
     (T / f"{a.nom}.json").write_text(json.dumps(res, indent=1)); a.garder or la(f"docker rm -f {C}"); tableau([a.nom])
 def tableau(noms):

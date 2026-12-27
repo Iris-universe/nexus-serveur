@@ -77,6 +77,8 @@ public final class Rendus {
         if (exige && !j.connection.hasChannel(Reseau.RenduVu.T)) { j.connection.disconnect(net.minecraft.network.chat.Component.literal("Cet univers a son propre rendu : il faut Nexus " + Nexus.version())); return; }
         ici.forEach((k, b) -> dire(j, k, b)); MIROIRS.forEach((k, b) -> dire(j, k, b));
     }
+    /** Cette dimension demande-t-elle un shader ? (la note de poids) */
+    static boolean aShader(net.minecraft.server.level.ServerLevel l) { JsonObject o = relire(de(l.dimension().location().toString())); return o != null && o.has("glsl"); }
     static byte[] de(String dimension) { return ici.getOrDefault(dimension, new byte[0]); }
     /** Le décor d'une porte vers une autre machine : le rendu de là-bas part aussitôt chez les joueurs, qui le préparent avant que la vue s'ouvre. */
     static void miroir(String cle, byte[] b, int x, int y, int z) {

@@ -59,7 +59,7 @@ public final class Arrivee implements Etranger.Jeu {
     private record Ouvert(byte[] fiche, Paquet paquet, Images.Pretes images) {}
     private static void ouvrir(Attente t) {
         byte[] f = t.tf, p = t.tp; t.tf = t.tp = null; Minecraft mc = Minecraft.getInstance(); int mip = Images.mip();
-        CompletableFuture.supplyAsync(() -> { try { var q = new Paquet(p); return new Ouvert(Accueil.gonfler(f, FICHE_OUVERTE), q, Images.preparer(q, mip)); } catch (Exception e) { throw new CompletionException(e); } }).whenCompleteAsync((o, e) -> { if (e != null) refuser(t.suite, String.valueOf((e.getCause() == null ? e : e.getCause()).getMessage())); else fini(t, o); }, mc);
+        CompletableFuture.supplyAsync(() -> { try { var q = new Paquet(p); var pc = nexus.client.aisance.Aisance.profil(); q.alleger(pc.image, pc.pixels * 1_000_000L); return new Ouvert(Accueil.gonfler(f, FICHE_OUVERTE), q, Images.preparer(q, mip)); } catch (Exception e) { throw new CompletionException(e); } }).whenCompleteAsync((o, e) -> { if (e != null) refuser(t.suite, String.valueOf((e.getCause() == null ? e : e.getCause()).getMessage())); else fini(t, o); }, mc);
     }
     /** Sur le fil du dessin. */
     private static void fini(Attente t, Ouvert o) {

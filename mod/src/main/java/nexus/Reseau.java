@@ -190,9 +190,9 @@ public final class Reseau {
         @Override public Type<OuvrageGeste> type() { return T; }
     }
 
-    /** Un endroit de la liste de la tablette. `univers` vide = ce serveur ; `univers2` = son nom à lire. */
-    public record Lieu(String univers, String dimension, String nom, String univers2, boolean ok) {
-        static final StreamCodec<ByteBuf, Lieu> C = StreamCodec.composite(COURT, Lieu::univers, COURT, Lieu::dimension, COURT, Lieu::nom, COURT, Lieu::univers2, ByteBufCodecs.BOOL, Lieu::ok, Lieu::new);
+    /** Un endroit de la liste de la tablette. `univers` vide = ce serveur ; `univers2` = son nom à lire. `poids` : Poids. */
+    public record Lieu(String univers, String dimension, String nom, String univers2, boolean ok, int poids) {
+        static final StreamCodec<ByteBuf, Lieu> C = StreamCodec.composite(COURT, Lieu::univers, COURT, Lieu::dimension, COURT, Lieu::nom, COURT, Lieu::univers2, ByteBufCodecs.BOOL, Lieu::ok, ByteBufCodecs.VAR_INT, Lieu::poids, Lieu::new);
     }
     public record Lieux(String sorte, List<Lieu> liste, String mot) implements CustomPacketPayload {
         static final Type<Lieux> T = Reseau.type("lieux");

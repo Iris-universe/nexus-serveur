@@ -28,6 +28,26 @@ public class Paquet implements PackResources {
         }
         Etranger.LOG.info("Images et sons ouverts : {} fichiers, {} Mo, {} Mpixels, refusés {}", f.size(), total >> 20, pixels >> 20, refus);
     }
+    /** Ce que ce PC accepte d'images (client/aisance) : les plus grandes sont réduites de moitié, autant de fois qu'il faut. Le serveur n'y peut rien, et l'univers reste entier. Sur n'importe quel fil. */
+    void alleger(int cote, long budget) {
+        var l = new ArrayList<nexus.client.aisance.Reduction.Image>(); f.forEach((k, b) -> { if (k.endsWith(".png")) { var d = java.nio.ByteBuffer.wrap(b, 16, 8); l.add(new nexus.client.aisance.Reduction.Image(k, d.getInt(), d.getInt())); } });
+        var plan = nexus.client.aisance.Reduction.plan(l, cote, budget); if (plan.isEmpty()) return; long t = System.nanoTime(); int[] n = {0};
+        plan.entrySet().parallelStream().limit(100_000).forEach(e -> { try { byte[] m = f.get(e.getKey() + ".mcmeta"), mm = m == null ? null : animation(m, 1 << e.getValue()); if (m != null && mm == null) return; byte[] b = moitie(f.get(e.getKey()), 1 << e.getValue()); synchronized (n) { f.replace(e.getKey(), b); if (mm != null) f.replace(e.getKey() + ".mcmeta", mm); n[0]++; } } catch (IOException | RuntimeException x) { Etranger.LOG.warn("Image {} pas réduite : {}", e.getKey(), x.toString()); } });
+        Etranger.LOG.info("Images réduites pour ce PC : {} sur {}, en {} ms", n[0], l.size(), (System.nanoTime() - t) / 1_000_000);
+    }
+    /** Les pas d'une animation, s'ils sont écrits, se réduisent avec elle ; null : ils ne se divisent pas, l'image reste entière. */
+    private static byte[] animation(byte[] m, int k) {
+        var o = com.google.gson.JsonParser.parseString(new String(m, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject(); if (!o.has("animation")) return m; var a = o.getAsJsonObject("animation");
+        for (String c : List.of("width", "height")) if (a.has(c)) { int v = a.get(c).getAsInt(); if (v % k != 0) return null; a.addProperty(c, v / k); } return o.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    }
+    /** La moyenne de chaque carré de k points, les points transparents ne comptant pas dans la couleur. */
+    private static byte[] moitie(byte[] b, int k) throws IOException {
+        try (var a = com.mojang.blaze3d.platform.NativeImage.read(b); var r = new com.mojang.blaze3d.platform.NativeImage(a.getWidth() / k, a.getHeight() / k, false)) {
+            for (int y = 0; y < r.getHeight(); y++) for (int x = 0; x < r.getWidth(); x++) { long s0 = 0, s1 = 0, s2 = 0, s3 = 0; for (int j = 0; j < k; j++) for (int i = 0; i < k; i++) { int p = a.getPixelRGBA(x * k + i, y * k + j), w = p >>> 24; s0 += (long) (p & 255) * w; s1 += (long) (p >> 8 & 255) * w; s2 += (long) (p >> 16 & 255) * w; s3 += w; }
+                r.setPixelRGBA(x, y, s3 == 0 ? 0 : (int) (s3 / (k * k)) << 24 | (int) (s2 / s3) << 16 | (int) (s1 / s3) << 8 | (int) (s0 / s3)); }
+            return r.asByteArray();
+        }
+    }
     static String verifier(String n, byte[] b) throws IOException {
         if (n.endsWith(".png")) { if (b.length < 33 || b[0] != (byte) 0x89 || b[1] != 'P' || b[2] != 'N' || b[3] != 'G') return "image fausse"; var d = new DataInputStream(new ByteArrayInputStream(b, 16, 8)); int l = d.readInt(), h = d.readInt(); return l < 1 || h < 1 || l > IMAGE || h > IMAGE * 4 ? "image démesurée" : null; }
         if (n.endsWith(".ogg")) return b.length < 4 || b[0] != 'O' || b[1] != 'g' || b[2] != 'g' ? "son faux" : null;

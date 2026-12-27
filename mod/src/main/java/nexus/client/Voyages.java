@@ -38,7 +38,7 @@ public final class Voyages {
             for (int i = 0; i < 6 && i + haut0 < v.liste().size(); i++) {
                 int k = i + haut0, y = gy + 28 + i * 26; var l = v.liste().get(k); boolean s = l.ok() && mx >= gx + 8 && mx < gx + 186 && my >= y && my < y + 24;
                 g.fill(gx + 8, y, gx + 186, y + 24, s ? Ecrans.SURVOL : Ecrans.CARTE); g.renderOutline(gx + 8, y, 178, 24, k == choix ? Ecrans.VIF : Ecrans.TRAIT);
-                serre(g, l.nom(), gx + 14, y + 4, 166, l.ok() ? Ecrans.CLAIR : 0xFF4A5470); serre(g, l.ok() ? l.univers2() : l.univers2() + " · fermé", gx + 14, y + 14, 166, l.ok() ? Ecrans.GRIS : 0xFF4A5470);
+                serre(g, l.nom(), gx + 14, y + 4, 166, l.ok() ? Ecrans.CLAIR : 0xFF4A5470); if (l.ok() && l.poids() > 0) { String p = Poids.nom(l.poids()); g.drawString(net.minecraft.client.Minecraft.getInstance().font, p, gx + 180 - net.minecraft.client.Minecraft.getInstance().font.width(p), y + 14, l.poids() == 1 ? 0xFF6BCB77 : l.poids() == 2 ? 0xFFFFC46B : 0xFFFF6A5C, false); } serre(g, l.ok() ? l.univers2() : l.univers2() + " · fermé", gx + 14, y + 14, l.poids() > 0 ? 130 : 166, l.ok() ? Ecrans.GRIS : 0xFF4A5470);
                 if (l.ok()) zones.add(new Zone(gx + 8, y, 178, 24, () -> choix = k));
             }
             t(g, "X", gx + 200, gy + 33, Ecrans.GRIS); t(g, "Y (vide : surface)", gx + 200, gy + 63, Ecrans.GRIS); t(g, "Z", gx + 200, gy + 93, Ecrans.GRIS);
