@@ -70,7 +70,7 @@ public final class Volumes {
 
     /** Les tronçons couverts par du vrai terrain, dans un carré de C × C qui se répète autour de (cx, cz) : le panorama en mailles n'y va pas. */
     static void couvrir(String d, boolean[] ou, int C, int cx, int cz) {
-        var e = etat(); if (e == null) return; for (var i : e.entrySet()) { var k = i.getKey(); Bout b = i.getValue(); if (!b.pret || b.la == null || image - b.vu > 1000 || !k.dimension().equals(d)) continue; int n = b.chunks, x0 = k.x() * n, z0 = k.z() * n; for (int z = Math.max(z0, cz - C / 2 + 1); z < Math.min(z0 + n, cz + C / 2); z++) for (int x = Math.max(x0, cx - C / 2 + 1); x < Math.min(x0 + n, cx + C / 2); x++) if (b.la[(z - z0) * n + x - x0]) ou[(z & C - 1) * C + (x & C - 1)] = true; }
+        var e = etat(); if (e == null || simple) return; for (var i : e.entrySet()) { var k = i.getKey(); Bout b = i.getValue(); if (!b.pret || b.la == null || image - b.vu > 1000 || !k.dimension().equals(d)) continue; int n = b.chunks, x0 = k.x() * n, z0 = k.z() * n; for (int z = Math.max(z0, cz - C / 2 + 1); z < Math.min(z0 + n, cz + C / 2); z++) for (int x = Math.max(x0, cx - C / 2 + 1); x < Math.min(x0 + n, cx + C / 2); x++) if (b.la[(z - z0) * n + x - x0]) ou[(z & C - 1) * C + (x & C - 1)] = true; }
     }
 
     // --- dessiner ---------------------------------------------------------------------------------------------------------------
