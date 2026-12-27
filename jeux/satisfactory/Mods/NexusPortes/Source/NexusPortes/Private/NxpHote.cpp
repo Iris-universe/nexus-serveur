@@ -22,7 +22,7 @@
 #include "Buildables/FGBuildableWalkway.h"
 #include "Buildables/FGBuildableWire.h"
 #include "Components/InstancedStaticMeshComponent.h"
-#include "Components/SplineComponent.h"
+#include "FGSplineBuildableInterface.h"
 #include "Components/StaticMeshComponent.h"
 #include "Dom/JsonObject.h"
 #include "Engine/BlueprintGeneratedClass.h"
@@ -116,10 +116,18 @@ void FNxpHote::Rampe(const FTransform& T, const FBox& B)
 	const FQuat R(FVector::UpVector, I * UE_DOUBLE_HALF_PI); const FVector S = B.GetSize(); const bool bCroise = I & 1; const FVector H(bCroise ? S.Y / 2 : S.X / 2, bCroise ? S.X / 2 : S.Y / 2, 0); const double Bas = FMath::Max(B.Min.Z, FMath::Min(Z[I], Z[(I + 2) % 4]) - Monte * .1);
 	const FTransform N(R, FVector(K.X, K.Y, 0)); if (Bas > B.Min.Z + 5) Bloc(BLOC, T, FBox(B.Min, FVector(B.Max.X, B.Max.Y, Bas))); Bloc(RAMPE, N * T, FBox(FVector(-H.X, -H.Y, Bas), FVector(H.X, H.Y, B.Max.Z)));
 }
-void FNxpHote::Fil(const USplineComponent* S, uint8 Genre, uint16 Id, bool bMarche)
+/// Une courbe : ses points enregistrés, toujours là ; le composant qui la dessine, pas forcément.
+void FNxpHote::Fil(const TArray<FSplinePointData>& S, const FTransform& O, uint8 Genre, uint16 Id, bool bMarche)
 {
-	if (!S) return; const double G = S->GetSplineLength(); const int32 N = FMath::Clamp(FMath::CeilToInt(G / 200), 1, 80);
-	for (int32 I = 0; I < N; I++) { const FVector P = S->GetLocationAtDistanceAlongSpline(G * I / N, ESplineCoordinateSpace::World), Q = S->GetLocationAtDistanceAlongSpline(G * (I + 1) / N, ESplineCoordinateSpace::World); const double D = FVector::Dist(P, Q); if (D < 2 || !Proche(Porte, P)) continue; const FTransform T(FRotationMatrix::MakeFromXZ(Q - P, FVector::UpVector).ToQuat(), (P + Q) / 2); if (Genre == TAPIS) Bloc(TAPIS, T, FBox(FVector(-D / 2, -80, -35), FVector(D / 2, 80, 5)), Id, bMarche); else Bloc(TUYAU, T, FBox(FVector(-D / 2, -65, -65), FVector(D / 2, 65, 65))); }
+	for (int32 K = 0; K + 1 < S.Num() && K < 40; K++)
+	{
+		const FSplinePointData &A0 = S[K], &A1 = S[K + 1]; const int32 N = FMath::Clamp(FMath::CeilToInt(FVector::Dist(A0.Location, A1.Location) / 200), 1, 40); FVector P = O.TransformPosition(A0.Location);
+		for (int32 I = 1; I <= N; I++)
+		{
+			const FVector Q = O.TransformPosition(FMath::CubicInterp(A0.Location, A0.LeaveTangent, A1.Location, A1.ArriveTangent, double(I) / N)); const double D = FVector::Dist(P, Q);
+			if (D >= 2 && Proche(Porte, P)) { const FTransform T(FRotationMatrix::MakeFromXZ(Q - P, FVector::UpVector).ToQuat(), (P + Q) / 2); if (Genre == TAPIS) Bloc(TAPIS, T, FBox(FVector(-D / 2, -80, -35), FVector(D / 2, 80, 5)), Id, bMarche); else Bloc(TUYAU, T, FBox(FVector(-D / 2, -65, -65), FVector(D / 2, 65, 65))); } P = Q;
+		}
+	}
 }
 uint16 FNxpHote::Vivant(AActor* Q, int32 F, float Allure, const FString& Nom) { if (Vivants.Num() >= VIVANTS) return 0; FVivant V; V.A = Q; V.Faux = F; V.Allure = Allure; Vivants.Add(V); const uint16 Id = uint16(Vivants.Num()); if (!Nom.IsEmpty()) Noms.Add(Id, Nom.Left(40)); return Id; }
 static FString NomDe(const AFGBuildable* B) { if (const FTextProperty* P = FindFProperty<FTextProperty>(B->GetClass(), TEXT("mDisplayName"))) return P->GetPropertyValue_InContainer(B).ToString(); return FString(); }
@@ -129,8 +137,8 @@ static float Marche(const AActor* Q) { if (const AFGBuildableConveyorBase* C = C
 void FNxpHote::Batiment(const AFGBuildable* C, AActor* Ac, const FTransform& T)
 {
 	if (C->IsA<AFGBuildableWire>()) return; const FString N = C->GetClass()->GetName(); const auto A_ = [&N](const TCHAR* X) { return N.Contains(X); };
-	if (const AFGBuildableConveyorBelt* Co = Cast<AFGBuildableConveyorBelt>(C)) { if (Ac) { const float V = Marche(Ac); Fil(Co->GetSplineComponent(), TAPIS, Vivant(Ac, -1, V, FString()), V > 0); } return; }
-	if (const AFGBuildablePipeBase* Pi = Cast<AFGBuildablePipeBase>(C)) { if (Ac) Fil(Pi->GetSplineComponent(), TUYAU, 0, false); return; }
+	if (const AFGBuildableConveyorBelt* Co = Cast<AFGBuildableConveyorBelt>(C)) { if (Ac) { const float V = Marche(Ac); Fil(Co->GetSplinePointData(), T, TAPIS, Vivant(Ac, -1, V, FString()), V > 0); } return; }
+	if (const AFGBuildablePipeBase* Pi = Cast<AFGBuildablePipeBase>(C)) { if (Ac) Fil(Pi->GetSplinePointData(), T, TUYAU, 0, false); return; }
 	if (C->IsA<AFGBuildableRailroadTrack>()) return;
 	// sa taille : celle de ce qu'il montre ; sinon la place que le jeu lui réserve
 	FBox B(ForceInit); const auto Voir = [&B](const UStaticMesh* Me, const FTransform& R) { if (Me) B += Me->GetBoundingBox().TransformBy(R); };
