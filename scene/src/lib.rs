@@ -23,3 +23,7 @@ pub mod arbre;
 pub mod serveur;
 /// L'univers entier est un nid de Tic : son corps, ses voisins, ce qu'il sent.
 pub mod tic;
+/// Lire une scène reçue.
+pub mod lecture;
+/// Visiter un univers : le client, sans moteur.
+pub mod visite;
