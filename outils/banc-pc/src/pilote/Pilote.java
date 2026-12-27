@@ -12,7 +12,7 @@ import nexus.client.Ailleurs;
 import nexus.scene.*;
 
 /** Un joueur de banc : il suit une feuille de route (-Dpilote=FICHIER, relue dès qu'elle paraît) avec de vraies touches (xdotool) et un regard qui tourne doucement. Jamais dans le modpack.
- * mc Z (avancer jusqu'à la porte) · va X Z · face DEGRÉS SECONDES · tire SECONDES · attends S · touche K · dit MOT */
+ * mc Z (avancer jusqu'à la porte) · va X Z · face DEGRÉS SECONDES · tire SECONDES · attends S · touche K · clic X Y (depuis le milieu) · dit MOT */
 @Mod(value = "pilote", dist = Dist.CLIENT)
 public final class Pilote {
     private final Path feuille = Path.of(System.getProperty("pilote", "pilote.txt")); private final Deque<String[]> suite = new ArrayDeque<>(); private final Set<String> tenues = new HashSet<>(); private long avant, debut; private double tourne; private PrintWriter j;
@@ -35,6 +35,8 @@ public final class Pilote {
             case "tire" -> { tenir("w", false); if (v == null) { suivant("dehors"); return; } var o = v.pieds(); Peintre.Dresse m = null; double pres = 30; for (var c : List.copyOf(v.dresses(v.heure()))) { double d = Math.hypot(c.x() - o.x, c.z() - o.z); if ((c.drapeaux() & 8) != 0 && d < pres && Math.abs(c.y() - o.y) < 3) { pres = d; m = c; } } if (m != null && regarder(mc, Math.toDegrees(Math.atan2(-(m.x() - o.x), m.z() - o.z) + tour()), dt, 260)) v.impulsions |= Pas.AGIR; if (s > Double.parseDouble(q[1]) || m == null && s > .6) suivant(m == null ? "plus personne" : "encore là"); }
             case "attends" -> { tenir("w", false); tourne = 0; if (s > Double.parseDouble(q[1])) suivant("ok"); }
             case "touche" -> { x("key", q[1]); suivant("ok"); }
+            // la souris de X fait tomber Xwayland dans un menu : on donne le clic au menu lui-même. X Y depuis le milieu de l'écran
+            case "clic" -> { var m = mc.screen; if (m == null) { suivant("pas de menu"); return; } double x = m.width / 2. + Double.parseDouble(q[1]), y = m.height / 2. + Double.parseDouble(q[2]); boolean b = m.mouseClicked(x, y, 0); suivant(b ? "pris" : "rien là"); }
             default -> suivant("?");
         }
     }
