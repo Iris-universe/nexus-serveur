@@ -93,3 +93,6 @@ Il dort mais ne s'éteint pas : il vit dans le même programme que le serveur, e
 - **Plus de deux joueurs avec le jumeau**, et le retour du vrai écran quand l'autre joueur ferme le sien : pas essayés.
 - **Le jumeau n'est pas dans le mod publié.** Sans lui, un univers à mods montre ses blocs, mais ses bêtes ne sont que des contours ou des silhouettes ; les blocs dont le modèle est fabriqué par du code Java (tuyaux de Mekanism) restent en damier violet.
 - **Mémoire des univers visités** : bornée pendant la partie, rendue seulement en revenant au menu.
+
+## Deux mondes qui se rencontrent, profil beau (0.74.1)
+Même machine, sans shaders, vue du serveur à 8 tronçons. Terrain ordinaire : 300 images par seconde immobile, 228 en tournant. Sous un plan de rencontre, l'autre monde dessiné au-dessus de la tête : 296 à 300 immobile, 232 à 242 en tournant. Le second monde ne coûte donc presque rien ici.

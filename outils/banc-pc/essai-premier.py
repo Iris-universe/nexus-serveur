@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Ce que son premier vrai essai a montré le 27/12/2026 (0.74.0, RTX 3070), rejoué sur Hibou avec un vrai jeu : gels à chaque écran, monde qui se retourne sans fin au plan de rencontre, image à l'envers pendant une visite.
   nexus-banc prendre 30 hibou, puis : essai-premier.py MOD.jar [NOM]     (2 min ; code 1 si un point rate)
-  -- d'autres options de banc.py jeu à la suite de NOM ; ex. --jvm -Dnexus.essai.sans-navigateur=true
+  -- d'autres options de banc.py jeu à la suite de NOM ; ex. --jvm=-Dnexus.essai.sans-navigateur=true
 Le monde d'essai : l'overworld et l'End se rencontrent à y = 152, juste au-dessus des têtes, et l'usine (scene/) derrière une porte."""
 import importlib.util, json, os, re, shutil, subprocess, sys, time
 from pathlib import Path
