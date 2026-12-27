@@ -3,7 +3,6 @@ camera -600 0 160 0 0
 touche J
 choix usine
 choix Freedoom
-choix Rouille
 photo 1-menu
 camera -350 0 160 0 0
 touche Enter
