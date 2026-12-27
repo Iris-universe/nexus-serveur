@@ -376,6 +376,19 @@ Un univers est un dossier `univers/` à côté du monde. `exemples/jardin` est u
 - **`ciels`** (`ciel@1`) : par nom d'`effects` d'un type de dimension : `nuages` `sol` `genre` (`normal`, `fin`, `aucun`) `eclaire` `ambiante` `teinte` `brume`.
 - **`particules`** (`particules@1`) : `{bloc, quoi, chance, x, y, z, vx, vy, vz}` ; des formules avec `h1 h2 h3` (hasards) et `dx dy dz` (une face au hasard).
 
+### Voir plus loin que les chunks (`Panorama`, `client/Panoramas`, capacité `panorama@1`)
+
+Le serveur n'envoie que les chunks proches ; le reste du paysage se dessine quand même, en grosses mailles. Dans `regles.json` : `"panoramas": [{"dimension": "x:plaine", "portee": 1024}]` (128 à 2048 blocs).
+
+- **Aucun chunk n'est créé.** Le serveur calcule des carrés de 64 × 64 mailles (2 à 32 blocs de côté selon l'éloignement) : une hauteur et une couleur par maille, environ 2,5 Ko le carré compressé, une seule fois, dans un fil de fond de basse priorité. Le jeu demande ceux qui lui manquent (40 par seconde au plus).
+- **Sans rien d'autre à écrire**, les hauteurs viennent du générateur de la dimension et les couleurs de ses biomes. Un mod du serveur qui connaît son relief va bien plus vite et plus juste : `Panorama.source(dimension, monde -> carre -> …)`, à dire avant le démarrage. Appelé hors du fil du jeu : ne rien y lire du monde vivant.
+- **Deux mondes qui se rencontrent** : si les deux ont un panorama, l'autre est dessiné tête en bas dans la même image. Les montagnes qui percent le plan se rejoignent sans rien de plus. Vu aussi par une porte.
+- **Le raccord** : le panorama s'efface sous les tronçons déjà affichés depuis un moment, sauf sur la dernière rangée, où il passe dessous pour boucher les différences de hauteur. Sa profondeur est celle d'un point deux fois plus loin : toujours derrière les vrais blocs, jamais coupé au fond. La brume des vrais blocs devient la sienne.
+- **Selon le PC** (`Aisance.panorama`) : 512 blocs en léger, 1024 en normal, la portée demandée en beau ; moitié moins quand ça rame, puis plus rien. F9 jusqu'à « aucun » le coupe. `/qualite` dit ce qui est dessiné, `/nexus panorama` ce que ça coûte au serveur.
+- **Pas là** : avec un paquet de shaders allumé (Iris), par la porte d'un autre serveur (on n'en reçoit qu'un décor), et ce que les joueurs ont bâti au loin.
+- **Écarté** : Distant Horizons (LGPL) s'annonce incompatible avec Immersive Portals et demanderait un mod et des chunks de plus ; Voxy est pour Fabric, tous droits réservés.
+- Essais : `EssaisPanorama`.
+
 ### Ce qu'un joueur ressent (`Ressenti`, `client/Ressentis`, `client/Oreille`, `client/Regard`, capacité `ressenti@1`)
 
 Le son et l'image d'UN joueur changent un moment ; les autres n'en voient rien. Dans `regles.json` (`ressentis`, une liste), ou un fichier par ressenti : `ressentis/NOM.json` dans l'univers, `nexus/ressentis/NOM.json` dans le jar d'un mod du serveur.
