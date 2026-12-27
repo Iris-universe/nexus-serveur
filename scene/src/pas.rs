@@ -8,6 +8,8 @@ pub const COURSE: u8 = 2;
 /// Pour les jeux : l'action principale (clic gauche), se servir, puis un choix de 1 à 12 dans les quatre bits du haut (7 premiers : les chiffres ; 11 et 12 : la molette).
 pub const AGIR: u8 = 4;
 pub const SERVIR: u8 = 8;
+/// L'horloge d'une boîte qui bouge d'elle-même (choses.rs) : `dir` est sa vitesse.
+pub const MOBILE: u16 = 65535;
 
 #[derive(Clone, Debug)]
 pub struct Reglages { pub largeur: f64, pub hauteur: f64, pub oeil: f64, pub marche: f64, pub course: f64, pub saut: f64, pub gravite: f64, pub accel_sol: f64, pub accel_air: f64, pub marche_haute: f64,
@@ -27,12 +29,12 @@ pub struct Corps { pub p: [f64; 3], pub v: [f64; 3], pub sol: bool, pub porte: [
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Commande { pub seq: u32, pub avance: i8, pub cote: i8, pub boutons: u8, pub lacet: f32, /** Où l'on vise, vers le haut : pour nager et tirer. */ pub tangage: f32, /** L'heure de ce que le joueur voyait : pour juger un tir. Le serveur seul la garde. */ pub vue: f64, /** L'heure de ce pas pour lui : ce qui bouge y est au même endroit que quand il l'a fait. Zéro s'il ne l'a pas dite. */ pub heure: f64 }
 
-fn glisse(p: &[f64; 3], r: &Reglages, axe: usize, mut d: f64, boites: &[Boite]) -> (f64, Option<usize>) {
+fn glisse(p: &[f64; 3], r: &Reglages, axe: usize, mut d: f64, boites: &[Boite], choses: &[Boite]) -> (f64, Option<usize>) {
     let l = r.largeur / 2.0;
     let (a, b) = ([p[0] - l, p[1], p[2] - l], [p[0] + l, p[1] + r.hauteur, p[2] + l]);
     let (u, w) = ((axe + 1) % 3, (axe + 2) % 3);
     let mut qui = None;
-    for (i, x) in boites.iter().enumerate() {
+    for (i, x) in boites.iter().chain(choses).enumerate() {
         if b[u] <= x.a[u] + E || a[u] >= x.b[u] - E || b[w] <= x.a[w] + E || a[w] >= x.b[w] - E { continue; }
         if d > 0.0 && b[axe] <= x.a[axe] + E { let m = (x.a[axe] - b[axe]).max(0.0); if m < d { d = m; qui = Some(i); } }
         if d < 0.0 && a[axe] >= x.b[axe] - E { let m = (x.b[axe] - a[axe]).min(0.0); if m > d { d = m; qui = Some(i); } }
@@ -40,7 +42,24 @@ fn glisse(p: &[f64; 3], r: &Reglages, axe: usize, mut d: f64, boites: &[Boite]) 
     (d, qui)
 }
 
-pub fn pas(c: &mut Corps, k: &Commande, r: &Reglages, boites: &[Boite], vitesse: &dyn Fn(u16) -> f64) {
+pub fn pas(c: &mut Corps, k: &Commande, r: &Reglages, boites: &[Boite], vitesse: &dyn Fn(u16) -> f64) { avec(c, k, r, boites, &[], vitesse) }
+/// Pareil, avec des boîtes qui bougent : elles nous portent, nous montent, nous poussent. Sans elles, exactement le même calcul.
+pub fn pas_choses(c: &mut Corps, k: &Commande, r: &Reglages, boites: &[Boite], choses: &[Boite], vitesse: &dyn Fn(u16) -> f64) {
+    let l = r.largeur / 2.0;
+    for m in choses {
+        if c.p[0] + l <= m.a[0] + E || c.p[0] - l >= m.b[0] - E || c.p[2] + l <= m.a[2] + E || c.p[2] - l >= m.b[2] - E { continue; }
+        let d = m.b[1] - c.p[1];
+        if d > 0.0 && d <= 0.6 && c.v[1] <= m.dir[1] + 0.5 { c.p[1] = m.b[1]; c.v[1] = 0.0; c.sol = true; } // elle monte sous nous
+        else if d < 0.0 && c.sol && m.dir[1] < 0.0 && d > m.dir[1] * D * 4.0 - 0.02 { c.p[1] = m.b[1]; c.v[1] = 0.0; } // elle descend : on la suit
+        else if d > 0.6 && c.p[1] + r.hauteur > m.a[1] + E { // elle arrive sur nous : par le côté le plus court
+            let q = [m.b[0] - c.p[0] + l, m.a[0] - c.p[0] - l, m.b[2] - c.p[2] + l, m.a[2] - c.p[2] - l];
+            let mut i = 0; for j in 1..4 { if q[j].abs() < q[i].abs() { i = j; } }
+            let axe = if i < 2 { 0 } else { 2 }; let (g, _) = glisse(&c.p, r, axe, q[i], boites, &[]); c.p[axe] += g;
+        }
+    }
+    avec(c, k, r, boites, choses, vitesse)
+}
+fn avec(c: &mut Corps, k: &Commande, r: &Reglages, boites: &[Boite], choses: &[Boite], vitesse: &dyn Fn(u16) -> f64) {
     let (s, o) = (k.lacet as f64).sin_cos();
     let (mut a, mut g) = (k.avance as f64 / 127.0, k.cote as f64 / 127.0);
     let n = (a * a + g * g).sqrt();
@@ -58,20 +77,20 @@ pub fn pas(c: &mut Corps, k: &Commande, r: &Reglages, boites: &[Boite], vitesse:
     }
     c.v[1] = (c.v[1] - r.gravite * D).max(-60.0);
     let dy = c.v[1] * D;
-    let (y, sous) = glisse(&c.p, r, 1, dy, boites);
+    let (y, sous) = glisse(&c.p, r, 1, dy, boites, choses);
     c.p[1] += y;
     c.sol = false;
     if let Some(i) = sous {
         c.v[1] = 0.0;
-        if dy < 0.0 { c.sol = true; let b = &boites[i]; let v = if b.h != 0 { vitesse(b.h) } else { 0.0 }; c.porte = [b.dir[0] * v, b.dir[1] * v, b.dir[2] * v]; }
+        if dy < 0.0 { c.sol = true; let b = if i < boites.len() { &boites[i] } else { &choses[i - boites.len()] }; let v = if b.h == MOBILE { 1.0 } else if b.h != 0 { vitesse(b.h) } else { 0.0 }; c.porte = [b.dir[0] * v, b.dir[1] * v, b.dir[2] * v]; }
     } else { c.porte = [0.0; 3]; }
     let (dx, dz) = ((c.v[0] + c.porte[0]) * D, (c.v[2] + c.porte[2]) * D);
-    let aller = |p: [f64; 3]| { let mut p = p; let (x, _) = glisse(&p, r, 0, dx, boites); p[0] += x; let (z, _) = glisse(&p, r, 2, dz, boites); p[2] += z; (p, x, z) };
+    let aller = |p: [f64; 3]| { let mut p = p; let (x, _) = glisse(&p, r, 0, dx, boites, choses); p[0] += x; let (z, _) = glisse(&p, r, 2, dz, boites, choses); p[2] += z; (p, x, z) };
     let (mut p, mut x, mut z) = aller(c.p);
     if (x != dx || z != dz) && (au_sol || c.sol) {
         // une marche : monter, avancer, redescendre ; gardé seulement si on va plus loin
-        let mut h = c.p; let (m, _) = glisse(&h, r, 1, r.marche_haute, boites); h[1] += m;
-        let (mut q, x2, z2) = aller(h); let (bas, _) = glisse(&q, r, 1, -m, boites); q[1] += bas;
+        let mut h = c.p; let (m, _) = glisse(&h, r, 1, r.marche_haute, boites, choses); h[1] += m;
+        let (mut q, x2, z2) = aller(h); let (bas, _) = glisse(&q, r, 1, -m, boites, choses); q[1] += bas;
         if x2 * x2 + z2 * z2 > x * x + z * z + 1e-12 { p = q; x = x2; z = z2; }
     }
     if x != dx { c.v[0] = 0.0; }

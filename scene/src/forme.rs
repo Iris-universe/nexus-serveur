@@ -7,6 +7,8 @@ fn plus(a: V3, b: V3) -> V3 { [a[0] + b[0], a[1] + b[1], a[2] + b[2]] }
 fn moins(a: V3, b: V3) -> V3 { [a[0] - b[0], a[1] - b[1], a[2] - b[2]] }
 fn fois(a: V3, k: f32) -> V3 { [a[0] * k, a[1] * k, a[2] * k] }
 fn croix(a: V3, b: V3) -> V3 { [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]] }
+/// Un quaternion de longueur un.
+pub fn droit(q: [f32; 4]) -> [f32; 4] { let n = q.iter().map(|x| x * x).sum::<f32>().sqrt(); if n < 1e-6 { [0.0, 0.0, 0.0, 1.0] } else { q.map(|x| x / n) } }
 pub fn unite(a: V3) -> V3 { let n = (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).sqrt(); if n < 1e-9 { [0.0, 1.0, 0.0] } else { fois(a, 1.0 / n) } }
 
 /// `image` : le nom d'une image de la scène (`Scene.images`), partagée par toutes les formes et posée en mètres (1 unité d'UV = 1 m). `lueur` : la lumière qu'elle donne elle-même.

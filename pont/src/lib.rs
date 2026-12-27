@@ -8,6 +8,8 @@ use tokio::{runtime::Runtime, sync::mpsc};
 
 /// Accueillir des visiteurs dans le jeu.
 pub mod accueil;
+/// Héberger la scène vivante d'un moteur de jeu.
+pub mod vivant;
 
 /// nexus-lien dans ce programme, sans exécutable à côté.
 pub fn interne() -> Interne { Arc::new(|cle, relais, sans_local| { let (tx, ordres) = mpsc::channel(256); let (dit, rx) = mpsc::unbounded_channel(); tokio::spawn(async move { if let Err(e) = nexus_lien::tenir(&cle, relais, sans_local, ordres, dit).await { eprintln!("[nexus] liaison : {e}"); } }); (tx, rx) }) }
