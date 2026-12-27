@@ -1,0 +1,22 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "0.1.0",
+	"SemVersion": "0.1.0",
+	"GameVersion": ">=520140",
+	"FriendlyName": "Nexus : portes vers d'autres univers",
+	"Description": "Pose une porte dans ton usine : elle donne sur un autre univers du nexus. Tu le vois, tu y vas à pied, tu reviens. Rien n'entre dans ta sauvegarde.",
+	"Category": "Modding",
+	"CreatedBy": "Iris-universe",
+	"CanContainContent": true,
+	"IsBetaVersion": true,
+	"IsExperimentalVersion": false,
+	"Installed": false,
+	"RequiredOnRemote": false,
+	"Modules": [
+		{ "Name": "NexusPortes", "Type": "Runtime", "LoadingPhase": "PostDefault", "PlatformAllowList": ["Win64"] }
+	],
+	"Plugins": [
+		{ "Name": "SML", "Enabled": true, "SemVersion": "^3.12.0" }
+	]
+}

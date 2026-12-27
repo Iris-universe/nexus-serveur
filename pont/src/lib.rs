@@ -31,7 +31,10 @@ fn secret(d: &std::path::Path) -> [u8; 32] { let f = d.join("voyageur.cle"); if 
 /// {"cle", "pret", "avis", "univers": [{cle, nom, entree, portes}]}
 #[no_mangle] pub extern "C" fn nx_monde_univers(m: *mut Monde) -> *const c_char { sur(m, ptr::null(), |m| { let h = m.hote.lock().unwrap().clone(); m.texte = c(json!({"pret": h.is_some(), "cle": h.as_ref().map(|h| h.moi.clone()), "avis": *m.avis.lock().unwrap(), "univers": h.map_or(vec![], |h| h.ouverts())}).to_string()); m.texte.as_ptr() }) }
 /// Un code d'invitation : le résultat arrive dans « avis » (vide : accepté).
-#[no_mangle] pub extern "C" fn nx_monde_inviter(m: *mut Monde, code: *const c_char) { sur(m, (), |m| { let (Some(h), s, avis) = (m.hote.lock().unwrap().clone(), texte(code).to_string(), m.avis.clone()) else { return }; *avis.lock().unwrap() = "…".into(); m.rt.spawn(async move { let r = h.accepter(&s).await.map(|_| String::new()).unwrap_or_else(|e| e.to_string()); *avis.lock().unwrap() = r; }); }) }
+#[no_mangle] pub extern "C" fn nx_monde_inviter(m: *mut Monde, code: *const c_char) { sur(m, (), |m| { let (hote, s, avis) = (m.hote.clone(), texte(code).to_string(), m.avis.clone()); *avis.lock().unwrap() = "…".into(); m.rt.spawn(async move {
+    // collée avant que la liaison soit ouverte : elle attend
+    for _ in 0..150 { if hote.lock().unwrap().is_some() { break; } tokio::time::sleep(std::time::Duration::from_millis(100)).await; } let h = hote.lock().unwrap().clone();
+    let r = match h { None => "la liaison ne s'ouvre pas".into(), Some(h) => h.accepter(&s).await.map(|_| String::new()).unwrap_or_else(|e| e.to_string()) }; *avis.lock().unwrap() = r; }); }) }
 
 /// `entree` : « scene:lien:CLÉ[/PASSE]|PORTE », ou « scene:HÔTE:PORT|PORTE » pour un essai.
 #[no_mangle] pub extern "C" fn nx_visite_ouvrir(m: *mut Monde, entree: *const c_char) -> *mut Visiteur {

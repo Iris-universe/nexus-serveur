@@ -1,0 +1,3 @@
+//! Les univers ouverts, vus d'ici. univers [SECONDES] [INVITATION]
+use nexus_pont::*; use std::ffi::{CStr, CString};
+fn main() { let s: u64 = std::env::args().nth(1).and_then(|x| x.parse().ok()).unwrap_or(12); let c = |s: &str| CString::new(s).unwrap(); let m = nx_monde_ouvrir(c(&std::env::var("DOSSIER").unwrap_or("/tmp/pont-essai".into())).as_ptr(), c("{}").as_ptr()); if let Some(i) = std::env::args().nth(2) { nx_monde_inviter(m, c(&i).as_ptr()); } std::thread::sleep(std::time::Duration::from_secs(s)); println!("{}", unsafe { CStr::from_ptr(nx_monde_univers(m)) }.to_string_lossy()); nx_monde_fermer(m); }
