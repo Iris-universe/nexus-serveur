@@ -91,7 +91,9 @@ L'ordre exact des champs de la réponse est dans `repondre()` de `pont.c` et dan
 ## Mise en ligne
 
 `jeux/librequake/poser.sh` installe le service `nexus-librequake` (127.0.0.1:26798), avec les sources du moteur et des règles, et les licences, à côté. Dans `voisins.json` du serveur Minecraft : un voisin `librequake`, avec le secret de `/etc/nexus-librequake.env`. Puis `nexus porte simple librequake scene:seul 0 0 0`.
-Retirer : ôter le voisin, relancer le serveur, `systemctl disable --now nexus-librequake`. **Pas posé** : cela attend son accord.
+**Posé le 27/12** sur le serveur Minecraft, avec son accord : deux portes au départ, dans la clairière à l'ouest, à côté de celles de Freedoom, (-10.5, 67, -27.25) seul et (-10.5, 67, -25) ensemble. Le duel est déclaré mais n'a pas de porte à lui : `nexus porte simple librequake scene:duel 0 0 0`. Le service sert les 30 niveaux (`--cartes toutes`) : prêt en 7 s, 1,1 Go de mémoire.
+Piège : une position entière dans une commande (`-25`) est recentrée par Minecraft sur le bloc (-24,5) ; écrire `-25.0`.
+Retirer : ôter le voisin, relancer le serveur, `systemctl disable --now nexus-librequake`, et enlever les deux portes.
 
 ## Limites
 
