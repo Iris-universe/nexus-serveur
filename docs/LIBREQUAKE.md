@@ -47,3 +47,56 @@ Rien de propre à ce jeu n'est entré dans le mod. Il manquait au format de scè
 
 Le reste (accueil, porte, parties, réseau, prédiction, sons, installation) vient du kit tel quel.
 
+## Les vraies images du jeu, si le visiteur le possède ?
+
+Étudié, pas fait : le mécanisme commun (une scène nomme une ressource, le mod la lit dans l'installation du visiteur, rien ne passe par le réseau) se construit avec Satisfactory. Ce qu'il en est pour ce moteur-ci :
+
+- **Le format s'y prête.** Un `.pak` d'époque est une simple liste (nom, début, taille), sans compression ni chiffrement ni protection à contourner. Une image y est une plage d'octets, une par point, avec une palette de 768 octets ; un bruit y est un WAV entier. Le mod n'aurait donc rien à savoir du jeu : « tant d'octets à partir de tant, dans tel fichier, dont voici l'empreinte ».
+- **Les bruits et la barre d'état se remplaceraient un pour un** : LibreQuake garde les mêmes noms de fichiers, exprès.
+- **Pas les murs ni les peaux seuls** : les niveaux et les modèles de LibreQuake sont d'autres dessins, avec d'autres découpes. Il faudrait prendre aussi les modèles et les niveaux d'origine, donc que le serveur du visiteur les ait : une partie hébergée par quelqu'un qui possède le jeu, chez lui.
+- **Conditions d'usage** : lire chez soi un jeu qu'on possède, sans le copier ailleurs, est ce que font tous les moteurs libres depuis 1999. Distribuer ses fichiers, même un seul bruit, est interdit.
+
+## Mesures (27/12/2026)
+
+Tir et marche, retard ajouté, un joueur qui court et tire au fusil (`banc.sh tir`) :
+
+| Aller-retour | Gâchette → balle partie, vue chez le joueur | Corrections en 15 s |
+| --- | --- | --- |
+| 7 ms | 33 ms | 0 |
+| 46 ms | 83 ms | 0 |
+| 86 ms | 130 ms | 0 |
+| 157 ms | 199 ms | 0 |
+
+Au milieu des monstres, on est poussé : 5 à 10 petites corrections en 15 s, 18 cm au pire sans délai, 1,65 m à 155 ms. Le souffle de ses propres roquettes n'est pas deviné : jusqu'à 9 m d'écart d'un coup à 155 ms.
+Ascenseur : 3 corrections (au départ et à l'arrêt), contre 27 avant que les pas portent leur heure.
+Réseau : 5 à 9 Ko/s reçus, 1,9 Ko/s envoyés. Premier chargement : 7 Mo, gardés ensuite. Carte graphique : 25 à 29 Mo.
+Lecture des trente niveaux au démarrage : 17 s (0,6 s pour un seul).
+
+## Le dialogue avec `pont`
+
+Entrée : un octet d'ordre, puis ses valeurs (petit-boutiste ; places et angles en f32). Après chaque ordre, une réponse : longueur (u32), puis l'état entier.
+
+| Ordre | Valeurs |
+| --- | --- |
+| 1 avancer | durée, puis pour chacun des 4 joueurs : là, boutons (1 tirer, 2 sauter), arme, recul (en pas), au sol (u8) ; où il vise (2), sa place, son élan, ce qu'il a heurté (3 chacun) |
+| 2 commencer | difficulté, mode (0 seul, 1 ensemble, 2 duel), niveau |
+| 3 garder · 4 reprendre | |
+| 5 joindre · 6 quitter | joueur |
+| 7 niveau suivant | son nom |
+| 8 poser | joueur, place, regard |
+| 9 tricher (essais) | joueur, 1 tout avoir + 2 ne rien craindre |
+
+L'ordre exact des champs de la réponse est dans `repondre()` de `pont.c` et dans `moteur.rs`.
+
+## Mise en ligne
+
+`jeux/librequake/poser.sh` installe le service `nexus-librequake` (127.0.0.1:26798), avec les sources du moteur et des règles, et les licences, à côté. Dans `voisins.json` du serveur Minecraft : un voisin `librequake`, avec le secret de `/etc/nexus-librequake.env`. Puis `nexus porte simple librequake scene:seul 0 0 0`.
+Retirer : ôter le voisin, relancer le serveur, `systemctl disable --now nexus-librequake`. **Pas posé** : cela attend son accord.
+
+## Limites
+
+- Pas de musique (LibreQuake n'en livre pas dans ses paquets).
+- Le bruit et la flamme du tir attendent la réponse du serveur ; la marche, elle, est devinée.
+- Certains niveaux sont très sombres, comme sur un écran d'époque sans réglage de luminosité.
+- Un petit gel peut se voir au premier retour vers la porte en filmant ; pas retrouvé sans filmer.
+- Pas de menu : la difficulté se choisit au lancement (`--difficulte`).
