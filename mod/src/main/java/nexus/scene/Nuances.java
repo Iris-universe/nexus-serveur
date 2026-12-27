@@ -12,25 +12,29 @@ final class Nuances {
         """;
     /** La lumière d'une salle, moins vive au loin ; et un ciel peint tout autour. */
     static final String SALLE = """
+        uniform sampler2D sDeux; uniform bool uNuages; uniform float uHeure; uniform vec4 uVoilage;
+        vec3 voiler(vec3 c, float d) { float k = d * uVoilage.w; return mix(uVoilage.rgb, c, exp(-k * k)); }
+        vec3 nuages(sampler2D s, vec3 d) { vec2 q = vec2(d.x, -d.z) * (2.95 / length(vec3(d.x, d.y * 3.0, d.z))); vec4 a = texture(s, q + uHeure * 0.0625), b = texture(sDeux, q + uHeure * 0.125); return mix(uVoilage.rgb, mix(a.rgb, b.rgb, b.a), uVoilage.w > 0.0 ? 0.5 : 1.0); }
         uniform vec3 uPenombre; uniform float uClair; uniform vec4 uPano; uniform vec3 uPanoH, uPanoB; uniform bool uPeint;
         float eclaire(float l, float d) { l = min(l + uClair, 1.0); if (uPenombre.x == 0.0) return l; return clamp(1.0 - uPenombre.x * (1.0 - l) + uPenombre.y / (1.0 + uPenombre.z * d), 0.04, 1.0); }
-        vec3 peint(sampler2D s, vec3 d) { float h = atan(d.y, length(d.xz)), v = uPano.y - h / uPano.z; vec3 c = textureLod(s, vec2(atan(d.x, -d.z) / 6.2831853 * uPano.x, clamp(v, 0.004, 0.996)), 0.0).rgb; c = mix(c, uPanoH, smoothstep(0.12, -0.25, v)); return mix(c, uPanoB, smoothstep(0.98, 1.2, v)); }
+        vec3 peint(sampler2D s, vec3 d) { if (uNuages) return nuages(s, d); float h = atan(d.y, length(d.xz)), v = uPano.y - h / uPano.z; vec3 c = textureLod(s, vec2(atan(d.x, -d.z) / 6.2831853 * uPano.x, clamp(v, 0.004, 0.996)), 0.0).rgb; c = mix(c, uPanoH, smoothstep(0.12, -0.25, v)); return mix(c, uPanoB, smoothstep(0.98, 1.2, v)); }
         """;
     static final String FORME_V = """
         #version 150 core
         in vec3 aP; in vec4 aN; in vec4 aC; in vec2 aU; in vec4 aJ; in vec4 aW; in vec4 i0, i1, i2, i3;
-        uniform mat4 uVP; uniform vec3 uOeil; uniform vec4 uPlan; uniform bool uSquelette; uniform vec4 uOs[192]; uniform vec2 uGlisse; uniform bool uCases; uniform samplerBuffer sCases; uniform float uVparM;
+        uniform mat4 uVP; uniform vec3 uOeil; uniform vec4 uPlan; uniform bool uSquelette; uniform vec4 uOs[192]; uniform vec2 uGlisse; uniform bool uCases; uniform samplerBuffer sCases; uniform float uVparM; uniform bool uCuit; out vec4 vLa; out vec3 vLu;
         out vec3 vP, vN; out vec4 vC; out vec2 vU; out float vL;
         void main() {
-            vec4 p = vec4(aP, 1.0); vec3 n = aN.xyz; vL = 1.0; float cache = 0.0, dv = 0.0;
+            vec4 p = vec4(aP, 1.0); vec3 n = aN.xyz; vL = 1.0; vLa = vec4(0.0); vLu = aC.xyz; float cache = 0.0, dv = 0.0;
             if (uCases) { ivec4 k = ivec4(int(aJ.x + 0.5) + 256 * int(aJ.y + 0.5), int(aJ.z + 0.5) + 256 * int(aJ.w + 0.5), int(aW.x * 255.0 + 0.5) + 256 * int(aW.y * 255.0 + 0.5), int(aW.z * 255.0 + 0.5) + 256 * int(aW.w * 255.0 + 0.5)); float m = texelFetch(sCases, k.x).r; p.y += m; dv = (texelFetch(sCases, k.y).r - m) * uVparM; if (k.z > 0) vL = texelFetch(sCases, k.z).r; if (k.w > 0 && texelFetch(sCases, k.w).r < 0.5) cache = 1.0; }
+            if (uCuit) { ivec4 k = ivec4(int(aJ.x + 0.5) + 256 * int(aJ.y + 0.5), int(aJ.z + 0.5) + 256 * int(aJ.w + 0.5), int(aW.x * 255.0 + 0.5) + 256 * int(aW.y * 255.0 + 0.5), int(aW.z * 255.0 + 0.5) + 256 * int(aW.w * 255.0 + 0.5)); for (int j = 0; j < 4; j++) if (k[j] > 0) vLa[j] = texelFetch(sCases, k[j]).r; }
             if (uSquelette) { vec3 q = vec3(0.0), m = vec3(0.0); for (int k = 0; k < 4; k++) { float w = aW[k]; if (w <= 0.0) continue; int b = int(aJ[k] + 0.5) * 3; q += w * vec3(dot(uOs[b], p), dot(uOs[b + 1], p), dot(uOs[b + 2], p)); m += w * vec3(dot(uOs[b].xyz, n), dot(uOs[b + 1].xyz, n), dot(uOs[b + 2].xyz, n)); } p = vec4(q, 1.0); n = m; }
-            vP = vec3(dot(i0, p), dot(i1, p), dot(i2, p)) - uOeil; vN = vec3(dot(i0.xyz, n), dot(i1.xyz, n), dot(i2.xyz, n)); vC = vec4(aC.rgb * i3.rgb, aC.a); vU = aU + uGlisse * i3.w + vec2(0.0, dv); gl_ClipDistance[0] = dot(uPlan, vec4(vP, 1.0)); gl_Position = cache > 0.5 ? vec4(2.0, 2.0, 2.0, 1.0) : uVP * vec4(vP, 1.0);
+            vP = vec3(dot(i0, p), dot(i1, p), dot(i2, p)) - uOeil; vN = vec3(dot(i0.xyz, n), dot(i1.xyz, n), dot(i2.xyz, n)); vC = uCuit ? vec4(i3.rgb, 1.0) : vec4(aC.rgb * i3.rgb, aC.a); vU = aU + uGlisse * i3.w + vec2(0.0, dv); gl_ClipDistance[0] = dot(uPlan, vec4(vP, 1.0)); gl_Position = cache > 0.5 ? vec4(2.0, 2.0, 2.0, 1.0) : uVP * vec4(vP, 1.0);
         }
         """;
     static final String FORME_F = """
         #version 150 core
-        in vec3 vP, vN; in vec4 vC; in vec2 vU; in float vL; out vec4 sortieC; uniform bool uNu, uFenetre, uDouble;
+        in vec3 vP, vN; in vec4 vC; in vec2 vU; in float vL; in vec4 vLa; in vec3 vLu; out vec4 sortieC; uniform bool uNu, uFenetre, uDouble, uCuit, uOnde, uEclats;
         uniform vec4 uCouleur; uniform vec2 uMat; uniform vec3 uLueur; uniform bool uImage; uniform float uSeuil; uniform sampler2D sImage; uniform sampler2DShadow sOmbre; uniform int uOmbre; uniform mat4 uSoleilM; uniform float uTexel, uOmbreLoin;
         uniform int uPoints; uniform vec4 uPointP[24]; uniform vec3 uPointC[24]; uniform vec2 uBrumeL;
         """ + CIEL + SALLE + """
@@ -44,7 +48,11 @@ final class Nuances {
         }
         void main() {
             // une face ne se voit que du côté où elle regarde : un mur qu'un plafond a retourné n'existe plus
-            if (uNu) { if (!uDouble && dot(vN, vP) > 0.0) discard; if (uFenetre) { sortieC = vec4(uPeint ? peint(sImage, vP) : sortie(ciel(normalize(vP))), 1.0); return; } vec4 t = uImage ? texture(sImage, vU) : vec4(1.0); if (t.a * uCouleur.a < uSeuil) discard; sortieC = vec4(t.rgb * vC.rgb * uCouleur.rgb * eclaire(vL, length(vP)), uCouleur.a); return; }
+            if (uNu) { if (!uDouble && dot(vN, vP) > 0.0) discard; if (uFenetre) { sortieC = vec4(uPeint ? peint(sImage, vP) : sortie(ciel(normalize(vP))), 1.0); return; } vec2 uv = uOnde ? vU + 0.125 * sin(vU.yx * 8.0 + uHeure) : vU; vec4 t = uImage ? texture(sImage, uv) : vec4(1.0); if (t.a * uCouleur.a < uSeuil) discard;
+                if (uCuit) {
+                    vec3 l = vec3(uClair); for (int k = 0; k < 4; k++) if (vLa[k] > 0.0) l += vLa[k] * texture(sDeux, vLu.xy + vec2(float(k) * vLu.z, 0.0)).rgb; vec3 n = normalize(vN); for (int i = 0; i < uPoints; i++) { vec3 e = uPointP[i].xyz - vP; float d = length(e), q = 1.0 - d / uPointP[i].w; if (q > 0.0) l += uPointC[i] * q * (0.35 + 0.65 * max(dot(n, e / max(d, 0.01)), 0.0)); }
+                    if (uEclats && t.a < 0.99) l = max(l, vec3(0.5 * clamp((1.0 - t.a) * 4.6, 0.0, 1.0))); sortieC = vec4(voiler(t.rgb * vC.rgb * min(l * 2.0, 2.5), length(vP)), uCouleur.a); return; }
+                if (uVoilage.w > 0.0) { sortieC = vec4(voiler(t.rgb * vC.rgb * uCouleur.rgb * eclaire(vL, length(vP)), length(vP)), uCouleur.a); return; } sortieC = vec4(t.rgb * vC.rgb * uCouleur.rgb * eclaire(vL, length(vP)), uCouleur.a); return; }
             vec4 b = vC * uCouleur; if (uImage) { vec4 t = texture(sImage, vU); b *= vec4(pow(t.rgb, vec3(2.2)), t.a); } if (b.a < uSeuil) discard;
             vec3 n = normalize(vN), v = normalize(-vP); if (!gl_FrontFacing) n = -n; float me = uMat.x, ru = uMat.y; vec3 f0 = mix(vec3(0.04), b.rgb, me);
             vec3 c = lumiere(b.rgb, n, v, -uSoleil, uSoleilC * ombre(n), me, ru, f0);
@@ -53,6 +61,20 @@ final class Nuances {
             c += uLueur * vC.rgb; float loin = length(vP), g = smoothstep(uBrumeL.x, uBrumeL.y, loin); vec3 fond = mix(uBrume, ciel(vec3(-v.x, max(-v.y, 0.0), -v.z)), 0.65); c = mix(c, fond, g * g * 0.3 + g * 0.7);
             sortieC = vec4(sortie(c), b.a);
         }
+        """;
+    /** Un corps à poses : chaque point à sa place entre deux poses, sous la lumière de l'endroit et les éclairs. */
+    static final String CORPS_V = """
+        #version 150 core
+        in vec2 aU; in vec4 i0, i1, i2; uniform mat4 uVP; uniform vec3 uOeil, uMin, uTaille; uniform vec4 uPlan; uniform usamplerBuffer sPoses; uniform ivec3 uPose; uniform float uK; out vec3 vP, vN; out vec2 vU;
+        vec3 normale(uint w) { vec2 q = vec2(float(w & 255u), float(w >> 8)) / 127.5 - 1.0; vec3 n = vec3(q.x, 1.0 - abs(q.x) - abs(q.y), q.y); if (n.y < 0.0) n.xz = (1.0 - abs(n.zx)) * vec2(n.x < 0.0 ? -1.0 : 1.0, n.z < 0.0 ? -1.0 : 1.0); return normalize(n); }
+        void main() { uvec4 a = texelFetch(sPoses, uPose.x * uPose.z + gl_VertexID), b = texelFetch(sPoses, uPose.y * uPose.z + gl_VertexID); vec4 p = vec4(uMin + uTaille * mix(vec3(a.xyz), vec3(b.xyz), uK) / 65535.0, 1.0); vec3 n = mix(normale(a.w), normale(b.w), uK); vP = vec3(dot(i0, p), dot(i1, p), dot(i2, p)) - uOeil; vN = vec3(dot(i0.xyz, n), dot(i1.xyz, n), dot(i2.xyz, n)); vU = aU; gl_ClipDistance[0] = dot(uPlan, vec4(vP, 1.0)); gl_Position = uVP * vec4(vP, 1.0); }
+        """;
+    static final String CORPS_F = """
+        #version 150 core
+        in vec3 vP, vN; in vec2 vU; out vec4 sortieC; uniform sampler2D sImage; uniform vec3 uLum; uniform float uFondu; uniform int uPoints; uniform vec4 uPointP[24]; uniform vec3 uPointC[24];
+        """ + SALLE + """
+        void main() { vec4 t = texture(sImage, vU); vec3 n = normalize(vN), l = uLum * (0.72 + 0.5 * max(dot(n, vec3(0.42, 0.8, 0.42)), 0.0)) + uClair; if (uLum.x > 0.99 && uLum.y > 0.99 && uLum.z > 0.99) l = vec3(0.6); for (int i = 0; i < uPoints; i++) { vec3 e = uPointP[i].xyz - vP; float d = length(e), q = 1.0 - d / uPointP[i].w; if (q > 0.0) l += uPointC[i] * q * (0.5 + 0.5 * max(dot(n, e / max(d, 0.01)), 0.0)); }
+            if (t.a < 0.99) l = max(l, vec3(0.5 * clamp((1.0 - t.a) * 4.6, 0.0, 1.0))); sortieC = vec4(voiler(t.rgb * min(l * 2.0, 2.5), length(vP)), uFondu); }
         """;
     static final String OMBRE_F = """
         #version 150 core

@@ -110,6 +110,10 @@ pub fn pas_arbre(c: &mut Corps, k: &Commande, r: &Reglages, m: &Arbre, solides: 
 }
 
 impl Arbre {
+    /// Pour préparer un niveau : jusqu'où va un voyageur de p vers p + d (0 à 1), sans ce qui bouge ; 0 s'il est déjà dans un mur.
+    pub fn place(&self, r: &Reglages, p: [f64; 3], d: [f64; 3]) -> f64 { let w = Ici { m: self, r, solides: &[], h: &|_| (0.0, 0.0) }; let t = w.aller(p, d, 0); if t.dedans { 0.0 } else { t.t } }
+    /// Ce qu'il y a en ce point du monde : VIDE, EAU, VASE, LAVE.
+    pub fn liquide(&self, r: &Reglages, h: Montres, p: [f64; 3]) -> i32 { Ici { m: self, r, solides: &[], h }.la(p) }
     /// Des blocs convexes, chacun fait de plans tournés vers dehors et déjà grossis à la taille du voyageur.
     pub fn des_blocs(blocs: &[Vec<[f64; 4]>]) -> Vec<Noeud> { let mut n = vec![]; let mut debut = 0; for (i, b) in blocs.iter().enumerate() { let suivant = if i + 1 == blocs.len() { VIDE } else { (debut + b.len()) as i32 }; for (k, p) in b.iter().enumerate() { n.push(Noeud { plan: *p, devant: suivant, derriere: if k + 1 == b.len() { PLEIN } else { (debut + k + 1) as i32 } }); } debut += b.len(); } n }
     pub fn en_json(&self) -> serde_json::Value {
