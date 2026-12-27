@@ -36,3 +36,7 @@ path = "essais/visite.rs"
 [[example]]
 name = "univers"
 path = "essais/univers.rs"
+
+[[example]]
+name = "accueil"
+path = "essais/accueil.rs"

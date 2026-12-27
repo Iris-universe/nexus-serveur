@@ -29,10 +29,10 @@ impl Horloges {
     pub fn toutes(&self, t: f64, f: &mut [f32]) -> usize { let n = f.len().min(self.max as usize + 1); f[..n].fill(0.0); for (h, x) in &self.bases { if (*h as usize) < n { f[*h as usize] = *x as f32; } } for (h, x) in &self.l { if (*h as usize) < n { f[*h as usize] = (x.odo + x.v * (t - x.t0)) as f32; } } n }
 }
 #[derive(Clone, Copy, Default)] struct Vu { h: f64, p: [f64; 3], lacet: f64, f: u16, lum: f32, etat: u8 }
-struct Etre { l: VecDeque<Vu>, fin: f64, demi: f32, drapeaux: u8, n: usize }
+struct Etre { l: VecDeque<Vu>, fin: f64, demi: f32, drapeaux: u8, n: usize, /** Sa forme, si elle n'est pas celle des voyageurs : Tic. */ forme: Option<usize> }
 impl Etre { fn dire(&mut self, v: Vu) { if self.l.len() == 8 { self.l.pop_front(); } self.l.push_back(v); self.n += 1; }
     fn autour(&self, t: f64) -> (Option<Vu>, Option<Vu>) { (self.l.iter().filter(|x| x.h <= t).max_by(|a, b| a.h.total_cmp(&b.h)).copied(), self.l.iter().filter(|x| x.h > t).min_by(|a, b| a.h.total_cmp(&b.h)).copied()) } }
-fn etre() -> Etre { Etre { l: VecDeque::new(), fin: 1e18, demi: 0.0, drapeaux: 0, n: 0 } }
+fn etre() -> Etre { Etre { l: VecDeque::new(), fin: 1e18, demi: 0.0, drapeaux: 0, n: 0, forme: None } }
 
 /// Un morceau rigide à dessiner. `glisse` : de combien son image a défilé (u, v).
 #[derive(Clone, Copy, Debug)] #[repr(C)] pub struct Mobile { pub forme: u32, pub morceau: u32, pub m: M, pub teinte: [f32; 3], pub glisse: [f32; 2] }
@@ -123,7 +123,7 @@ impl Visite {
         let id = |o: &Value| o["id"].as_u64().map(|x| x as u16).ok_or("id".to_string());
         match o["t"].as_str().ok_or("message")? {
             "bienvenue" => self.bienvenue(o)?, "non" => self.souci = Some(texte(o["mot"].as_str().unwrap_or(""), 80)), "dedans" => self.dedans = true, "menu" => self.menu = Some(o.clone()), "e" => self.evenement(o)?,
-            "voyageur" => { let i = id(o)?; if self.autres.len() < 256 && self.scene.as_ref().is_some_and(|s| s.moi != i as u32) { self.autres.entry(i).or_insert_with(etre); } } "part" => { self.autres.remove(&id(o)?); }
+            "voyageur" => { let i = id(o)?; if self.autres.len() < 256 && self.scene.as_ref().is_some_and(|s| s.moi != i as u32) { let f = o["forme"].as_str().and_then(|n| self.scene.as_ref().unwrap().formes.iter().position(|x| x.0 == n)); self.autres.entry(i).or_insert_with(etre).forme = f; } } "part" => { self.autres.remove(&id(o)?); }
             "echo" => { let e = self.maintenant() - o["n"].as_f64().ok_or("echo")?; if (0.0..2.0).contains(&e) { self.echo = e * 1000.0; self.trajet = if self.trajet < 0.0 { e } else { self.trajet + (e - self.trajet) * 0.3 }; } }
             "regard" => { if let Some(l) = o["lacet"].as_f64().filter(|l| l.is_finite()) { self.regard = Some(l as f32); } } "voile" => { for i in 0..4 { self.voile[i] = o["c"][i].as_f64().unwrap_or(0.0).clamp(0.0, 1.0) as f32; } self.clair = o["clair"].as_f64().unwrap_or(0.0).clamp(0.0, 1.0) as f32; }
             "corps" => { self.immobile = o["immobile"] == json!(true); if let Some(x) = o["oeil"].as_f64() { self.oeil = x.clamp(0.05, 8.0); } } "calques" => self.lire_calques(&o["c"])?, _ => {}
@@ -180,11 +180,11 @@ impl Visite {
                 Genre::Place { si, vaut } => { let u = self.futur(); if (self.horloges.a(q.h + 3, u) as i32 & si) != *vaut { continue; } m = mul(&trs(std::array::from_fn(|k| self.horloges.a(q.h + k as u16, u) as f32), [0.0, 0.0, 0.0, 1.0], [1.0; 3]), &m); } }
             self.morceaux(&mut r, i.forme, m, i.teinte, g, an.0, an.1); }
         let mut c: Vec<_> = self.convois.iter().collect(); c.sort_by_key(|x| *x.0); for (_, (f, h, d0)) in c { let (Some(forme), Some(q)) = (s.convois.get(*f), s.chemins.iter().find(|q| q.h == *h)) else { continue }; let d = ((self.horloges.a(*h, t) - d0) as f32).clamp(0.0, *q.loin.last().unwrap()); let k = q.loin.partition_point(|x| *x < d).clamp(1, q.loin.len() - 1); let (a, b) = (q.points[k - 1], q.points[k]); let g = (d - q.loin[k - 1]) / (q.loin[k] - q.loin[k - 1]).max(1e-6); let la = (a[2] - b[2]).atan2(b[0] - a[0]); self.morceaux(&mut r, *forme, trs(std::array::from_fn(|i| a[i] + (b[i] - a[i]) * g), [0.0, (la / 2.0).sin(), 0.0, (la / 2.0).cos()], [1.0; 3]), [1.0; 3], [0.0; 2], "", 0.0); }
-        if let Some(f) = s.forme_voyageur { for q in self.gens(t) { self.morceaux(&mut r, f, trs(q.p.map(|x| x as f32), [0.0, (-q.lacet / 2.0).sin() as f32, 0.0, (-q.lacet / 2.0).cos() as f32], [1.0; 3]), [1.0; 3], [0.0; 2], ["repos", "marche", "saut"][q.etat.min(2) as usize], t); } } r
+        for (f, q) in self.gens(t) { if let Some(f) = f.or(s.forme_voyageur) { self.morceaux(&mut r, f, trs(q.p.map(|x| x as f32), [0.0, (-q.lacet / 2.0).sin() as f32, 0.0, (-q.lacet / 2.0).cos() as f32], [1.0; 3]), [1.0; 3], [0.0; 2], ["repos", "marche", "saut"][q.etat.min(2) as usize], t); } } r
     }
-    fn gens(&self, t: f64) -> Vec<Vu> { let mut l: Vec<_> = self.autres.iter().collect(); l.sort_by_key(|x| *x.0); let t = t - 0.12; l.into_iter().filter_map(|(_, e)| { let (a, b) = e.autour(t); let (Some(a), Some(b)) = (a.or(b), b.or(a)) else { return None }; let de = a.h.max(b.h - 0.06); let k = ((t - de) / (b.h - de).max(1e-6)).clamp(0.0, 1.0); let mut d = (b.lacet - a.lacet) % std::f64::consts::TAU; if d > std::f64::consts::PI { d -= std::f64::consts::TAU; } if d < -std::f64::consts::PI { d += std::f64::consts::TAU; } Some(Vu { p: std::array::from_fn(|i| a.p[i] + (b.p[i] - a.p[i]) * k), lacet: a.lacet + d * k, ..a }) }).collect() }
+    fn gens(&self, t: f64) -> Vec<(Option<usize>, Vu)> { let mut l: Vec<_> = self.autres.iter().collect(); l.sort_by_key(|x| *x.0); let t = t - 0.12; l.into_iter().filter_map(|(_, e)| { let (a, b) = e.autour(t); let (Some(a), Some(b)) = (a.or(b), b.or(a)) else { return None }; let de = a.h.max(b.h - 0.06); let k = ((t - de) / (b.h - de).max(1e-6)).clamp(0.0, 1.0); let mut d = (b.lacet - a.lacet) % std::f64::consts::TAU; if d > std::f64::consts::PI { d -= std::f64::consts::TAU; } if d < -std::f64::consts::PI { d += std::f64::consts::TAU; } Some((e.forme, Vu { p: std::array::from_fn(|i| a.p[i] + (b.p[i] - a.p[i]) * k), lacet: a.lacet + d * k, ..a })) }).collect() }
     /// Où sont les autres : (place, lacet, allure).
-    pub fn autres(&self) -> Vec<([f64; 3], f64, u8)> { self.gens(self.heure()).into_iter().map(|v| (v.p, v.lacet, v.etat)).collect() }
+    pub fn autres(&self) -> Vec<([f64; 3], f64, u8)> { self.gens(self.heure()).into_iter().map(|(_, v)| (v.p, v.lacet, v.etat)).collect() }
     /// Les images dressées, vues de cet œil.
     pub fn dresses(&mut self, oeil: [f64; 3], t: f64) -> Vec<Dresse> {
         let q = t - RETARD; self.etres.retain(|_, e| e.fin > q); let Some(s) = self.scene.as_ref().filter(|_| self.chargee) else { return vec![] }; let g = &s.figures; let mut l: Vec<_> = self.etres.iter().collect(); l.sort_by_key(|x| *x.0); let mut r = vec![];
