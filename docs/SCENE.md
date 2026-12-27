@@ -167,5 +167,5 @@ Rien n'est commencé. Chacun garde sa logique et ajoute `scene/` comme biblioth�
 - **Univers du nexus** : leurs pièces ont déjà une apparence décrite en données ; il faut un traducteur pièce → glTF. Leur terrain, lui, reste à Minecraft.
 - **Bions et cubions** : les modèles existent (OpenSCAD, CAO) ; à alléger et à exporter en glTF. Un cubion qui tourne = 27 instances et une horloge par tranche. Son écran demande une image qui change (petit flux d'images, pas prévu en version 1).
 - **IrisNeuro** : grille et créatures simples, tout se passe déjà côté calcul ; il manque l'envoi de nombreuses créatures qui bougent librement (le paquet des voyageurs s'étend sans peine à quelques centaines).
-- **Tic** : on n'y touche pas. S'il passait un jour, ce serait par un nid de plus, dans l'univers d'arrivée : son langage et ses règles restent les siens, et la scène ne montrerait que ce que ce nid affiche.
+- **Tic** : fait. On n'y a pas touché : tout univers de la bibliothèque est un nid (`scene/src/tic.rs`, [ARCHITECTURE.md](ARCHITECTURE.md)). La scène lui donne un corps (`Scene::tic`) ; `Univers::tic_lieu`, `tic_voit`, `tic_marche` et `tic` servent aux univers à plusieurs parties, à physique ou à dessin particuliers.
 - **IrisBench** : pas un univers, mais l'atelier : son export glTF suffirait à fournir des modèles.

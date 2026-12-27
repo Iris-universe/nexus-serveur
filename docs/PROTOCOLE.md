@@ -33,6 +33,11 @@ Mètres, secondes, Y vers le haut. `yaw` et `lacet` : 0 = vers +Z, en tournant v
 
 **Sur invitation** ○ : `prive: true`, et le code `nexus-CLE-SECRET32`. Le premier `/etat` de l'invité a le secret pour corps ; retenir sa clé, répondre 403 aux autres. `entree` finit par `/PASSE`, que le joueur redonne dans `bonjour`.
 
+**Tic** ○ : un univers peut lui servir de nid. Sans cela, il ne vient pas, et rien d'autre ne manque. Deux courriers signés, ensemble :
+
+- `/toile` {paire, ou: {dimension}} toutes les 5 s tant qu'une porte est ouverte ; sans nouvelles 15 s, elle est fermée.
+- `/nid` : un message de nid à nid (`fiche tic as-tu recu refus ici`). `200` : reçu ; `409` : jamais entré, l'autre peut le réveiller. Le nid lui-même est `nexus-lien nid` ; la bibliothèque `scene/` branche tout cela seule.
+
 ## 3. La visite
 
 | Du joueur | |
@@ -50,7 +55,7 @@ Mètres, secondes, Y vers le haut. `yaw` et `lacet` : 0 = vers +Z, en tournant v
 | ● `dedans` | après `entre` |
 | ● binaire 1, 20 fois par seconde | `1`, heure (f64), dernier pas compté (u32), drapeaux (u8 : 1 dedans, 2 au sol) ; si dedans : place, vitesse, vitesse du sol (9 × f64) ; combien d'autres (u16), puis n° (u16), x, y, z, lacet (f32), allure (u8 : 0 arrêté, 1 marche, 2 en l'air) |
 | ● `echo` {n, heure} | il se cale sur notre heure |
-| `voyageur` {id} · `part` {id} | les autres |
+| `voyageur` {id, forme} · `part` {id} | les autres ; `forme` (facultatif) : une forme de la scène au lieu de celle des voyageurs. Le numéro 0 est Tic |
 | `e` {h: [[horloge, position, depuis, vitesse]]} | ce qui bouge |
 | `non` {mot} | refusé, et pourquoi |
 | ○ `menu` · `calques` · `voile` · `corps` · `regard` · binaire 2 | [SCENE.md](SCENE.md) |

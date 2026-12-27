@@ -91,6 +91,7 @@ L'ordre exact des champs de la réponse est dans `repondre()` de `pont.c` et dan
 ## Mise en ligne
 
 `jeux/librequake/poser.sh` installe le service `nexus-librequake` (127.0.0.1:26798), avec les sources du moteur et des règles, et les licences, à côté. Dans `voisins.json` du serveur Minecraft : un voisin `librequake`, avec le secret de `/etc/nexus-librequake.env`. Puis `nexus porte simple librequake scene:seul 0 0 0`.
+**Tic** y vient aussi, avec le corps par défaut du kit ; le moteur ne le connaît pas.
 Retirer : ôter le voisin, relancer le serveur, `systemctl disable --now nexus-librequake`. **Pas posé** : cela attend son accord.
 
 ## Limites

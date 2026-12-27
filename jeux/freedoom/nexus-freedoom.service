@@ -8,7 +8,7 @@ Wants=network-online.target
 DynamicUser=yes
 StateDirectory=nexus-freedoom
 EnvironmentFile=/etc/nexus-freedoom.env
-ExecStart=/usr/local/lib/nexus-freedoom/nexus-freedoom --prets /usr/local/lib/nexus-freedoom --parties /var/lib/nexus-freedoom/parties --ecoute 127.0.0.1:26797 --voisin ${VOISIN} --lien /usr/local/lib/nexus-freedoom/nexus-lien --cle /var/lib/nexus-freedoom/freedoom.cle
+ExecStart=/usr/local/lib/nexus-freedoom/nexus-freedoom --prets /usr/local/lib/nexus-freedoom --parties /var/lib/nexus-freedoom/parties --ecoute 127.0.0.1:26797 --voisin ${VOISIN} --joindre atelier=http://127.0.0.1:26796 --lien /usr/local/lib/nexus-freedoom/nexus-lien --cle /var/lib/nexus-freedoom/freedoom.cle
 Restart=on-failure
 RestartSec=10
 MemoryMax=1G

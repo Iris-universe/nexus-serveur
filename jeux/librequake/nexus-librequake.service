@@ -8,7 +8,7 @@ Wants=network-online.target
 DynamicUser=yes
 StateDirectory=nexus-librequake
 EnvironmentFile=/etc/nexus-librequake.env
-ExecStart=/usr/local/lib/nexus-librequake/nexus-librequake --prets /usr/local/lib/nexus-librequake --parties /var/lib/nexus-librequake/parties --ecoute 127.0.0.1:26798 --voisin ${VOISIN} --lien /usr/local/lib/nexus-librequake/nexus-lien --cle /var/lib/nexus-librequake/librequake.cle
+ExecStart=/usr/local/lib/nexus-librequake/nexus-librequake --prets /usr/local/lib/nexus-librequake --parties /var/lib/nexus-librequake/parties --ecoute 127.0.0.1:26798 --voisin ${VOISIN} --joindre atelier=http://127.0.0.1:26796 --lien /usr/local/lib/nexus-librequake/nexus-lien --cle /var/lib/nexus-librequake/librequake.cle
 Restart=on-failure
 RestartSec=10
 MemoryMax=2G
