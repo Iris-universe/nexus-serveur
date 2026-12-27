@@ -14,6 +14,10 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "Kismet/KismetRenderingLibrary.h"
+#include "Async/Async.h"
+#include "Engine/GameViewportClient.h"
+#include "ImageUtils.h"
 #include "UnrealClient.h"
 
 TSharedPtr<FNxpEssai> FNxpEssai::Creer(UNxpSubsystem* S)
@@ -29,12 +33,23 @@ void FNxpEssai::Decor()
 		AActor* A = W->SpawnActor<AActor>(); UBoxComponent* B = NewObject<UBoxComponent>(A); A->SetRootComponent(B); B->SetBoxExtent(T / 2); B->SetCollisionEnabled(ECollisionEnabled::QueryOnly); B->SetCollisionResponseToAllChannels(ECR_Block); B->RegisterComponent(); A->SetActorLocation(C);
 		UStaticMeshComponent* M = NewObject<UStaticMeshComponent>(A); M->SetStaticMesh(nxp::Cube()); M->SetupAttachment(B); M->SetRelativeScale3D(T); UMaterialInstanceDynamic* G = UMaterialInstanceDynamic::Create(nxp::Matiere(TEXT("M_S_Plein")), A); G->SetVectorParameterValue(TEXT("Couleur"), Q); M->SetMaterial(0, G); M->SetCollisionEnabled(ECollisionEnabled::NoCollision); M->RegisterComponent(); };
 	Bloc(FVector(0, 0, -10), FVector(6000, 6000, 20), FLinearColor(.25f, .27f, .22f)); Bloc(FVector(900, 700, 150), FVector(300, 300, 300), FLinearColor(.6f, .15f, .1f)); Bloc(FVector(900, -700, 100), FVector(200, 400, 200), FLinearColor(.1f, .3f, .6f)); Bloc(FVector(-900, 500, 200), FVector(200, 200, 400), FLinearColor(.6f, .5f, .1f)); Bloc(FVector(-900, -500, 75), FVector(400, 200, 150), FLinearColor(.2f, .5f, .2f));
+	{ AActor* A = W->SpawnActor<AActor>(); UStaticMeshComponent* M = NewObject<UStaticMeshComponent>(A); A->SetRootComponent(M); M->SetStaticMesh(nxp::Cube()); UMaterialInstanceDynamic* G = UMaterialInstanceDynamic::Create(nxp::Matiere(TEXT("M_Ciel")), A); G->SetVectorParameterValue(TEXT("Haut"), FLinearColor(.06f, .16f, .42f)); G->SetVectorParameterValue(TEXT("Horizon"), FLinearColor(.45f, .6f, .75f)); G->SetVectorParameterValue(TEXT("Bas"), FLinearColor(.2f, .22f, .2f)); M->SetMaterial(0, G); M->SetCastShadow(false); M->SetCollisionEnabled(ECollisionEnabled::NoCollision); M->RegisterComponent(); M->SetWorldScale3D(FVector(400000)); }
 	ADirectionalLight* L = W->SpawnActor<ADirectionalLight>(FVector::ZeroVector, FRotator(-50, 35, 0)); L->GetLightComponent()->SetMobility(EComponentMobility::Movable); L->GetLightComponent()->SetIntensity(3.f);
 	AActor* Ci = W->SpawnActor<AActor>(); USkyLightComponent* K = NewObject<USkyLightComponent>(Ci); Ci->SetRootComponent(K); K->SetMobility(EComponentMobility::Movable); K->SourceType = SLS_SpecifiedCubemap; K->Cubemap = LoadObject<UTextureCube>(nullptr, TEXT("/Engine/EngineResources/GrayLightTextureCube.GrayLightTextureCube")); K->SetIntensity(1.f); K->RegisterComponent(); W->Exec(W, TEXT("DisableAllScreenMessages"));
 }
 void FNxpEssai::Pas(float Dt)
 {
-	if (Film > 0) { FScreenshotRequest::RequestScreenshot(Dossier() / TEXT("photos") / FilmNom / FString::Printf(TEXT("%04d.png"), FilmN++), true, false); FilmTemps += FString::Printf(TEXT("%.4f\n"), FPlatformTime::Seconds() - Debut); if (--Film == 0) FFileHelper::SaveStringToFile(FilmTemps, *(Dossier() / TEXT("photos") / FilmNom / TEXT("temps.txt"))); }
+	if (Film > 0)
+	{
+		// chaque image part se ranger sur un autre fil : le jeu ne l'attend pas
+		if (!Prise.IsValid()) Prise = UGameViewportClient::OnScreenshotCaptured().AddLambda([this](int32 L, int32 H, const TArray<FColor>& C) {
+			const FString F = Dossier() / TEXT("photos") / FilmNom / FString::Printf(TEXT("%04d.png"), FilmN++); FilmTemps += FString::Printf(TEXT("%.4f\n"), FPlatformTime::Seconds() - Debut); EnCours->Increment();
+			Async(EAsyncExecution::ThreadPool, [F, L, H, Px = TArray<FColor>(C), K = EnCours]() mutable { for (FColor& Q : Px) Q.A = 255; TArray64<uint8> P; FImageUtils::PNGCompressImageArray(L, H, Px, P); FFileHelper::SaveArrayToFile(P, *F); K->Decrement(); }); });
+		FScreenshotRequest::RequestScreenshot(TEXT("film"), true, false);
+		if (--Film == 0) FFileHelper::SaveStringToFile(FilmTemps, *(Dossier() / TEXT("photos") / FilmNom / TEXT("temps.txt")));
+	}
+	else if (Prise.IsValid() && EnCours->GetValue() == 0) { UGameViewportClient::OnScreenshotCaptured().Remove(Prise); Prise.Reset(); }
+	if (Tourne > 0) { const double Q = FMath::Min(double(Dt), Tourne); Tourne -= Q; if (S->Dedans()) S->Cap += Vitesse * Q; else if (APlayerController* P = S->GetWorld()->GetFirstPlayerController()) P->SetControlRotation(P->GetControlRotation() + FRotator(0, Vitesse * Q, 0)); }
 	// le pion du moteur ne connaît pas nos touches : on le fait marcher pour lui
 	if (!S->Dedans() && S->Tenue(EKeys::W)) if (APlayerController* PC = S->GetWorld()->GetFirstPlayerController()) PC->GetPawn()->AddMovementInput(FRotator(0, PC->GetControlRotation().Yaw, 0).Vector(), .4f);
 	if ((Attente -= Dt) > 0 || I >= Lignes.Num()) return; const FString L = Lignes[I++].TrimStartAndEnd(); if (L.IsEmpty() || L.StartsWith(TEXT("#"))) return; TArray<FString> O; L.ParseIntoArrayWS(O); Attente = .1; Ordre(O);
@@ -56,11 +71,14 @@ void FNxpEssai::Ordre(const TArray<FString>& O)
 	else if (C == TEXT("souris")) S->Bouge(FVector2D(N(1), N(2)));
 	else if (C == TEXT("bouton")) S->Souris(EKeys::LeftMouseButton, N(1) != 0);
 	else if (C == TEXT("photo")) { FScreenshotRequest::RequestScreenshot(Dossier() / TEXT("photos") / O[1] + TEXT(".png"), true, false); Attente = .5; }
+	else if (C == TEXT("toile")) { if (S->VueArriere) UKismetRenderingLibrary::ExportRenderTarget(S->GetWorld(), S->VueArriere, Dossier() / TEXT("photos"), O[1] + TEXT(".png")); }
+	else if (C == TEXT("tourner")) { Tourne = N(2); Vitesse = N(1) / N(2); }
+	else if (C == TEXT("vers")) { const FVector D = FVector(N(1), N(2), N(3)) - S->Pieds - FVector(0, 0, 162); S->Cap = D.Rotation().Yaw; S->Tangage = D.Rotation().Pitch; }
 	else if (C == TEXT("film")) { FilmNom = O[1]; Film = int32(N(2)); FilmN = 0; FilmTemps.Empty(); Debut = FPlatformTime::Seconds(); Attente = 0; }
 	else if (C == TEXT("dedans")) Dit(S->Dedans() == (N(1) != 0), FString::Printf(TEXT("dedans=%d, pieds %s, cap %.0f"), S->Dedans(), *S->Pieds.ToCompactString(), S->Cap));
 	else if (C == TEXT("ou")) Dit(true, FString::Printf(TEXT("pion %s, regard %.0f"), *PC->GetPawn()->GetActorLocation().ToCompactString(), PC->GetControlRotation().Yaw));
 	else if (C == TEXT("cout")) { double T = 0; S->Couts.Sort(); for (double X : S->Couts) T += X; const int32 K = S->Couts.Num(); Dit(K > 0, FString::Printf(TEXT("%d images, notre travail : %.2f ms en moyenne, 99e %.2f"), K, K ? T / K : 0, K ? S->Couts[K * 99 / 100] : 0)); S->Couts.Reset(); }
 	else if (C == TEXT("portes")) Dit(S->Portes.Num() == int32(N(1)), FString::Printf(TEXT("%d portes"), S->Portes.Num()));
 	else if (C == TEXT("console")) { FString T; for (int32 K = 1; K < O.Num(); K++) T += O[K] + TEXT(" "); S->GetWorld()->Exec(S->GetWorld(), *T); }
-	else if (C == TEXT("fin")) { Dit(true, TEXT("fini")); FPlatformMisc::RequestExit(false); }
+	else if (C == TEXT("fin")) { if (Prise.IsValid()) { I--; Attente = .2; Film = 0; return; } Dit(true, TEXT("fini")); FPlatformMisc::RequestExit(false); }
 }

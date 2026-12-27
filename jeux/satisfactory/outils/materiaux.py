@@ -97,6 +97,6 @@ m = Mat("M_Porte"); s = m.n("ScreenPosition"); t = m.n("TextureSampleParameter2D
 # le moteur va encore courber et exposer cette image, déjà finie : on lui donne l'inverse. Éteinte : un voile sombre qui respire
 q = m.hlsl("""float3 y = min(T, 0.985); float3 a = 2.51 - 2.43 * y, b = 0.03 - 0.59 * y; float3 x = (-b + sqrt(b * b + 0.56 * a * y)) / (2.0 * a) * Force; float3 vue = lerp(T, x, Courbe);
 float r = length((U - 0.5) * float2(1.0, 1.4)); float3 att = lerp(float3(0.02, 0.05, 0.09), float3(0.10, 0.35, 0.55), 0.5 + 0.5 * sin(r * 26.0 - H * 2.4)) * saturate(1.1 - r); return lerp(att, vue, Allumee);""", 3, T=(t, "RGB"), U=m.uv(0), H=m.n("Time"), Courbe=m.s("Courbe", 1.0), Force=m.s("Force", 1.0), Allumee=m.s("Allumee"))
-x = m.n("EyeAdaptationInverse"); mel.connect_material_expressions(q, "", x, "LightValueInput"); m.va(x, P.MP_EMISSIVE_COLOR); m.fini()
+x = m.n("EyeAdaptationInverse"); mel.connect_material_expressions(q, "", x, "LightValueInput"); mel.connect_material_expressions(m.s("Adapte", 1.0), "", x, "AlphaInput"); m.va(x, P.MP_EMISSIVE_COLOR); m.fini()
 m = Mat("M_Cadre", nu=False); m.va(m.hlsl("return C.rgb;", 3, C=m.v("Couleur", (.035, .04, .05, 1))), P.MP_BASE_COLOR); m.va(m.n("Constant", r=.35), P.MP_ROUGHNESS); m.va(m.n("Constant", r=.8), P.MP_METALLIC); m.va(m.hlsl("return C.rgb;", 3, C=m.v("Lueur", (.0, .02, .03, 1))), P.MP_EMISSIVE_COLOR); m.fini()
 unreal.log("NEXUS matières finies")

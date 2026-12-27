@@ -27,7 +27,7 @@ void SNxpEcran::Construct(const FArguments&)
 		+ SOverlay::Slot()[SAssignNew(Image, SImage).Image(&Pinceau).Visibility(EVisibility::Collapsed)]
 		+ SOverlay::Slot()[SAssignNew(Calques, SNxpCalques)]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)[SNew(SBox).WidthOverride(5).HeightOverride(5)[SAssignNew(Mire, SImage).Image(Blanc).ColorAndOpacity(FLinearColor(1, 1, 1, .7f)).Visibility(EVisibility::Collapsed)]]
-		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(0, 0, 0, 90)[SAssignNew(Pied, SBorder).BorderImage(Blanc).BorderBackgroundColor(Fond).Padding(FMargin(16, 8)).Visibility(EVisibility::Collapsed)[SAssignNew(TexteBas, STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 16)).ColorAndOpacity(FLinearColor(.85f, .9f, .92f))]]
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0, 60, 0, 0)[SAssignNew(Pied, SBorder).BorderImage(Blanc).BorderBackgroundColor(Fond).Padding(FMargin(16, 8)).Visibility(EVisibility::Collapsed)[SAssignNew(TexteBas, STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 16)).ColorAndOpacity(FLinearColor(.85f, .9f, .92f))]]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)[SAssignNew(Panneau, SBorder).BorderImage(Blanc).BorderBackgroundColor(Fond).Padding(FMargin(28, 20)).Visibility(EVisibility::Collapsed)[SAssignNew(TextePanneau, STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 18)).LineHeightPercentage(1.3f).ColorAndOpacity(FLinearColor(.85f, .9f, .92f))]]];
 }
 void SNxpEcran::Dire(const FString& Bas, const FString& P, UTexture* Vue, bool bMire)

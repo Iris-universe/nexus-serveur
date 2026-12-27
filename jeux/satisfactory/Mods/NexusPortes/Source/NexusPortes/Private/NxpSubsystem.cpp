@@ -153,7 +153,7 @@ void UNxpSubsystem::Entrer(const FTransform& Cam)
 {
 	APlayerController* PC = GetWorld()->GetFirstPlayerController(); APawn* A = PC->GetPawn(); const FTransform& P = Portes[Active].T; FVector F = A->GetActorLocation(); F.Z = FMath::Max(P.GetLocation().Z, A->GetNavAgentLocation().Z); Oeil = Cam.GetLocation().Z - F.Z;
 	const FTransform R = Cam.GetRelativeTransform(P) * Scene->Porte; FVector S = R.GetLocation(); S.Z -= Oeil; const FVector E = Scene->Porte.TransformVector(P.InverseTransformVector(A->GetVelocity())); double p[3], e[3]; Dela(S, p); Dela(E, e); const FRotator Ro = R.Rotator(); Cap = Ro.Yaw; Tangage = Ro.Pitch;
-	nx_entrer(Visite, p, e, float(LacetDe(Cap))); bDedans = true; bTir = false; MenuTexte.Empty(); Pion = A->GetActorLocation(); PC->FlushPressedKeys(); if (UPawnMovementComponent* M = A->GetMovementComponent()) M->StopMovementImmediately();
+	nx_entrer(Visite, p, e, float(LacetDe(Cap))); bDedans = true; AvantX = 0; bTir = false; MenuTexte.Empty(); Pion = A->GetActorLocation(); PC->FlushPressedKeys(); if (UPawnMovementComponent* M = A->GetMovementComponent()) M->StopMovementImmediately();
 	GetWorld()->GetGameViewport()->bDisableWorldRendering = true; UE_LOG(LogNexusPortes, Log, TEXT("entré dans « %s »"), *Portes[Active].Nom);
 }
 void UNxpSubsystem::Revenir(const TCHAR* Pourquoi)
@@ -161,7 +161,7 @@ void UNxpSubsystem::Revenir(const TCHAR* Pourquoi)
 	if (!bDedans) return; bDedans = false; bTir = false; MenuTexte.Empty(); if (Visite) nx_sortir(Visite); if (UGameViewportClient* V = GetWorld()->GetGameViewport()) V->bDisableWorldRendering = false; if (Ecran.IsValid()) Ecran->Calques->L.Reset(); UE_LOG(LogNexusPortes, Log, TEXT("revenu : %s"), Pourquoi);
 	APlayerController* PC = GetWorld()->GetFirstPlayerController(); APawn* A = PC ? PC->GetPawn() : nullptr; if (!A || !Portes.IsValidIndex(Active) || !Scene) return; const FTransform& P = Portes[Active].T;
 	// par la porte : là où l'on repasse, dans le même sens. Autrement (touche, coupure) : devant la porte, dos à elle.
-	FVector L = Scene->Porte.InverseTransformPosition(Pieds); double C = Cap - Scene->Porte.Rotator().Yaw; if (L.X > 0 || L.X < -100 || FMath::Abs(L.Y) > LARGE / 2) { L = FVector(-60, 0, 0); C = 180; } L.X = FMath::Min(L.X, -SORTIE); L.Y = FMath::Clamp(L.Y, -LARGE / 2 + 40, LARGE / 2 - 40);
+	FVector L = Scene->Porte.InverseTransformPosition(Pieds); double C = Cap - Scene->Porte.Rotator().Yaw; if (L.X > 20 || L.X < -100 || FMath::Abs(L.Y) > LARGE / 2) { L = FVector(-60, 0, 0); C = 180; } L.X = FMath::Min(L.X, -SORTIE); L.Y = FMath::Clamp(L.Y, -LARGE / 2 + 40, LARGE / 2 - 40);
 	const FVector D = P.TransformPosition(FVector(L.X, L.Y, 0)); if (FVector::Dist2D(Pion, A->GetActorLocation()) < 300) A->TeleportTo(FVector(D.X, D.Y, A->GetActorLocation().Z), A->GetActorRotation(), false, true); PC->SetControlRotation(FRotator(Tangage, P.Rotator().Yaw + C, 0)); AvantX = -SORTIE; PC->FlushPressedKeys();
 	for (const FKey& K : { EKeys::W, EKeys::A, EKeys::S, EKeys::D, EKeys::LeftShift }) if (Tenue(K)) PC->InputKey(FInputKeyEventArgs::CreateSimulated(K, IE_Pressed, 1.f));
 }
@@ -171,7 +171,8 @@ void UNxpSubsystem::Interieur(float Dt)
 	float L; if (nx_regard(Visite, &L)) Cap = CapDe(L); const float Av = float(Tenue(EKeys::W) || Tenue(EKeys::Up)) - float(Tenue(EKeys::S) || Tenue(EKeys::Down)), Co = float(Tenue(EKeys::A) || Tenue(EKeys::Left)) - float(Tenue(EKeys::D) || Tenue(EKeys::Right));
 	nx_marcher(Visite, Av, Co, uint8((Tenue(EKeys::SpaceBar) ? 1 : 0) | (Tenue(EKeys::LeftShift) ? 2 : 0) | (bTir && Scene->Infos.jeu ? 4 : 0) | (Tenue(EKeys::E) && Scene->Infos.jeu ? 8 : 0)), float(LacetDe(Cap)));
 	double Q[4]; nx_pieds(Visite, Q); Pieds = Vers(Q); Oeil = FMath::FInterpTo(Oeil, Q[3] * 100, Dt, 8); FTransform O(FRotator(Tangage, Cap, 0), Pieds + FVector(0, 0, Oeil)); const FVector E = Scene->Porte.InverseTransformPosition(O.GetLocation());
-	if (E.X < -SORTIE && E.X > -200 && FMath::Abs(E.Y) < LARGE / 2 && E.Z > 0 && E.Z < HAUT) { Revenir(TEXT("par la porte")); return; }
+	const double Hier = AvantX; AvantX = E.X;
+	if ((E.X < -SORTIE || (Hier > 3 && E.X <= 3)) && E.X > -200 && FMath::Abs(E.Y) < LARGE / 2 && E.Z > 0 && E.Z < HAUT) { Revenir(TEXT("par la porte")); return; }
 	const char* M = nx_menu(Visite); if (M) Menu(UTF8_TO_TCHAR(M)); FMatrix Pr; FIntPoint T; if (!Projection(Pr, T)) return; UTextureRenderTarget2D* V = Ajuster(Vue, T); const FVector Re = O.GetRotation().GetForwardVector();
 	if (Scene->Visible(O.GetLocation(), Re))
 	{
