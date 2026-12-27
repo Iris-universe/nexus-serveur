@@ -100,6 +100,7 @@ public final class Ailleurs {
         Scene.Porte ici() { return passee ? la.lieu(la.porte()) : ou; } Scene.Porte dela() { return passee ? ou : la.lieu(la.porte()); } Chez autre() { return passee ? de : la; }
         boolean prete() { return ou != null && oui && (mc ? loin && rive == null && porte != null && porte.faille() : la != null && la.v != null && la.v.prete() && la.lieu(la.porte()) != null); } }
     private static Fente fente; private static String annonce = ""; private static long annonceFin; static void annoncer(String s) { annonce = s; annonceFin = net.minecraft.Util.getMillis() + 2500; }
+    static boolean passable() { Fente f = fente; return f != null && f.fin != 0 && !f.v.d.fermee() && f.v.k() > .5f && f.prete(); }
     private static boolean dechire() { return traversee != null && traversee.porte().equals(FAILLE); }
     static void fendre(Adresse a) {
         if (dedans == null || mc().player == null || cadre == null) return; if (traversee != null) { annoncer(dechire() ? "Un instant" : "Un couloir se finit, il ne se déchire pas"); return; } if (fente != null) { fente.v.tenue = false; fente.v.d.fermer(Failles.t()); coudre(fente); fente = null; }
