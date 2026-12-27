@@ -96,7 +96,7 @@ public final class Ailleurs {
 
     // --- une faille ouverte dans une scène (docs/FAILLES.md) --------------------------------------------------------------------------
     /** Vers une autre scène, tout se passe ici : on reste relié aux deux, le corps ne bouge pas. Vers un Minecraft, c'est une traversée (Couloirs) dont la sortie est la faille. */
-    private static final class Fente { final Chez de; Chez la; final String forme; final Failles.Vue v; final int n; Scene.Porte ou; boolean oui, mc, passee; final long t0 = net.minecraft.Util.getMillis(); long fin; Porte aPorte; Cadre aCadre; String aBout; Fente(Chez d, String f, int n) { de = d; forme = f; this.n = n; v = Failles.vue(f); aPorte = porte; aCadre = cadre; aBout = bout; }
+    private static final class Fente { final Chez de; Chez la; final String forme; final Failles.Vue v; final int n; Scene.Porte ou; boolean oui, mc, passee, prise; final long t0 = net.minecraft.Util.getMillis(); long fin; Porte aPorte; Cadre aCadre; String aBout; Fente(Chez d, String f, int n) { de = d; forme = f; this.n = n; v = Failles.vue(f); aPorte = porte; aCadre = cadre; aBout = bout; }
         Scene.Porte ici() { return passee ? la.lieu(la.porte()) : ou; } Scene.Porte dela() { return passee ? ou : la.lieu(la.porte()); } Chez autre() { return passee ? de : la; }
         boolean prete() { return ou != null && oui && (mc ? loin && rive == null && porte != null && porte.faille() : la != null && la.v != null && la.v.prete() && la.lieu(la.porte()) != null); } }
     private static Fente fente; private static String annonce = ""; private static long annonceFin; static void annoncer(String s) { annonce = s; annonceFin = net.minecraft.Util.getMillis() + 2500; }
@@ -107,7 +107,7 @@ public final class Ailleurs {
     }
     /** Demandée, pas encore vue : l'univers dit où, notre serveur dit si. */ private static String attendue; private static int numero; private static long attente; private static Reseau.Fendue accord;
     static void reponse(Reseau.Fendue f) { if (dedans == null) return; if (!f.oui()) { attendue = null; if (fente != null) recoudre(); } else accord = f; }
-    static boolean devantSoi() { if (attendue != null) return true; if (fente == null || mc().player == null) return false; Scene.Porte i = fente.ici(); if (i == null) return false; if (!fente.passee) return true; double l = cadre.lacet(mc().player.getYRot()), x = i.p()[0] - oeil.x, z = i.p()[2] - oeil.z, d = java.lang.Math.hypot(x, z); return d < .3 || (-java.lang.Math.sin(l) * x + java.lang.Math.cos(l) * z) / d > .4; }
+    static boolean devantSoi() { if (attendue != null) return true; if (fente == null || mc().player == null) return false; Scene.Porte i = fente.ici(); if (i == null) return false; if (!fente.prise) return true; double l = cadre.lacet(mc().player.getYRot()), x = i.p()[0] - oeil.x, z = i.p()[2] - oeil.z, d = java.lang.Math.hypot(x, z); return d < .3 || (-java.lang.Math.sin(l) * x + java.lang.Math.cos(l) * z) / d > .4; }
     /** false : il n'y en a pas. */
     static boolean recoudre() { if (attendue != null) { attendue = null; Failles.dire("fermer"); return true; } if (fente == null || fente.v.d.fermee()) return false; fente.v.d.fermer(Failles.t()); coudre(fente); Failles.dire("fermer"); return true; }
     private static void coudre(Fente f) { if (f.de.v != null) f.de.v.recoudre(); }
@@ -134,7 +134,7 @@ public final class Ailleurs {
         Cadre q = Cadre.entre(ici, dela, f.v.c, 1); Chez de = dedans, la = f.autre(); Visite v = de.v; Vector3d p = v.pieds(), x = q.versLa(new Vec3(p.x, p.y, p.z)), e = Cadre.tourner(v.corps.v[0], java.lang.Math.max(-3, v.corps.v[1]), v.corps.v[2], -q.tour); x.y = java.lang.Math.max(x.y, q.la.y + .001);
         double l = cadre.lacet(j.getYRot()) - q.tour; la.v.entrer(f.passee ? FAILLE : la.porte(), new double[]{x.x, x.y, x.z}, new double[]{e.x, e.y, e.z}, (float) l); v.sortir(); de.oreille.taire(); dedans = la; oeil = q.versLa(new Vec3(oeil.x, oeil.y, oeil.z)); avantLa = null; image0 = 0; la.lieu = la.v.changements;
         if (f.passee) { Porte r = f.aPorte != null && f.aPorte.isRemoved() ? null : f.aPorte; porte = r; tourner(j, l, f.aCadre); cadre = f.aCadre; bout = f.aBout; } else { f.aPorte = porte; f.aCadre = cadre; f.aBout = bout; Vector3d z = q.la; Cadre n = new Cadre(cadre.versIci(o), cadre.tour + q.tour, z, q.porte, q.moitie, q.haut); porte = null; cadre = n; bout = ""; }
-        f.passee = !f.passee; oeilIci = cadre.versIci(oeil); Failles.dire("passe"); JOURNAL.info("Faille : de {} à {}", de.v.scene.nom, la.v.scene.nom); mc().getWindow().setTitle(la.v.scene.nom); return true;
+        f.passee = !f.passee; f.prise = true; oeilIci = cadre.versIci(oeil); Failles.dire("passe"); JOURNAL.info("Faille : de {} à {}", de.v.scene.nom, la.v.scene.nom); mc().getWindow().setTitle(la.v.scene.nom); return true;
     }
     /** L'autre scène dans la faille, puis tout ce qui l'entoure ; et celles des autres visiteurs, dont on ne voit que le bord. */
     private static void dechirures(Matrix4f vue, Visite v) {
