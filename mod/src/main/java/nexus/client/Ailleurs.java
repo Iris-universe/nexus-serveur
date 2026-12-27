@@ -60,6 +60,7 @@ public final class Ailleurs {
 
     // --- où l'on est ------------------------------------------------------------------------------------------------------------
     private static Chez dedans; private static Porte porte; private static Cadre cadre; private static Vec3 retour, avantOeil; private static Porte avantPorte; private static Vector3d oeil = new Vector3d(), avantLa; private static float hauteurOeil; private static CameraType camera; private static long image0; private static Vec3 oeilIci = Vec3.ZERO; private static final Map<Porte, Vec3> AVANT = new WeakHashMap<>();
+    /** Les portes à scène de tous les mondes qu'on tient. */ static List<Porte> portes() { return portes; }
     public static boolean dedans() { return dedans != null; }
     /** Immersive Portals rappelle le dessin du jeu pour chaque monde vu par une porte. Seul le premier appel est l'image du joueur : les autres ne touchent à rien d'ici, sinon la scène prend leur vue (celle d'un monde retourné, par exemple). */
     private static int etage; public static void etage(int k) { etage += k; } public static boolean imbrique() { return etage > 1; }
@@ -97,11 +98,11 @@ public final class Ailleurs {
         float k = d.getGameTimeDeltaPartialTick(true);
         if (dedans == null) {
             Vec3 o = j.getEyePosition(k); for (Porte p : portes) {
-                Chez c = CHEZ.get(p.scene()); p.montre = !p.isRemoved() && p.ouverte() && c != null && c.v != null && c.v.prete() && Cadre.de(p, c.v.scene, c.porte()) != null; Vec3 a = AVANT.put(p, o); if (!p.montre || a == null || j.isPassenger() || j.isSpectator() || mc.getCameraEntity() != j) continue;
+                Chez c = CHEZ.get(p.scene()); p.montre = !p.isRemoved() && Vues.scene(p) && p.ouverte() && c != null && c.v != null && c.v.prete() && Cadre.de(p, c.v.scene, c.porte()) != null; if (p.level() != j.level()) continue; Vec3 a = AVANT.put(p, o); if (!p.montre || a == null || j.isPassenger() || j.isSpectator() || mc.getCameraEntity() != j) continue;
                 Cadre q = Cadre.de(p, c.v.scene, c.porte()); if (q.traverse(q.versLa(a), q.versLa(o))) { entrer(c, p, q, j, k, o.subtract(a)); break; }
             }
         }
-        if (dedans != null) avancer(mc, j, t);
+        if (dedans != null) { /* d'une scène, on revoit Minecraft par sa porte ; les autres portes à scène y sont des tourbillons */ for (Porte p : portes) if (p != porte) p.montre = false; avancer(mc, j, t); }
     }
     private static net.minecraft.world.level.Level porteMonde;
     private static void entrer(Chez c, Porte p, Cadre q, LocalPlayer j, float k, Vec3 pas) {
@@ -224,7 +225,7 @@ public final class Ailleurs {
         jeu.addListener(EventPriority.HIGHEST, (ScreenEvent.Opening e) -> { Screen s = e.getNewScreen(); if (dedans == null || s == null || s instanceof Fenetres) return; if (s instanceof PauseScreen) { e.setNewScreen(new Pause()); return; } if (s instanceof DeathScreen || s instanceof DisconnectedScreen || s instanceof ReceivingLevelScreen || s instanceof TitleScreen || s instanceof ConnectScreen || s instanceof GenericMessageScreen || s instanceof ProgressScreen) { revenir(true, "corps parti"); return; } if (s instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> && mc().player != null) mc().player.closeContainer(); e.setCanceled(true); });
     }
     private static void tour() { /* fermer un écran remet le titre de Minecraft */ if (dedans != null && dedans.v != null && dedans.v.scene != null && mc().player != null && mc().player.tickCount % 5 == 0) mc().getWindow().setTitle(dedans.v.scene.nom);
-        Minecraft mc = mc(); if (mc.level == null || mc.player == null) return; List<Porte> l = new ArrayList<>(); for (var e : mc.level.entitiesForRendering()) if (e instanceof Porte p && !p.scene().isEmpty()) l.add(p); portes = l;
+        Minecraft mc = mc(); if (mc.level == null || mc.player == null) return; List<Porte> l = new ArrayList<>(); for (var w : Ouvertures.mondes((net.minecraft.client.multiplayer.ClientLevel) mc.player.level())) for (var e : w.entitiesForRendering()) if (e instanceof Porte p && !p.scene().isEmpty()) l.add(p); for (Porte p : portes) if (!l.contains(p)) p.montre = false; portes = l;
         for (Chez c : CHEZ.values()) { int a = c.v == null ? 0 : (int) (c.v.avancement() * 100); if (c.v != null && c.v.prete()) a = 100; if (a != c.dit && (a == 100 || a < c.dit || a >= c.dit + 5)) { c.dit = a; PacketDistributor.sendToServer(new Reseau.Avance(c.entree, a)); } }
     }
     private Ailleurs() {}

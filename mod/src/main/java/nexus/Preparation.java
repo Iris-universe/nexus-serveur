@@ -16,8 +16,12 @@ final class Preparation {
     private static final Map<Cle, Point> POINTS = new HashMap<>();
     /** Les joueurs à moins de `rayon` commencent à charger cette destination. */
     static void viser(ServerLevel l, Vec3 ou, double rayon, Adresse vers) {
+        viser(l.players().stream().filter(j -> j.position().distanceToSqr(ou) < rayon * rayon).toList(), vers);
+    }
+    /** Les mêmes, choisis autrement : ceux qui voient cette porte par une autre. */
+    static void viser(List<ServerPlayer> qui, Adresse vers) {
         String e = Scenes.entree(vers); if (e.isEmpty()) return;
-        for (ServerPlayer j : l.players()) if (j.position().distanceToSqr(ou) < rayon * rayon && j.connection.hasChannel(Reseau.Viser.T)) PacketDistributor.sendToPlayer(j, new Reseau.Viser(e));
+        for (ServerPlayer j : qui) if (j.connection.hasChannel(Reseau.Viser.T)) PacketDistributor.sendToPlayer(j, new Reseau.Viser(e));
     }
     /** De 0 à 1. Un monde Minecraft se prépare déjà par la vue de sa porte (Miroir, Approche) : rien à attendre ici. */
     static float avance(ServerPlayer j, Adresse vers) { String e = Scenes.entree(vers); if (e.isEmpty()) return 1; Point p = POINTS.get(new Cle(j.getUUID(), e)); return p == null ? 0 : p.f; }

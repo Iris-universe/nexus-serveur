@@ -118,6 +118,7 @@ public final class Ecoute {
     }
     /** Le ton demandé, pas encore multiplié par celui du fichier choisi. */ private static float ton(SoundInstance s) { return s instanceof AbstractSoundInstance a ? a.pitch : s.getPitch(); }
     /** Un morceau de lecteur orphelin du monde quitté, repris par celui qui le raconte ici. */
+    /** Avant de le jouer : ce son naît dans ce monde-là. */ static void naitre(SoundInstance s, Level m) { ATTENTE.put(s, m); }
     static void adopter(SoundInstance s, Level m) { Voix x = VOIX.get(s); if (x != null) { x.monde = m; x.fin = 0; x.decale = Vec3.ZERO; x.pose = false; } }
 
     static Ouie.Trou trou(Porte p) { double y = Math.toRadians(p.getYRot()); return new Ouie.Trou(new Vector3d(p.getX(), p.getY() + p.milieu(), p.getZ()), new Vector3d(Math.cos(y), 0, Math.sin(y)), new Vector3d(0, 1, 0), p.grande() ? p.largeur() / 2. : .775, p.grande() ? p.hauteur() / 2. : 1.172); }

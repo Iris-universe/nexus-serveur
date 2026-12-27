@@ -4,7 +4,7 @@
   "plugin": "nexus.mixin.Greffe",
   "compatibilityLevel": "JAVA_21",
   "minVersion": "0.8",
-  "mixins": ["JoueursMixin", "VisiteursMixin", "CourrierMixin", "RegistresMixin", 
+  "mixins": ["JoueursMixin", "VisiteursMixin", "CourrierMixin", "RegistresMixin", "EvenementsMixin", 
     "PionEntreeMixin", "PionEnvoiMixin", "PionNegociationMixin", "PionComposantMixin", "PionCommandesMixin", "PionMenuMixin", "PionLivreMixin", "PionEtatsMixin", "PionNomsMixin", "PionNumerosMixin", "PionReleveMixin", "PionDonneesMixin", "PionGesteMixin", "PionDecodeurMixin", "PionEncodeurMixin", "PionDecoupeMixin", "PionPaletteMixin", "PionEvenementMixin", "PionChuteMixin", "PionEtiquettesMixin", "PionPesanteurMixin", "PionConduiteMixin", "PionDescendreMixin", "PionEnumsMixin", "PionDrapeauxMixin"],
   "client": ["LiaisonMixin", "AnnoncesMixin", "ReglagesMixin", "DonneesMixin", "JeuMixin", "PartieMixin", "CommunMixin", "RecettesMixin", "EtiquettesMixin", "DessinMixin", "EntreeMixin", "TamponsMixin", "DeplacementsMixin", "ArretMixin", "CielMixin", "NuagesMixin", "LumiereMixin", "ObjetMixin", "ListesMixin", "ChaleurMixin", "PionCartesMixin", "PionListesMixin", "PionTerrainMixin", "PionCielMixin", "PionEffetMixin",
     "VueMixin", "CreaturesMixin", "ParticulesMixin", "MachinesMixin", "DebitMixin",

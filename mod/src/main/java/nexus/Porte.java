@@ -42,7 +42,7 @@ public class Porte extends Entity {
     /** Paires fermées à la main : numéro → qui l'a dit (« » = ici) et jusqu'à quand s'en souvenir. Le double, chargé ou non, se retire à son premier tour. */
     private record Fermee(String de, long fin) {}
     private static final Map<UUID, Fermee> FERMEES = new java.util.concurrent.ConcurrentHashMap<>();
-    static void oublier() { FERMEES.clear(); BAUX.clear(); FINS.clear(); }
+    static void oublier() { FERMEES.clear(); BAUX.clear(); FINS.clear(); PROCHE.clear(); }
     /** `de` : l'univers qui le demande ; il ne ferme que les portes qui mènent chez lui. */
     static void fermerPaire(UUID p, String de) { long t = System.currentTimeMillis(); FERMEES.values().removeIf(x -> x.fin < t); if (FERMEES.size() < 4096) FERMEES.putIfAbsent(p, new Fermee(de, t + DUREE * 50L + 10_000)); }
     /** Le cadre qui la tient (avant la 0.31 : son pupitre), et s'il est de ce côté-ci. null = porte de tablette, ou posée par une commande. */
@@ -97,6 +97,7 @@ public class Porte extends Entity {
     public boolean ouverte() { return entityData.get(OUVERTE); }
     /** On voit l'autre monde dans le cadre (Fenetre). */
     public boolean voit() { return entityData.get(VOIT) || montre; }
+    /** Seulement la fenêtre d'un autre Minecraft. */ public boolean fenetre() { return entityData.get(VOIT); }
     public Adresse vers() { return vers; }
 
     /** Un passage qui n'existe que le temps d'un envoi (Envoi) : jamais posé dans le monde. */
@@ -159,10 +160,40 @@ public class Porte extends Entity {
         Vec3 c = a.lerp(bientot, d / (d - e)); return Math.abs(c.x * -n.z + c.z * n.x) < (grande() ? largeur() / 2.0 - .1 : .8) && c.y > -1.2 && c.y < (grande() ? hauteur() - .1 : 2.2);
     }
 
+    // --- une porte vue par une autre porte (docs/PORTES.md) ------------------------------------------------------------------------
+    /** Au plus tant de portes dans le monde qu'on voit par une porte ; jusqu'où ; et on ne va jamais plus loin que ces deux étages. */
+    static final int DEDANS = 3, AUTOUR = 24;
+    /** L'image d'une porte de l'autre univers, dans son décor (Miroir). `par` : son numéro là-bas. Jamais gardée ; ne fait passer personne. */ private UUID par;
+    /** Jusqu'à quand une autre porte la montre (tours du serveur), à qui, et son dernier tour à elle. */ private long vue = -1, dernier = -1; private List<ServerPlayer> yeux = List.of();
+    private final Set<Porte> dedans = new LinkedHashSet<>();
+    static Porte decor(ServerLevel w, Vec3 v, CompoundTag c, Adresse vers, UUID par) {
+        Porte p = new Porte(Registre.PORTE.get(), w); p.par = par; p.vers = vers; p.libre = true; p.muette = c.getBoolean("scene"); p.entityData.set(SORTE, c.getBoolean("tab") ? Acces.TABLETTE : Acces.SIMPLE); p.entityData.set(NOM, Multivers.propre(c.getString("nom"), "?")); int l = c.getInt("w"), h = c.getInt("h"); if (l > 0 && h > 0) { p.entityData.set(LARGEUR, Math.clamp(l, 1, Cadre.MAX)); p.entityData.set(HAUTEUR, Math.clamp(h, Cadre.HAUT, Cadre.MAX)); }
+        float y = c.getFloat("yaw"); p.moveTo(v.x, v.y, v.z, Float.isFinite(y) ? y : 0, 0); return w.addFreshEntity(p) ? p : null;
+    }
+    /** Une scène derrière une autre machine : son tourbillon, rien de plus. */ private boolean muette;
+    /** Les portes ouvertes autour d'une arrivée, la plus proche d'abord ; jamais celle qui est l'arrivée elle-même. */
+    static List<Porte> vues(ServerLevel w, Vec3 c, Porte sauf, int n) { return w.getEntitiesOfClass(Porte.class, AABB.ofSize(c, 2 * AUTOUR, 2 * AUTOUR, 2 * AUTOUR), q -> q != sauf && q.vers != null && q.ouverte() && q.position().distanceToSqr(c) > .36 && q.position().distanceToSqr(c) < AUTOUR * AUTOUR && (sauf == null || sauf.paire == null || !sauf.paire.equals(q.paire))).stream().sorted(Comparator.comparingDouble(q -> q.position().distanceToSqr(c))).limit(n).toList(); }
+    /** Le deuxième étage : les portes du monde qu'on voit s'ouvrent aussi, pour ceux qui regardent. Lui n'en ouvre pas d'autres. */
+    private void deuxieme(ServerLevel w, Vec3 c, List<ServerPlayer> qui) {
+        long t = level().getServer().getTickCount(); List<Porte> l = w == null || c == null || qui.isEmpty() ? List.of() : vues(w, c, this, DEDANS);
+        for (Porte q : l) { dedans.add(q); q.vue = t + 25; q.yeux = qui; if (q.par == null && Scenes.est(q.vers)) { if (tickCount % 20 < 10) Preparation.viser(qui, q.vers); } else q.regarder((ServerLevel) q.level()); }
+        dedans.removeIf(q -> { if (l.contains(q)) return false; if (q.isRemoved()) return true; if (t <= q.vue) return false; q.regarder((ServerLevel) q.level()); return true; });
+    }
+    /** Une porte lointaine n'a pas de tour à elle : c'est celle qui la montre qui le fait. */
+    private void suivre() { long t = level().getServer().getTickCount(); for (Porte q : dedans) if (q.miroir != null && q.dernier < t - 1 && !q.isRemoved()) q.miroir.tour(level().getServer()); }
+    @Override public boolean shouldBeSaved() { return par == null && super.shouldBeSaved(); }
+
+    // --- vers un autre serveur : une seule connexion d'avance ----------------------------------------------------------------------
+    /** La porte à laquelle le jeu de chacun se prépare : la plus proche, et elle ne change pas pour un pas de côté. */ private static final Map<UUID, Porte> PROCHE = new HashMap<>();
+    private boolean prochaine(ServerPlayer j) {
+        Porte q = PROCHE.get(j.getUUID()); if (q == this) return true; if (PROCHE.size() > 512) PROCHE.values().removeIf(Entity::isRemoved);
+        if (q != null && !q.isRemoved() && q.ouverte() && q.level() == level() && q.distanceTo(j) < Fenetre.PRES && distanceTo(j) + 2 > q.distanceTo(j)) return false; PROCHE.put(j.getUUID(), this); return true;
+    }
+
     @Override public void tick() {
         super.tick();
         if (level().isClientSide) { tailleAvant = taille; taille += ((ouverte() ? 1 : .25f) - taille) * .18f; return; }
-        ServerLevel l = (ServerLevel) level();
+        ServerLevel l = (ServerLevel) level(); if (par != null) return; dernier = l.getServer().getTickCount(); suivre();
         Fermee dit = paire == null ? null : FERMEES.get(paire); if (vers == null || fin > 0 && System.currentTimeMillis() >= fin || dit != null && (dit.de.isEmpty() || dit.de.equals(vers.univers())) || pupitre != null && finie(l)) { eteindre(); return; }
         if (pupitre == null && !libre && sorte().equals(Acces.SIMPLE)) { spawnAtLocation(new ItemStack(Registre.O_PORTE.get())); eteindre(); return; }   // une porte simple d'avant la 0.12 : rendue, à déballer
         if (tickCount % 20 == 1 && ouverte()) Horizon.porte(vers, l.getServer().overworld().getGameTime());
@@ -179,8 +210,8 @@ public class Porte extends Entity {
         // vers une autre machine : ses pièces se préparent chez ceux qui sont près
         if (!vers.ici() && tickCount % 100 == 1 && ouverte()) for (ServerPlayer j : l.players()) if (j.distanceToSqr(this) < 1024 && prets.add(j.getUUID())) Voisins.preparer(vers, m -> { if (!j.hasDisconnected() && j.connection.hasChannel(Reseau.Preparer.T)) m.forEach((k, b) -> net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(j, new Reseau.Preparer(k, b))); });
         // son jeu se connecte là-bas pendant qu'il approche : à la porte, il n'y a plus rien à attendre
-        if (!vers.ici() && tickCount % 20 == 4 && ouverte() && Voisins.voisin(vers.univers()) instanceof Voisins.Voisin v && !v.entree.isEmpty()) for (ServerPlayer j : l.players()) if (j.distanceToSqr(this) < Fenetre.PRES * Fenetre.PRES && j.isAlive() && j.connection.hasChannel(Reseau.Approche.T)) Voisins.annoncer(v, j.getUUID(), () -> { if (!j.hasDisconnected()) net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(j, new Reseau.Approche(v.entree)); });
-        if (miroir != null) miroir.tour(l.getServer());
+        if (!vers.ici() && tickCount % 20 == 4 && ouverte() && Voisins.voisin(vers.univers()) instanceof Voisins.Voisin v && !v.entree.isEmpty()) for (ServerPlayer j : l.players()) if (j.distanceToSqr(this) < Fenetre.PRES * Fenetre.PRES && j.isAlive() && j.connection.hasChannel(Reseau.Approche.T) && prochaine(j)) Voisins.annoncer(v, j.getUUID(), () -> { if (!j.hasDisconnected()) net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(j, new Reseau.Approche(v.entree)); });
+        if (miroir != null) { miroir.tour(l.getServer()); miroir.ecouter(l.getPlayers(j -> j.distanceToSqr(this) < 18 * 18)); }
         if (Fenetre.POSSIBLE && tickCount % 10 == 5) regarder(l);
         if (!ouverte()) return;
         AABB pres = getBoundingBox().inflate(1.5); avant.keySet().removeIf(u -> !(l.getPlayerByUUID(u) instanceof Player j) || !pres.intersects(j.getBoundingBox()));
@@ -206,12 +237,16 @@ public class Porte extends Entity {
         return null;
     }
     private void regarder(ServerLevel l) {
-        boolean la = !fenetres.isEmpty() && fenetres.stream().noneMatch(Entity::isRemoved), pres = ouverte() && l.hasNearbyAlivePlayer(getX(), getY(), getZ(), la ? Fenetre.LOIN : Fenetre.PRES);
-        if (pres && !vers.ici() && miroir == null) miroir = Miroir.ouvrir(vers); if (!pres && miroir != null) { miroir.fermer(); miroir = null; } if (miroir != null) miroir.montrer(l.getPlayers(j -> j.distanceToSqr(this) < Fenetre.LOIN * Fenetre.LOIN));
-        if (pres && !la) { Fenetre.fermer(fenetres); ServerLevel w = vers.ici() ? l.getServer().getLevel(vers.cle()) : miroir != null ? miroir.monde() : null; fenetres = w == null ? List.of() : Fenetre.ouvrir(l, this, w, vers.ici() ? arrivee(w, vers) : miroir.arrivee()); entityData.set(VOIT, !fenetres.isEmpty()); }
+        boolean la = !fenetres.isEmpty() && fenetres.stream().noneMatch(Entity::isRemoved), montree = l.getServer().getTickCount() <= vue; int r = la ? Fenetre.LOIN : Fenetre.PRES; List<ServerPlayer> ici = par != null ? List.of() : l.getPlayers(j -> j.isAlive() && !j.isSpectator() && j.distanceToSqr(this) < r * r);
+        boolean moi = ouverte() && (!ici.isEmpty() || par == null && miroir != null && miroir.habite()), pres = moi || ouverte() && montree && !muette; if (!montree) yeux = List.of();
+        if (pres && !vers.ici() && miroir == null) miroir = Miroir.ouvrir(vers, par); if (!pres && miroir != null) { miroir.fermer(); miroir = null; }
+        if (miroir != null) { Set<ServerPlayer> q = new LinkedHashSet<>(yeux); q.addAll(l.getPlayers(j -> j.distanceToSqr(this) < Fenetre.LOIN * Fenetre.LOIN)); miroir.montrer(List.copyOf(q)); }
+        Adresse a = vers.ici() ? vers : miroir != null ? miroir.chez() : null; ServerLevel w = !pres ? null : a != null ? l.getServer().getLevel(a.cle()) : miroir != null ? miroir.monde() : null; Vec3 c = w == null ? null : a != null ? arrivee(w, a) : miroir.arrivee();
+        if (pres && !la) { Fenetre.fermer(fenetres); fenetres = w == null ? List.of() : Fenetre.ouvrir(l, this, w, c); entityData.set(VOIT, !fenetres.isEmpty()); }
         else if (!pres && !fenetres.isEmpty()) { Fenetre.fermer(fenetres); fenetres = List.of(); entityData.set(VOIT, false); }
+        if (par == null) deuxieme(moi && !fenetres.isEmpty() ? w : null, c, ici);
     }
-    @Override public void remove(RemovalReason r) { super.remove(r); if (!level().isClientSide && pupitre == null) Toile.changer(); if (miroir != null) { miroir.fermer(); miroir = null; } Fenetre.fermer(fenetres); fenetres = List.of(); }
+    @Override public void remove(RemovalReason r) { super.remove(r); if (!level().isClientSide && pupitre == null) Toile.changer(); if (!level().isClientSide) { for (Porte q : dedans) if (!q.isRemoved()) { q.vue = -1; q.regarder((ServerLevel) q.level()); } dedans.clear(); } if (miroir != null) { miroir.fermer(); miroir = null; } Fenetre.fermer(fenetres); fenetres = List.of(); }
     private void passer(ServerLevel l, Entity e) {
         e.setPortalCooldown(40);
         if (pupitre != null) { if (origine) Portail.passe(l, paire); else if (vers.ici()) Portail.passe(l.getServer().getLevel(vers.cle()), paire); }
@@ -241,7 +276,7 @@ public class Porte extends Entity {
     private void eteindre() { level().playSound(null, getX(), getY(), getZ(), SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(), SoundSource.BLOCKS, .6f, 1.5f); discard(); }
     /** Clic gauche : celle d'une tablette se referme. Un portail se ferme à son cadre. */
     @Override public boolean hurt(DamageSource s, float f) {
-        if (pupitre != null || grande()) return false; if (level().isClientSide || isRemoved()) return true;
+        if (par != null || pupitre != null || grande()) return false; if (level().isClientSide || isRemoved()) return true;
         if (!(s.getEntity() instanceof Player j) || !j.mayBuild()) return false;
         fermer(); return true;
     }
