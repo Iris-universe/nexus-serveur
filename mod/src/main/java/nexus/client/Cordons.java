@@ -18,7 +18,8 @@ public final class Cordons {
     static void dessiner(RenderLevelStageEvent e, Minecraft mc) {
         if (SUIVIS.isEmpty()) return; SUIVIS.removeIf(b -> b.isRemoved() || b.getLevel() != mc.level || !concerne(b)); Vec3 cam = e.getCamera().getPosition(); var buf = mc.renderBuffers().bufferSource(); VertexConsumer v = null;
         for (CadreBE b : SUIVIS) {
-            BlockPos o = b.getBlockPos(); if (o.distToCenterSqr(cam) > nexus.client.aisance.Aisance.detail(32)) continue; boolean pres = o.distToCenterSqr(cam) < nexus.client.aisance.Aisance.detail(16);   // un fil fait 6 mm, une LED 4 : au-delà, moins d'un quart de pixel Vec3 coin = Vec3.atLowerCornerOf(o);
+            // un fil fait 6 mm, une LED 4 : au-delà, moins d'un quart de pixel
+            BlockPos o = b.getBlockPos(); if (o.distToCenterSqr(cam) > nexus.client.aisance.Aisance.detail(32)) continue; boolean pres = o.distToCenterSqr(cam) < nexus.client.aisance.Aisance.detail(16); Vec3 coin = Vec3.atLowerCornerOf(o);
             for (Posee p : b.poses()) {
                 int[] q = p.reglage.getIntArray("bout"); int k = p.reglage.getInt("verdict"); if (q.length != 6 && k == 0) continue; if (v == null) v = buf.getBuffer(Electricite.matiere());
                 if (q.length == 6) Electricite.cable(e.getPoseStack(), v, mc.level, cam, coin.add(p.pose.boite().getCenter()), new Vec3(q[0] + q[3] / 1024., q[1] + q[4] / 1024., q[2] + q[5] / 1024.), .5, couleur(p.pose.id()), .0032f);

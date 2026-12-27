@@ -20,12 +20,16 @@ def attendre(q, s, d="C"):
     print(la(f"docker logs --tail 25 {C if d == 'C' else 'nexus-banc-j'} 2>&1")); sys.exit("rien ne vient : " + q)
 def ordre(*l): la(f"cat > {H}/o.tmp <<'F'\n" + "\n".join(l) + f"\nF\nmv {H}/o.tmp {H}/ordres.txt"); time.sleep(.5)
 def mesure(s=14):
-    f = "P=$(docker exec %s pgrep -x java | head -1); docker exec %s sh -c \"cut -d' ' -f14,15 /proc/$P/stat; date +%%s%%3N; grep -E '^(Pss|Pss_Anon):' /proc/$P/smaps_rollup\"" % (C, C)
-    lire = lambda: [int(x) for x in re.findall(r"\d+", re.sub(r"Pss_Anon", "Anon", la(f)))]; a = lire(); time.sleep(s); b = lire(); return {"coeurs": round((b[0] + b[1] - a[0] - a[1]) * 10 / (b[2] - a[2]), 2), "mo": round(b[3] / 1024)}
+    f = "P=$(docker exec %s pgrep -x java | head -1); docker exec %s sh -c \"cat /proc/$P/task/*/stat; echo ==; date +%%s%%3N; grep -E '^Pss:' /proc/$P/smaps_rollup\"" % (C, C)
+    def lire():
+        a, b = la(f).split("==\n"); d, m = b.split("\n")[:2]; return {l.split(" ")[0]: (l[l.index("(") + 1:l.rindex(")")], sum(map(int, l[l.rindex(")") + 2:].split()[11:13]))) for l in a.splitlines()}, int(d), int(re.search(r"\d+", m)[0])
+    a, t0, _ = lire(); time.sleep(s); b, t1, m = lire(); k = {}
+    for i, (n, v) in b.items(): n = re.sub(r"[-# ]*\d+$", "", n); k[n] = k.get(n, 0) + (v - a.get(i, (n, 0))[1]) * 10 / (t1 - t0)
+    return {"coeurs": round(sum(k.values()), 2), "mo": round(m / 1024), "fils": {n: round(v, 2) for n, v in sorted(k.items(), key=lambda x: -x[1])[:6] if v > .01}}
 r = {"nom": nom, "pret_s": attendre("jumeau prêt", 150)}; time.sleep(38); r["personne"] = mesure()
 la(D.format("nexus-banc-j", "0-7") + f"{P} --mc-dir /banc/joueur --jvm-arg=-Xmx2200m --jvm-arg=-Dmesure=/banc/joueur/mesure.txt --resolution 1280x720 -u Essai --join-server 127.0.0.1 --join-server-port 26490"); attendre("Essai (joined|a rejoint)", 330)
 ordre("gamerule doMobSpawning false", "gamerule doDaylightCycle false", "time set noon", "gamemode creative Essai", "tp Essai 200.5 -60 200.5 0 0"); time.sleep(12); r["rien_autour"] = mesure()
-ordre("tp Essai 0.5 -60 0.5 0 0"); time.sleep(3); ordre(f"uni blocs {ns}", f"uni creatures {ns}", "tp Essai 0.5 -58 21 0 12"); time.sleep(8); r["creatures"] = mesure()
+ordre("tp Essai 0.5 -60 0.5 0 0"); time.sleep(3); ordre(f"uni blocs {ns}", f"uni creatures {ns}", "tp Essai 0.5 -57 4 0 0"); time.sleep(8); r["creatures"] = mesure()
 ph = lambda n: la("docker exec nexus-banc-j bash -c 'export DISPLAY=$(cat /tmp/ecran); ffmpeg -loglevel quiet -y -f x11grab -window_id $(xdotool search --name Minecraft | tail -1) -i $DISPLAY -frames:v 1 /banc/photos/jumeau-%s-%s.png'" % (nom, n)); ph("creatures")
-ordre("tp Essai 100.5 -60 100.5 0 8", f"setblock 100 -59 103 {bloc}", f"setblock 100 -60 103 {bloc}"); time.sleep(5); ti = time.time(); la(f"touch {J}/mesure.txt.clic"); time.sleep(3); ph("ecran"); r["ecran"] = mesure(); r["journal"] = jrn("MESURE").splitlines()[-4:]; r["erreurs"] = jrn("jumeau, |ERROR.*niversel").splitlines()
+ordre("tp Essai 100.5 -60 100.5 0 8", f"setblock 100 -59 103 {bloc}", f"setblock 100 -60 103 {bloc}"); time.sleep(5); ti = time.time(); la(f"touch {J}/mesure.txt.clic"); time.sleep(3); ph("ecran"); r["ecran"] = mesure(); r["ecran_ouvert"] = bool(re.search(r"[1-9]\d* pages", jrn("MESURE 10 s"))); r["journal"] = jrn("MESURE").splitlines()[-4:]; r["erreurs"] = jrn("jumeau, |ERROR.*niversel").splitlines()
 r["journal"] = [x.split("]: ")[-1][:300] for x in r["journal"]]; subprocess.run(["portable", "recevoir", f"{L}/photos/jumeau-{nom}-*.png", str(T)], capture_output=True); (T / f"jumeau-{nom}.json").write_text(json.dumps(r, indent=1, ensure_ascii=False)); print(json.dumps(r, indent=1, ensure_ascii=False)); la(f"docker rm -f {C} nexus-banc-j")
