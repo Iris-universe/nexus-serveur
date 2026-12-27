@@ -21,8 +21,8 @@ import org.joml.*;
 /** Ce que l'univers dit de son ciel, de son brouillard et de sa lumière (Rendus), dessiné ici ; aussi pour le monde qu'on voit par une porte. Le shader : Shaders. */
 public final class Rendu {
     public enum Reglage { TOUT, SANS_SHADERS, AUCUN }
-    static final ModConfigSpec SPEC; private static final ModConfigSpec.EnumValue<Reglage> REGLAGE; private static final ModConfigSpec.ConfigValue<String> CIEL; static { var b = new ModConfigSpec.Builder(); REGLAGE = b.defineEnum("rendus", Reglage.TOUT); CIEL = b.comment("Le ciel choisi avec /ciel ; vide : celui de l'univers, « normal » : celui du jeu").define("ciel", ""); SPEC = b.build(); }
-    static Reglage reglage() { return SPEC.isLoaded() ? REGLAGE.get() : Reglage.TOUT; }
+    static final ModConfigSpec SPEC; private static final ModConfigSpec.EnumValue<Reglage> REGLAGE; private static final ModConfigSpec.ConfigValue<String> CIEL; static { var b = new ModConfigSpec.Builder(); REGLAGE = b.defineEnum("rendus", Reglage.TOUT); nexus.client.aisance.Aisance.reglages(b); CIEL = b.comment("Le ciel choisi avec /ciel ; vide : celui de l'univers, « normal » : celui du jeu").define("ciel", ""); SPEC = b.build(); }
+    static Reglage reglage() { Reglage r = SPEC.isLoaded() ? REGLAGE.get() : Reglage.TOUT; return r == Reglage.TOUT && nexus.client.aisance.Aisance.shadersCoupes() ? Reglage.SANS_SHADERS : r; }
 
     private static String choisi() { return SPEC.isLoaded() ? CIEL.get() : ""; }
     /** « /ciel » : les ciels de la dimension où l'on est, et celui du jeu. */

@@ -20,7 +20,7 @@ final class Chromium implements Telephone.Page {
 
     /** @param qui le téléphone, ou le mur : chacun sa page */ static Telephone.Page creer(String qui) { return new Chromium(qui); }
     @Override public boolean pret() {
-        if (b != null) return true; if (!MCEF.isInitialized()) return false; brancher(); panne = null; b = MCEF.createBrowser(adresse, false); OUVERTES.add(this); regler(); return true;
+        if (b != null) return true; if (!MCEF.isInitialized()) nexus.client.aisance.Paresse.reveiller(MCEF::initialize); if (!MCEF.isInitialized()) return false; brancher(); panne = null; b = MCEF.createBrowser(adresse, false); OUVERTES.add(this); regler(); return true;
     }
     private static boolean web(String u) { return u != null && (u.startsWith("https://") || u.equals("about:blank")); }
     private static void brancher() {
