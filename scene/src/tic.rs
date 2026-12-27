@@ -28,15 +28,15 @@ impl Etre {
 /// Où on le voit en ce moment. `geste` : 0 posé, 1 marche, 2 en l'air.
 #[derive(Clone, Copy, Debug, PartialEq)] pub struct Vu { pub p: [f64; 3], pub lacet: f32, pub geste: u8 }
 
-const AXES: [&str; 3] = ["x", "y", "z"]; const BAIL: f64 = 15.0; const PORTES: usize = 64; const PASSAGE: f64 = 0.9; const ENTEND: f64 = 24.0;
+const AXES: [&str; 3] = ["x", "y", "z"]; const BAIL: f64 = 15.0; const PORTES: usize = 64; const PASSAGE: f64 = 0.9; const SORTIE: f64 = 0.6; const ENTEND: f64 = 24.0;
 struct Ouverte { univers: String, porte: String, fin: f64 }
 /// Il passe une porte : d'où, vers où, depuis quand.
-struct Seuil { p: [f64; 3], yaw: f64, t0: f64, sort: bool }
+struct Seuil { p: [f64; 3], yaw: f64, t0: f64, sort: bool, de: Option<[f64; 3]> }
 pub(crate) struct Nid {
     moi: String, pub cle: String, pub port: u16, fichier: PathBuf, prog: PathBuf, enfant: Option<(Child, ChildStdin)>, lance: Option<Instant>,
     /// Les voisins réglés par l'hôte : les siens, donc de confiance. Les autres : seulement la maison de Tic, pour qu'il rentre toujours.
     siens: HashSet<String>, pub cles: HashMap<String, String>, maison: String,
-    pub la: bool, pub route: bool, dit: f64, c: Corps, lacet: f32, lieu: usize, etre: Etre, veut: [f64; 3], voulu: f64, avant: ([f64; 3], f64), seuil: Option<Seuil>, geste: u8,
+    pub la: bool, pub route: bool, dit: f64, c: Corps, lacet: f32, lieu: usize, etre: Etre, veut: [f64; 3], voulu: f64, avant: ([f64; 3], f64), seuil: Option<Seuil>, cache: bool, geste: u8,
     portes: HashMap<String, Ouverte>, courrier: HashMap<String, VecDeque<Value>>, rates: HashMap<String, f64>, pub arret: bool,
     gens: Vec<([f64; 3], bool)>, vus: usize, bruit: f64, sources: Vec<([f64; 3], u16, f64, f64)>, sons_lieu: usize,
 }
@@ -50,7 +50,7 @@ impl Nid {
     pub fn new(moi: &str, prog: PathBuf, d: PathBuf, siens: HashSet<String>, cle: String, port: u16) -> Self {
         let fichier = d.join(format!("{}.json", crate::hote::court(moi))); let cles = std::fs::read(d.join("cles.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
         let garde: Value = std::fs::read(&fichier).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or(Value::Null); let maison = t(&garde, "maison").to_string();
-        Self { moi: moi.into(), cle, port, fichier, prog, enfant: None, lance: None, siens, cles, maison, la: false, route: false, dit: 0.0, c: Corps::default(), lacet: 0.0, lieu: usize::MAX, etre: Etre::default(), veut: [0.0; 3], voulu: 0.0, avant: ([0.0; 3], 0.0), seuil: None, geste: 0, portes: HashMap::new(), courrier: HashMap::new(), rates: HashMap::new(), arret: false, gens: vec![], vus: 0, bruit: 0.0, sources: vec![], sons_lieu: usize::MAX }
+        Self { moi: moi.into(), cle, port, fichier, prog, enfant: None, lance: None, siens, cles, maison, la: false, route: false, dit: 0.0, c: Corps::default(), lacet: 0.0, lieu: usize::MAX, etre: Etre::default(), veut: [0.0; 3], voulu: 0.0, avant: ([0.0; 3], 0.0), seuil: None, cache: false, geste: 0, portes: HashMap::new(), courrier: HashMap::new(), rates: HashMap::new(), arret: false, gens: vec![], vus: 0, bruit: 0.0, sources: vec![], sons_lieu: usize::MAX }
     }
     /// Il dort dans notre dossier, ou il y vit.
     pub fn occupe(&self) -> bool { std::fs::read(&self.fichier).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).is_some_and(|v| v["tic"].is_string()) }
@@ -74,7 +74,9 @@ impl Nid {
     fn ouvertes(&self) -> Vec<String> { let mut l: Vec<String> = self.portes.values().map(|p| p.univers.clone()).collect(); l.sort(); l.dedup(); l }
     /// Où il a le droit d'aller d'ici : les univers réglés par l'hôte, et toujours chez lui.
     fn sur(&self, u: &str) -> bool { self.siens.contains(u) || !self.maison.is_empty() && u == self.maison }
-    fn seuil(&self, u: &str, s: &Scene, h: f64, sort: bool) -> Option<Seuil> { let o = self.portes.values().filter(|p| p.univers == u).max_by(|a, b| a.fin.total_cmp(&b.fin)); let p = o.and_then(|o| s.portes.iter().find(|p| p.id == o.porte)).or(s.portes.first())?; Some(Seuil { p: p.p, yaw: p.yaw.to_radians(), t0: h, sort }) }
+    fn seuil(&self, u: &str, s: &Scene, h: f64, sort: bool) -> Option<Seuil> { let o = self.portes.values().filter(|p| p.univers == u).max_by(|a, b| a.fin.total_cmp(&b.fin)); let p = o.and_then(|o| s.portes.iter().find(|p| p.id == o.porte)).or(s.portes.first())?; 
+        // l'autre bout l'a encore à l'image le temps qu'il entre : jamais deux corps à la fois
+        let de = (sort && loin(&self.c.p, &p.p) < 4.0).then_some(self.c.p); Some(Seuil { p: p.p, yaw: p.yaw.to_radians(), t0: if sort { h } else { h + SORTIE }, sort, de }) }
 
     // ── le courrier d'un univers à l'autre ──
     /// Faux : ce message n'est jamais entré ici, l'autre peut le tenir pour certain.
@@ -122,7 +124,7 @@ impl Nid {
         if self.sons_lieu != lieu { self.sons_lieu = lieu; self.sources = s.decor["sources"].as_array().into_iter().flatten().filter_map(|x| Some((trois(&x["p"])?, x["h"].as_u64().unwrap_or(0) as u16, x["volume"].as_f64().unwrap_or(1.0), x["portee"].as_f64().unwrap_or(8.0)))).collect(); }
         if h - self.dit > 8.0 { self.la = false; self.seuil = None; } // son nid s'est tu : on ne le montre plus
         if let Some(q) = &self.seuil { // la porte le porte : il en sort, ou il y entre
-            let k = ((h - q.t0) / PASSAGE).clamp(0.0, 1.0); let d = if q.sort { 1.2 - 1.6 * k } else { -0.4 + 1.6 * k }; let (x, z) = (-q.yaw.sin(), q.yaw.cos()); self.c = Corps { p: [q.p[0] + x * d, q.p[1] + 0.02, q.p[2] + z * d], sol: true, ..Default::default() }; self.lacet = if q.sort { (q.yaw + std::f64::consts::PI) as f32 } else { q.yaw as f32 }; self.geste = 1; self.avant = (self.c.p, h);
+            let k = ((h - q.t0) / if q.sort { SORTIE } else { PASSAGE }).clamp(0.0, 1.0); self.cache = h < q.t0; let d = if q.sort { 1.2 - 1.6 * k } else { -0.4 + 1.6 * k }; let (x, z) = (q.yaw.sin(), -q.yaw.cos()); /* du côté qu'on voit par la porte, de l'autre monde */ self.c = Corps { p: if let Some(a) = q.de { std::array::from_fn(|i| a[i] + (q.p[i] + [x * -0.4, 0.02, z * -0.4][i] - a[i]) * k) } else { [q.p[0] + x * d, q.p[1] + 0.02, q.p[2] + z * d] }, sol: true, ..Default::default() }; self.lacet = if q.sort { q.yaw as f32 } else { (q.yaw + std::f64::consts::PI) as f32 }; self.geste = 1; self.avant = (self.c.p, h);
             if k >= 1.0 { self.seuil = None; } return; }
         if !self.la { return; }
         let proches = self.gens.iter().filter(|g| g.1 && loin(&g.0, &self.c.p) < 8.0).count(); let ambiant = self.sources.iter().filter(|q| q.1 == 0 || allures.get(&q.1).is_some_and(|v| *v != 0.0)).map(|q| 60.0 * q.2 * (1.0 - loin(&q.0, &self.c.p) / q.3)).fold(0.0, f64::max); self.bruit = self.bruit.max(ambiant).max(15.0 * proches.min(3) as f64);
@@ -132,7 +134,7 @@ impl Nid {
         marche(&mut self.c, &k, &r); if !self.c.p.iter().chain(&self.c.v).all(|x| x.is_finite()) || self.c.p[1] < -30.0 && s.plan.is_none() { self.c = Corps { p: s.depart, ..Default::default() }; } // tombé du monde : il repart, entier
         self.geste = if !self.c.sol { 2 } else if self.c.v[0].hypot(self.c.v[2]) > 0.15 { 1 } else { 0 };
     }
-    pub fn vu(&self) -> Option<Vu> { (self.la || self.seuil.is_some()).then_some(Vu { p: self.c.p, lacet: self.lacet, geste: self.geste }) }
+    pub fn vu(&self) -> Option<Vu> { (self.la && self.seuil.is_none() || self.seuil.is_some() && !self.cache).then_some(Vu { p: self.c.p, lacet: self.lacet, geste: self.geste }) }
     pub fn forme(&self) -> &str { &self.etre.forme }
     /// Les horloges de ce qui fait du bruit.
     pub fn horloges(&self) -> impl Iterator<Item = u16> + '_ { self.sources.iter().map(|q| q.1).filter(|h| *h != 0) }
@@ -184,7 +186,7 @@ mod essais {
         n.fermee("voleur", Q); assert_eq!(n.ouvertes().len(), 2); n.fermee("ami", Q); assert_eq!(n.ouvertes(), ["inconnu"]); n.tour(20.0, 0, &s, vec![], 0, &HashMap::new(), &mut |_, _, _| {}); assert!(n.ouvertes().is_empty(), "plus de nouvelles : fermée"); n.arret = true; assert!(n.porte("ami", &porte(Q), 20.0) && !n.recevoir("ami", &tic("ami")), "on ferme : il n'entre plus");
     }
     #[test] fn il_passe_par_la_porte() {
-        let (s, mut n) = (scene(), nid()); n.porte("ami", &json!({"paire": P, "ou": {"dimension": "scene:p"}}), 1.0); let mut rien = |_: &mut Corps, _: &Commande, _: &Reglages| {}; n.tour(1.0, 0, &s, vec![], 0, &HashMap::new(), &mut rien); n.repondre(&json!({"ici": true, "venu": "ami"}), &s, 1.0); n.tour(1.01, 0, &s, vec![], 0, &HashMap::new(), &mut rien); assert!(n.vu().unwrap().p[2] < -8.0); n.tour(2.0, 0, &s, vec![], 0, &HashMap::new(), &mut rien); assert!((n.vu().unwrap().p[2] + 6.8).abs() < 1e-6);
-        n.repondre(&json!({"ici": false, "route": "ami"}), &s, 3.0); n.tour(3.01, 0, &s, vec![], 0, &HashMap::new(), &mut rien); assert!(n.vu().unwrap().p[2] > -7.0); n.tour(4.0, 0, &s, vec![], 0, &HashMap::new(), &mut rien); assert!(n.vu().is_none(), "parti");
+        let (s, mut n) = (scene(), nid()); n.porte("ami", &json!({"paire": P, "ou": {"dimension": "scene:p"}}), 1.0); let mut rien = |_: &mut Corps, _: &Commande, _: &Reglages| {}; n.tour(1.0, 0, &s, vec![], 0, &HashMap::new(), &mut rien); n.repondre(&json!({"ici": true, "venu": "ami"}), &s, 1.0); n.tour(1.01, 0, &s, vec![], 0, &HashMap::new(), &mut rien); assert!(n.vu().is_none(), "il est encore à l'autre bout"); n.tour(1.0 + SORTIE + 0.01, 0, &s, vec![], 0, &HashMap::new(), &mut rien); assert!(n.vu().unwrap().p[2] > -8.0); n.tour(2.8, 0, &s, vec![], 0, &HashMap::new(), &mut rien); assert!((n.vu().unwrap().p[2] + 9.2).abs() < 1e-6);
+        n.repondre(&json!({"ici": false, "route": "ami"}), &s, 3.0); n.tour(3.01, 0, &s, vec![], 0, &HashMap::new(), &mut rien); assert!(n.vu().unwrap().p[2] < -9.0); n.tour(4.0, 0, &s, vec![], 0, &HashMap::new(), &mut rien); assert!(n.vu().is_none(), "parti");
     }
 }

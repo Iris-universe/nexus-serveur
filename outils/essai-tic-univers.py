@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Tout l'univers est un nid : un Tic D'ESSAI se promène dans Minecraft sans rien de posé, passe une porte, vit dans l'usine, rentre. Réseau coupé (sinon il refuse de partir).
-  nexus-banc sur dysno outils/banc-pc/isole.sh essai-tic-univers.py mc | univers | freedoom | pannes        une minute environ chacun ; plusieurs à la fois avec BANC=1…
+  nexus-banc sur dysno outils/banc-pc/isole.sh essai-tic-univers.py mc | univers | freedoom | pannes | etranger        une minute environ chacun ; plusieurs à la fois avec BANC=1…
 Il faut le mod et l'usine compilés (BIN/usine) et nexus-lien (lien/dist)."""
 import base64, importlib.util, json, os, re, secrets, shutil, signal, socket, struct, subprocess, sys, tempfile, threading, time
 from pathlib import Path
@@ -56,7 +56,7 @@ def debut(avec):
     n.programme("dehors", '(si (dans "na" ouverts) (fait "aller" "na"))\n(fait "montrer" "attend")\n'); ok("rien de posé dans ce monde : il vient quand même", n.ici("na", 40), n.detail()); ok("il a un corps, un seul", attendre(lambda: jeu().get("corps", -1) >= 0 and corps() == 1, 15), jeu()); print("   ", jeu().get("la"))
 def fin():
     n.programme("na", '(fait "aller" "dehors")\n'); time.sleep(1); n.ici("dehors", 40); time.sleep(1); f = [str(p.relative_to(W)) for p in W.rglob("tic.tic")]; ok("à la fin, un seul fichier de lui ; jamais deux Tic", f == ["dehors/tic.tic"] and not hote().get("tic") and n.MAX[0] == 1, (f, n.MAX)); ok("et plus de corps", attendre(lambda: corps() == 0, 10))
-    e = [l for l in (v.D / "a/sortie.log").read_text().splitlines() if ("/ERROR]" in l or "Exception" in l) and "No key layers" not in l and "[nexus] toile" not in l and not re.search("ggdrasil|authlib|UnknownHost", l)]; ok("journal du jeu sans erreur", not e, "\n".join(e[:6])); e = [l for p in W.glob("*.log") for l in p.read_text(errors="replace").splitlines() if "raté" in l or "jeu :" in l or "Traceback" in l or "panicked" in l]; ok("journaux des nids sans erreur", not e, "\n".join(e[:6]))
+    e = [l for l in (v.D / "a/sortie.log").read_text().splitlines() if ("/ERROR]" in l or "Exception" in l) and "No key layers" not in l and "[nexus] toile" not in l and not re.search("ggdrasil|authlib|UnknownHost|HttpTimeout|ConnectException", l)]; ok("journal du jeu sans erreur", not e, "\n".join(e[:6])); e = [l for p in W.glob("*.log") for l in p.read_text(errors="replace").splitlines() if "raté" in l or "jeu :" in l or "Traceback" in l or "panicked" in l]; ok("journaux des nids sans erreur", not e, "\n".join(e[:6]))
 def moteur(): return {q[0]: q[1:] for q in jeu().get("moteur", [])}
 
 def mc():
@@ -70,7 +70,8 @@ def mc():
     r = rcon("a", "nexus tic"); ok("/nexus tic dit où il se promène", "se promène ici" in r, r); rcon("a", "save-all flush"); time.sleep(1); ok("rien de lui dans le monde sauvegardé", subprocess.run(["grep", "-rlaE", "TIC 3|nexus:promeneur", str(v.D / "a/world")], capture_output=True).stdout == b"")
     rcon("a", "stop"); v.P["a"].wait(60); ok("le jeu s'arrête : il sort", n.ici("dehors", 45), n.detail()); v.lancer("a"); v.pret("a"); rcon("a", "forceload add -16 -16 31 31"); n.programme("dehors", '(si (dans "na" ouverts) (fait "aller" "na"))\n(fait "montrer" "attend")\n'); ok("relancé : il revient", n.ici("na", 40) and attendre(lambda: corps() == 1, 15), n.detail())
 
-PORTE = lambda: rcon("a", f"execute in {M} positioned 8 -60 12 run nexus porte paire usine scene:{'minecraft' if QUI == 'usine' else 'ensemble'} 0 0 0")
+SORTE = "paire"
+PORTE = lambda: rcon("a", f"execute in {M} positioned 8 -60 12 run nexus porte {SORTE} usine scene:{'minecraft' if QUI == 'usine' else 'ensemble'} 0 0 0")
 def porte(t=40): v.ferme("a"); time.sleep(.5); return attendre(lambda: "ouverte" in PORTE(), t) and attendre(lambda: "usine" in rcon("a", "nexus tic"), 12)
 # là-bas il marche, compte ses tours, et rentre au bout de K
 def voyage(k): return f'(si (= ici "univers-usine") (fais (mets k (+ k 1)) (fait "bouge" (liste (liste "x" 60) (liste "z" -40))) (si (> k {k}) (fait "aller" "na"))))\n(si (= ici "na") (fais (si (> k 0) (mets fini 1)) (si (et (= k 0) (dans "univers-usine" ouverts)) (fait "aller" "univers-usine"))))\n' + n.FIN
@@ -79,10 +80,10 @@ def univers():
     debut(True); n.veut("na"); ok("la porte s'ouvre sur l'usine", porte(), rcon("a", "nexus tic") + PORTE()); R = Regard(); time.sleep(1); ok("personne d'autre dans l'usine", 0 not in R.gens, R.gens)
     ok("il passe la porte : il vit dans l'usine", part(14), n.detail() + (W / "usine.log").read_text()[-600:]); ok("en petit robot", attendre(lambda: R.gens.get(0) == "robot", 5) and "robot" in R.formes, (R.gens, R.formes)); ok("son corps n'est plus dans Minecraft", attendre(lambda: corps() == 0, 5)); r = attendre(lambda: (t := rcon("a", "nexus tic")) and "Tic est dans l'univers" in t and t, 10); ok("et chez nous on sait où il est", bool(r), rcon("a", "nexus tic"))
     ok("il y marche", attendre(lambda: len(R.place.get(0, [])) > 60, 12), len(R.place.get(0, []))); l = R.place.get(0, []); d = [max(q[i] for q in l) - min(q[i] for q in l) for i in range(3)] if l else []; print("    vu", len(l), "fois, il a parcouru", [round(q, 1) for q in d]); ok("il s'y est déplacé pour de vrai", l and max(d) > 2, l[-3:])
-    ok("et il revient tout seul", n.ici("na", 45), n.detail()); ok("on le voit repartir", attendre(lambda: 0 not in R.gens, 5), R.gens); ok("il est de nouveau dans Minecraft, près de la porte", attendre(lambda: corps() == 1, 10) and sum((a - b) ** 2 for a, b in zip(la(), (8, -60, 12))) < 60, la())
+    ok("et il revient tout seul", n.ici("na", 45), n.detail()); ok("on le voit repartir", attendre(lambda: 0 not in R.gens, 5), R.gens); ok("il est de nouveau dans Minecraft, près de la porte", attendre(lambda: corps() == 1, 10) and sum((a - b) ** 2 for a, b in zip(la(), (8, -60, 12))) < 3, la())
     ok("il y retourne", porte() and part(22), n.detail()); v.ferme("a"); ok("porte fermée derrière lui : il vit là-bas", n.reste("nu", 14), n.detail()); ok("rouverte : il rentre", porte() and n.ici("na", 45), n.detail())
 def freedoom():
-    global QUI; QUI = "freedoom"; debut(True); n.veut("na"); ok("la porte s'ouvre sur Freedoom", porte(), PORTE()); R = Regard("ensemble", True); ok("quelqu'un y joue", attendre(lambda: "1 est entré" in (W / "usine.log").read_text(), 20), (W / "usine.log").read_text()[-500:]); ok("il y va", part(16), n.detail() + (W / "usine.log").read_text()[-600:]); ok("dessiné comme les bêtes d'ici", attendre(lambda: R.gens.get(0) == "figure", 6), R.gens)
+    global QUI, SORTE; QUI, SORTE = "freedoom", "simple"; debut(True); n.veut("na"); ok("la porte s'ouvre sur Freedoom", porte(), PORTE()); R = Regard("ensemble", True); ok("quelqu'un y joue", attendre(lambda: "1 est entré" in (W / "usine.log").read_text(), 20), (W / "usine.log").read_text()[-500:]); ok("il y va", part(16), n.detail() + (W / "usine.log").read_text()[-600:]); ok("dessiné comme les bêtes d'ici", attendre(lambda: R.gens.get(0) == "figure", 6), R.gens)
     ok("il y marche, une image après l'autre", attendre(lambda: len(R.place.get(0, [])) > 60, 12) and len({q[3] for q in R.place[0]}) == 3, {q[3] for q in R.place.get(0, [])}); l = R.place.get(0, []); d = [max(q[i] for q in l) - min(q[i] for q in l) for i in range(3)] if l else []; print("    parcouru", [round(q, 1) for q in d]); ok("pour de vrai", l and max(d) > 1.5, d); ok("il rentre, entier", n.ici("na", 45), n.detail()); ok("plus personne", attendre(lambda: 0 not in R.gens, 6), R.gens); ok("Freedoom n'a pas bronché", n.NP["usine"].poll() is None and "panicked" not in (W / "usine.log").read_text())
 def pannes():
     debut(True); n.veut("na"); ok("la porte s'ouvre", porte(), PORTE()); ok("il est dans l'usine", part(9999), n.detail()); u = n.NP["usine"]; u.kill(); u.wait(); time.sleep(2); ok("usine tuée net : personne ne le recrée", [c for c in chez() if c != "nu"] == [], n.detail()); usine(); ok("elle repart : il s'y réveille", n.ici("nu", 30), n.detail())
@@ -96,9 +97,25 @@ def pannes():
         if i == 2: v.tuer("a"); v.lancer("a"); v.pret("a"); rcon("a", "forceload add -16 -16 31 31")
         c = attendre(lambda: len(chez()) == 1, 50); ok(["l'usine", "son nid", "Minecraft"][i] + " tué net pendant le passage : un seul, quelque part", c, n.detail()); porte(); ok("et il finit chez lui", attendre(lambda: porte(10) and n.ici("na", 25) or n.ici("dehors", 1), 90), n.detail())
         if chez() == ["dehors"]: n.programme("dehors", '(si (dans "na" ouverts) (fait "aller" "na"))\n(fait "montrer" "attend")\n'); n.ici("na", 40)
+def etranger():
+    """L'usine de quelqu'un d'autre, sur invitation : Tic n'y va que si quelqu'un d'ici a dit oui, et il en rentre toujours. La liaison est fausse (faux-lien.py) : pas de réseau ici."""
+    F = Path(__file__).with_name("faux-lien.py"); os.environ.update(VRAI_LIEN=str(LIEN), NEXUS_LIEN=str(F), JAVA_TOOL_OPTIONS=f"-Dnexus.lien={F}"); debut(False); n.veut("na"); d = v.D / "ailleurs"; d.mkdir(); e = dict(os.environ, XDG_DATA_HOME=str(d)); lire = lambda: (W / "usine.log").read_text(errors="replace")
+    n.NP["usine"] = subprocess.Popen([BIN / "usine", "--nom", "Chez Hibou", "--invitation"], stdout=open(W / "usine.log", "a"), stderr=subprocess.STDOUT, cwd=d, env=e); c = attendre(lambda: re.search(r"nexus-[0-9a-f]{64}-[0-9a-f]{32}", lire()), 20); ok("un code d'invitation", c, lire()); rcon("a", "nexus multivers ouvrir Chez A"); attendre(lambda: "Ouvert" in rcon("a", "nexus multivers liste"), 20); R = lambda: rcon("a", f"nexus multivers rejoindre {c[0]}")
+    L = lambda: rcon("a", "nexus multivers liste"); u = attendre(lambda: (R(), time.sleep(4), re.search(r"(\w+) · « Chez Hibou", L()))[2], 60); ok("on se trouve, sans internet", u, L() + lire()); u = u[1]; print("   ", u); P = lambda: rcon("a", f"execute in {M} positioned 8 -60 12 run nexus porte simple {u} scene:minecraft 0 0 0"); ok("la porte s'ouvre", attendre(lambda: "ouverte" in P(), 30), P())
+    f = lambda: next((x for x in d.rglob("*.json") if x.parent.name == "tic" and x.name != "cles.json"), None)
+    def la_bas():
+        try: h = json.loads(f().read_text()) if f() else {}
+        except (OSError, ValueError): h = {}
+        return ["nu"] if h.get("tic") and not h.get("route") else []
+    n.chez = lambda: [x for x in n.PORTS if n.etat(x).get("tic")] + la_bas(); va = lambda k: f'(si (= ici "na") (fais (si (> k 0) (mets fini 1)) (si (et (= k 0) (dans "univers-{u}" ouverts)) (fait "aller" "univers-{u}"))))\n(si (= ici "univers-{u}") (fais (mets k (+ k 1)) (si (> k {k}) (fait "aller" "na"))))\n' + n.FIN
+    def pars(k): n.programme("na", "(mets k 0)\n" + n.FIN); time.sleep(2.5); n.programme("na", va(k))
+    ouvre = lambda: (v.ferme("a"), time.sleep(.5), attendre(lambda: "ouverte" in P(), 30))[2]
+    r = attendre(lambda: (t := rcon("a", "nexus tic")) and "Par les portes" in t and "aucun univers" not in t and t, 15); print("   ", (r or rcon("a", "nexus tic")).strip())
+    pars(5); ok("personne n'a dit oui : il a beau vouloir, il reste", n.reste("na", 12), n.detail()); r = rcon("a", f"nexus tic confiance {u} oui"); ok("quelqu'un dit oui", "peut y aller" in r, r); ok("il y va", n.ici("nu", 40), n.detail() + lire()[-600:]); ok("et il en rentre", n.ici("na", 45), n.detail() + lire()[-600:])
+    ouvre(); pars(12); ok("il y retourne", n.ici("nu", 40), n.detail()); r = rcon("a", f"nexus tic confiance {u} non"); ok("on dit non pendant qu'il y est : il rentre quand même", "n'ira plus" in r and n.ici("na", 50), r + n.detail()); ouvre(); pars(5); ok("et n'y retourne plus", n.reste("na", 12), n.detail()); ok("le oui était gardé hors du monde, avec la clé", (v.D / "a/nexus/tic/confiance.json").read_text() == "{}")
 if __name__ == "__main__":
     t0 = time.time(); tmp = tempfile.mkdtemp()
-    try: {"mc": mc, "univers": univers, "freedoom": freedoom, "pannes": pannes}[sys.argv[1]](); fin()
+    try: {"mc": mc, "univers": univers, "freedoom": freedoom, "pannes": pannes, "etranger": etranger}[sys.argv[1]](); fin()
     finally:
         for p in [*n.NP.values(), *v.P.values()]: p.kill()
         shutil.rmtree(tmp)

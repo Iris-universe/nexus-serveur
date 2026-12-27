@@ -157,6 +157,7 @@ public class Porte extends Entity {
     /** Une porte entre cet univers et nous existe-t-elle vraiment là ? */
     static boolean tenue(UUID paire, ServerLevel l, Adresse a, String univers) { return BAUX.getOrDefault(paire, 0L) > System.currentTimeMillis() || l.hasChunkAt(BlockPos.containing(a.x(), 0, a.z())) && pres(l, new Adresse("", a.dimension(), a.x(), arrivee(l, a).y, a.z(), ""), univers); }
     UUID paire() { return paire; }
+    /** Le numéro sous lequel la toile dit cette porte à l'autre univers. Une porte posée pour toujours n'a pas de double : devant une scène, qui n'en a pas besoin, le sien suffit. */ UUID fil() { return paire != null || vers == null || !sorte().equals(Acces.SIMPLE) || !vers.dimension().startsWith("scene:") ? paire : getUUID(); }
     static Vec3 devant(Vec3 v) { return v.add(0, 0, 1.2); }
     /** Vers où regarde la porte. */
     private Vec3 normale() { return Vec3.directionFromRotation(0, getYRot()); }

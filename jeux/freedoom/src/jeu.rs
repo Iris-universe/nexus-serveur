@@ -64,9 +64,15 @@ impl Jeu {
             let l = lacet(radians(c.angle)).rem_euclid(std::f64::consts::TAU) / std::f64::consts::TAU * 256.0;
             Some(Figure { id: c.id, f, p: [mx(c.p[0]) as f32, y as f32, -mx(c.p[1]) as f32], lacet: l.round() as i32 as u8, lum: if c.drapeaux & 4 != 0 { 255 } else { s.2.clamp(0, 255) as u8 }, drapeaux: c.drapeaux & 3 | (c.drapeaux & 24) >> 1, demi: (c.rayon * 4).min(255) as u8 }) }).collect()
     }
+    /// Ceux qui ne font que regarder par la porte le voient aussi, même quand la partie attend quelqu'un.
+    fn devant(&mut self, c: &str, t: f64) {
+        let Some(p) = self.parties.get(c) else { return }; let lui = self.bete(p, t); let mut change = false;
+        for v in self.visiteurs.values_mut().filter(|v| v.place.is_none() && v.cle == c) { let n = v.figures.len(); v.figures.retain(|f| f.id != u16::MAX); change |= n != v.figures.len() || lui.is_some(); v.figures.extend(lui); }
+        if change { self.parties.get_mut(c).unwrap().version += 1; }
+    }
     /// Tic, dessiné comme les bêtes d'ici, dans la lumière de ce qui est le plus près de lui.
     fn bete(&self, p: &Partie, t: f64) -> Option<Figure> {
-        let v = self.lui?; let vue = if v.geste == 1 { [b'B', b'A', b'C', b'A'][(t * 7.0) as usize % 4] } else { b'A' } as char; let f = *self.fonds.rangs.get(&format!("{}{vue}", crate::bete::NOM))?; let c = p.etat.choses.iter().min_by(|a, b| { let d = |c: &crate::moteur::Chose| (mx(c.p[0]) - v.p[0]).hypot(-mx(c.p[1]) - v.p[2]); d(a).total_cmp(&d(b)) }); let lum = c.and_then(|c| p.etat.secteurs.get(c.secteur as usize)).map_or(200, |s| s.2.clamp(0, 255) as u8);
+        let v = self.lui?; let vue = if v.geste == 1 { [b'B', b'A', b'C', b'A'][(t * 7.0) as usize % 4] } else { b'A' } as char; let f = *self.fonds.rangs.get(&format!("{}{vue}", crate::bete::NOM))?; let c = p.etat.choses.iter().min_by(|a, b| { let d = |c: &crate::moteur::Chose| (mx(c.p[0]) - v.p[0]).hypot(-mx(c.p[1]) - v.p[2]); d(a).total_cmp(&d(b)) }); let lum = c.and_then(|c| p.etat.secteurs.get(c.secteur as usize)).map_or(200, |s| s.2.clamp(190, 255) as u8) /* jamais perdu dans le noir */;
         Some(Figure { id: u16::MAX, f, p: v.p.map(|x| x as f32), lacet: ((v.lacet as f64).rem_euclid(std::f64::consts::TAU) / std::f64::consts::TAU * 256.0).round() as i32 as u8, lum, drapeaux: 0, demi: (crate::bete::LARGE * 2.0) as u8 })
     }
     fn image(&self, n: &str) -> Option<u16> { self.fonds.rangs.get(n).copied() }
@@ -113,7 +119,7 @@ impl Jeu {
     }
     /// Un trente-cinquième de seconde de cette partie.
     fn avancer(&mut self, cle: &str, t: f64, e: &mut Envoi) -> Result<(), String> {
-        let mut p = self.parties.remove(cle).unwrap(); let r = self.avancer_(&mut p, t, e); if r.is_ok() { self.parties.insert(cle.into(), p); } r
+        let mut p = self.parties.remove(cle).unwrap(); let r = self.avancer_(&mut p, t, e); if r.is_ok() { self.parties.insert(cle.into(), p); if cle == self.chez { self.devant(cle, t); } } r
     }
     fn avancer_(&mut self, p: &mut Partie, t: f64, e: &mut Envoi) -> Result<(), String> {
         let mut ordres = [Ordre::default(); 4]; let mut vis: HashMap<u16, Visiteur> = HashMap::new(); for q in p.places.iter().flatten() { if let Some(v) = self.visiteurs.remove(q) { vis.insert(*q, v); } }
@@ -169,7 +175,7 @@ impl Univers for Jeu {
         for c in cles {
             let p = self.parties.get_mut(&c).unwrap(); let la = p.places.iter().flatten().any(|q| self.visiteurs.get(q).is_some_and(|v| !v.attend)); let regarde = self.visiteurs.values().any(|v| v.cle == c);
             // personne dedans : elle attend, telle quelle ; personne devant non plus depuis dix minutes : elle est gardée sur le disque
-            if !la { p.suivant = t; if regarde || p.repos == 0.0 { p.repos = t; } else if t - p.repos > if p.seul { 600.0 } else { 1800.0 } { self.parties.remove(&c); } continue; } p.repos = t; if t - p.suivant > 0.25 { p.suivant = t; }
+            if !la { p.suivant = t; if regarde && c == self.chez && t - p.heure > 0.05 { p.heure = t; self.devant(&c, t); } let p = self.parties.get_mut(&c).unwrap(); if regarde || p.repos == 0.0 { p.repos = t; } else if t - p.repos > if p.seul { 600.0 } else { 1800.0 } { self.parties.remove(&c); } continue; } p.repos = t; if t - p.suivant > 0.25 { p.suivant = t; }
             while self.parties.get(&c).is_some_and(|p| p.suivant <= t) { let p = self.parties.get_mut(&c).unwrap(); let s = p.suivant; p.suivant += TIC; let (places, seul) = (p.places, p.seul); if let Err(x) = self.avancer(&c, s, e) { eprintln!("partie {}… : {x}, elle reprend de sa sauvegarde", &c[..8.min(c.len())]);
                 // le moteur est tombé : un autre reprend la dernière sauvegarde
                 let couloir = self.parties.get(&c).is_some_and(|p| p.couloir); if self.ouvrir(&c, seul, couloir).is_ok() { let p = self.parties.get_mut(&c).unwrap(); p.places = places; p.suivant = t; if !seul { for (i, x) in places.iter().enumerate() { if x.is_some() { let _ = p.moteur.joindre(i); } } } p.compte = p.compte.wrapping_sub(1); } break; } }
@@ -212,9 +218,10 @@ impl Univers for Jeu {
         let l: Vec<Boite> = p.solides.iter().filter(|x| x.0 != moi && (x.1.a[0] - c.p[0]).abs() < 4.0 && (x.1.a[2] - c.p[2]).abs() < 4.0).map(|x| x.1.clone()).collect();
         pas::pas_plan(c, k, &s.reglages, s.plan.as_ref().unwrap(), &l, &|h| p.montres.get(&h).map_or(0.0, |m| m.a(t))); v.corps = c.clone();
     }
-    // --- Tic : dans une partie où quelqu'un joue, la même tant qu'elle dure. Il en suit les règles, le moteur ne le connaît pas ---
+    // --- Tic : dans une partie où quelqu'un joue, la même tant qu'elle dure ; sinon là où quelqu'un regarde. Il en suit les règles, le moteur ne le connaît pas ---
     fn tic_lieu(&mut self) -> usize {
-        let vive = |p: &Partie| p.places.iter().any(|x| x.is_some()); if !self.parties.get(&self.chez).is_some_and(vive) { if let Some(k) = self.parties.iter().filter(|(_, p)| vive(p)).min_by_key(|(k, p)| (p.seul, k.as_str())).map(|(k, _)| k.clone()) { self.chez = k; } } self.parties.get(&self.chez).map_or(0, |p| p.niveau)
+        let rang = |k: &str, p: &Partie| if p.places.iter().any(|x| x.is_some()) { 0 } else if self.visiteurs.values().any(|v| v.cle == k) { 1 } else { 2 }; let ici = self.parties.get(&self.chez).map_or(3, |p| rang(&self.chez, p));
+        if ici > 0 { if let Some((_, k)) = self.parties.iter().map(|(k, p)| ((rang(k, p), p.seul, k.as_str()), k)).filter(|x| x.0.0 < ici.min(2)).min().map(|(r, k)| (r.0, k.clone())) { self.chez = k; } } self.parties.get(&self.chez).map_or(0, |p| p.niveau)
     }
     fn tic_voit(&self, qui: u16) -> bool { self.visiteurs.get(&qui).is_some_and(|v| v.cle == self.chez) }
     fn tic_marche(&mut self, c: &mut Corps, k: &Commande, r: &pas::Reglages, s: &Scene, t: f64) {

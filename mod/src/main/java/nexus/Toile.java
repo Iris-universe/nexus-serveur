@@ -63,7 +63,7 @@ public final class Toile {
         }
         List<Sortie> dehors = new ArrayList<>();
         for (ServerLevel w : s.getAllLevels()) for (var q : Courant.de(w).portails.values()) if (q.portail.ouvert() && q.circuit.courant) porte(s, l, u, dehors, w, q.portail.cadre.pied(), q.portail.vers, q.portail.paire);
-        PORTES.removeIf(p -> p.isRemoved() || p.vers() == null); for (Porte p : PORTES) if (p.ouverte()) porte(s, l, u, dehors, (ServerLevel) p.level(), p.position(), p.vers(), p.paire());
+        PORTES.removeIf(p -> p.isRemoved() || p.vers() == null); for (Porte p : PORTES) if (p.ouverte()) porte(s, l, u, dehors, (ServerLevel) p.level(), p.position(), p.vers(), p.fil());
         sorties = List.copyOf(dehors); List<Relais> f = new ArrayList<>(); NET.clear(); NET_ICI.clear();
         for (int i = 0; i < n; i++) { int r = tete(u, i); f.add(new Relais(l.get(i).l, l.get(i).s, r)); if (l.get(i).s.ouverte()) { NET.put(r, true); NET_ICI.put(r, true); } } relais = f; CABLES.clear(); for (int i = 0; i < n; i++) CABLES.put(c.get(i), tete(u, i)); Nid.changer();
         long t = System.currentTimeMillis(); for (Loin x : LOIN.values()) if (x.net && x.fin > t) for (int i : autour(f, s.getLevel(x.monde), x.ici)) NET.put(f.get(i).reseau, true);

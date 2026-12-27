@@ -18,7 +18,7 @@ import net.minecraft.world.phys.*;
  * Tic n'est pas dedans : rien n'est écrit dans le monde, et si ce corps disparaît, il en reçoit un autre.
  */
 public class Promeneur extends Entity {
-    /** Marche en blocs par tour (2,2 m/s), saut, et ce que ce saut monte. */ static final double PAS = .11, SAUT = .42, HAUT = 1.25; static final int ENTEND = 16, SUIT = 24, PASSAGE = 18;
+    /** Marche en blocs par tour (2,2 m/s), saut, et ce que ce saut monte. */ static final double PAS = .11, SAUT = .42, HAUT = 1.25; static final int ENTEND = 16, SUIT = 24, PASSAGE = 18, SORTIE = 12;
     private int lx; private double cx, cy, cz; private float ca; /** Dessin : le balancement de ses pieds. */ public float pas, pasAvant, elan, elanAvant;
     public Promeneur(EntityType<? extends Promeneur> t, Level l) { super(t, l); blocksBuilding = false; }
     @Override protected void defineSynchedData(SynchedEntityData.Builder b) {}
@@ -45,13 +45,14 @@ public class Promeneur extends Entity {
 
     // --- où il en est : un seul corps, tant que son nid dit qu'il se promène ici ---------------------------------------------------------------
     private static Promeneur corps; private static ServerLevel monde; private static Vec3 ou = Vec3.ZERO, avant = Vec3.ZERO; private static float tourne; private static boolean la; private static final double[] veut = new double[3]; private static int voulu, dit, fige, bruits, secousses; private static double sonne, secoue; private static Seuil seuil; private static final Random HASARD = new Random();
-    /** Il passe une porte : son milieu, vers où elle regarde, depuis quand, et s'il s'en va. */ private record Seuil(ServerLevel l, Vec3 p, float yaw, int t0, boolean sort) {}
+    /** Il passe une porte : son milieu, vers où elle regarde, depuis quand, et s'il s'en va. */ private record Seuil(ServerLevel l, Vec3 p, float yaw, int t0, boolean sort, Vec3 de) {}
     static void vider() { cacher(); monde = null; la = false; seuil = null; Arrays.fill(veut, 0); voulu = dit = fige = bruits = secousses = 0; sonne = secoue = 0; }
     private static void cacher() { if (corps != null) { var c = corps; corps = null; c.discard(); } }
     static boolean la() { return la; } static ServerLevel monde() { return monde; } static Vec3 ou() { return ou; } static int entite() { return corps == null || corps.isRemoved() ? -1 : corps.getId(); }
     private static Seuil vers(MinecraftServer s, Toile.Passage p, boolean sort) {
         if (p == null) return null; ServerLevel l = s.getLevel(p.monde()); if (l == null || !l.isPositionEntityTicking(BlockPos.containing(p.ici()))) return null; Porte q = null; for (Porte x : l.getEntitiesOfClass(Porte.class, AABB.ofSize(p.ici(), 6, 8, 6))) if (x.vers() != null && x.vers().univers().equals(p.univers()) && (q == null || x.distanceToSqr(p.ici()) < q.distanceToSqr(p.ici()))) q = x;
-        if (q == null) return null; float y = q.getYRot(); Vec3 n = Vec3.directionFromRotation(0, y); if (!Porte.libre(l, q.position().add(n.scale(1.2)))) y += 180; return new Seuil(l, q.position(), y, s.getTickCount(), sort);
+        if (q == null) return null; float y = q.getYRot(); Vec3 n = Vec3.directionFromRotation(0, y); Vec3 de = sort && l == monde && ou.distanceToSqr(q.position()) < 16 ? ou : null; if (de != null ? de.subtract(q.position()).dot(n) < 0 : !Porte.libre(l, q.position().add(n.scale(1.2)))) y += 180;
+        return new Seuil(l, q.position(), y, s.getTickCount() + (sort ? 0 : SORTIE), sort, de); // l'autre bout l'a encore à l'image le temps qu'il entre : jamais deux corps à la fois
     }
     /** Il arrive : par sa porte, sinon d'un appareil, sinon près de quelqu'un, là où l'on tient debout. */
     static void arriver(MinecraftServer s, Toile.Passage p, ServerLevel l, Vec3 v) {
@@ -69,7 +70,7 @@ public class Promeneur extends Entity {
     /** À chaque tour du serveur. Là où rien n'est chargé il attend, figé ; au bout de trente secondes, s'il y a quelqu'un ailleurs, il repart de là. */
     static void tour(MinecraftServer s) {
         int t = s.getTickCount(); if (seuil != null) {
-            double k = Math.clamp((t - seuil.t0) / (double) PASSAGE, 0, 1), d = seuil.sort ? 1.2 - 1.5 * k : -.3 + 1.5 * k; monde = seuil.l; ou = seuil.p.add(Vec3.directionFromRotation(0, seuil.yaw).scale(d)); tourne = seuil.sort ? seuil.yaw + 180 : seuil.yaw; boolean fini = k >= 1, sort = seuil.sort; montrer(); if (corps != null) { corps.setPos(ou); corps.setYRot(tourne); corps.setDeltaMovement(Vec3.ZERO); corps.voulait = Vec3.ZERO; } if (fini) { seuil = null; avant = ou; if (sort) cacher(); } return; }
+            if (t < seuil.t0) { cacher(); return; } double k = Math.clamp((t - seuil.t0) / (double) (seuil.sort ? SORTIE : PASSAGE), 0, 1), d = seuil.sort ? 1.2 - 1.5 * k : -.3 + 1.5 * k; monde = seuil.l; Vec3 n = Vec3.directionFromRotation(0, seuil.yaw); ou = seuil.de != null ? seuil.de.lerp(seuil.p.add(n.scale(-.3)), k) : seuil.p.add(n.scale(d)); tourne = seuil.sort ? seuil.yaw + 180 : seuil.yaw; boolean fini = k >= 1, sort = seuil.sort; montrer(); if (corps != null) { corps.setPos(ou); corps.setYRot(tourne); corps.setDeltaMovement(Vec3.ZERO); corps.voulait = Vec3.ZERO; } if (fini) { seuil = null; avant = ou; if (sort) cacher(); } return; }
         if (!la) { cacher(); return; } if (monde == null || s.getLevel(monde.dimension()) != monde) { placer(s); avant = ou; }
         if (corps != null && !corps.isRemoved()) { ou = corps.position(); tourne = corps.getYRot(); } else corps = null;
         if (ou.y < monde.getMinBuildHeight() - 24) { cacher(); placer(s); avant = ou; } // tombé du monde : il repart, entier
