@@ -15,7 +15,7 @@ import org.lwjgl.opengl.GL;
 /** Le banc du moteur de scène, sans Minecraft : voir outils/scene/banc.sh. */
 public class Banc {
     static final Path CACHE = Path.of("/tmp/nexus-scene-cache");
-    public static void main(String[] a) throws Exception { switch (a[0]) { case "pas" -> { pas(a[1]); plan(a[2]); } case "jeu" -> jeu(a); case "tir" -> tir(a); case "mechants" -> mechants(a[1]); case "salles" -> salles(a[1]); case "photo" -> photo(a); case "latence" -> latence(a); case "charge" -> charge(a); default -> throw new IllegalArgumentException(a[0]); } System.exit(0); }
+    public static void main(String[] a) throws Exception { switch (a[0]) { case "pas" -> { pas(a[1]); plan(a[2]); arbre(a[3]); } case "jeu" -> jeu(a); case "tir" -> tir(a); case "mechants" -> mechants(a[1]); case "salles" -> salles(a[1]); case "photo" -> photo(a); case "latence" -> latence(a); case "charge" -> charge(a); default -> throw new IllegalArgumentException(a[0]); } System.exit(0); }
     static void dire(String f, Object... x) { System.out.println(String.format(Locale.ROOT, f, x)); }
 
     static void pas(String f) throws Exception {
@@ -30,6 +30,14 @@ public class Banc {
         Pas.Corps c = new Pas.Corps(); System.arraycopy(t(o.get("depart")), 0, c.p, 0, 3); Pas.Reglages r = new Pas.Reglages(1, 2.1, 1.62, 18, 9, 0, 46, 55, 14, .9, .944, .8); JsonArray k = o.getAsJsonArray("commandes"), p = o.getAsJsonArray("positions"); int n = o.get("tenues").getAsInt(), z = 0; double pire = 0;
         for (int i = 0; i < k.size(); i++) { JsonArray x = k.get(i).getAsJsonArray(); for (int j = 0; j < n; j++) { double t = z++ % 600, u = t < 300 ? t : 600 - t; e.pas(c, new Pas.Commande(0, x.get(0).getAsInt(), x.get(1).getAsInt(), x.get(2).getAsInt(), x.get(3).getAsFloat()), r, so, h -> h == 1 ? u / 200 - .5 : u / 100); } double[] q = t(p.get(i)); for (int j = 0; j < 3; j++) pire = Math.max(pire, Math.abs(q[j] - c.p[j])); }
         dire("plan : %d pas refaits parmi des salles, pire écart avec le Rust %.1e m : %s", k.size() * n, pire, pire < 1e-9 ? "BON" : "FAUX"); if (pire >= 1e-9) System.exit(1);
+    }
+    /** Le même trajet que `trajet_arbre` en Rust : pentes, eau, un ascenseur et un chariot. */
+    static void arbre(String f) throws Exception {
+        JsonObject o = JsonParser.parseString(Files.readString(Path.of(f))).getAsJsonObject(); Arbre e = new Arbre(o.getAsJsonObject("arbre")); JsonArray s = o.getAsJsonArray("solides").get(0).getAsJsonArray(); Pas.Boite[] so = {new Pas.Boite(new double[]{s.get(0).getAsDouble(), s.get(1).getAsDouble(), s.get(2).getAsDouble()}, new double[]{s.get(3).getAsDouble(), s.get(4).getAsDouble(), s.get(5).getAsDouble()}, 0, new double[3])};
+        Pas.Corps c = new Pas.Corps(); System.arraycopy(t(o.get("depart")), 0, c.p, 0, 3); Pas.Reglages r = new Pas.Reglages(1, 1.75, 1.4375, 10, 6.25, 8.4375, 25, 55, 14, .5625); JsonArray k = o.getAsJsonArray("commandes"), p = o.getAsJsonArray("positions"); int n = o.get("tenues").getAsInt(); int[] z = {0}; double pire = 0; int premier = -1;
+        Arbre.Montres m = new Arbre.Montres() { double u() { int t = z[0] % 480; return t < 240 ? t : 480 - t; } double w() { return z[0] % 480 < 240 ? 1 : -1; } public double de(int h) { return switch (h) { case 1 -> -1; case 2 -> u() / 64; case 4, 8 -> 3; case 5 -> -16 + u() / 32; case 7 -> 2; default -> 0; }; } public double allure(int h) { return h == 2 ? w() * 60 / 64 : h == 5 ? w() * 60 / 32 : 0; } };
+        for (int i = 0; i < k.size(); i++) { JsonArray x = k.get(i).getAsJsonArray(); for (int j = 0; j < n; j++) { e.pas(c, new Pas.Commande(0, x.get(0).getAsInt(), x.get(1).getAsInt(), x.get(2).getAsInt(), x.get(3).getAsFloat(), x.get(4).getAsFloat()), r, so, m); z[0]++; } double[] q = t(p.get(i)); for (int j = 0; j < 3; j++) pire = Math.max(pire, Math.abs(q[j] - c.p[j])); if (premier < 0 && pire >= 1e-9) premier = i * n; }
+        dire("arbre : %d pas refaits dans un monde de plans, pire écart avec le Rust %.1e m : %s", k.size() * n, pire, pire < 1e-9 ? "BON" : "FAUX, dès le pas " + premier); if (pire >= 1e-9) System.exit(1);
     }
     /** Le visiteur du banc : il joue pour de vrai, avec les mêmes messages que le mod. */
     static Visite jv; static Peintre jp; static float jl; static int img; static String film; static double prochaine;

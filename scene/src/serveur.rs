@@ -199,7 +199,7 @@ async fn visite(m: Arc<Maison>, t: TcpStream) -> R {
 /// 1, combien, puis pour chacune : numéro (4), avance, côté, boutons, lacet (4). 2 : pareil, avec d'abord l'heure de ce qu'il voyait (8).
 fn commandes(g: &mut Etat, moi: u16, b: &[u8]) -> bool {
     let d = match b.first() { Some(1) => 2, Some(2) => 10, _ => return false }; if b.len() < d || b.len() != d + b[1] as usize * 11 { return false; } let vue = if d == 10 { f64::from_le_bytes(b[2..10].try_into().unwrap()) } else { 0.0 }; if !vue.is_finite() { return false; } let Some(s) = g.sessions.get_mut(&moi) else { return false };
-    if s.attend { return true; } for k in b[d..].chunks(11) { let c = Commande { seq: u32::from_le_bytes(k[..4].try_into().unwrap()), avance: k[4] as i8, cote: k[5] as i8, boutons: k[6], lacet: f32::from_le_bytes(k[7..].try_into().unwrap()), vue }; if !c.lacet.is_finite() || c.lacet.abs() > 1e4 { return false; } if s.file.len() < 120 && c.seq > s.file.back().map_or(s.ack, |x| x.seq) { s.file.push_back(c); } } true
+    if s.attend { return true; } for k in b[d..].chunks(11) { let c = Commande { seq: u32::from_le_bytes(k[..4].try_into().unwrap()), avance: k[4] as i8, cote: k[5] as i8, boutons: k[6], lacet: f32::from_le_bytes(k[7..].try_into().unwrap()), tangage: 0.0, vue }; if !c.lacet.is_finite() || c.lacet.abs() > 1e4 { return false; } if s.file.len() < 120 && c.seq > s.file.back().map_or(s.ack, |x| x.seq) { s.file.push_back(c); } } true
 }
 fn trois(v: &Value) -> Option<[f64; 3]> { let a = v.as_array()?; let r = [a.first()?.as_f64()?, a.get(1)?.as_f64()?, a.get(2)?.as_f64()?]; r.iter().all(|x| x.is_finite() && x.abs() < 1e5).then_some(r) }
 fn dit(m: &Maison, g: &mut Etat, moi: u16, v: &Value) {

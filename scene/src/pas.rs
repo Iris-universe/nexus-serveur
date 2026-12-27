@@ -25,7 +25,7 @@ pub struct Corps { pub p: [f64; 3], pub v: [f64; 3], pub sol: bool, pub porte: [
 
 /// Lacet 0 = vers +Z, en tournant vers -X. `cote` positif = à gauche.
 #[derive(Clone, Copy, Debug, Default)]
-pub struct Commande { pub seq: u32, pub avance: i8, pub cote: i8, pub boutons: u8, pub lacet: f32, /** L'heure de ce que le joueur voyait : pour juger un tir. Le serveur seul la garde. */ pub vue: f64 }
+pub struct Commande { pub seq: u32, pub avance: i8, pub cote: i8, pub boutons: u8, pub lacet: f32, /** Où l'on vise, vers le haut : pour nager et tirer. */ pub tangage: f32, /** L'heure de ce que le joueur voyait : pour juger un tir. Le serveur seul la garde. */ pub vue: f64 }
 
 fn glisse(p: &[f64; 3], r: &Reglages, axe: usize, mut d: f64, boites: &[Boite]) -> (f64, Option<usize>) {
     let l = r.largeur / 2.0;
@@ -228,7 +228,7 @@ mod essais {
         let (r, m) = (Reglages::default(), monde()); let mut c = Corps { p: [0.0, 1.0, 0.0], ..Default::default() }; let mut x: u32 = 12345; let mut h = move || { x ^= x << 13; x ^= x >> 17; x ^= x << 5; x };
         let (mut ks, mut ps) = (vec![], vec![]); let mut k = Commande::default(); let (mut haut, mut porte, mut bute) = (0.0f64, 0, 0);
         for i in 0..6000u32 {
-            if i % 40 == 0 { k = Commande { seq: i, avance: (h() % 255) as i8, cote: (h() % 255) as i8, boutons: (h() % 4) as u8, lacet: (h() % 6283) as f32 / 1000.0, vue: 0.0 }; }
+            if i % 40 == 0 { k = Commande { seq: i, avance: (h() % 255) as i8, cote: (h() % 255) as i8, boutons: (h() % 4) as u8, lacet: (h() % 6283) as f32 / 1000.0, ..Default::default() }; }
             pas(&mut c, &k, &r, &m, &|_| 1.5); haut = haut.max(c.p[1]); porte += (c.porte[0] != 0.0) as u32; bute += (c.v[0] == 0.0) as u32;
             if i % 40 == 0 { ks.push(json!([k.avance, k.cote, k.boutons, k.lacet])); } if i % 40 == 39 { ps.push(json!(c.p)); }
         }
@@ -251,7 +251,7 @@ mod essais {
     #[test] fn trajet_plan() {
         let r = Reglages { largeur: 1.0, hauteur: 2.1, marche: 18.0, course: 9.0, saut: 0.0, gravite: 46.0, marche_haute: 0.9, frottement: 0.944, cote: 0.8, ..Default::default() }; let (plan, solides) = etage();
         let mut c = Corps { p: [2.0, 0.0, 8.0], ..Default::default() }; let mut x: u32 = 777; let mut hz = move || { x ^= x << 13; x ^= x >> 17; x ^= x << 5; x }; let (mut ks, mut ps) = (vec![], vec![]); let mut k = Commande::default(); let mut vues = [0; 4];
-        for i in 0..12000u32 { if i % 40 == 0 { k = Commande { seq: i, avance: if hz() % 8 == 0 { (hz() % 255) as i8 } else { 127 }, cote: if hz() % 3 == 0 { (hz() % 255) as i8 } else { 0 }, boutons: if hz() % 5 == 0 { 2 } else { 0 }, lacet: (hz() % 6283) as f32 / 1000.0, vue: 0.0 }; }
+        for i in 0..12000u32 { if i % 40 == 0 { k = Commande { seq: i, avance: if hz() % 8 == 0 { (hz() % 255) as i8 } else { 127 }, cote: if hz() % 3 == 0 { (hz() % 255) as i8 } else { 0 }, boutons: if hz() % 5 == 0 { 2 } else { 0 }, lacet: (hz() % 6283) as f32 / 1000.0, ..Default::default() }; }
             // aller et retour en triangle : exact dans les deux langages
             let t = (i % 600) as f64; let u = if t < 300.0 { t } else { 600.0 - t }; pas_plan(&mut c, &k, &r, &plan, &solides, &|h| if h == 1 { u / 200.0 - 0.5 } else { u / 100.0 });
             let q = plan.salle(c.p[0], c.p[2]); assert!(q >= 0, "sorti de l'étage au pas {i} : {c:?}"); vues[q as usize] += 1;
