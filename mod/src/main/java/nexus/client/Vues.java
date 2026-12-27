@@ -38,13 +38,17 @@ public final class Vues {
             for (Portal p : IPMcHelper.getNearbyPortalList(ici, o, LOIN, Vrai::notre)) {
                 double d = p.getOriginPos().distanceTo(o); l.merge(cle(ici, p.getOriginPos()), d, Math::min); Vec3 la = p.getDestPos(); ClientLevel w = ClientWorldLoader.getOptionalWorld(p.getDestDim()); if (w == null) continue;
                 // vue par une porte : plus loin que toutes celles d'ici à la même distance
-                for (Portal q : IPMcHelper.getNearbyPortalList(w, la, DEDANS, Vrai::notre)) if (q.getOriginPos().distanceToSqr(la) > .36) l.merge(cle(w, q.getOriginPos()), d + q.getOriginPos().distanceTo(la) + 8, Math::min);
+                for (Portal q : IPMcHelper.getNearbyPortalList(w, la, DEDANS, Vrai::notre)) if (q.getOriginPos().distanceToSqr(la) > .36) { l.merge(cle(w, q.getOriginPos()), d + q.getOriginPos().distanceTo(la) + 8, Math::min); if (PortalRendering.getMaxPortalLayer() > 1 && !PortalRendering.isRendering()) ClientWorldLoader.getWorld(q.getDestDim()); }
                 for (Porte q : Ailleurs.portes()) if (q.level() == w && milieu(q).distanceToSqr(la) < DEDANS * DEDANS) l.merge(cle(w, milieu(q)), d + milieu(q).distanceTo(la) + 8, Math::min);
             }
         }
         static boolean notre(Portal p) { return "nexus".equals(p.portalTag) && p.isPortalValid(); }
         /** Reste-t-il un étage pour dessiner derrière cette porte ? */ static boolean encore() { return PortalRendering.getPortalLayer() < PortalRendering.getMaxPortalLayer(); }
-        static void brancher(IEventBus jeu) { jeu.addListener((PortalRenderer.PortalRenderingPredicateEvent e) -> { if (notre(e.portal) && !compte(e.portal.level(), e.portal.getOriginPos())) e.setCanRender(false); }); }
+        /** Déjà créé ? getOptionalWorld, lui, le créerait. */ private static boolean connu(net.minecraft.resources.ResourceKey<Level> d) { for (ClientLevel w : ClientWorldLoader.getClientWorlds()) if (w.dimension() == d) return true; return false; }
+        static void brancher(IEventBus jeu) {
+            /* Un monde encore inconnu ne se crée jamais pendant qu'on dessine une porte : il y naîtrait sans rien pour se dessiner, et le jeu planterait. compter() le prépare entre deux images. */
+            jeu.addListener((PortalRenderer.PortalRenderingPredicateEvent e) -> { if (PortalRendering.isRendering() && !connu(e.portal.getDestDim()) || notre(e.portal) && !compte(e.portal.level(), e.portal.getOriginPos())) e.setCanRender(false); });
+        }
     }
     static void brancher(IEventBus jeu) {
         jeu.addListener((net.neoforged.neoforge.client.event.ClientTickEvent.Post e) -> { var j = Minecraft.getInstance().player; if (j == null) { direct = Set.of(); monde = null; } else if (tour++ % 4 == 0) choisir((ClientLevel) j.level()); });

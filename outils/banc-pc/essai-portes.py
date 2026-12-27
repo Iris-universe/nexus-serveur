@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Le son qui sort des portes et les portes vues par une porte, dans un vrai jeu, sur Hibou (docs/PORTES.md).
   nexus-banc prendre 30 hibou, banc.py libre, puis :
-  essai-portes.py lancer MOD.jar [PORTES,ÉTAGES]   les serveurs, le décor, le jeu (2 min) ; PORTES,ÉTAGES : budget imposé, pour mesurer
+  essai-portes.py lancer MOD.jar [PORTESxÉTAGES]   les serveurs, le décor, le jeu (2 min) ; PORTESxÉTAGES : budget imposé, pour mesurer
+  essai-portes.py jouer MOD.jar [PORTESxÉTAGES]    le jeu seul, quand les serveurs tournent déjà avec le même mod (40 s)
   essai-portes.py passer dim|serveur|scene [NOM]   s'approche, passe, revient ; vérifie le son image par image ; NOM : le filme, avec le son
+  essai-portes.py fermee                           porte fermée : plus aucun son ; rouverte : il revient
   essai-portes.py mesurer NOM                      images par seconde devant 0, 1, 2, 4 portes, puis une porte qui en montre une autre
   essai-portes.py photo NOM X Y Z LACET [MONDE] ; essai-portes.py journal ; essai-portes.py arreter"""
 import importlib.util, json, os, re, subprocess, sys, time
@@ -31,7 +33,7 @@ def decor():
     porte(610.5, 200.5, ("scene:minecraft", 0, 0, 0), "usine"); porte(1200.5, 200.5, (NETHER, 900.5, 80, 900.5)); porte(900.5, 894.5, ("scene:minecraft", 0, 0, 0), "usine", dim=NETHER, y=80)
     # ce qui sonne dans le Nether : un bloc musical et une vache ; dans l'autre serveur aussi
     for p, X, y, z, d in ((None, 497, 80, 494, NETHER), (BOB, 13, -60, 2, "minecraft:overworld")): B.rcon(f"execute in {d} run setblock {X} {y} {z} jukebox", port=p)
-    B.rcon("forceload add -40 -40 40 40", "gamerule doMobSpawning false", "gamerule doDaylightCycle false", "time set noon", "gamerule sendCommandFeedback false", *sol(8, 8, "diamond_block", y=-60, r=12), "setblock 13 -60 2 jukebox", "forceload add 176 -24 224 24", *sol(200, 0, "emerald_block", y=-60, r=12), port=BOB)
+    B.rcon("forceload add -40 -40 40 40", f"execute in {NETHER} run forceload add -48 -48 64 64", "gamerule doMobSpawning false", "gamerule doDaylightCycle false", "time set noon", "gamerule sendCommandFeedback false", *sol(8, 8, "diamond_block", y=-60, r=12), "setblock 13 -60 2 jukebox", "forceload add 176 -24 224 24", *sol(200, 0, "emerald_block", y=-60, r=12), port=BOB)
     for _ in range(30):
         if "ouverte" in porte(1100.5, 200.5, ("minecraft:overworld", 8.5, -60, 8.5), "bob"): break
         time.sleep(2)
@@ -47,7 +49,9 @@ def lancer(jar, budget=None):
     for _ in range(90):
         try: B.rcon("list", port=BOB); break
         except (OSError, Exception): time.sleep(1)
-    decor(); r = subprocess.run([sys.executable, A / "banc.py", "jeu", "portes", "--jar", jar, "--garder", "--mem", "3072", "--scenes", "vide", f"--jvm=-Dnexus.essai.ecoute=/banc/jeu/ecoute.txt" + (f" -Dnexus.essai.budget={budget}" if budget else ""), "--options", "guiScale:3 soundCategory_master:1.0 soundCategory_music:0.0"], capture_output=True, text=True); r.returncode and sys.exit(r.stdout + r.stderr); print("prêt")
+    decor(); jouer(jar, budget)
+def jouer(jar, budget=None):
+    r = subprocess.run([sys.executable, A / "banc.py", "jeu", "portes", "--jar", jar, "--garder", "--mem", "3072", "--scenes", "vide", f"--jvm=-Dnexus.essai.ecoute=/banc/jeu/ecoute.txt" + (f" -Dnexus.essai.budget={budget}" if budget else ""), "--options", "guiScale:3 soundCategory_master:1.0 soundCategory_music:0.0"], capture_output=True, text=True); r.returncode and sys.exit(r.stdout + r.stderr); print("prêt")
 def photo(n, X=None, y=None, z=None, yaw=180, dim="minecraft:overworld"):
     if X: sortir(); tp(X, y, z, yaw, dim); time.sleep(5)
     x(f"ffmpeg -loglevel error -y -f x11grab -window_id $({FEN}) -i $DISPLAY -frames:v 1 /banc/photos/portes-{n}.png"); subprocess.run(["portable", "recevoir", f"{B.L}/photos/portes-{n}.png", str(B.T)], capture_output=True); print(B.T / f"portes-{n}.png")
@@ -93,6 +97,9 @@ def passer(quoi, nom=None):
     if disque: r = sauts(e, "music_disc"); print("  ", r); ok("au retour, il baisse derrière lui sans coupure ni saut", r["deux"] == 1 and not r["trous_ms"] and r["saut"] < .12 * r["max"], r); B.rcon(disque + "air", port=port)
     if nom: finir(nom, son)
     print(f"{len(RATE)} raté(s)")
+def fermee():
+    d = "execute in minecraft:the_nether run item replace block 497 80 494 container.0 with "; sortir(); tp(700.5, Y, 204.5); ordre("regard 180 0"); time.sleep(4); B.rcon(d + "air", d + "music_disc_cat"); time.sleep(3); la = lambda: any("music_disc" in k for *_, x in ecoute(int(B.la("date +%s%3N")) - 1000) for k in x)
+    ok("ouverte, on entend là-bas", la()); B.rcon(f"kill @e[type=nexus:porte,x=700.5,y={Y},z=200.5,distance=..2]"); time.sleep(3); ok("fermée : silence", not la()); porte(700.5, 200.5, VERS[0]); time.sleep(4); ok("rouverte : on l'entend de nouveau", la()); B.rcon(d + "air")
 def ips(d, secondes=6):
     time.sleep(d); a = int(B.la("date +%s%3N")); time.sleep(secondes); b = int(B.la("date +%s%3N")); im = [float(z) for l in B.la(f"grep ^S {J}/mesure.txt | tail -40").splitlines() if len(q := l.split()) > 8 and a + 900 < int(q[1]) <= b for z in q[8].split(",")]; return B.stats(im)
 def mesurer(nom):
@@ -102,7 +109,7 @@ def mesurer(nom):
     (B.T / f"portes-{nom}.json").write_text(json.dumps(r, indent=1))
 if __name__ == "__main__":
     q, a = (sys.argv[1:2] or ["aide"])[0], sys.argv[2:]
-    if q in ("lancer", "passer", "mesurer", "photo", "decor"): globals()[q](*a); sys.exit(bool(RATE))
+    if q in ("lancer", "jouer", "fermee", "passer", "mesurer", "photo", "decor"): globals()[q](*a); sys.exit(bool(RATE))
     elif q == "journal": print(B.la(f"docker logs --tail 60 {B.C} 2>&1"))
     elif q == "arreter": B.la(f"rm -f {B.L}/alsoft.conf"); subprocess.run([sys.executable, A / "banc.py", "arreter"])
     else: print(__doc__)

@@ -60,4 +60,4 @@ Une porte ouvre sa fenêtre quand quelqu'un est tout près **ou qu'on la voit pa
 
 ## 4. Essayer
 
-`outils/essais.sh Ouie` · `outils/essai-portes.py` (trois serveurs, droits compris) · `outils/banc-pc/essai-portes.py` (vrai jeu : passages écoutés toutes les 50 ms, images par seconde, films avec le son). `-Dnexus.essai.ecoute=FICHIER` écrit ce qu'on entend ; `-Dnexus.essai.budget=PORTES,ÉTAGES` fige le budget.
+`outils/essais.sh Ouie` · `outils/essai-portes.py` (trois serveurs, droits compris) · `outils/banc-pc/essai-portes.py` (vrai jeu : passages écoutés toutes les 50 ms, images par seconde, films avec le son). `-Dnexus.essai.ecoute=FICHIER` écrit ce qu'on entend ; `-Dnexus.essai.budget=PORTESxÉTAGES` fige le budget.
