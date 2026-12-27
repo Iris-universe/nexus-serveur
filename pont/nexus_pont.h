@@ -39,6 +39,7 @@ void nx_entrer(NxVisite*, const double p[3], const double elan[3], float lacet);
 void nx_marcher(NxVisite*, float avance, float cote, uint8_t boutons, float lacet); void nx_impulsion(NxVisite*, uint8_t boutons);
 void nx_pieds(NxVisite*, double r[4]); bool nx_regard(NxVisite*, float* lacet);
 const char* nx_cible(NxVisite*, const double oeil[3], const double regard[3], bool agir); const char* nx_menu(NxVisite*); void nx_bouton(NxVisite*, const char* menu, const char* bouton);
+void nx_main(NxVisite*, const double regard[3], uint8_t quoi); // dans un monde de blocs : 0 ouvrir, 1 casser, 2 poser ; l'univers dit ce qui est permis
 const float (*nx_autres(NxVisite*, uint32_t* n))[5]; void nx_mesures(NxVisite*, double r[3]);
 
 // ---- accueillir : notre partie devient un univers (accueil.rs) ----

@@ -32,14 +32,8 @@ Dans Minecraft : Échap → Multivers → « Rejoindre », coller, puis choisir 
 
 ## Vers un univers Minecraft, depuis Satisfactory
 
-Chiffré, pas commencé. Une scène est un monde tout fait ; un Minecraft est un monde de blocs qui change, avec son protocole. Il faudrait :
-
-1. parler le protocole de Minecraft 1.21.1 et de NeoForge, compte du joueur compris : le plus long, et à refaire à chaque version ;
-2. les morceaux de monde : blocs, états, lumière, maillage au fil de l'eau ;
-3. les modèles et textures des blocs, lus dans le Minecraft du joueur (`RESSOURCES.md`) ou remplacés ; ceux des mods n'existent que dans leur code ;
-4. les créatures, les objets, l'inventaire, les menus : presque tout Minecraft à redessiner.
-
-1 à 3 donnent une visite où l'on marche et regarde, pour plus de code que tout ce mod. Bien plus court : que le serveur Minecraft se **décrive** en scène, comme Satisfactory le fait ici. On y marche et on voit les gens, sans casser de blocs ; tout client du format en profite. C'est la voie à prendre si on la veut.
+Même menu, même invitation. Le serveur Minecraft se décrit lui-même, blocs des mods compris, et le mod dessine ses morceaux : voir [MONDES.md](MONDES.md). On y marche, on voit les blocs changer, les bêtes et les joueurs ; les joueurs Minecraft voient le visiteur. Si l'hôte le permet : E ouvre une porte, clic gauche casse, clic droit pose.
+Parler le protocole de Minecraft depuis Satisfactory aurait demandé de refaire presque tout Minecraft, à chaque version.
 
 ## La sauvegarde
 

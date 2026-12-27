@@ -32,14 +32,14 @@ public final class Monde {
     private static volatile Monde ici;
 
     /** Ce que nexus.Visites décide : quels lieux, où l'on arrive, le mot de passe. */
-    public interface Regles { List<String> lieux(); String nom(String lieu); ServerLevel monde(String lieu); Vec3 arrivee(ServerLevel l); float sens(ServerLevel l); String passe(); String univers(); }
+    public interface Regles { List<String> lieux(); String nom(String lieu); ServerLevel monde(String lieu); Vec3 arrivee(ServerLevel l); float sens(ServerLevel l); String passe(); String univers(); /** Ce que ses mains peuvent faire : 0 rien, 1 ouvrir et appuyer, 2 casser et poser aussi. */ int mains(); }
 
     // --- un lieu : une dimension, vue depuis l'endroit où l'on arrive ------------------------------------------------------------
     private static final class Morceau { final int id; final SectionPos s; volatile Mailleur.Maille m; volatile int version, faite; /** En train de se faire. */ boolean enCours; /** Depuis quand la lumière seule a changé ; -1 : un bloc, tout de suite. */ int sali = -1; Morceau(int i, SectionPos s) { id = i; this.s = s; } boolean pret() { return m != null; } }
     private final class Lieu { final ServerLevel l; final BlockPos o; final Vec3 a; final float sens; final Map<Long, Morceau> morceaux = new ConcurrentHashMap<>(); final Map<Integer, Integer> gens = new HashMap<>(); int suite = 1, suiteGens = 1000; Lieu(ServerLevel l, Vec3 a, float sens) { this.l = l; o = BlockPos.containing(a); this.a = a; this.sens = sens; } double[] vers(Vec3 v) { return new double[]{v.x - o.getX(), v.y - o.getY(), v.z - o.getZ()}; } }
     private record Etre(int id, String forme, float x, float y, float z, float lacet, int allure) {}
     private final class Visiteur implements Prise.Appel {
-        final Prise.Ligne g; final int id; Lieu lieu; volatile boolean dedans, parti; final Pas.Corps c = new Pas.Corps(); final ArrayDeque<Pas.Commande> file = new ArrayDeque<>(); double budget; int ack; float lacet, tangage; boolean fige = true; long entree; ArmorStand corps; int marche;
+        final Prise.Ligne g; final int id; Lieu lieu; volatile boolean dedans, parti; final Pas.Corps c = new Pas.Corps(); final ArrayDeque<Pas.Commande> file = new ArrayDeque<>(); double budget; int ack; float lacet, tangage; boolean fige = true; long entree; ArmorStand corps; int marche; long geste;
         /** Ce qu'il a, et la version qu'il en a. */ final Map<Long, Mailleur.Maille> a = new ConcurrentHashMap<>(); final Map<Long, Integer> versions = new HashMap<>(); /** Le centre du dernier tri. */ SectionPos centre; List<SectionPos> veut = List.of(); final Map<Integer, Etre> vus = new HashMap<>(); volatile List<Etre> autour = List.of();
         Visiteur(Prise.Ligne g, int id) { this.g = g; this.id = id; }
         void dire(JsonObject o) { g.dire(o.toString()); }
@@ -50,7 +50,9 @@ public final class Monde {
                 case "echo" -> { JsonObject r = mot("echo"); r.add("n", o.get("n")); r.addProperty("heure", heure()); dire(r); }
                 case "entre" -> { synchronized (Monde.this) { if (dedans) return; double[] p = lieu.vers(lieu.a), q = trois(o, "p"), v = trois(o, "v"); if (q != null) for (int i = 0; i < 3; i++) { double b = i == 1 ? .5 : 3; p[i] += Math.clamp(q[i] - p[i], i == 1 ? 0 : -b, b); } System.arraycopy(p, 0, c.p, 0, 3); for (int i = 0; i < 3; i++) c.v[i] = v == null ? 0 : Math.clamp(v[i], -10, 10); c.sol = false; lacet = o.has("lacet") ? o.get("lacet").getAsFloat() : 0; if (!Float.isFinite(lacet)) lacet = 0; ack = 0; file.clear(); fige = true; figer(this, true); dedans = true; entree = System.nanoTime(); }
                     dire(mot("dedans")); serveur.execute(() -> incarner(this)); }
-                case "sors" -> sortir(this); default -> {}
+                case "sors" -> sortir(this);
+                case "main" -> { double[] r = trois(o, "regard"); long n = System.nanoTime(); if (r == null || !dedans || n - geste < 120_000_000L) return; geste = n; String q = o.get("quoi").getAsString(); serveur.execute(() -> main(this, q, r)); }
+                default -> {}
             }
         }
         @Override public void octets(ByteBuffer b) {
@@ -106,8 +108,8 @@ public final class Monde {
 
     // --- sur le fil du serveur : les blocs, les corps, les gens -------------------------------------------------------------------------
     /** Un bloc a changé, ou sa lumière. Les morceaux d'à côté aussi, s'il est au bord : leurs faces et leurs ombres en dépendent. */
-    public static void change(ServerLevel l, BlockPos p) { Monde m = ici; if (m == null || m.visiteurs.isEmpty()) return; Lieu q = m.lieu(l); if (q == null) return; for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) { int sx = p.getX() + x >> 4, sy = p.getY() + y >> 4, sz = p.getZ() + z >> 4; if (x != 0 && sx == p.getX() >> 4 || y != 0 && sy == p.getY() >> 4 || z != 0 && sz == p.getZ() >> 4) continue; salir(q, SectionPos.asLong(sx, sy, sz), -1); } }
-    public static void lumiere(ServerLevel l, SectionPos s) { Monde m = ici; if (m == null || m.visiteurs.isEmpty()) return; Lieu q = m.lieu(l); if (q != null) m.serveur.execute(() -> salir(q, s.asLong(), m.serveur.getTickCount())); }
+    public static void change(ServerLevel l, BlockPos p) { Monde m = ici; if (m == null || m.lieux.isEmpty()) return; Lieu q = m.lieu(l); if (q == null) return; for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) { int sx = p.getX() + x >> 4, sy = p.getY() + y >> 4, sz = p.getZ() + z >> 4; if (x != 0 && sx == p.getX() >> 4 || y != 0 && sy == p.getY() >> 4 || z != 0 && sz == p.getZ() >> 4) continue; salir(q, SectionPos.asLong(sx, sy, sz), -1); } }
+    public static void lumiere(ServerLevel l, SectionPos s) { Monde m = ici; if (m == null || m.lieux.isEmpty()) return; Lieu q = m.lieu(l); if (q != null) m.serveur.execute(() -> salir(q, s.asLong(), m.serveur.getTickCount())); }
     private static void salir(Lieu q, long k, int quand) { Morceau o = q.morceaux.get(k); if (o == null) return; o.sali = quand < 0 ? -1 : o.faite == o.version + 1 ? quand : o.sali; o.version++; }
     private Lieu lieu(ServerLevel l) { for (Lieu q : lieux.values()) if (q.l == l) return q; return null; }
 
@@ -151,6 +153,19 @@ public final class Monde {
     private void bouger(Visiteur v, Lieu q, double[] p, int n) {
         ArmorStand a = v.corps; if (a.isRemoved()) { v.corps = null; if (v.dedans) incarner(v); return; } double x = p[0] + q.o.getX(), y = p[1] + q.o.getY(), z = p[2] + q.o.getZ(); double d = Math.hypot(x - a.getX(), z - a.getZ()); float la = (float) Math.toDegrees(v.lacet); a.moveTo(x, y, z, la, 0); a.setYHeadRot(la); a.setYBodyRot(la);
         if (d > .02) v.marche++; float b = d > .02 ? (float) Math.sin(v.marche * .65) * 38 : 0; a.setLeftLegPose(new Rotations(b, 0, 0)); a.setRightLegPose(new Rotations(-b, 0, 0)); a.setLeftArmPose(new Rotations(-b * .8f, 0, -6)); a.setRightArmPose(new Rotations(b * .8f, 0, 6));
+    }
+    /** Sa main : par le même chemin qu'un joueur, avec les protections des autres mods. L'hôte dit ce qu'elle peut (Regles.mains). */
+    private void main(Visiteur v, String quoi, double[] r) {
+        int d = regles.mains(); if (!v.dedans || d < (quoi.equals("ouvrir") ? 1 : 2)) return; ServerLevel l = v.lieu.l; Vec3 pied; synchronized (this) { pied = new Vec3(v.c.p[0] + v.lieu.o.getX(), v.c.p[1] + v.lieu.o.getY(), v.c.p[2] + v.lieu.o.getZ()); }
+        var qui = net.neoforged.neoforge.common.util.FakePlayerFactory.get(l, new com.mojang.authlib.GameProfile(UUID.nameUUIDFromBytes("nexus/visiteur".getBytes()), "Visiteur")); qui.moveTo(pied.x, pied.y, pied.z, (float) Math.toDegrees(v.lacet), (float) -Math.toDegrees(Math.atan2(r[1], Math.hypot(r[0], r[2])))); qui.setGameMode(GameType.SURVIVAL);
+        Vec3 o = pied.add(0, PAS.oeil(), 0), n = new Vec3(r[0], r[1], r[2]).normalize(); BlockHitResult h = l.clip(new ClipContext(o, o.add(n.scale(4.5)), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, qui)); if (h.getType() != HitResult.Type.BLOCK) return; var s = l.getBlockState(h.getBlockPos());
+        switch (quoi) {
+            case "ouvrir" -> { qui.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY); qui.gameMode.useItemOn(qui, l, ItemStack.EMPTY, net.minecraft.world.InteractionHand.MAIN_HAND, h); }
+            case "casser" -> { if (s.getDestroySpeed(l, h.getBlockPos()) >= 0) qui.gameMode.destroyBlock(h.getBlockPos()); }
+            case "poser" -> { ItemStack w = new ItemStack(Items.ORANGE_WOOL); qui.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, w); qui.setShiftKeyDown(true); qui.gameMode.useItemOn(qui, l, w, net.minecraft.world.InteractionHand.MAIN_HAND, h); qui.setShiftKeyDown(false); }
+            default -> { return; }
+        }
+        qui.getInventory().clearContent(); if (v.corps != null) v.corps.setRightArmPose(new Rotations(-80, 0, 0));
     }
     private void sortir(Visiteur v) { boolean la; synchronized (this) { la = v.dedans; v.dedans = false; v.file.clear(); } if (la) JOURNAL.info("Un visiteur sans Minecraft est reparti"); serveur.execute(() -> { if (v.corps != null) { v.corps.discard(); v.corps = null; } }); if (la) for (Visiteur w : visiteurs.values()) if (w != v && w.lieu == v.lieu) { JsonObject o = mot("part"); o.addProperty("id", v.id); w.dire(o); } }
     private List<Etre> gens(Visiteur v, Lieu q, Vec3 c) {

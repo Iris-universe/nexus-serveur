@@ -23,7 +23,7 @@ UCLASS() class UNxpSubsystem : public UTickableWorldSubsystem
 	GENERATED_BODY()
 public:
 	virtual bool ShouldCreateSubsystem(UObject* Outer) const override; virtual void Deinitialize() override; virtual void Tick(float Dt) override; virtual TStatId GetStatId() const override;
-	bool Touche(const struct FKeyEvent& E, bool bBas); bool Souris(const FKey& K, bool bBas); bool Bouge(const FVector2D& D); bool Molette(float D);
+	bool Touche(const struct FKeyEvent& E, bool bBas); bool Souris(const FKey& K, bool bBas); void Main(uint8 Quoi); bool Bouge(const FVector2D& D); bool Molette(float D);
 	void Poser(const FTransform& T, const FString& Entree, const FString& Nom); void Oter(int32 I);
 	bool Dedans() const { return bDedans; } bool AuJeu() const; bool Prete() const { return Scene.IsValid() && bConstruite; }
 	TArray<FNxpPorte> Portes; TArray<FNxpChoix> Choix; bool bEssai = false; double Cap = 0, Tangage = 0; FVector Pieds = FVector::ZeroVector; FString Mot; bool bMenu = false; int32 Curseur = 0; NxVisite* Visite = nullptr; int32 Active = -1; TUniquePtr<FNxpScene> Scene; UPROPERTY() TObjectPtr<UTextureRenderTarget2D> Vue; UPROPERTY() TObjectPtr<UTextureRenderTarget2D> VueArriere; TArray<double> Couts; void Revenir(const TCHAR* Pourquoi); void Inviter(FString Code); TSharedPtr<FNxpHote> Hote; void Accueillir(const FTransform& T); void Reglage(const FString& Quoi); bool Tenue(const FKey& K) const { return Bas.Contains(K); }

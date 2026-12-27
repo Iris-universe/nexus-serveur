@@ -150,6 +150,7 @@ public final class Multivers {
     static void visiteurs(MinecraftServer s, boolean oui) { JsonObject o = lire(fichier(s)); o.addProperty("visiteurs", oui); ecrire(fichier(s), o); visiteurs = oui; }
     /** Le laissez-passer de ceux qui viennent sans Minecraft ; null : ouvert à tous. */
     static String passe() { String c = code; return c == null ? null : Visites.passe(c); }
+    static void mains(MinecraftServer s, int n) { JsonObject o = lire(fichier(s)); o.addProperty("mains", n); ecrire(fichier(s), o); }
     static void arrivee(MinecraftServer s, String dim, JsonArray a) { JsonObject o = lire(fichier(s)); if (!o.has("arrivees")) o.add("arrivees", new JsonObject()); o.getAsJsonObject("arrivees").add(dim, a); ecrire(fichier(s), o); }
     public static JsonObject reglages(MinecraftServer s) { return lire(fichier(s)); }
     private Multivers() {}

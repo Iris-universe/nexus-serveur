@@ -37,7 +37,7 @@ public:
 	FTransform Porte;                              // le bas du passage, X vers l'intérieur
 	NxInfos Infos{}; int32 Dessins = 0; int32 NVrais = 0; double MsConstruire = 0; TMap<int32, UTexture2D*> Textures;
 	UTexture2D* Image(int32 I) { return Texture(I); }
-	int32 NBlocs() const { return Blocs.Num(); } int32 Refaits = 0; double PireBloc = 0; int32 Restent() const { return AMailler.Num(); }
+	bool EnBlocs() const { return MatsBlocs.Num() > 0; } int32 NBlocs() const { return Blocs.Num(); } int32 Refaits = 0; double PireBloc = 0; int32 Restent() const { return AMailler.Num(); }
 	bool Visible(const FVector& Oeil, const FVector& Vers) const;
 private:
 	// un monde de blocs (docs/MONDES.md) : un maillage par morceau, refait quand il change

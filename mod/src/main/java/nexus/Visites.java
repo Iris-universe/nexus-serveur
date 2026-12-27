@@ -41,6 +41,7 @@ final class Visites {
         /** Une porte regarde celui qui arrive ; on entre en lui tournant le dos. */
         @Override public float sens(ServerLevel l) { double[] a = choisie(l); return a == null ? 0 : (float) net.minecraft.util.Mth.wrapDegrees(a[3] + 180); }
         @Override public String passe() { return Multivers.passe(); }
+        @Override public int mains() { JsonObject o = Multivers.reglages(s); return o.has("mains") ? o.get("mains").getAsInt() : 0; }
         @Override public String univers() { return Univers.id(); }
     }
     private static double[] choisie(ServerLevel l) { JsonObject o = Multivers.reglages(l.getServer()); if (!o.has("arrivees") || !o.getAsJsonObject("arrivees").has(Acces.nom(l))) return null; var a = o.getAsJsonObject("arrivees").getAsJsonArray(Acces.nom(l)); double[] r = new double[4]; for (int i = 0; i < 4; i++) r[i] = a.get(i).getAsDouble(); return r; }

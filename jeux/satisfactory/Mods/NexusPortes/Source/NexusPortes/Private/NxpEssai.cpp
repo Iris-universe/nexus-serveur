@@ -72,6 +72,7 @@ void FNxpEssai::Ordre(const TArray<FString>& O)
 	else if (C == TEXT("regard")) { if (S->Dedans()) { S->Cap = N(1); S->Tangage = N(2); } else PC->SetControlRotation(FRotator(N(2), N(1), 0)); }
 	else if (C == TEXT("souris")) S->Bouge(FVector2D(N(1), N(2)));
 	else if (C == TEXT("bouton")) S->Souris(EKeys::LeftMouseButton, N(1) != 0);
+	else if (C == TEXT("main")) S->Main(uint8(N(1)));
 	else if (C == TEXT("photo")) { FScreenshotRequest::RequestScreenshot(Dossier() / TEXT("photos") / O[1] + TEXT(".png"), true, false); Attente = .5; }
 	else if (C == TEXT("mire")) { if (S->Prete()) S->Scene->Mire(FTransform(FRotator(S->Tangage, S->Cap, 0), S->Pieds + FVector(0, 0, 162))); }
 	else if (C == TEXT("toile")) { if (S->VueArriere) UKismetRenderingLibrary::ExportRenderTarget(S->GetWorld(), S->VueArriere, Dossier() / TEXT("photos"), O[1] + TEXT(".png")); }

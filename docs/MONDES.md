@@ -4,6 +4,7 @@ Un serveur Minecraft (vanille, moddé, ou une partie solo ouverte au multivers) 
 Rien à régler : `/nexus multivers ouvrir` (ou `inviter`) suffit. Même clé, même invitation, mêmes dimensions ouvertes, mêmes sceaux que pour les joueurs Minecraft.
 
 - `/nexus multivers arrivee` : les visiteurs arriveront là où l'on se tient, dans cette dimension. Sinon : au départ du monde. Pris en compte à la prochaine ouverture.
+- `/nexus multivers mains rien|ouvrir|batir` : ce que leurs mains peuvent faire. Au départ, rien : ils regardent. « ouvrir » : portes, leviers, boutons. « batir » : casser, et poser de la laine orange. Pris en compte tout de suite.
 - `/nexus multivers visites` : combien ils sont, combien de morceaux ont été faits, et ce que ça coûte.
 
 ## Comment c'est annoncé
@@ -27,25 +28,34 @@ Un monde ne tient pas dans une scène fixe. Il part par cubes de 16 blocs, du pl
 Une face « plante » : deux plans croisés, d et u0, v0 sont le pied, u1 la demi-largeur, v1 la hauteur. Les murs sont ceux du jeu (`getCollisionShape`), mods compris : le visiteur et le serveur font le même pas avec les mêmes boîtes.
 `{"t":"corps","immobile":true}` : le sol sous ses pieds n'est pas encore arrivé, il ne bouge pas ; `false` : il peut marcher.
 
+## Ses mains
+
+`{"t":"main","quoi":"ouvrir|casser|poser","regard":[x,y,z]}`. Le visiteur ne dit pas ce qu'il touche : le serveur le cherche, depuis ses yeux, à 4,5 m au plus. Le geste passe par le même chemin que celui d'un joueur, donc par les protections des autres mods. Dans Satisfactory : E, clic gauche, clic droit.
+
 ## Les images
 
 Aucune image, aucun modèle, aucun son de Minecraft ou d'un mod ne part. Le serveur lit chez lui les textures de ses mods et n'en garde **qu'une couleur moyenne par face** ; le grain (pierre, bois, feuilles…) est dessiné par nous. Le nom du bloc voyage avec : celui qui a le jeu chez lui pourra poser ses propres images dessus.
 
 ## Géométrie, ou image d'un vrai client ?
 
+Mesuré le 27/12/2026 dans le même monde (Mekanism, Farmer's Delight, Naturalist, Another Furniture, Iron Chests).
+
 | | (a) les morceaux, dessinés chez le visiteur | (b) l'image d'un vrai client moddé |
 | --- | --- | --- |
 | Où ça marche | tout programme qui dessine des triangles | là où Minecraft et les mêmes mods sont installés, avec un compte |
-| Mémoire en plus | le décor | un deuxième jeu (3 à 5 Go) |
+| Avant d'entrer | 0,2 à 0,6 s, puis le décor arrive en 5 à 10 s | 33 s de démarrage |
+| Sur la machine du visiteur | 1,7 à 5 Mo reçus en entrant, puis presque rien ; 0,4 à 0,5 ms par image dans Unreal | 2,0 Go de mémoire, 0,9 cœur, 1,4 Go sur le disque |
 | Mods | leurs blocs, formes et couleurs | tout, écrans et shaders compris |
-| Se mélange au monde du visiteur | oui : porte vue de biais, ombres | non : une image plate, en retard d'une image ou deux |
 
 On a pris (a) : (b) demande au visiteur le jeu qu'il n'a justement pas.
+
+Chez l'hôte (PC, 12 fils) : 0,2 à 0,4 ms par morceau pour copier les blocs sur le fil du jeu, 1 à 2 ms pour faire les faces à côté, environ 4 Ko par morceau, 400 à 440 morceaux en vue.
 
 ## Ce qui ne passe pas
 
 - Écrans et menus des machines, et tout ce qu'un mod dessine lui-même (arbres en rotation, contenu des cuves, hologrammes, particules, shaders).
 - La forme exacte d'un modèle : on a les boîtes de sa silhouette (`getShape`).
-- Casser, poser, ouvrir une porte : pas encore. Nager et grimper non plus : on marche sur l'eau.
+- Un sac : on pose de la laine orange, rien d'autre, et ce qu'on casse tombe par terre. Les coffres et les menus ne s'ouvrent pas.
+- Nager et grimper : on marche sur l'eau.
 - L'heure du jour est celle de l'arrivée.
 - 8 visiteurs à la fois, 7 morceaux à la ronde (`-Dnexus.monde.rayon=`).
