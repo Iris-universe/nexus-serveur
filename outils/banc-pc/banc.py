@@ -123,6 +123,7 @@ def jeu(a):
         time.sleep(1)
         if "Essai" in rcon("list")[0]: break
     else: print(la(f"docker logs --tail 30 {C} 2>&1")); sys.exit("le jeu n'est pas entré")
+    if os.environ.get("TEL_QUEL"): print("jeu : entré, le joueur est tel que le serveur l'a rendu"); return   # ni sac vidé, ni déplacé
     entre = time.time() - t0; res = {"nom": a.nom, "scenes": {}, "entre_s": round(entre, 1)}; rcon("gamemode creative Essai", "clear Essai"); x = lambda c: la(f"docker exec {C} bash -c 'export DISPLAY=$(cat /tmp/ecran); {c}'")
     for _ in range(40):
         if re.search(r"^E \d+ jeu$", la(f"cat {J}/mesure.txt"), re.M): break
