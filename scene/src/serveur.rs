@@ -23,7 +23,7 @@ const VISITEURS: usize = 32;
     /** Des salles et des murs dans tous les sens, au lieu des boîtes. */ pub plan: Option<Arc<Plan>>, /** Comment se lit une image : {nom: {net, bord, suite, periode}}. */ pub reglages_images: BTreeMap<String, Value>,
     /** Les images découpées que `figures` et `calques` désignent par leur rang. */ pub figures: Option<Value>, /** Ajouté tel quel à « voyageur » : balance, jeu… */ pub plus: Value,
 }
-/// Une image dressée face au joueur : une créature, un objet, un projectile. `f` : son rang dans `Scene.figures` ; `drapeaux` : 1 barre la route, 2 presque invisible, 4 file droit.
+/// Une image dressée face au joueur : une créature, un objet, un projectile. `f` : son rang dans `Scene.figures` ; `drapeaux` : 1 barre la route, 2 presque invisible, 4 file droit, 8 vit.
 #[derive(Clone, Copy, PartialEq, Debug)] pub struct Figure { pub id: u16, pub f: u16, pub p: [f32; 3], pub lacet: u8, pub lum: u8, pub drapeaux: u8, pub demi: u8 }
 /// Où mettre un voyageur que l'univers déplace lui-même.
 #[derive(Clone, Copy, Debug)] pub struct Place { pub p: [f64; 3], pub lacet: f32 }

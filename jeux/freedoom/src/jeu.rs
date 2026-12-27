@@ -13,7 +13,7 @@ pub struct Options { pub pont: String, pub wad: String, pub parties: String, pub
 #[derive(Clone, Copy, Default, PartialEq)] struct Montre { x: f64, t: f64, v: f64 }
 impl Montre { fn a(&self, t: f64) -> f64 { self.x + self.v * (t - self.t) } }
 struct Partie { moteur: Moteur, etat: Etat, niveau: usize, compte: u16, places: [Option<u16>; 4], montres: HashMap<u16, Montre>, suivant: f64, version: u64, heure: f64, solides: Vec<(u16, Boite)>, seul: bool, repos: f64, garde: f64, fini: f64, cotes: Vec<(u16, u8, String)>, sols: Vec<u16> }
-struct Visiteur { cle: String, place: Option<usize>, attend: bool, corps: Corps, precedent: [f64; 3], but: [i32; 3], but_y: f64, dernier: Commande, tire: bool, sert: bool, choix: u8, remis: Option<(Corps, bool)>, figures: Vec<Figure>, dit: HashMap<&'static str, String>, regard: Option<f32>, recul: f64, immobile: bool }
+struct Visiteur { cle: String, place: Option<usize>, attend: bool, corps: Corps, precedent: [f64; 3], but: [i32; 3], but_y: f64, dernier: Commande, tire: bool, sert: bool, choix: u8, remis: Option<(Corps, bool)>, figures: Vec<Figure>, dit: HashMap<&'static str, String>, regard: Option<f32>, id: u16, recul: f64, immobile: bool }
 pub struct Jeu { o: Options, scenes: Vec<Option<Scene>>, niveaux: Vec<Arc<Niveau>>, fonds: Fonds, noms: crate::moteur::Noms, rang_image: HashMap<(u16, u8), u16>, parties: HashMap<String, Partie>, visiteurs: HashMap<u16, Visiteur> }
 
 fn fx(x: f64) -> i32 { (x / U * F).round() as i32 }
@@ -56,7 +56,7 @@ impl Jeu {
             // le bas de l'image ne s'enfonce pas dans le sol
             let coupe = &self.fonds.figures["coupes"]; let k = self.fonds.figures["figures"][f as usize][0].as_i64()?; let k = if k < 0 { -k - 1 } else { k }; let (h, oy) = (coupe[k as usize][4].as_f64()?, coupe[k as usize][6].as_f64()?); let (z, sol) = (my(c.p[2]), my(s.0)); let bas = z + (oy - h) * UH; let y = if bas < sol && h - oy < 16.0 { z + sol - bas } else { z };
             let l = lacet(radians(c.angle)).rem_euclid(std::f64::consts::TAU) / std::f64::consts::TAU * 256.0;
-            Some(Figure { id: c.id, f, p: [mx(c.p[0]) as f32, y as f32, -mx(c.p[1]) as f32], lacet: l.round() as i32 as u8, lum: if c.drapeaux & 4 != 0 { 255 } else { s.2.clamp(0, 255) as u8 }, drapeaux: c.drapeaux & 3 | (c.drapeaux & 8) >> 1, demi: (c.rayon * 4).min(255) as u8 }) }).collect()
+            Some(Figure { id: c.id, f, p: [mx(c.p[0]) as f32, y as f32, -mx(c.p[1]) as f32], lacet: l.round() as i32 as u8, lum: if c.drapeaux & 4 != 0 { 255 } else { s.2.clamp(0, 255) as u8 }, drapeaux: c.drapeaux & 3 | (c.drapeaux & 24) >> 1, demi: (c.rayon * 4).min(255) as u8 }) }).collect()
     }
     fn image(&self, n: &str) -> Option<u16> { self.fonds.rangs.get(n).copied() }
 
@@ -98,7 +98,7 @@ impl Jeu {
     fn ordre(&self, v: &mut Visiteur, p: &Partie, t: f64) -> Ordre {
         let j = &p.etat.joueurs[v.place.unwrap()]; let k = &v.dernier; let possede = |a: u8| j.armes >> (a - 1) & 1 != 0; let mut arme = 0; match v.choix { 0 => {} 11 | 12 => { let o = [1u8, 8, 2, 3, 4, 5, 6, 7]; let i = o.iter().position(|x| *x == j.arme + 1).unwrap_or(0) as i32; for n in 1..8 { let a = o[(i + if v.choix == 11 { n } else { -n }).rem_euclid(8) as usize]; let m = [None, Some(0), Some(1), Some(0), Some(3), Some(2), Some(2), None][a as usize - 1]; if possede(a) && m.is_none_or(|m: usize| j.munitions[m][0] > 0) { arme = a; break; } } } 1 if j.arme == 0 && possede(8) => arme = 8, a if a <= 8 && possede(a) => arme = a, _ => {} }
         let r = if k.vue > 0.0 { ((t - k.vue) / TIC).round().clamp(0.0, 14.0) as u8 } else { 0 }; v.recul = (t - k.vue).clamp(0.0, 0.4); v.but = [fx(v.corps.p[0]), fx(-v.corps.p[2]), fy(v.corps.p[1])]; v.but_y = v.corps.p[1]; v.precedent = v.corps.p;
-        let o = Ordre { la: !v.attend, tire: v.tire, sert: v.sert, arme, avance: (k.avance as i32 * 50 / 127) as i8, cote: (k.cote as i32 * -40 / 127) as i8, recul: r, angle: angle(k.lacet), p: v.but }; v.tire = k.boutons & pas::AGIR != 0; v.sert = k.boutons & pas::SERVIR != 0; v.choix = 0; o
+        let o = Ordre { la: !v.attend, tire: v.tire, sert: v.sert || j.mort && v.tire, arme, avance: (k.avance as i32 * 50 / 127) as i8, cote: (k.cote as i32 * -40 / 127) as i8, recul: r, angle: angle(k.lacet), p: v.but }; v.tire = k.boutons & pas::AGIR != 0; v.sert = k.boutons & pas::SERVIR != 0; v.choix = 0; o
     }
     /// Un trente-cinquième de seconde de cette partie.
     fn avancer(&mut self, cle: &str, t: f64, e: &mut Envoi) -> Result<(), String> {
@@ -122,7 +122,7 @@ impl Jeu {
             if nouveau { v.dit.clear(); let c = Corps { p: [mx(j.p[0]), my(j.p[2]), -mx(j.p[1])], sol: true, ..Default::default() }; v.regard = Some(lacet(radians(j.angle)) as f32); v.remis = Some((c.clone(), true)); v.corps = c; for x in self.tout(p) { e.un.push((*q, x)); } e.un.push((*q, json!({"t": "regard", "lacet": v.regard}))); }
             else if p.etat.mode == 0 && j.la && !j.mort && !v.attend {
                 let mut c = v.corps.clone(); let mut change = false; let ici = [mx(j.p[0]), my(j.p[2]), -mx(j.p[1])];
-                if j.saute { c = Corps { p: ici, sol: true, ..Default::default() }; change = true; v.regard = Some(lacet(radians(j.angle)) as f32); e.un.push((*q, json!({"t": "regard", "lacet": v.regard}))); }
+                if j.saute || v.id != 0 && v.id != j.id { c = Corps { p: ici, sol: true, ..Default::default() }; change = true; v.regard = Some(lacet(radians(j.angle)) as f32); e.un.push((*q, json!({"t": "regard", "lacet": v.regard}))); }
                 else {
                     // le moteur l'a retenu (un monstre, un mur qu'il voit autrement) : sa place fait foi
                     if (j.p[0] - v.but[0]).abs() > 900 || (j.p[1] - v.but[1]).abs() > 900 { c.p[0] = ici[0]; c.p[2] = ici[2]; for k in [0, 2] { let r = (ici[k] - v.precedent[k]) / TIC; if r.abs() < c.v[k].abs() * 0.5 { c.v[k] = 0.0; } } change = true; }
@@ -131,7 +131,7 @@ impl Jeu {
                 }
                 if change { v.corps = c.clone(); v.remis = Some((c, j.saute)); }
             }
-            self.montrer(*q, p, i, v, t, &mut e.un);
+            v.id = j.id; self.montrer(*q, p, i, v, t, &mut e.un);
         }
         if p.seul && t > p.garde && p.etat.mode == 0 && !p.etat.joueurs[0].mort { p.garde = t + 20.0; let s = p.moteur.garder()?; if !s.ok { p.garde = t + 2.0; } }
         Ok(())
@@ -161,13 +161,13 @@ impl Univers for Jeu {
     fn arrive(&mut self, qui: u16, visiteur: &str, porte: &str) {
         let (cle, seul) = if porte == "ensemble" { ("ensemble".to_string(), false) } else if visiteur.is_empty() { (format!("passant-{qui}"), true) } else { (visiteur.to_string(), true) };
         if let Err(e) = self.ouvrir(&cle, seul) { eprintln!("partie : {e}"); }
-        self.visiteurs.insert(qui, Visiteur { cle: cle.clone(), place: None, attend: false, corps: Corps::default(), precedent: [0.0; 3], but: [0; 3], but_y: 0.0, dernier: Commande::default(), tire: false, sert: false, choix: 0, remis: None, figures: self.parties.get(&cle).map_or(vec![], |p| self.figures(p, p.etat.joueurs[0].id)), dit: HashMap::new(), regard: None, recul: 0.0, immobile: false });
+        self.visiteurs.insert(qui, Visiteur { cle: cle.clone(), place: None, attend: false, corps: Corps::default(), precedent: [0.0; 3], but: [0; 3], but_y: 0.0, dernier: Commande::default(), tire: false, sert: false, choix: 0, remis: None, figures: self.parties.get(&cle).map_or(vec![], |p| self.figures(p, p.etat.joueurs[0].id)), dit: HashMap::new(), regard: None, id: 0, recul: 0.0, immobile: false });
     }
     fn parti(&mut self, qui: u16) { if let Some(v) = self.visiteurs.remove(&qui) { if v.cle.starts_with("passant-") { self.parties.remove(&v.cle); let _ = std::fs::remove_dir_all(format!("{}/{}", self.o.parties, v.cle)); } } }
     fn entre(&mut self, qui: u16, c: &mut Corps, la: f32, t: f64, e: &mut Envoi) {
         let Some(mut v) = self.visiteurs.remove(&qui) else { return }; let triche = self.o.triche;
         if let Some(p) = self.parties.get_mut(&v.cle) { if let Some(i) = (0..if p.seul { 1 } else { 4 }).find(|i| p.places[*i].is_none()) {
-            p.places[i] = Some(qui); v.place = Some(i); v.attend = false; v.dernier = Commande { lacet: la, ..Default::default() }; v.dit.clear(); v.tire = false; v.sert = p.etat.joueurs[i].mort; p.suivant = t;
+            p.places[i] = Some(qui); v.place = Some(i); v.attend = false; v.dernier = Commande { lacet: la, ..Default::default() }; v.dit.clear(); v.id = 0; v.tire = false; v.sert = p.etat.joueurs[i].mort; p.suivant = t;
             let r = (|| -> Result<(), String> { if !p.seul { p.moteur.joindre(i)?; } if triche != 0 { p.moteur.tricher(i, triche)?; } let s = p.moteur.poser(i, fx(c.p[0]), fx(-c.p[2]), angle(la))?; let j = &s.joueurs[i]; if s.mode == 0 { c.p = [mx(j.p[0]), my(j.p[2]).max(c.p[1].min(my(j.p[2]) + 1.0)), -mx(j.p[1])]; } p.etat = Etat { bruits: vec![], ..s }; Ok(()) })(); if let Err(x) = r { eprintln!("entrée : {x}"); }
             v.corps = c.clone(); } }
         self.visiteurs.insert(qui, v); let _ = e;

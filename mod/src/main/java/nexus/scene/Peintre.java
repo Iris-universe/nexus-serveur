@@ -66,7 +66,7 @@ public final class Peintre implements AutoCloseable {
     private int image(ByteBuffer png, Scene.Lecture l) {
         int[] w = {0}, h = {0}, c = {0}; ByteBuffer b = STBImage.stbi_load_from_memory(png, w, h, c, 4); if (b == null || w[0] > Forme.IMAGE || h[0] > Forme.IMAGE) throw new IllegalArgumentException("image illisible"); compte(w[0] * h[0] * 5L); int t = glGenTextures(); glBindTexture(GL_TEXTURE_2D, t);
         glPixelStorei(GL_UNPACK_ROW_LENGTH, 0); glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0); glPixelStorei(GL_UNPACK_SKIP_ROWS, 0); glPixelStorei(GL_UNPACK_ALIGNMENT, 4); glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w[0], h[0], 0, GL_RGBA, GL_UNSIGNED_BYTE, b); STBImage.stbi_image_free(b); glGenerateMipmap(GL_TEXTURE_2D); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, l != null && l.net() ? GL_NEAREST : GL_LINEAR); if (l != null && l.net()) glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_LINEAR); if (l != null && (l.page() || l.bord())) { glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE); if (l.page()) { glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 1); return t; } }
-        if (GL.getCapabilities().GL_EXT_texture_filter_anisotropic) glTexParameterf(GL_TEXTURE_2D, 0x84FE, Math.min(8, glGetFloat(0x84FF))); return t;
+        if ((l == null || !l.net()) && GL.getCapabilities().GL_EXT_texture_filter_anisotropic) glTexParameterf(GL_TEXTURE_2D, 0x84FE, Math.min(8, glGetFloat(0x84FF))); return t;
     }
     private static final int FORME = 0, OMBRE = 1, CIEL = 2, TROU = 3, GRAIN = 4, DRESSE = 5, CALQUE = 6;
     private void preparer() {

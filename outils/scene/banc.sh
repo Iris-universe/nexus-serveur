@@ -4,6 +4,8 @@
 #   mechants                 des formes piégées : lues ou refusées, jamais un plantage
 #   photo PREFIXE QUALITE x,y,z,lacet,tangage[,porte]…     images dans PREFIXE0.png…
 #   latence [ms…]            le même trajet avec 0, 40, 80, 150 ms d'aller-retour, avec et sans prédiction (tous à la fois)
+#   jeu SORTIE VISITEUR PORTE gestes…   jouer pour de vrai et prendre des photos (gestes : voir Banc.java)
+#   tir [ms…]                le tir avec 0, 40, 80, 150 ms d'aller-retour
 #   charge QUALITE|toutes N… combien de machines tient cette carte graphique
 # ADRESSE=127.0.0.1:26500 ; LIBS=dossier des bibliothèques du jeu
 cd "$(dirname "$0")/../.."; J=${JAVA_HOME:-/usr/lib/jvm/java-21-openjdk-amd64}/bin; L=${LIBS:-$HOME/.cache/nexus-client/mc/libraries}; C=${CLS:-/tmp/scene-cls}; A=${ADRESSE:-127.0.0.1:26500}
@@ -17,6 +19,8 @@ case ${1:-} in
   mechants) D=$(mktemp -d); $U --ecrire $D && lancer mechants $D/four.glb; rm -rf $D ;;
   photo) ecran; lancer photo $A "${@:2}" ;;
   latence) ecran; P=(); K=26510; for m in ${2:-0 40 80 150}; do for d in oui non; do K=$((K+1)); $U --retard 127.0.0.1:$K $A $m & P+=($!); done; done; sleep .5; K=26510; E=(); for m in ${2:-0 40 80 150}; do for d in oui non; do K=$((K+1)); MEM=300m lancer latence 127.0.0.1:$K x $d | grep -v prête & E+=($!); done; done; wait "${E[@]}"; kill "${P[@]}" ;;
+  jeu) ecran; lancer jeu $A "${@:2}" ;;
+  tir) ecran; P=(); K=26530; E=(); for m in ${2:-0 40 80 150}; do K=$((K+1)); $U --retard 127.0.0.1:$K $A $m & P+=($!); done; sleep .5; K=26530; for m in ${2:-0 40 80 150}; do K=$((K+1)); MEM=300m lancer tir 127.0.0.1:$K $(printf "$K" | sha256sum | cut -c1-64) seul | grep -v prête & E+=($!); done; wait "${E[@]}"; kill "${P[@]}" ;;
   charge) ecran; lancer charge $A "${@:2}" ;;
-  *) sed -n 2,9p "$0" ;;
+  *) sed -n 2,11p "$0" ;;
 esac
