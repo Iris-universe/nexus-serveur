@@ -1,0 +1,41 @@
+package pilote;
+
+import java.io.*;
+import java.nio.file.*;
+import java.util.*;
+import net.minecraft.client.Minecraft;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import nexus.client.Ailleurs;
+import nexus.scene.*;
+
+/** Un joueur de banc : il suit une feuille de route (-Dpilote=FICHIER, relue dès qu'elle paraît) avec de vraies touches (xdotool) et un regard qui tourne doucement. Jamais dans le modpack.
+ * mc Z (avancer jusqu'à la porte) · va X Z · face DEGRÉS SECONDES · tire SECONDES · attends S · touche K · dit MOT */
+@Mod(value = "pilote", dist = Dist.CLIENT)
+public final class Pilote {
+    private final Path feuille = Path.of(System.getProperty("pilote", "pilote.txt")); private final Deque<String[]> suite = new ArrayDeque<>(); private final Set<String> tenues = new HashSet<>(); private long avant, debut; private double tourne; private PrintWriter j;
+    public Pilote() throws IOException { j = new PrintWriter(new FileWriter(feuille + ".journal", true), true); NeoForge.EVENT_BUS.addListener((RenderFrameEvent.Pre e) -> { try { image(); } catch (IOException | ReflectiveOperationException | RuntimeException x) { j.println("X " + x); suite.clear(); } }); }
+    private static void x(String... a) throws IOException { String[] c = new String[a.length + 1]; c[0] = "xdotool"; System.arraycopy(a, 0, c, 1, a.length); new ProcessBuilder(c).start(); }
+    private void tenir(String k, boolean oui) throws IOException { if (oui ? tenues.add(k) : tenues.remove(k)) x(oui ? "keydown" : "keyup", k); }
+    private static Visite visite() throws ReflectiveOperationException { var f = Ailleurs.class.getDeclaredField("dedans"); f.setAccessible(true); Object c = f.get(null); if (c == null) return null; var v = c.getClass().getDeclaredField("v"); v.setAccessible(true); return (Visite) v.get(c); }
+    private static double tour() throws ReflectiveOperationException { var f = Ailleurs.class.getDeclaredField("cadre"); f.setAccessible(true); Object c = f.get(null); var t = c.getClass().getDeclaredField("tour"); t.setAccessible(true); return t.getDouble(c); }
+    /** Tourner vers ce lacet comme une main : d'abord doux, puis franc, puis doux. */
+    private boolean regarder(Minecraft mc, double degres, double dt, double max) { double e = Math.IEEEremainder(degres - mc.player.getYRot(), 360), v = Math.max(-max, Math.min(max, e * 7)); tourne += Math.max(-900 * dt, Math.min(900 * dt, v - tourne)); mc.player.setYRot((float) (mc.player.getYRot() + tourne * dt)); mc.player.setXRot((float) (mc.player.getXRot() * Math.exp(-dt * 4))); return Math.abs(e) < 3; }
+    private void suivant(String quoi) { String[] q = suite.poll(); debut = 0; j.println(System.currentTimeMillis() + " " + String.join(" ", q) + " : " + quoi); if (suite.isEmpty()) j.println("FINI"); }
+    private void image() throws IOException, ReflectiveOperationException {
+        Minecraft mc = Minecraft.getInstance(); long t = System.nanoTime(); double dt = Math.min(.05, (t - avant) / 1e9); avant = t; if (mc.player == null) return;
+        if (Files.exists(feuille)) { List<String> l = Files.readAllLines(feuille); Files.delete(feuille); suite.clear(); for (String s : l) if (!s.isBlank()) suite.add(s.trim().split(" +")); debut = 0; }
+        String[] q = suite.peek(); if (q == null) { for (String k : List.copyOf(tenues)) tenir(k, false); return; } if (debut == 0) debut = t; double s = (t - debut) / 1e9; Visite v = visite();
+        switch (q[0]) {
+            case "mc" -> { regarder(mc, Double.parseDouble(q[1]), dt, 200); tenir("w", true); if (v != null) { suivant("passé"); } else if (s > 12) { tenir("w", false); suivant("PAS PASSÉ"); } }
+            case "va" -> { if (v == null) { tenir("w", false); suivant("revenu dans Minecraft"); return; } var p = v.pieds(); double dx = Double.parseDouble(q[1]) - p.x, dz = Double.parseDouble(q[2]) - p.z, d = Math.hypot(dx, dz), vit = Math.hypot(v.corps.v[0], v.corps.v[2]); double vise = Math.toDegrees(Math.atan2(-dx, dz) + tour()), e = Math.abs(Math.IEEEremainder(vise - mc.player.getYRot(), 360)); boolean stop = d < .6 + vit * .3; if (d > .8) regarder(mc, vise, dt, 260); tenir("Shift_L", d < 7 || e > 25); tenir("w", !stop && e < 60); if (d < 1.2 || stop && vit < 1.5) suivant(String.format(Locale.ROOT, "%.1f %.1f", p.x, p.z)); else if (s > 8) { tenir("w", false); suivant(String.format(Locale.ROOT, "BLOQUÉ en %.1f %.1f", p.x, p.z)); } }
+            case "face" -> { tenir("w", false); boolean b = regarder(mc, Double.parseDouble(q[1]) + (v == null ? 0 : Math.toDegrees(tour())), dt, 160); if (s > Double.parseDouble(q[2])) suivant(b ? "tourné" : "en tournant"); }
+            case "tire" -> { tenir("w", false); if (v == null) { suivant("dehors"); return; } var o = v.pieds(); Peintre.Dresse m = null; double pres = 30; for (var c : List.copyOf(v.dresses(v.heure()))) { double d = Math.hypot(c.x() - o.x, c.z() - o.z); if ((c.drapeaux() & 8) != 0 && d < pres && Math.abs(c.y() - o.y) < 3) { pres = d; m = c; } } if (m != null && regarder(mc, Math.toDegrees(Math.atan2(-(m.x() - o.x), m.z() - o.z) + tour()), dt, 260)) v.impulsions |= Pas.AGIR; if (s > Double.parseDouble(q[1]) || m == null && s > .6) suivant(m == null ? "plus personne" : "encore là"); }
+            case "attends" -> { tenir("w", false); tourne = 0; if (s > Double.parseDouble(q[1])) suivant("ok"); }
+            case "touche" -> { x("key", q[1]); suivant("ok"); }
+            default -> suivant("?");
+        }
+    }
+}

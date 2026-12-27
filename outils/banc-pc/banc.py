@@ -3,7 +3,7 @@
   banc.py fabriquer [MOD…]        le monde et ses scènes, une fois ; MOD : dossiers de ~/.cache/universel/mods, que le joueur n'aura pas
   banc.py servir monde|monde-mods le serveur d'essai, avec le monde déjà fait (JAR_SERVEUR= un autre mod ; USINE=1 ou JEU=1 : avec une porte vers l'usine, ou vers le jeu)
   banc.py libre | rendre          arrêter les modèles de langue de Hibou (ils prennent sa mémoire graphique) | les remettre (de toute façon remis au bout de 90 min)
-  banc.py jeu NOM [--options "a:1 b:2"] [--scenes vide,terrain,…] [--mem 5120] [--jar X.jar] [--jvm "-D…"] [--mods-moins a,b] [--config DOSSIER] [--garder] [--lieux "nom=monde,x,y,z,lacet,tangage;…" : des scènes de plus] [--accent : un dossier de jeu accentué]
+  banc.py jeu NOM [--options "a:1 b:2"] [--scenes vide,terrain,…] [--mem 5120] [--jar X.jar] [--jvm "-D…"] [--mods-moins a,b] [--plus UN.jar] [--config DOSSIER] [--garder] [--lieux "nom=monde,x,y,z,lacet,tangage;…" : des scènes de plus] [--accent : un dossier de jeu accentué]
                                   lance le jeu, passe les scènes, écrit /tmp/banc-pc/NOM.json, NOM.txt et une photo par scène
   banc.py tableau NOM…            les résultats côte à côte
   banc.py arreter                 serveur, tunnel et jeu
@@ -103,6 +103,7 @@ def jeu(a):
     la(f"docker rm -f {C}; rm -rf {L}/m {L}/photos/*; mkdir -p {L}/m {L}/photos; cp {L}/mods-actuel/*.jar {L}/m/; cp {L}/outils/mesure.jar {L}/m/; cp -r {L}/mods-actuel/mcef-libraries {L}/m/")
     for x in filter(None, (a.mods_moins or "").split(",")): la(f"rm -f {L}/m/{x}*.jar")
     if a.jar: la(f"rm -f {L}/m/nexus-*.jar"); subprocess.run(["portable", "envoyer", a.jar, f"{L}/m/nexus-neoforge-banc.jar"], check=True, capture_output=True)
+    for x in a.plus or []: subprocess.run(["portable", "envoyer", x, f"{L}/m/{Path(x).name}"], check=True, capture_output=True)
     m = {l.split()[0] for l in la(f"md5sum {L}/m/nexus-*.jar {L}/serveur/mods/nexus-*.jar").splitlines()}
     if len(m) != 1: sys.exit("le jeu et le serveur n'ont pas le même mod : servir avec JAR_SERVEUR=, ou jeu --jar")
     opt = {"tutorialStep": "none", "onboardAccessibility": "false", "skipMultiplayerWarning": "true", "joinedFirstServer": "true", "maxFps": "260", "enableVsync": "false", "lang": "fr_fr", "pauseOnLostFocus": "false", "soundCategory_master": "0.0", "guiScale": "2"}
@@ -155,5 +156,5 @@ if __name__ == "__main__":
     elif q == ["arreter"]: arreter_serveur(); la(f"docker rm -f {C}")
     elif q == ["tableau"]: tableau(sys.argv[2:])
     elif q == ["jeu"]:
-        p = argparse.ArgumentParser(); p.add_argument("nom"); p.add_argument("--options"); p.add_argument("--outils"); p.add_argument("--scenes", default="vide,terrain,marche,base,betes,porte,telephone"); p.add_argument("--mem", type=int, default=5120); p.add_argument("--jar"); p.add_argument("--jvm"); p.add_argument("--mods-moins", dest="mods_moins"); p.add_argument("--config"); p.add_argument("--coeurs", default="0-7"); p.add_argument("--froid", action="store_true"); p.add_argument("--garder", action="store_true"); p.add_argument("--lieux"); p.add_argument("--accent", action="store_true"); jeu(p.parse_args(sys.argv[2:]))
+        p = argparse.ArgumentParser(); p.add_argument("nom"); p.add_argument("--options"); p.add_argument("--outils"); p.add_argument("--scenes", default="vide,terrain,marche,base,betes,porte,telephone"); p.add_argument("--mem", type=int, default=5120); p.add_argument("--jar"); p.add_argument("--jvm"); p.add_argument("--mods-moins", dest="mods_moins"); p.add_argument("--config"); p.add_argument("--plus", action="append"); p.add_argument("--coeurs", default="0-7"); p.add_argument("--froid", action="store_true"); p.add_argument("--garder", action="store_true"); p.add_argument("--lieux"); p.add_argument("--accent", action="store_true"); jeu(p.parse_args(sys.argv[2:]))
     else: print(__doc__)
