@@ -69,7 +69,7 @@ public final class Aisance {
     private static long avant, seconde; private static int images, ips, calme; private static float pire; private static Object ou;
     private static void image() {
         long t = System.nanoTime(); if (avant != 0) pire = Math.max(pire, (t - avant) / 1e6f); avant = t; images++; if (t - seconde < 1_000_000_000L) return; long d = t - seconde; ips = (int) (images * 1_000_000_000L / d); float p = pire; images = 0; pire = 0; seconde = t;
-        Minecraft mc = Minecraft.getInstance(); if (mc.level == null || mc.getOverlay() != null || mc.isPaused() || d > 5_000_000_000L) { calme = 0; return; } if (mc.level != ou) { ou = mc.level; calme = 0; } if (++calme < 8 || !SEUL.get()) return;   // un monde qui arrive rame toujours un peu
+        Minecraft mc = Minecraft.getInstance(); if (mc.level == null || mc.getOverlay() != null || mc.isPaused() || d > 5_000_000_000L) { calme = 0; return; } if (mc.level != ou) { ou = mc.level; calme = 0; } if (++calme < 8 || !SEUL.get() || ESSAI.length > 0) return;   // un monde qui arrive rame toujours un peu
         int l = mc.options.framerateLimit().get(), plafond = mc.options.enableVsync().get() ? Math.min(l, Math.max(30, mc.getWindow().getRefreshRate())) : l;
         if (REGLE.seconde(ips, p, plafond)) com.mojang.logging.LogUtils.getLogger().info("[nexus] qualité baissée de {} sur {} ({} images/s)", REGLE.cran(), Regulateur.CRANS, ips);
     }
@@ -79,9 +79,10 @@ public final class Aisance {
     public static int vue(int v) { int c = REGLE.cran(); return c < 3 ? v : Math.min(v, Math.max(c >= 5 ? 4 : 5, v - (c - 2) * 2)); }
     /** mixin/ip/PorteeMixin : jusqu'où on voit par une porte. Toujours au moins deux tronçons : la vue reste. */
     public static int porte(int v) { int c = REGLE.cran(); return Math.max(2, Math.min(v, c == 0 ? profil.porte : c < 3 ? Math.min(profil.porte, 3) : 2)); }
-    public static int etages(int n) { return Math.max(1, Math.min(n, REGLE.cran() > 0 ? 1 : profil.etages)); }
+    /** Pour mesurer ce que coûte chaque porte : « portes,étages », sans que la qualité bouge. */ private static final int[] ESSAI = java.util.Arrays.stream(System.getProperty("nexus.essai.budget", "").split(",")).filter(s -> !s.isEmpty()).mapToInt(Integer::parseInt).toArray();
+    public static int etages(int n) { return ESSAI.length > 1 ? ESSAI[1] : Math.max(1, Math.min(n, REGLE.cran() > 0 ? 1 : profil.etages)); }
     /** Combien de portes montrent l'autre monde en direct dans une image (client/Vues) ; jamais moins d'une. */
-    public static int portes() { int c = REGLE.cran(); return c == 0 ? profil.portes : c < 3 ? Math.max(1, profil.portes / 2) : 1; }
+    public static int portes() { if (ESSAI.length > 0) return ESSAI[0]; int c = REGLE.cran(); return c == 0 ? profil.portes : c < 3 ? Math.max(1, profil.portes / 2) : 1; }
     /** Sons d'autres mondes en même temps (client/Ecoute). */ public static int voix() { return REGLE.cran() < 3 ? profil.voix : profil.voix / 2; }
     private static int creatures() { int c = REGLE.cran(); return c < 2 ? profil.creatures : c < 4 ? profil.creatures / 2 : profil.creatures / 4; }
     public static boolean shadersCoupes() { return profil == Profil.LEGER || REGLE.cran() >= 4; }
