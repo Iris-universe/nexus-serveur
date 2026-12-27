@@ -213,13 +213,13 @@ public class Porte extends Entity {
     }
     @Override public void remove(RemovalReason r) { super.remove(r); if (!level().isClientSide && pupitre == null) Toile.changer(); if (miroir != null) { miroir.fermer(); miroir = null; } Fenetre.fermer(fenetres); fenetres = List.of(); }
     private void passer(ServerLevel l, Entity e) {
-        e.setPortalCooldown(40); bruit(l, position());
+        e.setPortalCooldown(40);
         if (pupitre != null) { if (origine) Portail.passe(l, paire); else if (vers.ici()) Portail.passe(l.getServer().getLevel(vers.cle()), paire); }
         if (!vers.ici()) { Voyage.partir(l, e, this); return; }
         ServerLevel la = l.getServer().getLevel(vers.cle()); if (la == null || refus(l, sorte(), vers) != null) return;
         Vec3 v = sortie(la, e), n = e.getDeltaMovement(); Entity a;
         if (la == l) { e.teleportTo(v.x, v.y, v.z); a = e; } else if (voit() && (a = Fenetre.passer(e, la, v)) != null) { } else a = Acces.passer(e, new DimensionTransition(la, v, n, e.getYRot(), e.getXRot(), DimensionTransition.DO_NOTHING));
-        if (a != null) { if (la != l) a = Voyage.changer(la, a); a.setPortalCooldown(40); bruit(la, v); }
+        if (a != null) { if (la != l) a = Voyage.changer(la, a); a.setPortalCooldown(40); }
     }
     /** Le même endroit par rapport au double ; un objet ou un mob ressort de l'autre côté du cadre. */
     private Vec3 sortie(ServerLevel la, Entity e) {
@@ -236,7 +236,6 @@ public class Porte extends Entity {
         ServerLevel w = miroir != null && voit() ? miroir.monde() : null; if (w == null) return null; Vec3 v = miroir.arrivee().add(ecart(j)); if (!libre(w, v)) return null;
         return Fenetre.passer(j, w, v) != null ? v : null;
     }
-    private static void bruit(ServerLevel l, Vec3 v) { l.playSound(null, v.x, v.y, v.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.BLOCKS, .5f, 1.5f); }
     /** Fermée à la main : son double aussi, ici ou sur l'autre machine. */
     void fermer() { if (pupitre != null) { return; } if (paire != null && vers != null) { fermerPaire(paire, ""); if (!vers.ici()) Voisins.fermerPaire(vers.univers(), paire, fin); } eteindre(); }
     private void eteindre() { level().playSound(null, getX(), getY(), getZ(), SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(), SoundSource.BLOCKS, .6f, 1.5f); discard(); }
