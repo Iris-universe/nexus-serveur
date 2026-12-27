@@ -11,10 +11,11 @@ Scènes : vide (l'End, rien autour), terrain, marche (terrain qui arrive), base 
 Chaque scène : 6 s pour se poser, 8 s immobile, 8 s à tourner sur soi."""
 import argparse, json, math, os, re, shutil, socket, struct, subprocess, sys, time
 from pathlib import Path
-R = Path(__file__).resolve().parents[2]; T = Path("/tmp/banc-pc"); S = T / "serveur"; NF = Path("/tmp/nexus-inst/serveur"); PORT, RC = 26690, 26691; L = "/home/xb/nexus-banc"; Y = 150
+R = Path(__file__).resolve().parents[2]; T = Path(os.environ.get("BANC_T", "/tmp/banc-pc")); S = T / "serveur"; NF = Path("/tmp/nexus-inst/serveur"); PORT, RC = 26690, 26691; RCL = int(os.environ.get("BANC_RC", RC)); L = "/home/xb/nexus-banc"; Y = 150
 JAVA = "/usr/lib/jvm/java-21-openjdk-amd64/bin/java"; C = "nexus-banc-x"
+# port : comme vu de la machine d'essai ; par le tunnel, il est décalé d'autant que RCL
 def rcon(*cmds, port=None):
-    s = socket.create_connection(("127.0.0.1", port or RC), 20); s.settimeout(90); f = s.makefile("rb"); r = []
+    s = socket.create_connection(("127.0.0.1", (port or RC) - RC + RCL), 20); s.settimeout(90); f = s.makefile("rb"); r = []
     def env(t, x): b = struct.pack("<ii", 1, t) + x.encode() + b"\0\0"; s.sendall(struct.pack("<i", len(b)) + b); return f.read(struct.unpack("<i", f.read(4))[0])[8:-2].decode("utf8", "replace")
     env(3, "essai"); r = [env(2, c) for c in cmds]; s.close(); return r
 def la(cmd, **k): return subprocess.run(["portable", cmd], capture_output=True, text=True, **k).stdout
@@ -37,7 +38,7 @@ def fabriquer(mods):
     preparer(mods); (S / "libraries").unlink(); e = subprocess.run(["portable", "ssh-cmd"], capture_output=True, text=True).stdout.strip(); h = subprocess.run(["portable", "hote"], capture_output=True, text=True).stdout.strip()
     la(f"docker rm -f {C}s; mkdir -p {L}/serveur"); subprocess.run(["rsync", "-a", "--delete", "--exclude", "libraries", "-e", e, f"{S}/", f"{h}:{L}/serveur/"], check=True); subprocess.run(["rsync", "-a", "-e", e, f"{NF}/libraries", f"{h}:{L}/serveur/"], check=True)
     print(la(f"docker run -d --name {C}s --network host -v {L}/serveur:/s -w /s nexus-banc bash -c 'exec java -Dnexus.essai.voyage=banc-pc -Xmx2500M @$(ls libraries/net/neoforged/neoforge/*/unix_args.txt) nogui'")[:12])
-    v = subprocess.Popen(["bash", "-c", f'exec $(portable ssh-cmd | sed "s/^ssh/ssh -o ControlMaster=no -o ControlPath=none/") -N -L {RC}:127.0.0.1:{RC} "$(portable hote)"'], start_new_session=True)
+    v = subprocess.Popen(["bash", "-c", f'exec $(portable ssh-cmd | sed "s/^ssh/ssh -o ControlMaster=no -o ControlPath=none/") -N -L {RCL}:127.0.0.1:{RC} "$(portable hote)"'], start_new_session=True)
     try: attendre(); decor(mods); rcon("save-all flush"); rcon("stop"); la(f"docker wait {C}s")
     except BaseException: print(la(f"docker logs --tail 15 {C}s 2>&1")); raise
     finally: os.killpg(v.pid, 15); la(f"docker rm -f {C}s")
@@ -63,7 +64,7 @@ def servir(quoi):
         pose(f"{B2}/server.properties", f"online-mode=false\nserver-ip=127.0.0.1\nserver-port={RC + 4}\naccepts-transfers=true\nenable-rcon=true\nrcon.port={RC + 5}\nrcon.password=essai\nlevel-type=minecraft\\:flat\ngamemode=creative\nforce-gamemode=true\nspawn-protection=0\nview-distance=5\nsimulation-distance=5\nspawn-monsters=false\ngenerate-structures=false\nenforce-secure-profile=false\nallow-flight=true\nmax-tick-time=-1\n")
         la(f"docker run -d --name {C}b --network host --cpuset-cpus 8-11 -v {B2}:/s -v {L}/serveur:/l:ro -w /s nexus-banc bash -c 'exec java -Dnexus.essai.voyage=banc-pc -Xmx1000M -XX:+UseSerialGC @$(ls libraries/net/neoforged/neoforge/*/unix_args.txt) nogui'")
     la(f"docker run -d --name {C}s --network host --cpuset-cpus 8-11 -v {L}/serveur:/s -w /s nexus-banc bash -c 'exec java {os.environ.get('JVM_SERVEUR', '')} -Dnexus.essai.voyage=banc-pc -Xmx{os.environ.get('MEM_SERVEUR', '1500')}M @$(ls libraries/net/neoforged/neoforge/*/unix_args.txt) nogui'")
-    (T / "tunnel.pid").write_text(str(ssh("-L", f"{RC}:127.0.0.1:{RC}", *(["-L", f"{RC + 5}:127.0.0.1:{RC + 5}"] if os.environ.get("AUTRE") else [])).pid)); attendre()
+    (T / "tunnel.pid").write_text(str(ssh("-L", f"{RCL}:127.0.0.1:{RC}", *(["-L", f"{RCL + 5}:127.0.0.1:{RC + 5}"] if os.environ.get("AUTRE") else [])).pid)); attendre()
     # une porte de plus, qui donne sur le sol d'un vrai paysage
     print("serveur prêt ;", rcon(f"execute positioned 590.5 {Y} 200.5 rotated 0 0 run nexus porte simple ici minecraft:overworld 3000 -9999 3000")[0])
     if os.environ.get("JEU"): time.sleep(15); print(rcon(f"execute positioned 610.5 {Y} 200.5 rotated 0 0 run nexus porte simple freedoom scene:seul 0 0 0")[0])
