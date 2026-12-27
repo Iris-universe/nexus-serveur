@@ -9,9 +9,11 @@ import org.joml.*;
 /** Les sons d'une scène, posés autour de l'oreille. OpenAL seulement, à côté de ceux du jeu qui nous héberge ; au plus douze à la fois. */
 public final class Oreille implements AutoCloseable {
     private static final int VOIX = 12; private final Map<Integer, Integer> sons = new HashMap<>(), voix = new HashMap<>();
+    /** Sans carte son, le jeu n'a pas ouvert OpenAL : rien à faire non plus. */
+    private static boolean possible() { try { return org.lwjgl.openal.AL.getCapabilities().OpenAL11 && org.lwjgl.openal.ALC10.alcGetCurrentContext() != 0; } catch (IllegalStateException e) { return false; } }
     /** À chaque image. vue : de la scène vers l'œil ; volume 0 : silence. */
     public void tour(Visite v, Matrix4f vue, Vector3d oeil, float volume) {
-        if (v.scene == null || !v.prete()) return; List<double[]> l = new ArrayList<>();
+        if (v.scene == null || !v.prete() || !possible()) return; List<double[]> l = new ArrayList<>();
         if (volume > .001f) for (int i = 0; i < v.scene.sources.length; i++) { Scene.Source s = v.scene.sources[i]; double d = oeil.distance(s.p()[0], s.p()[1], s.p()[2]); if (d < s.portee() && v.horloges.vitesse(s.h()) != 0) { double k = 1 - d / s.portee(); l.add(new double[]{i, s.volume() * k * k}); } }
         l.sort(Comparator.comparingDouble(x -> -x[1])); if (l.size() > VOIX) l = l.subList(0, VOIX); Set<Integer> la = new HashSet<>(); for (double[] x : l) la.add((int) x[0]);
         voix.entrySet().removeIf(e -> { if (la.contains(e.getKey())) return false; alSourceStop(e.getValue()); alDeleteSources(e.getValue()); return true; });
@@ -23,6 +25,6 @@ public final class Oreille implements AutoCloseable {
     }
     /** Un WAV déjà vérifié (Visite.son). */
     private int son(Visite v, int i) { return sons.computeIfAbsent(i, k -> { byte[] w = v.son(k); if (w == null) return 0; ByteBuffer b = ByteBuffer.wrap(w).order(ByteOrder.LITTLE_ENDIAN); ByteBuffer d = ByteBuffer.allocateDirect(w.length - 44 & ~1).order(ByteOrder.nativeOrder()); d.put(w, 44, d.capacity()).flip(); alGetError(); int n = alGenBuffers(); if (alGetError() != AL_NO_ERROR) return 0; alBufferData(n, AL_FORMAT_MONO16, d, b.getInt(24)); return n; }); }
-    public void taire() { for (int q : voix.values()) { alSourceStop(q); alDeleteSources(q); } voix.clear(); }
-    @Override public void close() { taire(); for (int b : sons.values()) if (b != 0) alDeleteBuffers(b); sons.clear(); }
+    public void taire() { if (voix.isEmpty() || !possible()) { voix.clear(); return; } for (int q : voix.values()) { alSourceStop(q); alDeleteSources(q); } voix.clear(); }
+    @Override public void close() { taire(); if (possible()) for (int b : sons.values()) if (b != 0) alDeleteBuffers(b); sons.clear(); }
 }

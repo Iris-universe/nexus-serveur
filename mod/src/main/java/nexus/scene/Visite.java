@@ -32,9 +32,10 @@ public final class Visite {
     // --- recevoir ------------------------------------------------------------------------------------------------------------
     /** À chaque image, sur le fil qui dessine. */
     public void tour() {
-        if (souci() != null) return; try { for (Object o; (o = ligne.suivant()) != null; ) if (o instanceof JsonObject j) recu(j); else etat((ByteBuffer) o); for (Runnable r; (r = prets.poll()) != null; ) r.run(); if (!chargee && scene != null && restent.get() == 0 && prets.isEmpty() && peintre.avancer(4)) { peintre.scene(scene); preparer(); chargee = true; } else if (!chargee && scene != null) peintre.avancer(4); }
+        if (souci() != null) return; double m = maintenant(); if (scene != null && m - signe > 5) { signe = m; sonder(); } try { for (Object o; (o = ligne.suivant()) != null; ) if (o instanceof JsonObject j) recu(j); else etat((ByteBuffer) o); for (Runnable r; (r = prets.poll()) != null; ) r.run(); if (!chargee && scene != null && restent.get() == 0 && prets.isEmpty() && peintre.avancer(4)) { peintre.scene(scene); preparer(); chargee = true; } else if (!chargee && scene != null) peintre.avancer(4); }
         catch (RuntimeException e) { souci = "Cet univers a envoyé quelque chose de faux"; System.err.println("[nexus-scene] " + e); }
     }
+    /** Regarder sans rien dire : un signe toutes les 5 s, sinon l'univers nous croit partis. Il donne aussi l'aller-retour. */ private double signe;
     private void lire(String e, java.util.function.Consumer<byte[]> f) { restent.incrementAndGet(); LECTEURS.execute(() -> { try { if (dehors) return; f.accept(ligne.fichier(e)); lus.incrementAndGet(); restent.decrementAndGet(); } catch (Exception x) { if (souci == null) souci = "Une partie de cet univers n'arrive pas"; System.err.println("[nexus-scene] " + x); } }); }
     private static <T> T texte(byte[] b, Class<T> c) { return c.cast(JsonParser.parseString(new String(b, java.nio.charset.StandardCharsets.UTF_8))); }
     private void bienvenue(JsonObject o) {
