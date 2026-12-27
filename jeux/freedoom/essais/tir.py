@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """tir.py [DOSSIER] : le même combat avec 0, 40, 80, 150 ms d'aller-retour, avec et sans revenir en arrière le temps du tir.
-Le joueur vise là où il VOIT le monstre (un passé d'un aller-retour + 100 ms) ; des coups isolés, à dix mètres, sur les bêtes qui courent ; on compte le sang."""
+Le joueur vise là où il VOIT le monstre (un passé d'un aller-retour + 100 ms) ; des coups isolés, à dix mètres puis plus près, sur les bêtes qui courent ; on compte le sang."""
 import math, os, random, struct, subprocess, sys, tempfile
 from concurrent.futures import ProcessPoolExecutor
 D = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser('~/.cache/nexus-jeu/pret')
@@ -34,7 +34,7 @@ def degage(m, p, q):
 
 def combat(rtt, compense, tics=2880):
     with tempfile.TemporaryDirectory() as d:
-        p = Pont(d); recul = round((rtt / 1000 + .1) * 35); sang = poussiere = tirs = 0
+        p = Pont(d); recul = round((rtt / 1000 + .1) * 35); sang = poussiere = tirs = 0; bon = [0, 0]; tous = [0, 0]
         for carte in range(1, 7):
             p.dire(bytes([2, 2, 1, carte, 0])); r = p.dire(bytes([9, 0, 3])); moi, l = choses(r); vus = set(); passe = []; arme = -99
             hasard = random.Random(carte); cible = None; M = murs(f'E1M{carte}')
@@ -49,18 +49,18 @@ def combat(rtt, compense, tics=2880):
                         if r[0] and abs(moi[3] - c[5]) < 24 * 65536: cible = c[0]; break
                     passe = []; p.dire(bytes([9, 0, 3]))
                 passe.append(l); vieux = passe[max(0, len(passe) - 1 - recul)]; x, y, z = moi[1:]; q = next((c for c in vieux if c[0] == cible and c[2] & 16), None); a = math.atan2(q[4] - y, q[3] - x) if q else 0
-                m = struct.pack('<BBBbbBIiii', 1, 1 if q and k % 48 in (20, 44) else 0, 0, 0, 0, recul if compense else 0, int(a / math.tau * 2**32) & 0xFFFFFFFF, x, y, z)
+                m = struct.pack('<BBBbbBIiii', 1, 1 if q and k % 48 in (18, 38) else 0, 0, 0, 0, recul if compense else 0, int(a / math.tau * 2**32) & 0xFFFFFFFF, x, y, z)
                 r = p.dire(bytes([1]) + m + bytes(66)); moi, l = choses(r)
-                if q and k % 48 in (20, 44): tirs += 1; arme = k
+                if q and k % 48 in (18, 38): tirs += 1; arme = k; tous[k % 48 > 30] += 1
                 for c in l:
                     n = p.sprites[c[1]]
                     if n == 'BLUD' and c[0] not in vus and k - arme < 8:
                         vus.add(c[0])
                         # le sang de cette bête-là, où qu'elle ait été depuis ce qu'on voit, une fois par coup : le joueur aussi saigne
-                        if any(e[0] == cible and math.hypot(c[3] - e[3], c[4] - e[4]) < 48 * 65536 for v in passe[-1 - recul:] + [l] for e in v): sang += 1; arme = -99
-        p.p.kill(); return sang, tirs
+                        if any(e[0] == cible and math.hypot(c[3] - e[3], c[4] - e[4]) < 48 * 65536 for v in passe[-1 - recul:] + [l] for e in v): sang += 1; bon[arme % 48 > 30] += 1; arme = -99
+        p.p.kill(); return sang, tirs, bon, tous
 
 if __name__ == '__main__':
     cas = [(r, c) for r in (0, 40, 80, 150) for c in (True, False)]
     with ProcessPoolExecutor(3) as e: res = list(e.map(combat, *zip(*cas)))
-    for (r, c), (s, n) in zip(cas, res): print(f"aller-retour {r:3} ms · {'avec' if c else 'sans'} retour en arrière : {s:4} coups au but sur {n:4} ({100 * s / max(1, n):.0f} %)")
+    for (r, c), (s, n, b, t) in zip(cas, res): print(f"aller-retour {r:3} ms · {'avec' if c else 'sans'} retour en arrière : {s:4} coups au but sur {n:4} ({100 * s / max(1, n):.0f} %) · de loin {b[0]}/{t[0]}, de près {b[1]}/{t[1]}")
