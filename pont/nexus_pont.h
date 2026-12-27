@@ -30,6 +30,8 @@ int32_t nx_visite_tour(NxVisite*);                                              
 const char* nx_visite_souci(NxVisite*); const char* nx_visite_nom(NxVisite*); float nx_visite_avancement(NxVisite*); uint32_t nx_visite_lieu(NxVisite*);
 bool nx_visite_infos(NxVisite*, NxInfos*); bool nx_forme(NxVisite*, uint32_t i, NxForme*); bool nx_maille(NxVisite*, uint32_t i, uint32_t morceau, uint32_t niveau, NxMaille*);
 bool nx_image(NxVisite*, uint32_t i, NxImage*); uint32_t nx_image_en_ce_moment(NxVisite*, uint32_t i); bool nx_son(NxVisite*, uint32_t i, NxSon*);
+// un monde de blocs (docs/MONDES.md) : n = 0, ce n'en est pas un. nx_morceaux : ceux qui ont changé depuis l'appel d'avant ; nx_morceau : faux, il n'y a plus rien là ; ses places partent de origine (m). Bon jusqu'au nx_visite_tour suivant.
+const NxMatiere* nx_morceaux_matieres(NxVisite*, uint32_t* n); const uint32_t* nx_morceaux(NxVisite*, uint32_t* n); bool nx_morceau(NxVisite*, uint32_t id, NxMaille*, double origine[3]);
 const NxRessource* nx_ressources(NxVisite*, uint32_t* n); void nx_avoir(NxVisite*, const char* nom); // qui l'a pour de vrai le dit AVANT nx_fixes : la forme fournie se cache
 const NxMobile* nx_fixes(NxVisite*, uint32_t* n); const NxMobile* nx_mobiles(NxVisite*, uint32_t* n); const NxDresse* nx_dresses(NxVisite*, const double oeil[3], uint32_t* n);
 const NxCalque* nx_calques(NxVisite*, uint32_t* n); const NxBruit* nx_bruits(NxVisite*, uint32_t* n); const NxLumiere* nx_lumieres(NxVisite*, uint32_t* n); const float* nx_horloges(NxVisite*, uint32_t* n); float nx_clair(NxVisite*);

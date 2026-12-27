@@ -145,6 +145,26 @@ UInstancedStaticMeshComponent* FNxpScene::Lot(UStaticMesh* M, bool bBouge)
 FNxpScene::FMorceau* FNxpScene::Morceau(uint32 F, uint32 K) { return Morceaux.Find(uint64(F) << 32 | K); }
 static void Donnees(const NxMobile& M, TArray<float>& D) { D.Append({ M.teinte[0], M.teinte[1], M.teinte[2], M.glisse[0], M.glisse[1], 0.f }); }
 
+/// Les morceaux qui ont changé, du plus près au plus loin, sans dépasser Ms : le reste attend l'image suivante.
+void FNxpScene::MaillerBlocs(const FVector& Oeil, double Ms)
+{
+	uint32 N; if (MatsBlocs.IsEmpty()) { const NxMatiere* L = nx_morceaux_matieres(V, &N); if (!N) return; TArray<NxMatiere> C(L, int32(N)); for (const NxMatiere& M : C) MatsBlocs.Add(Mat(M, false)); }
+	const uint32* L = nx_morceaux(V, &N); for (uint32 I = 0; I < N; I++) AMailler.AddUnique(L[I]); if (AMailler.IsEmpty()) return;
+	const double T0 = FPlatformTime::Seconds(); TArray<TPair<double, uint32>> O; O.Reserve(AMailler.Num()); for (uint32 Id : AMailler) { NxMaille M; double P[3]; O.Add({ nx_morceau(V, Id, &M, P) ? FVector::DistSquared(Vers(P) + FVector(800), Oeil) : -1.0, Id }); } O.Sort([](const auto& A, const auto& B) { return A.Key < B.Key; });
+	int32 Faits = 0; for (; Faits < O.Num(); Faits++) { const double T = FPlatformTime::Seconds(); if (Faits && (T - T0) * 1000 > Ms) break; Bloc(O[Faits].Value); PireBloc = FMath::Max(PireBloc, (FPlatformTime::Seconds() - T) * 1000); }
+	AMailler.Reset(); for (int32 I = Faits; I < O.Num(); I++) AMailler.Add(O[I].Value);
+}
+void FNxpScene::Bloc(uint32 Id)
+{
+	NxMaille Q; double P[3]; FBloc* B = Blocs.Find(Id); if (!nx_morceau(V, Id, &Q, P) || Q.ni == 0) { if (B) { Monde->RemoveComponent(B->C.Get()); Blocs.Remove(Id); } return; }
+	// seulement les matières de ce morceau : chacune est un dessin
+	TArray<int32> Rang; Rang.Init(-1, MatsBlocs.Num()); TArray<UMaterialInterface*> M; TArray<NxPart> Pa(Q.parts, int32(Q.np)); for (NxPart& J : Pa) { const int32 K = FMath::Min(int32(J.matiere), MatsBlocs.Num() - 1); if (Rang[K] < 0) Rang[K] = M.Add(MatsBlocs[K]); J.matiere = uint32(Rang[K]); }
+	TArray<FCoin> S; S.SetNumUninitialized(Q.n); for (uint32 J = 0; J < Q.n; J++) { const NxSommet& O = Q.sommets[J]; S[J] = FCoin{ FVector3f(O.p[0], O.p[2], O.p[1]) * 100.f, FVector3f(O.n[0], O.n[2], O.n[1]), FVector2f(O.uv[0], O.uv[1]), FVector4f(O.c[0], O.c[1], O.c[2], O.c[3]), {} }; }
+	const float Z = 0; UStaticMesh* R = Batir({ MoveTemp(S) }, { TArray<uint32>(Q.indices, int32(Q.ni)) }, { Pa }, M, &Z, false); if (!R) return; Refaits++;
+	if (!B) { B = &Blocs.Add(Id); UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(GetTransientPackage(), NAME_None, RF_Transient); C->SetMobility(EComponentMobility::Movable); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetCanEverAffectNavigation(false); C->SetStaticMesh(R); B->C.Reset(C); B->Maille.Reset(R); Monde->AddComponent(C, FTransform(Vers(P))); }
+	else { B->C->SetStaticMesh(R); B->Maille.Reset(R); }
+}
+
 bool FNxpScene::Avancer(double Ms)
 {
 	if (bPret) return true; const double T0 = FPlatformTime::Seconds();
@@ -155,6 +175,8 @@ bool FNxpScene::Avancer(double Ms)
 		for (auto& Q : P) if (FMorceau* M = Morceaux.Find(Q.Key)) { M->Fixe = Lot(M->Maille, false); M->Fixe->AddInstances(Q.Value.Key, false); for (int32 I = 0; I < Q.Value.Key.Num(); I++) M->Fixe->SetCustomData(I, MakeArrayView(&Q.Value.Value[I * TEINTES], TEINTES)); M->Fixe->MarkRenderStateDirty(); Dessins++; }
 		Ciel(); Cadre(); MsConstruire += (FPlatformTime::Seconds() - T0) * 1000; return false;
 	}
+	// un monde de blocs : ce qui se voit de la porte d'abord ; le reste arrive pendant qu'on regarde
+	MaillerBlocs(Porte.GetLocation() + FVector(0, 0, 160), Ms); if (MatsBlocs.Num() && (Blocs.Num() < 60 || AMailler.Num() > 40) && Tours++ < 1200) return false;
 	bPret = true; UE_LOG(LogNexusPortes, Log, TEXT("scène construite : %d morceaux, %d images, %.0f ms de travail"), Morceaux.Num(), Textures.Num(), MsConstruire); return true;
 }
 /// Ce que l'univers nomme et que ce jeu-ci a déjà en mémoire, à la même taille : son vrai modèle, à la place de la forme fournie. Sinon rien ne change.
@@ -229,7 +251,7 @@ void FNxpScene::Image(const FVector& Oeil)
 		if (M.T.Num() != M.N) { M.Mobile->ClearInstances(); M.Mobile->AddInstances(M.T, false); M.N = M.T.Num(); } else M.Mobile->BatchUpdateInstancesTransforms(0, M.T, false, false, true);
 		for (int32 I = 0; I < M.N; I++) M.Mobile->SetCustomData(I, MakeArrayView(&M.D[I * TEINTES], TEINTES)); M.Mobile->MarkRenderInstancesDirty();
 	}
-	Horloges(); Dresser(Oeil); for (auto& C : Changeantes) if (UTexture2D* T = Texture(int32(nx_image_en_ce_moment(V, C.Value)))) C.Key->SetTextureParameterValue(TEXT("Image"), T);
+	MaillerBlocs(Oeil, 4); Horloges(); Dresser(Oeil); for (auto& C : Changeantes) if (UTexture2D* T = Texture(int32(nx_image_en_ce_moment(V, C.Value)))) C.Key->SetTextureParameterValue(TEXT("Image"), T);
 	if (const float C = nx_clair(V); C != VuClair) { VuClair = C; for (UMaterialInstanceDynamic* M : MatsNus) M->SetScalarParameterValue(TEXT("Clair"), C); }
 	if (Lampes.Num()) { const NxLumiere* Lu = nx_lumieres(V, &N); for (uint32 I = 0; I < N && I < uint32(Lampes.Num()); I++) if (Lampes[I] && Lu[I].h) Lampes[I]->SetIntensity(Lu[I].force * PI); }
 }
