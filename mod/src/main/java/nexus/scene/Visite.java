@@ -20,8 +20,10 @@ public final class Visite {
 
     public Visite(String adresse, Path cache, JsonObject capacites, Peintre p) { this(adresse, cache, capacites, p, "", ""); }
     /** visiteur : ce qui nous désigne chez cet univers et nulle part ailleurs (il y retrouve notre partie) ; porte : celle par où l'on regarde. */
-    public Visite(String adresse, Path cache, JsonObject capacites, Peintre p, String visiteur, String porte) {
-        peintre = p; JsonObject b = new JsonObject(); b.addProperty("t", "bonjour"); if (!visiteur.isEmpty()) b.addProperty("visiteur", visiteur); if (!porte.isEmpty()) b.addProperty("porte", porte); b.addProperty("scene", Scene.VERSION); b.add("cap", capacites); ligne = new Ligne(adresse, cache, b);
+    public Visite(String adresse, Path cache, JsonObject capacites, Peintre p, String visiteur, String porte) { this(adresse, cache, capacites, p, visiteur, porte, ""); }
+    /** passe : ce que l'univers demande pour entrer, s'il est sur invitation. */
+    public Visite(String adresse, Path cache, JsonObject capacites, Peintre p, String visiteur, String porte, String passe) {
+        peintre = p; JsonObject b = new JsonObject(); b.addProperty("t", "bonjour"); if (!visiteur.isEmpty()) b.addProperty("visiteur", visiteur); if (!porte.isEmpty()) b.addProperty("porte", porte); b.addProperty("scene", Scene.VERSION); if (!passe.isEmpty()) b.addProperty("passe", passe); b.add("cap", capacites); ligne = new Ligne(adresse, cache, b);
     }
     public static double maintenant() { return System.nanoTime() / 1e9; }
     /** L'heure de l'univers. */ public double heure() { return maintenant() + Math.max(decalage, -1e17); }

@@ -71,8 +71,11 @@ public final class Ailleurs {
     public static void viser(String e) { if (!e.startsWith("scene:") || e.indexOf('|') < 0) return; Chez c = CHEZ.get(e); if (c == null) { if (CHEZ.size() >= 4) return; CHEZ.put(e, c = new Chez(e)); joindre(c); } c.vu = net.minecraft.Util.getMillis(); }
     public static void absents(List<UUID> l) { absents = Set.copyOf(l); }
     /** Le serveur ne nous a pas laissé passer. */ public static void refuse() { if (dedans != null) revenir(false, "refusé"); }
+    /** « scene:lien:CLÉ/PASSE|porte » : l'adresse sans ce qui suit, et le laissez-passer d'un univers sur invitation. */
+    private static String sansPasse(String e) { e = e.substring(0, e.indexOf('|')); int k = e.indexOf('/'); return k < 0 ? e : e.substring(0, k); }
+    private static String passe(String e) { e = e.substring(0, e.indexOf('|')); int k = e.indexOf('/'); return k < 0 ? "" : e.substring(k + 1); }
     private static void joindre(Chez c) {
-        String a = c.entree.substring(6, c.entree.indexOf('|')); boolean ici = chezNous(); c.non = null; c.adresse = null;
+        String a = sansPasse(c.entree).substring(6); boolean ici = chezNous(); c.non = null; c.adresse = null;
         Thread.ofVirtual().start(() -> { try { c.adresse = a.startsWith("lien:") ? "127.0.0.1:" + Maison.port(a.substring(5)) : resoudre(a, ici); } catch (IOException | RuntimeException e) { c.non = "injoignable"; JOURNAL.info("Univers {} : {}", a, e.toString()); } });
     }
     /** Un serveur d'internet ne nous fait pas frapper aux portes de notre propre réseau. */
@@ -85,7 +88,7 @@ public final class Ailleurs {
     /** Ce qui nous désigne chez cet univers-là, pour y retrouver notre partie : un nom tiré d'un secret gardé ici, différent partout, donc rien qui nous suive d'un univers à l'autre. */
     private static String chezEux(String entree) {
         try { Path f = Path.of("nexus", "voyageur.cle"); byte[] k; synchronized (Ailleurs.class) { if (secret == null) { if (java.nio.file.Files.isRegularFile(f)) secret = java.nio.file.Files.readAllBytes(f); if (secret == null || secret.length != 32) { secret = new byte[32]; new java.security.SecureRandom().nextBytes(secret); java.nio.file.Files.createDirectories(f.getParent()); java.nio.file.Files.write(f, secret); } } k = secret; }
-            var m = javax.crypto.Mac.getInstance("HmacSHA256"); m.init(new javax.crypto.spec.SecretKeySpec(k, "HmacSHA256")); return HexFormat.of().formatHex(m.doFinal(entree.substring(0, entree.indexOf('|')).getBytes(java.nio.charset.StandardCharsets.UTF_8))); } catch (IOException | java.security.GeneralSecurityException e) { JOURNAL.warn("Pas de nom de voyageur : {}", e.toString()); return ""; }
+            var m = javax.crypto.Mac.getInstance("HmacSHA256"); m.init(new javax.crypto.spec.SecretKeySpec(k, "HmacSHA256")); return HexFormat.of().formatHex(m.doFinal(sansPasse(entree).getBytes(java.nio.charset.StandardCharsets.UTF_8))); } catch (IOException | java.security.GeneralSecurityException e) { JOURNAL.warn("Pas de nom de voyageur : {}", e.toString()); return ""; }
     }
     private static byte[] secret;
     private static JsonObject capacites() { JsonObject o = new JsonObject(); o.addProperty("trois_d", true); o.addProperty("memoire_mo", java.lang.Runtime.getRuntime().maxMemory() >> 20); o.addProperty("triangles", 2_000_000); o.addProperty("debit_kbps", 20_000); return o; }
@@ -94,7 +97,7 @@ public final class Ailleurs {
     public static void image(DeltaTracker d) {
         if (CHEZ.isEmpty() || imbrique()) return; Minecraft mc = mc(); long t = net.minecraft.Util.getMillis();
         for (Chez c : List.copyOf(CHEZ.values())) {
-            if (c.v == null && c.adresse != null && c.non == null) { c.v = new Visite(c.adresse, CACHE, capacites(), new Peintre(), chezEux(c.entree), c.porte()); c.lieu = 0; String q = System.getProperty("nexus.scene.qualite"); if (q != null) { c.v.peintre.qualite = Peintre.Qualite.valueOf(q); c.v.peintre.fixe = true; } mc.getMainRenderTarget().enableStencil(); }
+            if (c.v == null && c.adresse != null && c.non == null) { c.v = new Visite(c.adresse, CACHE, capacites(), new Peintre(), chezEux(c.entree), c.porte(), passe(c.entree)); c.lieu = 0; String q = System.getProperty("nexus.scene.qualite"); if (q != null) { c.v.peintre.qualite = Peintre.Qualite.valueOf(q); c.v.peintre.fixe = true; } mc.getMainRenderTarget().enableStencil(); }
             if (c.v != null) { c.v.tour(); if (c.v.souci() != null) { JOURNAL.info("Univers {} : {}", c.entree, c.v.souci()); if (dedans == c) revenir(false, "coupé"); c.fermer(); c.non = "parti"; } }
             if (c.non != null && c.relance == 0) c.relance = t + 5000; if (c.relance != 0 && t > c.relance && c != dedans) { c.relance = 0; joindre(c); }
             if (c != dedans && t - c.vu > 15_000) { c.fermer(); CHEZ.remove(c.entree); }
