@@ -35,12 +35,15 @@ touche e
 attends 1.2
 va -7 -42
 va -9.3 -41"""
+# l'interrupteur ne fait qu'un mètre de large : trois angles
 FIN = """va -9 -40.5
 attends 0.5
 va -12 -40.5
 face 90 1
 touche e
-attends 0.5
+face 76 0.3
+touche e
+face 64 0.3
 touche e
 attends 2.5"""
 SORTIE = """face 90 0.5

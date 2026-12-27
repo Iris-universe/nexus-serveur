@@ -16,7 +16,7 @@ On se met là où sera chaque porte, tourné comme marchera celui qui la passe.
 ```
 Deux nombres après `entree …` ou `sortie …` font une porte rectangulaire de cette largeur et de cette hauteur ; sans eux, l'ovale.
 B sur un autre serveur : `/nexus couloir donjon ailleurs UNIVERS DIMENSION X Y Z LACET sortie`, tapé à A.
-Deux couloirs à la suite : l'entrée du deuxième se pose à la sortie du premier. Il se charge pendant qu'on finit le premier.
+Deux couloirs à la suite : l'entrée du deuxième se pose à la sortie du premier (pas encore essayé).
 
 ## Qui fait quoi
 
@@ -63,10 +63,12 @@ Freedoom : portes `couloir` et `sortie`, niveau choisi par `--couloir N` (1 à 9
 ## Essais
 
 `scene/essais/couloir.py USINE [FREEDOOM]` : le côté univers, signatures et refus, sans Minecraft (10 s).
-`outils/banc-pc/essai-couloir.py` : le vrai jeu, le niveau joué d'un bout à l'autre, les coupures, la vidéo.
+`outils/banc-pc/essai-couloir.py` : le vrai jeu, le niveau joué d'un bout à l'autre, le retour, un autre serveur, le jeu ou le serveur tué en route, la vidéo.
 
 ## Limites
 
-- On ne voit A et B en même temps : quand le corps est à B, l'entrée ne montre plus rien si l'on se retourne.
+- On ne voit pas A et B en même temps : quand le corps est à B, l'entrée ne montre plus rien si l'on se retourne.
 - Un couloir ne donne pas directement dans un autre univers sans Minecraft : il faut quelques pas de Minecraft entre les deux.
+- Dans les deux sens, il faut que le niveau se traverse aussi à l'envers : le premier de Freedoom, oui (un ascenseur à appeler) ; les autres n'ont pas été essayés.
+- La sortie des niveaux 2 à 9 de Freedoom est placée par calcul ; seul le premier a été joué d'un bout à l'autre.
 - Sans Immersive Portals, changer de dimension pendant la traversée n'a pas été essayé.
