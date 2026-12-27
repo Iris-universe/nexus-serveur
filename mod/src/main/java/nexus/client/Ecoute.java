@@ -114,7 +114,8 @@ public final class Ecoute {
     /** L'oreille et tout ce qu'elle entend font le même saut, en même temps : on n'entend rien bouger. Sans ça, l'oreille arrive une image après les sons. */
     private static void suivre(Vec3 k) {
         SoundEngine m = mc().getSoundManager().soundEngine; VOIX.forEach((s, x) -> { if (x.tete) return; Vec3 p = ou(s, new Vec3(s.getX(), s.getY(), s.getZ())).add(k); x.x += k.x; x.y += k.y; x.z += k.z; var c = m.instanceToChannel.get(s); if (c != null) c.execute(q -> q.setSelfPosition(p)); });
-        Camera c = mc().gameRenderer.getMainCamera(); c.setPosition(c.getPosition().add(k)); var t = m.listener.getTransform(); m.listener.setTransform(new com.mojang.blaze3d.audio.ListenerTransform(t.position().add(k), t.forward(), t.up()));
+        Camera c = mc().gameRenderer.getMainCamera(); c.setPosition(c.getPosition().add(k)); if (!m.loaded) return; // pas de carte son : OpenAL n'est pas ouvert, et l'appeler casserait le passage
+        var t = m.listener.getTransform(); m.listener.setTransform(new com.mojang.blaze3d.audio.ListenerTransform(t.position().add(k), t.forward(), t.up()));
     }
     static boolean decor(Level l) { return l != null && l.dimension().location().getNamespace().equals("nexus") && l.dimension().location().getPath().startsWith("miroir"); }
     /** Le serveur d'arrivée redit, une seconde plus tard, ce qui vient de sonner dans le monde quitté : il l'a déjà entendu. */
