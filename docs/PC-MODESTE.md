@@ -18,7 +18,7 @@ Avant : la 0.71.0 publiée, telle quelle, avec 5 Go. Après : cette branche, ave
 | 140 créatures à l'écran | 169 (88) | 223 (115) |
 | Porte ouverte qui remplit l'écran | 180 (119) | 210 (152) |
 | Téléphone ouvert | 331 (185) | 350 (185) |
-@PIONS@
+| **Mods que le joueur n'a pas** : 1600 blocs de Mekanism, Farmer's Delight, etc. et 80 bêtes de Naturalist | entrée refusée | 224 (108), entrée en 55 s |
 | Mémoire du jeu | 2,0 à 2,2 Go | 1,8 à 2,1 Go |
 | Navigateur, téléphone fermé | 0,3 Go | 0 |
 | Navigateur, téléphone ouvert | 0,57 Go | 0,57 Go |
@@ -31,6 +31,9 @@ D'une série à l'autre, la même scène varie de 10 % (la base d'avant : 54 pui
 2. **Les petites boîtes** (`Impression.boite`) : même dessin, sans rien allouer.
 3. **Les détails plus petits qu'un quart de pixel** : fils de 6 mm, LED de 4 mm, barres de tapis. `Aisance.detail` dit jusqu'où.
 4. **Chromium**, 0,3 Go dès l'écran-titre : il ne démarre qu'à la première page ouverte (`aisance/Paresse`).
+
+## Deux portes fermées, trouvées en mesurant
+La 0.71.0 refusait d'entrer chez un serveur dont un mod a ses propres messages en jeu (Mekanism, Farmer's Delight) ou se sert du lait de NeoForge. Les deux sont corrigés (`PionNegociationMixin`, `Etranger.base`). C'est le serveur qui doit avoir le nouveau mod pour le premier.
 
 ## Les profils (`client/aisance/Profil`)
 Choisi au premier lancement d'après la puce, les cœurs et la mémoire. Un joueur qui a déjà réglé son jeu garde ses options. En jeu : `/qualite`, `/qualite auto|leger|normal|beau`.
@@ -51,6 +54,8 @@ Choisi au premier lancement d'après la puce, les cœurs et la mémoire. Un joue
 **Par une porte on voit toujours l'autre monde** : moins loin sur un petit PC, jamais un voile. Baisser aussi sa netteté ou sa cadence n'a pas été fait : une porte qui remplit l'écran ne le demande pas (tableau).
 
 **La qualité suit** (`Regulateur`) : après 4 s sous 80 % du but, un cran de moins ; elle remonte quand il y a de la marge, de moins en moins vite si elle a dû redescendre. Cinq crans : portes et particules, créatures, vue, shaders, vue courte.
+
+**Essai dur** : la même puce, mais un seul fil de processeur pour tout le jeu (`--coeurs 0-0`). La qualité est descendue seule jusqu'au dernier cran : terrain 77 images par seconde (27), base 35 (17), porte 61 (35), la porte montrant toujours l'autre monde. Entrée en 86 s.
 
 ## Ce qu'aucun serveur ne peut dépasser
 Ces bornes sont dans le jeu du joueur. Le serveur n'est pas consulté, et rien n'est refusé : on réduit.
@@ -79,4 +84,9 @@ Il dort mais ne s'éteint pas : il vit dans le même programme que le serveur, e
 `outils/banc-pc/banc.py` (aide en tête de fichier), `profil.py` (où passe le temps), `jumeau.py` (coût pour l'hôte), `compiler.sh` (compiler sur le PC d'essai). Essais de la logique : `outils/essais.sh EssaisAisance`.
 
 ## Ce qui n'est pas prouvé
-@LIMITES@
+- **Une seule machine modeste.** Une puce Intel plus vieille (UHD 620, par exemple) est bien plus faible : jamais essayée.
+- **Pas « tous les serveurs ».** Un hôte peut toujours bâtir plus lourd que nos scènes. Les bornes et la qualité qui baisse limitent la chute, elles ne garantissent pas 60 images par seconde.
+- **Les bornes de données et d'images** sont vérifiées par des essais de calcul, pas avec un vrai serveur malveillant. Un shader d'univers trop lourd est coupé au cran 4, comme les autres.
+- **Deux joueurs avec le jumeau** : l'écran à tour de rôle et les animations partagées sont écrits, pas essayés à deux.
+- **Le jumeau n'est pas dans le mod publié.** Sans lui, un univers à mods montre ses blocs, mais ses bêtes ne sont que des contours ou des silhouettes ; les blocs dont le modèle est fabriqué par du code Java (tuyaux de Mekanism) restent en damier violet.
+- **Mémoire des univers visités** : bornée pendant la partie, rendue seulement en revenant au menu.
