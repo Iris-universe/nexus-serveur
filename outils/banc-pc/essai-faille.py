@@ -36,7 +36,7 @@ def retours():
     r = dit(jouer(*vers("nether"), "attends 0.5", "touche p", "attends 3", t=45)); ok("refermée sans passer : le corps est à A", place()[0] == a[0], place()); G.photo("recousue"); r = dit(jouer("touche Escape", "attends 0.6", "clic 0 16", "attends 0.8", t=10)); d, p = place(); ok("Échap : à A", d == a[0] and abs(p[0] - a[1][0]) < 5 and abs(p[2] - a[1][2]) < 5, (d, p))
     r = dit(jouer(*vers("freedoom"), "avance 1", "attends 0.6", *vers("monde"), "avance .75", "attends 0.8", "demi 1.2", "avance 1.2", "attends 0.6", t=70)); ok("ressorti dans Minecraft, puis revenu dans Freedoom par elle", "dans Minecraft" in r and "Freedoom" in r.splitlines()[-3], r[-160:]); print(journal())
 def film(nom):
-    ici(); r = "\n".join(["attends 1", "touche p", "attends 0.7", "tape freed", "attends 0.5", "touche Return", "perce 20", "attends 1.3", "avance 1", "attends 0.8", "va 0 -8 2", "attends 0.4", "touche p", "attends 0.7", "tape usine", "attends 0.5", "touche Return", "perce 20", "attends 1.3", "avance 1.1", "attends 1", "demi 1.1", "attends 1.2"]); f = B.T / "route.txt"; f.write_text(r); os.environ["SUITE"] = "1"; G.route(nom, str(f))
+    ici(); r = "\n".join(["attends 1", "touche p", "attends 0.7", "tape freed", "attends 0.5", "touche Return", "perce 20", "attends 1.3", "avance 1", "attends 0.5", "touche p", "attends 0.7", "tape usine", "attends 0.5", "touche Return", "perce 20", "attends 1.3", "avance 1.1", "attends 1", "demi 1.1", "attends 1.2"]); f = B.T / "route.txt"; f.write_text(r); os.environ["SUITE"] = "1"; G.route(nom, str(f))
 if __name__ == "__main__":
     q, a = (sys.argv[1:2] or ["aide"])[0], sys.argv[2:]
     if q in ("lancer", "mc", "regles", "scenes", "retours", "film"): globals()[q](*a)

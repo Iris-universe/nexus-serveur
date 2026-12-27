@@ -275,8 +275,9 @@ fn commandes(g: &mut Etat, moi: u16, b: &[u8]) -> bool {
 }
 /// Où une faille tient-elle devant lui ? On marche pour de bon jusque-là et un peu plus loin : s'il y arrive, la place est libre et le passage se franchit. Droit devant d'abord, puis de plus en plus à côté.
 fn fendre(u: &mut dyn Univers, s: &Scene, qui: u16, c: &Corps, lacet: f64, h: f64) -> Option<([f64; 3], f64)> {
-    // d'abord un sol qui continue derrière elle ; à défaut, une marche ou un creux
-    for (d, marche) in [(2.5, 0.35), (1.6, 0.35), (2.5, 1.0), (1.6, 1.0)] { for a in [0.0f64, 25.0, -25.0, 50.0, -50.0, 80.0, -80.0, 120.0, -120.0, 180.0] {
+    // là où il la voit d'abord, et où le sol continue derrière elle ; à défaut, une marche ou un creux ; en dernier, dans son dos
+    let (vue, dos): (&[f64], &[f64]) = (&[0.0, 25.0, -25.0, 45.0, -45.0], &[80.0, -80.0, 120.0, -120.0, 180.0]);
+    for (angles, d, marche) in [(vue, 2.5, 0.35), (vue, 1.6, 0.35), (vue, 2.5, 1.0), (vue, 1.6, 1.0), (dos, 2.5, 0.35), (dos, 1.6, 0.35), (dos, 1.6, 1.0)] { for &a in angles {
         let l = lacet + a.to_radians(); let (x, z) = (-l.sin(), l.cos()); let mut b = Corps { p: c.p, sol: c.sol, ..Default::default() }; let mut la = None;
         for i in 0..150 { let k = Commande { seq: i + 1, avance: 90, lacet: l as f32, heure: h, ..Default::default() }; u.essai(qui, &mut b, &k, s, h); let loin = (b.p[0] - c.p[0]) * x + (b.p[2] - c.p[2]) * z; if la.is_none() && loin >= d { la = Some(b.p); } if loin >= d + 0.8 { break; } if i > 40 && loin < 0.1 { break; } }
         let loin = (b.p[0] - c.p[0]) * x + (b.p[2] - c.p[2]) * z; let Some(p) = la else { continue }; if loin < d + 0.8 || (p[1] - c.p[1]).abs() > 1.3 { continue; }
