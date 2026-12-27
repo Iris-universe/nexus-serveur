@@ -313,7 +313,7 @@ Tic est un vrai petit programme qui voyage d'appareil en appareil, hors du jeu a
 - **`nexus-lien`** (Rust, [iroh](https://github.com/n0-computer/iroh)) tourne à côté du jeu et lui donne des ports locaux qui mènent chez les autres. Connexion directe et chiffrée, à travers les box ; si elle ne passe pas, un relais d'iroh fait suivre sans pouvoir lire.
 - **Se trouver** : un tableau de 8 cases dans le réseau distribué de BitTorrent (BEP 44), que tout le monde lit et réécrit, puis de proche en proche (`/connus`). Une ligne du tableau ne prouve rien : c'est la clé qui répond, ou personne. Quelqu'un de malveillant peut vider ou remplir le tableau ; ceux qui se sont déjà rencontrés (`nexus/connus.json`) se retrouvent sans lui.
 - **Le courrier** est le même qu'avec `voisins.json`, signé avec un secret que les deux clés calculent chacune de leur côté.
-- **Ouvert, c'est ouvert** : on vient, on repart, les bêtes aussi ; chaque univers garde ses objets et l'inventaire de chacun (§5), comme entre deux serveurs de `voisins.json`. Un univers est ouvert ou fermé ; seule une liste blanche posée par l'hôte retient quelqu'un (« Laisser entrer »). Restent des bornes techniques (`Voisins.trop`) : données valides, tailles, 120 envois par minute, à moins de 512 blocs du départ ou d'une porte.
+- **Ouvert, c'est ouvert** : on vient, on repart, les bêtes aussi ; chaque univers garde ses objets et l'inventaire de chacun (§5), comme entre deux serveurs de `voisins.json`. Un univers est ouvert ou fermé ; seule une liste blanche posée par l'hôte retient quelqu'un (« Laisser entrer »). **Sur invitation**, il n'est pas annoncé : seul un univers à qui on a donné le code le voit (docs/PROTOCOLE.md §2). Restent des bornes techniques (`Voisins.trop`) : données valides, tailles, 120 envois par minute, à moins de 512 blocs du départ ou d'une porte.
 - Ce qui reste limité pour un univers venu par la liaison : arriver, regarder et ouvrir une porte à 512 blocs du point de départ (ou près d'une porte déjà ouverte vers lui), 4 portes, 120 arrivées par minute, et seulement des bêtes sans rien sur elles (pas de wagon à commandes). Le compte Minecraft est toujours vérifié.
 - **Un monde solo s'éteint** : ses invités repartent chez eux ; ce qu'ils avaient dans ce monde les y attend.
 - **Ce que ça n'empêche pas** : le maître d'un univers peut fabriquer ce qu'il veut chez lui, mais rien n'en sort : ni objet, ni inventaire. Si ça dérange quand même : le sceau.
@@ -329,7 +329,7 @@ Tic est un vrai petit programme qui voyage d'appareil en appareil, hors du jeu a
 ## Un univers qui n'est pas un Minecraft (`Scenes`, `Preparation`, `nexus.scene`, `client/Ailleurs`, dossier `scene/`, capacité `scene@1`)
 
 Essayé avec le vrai client. Le serveur de l'univers envoie une scène (formes, images, sons, mouvements), le jeu la dessine : dans la porte d'abord, partout une fois passé.
-Le format, les bornes, la sécurité, les mesures et les essais : [SCENE.md](SCENE.md).
+Le format, les bornes, la sécurité, les mesures et les essais : [SCENE.md](SCENE.md). En ouvrir un chez soi : [KIT.md](KIT.md).
 
 ## Les pions : entrer chez quelqu'un sans son mod (`nexus.pions`, capacité `inconnus@1`)
 

@@ -1,19 +1,21 @@
 #!/usr/bin/env python3
 """Quelqu'un lance un univers sur sa machine, sans rien déclarer nulle part ; il apparaît dans les portes d'un Minecraft sur une autre machine, on y entre, il ferme, on rentre avec son sac.
   essai-heberger.py [--sans-jeu] [--ici]     la scène tourne sur Hibou (commande portable), ou ici ; le serveur Minecraft et le vrai jeu, ici. 1 min sans le jeu, 3 min avec ; images dans /tmp/nexus-vue
-  SCENE= un autre programme que l'usine (seul fichier), ARGS= ses options"""
+  SCENE= un autre programme que l'usine (seul fichier), ARGS= ses options, PORTE= sa porte ; MONDE= un dossier fait par `univers` ou l'export Godot"""
 import importlib.util, os, re, shutil, subprocess, sys, threading, time
 from pathlib import Path
 R = Path(__file__).resolve().parent; s = importlib.util.spec_from_file_location("m", R / "essai-multivers.py"); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); v = m.v; rcon, attendre, ok = v.rcon, v.attendre, v.ok
 JEU, ICI = "--sans-jeu" not in sys.argv, "--ici" in sys.argv; INV = Path.home() / ".cache/nexus-client/invite"; V = Path("/tmp/nexus-vue"); C = Path.home() / ".cache/cargo-cibles"
-SCENE = Path(os.environ.get("SCENE") or max((p for q in ("release", "vite") if (p := C / "nexus-scene" / q / "usine").exists()), key=os.path.getmtime)); LIEN = C / "nexus-lien/x86_64-unknown-linux-musl/release/nexus-lien"; LA = "/tmp/nexus-heberger"
+MONDE = os.environ.get("MONDE"); SCENE = Path(os.environ.get("SCENE") or max((p for q in ("release", "vite") if (p := C / "nexus-scene" / q / ("univers" if MONDE else "usine")).exists()), key=os.path.getmtime)); LIEN = C / "nexus-lien/x86_64-unknown-linux-musl/release/nexus-lien"; LA = "/tmp/nexus-heberger"
 liste = lambda: rcon("a", "nexus multivers liste"); lire = lambda p: p.read_text(errors="replace") if p.exists() else ""; T0 = time.time()
 def la(c): return subprocess.run(["bash", "-c", c] if ICI else ["portable", c], capture_output=True, text=True).stdout
 def poser():
     la(f"pkill -INT -f '^{LA}/scene '; sleep 1; rm -rf {LA}; mkdir -p {LA}")
     for f, n in ((SCENE, "scene"), (LIEN, "nexus-lien")): shutil.copy(f, f"{LA}/{n}") if ICI else subprocess.run(["portable", "envoyer", f, f"{LA}/{n}"], check=True, capture_output=True)
-    la(f"chmod +x {LA}/*")
-def lancer(*a): la(f"cd {LA}; NEXUS_UNIVERS={LA}/d SANS_LOCAL=1 setsid {LA}/scene {os.environ.get('ARGS', '')} --salon {m.SALON} {' '.join(a)} > {LA}/journal 2>&1 < /dev/null &")
+    if MONDE: # un dossier, en un seul fichier
+        a = shutil.make_archive("/tmp/nexus-monde", "tar", MONDE); shutil.copy(a, f"{LA}/monde.tar") if ICI else subprocess.run(["portable", "envoyer", a, f"{LA}/monde.tar"], check=True, capture_output=True); la(f"mkdir {LA}/monde; tar xf {LA}/monde.tar -C {LA}/monde")
+    la(f"chmod +x {LA}/scene {LA}/nexus-lien")
+def lancer(*a): la(f"cd {LA}; NEXUS_UNIVERS={LA}/d SANS_LOCAL=1 setsid {LA}/scene {f'{LA}/monde' if MONDE else ''} {os.environ.get('ARGS', '')} --salon {m.SALON} {' '.join(a)} > {LA}/journal 2>&1 < /dev/null &")
 def fermer(): la(f"pkill -INT -f '^{LA}/scene '")
 def journal(): return la(f"cat {LA}/journal")
 def scene(nom): x = re.search(r"(\w+) · « " + re.escape(nom) + r" » · (\S+)", liste()); return x and x[2].startswith("allumé") and x[1]
@@ -25,7 +27,7 @@ if __name__ == "__main__":
     m.lancer("a"); v.pret("a"); f.join(); rcon("a", "nexus multivers ouvrir Chez Alice", "gamerule doMobSpawning false", "gamerule keepInventory false", "forceload add 0 0 15 15"); ok("le Minecraft est ouvert", attendre(lambda: "Ouvert" in liste(), 30), liste())
     if JEU: subprocess.Popen([R / "vrai-client.sh"], env={**os.environ, "SEUL": "1", "JEU": str(INV), "JOURNAL": "invite", "PORT": str(v.S["a"][1]), "MEMOIRE": "-Xmx2G"}, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(4); t = time.time(); lancer("--nom", "'Chez Hibou'"); i = attendre(lambda: scene("Chez Hibou"), 60); ok("la scène apparaît toute seule dans la liste des portes", i, liste() + journal()); print(f"  {time.time() - t:.1f} s après l'avoir lancée ; {i}")
-    porte = lambda: rcon("a", f"execute positioned 8 -60 8 rotated 0 0 run nexus porte simple {i} scene:{os.environ.get('PORTE', 'minecraft')} 0 0 0"); ok("la porte s'ouvre", attendre(lambda: "ouverte" in porte(), 20), porte())
+    porte = lambda: rcon("a", f"execute positioned 8 -60 8 rotated 0 0 run nexus porte simple {i} scene:{os.environ.get('PORTE', 'monde' if MONDE else 'minecraft')} 0 0 0"); ok("la porte s'ouvre", attendre(lambda: "ouverte" in porte(), 20), porte())
     if JEU:
         dedans = lambda: "Essai" in rcon("a", "list"); ok("le joueur arrive dans Minecraft", attendre(dedans, 100), lire(V / "invite.log")[-1500:]); rcon("a", "gamemode survival Essai", "clear Essai", "give Essai diamond 7", "tp Essai 8 -60 5.5 0 8"); time.sleep(1); subprocess.run([R / "vue.sh", "photo", "heberger-devant"])
         J = INV / "logs/latest.log"; entre = lambda: "voyageur" in journal() or "est entré" in journal()
