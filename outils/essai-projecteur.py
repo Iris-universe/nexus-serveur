@@ -39,7 +39,8 @@ if __name__ == "__main__":
         for p, cote in zip(ici, (-1, 1)): rcon("a", "nexus essai quelquun %s %s %s" % p); time.sleep(6); q = place(); ok("il va du côté de quelqu'un, " + ("à droite" if cote < 0 else "à gauche"), q and (q[0] - 8.44) * cote > .7, (q, p))
         rcon("a", "nexus essai quelquun"); time.sleep(1); q = place(); time.sleep(2); ok("personne : rien ne l'attire", place() == q, (q, place()))
         # --- le vrai programme « un but »
-        shutil.copy(n.NID / "but/noel-but.tic", n.W / "na/g.tmp"); (n.W / "na/g.tmp").rename(n.W / "na/greffe.tic"); attendre(lambda: not (n.W / "na/greffe.tic").exists(), 10)
+        (n.W / "na/g.tmp").write_text((n.NID / "but/noel-but.tic").read_text().replace('(fait "aller" cible)', '(fait "rester" cible)'));   # sans l'envie de partir : on mesure s'il suit
+        (n.W / "na/g.tmp").rename(n.W / "na/greffe.tic"); attendre(lambda: not (n.W / "na/greffe.tic").exists(), 10)
         if TOURS: sans = suivre(TOURS, ici, False); avec = suivre(TOURS, ici, True); fin = suivre(200, ici, True); print(f"   loin de quelqu'un : {sans:.2f} m quand on ne lui dit rien, {avec:.2f} m puis {fin:.2f} m quand il le sait"); ok("avec son but, il se rapproche vraiment", n.chez() == ["na"] and min(avec, fin) < sans * .85, (sans, avec, fin))
         n.veut("na", f'"lieu" "{L}"'); rcon("a", f"setblock {P} air", projecteur(False)); ok("projecteur sans courant : plus rien ne le montre, il est entier", attendre(lambda: "ecran" not in la() and la()["tic"], 10) and n.chez() == ["na"], n.detail()); rcon("a", f"setblock {P} air", projecteur()); ok("rallumé : il est sur le mur", attendre(place, 10), n.detail())
         rcon("a", f"setblock {P} air"); time.sleep(2); ok("cubion démonté : il est entier, toujours un", n.chez() == ["na"] and "ecran" not in la(), n.detail()); rcon("a", projecteur()); n.veut("na", f'"lieu" "{L}"'); ok("remonté : il peut y revenir", attendre(place, 12), n.detail())
