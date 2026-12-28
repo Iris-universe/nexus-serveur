@@ -31,12 +31,13 @@ public final class Plat {
     public static final int HAUT = 1, BAS = 2, GAUCHE = 4, DROITE = 8;
 
     public final Reglage r; public final Scene.Porte porte; public final Passe passe; /** Par où l'on entre. */ private final Vector3f dir; /** Une porte au bout de la tranche : on y entre dans le sens de la marche. 0 : elle est de face. */ private final int bout;
-    public float k; private int sens = 1; private boolean sortie; private int cap = 1, avant; private boolean elan; private int elanTouches, elanVers; public float duree; /** Sans mouvement de caméra : un fondu entre les deux vues (Ailleurs le dessine). */ public boolean calme;
+    public float k; private int sens = 1; private boolean sortie; private int cap = 1, avant; private boolean elan; private int elanTouches, elanVers; public float duree; /** Sans mouvement de caméra : d'une vue à l'autre d'un coup, sous un fondu (Ailleurs le dessine). */ public boolean calme;
     private double cx, cy; private boolean pose; /** La souris décale un peu la vue : les plans glissent les uns sur les autres. */ private double jx, jy;
 
     public Plat(Reglage r, Scene.Porte porte, Passe passe) { this.r = r; this.porte = porte; this.passe = passe; duree = r.duree; double y = java.lang.Math.toRadians(porte.yaw()); dir = new Vector3f((float) -java.lang.Math.sin(y), 0, (float) java.lang.Math.cos(y)); float d = dir.dot(r.axe); bout = d > .7f ? 1 : d < -.7f ? -1 : 0; if (bout != 0) cap = bout; }
     /** On passe la porte : la touche tenue continue de vouloir dire « par là » tant qu'on ne la lâche pas. regard : où l'on regardait, le long de la tranche (-1 à 1). */
-    public void entrer(int touches, float lacet) { corps = lacet; float regard = regard(lacet); elan = touches != 0; elanTouches = avant = touches; elanVers = bout != 0 ? (touches & BAS) != 0 ? -bout : bout : regard > .35f ? 1 : regard < -.35f ? -1 : 0; if (elanVers != 0) cap = elanVers; sens = 1; sortie = false; }
+    public void entrer(int touches, float lacet, float tangage) { corps = this.lacet = lacetEntree = lacet; this.tangage = tangage; float regard = regard(lacet); elan = touches != 0; elanTouches = avant = touches; elanVers = bout != 0 ? (touches & BAS) != 0 ? -bout : bout : regard > .35f ? 1 : regard < -.35f ? -1 : 0; if (elanVers != 0) cap = elanVers; sens = 1; sortie = false; }
+    /** Où regarde l'œil du joueur : figé à l'entrée, il se tourne doucement vers la porte quand on repart. */ public float lacet, tangage; private float lacetEntree;
     public float regard(float lacet) { return (float) (-java.lang.Math.sin(lacet) * r.axe.x + java.lang.Math.cos(lacet) * r.axe.z); }
     /** De côté, on ressort en marchant : la touche tenue doit alors avancer dans Minecraft aussi. */ public boolean auBout() { return bout != 0; }
     /** Le lacet du corps : il pivote, il ne saute pas ; à plat, il se retourne comme une carte. */
@@ -47,15 +48,19 @@ public final class Plat {
     public static float doux(float t) { t = Math.clamp(0f, 1f, t); return t * t * t * (t * (t * 6 - 15) + 10); }
 
     /** À chaque image. sol : ses pieds touchent. */
-    public Pas2 commander(int touches, boolean saut, boolean course, Vector3d pieds, float lacetOeil, boolean sol, double dt) {
+    public Pas2 commander(int touches, boolean saut, boolean course, Vector3d pieds, boolean sol, double dt) { float lacetOeil = lacet;
         if (elan && touches != elanTouches) elan = false; int neuves = touches & ~avant; avant = touches; double u = r.u(pieds), up = r.u(new Vector3d(porte.p()[0], porte.p()[1], porte.p()[2])); int i = 0; float g = (float) Math.clamp(-1.0, 1.0, -r.w(pieds) * 5);
         if (r.ecran != null) { sens = sortie ? -1 : 1; g = 0; }
         else {
             if (elan) i = elanVers; else { i = ((touches & DROITE) != 0 ? 1 : 0) - ((touches & GAUCHE) != 0 ? 1 : 0); if (bout != 0 && i == 0 && k < .6f) { int l = regard(lacetOeil) >= 0 ? 1 : -1; i = (touches & HAUT) != 0 ? l : (touches & BAS) != 0 ? -l : 0; } }
-            if (bout != 0) { double d = (u - up) * bout; sens = i == -bout && d < duree * 4.4 ? -1 : 1; }
-            else { if (!elan && !sortie && k > .5f && sol && (neuves & (HAUT | BAS)) != 0 && Math.abs(u - up) < 1.1) sortie = true; if (sortie && k > .35f && (neuves & (GAUCHE | DROITE)) != 0) sortie = false; sens = sortie ? -1 : 1; if (sortie) { i = 0; g = passe.grandit ? g : k < .4f ? (float) -java.lang.Math.signum(dir.dot(r.fond)) : g; } }
+            if (bout != 0) { double d = (u - up) * bout; sens = i == -bout && d < (calme ? .7 : duree * 4.4) ? -1 : 1; }
+            else { if (!elan && !sortie && k > .5f && sol && (neuves & (HAUT | BAS)) != 0 && Math.abs(u - up) < 1.1) sortie = true; if (sortie && k > .35f && (neuves & (GAUCHE | DROITE)) != 0) sortie = false; sens = sortie ? -1 : 1; if (sortie) { i = 0; g = passe.grandit ? g : k < .28f ? (float) -java.lang.Math.signum(dir.dot(r.fond)) : g; } }
         }
-        if (i != 0) cap = i; k = (float) Math.clamp(0.0, 1.0, k + sens * dt / (calme ? .3 : duree)); float fx = r.axe.x * cap, fz = r.axe.z * cap, l = (float) java.lang.Math.atan2(-fx, fz); corps += (float) (java.lang.Math.IEEEremainder(l - corps, java.lang.Math.PI * 2) * (1 - java.lang.Math.exp(-dt * (k < 1 ? 9 : 22)))); float cote = (float) (java.lang.Math.cos(l) * r.fond.x + java.lang.Math.sin(l) * r.fond.z);
+        if (i != 0) cap = i; k = calme ? sens > 0 ? 1 : 0 : (float) Math.clamp(0.0, 1.0, k + sens * dt / duree);
+        // tant que l'œil n'est pas revenu dans le corps, on ne repasse pas la porte
+        if (bout != 0 && sens < 0 && k > 0 && (u - up) * bout < .35) i = 0;
+        if (!passe.grandit) { float vers = sens < 0 ? lacetSortie() : lacetEntree, m = k >= 1 ? 1 : (float) (1 - java.lang.Math.exp(-dt * 9)); lacet += (float) java.lang.Math.IEEEremainder(vers - lacet, java.lang.Math.PI * 2) * m; if (sens < 0) tangage *= 1 - m; }
+        float fx = r.axe.x * cap, fz = r.axe.z * cap, l = (float) java.lang.Math.atan2(-fx, fz); corps += (float) (java.lang.Math.IEEEremainder(l - corps, java.lang.Math.PI * 2) * (1 - java.lang.Math.exp(-dt * (k < 1 ? 9 : 22)))); float cote = (float) (java.lang.Math.cos(l) * r.fond.x + java.lang.Math.sin(l) * r.fond.z);
         return new Pas2(i != 0 ? 1 : 0, g * java.lang.Math.signum(cote), (saut && !sortie ? Pas.SAUT : 0) | (course ? Pas.COURSE : 0), l);
     }
     /** dx, dy : la souris, en degrés. */ public void souris(double dx, double dy) { jx = Math.clamp(-1.0, 1.0, jx + dx * .02); jy = Math.clamp(-1.0, 1.0, jy - dy * .02); }
@@ -71,7 +76,7 @@ public final class Plat {
 
     /** L'image de cet instant. rotation : de la scène vers l'œil ; projection : celle du joueur ; hautEcran : ses points de haut en bas. */
     public Vue vue(Matrix4f rotation, Matrix4f projection, Vector3d oeil, int hautEcran) {
-        float k = calme ? this.k > 0 ? 1 : 0 : this.k, tan0 = 1 / projection.m11(), rapport = projection.m11() / projection.m00(), h1 = hauteur(hautEcran, rapport), tan1 = r.loin > 0 ? h1 / 2 / r.loin : tan0, e = doux(k), loin = h1 / 2 / tan1; double pas = h1 / hautEcran, ux = cx + jx * 1.4, uy = cy + jy * .7; if (r.ecran == null && k >= 1) { ux = java.lang.Math.round(ux / pas) * pas; uy = java.lang.Math.round(uy / pas) * pas; }
+        float k = this.k, tan0 = 1 / projection.m11(), rapport = projection.m11() / projection.m00(), h1 = hauteur(hautEcran, rapport); if (!pose) suivre(new Vector3d(porte.p()[0], porte.p()[1], porte.p()[2]), 0, 0, 0, rapport, hautEcran); float tan1 = r.loin > 0 ? h1 / 2 / r.loin : tan0, e = doux(k), loin = h1 / 2 / tan1; double pas = h1 / hautEcran, ux = cx + jx * 1.4, uy = cy + jy * .7; if (r.ecran == null && k >= 1) { ux = java.lang.Math.round(ux / pas) * pas; uy = java.lang.Math.round(uy / pas) * pas; }
         Vector3d c1 = new Vector3d(r.p).add(r.axe.x * ux, uy, r.axe.z * ux); Quaternionf q1 = new Quaternionf().lookAlong(r.fond, new Vector3f(0, 1, 0)); Vector3d plat = new Vector3d(c1).sub(r.fond.x * loin, 0, r.fond.z * loin);
         if (k <= 0 && !passe.image) return new Vue(rotation, projection, oeil, tranche(oeil), r.epais, 0);
         if (k >= 1) return new Vue(new Matrix4f().rotation(q1), serrer(projection, tan0 / tan1), plat, tranche(plat), r.epais, APLAT);
@@ -89,6 +94,9 @@ public final class Plat {
         Vector4f x = projection.transform(new Vector4f(qp.transform(new Vector3f(hi / 2 * rapport, 0, 0)), 0)), y = projection.transform(new Vector4f(qp.transform(new Vector3f(0, hi / 2, 0)), 0)), w = projection.transform(new Vector4f(ce, 1)); float A = Vue.FOND, B = .03f; Matrix4f g = new Matrix4f(x.x, x.y, A * x.w, x.w, y.x, y.y, A * y.w, y.w, 0, 0, B, 0, w.x, w.y, A * w.w, w.w);
         return new Vue(new Matrix4f().rotation(q1), g.mul(new Matrix4f().setPerspective(2 * (float) java.lang.Math.atan(tan1), rapport, r.loin * .4f, 3000)), plat, tranche(plat), r.epais, APLAT, true);
     }
+    /** Une porte grandit : l'œil resté dans Minecraft glisse encore un peu vers elle et s'arrête. d0 : d'où il est parti ; le même chemin dans les deux sens. */
+    public float glisse(float d0) { float d1 = Math.min(d0, .45f); return d0 - d1 < .01f ? d0 : d1 + (d0 - d1) * (float) java.lang.Math.exp(-k * duree * 4.3 / (d0 - d1)); }
+    /** Ce qu'il reste de la largeur de la porte quand la tranche s'écrase : au bout, elle s'écrase avec elle. */ public float large(float aplat) { return bout != 0 ? 1 - aplat : 1; }
     /** Le bord de la porte pendant qu'elle grandit. d : à combien de mètres on en est. */
     public float[] contour(float[] c, float d) { float e = doux(Math.min(1, k * 1.25f)), f = (float) java.lang.Math.exp(e * java.lang.Math.log(3 + 6 * d)), m = 0; for (int i = 1; i < c.length; i += 2) m = Math.max(m, c[i]); m /= 2; float[] r = new float[c.length]; for (int i = 0; i < c.length; i += 2) { r[i] = c[i] * f; r[i + 1] = m + (c[i + 1] - m) * f; } return r; }
 }
