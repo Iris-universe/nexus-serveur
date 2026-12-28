@@ -26,7 +26,7 @@ Aucun port à ouvrir, aucune adresse à donner, aucun serveur au milieu, rien à
 
 ## Brancher un monde qui existe déjà
 
-1. **L'exporter en glTF** (`.glb`). Blender : Fichier → Exporter → glTF. Unity : le paquet glTFast. three.js : `GLTFExporter`. Godot : l'extension `outils/godot/addons/nexus`, à copier dans `addons/` du projet, puis Projet → Outils → « Exporter vers le nexus » (elle prend aussi les vrais murs du jeu, le ciel et le brouillard).
+1. **L'exporter en glTF** (`.glb`). Blender : Fichier → Exporter → glTF. Unity : le paquet glTFast. three.js : `GLTFExporter`. Godot : l'extension `outils/godot/addons/nexus`, à copier dans `addons/` du projet, puis Projet → Outils → « Exporter vers le nexus » (elle prend aussi les vrais murs du jeu, le ciel et le brouillard) ; pour que le jeu lui-même soit l'univers, avec tout ce qui bouge : [GODOT.md](GODOT.md).
 2. **`univers voir monde.glb`** : ce qu'on en comprend, et ce qui est laissé.
 3. **`univers monde.glb`** : il est ouvert.
 
@@ -84,7 +84,7 @@ Ce qui a été pénible et ne l'est plus : tenir `voisins.json` des deux côtés
 
 ## Ce qui ne s'adapte pas
 
-- **Les règles du jeu.** On branche un *monde*. Les ennemis, les véhicules, les quêtes d'un jeu restent dans son moteur : il faut les redire dans `programme`, ou écrire un pont comme pour [Freedoom](JEU.md).
+- **Les règles du jeu**, quand on branche un *fichier* : les ennemis, les véhicules, les quêtes restent dans le moteur. Un jeu Godot **en marche** les garde toutes : [GODOT.md](GODOT.md). Un autre moteur : [MOTEURS.md](MOTEURS.md).
 - **Les effets propres à un moteur** : ses shaders, l'eau, l'herbe qui bouge, les images de relief, la lumière précalculée, les particules. La couleur, le métal, la rugosité et la lueur passent.
 - **Les animations du fichier** : pas encore lues. Ce qui bouge se met dans `formes/`, avec une horloge.
 - **Les longues pentes** : les murs sont des boîtes, donc une colline est un escalier fin. Très grand et très vallonné = marches plus grosses. Donner ses murs (`-colonly`) aide. On marche dans un carré de 400 m, on voit plus loin.
