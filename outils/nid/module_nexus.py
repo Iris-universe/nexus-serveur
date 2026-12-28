@@ -161,13 +161,12 @@ class Jeu:
 
     # ── parler au jeu ──
     def mene(s): return s.nid.tic is not None and s.vivant() and bool(s.rep.get("moteur"))
-    def entre_tours(s, duree):
-        """Entre deux secondes de sa vie, quand le jeu mène son corps : son ordre part tout de suite, et juste avant qu'il décide encore, le jeu dit
-        ce que CET ordre a fait. (Deux boucles chacune à son heure : il se voyait répondre pour un ordre d'avant, et n'apprenait pas ce que font ses gestes.)"""
-        fin = time.monotonic() + duree
-        if s.mene() and s.voulu: s.essayer()
-        time.sleep(max(0, fin - time.monotonic()))
+    def seconde(s, vivre, n):
+        """Une seconde de sa vie, quand le jeu mène son corps : juste avant qu'il décide, le jeu dit ce que son dernier ordre a fait ; le nouveau part tout de suite.
+        (Deux boucles chacune à son heure : il se voyait répondre pour un ordre d'avant, et n'apprenait pas ce que font ses gestes.)"""
         if s.mene(): s.essayer()
+        vivre(n)
+        if s.mene() and s.voulu: s.essayer()
     def essayer(s):
         try: s.demander()
         except Exception as x: s.nid.journal("jeu :", repr(x))
@@ -200,7 +199,7 @@ class Jeu:
         while True:
             try:
                 n = s.nid
-                if not s.mene() or s.porte.sortie or time.monotonic() - s.vu > 3: s.demander()     # mené par le jeu : entre_tours s'en charge
+                if not s.mene() or s.porte.sortie or time.monotonic() - s.vu > 3: s.demander()     # mené par le jeu : seconde() s'en charge
                 with n.verrou:                          # le jeu est mort ou s'arrête : il s'en va, comme à un arrêt
                     if n.tic and not n.partance and (s.mort() or s.vivant() and s.pose and s.rep.get("arret")) and time.monotonic() - s.force > 10:
                         s.force = time.monotonic(); n.tourner(arret=True)
@@ -214,7 +213,7 @@ def brancher(nid, reglage):
     if nid.tic is None: e.f.unlink(missing_ok=True); e.lieu = None
     nid.lieu = e.lieu; partir = nid.partir
     nid.partir = lambda vers: None if not nid.tic or nid.partance else e.porte.partir(vers[8:]) if vers.startswith("univers-") else partir(vers)
-    nid.axes, nid.bouger, nid.entre_tours = e.axes, e.bouger, e.entre_tours
+    nid.axes, nid.bouger = e.axes, e.bouger; vivre = nid.seconde; nid.seconde = lambda n: e.seconde(vivre, n)
     nid.pos = lambda: e.plan.pos() if e.plan else None
     nid.sens = lambda: (e.rep.get("sens") or None) if e.vivant() else None
     nid.vus.append(lambda: e.rep.get("vus", 0) if e.vivant() else 0)
