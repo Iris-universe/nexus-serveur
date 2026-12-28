@@ -75,15 +75,16 @@ namespace Iris.Nexus {
         }
 
         // --- lire ---
-        Texture2D Texture(int i) {
-            if (i < 0) return null; Texture2D t; if (_images.TryGetValue(i, out t)) return t; NxImage m; if (Nx.nx_image(V, (uint)i, &m) == 0 || m.rgba == null) return null;
+        /// `plein` : une matière opaque ne regarde pas la transparence de son image ; beaucoup de jeux y rangent autre chose.
+        Texture2D Texture(int i, bool plein = false) {
+            if (i < 0) return null; Texture2D t; int ou = plein ? -2 - i : i; if (_images.TryGetValue(ou, out t)) return t; NxImage m; if (Nx.nx_image(V, (uint)i, &m) == 0 || m.rgba == null) return null;
             // l'image du cœur commence par sa ligne du haut, et son v aussi : chargée telle quelle, tout tombe juste
             t = new Texture2D((int)m.l, (int)m.h, TextureFormat.RGBA32, true, false) { hideFlags = HideFlags.HideAndDontSave, filterMode = m.net != 0 ? FilterMode.Point : FilterMode.Trilinear, wrapMode = m.bord != 0 ? TextureWrapMode.Clamp : TextureWrapMode.Repeat, anisoLevel = m.net != 0 ? 1 : 4 };
-            var o = new byte[m.l * m.h * 4]; System.Runtime.InteropServices.Marshal.Copy((IntPtr)m.rgba, o, 0, o.Length); var c = new Color32[m.l * m.h]; for (int k = 0; k < c.Length; k++) c[k] = new Color32(o[k * 4], o[k * 4 + 1], o[k * 4 + 2], o[k * 4 + 3]); t.SetPixels32(c); t.Apply(true, true); _images[i] = t; _suites[i] = m.n_suite > 0; return t;
+            var o = new byte[m.l * m.h * 4]; System.Runtime.InteropServices.Marshal.Copy((IntPtr)m.rgba, o, 0, o.Length); var c = new Color32[m.l * m.h]; for (int k = 0; k < c.Length; k++) c[k] = new Color32(o[k * 4], o[k * 4 + 1], o[k * 4 + 2], plein ? (byte)255 : o[k * 4 + 3]); t.SetPixels32(c); t.Apply(true, true); _images[ou] = t; _suites[i] = m.n_suite > 0; return t;
         }
         Mat Matiere(NxMatiere x) {
             var k = string.Join("|", new[] { x.couleur[0], x.couleur[1], x.couleur[2], x.couleur[3], x.lueur[0], x.lueur[1], x.lueur[2], x.seuil, x.v_par_m, x.image, x.fondu, x.nu, x.ciel }); Mat m; if (_mats.TryGetValue(k, out m)) return m;
-            m = new Mat { c = new Color(x.couleur[0], x.couleur[1], x.couleur[2], x.couleur[3]), lueur = new Vector3(x.lueur[0], x.lueur[1], x.lueur[2]), nu = x.nu != 0, vpm = x.v_par_m, image = x.image }; var t = Texture(x.image);
+            m = new Mat { c = new Color(x.couleur[0], x.couleur[1], x.couleur[2], x.couleur[3]), lueur = new Vector3(x.lueur[0], x.lueur[1], x.lueur[2]), nu = x.nu != 0, vpm = x.v_par_m, image = x.image }; var t = Texture(x.image, x.fondu == 0 && x.seuil <= 0 && x.ciel == 0);
             m.g = x.ciel != 0 ? Genre.Ciel : x.fondu != 0 ? Genre.Fondu : t == null ? Genre.Uni : x.seuil > 0 ? Genre.Troue : Genre.Image; if (t != null) { m.suite = _suites[x.image]; m.m = Neuf(_peint, t); m.glisse = Neuf(_peintGlisse, t); } _mats[k] = m; return m;
         }
         Piece Lire(NxMaille m, Func<uint, Mat> mat) {

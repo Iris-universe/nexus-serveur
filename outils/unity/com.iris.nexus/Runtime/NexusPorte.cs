@@ -47,7 +47,7 @@ namespace Iris.Nexus {
             Toutes.Add(this); Invitation = ""; Cadre(); if (!Coeur.Ouvrir(Application.persistentDataPath + "/nexus")) { Dire(Coeur.Souci); return; }
             Camera.onPreCull += AvantCamera; RenderPipelineManager.beginCameraRendering += AvantCameraSrp; if (ouvert != Qui.Personne) Ouvrir();
         }
-        void OnDisable() { Camera.onPreCull -= AvantCamera; RenderPipelineManager.beginCameraRendering -= AvantCameraSrp; Toutes.Remove(this); if (Dehors) Revenir(1); FermerUnivers(); Fermer(); Rendre(); foreach (var o in new UnityEngine.Object[] { _cadre, _vueO, _vueM, _vueMat, _rt, _rtRetour, _retourM, _retourMat }) if (o != null) Destroy(o); _cadre = _vueO = null; _rt = _rtRetour = null; _vueM = _retourM = null; _vueMat = _retourMat = null; }
+        void OnDisable() { Camera.onPreCull -= AvantCamera; RenderPipelineManager.beginCameraRendering -= AvantCameraSrp; Toutes.Remove(this); if (Dehors) Revenir(1); FermerUnivers(); Fermer(); Rendre(); foreach (var o in new UnityEngine.Object[] { _cadre, _vueO, _vueM, _vueMat, _rt, _rtRetour, _retourM, _retourMat, _plein }) if (o != null) Destroy(o); _cadre = _vueO = null; _rt = _rtRetour = null; _vueM = _retourM = null; _vueMat = _retourMat = _plein = null; }
         void Dire(string s) { Debug.LogWarning("nexus : " + s); souci.Invoke(s); }
 
         // --- accueillir ---
@@ -58,7 +58,7 @@ namespace Iris.Nexus {
         public void Fermer() { if (_vivant != IntPtr.Zero) { Nx.nx_vivant_fermer(_vivant); _vivant = IntPtr.Zero; } foreach (var v in _visiteurs.Values) if (v != null) { visiteurSort.Invoke(v); Destroy(v); } _visiteurs.Clear(); _pret = false; _dit = ""; Invitation = ""; }
         IEnumerator OuvrirDoucement() {
             yield return null; yield return null; var n = nom != "" ? nom : Application.productName; var p = transform.position; var d = Json.Dire(n); Func<double, string> f = Json.Dire; float h = hauteur;
-            var c = Partage.Ciel(Principale()); Func<Color, string> t = x => "[" + f(x.r) + "," + f(x.g) + "," + f(x.b) + "]"; string plus = "";
+            var c = Partage.Ciel(Principale()); if (Environment.GetEnvironmentVariable("NEXUS_MURS") != null) { var k = Principale(); Debug.Log("nexus ciel " + k.name + " " + k.clearFlags + " fond " + k.backgroundColor + " brume " + RenderSettings.fog + " " + RenderSettings.fogColor + " voute " + (RenderSettings.skybox != null ? RenderSettings.skybox.shader.name : "non") + " lu " + c[0] + c[1] + c[2] + " loin " + k.farClipPlane); } Func<Color, string> t = x => "[" + f(x.r) + "," + f(x.g) + "," + f(x.b) + "]"; string plus = "";
             // seulement pour un banc d'essai : une adresse fixe, un nom, un serveur voisin réglé à la main
             var e = Environment.GetEnvironmentVariable("NEXUS_ECOUTE"); if (!string.IsNullOrEmpty(e)) plus += ",\"ecoute\":" + Json.Dire(e); var id = n; var w = (Environment.GetEnvironmentVariable("NEXUS_VOISIN") ?? "").Split('='); if (w.Length == 3) { id = w[0]; plus += ",\"voisins\":{" + Json.Dire(w[1]) + ":" + Json.Dire(w[2]) + "}"; }
             if (RenderSettings.fog) plus += ",\"brouillard\":{\"couleur\":" + t(RenderSettings.fogColor.linear) + ",\"debut\":" + f(RenderSettings.fogMode == FogMode.Linear ? RenderSettings.fogStartDistance : 0) + ",\"fin\":" + f(RenderSettings.fogMode == FogMode.Linear ? RenderSettings.fogEndDistance : Mathf.Min(2.5f / Mathf.Max(RenderSettings.fogDensity, 0.001f), 2000)) + "}";
@@ -128,7 +128,7 @@ namespace Iris.Nexus {
         }
         static Matrix4x4 Vue(Vector3 p, Quaternion q) { return Matrix4x4.Scale(new Vector3(1, 1, -1)) * Matrix4x4.TRS(p, q, Vector3.one).inverse; }
         static void Vitre(ref Mesh m, Rect r, bool face) {
-            if (m == null) { m = new Mesh { hideFlags = HideFlags.HideAndDontSave }; m.MarkDynamic(); } float g = face ? 1 : 0; m.vertices = new[] { new Vector3(r.xMin, r.yMin, 0), new Vector3(r.xMax, r.yMin, 0), new Vector3(r.xMin, r.yMax, 0), new Vector3(r.xMax, r.yMax, 0) }; m.uv = new[] { new Vector2(g, 0), new Vector2(1 - g, 0), new Vector2(g, 1), new Vector2(1 - g, 1) }; m.colors = new[] { Color.white, Color.white, Color.white, Color.white }; m.normals = new[] { Vector3.forward, Vector3.forward, Vector3.forward, Vector3.forward }; if (m.triangles.Length == 0) m.triangles = new[] { 0, 2, 1, 1, 2, 3 }; m.RecalculateBounds();
+            if (m == null) { m = new Mesh { hideFlags = HideFlags.HideAndDontSave }; m.MarkDynamic(); } float g = face ? 1 : 0; m.vertices = new[] { new Vector3(r.xMin, r.yMin, 0), new Vector3(r.xMax, r.yMin, 0), new Vector3(r.xMin, r.yMax, 0), new Vector3(r.xMax, r.yMax, 0) }; m.uv = new[] { new Vector2(g, 0), new Vector2(1 - g, 0), new Vector2(g, 1), new Vector2(1 - g, 1) }; m.colors = new[] { Color.white, Color.white, Color.white, Color.white }; m.normals = new[] { Vector3.forward, Vector3.forward, Vector3.forward, Vector3.forward }; if (m.triangles.Length == 0) m.triangles = new[] { 0, 2, 1, 1, 2, 3, 0, 1, 2, 1, 3, 2 }; /* des deux côtés : le shader de base d'Unity n'en dessine qu'un */ m.RecalculateBounds();
         }
         static bool Image(ref RenderTexture t) { int w = Mathf.Max(Screen.width, 16), h = Mathf.Max(Screen.height, 16); if (t != null && t.width == w && t.height == h) return false; if (t != null) { t.Release(); Destroy(t); } t = new RenderTexture(w, h, 24, RenderTextureFormat.Default, RenderTextureReadWrite.Default) { hideFlags = HideFlags.HideAndDontSave, antiAliasing = 4, useMipMap = false }; t.Create(); return true; }
 
@@ -205,8 +205,19 @@ namespace Iris.Nexus {
         }
 
         // --- à l'écran ---
+        /// Ce que l'écran fait d'une image peinte par l'interface : certains rendus (URP avec Vulkan) la convertissent une deuxième fois, et tout pâlit. Mesuré une fois, sur un gris.
+        int _palit; Material _plein;
+        void Ecran() {
+            var r = new Rect(0, 0, Screen.width, Screen.height);
+            if (_palit == 0) { _palit = 1; if (QualitySettings.activeColorSpace == ColorSpace.Linear) {
+                var g = RenderTexture.GetTemporary(8, 8, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); var a = RenderTexture.active; RenderTexture.active = g; GL.Clear(true, true, new Color(0.2f, 0.2f, 0.2f, 1)); var x = new Texture2D(1, 1, TextureFormat.RGB24, false); x.ReadPixels(new Rect(4, 4, 1, 1), 0, 0); int d = x.GetPixels32()[0].r; RenderTexture.active = a;
+                var m = GUI.matrix; GUI.matrix = Matrix4x4.identity; GUI.DrawTexture(new Rect(0, 0, 32, 32), g, ScaleMode.StretchToFill, false); GUI.matrix = m; x.ReadPixels(new Rect(16, a != null ? a.height - 16 : Screen.height - 16, 1, 1), 0, 0); int v = x.GetPixels32()[0].r; Destroy(x); RenderTexture.ReleaseTemporary(g);
+                if (v > d + 25) _palit = 2; if (Environment.GetEnvironmentVariable("NEXUS_MURS") != null) Debug.Log("nexus écran : gris " + v + " (" + d + " attendu)"); } }
+            if (_palit == 2) { if (_plein == null || _plein.mainTexture != _rt) { if (_plein != null) Destroy(_plein); _plein = Univers.Affiche(_rt); } Graphics.DrawTexture(r, _rt, new Rect(0, 0, 1, 1), 0, 0, 0, 0, Color.white, _plein); }
+            else GUI.DrawTexture(r, _rt, ScaleMode.StretchToFill, false);
+        }
         void OnGUI() {
-            if (Dehors && univers != null) { GUI.depth = -900; if (Event.current.type == EventType.Repaint && _rt != null) { GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), _rt, ScaleMode.StretchToFill, false); univers.Calques(); } if (_mot != "") Mot(_mot + "  [E]", Screen.height * 0.8f); }
+            if (Dehors && univers != null) { GUI.depth = -900; if (Event.current.type == EventType.Repaint && _rt != null) { Ecran(); univers.Calques(); } if (_mot != "") Mot(_mot + "  [E]", Screen.height * 0.8f); }
             if (_menu != null) MenuUnivers(); else if (_choix) MenuChoix(); else if (!Dehors && meneA == "" && ouvert == Qui.Personne && _cam != null && Vector3.Distance(_cam.transform.position, transform.position) < 3.5f) Mot("Choisir où mène cette porte  [E]", Screen.height * 0.8f);
         }
         static GUIStyle _g; static float Ech { get { return Mathf.Max(1, Screen.height / 720f); } }
