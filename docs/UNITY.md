@@ -75,6 +75,7 @@ Une fois le raccord fait, ce qui compte est la règle de l'éditeur et le moteur
 | --- | --- | --- | --- | --- | --- |
 | **Valheim** | Unity 6, Mono, BepInEx 5 | oui, attendu tel quel | oui | petit | [Mods tolérés](https://valheimgame.com/news/regarding-mods), sans soutien, jamais payants, à dire non officiels |
 | **R.E.P.O.** | Unity, BepInEx 5 | oui, attendu tel quel | oui | petit | Le studio est d'accord, [selon PC Gamer](https://www.pcgamer.com/games/horror/best-repo-mods) |
+| **Rust** | Unity, Mono, Carbon (serveur) | **non** (client protégé) | **fait** : [RUST.md](RUST.md) | — | [Mods de serveur permis](https://facepunch.com/legal/modding) |
 | Satisfactory | Unreal 5 | **déjà fait** | oui | fait | Mods soutenus, [notre mod](SATISFACTORY.md) |
 | Garry's Mod | Source, Lua | par un module natif | à écrire | grand | Mods voulus ; [modules natifs documentés](https://wiki.facepunch.com/gmod/Creating_Binary_Modules) |
 | Risk of Rain 2 | Unity, BepInEx 5 | probable | oui | petit | Mods encouragés selon la presse (2020), pas relu depuis |

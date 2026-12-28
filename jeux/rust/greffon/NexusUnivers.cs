@@ -18,7 +18,7 @@ namespace Carbon.Plugins {
     public unsafe class NexusUnivers : CarbonPlugin {
         // --- réglages ---
         sealed class Reglages {
-            public string Nom = "Une île de Rust"; public bool Ouvert = false; public bool SurInvitation = true; public bool VisiteursOuvrentLesPortes = false;
+            public string Nom = "Une île de Rust"; public bool Ouvert = false; public bool SurInvitation = true;
             public float RayonMarche = 100, RayonVie = 180, RayonVue = 600; public float[] Porte;   // x, y, z, angle (degrés) du côté où l'on arrive
         }
         Reglages _r = new Reglages();
@@ -70,7 +70,7 @@ namespace Carbon.Plugins {
         void Ouvrir() { Fermer(); if (Coeur.Monde == IntPtr.Zero) return; if (_r.Porte == null || _r.Porte.Length < 4) { _r.Porte = Chercher(); SaveConfig(); } _p = new Vector3(_r.Porte[0], _r.Porte[1], _r.Porte[2]); _angle = _r.Porte[3]; Cadre(); _travail = ServerMgr.Instance.StartCoroutine(Dessiner()); }
         void Fermer() {
             if (_travail != null && ServerMgr.Instance != null) ServerMgr.Instance.StopCoroutine(_travail); _travail = null; _pret = false; foreach (var c in _venus.Values) Partir(c); _venus.Clear(); foreach (var e in _cadre) if (e != null && !e.IsDestroyed) e.Kill(); _cadre.Clear(); _notres.Clear();
-            _suivis.Clear(); _formes.Clear(); _corps.Clear(); _cibles.Clear(); _neufs = 0; if (_v != IntPtr.Zero) { Nx.nx_vivant_fermer(_v); _v = IntPtr.Zero; } _dit = "";
+            _suivis.Clear(); _libres.Clear(); _id = 0; _formes.Clear(); _corps.Clear(); _cibles.Clear(); _neufs = 0; if (_v != IntPtr.Zero) { Nx.nx_vivant_fermer(_v); _v = IntPtr.Zero; } _dit = "";
         }
         bool Assez() { if (_tranche.ElapsedMilliseconds < 8) return false; return true; }
 
@@ -182,7 +182,7 @@ namespace Carbon.Plugins {
         void Tronc(Vector3 p, float s) { float r = 0.27f * s; Boite(p + new Vector3(-r, -0.3f, -r), p + new Vector3(r, 3.4f, r)); }
 
         // --- ce qui vit, ce qui se construit ---
-        sealed class Suivi { public BaseEntity e; public ushort id; public int forme; public Corps corps; public Vector3 avant, e3 = Vector3.one, decale; public float foulee, elan; public bool la, neuf, plat, couche; public Vector3 bas, haut; }
+        sealed class Suivi { public BaseEntity e; public ushort id; public int forme; public Corps corps; public Vector3 avant, e3 = Vector3.one, decale; public float foulee, elan; public bool la, neuf, plat, couche; public Vector3 bas, haut; public ushort[] poteaux; }
         readonly Dictionary<ulong, Suivi> _suivis = new Dictionary<ulong, Suivi>(); readonly Queue<ushort> _libres = new Queue<ushort>(); int _id; float _neufs, _dernier; readonly Dictionary<string, Corps> _corps = new Dictionary<string, Corps>();
         Corps UnCorps(string k, Func<Corps> f) { Corps c; if (!_corps.TryGetValue(k, out c)) _corps[k] = c = f(); return c; }
         Corps Animal(string n) {
@@ -238,13 +238,14 @@ namespace Carbon.Plugins {
             else { var t = e.bounds.size; float v = Mathf.Max(t.x, Mathf.Max(t.y, t.z)); if (v < 0.2f || v > 14 || !(e is BaseCombatEntity) || loin > 120) return null; s.forme = Meuble(e); }
             if (s.corps != null) s.forme = s.corps.Forme; return s.forme < 0 ? null : s;
         }
+        ushort Numero() { return _libres.Count > 64 ? _libres.Dequeue() : (ushort)++_id; }
         static bool EstSolide(Suivi s) { return s.corps == null && !s.plat && !(s.e is DroppedItem); }
         /// Les nouvelles choses, la plus proche d'abord. `debut` : ce qui est déjà là a ses vrais murs, posés avec le sol ; ce qui arrive ensuite n'a qu'une boîte.
         IEnumerable Suivre(bool debut) {
             var l = new List<Suivi>(); foreach (var x in BaseNetworkable.serverEntities.ToArray()) { if (debut) yield return null; var e = x as BaseEntity; if (e == null || e.net == null || _suivis.ContainsKey(e.net.ID.Value)) continue; if (Loin(e.transform.position) > _r.RayonVie) continue; var s = Regarder(e); if (s != null) l.Add(s); }
             l.Sort((a, b) => (a.corps != null ? -1000 : Loin(a.e.transform.position)).CompareTo(b.corps != null ? -1000 : Loin(b.e.transform.position)));
             foreach (var s in l) {
-                if (_suivis.Count >= 3900) break; s.id = _libres.Count > 64 ? _libres.Dequeue() : (ushort)++_id; _suivis[s.e.net.ID.Value] = s; if (s.plat && debut && s.e is TreeEntity) Tronc(s.e.transform.position, s.e3.x);
+                if (_suivis.Count >= 3900) break; s.id = Numero(); _suivis[s.e.net.ID.Value] = s; if (s.plat && debut && s.e is TreeEntity) Tronc(s.e.transform.position, s.e3.x);
                 if (EstSolide(s)) { bool nous = _notres.Contains(s.e.net.ID.Value), mobile = s.e is Door || s.e is BaseVehicle; if (debut && !nous && !mobile && Loin(s.e.transform.position) < _r.RayonMarche) Murer(s); else if (!nous) { s.neuf = true; if (!debut && s.e is BuildingBlock) Change(); } } if (debut) yield return null;
             }
         }
@@ -253,6 +254,12 @@ namespace Carbon.Plugins {
         static List<Vector3> MursDe(BuildingBlock b) {
             var n = b.ShortPrefabName; var q = Limites(b); var d = new Dessin(); var c = q.center; var s = q.size; bool x = s.x < s.z; float L = Mathf.Max(s.x, s.z), y0 = q.min.y, H = s.y; Action<float, float, float, float> m = (l, w, y, h) => d.Boite(x ? new Vector3(c.x, y + h / 2, c.z + l) : new Vector3(c.x + l, y + h / 2, c.z), x ? new Vector3(0.2f, h, w) : new Vector3(w, h, 0.2f));
             if (n.StartsWith("wall.frame")) { } else if (n.StartsWith("wall.doorway")) { m(-L * 0.39f, L * 0.22f, y0, H); m(L * 0.39f, L * 0.22f, y0, H); m(0, L, y0 + H * 0.78f, H * 0.22f); } else if (n.StartsWith("wall")) m(0, L, y0, H); else if (n == "roof.triangle") d.Tri(new Vector3(0, 3.2f, -1.73f), new Vector3(-1.5f, 0.2f, 0.87f), new Vector3(1.5f, 0.2f, 0.87f), Vector3.up); else if (n == "ramp") d.Quad(new Vector3(0, 0, -1.5f), new Vector3(3, 0.8f, -1.5f), new Vector3(3, 0.8f, 1.5f), new Vector3(0, 0, 1.5f), Vector3.up); else if (n.StartsWith("roof")) d.Quad(new Vector3(-1.5f, 3.2f, -1.5f), new Vector3(1.5f, 3.2f, -1.5f), new Vector3(1.5f, 0.2f, 1.5f), new Vector3(-1.5f, 0.2f, 1.5f), Vector3.up); else if (n == "foundation.steps") { for (int i = 0; i < 6; i++) d.Boite(new Vector3((i + 0.5f) * 0.5f, (i + 1) * 0.25f - 0.75f, c.z), new Vector3(0.5f, 1.5f, s.z)); } else if (n.Contains("stair") || n.Contains("ramp")) d.Quad(new Vector3(q.min.x, q.min.y, q.min.z), new Vector3(q.max.x, q.min.y, q.min.z), new Vector3(q.max.x, q.max.y, q.max.z), new Vector3(q.min.x, q.max.y, q.max.z), Vector3.up); else d.Boite(q); return d.Triangles;
+        }
+        /// Une porte ou un mur de biais : sa boîte droite serait bien trop épaisse. Une rangée de poteaux sans image, trop serrés pour qu'on passe ; rien dans le trou d'une embrasure.
+        void Poteaux(Suivi s, NxVChose c, Quaternion q, BuildingBlock b) {
+            if (b != null && b.ShortPrefabName.StartsWith("wall.frame")) return; bool perce = b != null && b.ShortPrefabName.StartsWith("wall.doorway"); var o = s.e.bounds; bool x = o.size.x > o.size.z; float L = Mathf.Max(o.size.x, o.size.z), R = Mathf.Max(Mathf.Min(o.size.x, o.size.z) / 2, 0.1f); if (R > 0.6f) R = 0.6f; int n = Mathf.Clamp(Mathf.CeilToInt((L - 2 * R) / 0.45f) + 1, 2, 24);
+            if (s.poteaux == null) { s.poteaux = new ushort[n]; for (int i = 0; i < n; i++) s.poteaux[i] = Numero(); }
+            for (int i = 0; i < s.poteaux.Length; i++) { float l = Mathf.Lerp(-L / 2 + R, L / 2 - R, i / (n - 1f)); if (perce && Mathf.Abs(l) < L * 0.28f + R) continue; var m = q * (o.center + (x ? new Vector3(l, 0, 0) : new Vector3(0, 0, l))); var k = new NxVChose { id = s.poteaux[i], forme = c.forme, drapeaux = (ushort)(1 | c.drapeaux & 2) }; for (int a = 0; a < 3; a++) { k.p[a] = c.p[a]; k.q[a] = c.q[a]; k.e[a] = 0.001f; } k.q[3] = c.q[3]; k.bas[0] = m.x - R; k.bas[1] = m.y - o.extents.y; k.bas[2] = -m.z - R; k.haut[0] = m.x + R; k.haut[1] = m.y + o.extents.y; k.haut[2] = -m.z + R; _l.Add(k); }
         }
         void Change() { _change = true; _calme = Time.realtimeSinceStartup + 10; }
         void OnEntityBuilt(Planner p, GameObject g) { _neufs = 0; }
@@ -269,10 +276,10 @@ namespace Carbon.Plugins {
                 var c = new NxVChose { id = s.id, forme = (uint)s.forme }; Repere.V(p, c.p); Repere.Q(q, c.q); c.e[0] = s.e3.x; c.e[1] = s.e3.y; c.e[2] = s.e3.z; if (!s.la || (s.avant - p).sqrMagnitude > 25) { c.drapeaux |= 2; s.avant = p; } s.la = true;
                 if (s.corps != null) { var d = p - s.avant; d.y = 0; float vit = d.magnitude / dt; s.elan = Mathf.MoveTowards(s.elan, couche ? 0 : Mathf.Clamp01(vit / 3), dt * 5); s.foulee += d.magnitude / s.corps.Pas; c.os = (uint)_os.Count; c.n_os = (uint)s.corps.Repos.Length; s.corps.Poser(_os, s.foulee, s.elan, couche ? 0 : tete); }
                 if (s.neuf && !(e is Door && ((Door)e).IsOpen())) { var m = Matrix4x4.TRS(Vector3.zero, q, Vector3.one); var o = e.bounds; Vector3 bas = Vector3.one * 1e9f, haut = -bas; for (int k = 0; k < 8; k++) { var y = m.MultiplyPoint3x4(o.center + Vector3.Scale(o.extents, new Vector3((k & 1) * 2 - 1, (k >> 1 & 1) * 2 - 1, (k >> 2) * 2 - 1))); bas = Vector3.Min(bas, y); haut = Vector3.Max(haut, y); }
-                    float angle = Mathf.Repeat(q.eulerAngles.y, 90); if (haut.y - bas.y < 0.6f || angle < 12 || angle > 78 || e is BaseVehicle) { c.drapeaux |= 1; c.bas[0] = bas.x; c.bas[1] = bas.y; c.bas[2] = -haut.z; c.haut[0] = haut.x; c.haut[1] = haut.y; c.haut[2] = -bas.z; } }
+                    float angle = Mathf.Repeat(q.eulerAngles.y, 90); bool trou = b != null && (b.ShortPrefabName.StartsWith("wall.frame") || b.ShortPrefabName.StartsWith("wall.doorway")); if (trou || haut.y - bas.y >= 0.6f && angle >= 12 && angle <= 78 && !(e is BaseVehicle)) Poteaux(s, c, q, b); else { c.drapeaux |= 1; c.bas[0] = bas.x; c.bas[1] = bas.y; c.bas[2] = -haut.z; c.haut[0] = haut.x; c.haut[1] = haut.y; c.haut[2] = -bas.z; } }
                 s.avant = p; _l.Add(c);
             }
-            foreach (var k in _partis) { _libres.Enqueue(_suivis[k].id); _suivis.Remove(k); } var l = _l.ToArray(); var os = _os.ToArray(); fixed (NxVChose* a = l) fixed (NxVPose* z = os) Nx.nx_vivant_choses(_v, a, (uint)l.Length, z, (uint)os.Length);
+            foreach (var k in _partis) { var s = _suivis[k]; _libres.Enqueue(s.id); if (s.poteaux != null) foreach (var i in s.poteaux) _libres.Enqueue(i); _suivis.Remove(k); } var l = _l.ToArray(); var os = _os.ToArray(); fixed (NxVChose* a = l) fixed (NxVPose* z = os) Nx.nx_vivant_choses(_v, a, (uint)l.Length, z, (uint)os.Length);
         }
 
         // --- vingt fois par seconde ---
@@ -281,9 +288,8 @@ namespace Carbon.Plugins {
             if (_v == IntPtr.Zero || !_pret) return; var t = Stopwatch.StartNew(); Relever(); Gestes(); Corps_(); double ms = t.Elapsed.TotalMilliseconds; _cout += ms; _pire = Math.Max(_pire, ms); if (++_tours % 1200 == 0) { if (_venus.Count > 0) Puts("une minute : " + (_cout / 1200).ToString("0.00", CultureInfo.InvariantCulture) + " ms par relevé, le pire " + _pire.ToString("0.0", CultureInfo.InvariantCulture) + " ms, " + _suivis.Count + " choses"); _cout = _pire = 0; }
             if (_tours % 10 == 0) { var e = Json.Lire(Nx.S(Nx.nx_vivant_etat(_v))); bool o = Json.Vrai(e, "ouvert"); var s = Json.Texte(e, "souci"); _invitation = Json.Texte(e, "invitation"); var d = o ? "« " + Json.Texte(e, "nom") + " » est ouvert" + (_invitation != "" ? " ; invitation : " + _invitation : "") + " ; " + Json.Texte(e, "formes") + " formes" : s; if (d != _dit && d != "") { _dit = d; Puts(d); if (!o && s.StartsWith("trop de murs") && _r.RayonMarche > 30) { _r.RayonMarche *= 0.7f; Puts("je resserre où l'on marche à " + _r.RayonMarche.ToString("0") + " m"); Ouvrir(); return; } } }
             // on a construit ou détruit : ses vrais murs se refont quand plus personne ne regarde
-            if (_change && Time.realtimeSinceStartup > _calme && _venus.Count == 0 && Json.Nombre(Json.Lire(Nx.S(Nx.nx_vivant_etat(_v))), "venus") == 0 && _regardent == 0) { Puts("les constructions ont changé : je redessine"); Ouvrir(); }
+            if (_change && Time.realtimeSinceStartup > _calme && _venus.Count == 0 && Json.Nombre(Json.Lire(Nx.S(Nx.nx_vivant_etat(_v))), "venus") == 0) { Puts("les constructions ont changé : je redessine"); Ouvrir(); }
         }
-        int _regardent;
         void Gestes() {
             while (true) { var p = Nx.nx_vivant_geste(_v); if (p == IntPtr.Zero) return; var g = Json.Lire(Nx.S(p)); uint q = (uint)Json.Nombre(g, "qui"); BasePlayer c; _venus.TryGetValue(q, out c);
                 switch (Json.Texte(g, "quoi")) { case "entre": if (c == null) { c = Naitre(q); if (c != null) _venus[q] = c; } Puts("un visiteur entre"); break; case "sort": if (c != null) { _venus.Remove(q); Partir(c); } Puts("un visiteur repart"); break;
