@@ -2,6 +2,7 @@
 """D'un vrai Minecraft à un jeu Godot en marche, sur Hibou (accord : nexus-banc prendre 30 hibou).
   essai-godot.py lancer MOD.jar JEU [ORDRES]   le jeu Godot (dossier importé, avec un NexusPorte), le serveur, Minecraft et son joueur devant la porte
   essai-godot.py hote JEU [ORDRES]             seulement le jeu Godot, relancé ; Minecraft reste là
+  essai-godot.py client MOD.jar                seulement Minecraft, relancé
   essai-godot.py route NOM FEUILLE             le joueur de Minecraft suit la feuille (Pilote.java), filmé ; ORDRES_GODOT= : en même temps, ce que fait le joueur du jeu Godot (essai.gd)
   essai-godot.py godot ORDRES ; photo NOM ; journal ; films NOM (le film côté Godot) ; arreter"""
 import importlib.util, os, secrets, subprocess, sys, time
@@ -21,6 +22,8 @@ def hote(jeu, ordres="attends 1"):
     print([x for x in l.splitlines() if "nexus :" in x]); return cle
 def lancer(jar, jeu, ordres="attends 1"):
     os.environ["GODOT"] = hote(jeu, ordres); env = {**os.environ, "JAR_SERVEUR": os.path.abspath(jar)}; subprocess.run([sys.executable, A / "banc.py", "servir", "monde"], env=env, check=True)
+    client(jar)
+def client(jar):
     r = subprocess.run([sys.executable, A / "banc.py", "jeu", "jeu", "--jar", os.path.abspath(jar), "--plus", str(B.T / "pilote.jar"), "--garder", "--mem", "2560", "--scenes", "vide", "--jvm=-Dpilote=/banc/jeu/pilote.txt", "--options", "guiScale:3"], capture_output=True, text=True); print(r.stdout[-600:], r.stderr[-600:]); E.poser(); print("devant la porte")
 def godot(ordres): sh("portable", f"cat > {D}/o.tmp && mv {D}/o.tmp {D}/ordres", input=ordres)
 def route(nom, feuille):
@@ -32,7 +35,7 @@ def films(nom):
     d = B.T / f"godot-{nom}"; subprocess.run(["rm", "-rf", d]); d.mkdir(); subprocess.run(["bash", "-c", f"rsync -a -e \"$(portable ssh-cmd)\" $(portable hote):{D}/sortie/ {d}/"], check=True); print(d, len(list((d / "film").glob("*.jpg"))), "images")
 if __name__ == "__main__":
     q, a = (sys.argv[1:2] or ["aide"])[0], sys.argv[2:]
-    if q in ("lancer", "hote", "route", "godot", "journal", "films"): globals()[q](*a)
+    if q in ("lancer", "client", "hote", "route", "godot", "journal", "films"): globals()[q](*a)
     elif q == "photo": E.photo(*a)
     elif q == "arreter": B.la(f"docker rm -f {C}"); subprocess.run([sys.executable, A / "banc.py", "arreter"])
     else: print(__doc__)

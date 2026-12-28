@@ -4,7 +4,7 @@ Ton jeu tourne, et il fait partie du multivers : ceux qui viennent d'un vrai Min
 
 ## En trois gestes
 
-1. Copier `addons/nexus` dans le projet ; Projet → Paramètres → Extensions → cocher **Nexus**.
+1. Dézipper `nexus-godot.zip` dans le projet (`outils/godot/compiler.sh` le fabrique) ; Projet → Paramètres → Extensions → cocher **Nexus**.
 2. Dans ta scène, ajouter un nœud **NexusPorte**, là où l'on doit arriver. La flèche bleue regarde l'endroit où l'on se tient devant ; du sol sur deux mètres.
 3. Dans l'inspecteur : **Ouvert** (personne, sur invitation, tout le monde) et **Mène à** (un code d'invitation ou le nom d'un univers ; vide, le joueur choisit devant la porte avec E).
 
@@ -32,8 +32,32 @@ func _ready():
 
 La porte montre l'autre univers. Ton joueur la passe : ton jeu continue sans lui (les visiteurs y sont toujours), il marche là-bas avec les flèches ou ZQSD et la souris, à la première personne. La porte de retour montre ton jeu ; il la repasse et reprend où il était.
 
+## Recommencer
+
+Beaucoup de jeux rechargent leur scène quand on perd. Les visiteurs restent dedans : la porte de la scène rechargée reprend l'univers, qui n'a que ce qui bouge à relire. Une **autre** scène ferme l'univers, sauf si elle a sa propre porte, qui en ouvre un nouveau.
+
+## Essayé pour de vrai
+
+Le 28/12/2026, sur un portable (Ryzen 5 5500U, puce graphique intégrée), avec deux jeux libres (MIT) pas faits pour ça. Rien changé dans leur code : un nœud porte ajouté, c'est tout.
+
+| | Starter Kit 3D Platformer (Kenney) | Platformer 3D (démo de Godot) |
+| --- | --- | --- |
+| Formes · choses qui bougent · posées | 16 · 33 · 19 | 21 · 151 · 2 923 |
+| Première visite | 54 Ko de formes | 1 image, 4 sons en plus |
+| Débit par visiteur | 12 Ko/s | 39 Ko/s |
+| Images par seconde de l'hôte, sans et avec la porte ouverte | 370 → 370 | 246 → 221 |
+
+- **Un vrai Minecraft** entre dans le jeu de Kenney, voit son personnage marcher, les pièces tourner puis disparaître quand il les prend, et ressort par la porte : 90 à 130 images par seconde en 1080p pendant qu'on filme, serveur et jeu Godot sur la même machine.
+- **Le joueur de Kenney** part dans l'usine, s'y promène, voit son jeu par la porte de retour, et rentre. Il passe aussi dans l'autre jeu Godot et y voit le robot animé.
+- **Sur invitation**, par la vraie liaison : entrée, action sur un objet, chute et sortie arrivent toutes en signaux.
+- **Depuis le jeu de Kenney, chaque genre d'univers** : l'usine, Freedoom et un monde Minecraft moddé en ligne, par la vraie liaison ; un univers du kit, une usine Satisfactory et un autre jeu Godot sur la même machine. On y entre, on y marche, on revient. LibreQuake, non (plus bas).
+- **Les trois rendus de Godot** : « compatibilité » et « Forward+ » comparés côte à côte. Freedoom est identique ; l'usine un peu plus contrastée en compatibilité. « Mobile » : le calcul des couleurs seulement.
+- **Un « recommencer »** pendant une visite : personne n'est mis dehors.
+- **Retard** de ce qui bouge : 122 ms sur la même machine, 162 ms avec 40 ms de distance (aller simple). Une plateforme sur laquelle on tient est montrée en avance, de la durée du trajet : on ne glisse pas.
+
 ## Ce qui ne passe pas
 
+- **Aller dans LibreQuake** : la porte dit « ce monde demande une version plus récente ». Il manque à l'extension le dessin de ses corps et de sa lumière peinte.
 - **Les shaders** : un visiteur ne reçoit jamais de code. On garde leur couleur et leur image.
 - **Particules, décalcomanies, sprites et textes 3D, lignes, vidéos, interface (HUD)** : rien pour l'instant. La console dit combien il y en avait.
 - **Les visages animés** (blend shapes), les squelettes de plus de 64 os.

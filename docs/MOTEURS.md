@@ -52,6 +52,12 @@ Le travail propre au moteur est de décider **ce qui bouge** sans le demander au
 
 Un seul objet à poser : la porte. Deux réglages : **qui peut venir** (personne, sur invitation, tout le monde) et **où elle mène** (vide : le joueur choisit). Tout le reste a une valeur trouvée seule. Des cases facultatives sur les objets : partagé, privé, on peut s'en servir. Ses règles restent les siennes : on ne touche ni à ses scripts ni à ses scènes.
 
+### 4. Durer
+
+- **Le jeu recommence sa scène** (on a perdu) : garder l'univers ouvert, les formes déjà données et leurs numéros ; relire seulement ce qui bouge. Sinon chaque défaite met les visiteurs dehors. Reconnaître une forme à sa ressource, jamais à l'objet qui la porte.
+- **Soixante relevés par seconde** suffisent : rien ne part plus de vingt fois. Relever à 170 coûte cher pour rien.
+- **Un niveau n'est pas mobile parce qu'il a un script.** Regarder si ce code déplace quelque chose ; sinon le sol disparaît des murs et l'univers refuse d'ouvrir.
+
 ## Les conventions, là où l'on se trompe
 
 - Mètres, **Y en haut, main droite**. Unity est main gauche : retourner Z (places, sens, triangles).
@@ -59,6 +65,7 @@ Un seul objet à poser : la porte. Deux réglages : **qui peut venir** (personne
 - Lacet : 0 regarde **+Z** et tourne vers −X. En radians, sauf `yaw` d'une porte, en degrés.
 - Faces : sens **anti-horaire** vues de devant. Godot et Unity : l'inverse.
 - Couleurs **linéaires**. Un sélecteur de couleur donne presque toujours du sRGB.
+- **Dessiner un univers visité** : le moteur peut calculer en linéaire ou directement en sRGB (Godot « compatibilité », Unity en espace « Gamma »). Mesurer d'abord : un gris 0,5 écrit par un shader sort à 188 (linéaire) ou à 128 (sRGB). Dans le second cas, ne pas convertir les images, convertir les quantités de lumière, et baisser les lampes ; sinon tout sort presque noir.
 - La boîte d'une chose solide est autour de sa place, dans les axes **du monde**. Une chose qui se téléporte porte le drapeau 2, sinon elle glisse.
 - Une taille négative (objet en miroir) ne se dit pas : graver le miroir dans les points.
 - Garder le même n° à une chose tant qu'elle vit ; ne pas le redonner aussitôt.
