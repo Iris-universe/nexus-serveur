@@ -80,6 +80,7 @@ L'arrivée refuse aussi un objet ou une bête chargée (409), au cas où l'autre
 - **Aucune image arrêtée** : le monde d'ici continue d'être joué **et dessiné** pendant que l'autre se construit à côté. `Monde` range une partie entière (monde, joueur, dessin des terrains, caméra, listes d'Immersive Portals) et l'échange avec celle du jeu ; `Monde.avec` y travaille quelques millisecondes puis la repose.
   - À chaque image, un quart de sa durée (2 à 8 ms) sert à lire les messages de l'autre serveur, un par un, puis à préparer ses terrains sans les dessiner (`Bascule.construire`, `viser`). Un message ne se coupe pas : le plus gros fait la pire image. Ce qui se verrait trop tôt (discussion, titres, écrans) attend l'échange.
   - Quand les terrains autour de lui sont prêts (`pret` : moins on en a, plus on attend, jamais d'image figée), l'échange se fait entre deux images, en quelques millisecondes : position relative, élan et regard gardés. Il naît directement à la bonne place (`Passager.situer`).
+  - **Une image dessinée de force ne compte pas** (`Bascule.forcer`, `JeuMixin`) : en changeant de dimension, Minecraft dessine l'écran d'attente au milieu de la lecture du message. Lire la suite de la file à ce moment-là mettait le joueur et le jeu dans deux mondes différents (plantage). Essai : `outils/essai-etranger.py file`, qui tient la file huit secondes (`-Dnexus.essai.file=8000`).
   - L'ancien monde se défait ensuite, un morceau par image. Deux dessins de terrains servent à tour de rôle, et les tampons d'envoi de Sodium passent d'un monde à l'autre (`Tampons`).
   - Pendant ces quelques millisecondes, `Minecraft.player` et `level` sont ceux de l'autre monde, et le joueur peut manquer : rien d'autre que le fil du jeu ne doit les lire (`Greffe` corrige Immersive Portals, qui le faisait).
   - Si le monde quitté tombe pendant la construction, on finit d'entrer dans l'autre. S'il tombe, là ou pendant la visite, ses réglages restent chargés (`ArretMixin`) : ils servent encore là où il est. Pendant ce temps le joueur est déjà dans le décor copié d'en face (`Miroir`), donc l'attente se voit peu.
@@ -352,7 +353,7 @@ Le format, les bornes, la sécurité, les mesures et les essais : [SCENE.md](SCE
 - **Ses objets restent chez lui** (§5). Ceux rapportés avant la 0.73 sont des souvenirs (`Voyage`), coffres compris, à toute profondeur.
 - **Images et droits** : les images d'un mod sont à qui les a faites. Elles partent chez les visiteurs si le mod le dit (`nexusPartage = true` dans `[modproperties.MOD]` de son `neoforge.mods.toml`) ou si l'hôte en répond (`config/nexus-partage.txt`, un nom par ligne). Sinon le bloc garde sa forme et son nom, sans image, et le journal le dit.
 - `/nexus recharger` relit le tout sans redémarrer ; les joueurs présents le voient à leur prochaine entrée.
-- Essais : `outils/essai-etranger.py` (serveur → serveur, `solo`, `refuse`), `outils/essai-jardin.py` (tous les gestes), `-Dnexus.epreuves=true` (descriptions fausses ou démesurées).
+- Essais : `outils/essai-etranger.py` (serveur → serveur, `solo`, `file`, `refuse`), `outils/essai-jardin.py` (tous les gestes), `-Dnexus.epreuves=true` (descriptions fausses ou démesurées).
 
 ### Déclarer sans Java (`Declares`, `outils/exemple-univers.py`)
 

@@ -163,10 +163,16 @@ public final class Bascule {
     /** En quittant un monde : ce bloc en était (ceux de l'autre, déjà chargés, restent). */
     static boolean reste(net.minecraft.world.level.block.entity.BlockEntity b) { Prete q = p; return !enCours || q == null || q.monde == null || b.getLevel() != q.monde.level; }
     private static Veilleur oeil; private static long sansToast, fini, travail; private static String bilan;
-    private static final boolean ESSAI = System.getProperty("nexus.essai.voyage") != null;
+    private static final boolean ESSAI = System.getProperty("nexus.essai.voyage") != null; /** Pour les essais : une fois l'échange fait, la file attend encore ce temps (ms), comme sur un PC lent. */ private static final long TENIR = Long.getLong("nexus.essai.file", 0);
 
+    /**
+     * En changeant de dimension, le jeu dessine de force une image au milieu de la lecture du message : le joueur est encore dans l'ancienne, le nouveau monde n'est pas encore posé. Lire la suite de la file (la place
+     * d'arrivée) ou échanger à ce moment-là laissait le joueur dans un monde et le jeu dans un autre : plantage. Cette image-là ne fait donc rien, la suivante reprend.
+     */
+    private static int forcees; public static void forcer(boolean debut) { forcees = Math.max(0, forcees + (debut ? 1 : -1)); }
     /** Une image vient d'être finie : le reste de son temps sert à l'autre monde. */
     private static void image() {
+        if (forcees > 0) return;
         Minecraft mc = Minecraft.getInstance(); Prete q = p; long t = maintenant(); if (mc.level == null || mc.player == null) { Fluidite.rien(); Fondu.oublier(); suite = null; bilan = null; if (q == null && !ruines.isEmpty()) ruines.poll().run(); return; }
         boolean calme = q == null && suite == null && ruines.isEmpty() && bilan == null; float image = Fluidite.image(calme ? -1 : q == null || bilan != null && q.demande == 0 ? 2 : q.demande == 0 ? 0 : 1);
         if (ESSAI) { if (enRoute()) { vues++; if (mc.player.getMainHandItem().isEmpty()) vides++; } else vues = vides = 0; }
@@ -174,7 +180,7 @@ public final class Bascule {
         if (calme) { oeil = eteindre(oeil); if (reserve == null) { reserve = dessin(mc); Tampons.davance(); } travail = 0; return; }
         if (bilan != null && t - fini > 2000 && ruines.isEmpty() || bilan != null && q != null && q.demande > 0) { JOURNAL.info("{}, au plus {} ms de travail dans une image | {}", bilan, travail / 1_000_000, Fluidite.bilan()); bilan = null; Fluidite.recommencer(); travail = 0; }
         if (oeil == null) oeil = new Veilleur("Image arrêtée", Thread.currentThread(), () -> false, 8, 40, 100); oeil.bat(); long fin = System.nanoTime() + (long) (Math.clamp(image * .25, MOINS, PLUS) * (q != null && q.presse ? 3 : 1) * 1e6);
-        if (suite != null) { vider(suite, fin); return; }
+        if (suite != null) { if (t - fini >= TENIR) vider(suite, fin); return; }
         if (q != null && q.entre > 0) { try { construire(mc, q, fin); } catch (Throwable e) { JOURNAL.error("Préparer {}", q.adresse, e); Seuil.prepare = false; enCours = false; if (p == q) rate(q, "il n'a pas pu être préparé"); return; } if (p == q && pret(mc, q)) echanger(mc, q); return; }
         if (!ruines.isEmpty()) { chrono("ranger", ruines.poll()); return; }
         if (q != null && q.seuil != null && reserve == null) { chrono("dessin", () -> reserve = dessin(mc)); return; }

@@ -2,6 +2,7 @@
 """Un joueur au modpack ordinaire passe la porte d'un univers dont il n'a ni les blocs ni les bêtes (exemples/jardin), les mains vides, et retrouve ses affaires en revenant.
   essai-etranger.py [--garder]    d'un serveur à l'autre : voir par la porte, passer, changer de monde, revenir (ses objets de là-bas y sont restés), y retourner (il les retrouve). --garder : laisse tout tourner, pour essai-jardin.py
   essai-etranger.py solo          la même chose depuis son monde solo ouvert au multivers
+  essai-etranger.py file          à peine arrivé, son hôte l'envoie dans une autre dimension pendant que son jeu n'a pas fini de lire les messages d'arrivée (la file est tenue 8 s, comme sur un PC lent)
   essai-etranger.py refuse        l'hôte garde sa liste blanche : le même joueur reste dehors, chez lui, avec son sac
 L'univers visité a toujours une liste blanche dont le joueur n'est pas ; sauf avec « refuse », son hôte laisse entrer ceux qui passent une porte (/nexus multivers visiteurs true).
 UNIVERS=dossier, MODS=jar,jar : un autre univers à visiter ; DIM=, MOT= et OBJET= : sa dimension, son espace de noms, un objet à en rapporter. JARJOUEUR= : le mod du joueur, s'il n'est pas le dernier construit.
@@ -9,14 +10,14 @@ Environ 2 min ; images dans /tmp/nexus-vue. Réserver nexus-banc."""
 import gzip, importlib.util, json, os, re, shutil, subprocess, sys, time
 from pathlib import Path
 R = Path(__file__).resolve().parent.parent; s = importlib.util.spec_from_file_location("m", R / "outils/essai-multivers.py"); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); v = m.v; rcon, attendre, ok = v.rcon, v.attendre, v.ok
-SOLO = "solo" in sys.argv; GARDER = "--garder" in sys.argv; REFUSE = "refuse" in sys.argv; U = Path(os.environ.get("UNIVERS", R / "exemples/jardin")); DIM = os.environ.get("DIM", "jardin:jour"); MOT = os.environ.get("MOT", "jardin"); OBJET = os.environ.get("OBJET", "jardin:lanterne"); XZ = int(os.environ.get("XZ", "8"))
+SOLO = "solo" in sys.argv; GARDER = "--garder" in sys.argv; REFUSE = "refuse" in sys.argv; FILE = "file" in sys.argv; U = Path(os.environ.get("UNIVERS", R / "exemples/jardin")); DIM = os.environ.get("DIM", "jardin:jour"); MOT = os.environ.get("MOT", "jardin"); OBJET = os.environ.get("OBJET", "jardin:lanterne"); XZ = int(os.environ.get("XZ", "8"))
 JEU = Path.home() / ".cache/nexus-client/jeu"; V = Path("/tmp/nexus-vue"); L = JEU / "logs/latest.log"; t0 = time.time(); E = {**os.environ, "DISPLAY": ":93"}; nom = "solo" if SOLO else "serveur"
 def x(*a): subprocess.run(["xdotool", *map(str, a)], env=E)
 def photo(n): subprocess.run([R / "outils/vue.sh", "photo", f"{MOT}-{nom}-{n}"])
 def journal(): return L.read_text(errors="replace") if L.exists() else ""
 def fin(sig="-TERM"): subprocess.run(["pkill", sig, "-f", f"gameDir {JEU}"])
 def jeu(**k):
-    L.unlink(missing_ok=True); subprocess.Popen([R / "outils/vrai-client.sh"], env={**E, "MEMOIRE": f"-Dnexus.essai.voyage=1,-Dnexus.salon={m.SALON},-Dnexus.lien.sanslocal=true,-Xmx2200m", **({"JAR": os.environ["JARJOUEUR"]} if "JARJOUEUR" in os.environ else {}), **k}, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    L.unlink(missing_ok=True); subprocess.Popen([R / "outils/vrai-client.sh"], env={**E, "MEMOIRE": f"-Dnexus.essai.voyage=1,-Dnexus.salon={m.SALON},-Dnexus.lien.sanslocal=true,{'-Dnexus.essai.file=8000,' if FILE else ''}-Xmx2200m", **({"JAR": os.environ["JARJOUEUR"]} if "JARJOUEUR" in os.environ else {}), **k}, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 la = lambda q: "Essai" in rcon(q, "list"); liste = lambda q: rcon(q, "nexus multivers liste"); sac = lambda q: rcon(q, "data get entity Essai Inventory"); vivant = lambda: subprocess.run(["pgrep", "-f", f"gameDir {JEU}"], capture_output=True).returncode == 0
 def finir(): photo("fin"); fin(); [rcon(q, "stop") for q in v.S if v.P[q].poll() is None]; [v.P[q].wait(60) for q in v.S]; print(f"{len(v.FAUTES)} échec(s), {time.time() - t0:.0f} s"); sys.exit(bool(v.FAUTES))
 def vital(n, r, plus=""): ok(n, r, plus); r or (print("\n".join(l[:260] for l in journal().splitlines() if re.search("pions|Crash|raté|rror.*nexus|disconnect", l) and "mod file" not in l and "DBG" not in l)[-2500:]), finir())
@@ -44,7 +45,11 @@ if REFUSE:
 vital("en s'approchant, il reçoit de quoi le voir", attendre(lambda: "Univers prêt" in journal(), 25)); ok("les vrais blocs de là-bas sont dans la porte", attendre(decor, 30)); time.sleep(6); photo("porte"); ok("son jeu tient", vivant())
 if SOLO: x("keydown", "w"); passe = attendre(lambda: la("b"), 25); x("keyup", "w")
 else: rcon("a", "tp Essai 8 -60 8"); passe = attendre(lambda: la("b"), 40)
-vital("il est chez lui", passe); time.sleep(3); photo("chezlui"); ok("à la bonne place, au sol", DIM in rcon("b", "data get entity Essai Dimension"), rcon("b", "data get entity Essai Dimension", "data get entity Essai Pos")); ok("les mains vides", "Slot" not in sac("b"), sac("b"))
+vital("il est chez lui", passe)
+if FILE:
+    vital("l'échange est fait", attendre(lambda: "Échangé avec" in journal(), 80)); time.sleep(1); rcon("b", "execute in minecraft:overworld run tp Essai 8 -60 2 0 0"); arrivee = lambda: journal().split("Échangé avec", 1)[1]
+    vital("le changement de dimension était bien dans la file", attendre(lambda: re.search(r"Bascule.*ClientboundRespawnPacket", arrivee()), 40)); time.sleep(8); ok("son jeu tient", vivant()); ok("aucun monde dépareillé", "The player level is not the same" not in arrivee()); ok("il est dans l'autre dimension, au bon endroit", la("b") and "minecraft:overworld" in rcon("b", "data get entity Essai Dimension"), rcon("b", "data get entity Essai Pos")); photo("file"); finir()
+time.sleep(3); photo("chezlui"); ok("à la bonne place, au sol", DIM in rcon("b", "data get entity Essai Dimension"), rcon("b", "data get entity Essai Dimension", "data get entity Essai Pos")); ok("les mains vides", "Slot" not in sac("b"), sac("b"))
 if not SOLO: ok("et n'est plus chez Alice", attendre(lambda: not la("a"), 15))
 if GARDER: print(f"gardé ({time.time() - t0:.0f} s)", flush=True); os._exit(bool(v.FAUTES))
 rcon("b", f"give Essai {OBJET} 5", f'give Essai minecraft:chest[minecraft:container=[{{slot:0,item:{{id:"{OBJET}",count:3}}}}]]'); time.sleep(1); ok("il prend cinq choses de là-bas, et trois dans un coffre", sac("b").count(OBJET) == 2, sac("b"))
