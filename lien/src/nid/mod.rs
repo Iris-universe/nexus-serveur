@@ -30,7 +30,7 @@ pub struct Hote {
     voyage: (String, String, String),
     /// En route vers cet univers, sous ce numéro : il dort ici jusqu'à la réponse.
     route: Option<(String, String)>,
-    recus: Vec<String>, refuses: Vec<String>, voisins: HashMap<String, Voisin>, pub rep: Value, vu: Instant, lieu: Option<String>, plan: Option<plan::Plan>, venu: String, bouge: Option<Value>, montre: Value, sec: Option<i64>, coupe: Option<Instant>, sauve: Instant, sortie: Vec<Value>, demande: Instant, nouvelles: Instant,
+    recus: Vec<String>, refuses: Vec<String>, voisins: HashMap<String, Voisin>, pub rep: Value, vu: Instant, lieu: Option<String>, plan: Option<plan::Plan>, venu: String, /** Son ordre, pas encore parti ; puis celui que son corps suit. */ bouge: Option<Value>, suivi: Option<Value>, montre: Value, sec: Option<i64>, coupe: Option<Instant>, sauve: Instant, sortie: Vec<Value>, demande: Instant, nouvelles: Instant,
 }
 fn t<'a>(v: &'a Value, k: &str) -> &'a str { v.get(k).and_then(Value::as_str).unwrap_or("") }
 fn noms(v: &Value, k: &str) -> Vec<String> { v.get(k).and_then(Value::as_array).map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default() }
@@ -43,7 +43,7 @@ impl Hote {
     /// Err : le fichier est là mais ne se lit pas. On n'écrit alors rien dessus : il y est peut-être.
     pub fn ouvrir(f: &Path) -> Result<Hote, String> {
         tic::limites(PREND); let il = Instant::now();
-        let mut h = Hote { f: f.into(), lui: None, voyage: Default::default(), route: None, recus: vec![], refuses: vec![], voisins: HashMap::new(), rep: Value::Null, vu: il, lieu: None, plan: None, venu: String::new(), bouge: None, montre: Value::Null, sec: None, coupe: None, sauve: il, sortie: vec![], demande: il, nouvelles: il };
+        let mut h = Hote { f: f.into(), lui: None, voyage: Default::default(), route: None, recus: vec![], refuses: vec![], voisins: HashMap::new(), rep: Value::Null, vu: il, lieu: None, plan: None, venu: String::new(), bouge: None, suivi: None, montre: Value::Null, sec: None, coupe: None, sauve: il, sortie: vec![], demande: il, nouvelles: il };
         let b = match std::fs::read_to_string(f) { Ok(b) => b, Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(h), Err(e) => return Err(e.to_string()) };
         let o: Value = serde_json::from_str(&b).map_err(|e| e.to_string())?; h.recus = noms(&o, "recus"); h.refuses = noms(&o, "refuses");
         if let Some(x) = o.get("tic").and_then(Value::as_str) { let mut l = Lui::lire(x).ok_or("son fichier ne se lit pas")?; l.arrivee = false; h.lui = Some(l); h.voyage = (t(&o, "n").into(), t(&o, "maison").into(), t(&o, "nid").into()); if let Some(r) = o.get("route").filter(|r| r.is_object()) { h.route = Some((t(r, "vers").into(), t(r, "h").into())); } }
@@ -93,7 +93,7 @@ impl Hote {
         let mut l: Vec<_> = noms(&self.rep, if perdu { "passages" } else { "portes" }).into_iter().filter(|u| self.voisins.get(u).is_some_and(|v| v.t.elapsed().as_secs_f64() < FRAIS && v.prend >= taille)).map(|u| (self.nom(&u), u)).collect(); l.sort(); l
     }
     pub fn tourner(&mut self, arret: bool) {
-        if !self.ici() { return; } let maintenant = Instant::now(); let mut l = self.lui.take().unwrap();
+        self.suivi = None; if !self.ici() { return; } let maintenant = Instant::now(); let mut l = self.lui.take().unwrap();
         let p = l.etat.n("propre") + maintenant.duration_since(l.t).as_secs_f64().min(60.0); l.etat.mettre("propre", V::N(p)); l.t = maintenant; let (h, m) = tic::heure(&l.etat); let ouv = self.ouverts(ticz::z(&l.texte()).len());
         let horloge = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64()); let d = tic::py_mod(l.etat.n("ne") + l.etat.n("propre") + l.etat.n("fuseau") - horloge, 60.0); if self.sec.is_none_or(|s| tic::py_mod(d - s as f64, 60.0).min(tic::py_mod(s as f64 - d, 60.0)) > 1.0) { self.sec = Some((d.round_ties_even() as i64).rem_euclid(60)); }
         let lieux = if self.vivant() { noms(&self.rep, "lieux") } else { vec![] }; if !self.lieu.as_ref().is_some_and(|x| lieux.contains(x)) { self.lieu = lieux.first().cloned(); }
@@ -146,12 +146,19 @@ impl Hote {
         if let Some((u, h)) = self.route.clone() { if self.demande.elapsed().as_secs() >= 4 { self.demande = Instant::now(); self.envoyer(&u, json!({"t": "as-tu", "h": h})); } }
         if self.ici() && !self.voyage.1.is_empty() && self.nouvelles.elapsed().as_secs() >= 60 { self.nouvelles = Instant::now(); let (n, maison, _) = self.voyage.clone(); self.envoyer(&maison, json!({"t": "ici", "n": n})); }
         let k = self.sortie.len().min(8); let courrier: Vec<Value> = self.sortie.drain(..k).collect(); let ici = self.ici();
-        let mut m = json!({"ici": ici, "lieu": if ici { self.lieu.clone().unwrap_or_default() } else { String::new() }, "venu": self.venu, "courrier": courrier, "montre": if ici { self.montre.clone() } else { Value::Null }}); if let Some((u, _)) = &self.route { m["route"] = json!(u); } if let Some(b) = self.bouge.take() { m["bouge"] = b; } m
+        let mut m = json!({"ici": ici, "lieu": if ici { self.lieu.clone().unwrap_or_default() } else { String::new() }, "venu": self.venu, "courrier": courrier, "montre": if ici { self.montre.clone() } else { Value::Null }}); if let Some((u, _)) = &self.route { m["route"] = json!(u); } if let Some(b) = self.bouge.take() { self.suivi = Some(b); } if let (true, Some(b)) = (ici, &self.suivi) { m["bouge"] = b.clone(); } m
     }
     pub fn reponse(&mut self, r: Value) {
         self.rep = r; self.vu = Instant::now(); self.replacer(); let vide = |k: &str| noms(&self.rep, k).is_empty(); self.coupe = if self.ici() && !vide("lieux") && vide("portes") { self.coupe.or(Some(Instant::now())) } else { None };
         for c in self.rep.get("courrier").and_then(Value::as_array).cloned().unwrap_or_default().iter().take(64) { let de = t(c, "de").to_string(); if let (true, Some(m)) = (nom_bon(&de), c.get("msg").filter(|m| m.is_object())) { self.recevoir(&de, m); } }
     }
+    fn parler(&mut self, jeu: &mut dyn FnMut(&Value) -> Option<Value>) {
+        let m = self.battement(); match jeu(&m) { Some(r) => self.reponse(r), None => { // un oui perdu serait redemandé ; on le redit quand même
+            for c in m["courrier"].as_array().into_iter().flatten() { if matches!(t(&c["msg"], "t"), "recu" | "refus") { self.sortie.insert(0, c.clone()); } } } }
+    }
+    /// Il décide, et son ordre part tout de suite. Au prochain battement, le jeu dit donc ce que CET ordre a fait ; parti une seconde plus tard,
+    /// il se verrait toujours répondre pour l'ordre d'avant, et n'apprendrait pas ce que font ses gestes.
+    fn vivre_une_seconde(&mut self, arret: bool, jeu: &mut dyn FnMut(&Value) -> Option<Value>) { self.tourner(arret); if self.bouge.is_some() && self.rep.get("moteur").is_some_and(|m| m.is_array()) { self.parler(jeu); } }
     /// Ses nouvelles à ceux dont la porte est ouverte : il y a une place ici, ou non.
     pub fn diffuser(&mut self) { let (prend, force) = (if self.occupe() { 0 } else { PREND }, self.force()); for u in noms(&self.rep, "entrees").into_iter().take(16) { self.envoyer(&u, json!({"t": "fiche", "prend": prend, "caps": ["z", "jeu"], "force": force})); } }
 }
@@ -170,10 +177,7 @@ pub fn vivre() -> i32 {
     let (ouvert, fin) = channel::<()>(); std::thread::spawn(move || { let mut b = [0u8; 256]; let mut i = std::io::stdin(); while matches!(i.read(&mut b), Ok(n) if n > 0) {} drop(ouvert); });
     let mut n = 0u64; eprintln!("nid prêt{}", if h.occupe() { ", Tic y dormait" } else { "" });
     loop {
-        let m = h.battement(); let courrier = m["courrier"].clone();
-        match demander(port, &cle, &m) { Some(r) => h.reponse(r), None => { // un oui perdu serait redemandé ; on le redit quand même
-            for c in courrier.as_array().into_iter().flatten() { if matches!(t(&c["msg"], "t"), "recu" | "refus") { h.sortie.insert(0, c.clone()); } } } }
-        let arret = h.rep.get("arret").and_then(Value::as_bool).unwrap_or(false); h.tourner(arret); if n % 5 == 0 { h.diffuser(); } n += 1;
+        h.parler(&mut |m| demander(port, &cle, m)); let arret = h.rep.get("arret").and_then(Value::as_bool).unwrap_or(false); h.vivre_une_seconde(arret, &mut |m| demander(port, &cle, m)); if n % 5 == 0 { h.diffuser(); } n += 1;
         if !attendre(&fin, if arret || !h.sortie.is_empty() { 250 } else { 1000 }) { break; }
     }
     if h.occupe() { let _ = h.sauver(); } 0
@@ -209,6 +213,16 @@ mod essais {
     #[test] fn dans_un_corps_que_le_jeu_mene() {
         let d = dossier(); let mut h = Hote::ouvrir(&d.join("hote.json")).unwrap(); let prog = "TIC 3\ng 1\nne 1796209200\npropre 0\nfuseau 3600\n%%\n(si suit (fait \"bouge\" suit))\n(fait \"montrer\" \"attend\")\n"; let mut m = tic_msg("00000000000000ab"); m["fichier"] = json!(ticz::json_z(prog)); h.recevoir("m", &m);
         h.reponse(json!({"moi": "a", "lieux": ["univers"], "ecran": "", "moteur": [["x", 0, 0], ["y", 0, 0], ["z", 0, 0]], "suit": [["x", 40], ["z", -9e9]]})); h.tourner(false); assert_eq!(h.battement()["bouge"], json!([["x", 40.0], ["z", -4000.0]])); std::fs::remove_dir_all(d).unwrap();
+    }
+    /// Un jeu qui répond comme les vrais : ce que son corps a fait depuis le dernier battement, avec l'ordre qu'il avait. Ce qu'on dit à Tic est ce que son DERNIER ordre a fait.
+    #[test] fn l_ordre_et_sa_reponse_vont_ensemble() {
+        let d = dossier(); let mut h = Hote::ouvrir(&d.join("hote.json")).unwrap(); let prog = "TIC 3\ng 1\nne 1796209200\npropre 0\nfuseau 3600\nk 0\n%%\n(mets k (si (> k 50) (- k 43) (+ k 17)))\n(fait \"bouge\" (liste (liste \"x\" k)))\n(fait \"montrer\" \"attend\")\n"; let mut m = tic_msg("00000000000000ab"); m["fichier"] = json!(ticz::json_z(prog)); h.recevoir("m", &m); assert!(h.ici());
+        let (ordre, temps) = (std::cell::Cell::new(0.0), std::cell::Cell::new(0.0)); let mut jeu = |m: &Value| { let f = ordre.get() * temps.take(); ordre.set(m["bouge"][0][1].as_f64().unwrap_or(0.0)); Some(json!({"moi": "a", "lieux": ["univers"], "ecran": "", "moteur": [["x", f, 0]]})) };
+        for n in 0..20 {
+            let k = h.lui.as_ref().unwrap().etat.n("k"); h.parler(&mut jeu); assert_eq!(h.rep["moteur"][0][1], json!(k), "tour {n}"); if n > 0 { assert_eq!(ordre.get(), k, "entre les deux battements, son corps continue"); }
+            h.vivre_une_seconde(false, &mut jeu); assert_eq!(ordre.get(), h.lui.as_ref().unwrap().etat.n("k"), "son ordre est déjà parti"); temps.set(1.0);
+        }
+        h.lui = None; assert!(h.battement().get("bouge").is_none(), "parti, plus d'ordre"); std::fs::remove_dir_all(d).unwrap();
     }
     #[test] fn on_ne_lui_fait_pas_avaler_n_importe_quoi() {
         let d = dossier(); let mut h = Hote::ouvrir(&d.join("hote.json")).unwrap(); let mut m = tic_msg("00000000000000cc"); m["fichier"] = json!(ticz::json_z(&"a".repeat(900_000))); h.recevoir("x", &m); assert!(!h.occupe()); h.recevoir("x", &tic_msg("00000000000000cc")); assert!(!h.occupe(), "un numéro refusé entre quand même");

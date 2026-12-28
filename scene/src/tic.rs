@@ -111,7 +111,7 @@ impl Nid {
             self.avant = (p, h); self.veut = [0.0; 3]; self.voulu = h;
             for q in o["bouge"].as_array().into_iter().flatten().take(8) { if let (Some(i), Some(x)) = (AXES.iter().position(|a| q[0] == *a), q[1].as_f64()) { if axes.contains(&i) && x.is_finite() { self.veut[i] = x.clamp(-100.0, 100.0); } } }
         }
-        self.bruit *= 0.6; (r, sortie)
+        self.bruit *= 0.6f64.powf(dt.clamp(0.0, 3.0)); /* deux battements coup sur coup ne l'éteignent pas plus vite */ (r, sortie)
     }
 
     // ── son corps, soixante fois par seconde ──
