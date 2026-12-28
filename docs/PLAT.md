@@ -65,10 +65,10 @@ Portable à puce graphique **intégrée** (Ryzen 5 5500U), vrai Minecraft avec t
 | On s'aplatit, par le bout | 190 à 253 | 58 à 105 | 36 à 252 ms |
 | On s'aplatit, de face | 236 | 92 | 21 ms |
 | Le cadre grandit | 174 | 52 | 57 ms |
-| Le logiciel, en dessinant | 224 à 234 | 68 à 76 | 22 à 26 ms |
-| Tourner autour des portes, dehors | 120 à 130 | 52 à 56 | 87 ms |
+| Le logiciel, en dessinant | 224 à 234 | 68 à 81 | 22 à 96 ms |
+| Tourner autour des portes, dehors | 120 à 194 | 52 à 78 | 23 à 87 ms, un à-coup |
 
-- Une fois sur sept environ, une image a duré plus que 100 ms (252 ms au passage, 1,2 s en découvrant le logiciel juste après le lancement du jeu). Cause pas trouvée.
+- Deux films sur une vingtaine ont eu un à-coup : 252 ms à un passage, et 1,2 s en découvrant le logiciel juste après le lancement du jeu (refait ensuite : 23 ms). Cause pas trouvée.
 - Logiciel : de la souris à l'image, **1 à 29 ms**, l'univers sur le même PC ; de loin, ajouter l'aller-retour du réseau. Une ligne qu'on trace : 25 à 60 images par seconde et 200 à 250 Ko/s au plus ; immobile : rien. Première image : 50 à 80 Ko.
 - Lire l'écran prend 1,6 à 2,6 ms, 20 fois par seconde au moins ; le serveur prend 10 % d'un cœur, la boîte 75 Mo.
 
@@ -76,6 +76,7 @@ Portable à puce graphique **intégrée** (Ryzen 5 5500U), vrai Minecraft avec t
 
 - Une vidéo ou un jeu plein écran dans le logiciel : tout change à chaque image, ce serait lourd. Il faudrait un vrai codec.
 - Le son du logiciel, le copier-coller, enregistrer un fichier, choisir son logiciel depuis le jeu.
+- « É » tapé par le robot arrive en « é » (les autres majuscules passent) : à vérifier avec un vrai clavier.
 - Essayé avec un robot, pas à la main ; deux voyageurs, mais un seul vrai Minecraft.
 
 ## Refaire les essais
