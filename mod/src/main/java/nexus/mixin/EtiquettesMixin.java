@@ -15,5 +15,5 @@ abstract class EtiquettesMixin {
     private boolean nexus$pareil(boolean memoire, RegistryAccess a) { return memoire || nexus.client.Bascule.memesEtiquettes(tags, a); }
     /** Les pions, eux, ne sont à personne d'autre : ils prennent toujours les leurs. */
     @org.spongepowered.asm.mixin.injection.Inject(method = "updateTags", at = @At("TAIL"))
-    private void nexus$pions(RegistryAccess a, boolean memoire, org.spongepowered.asm.mixin.injection.callback.CallbackInfo c) { nexus.pions.client.Etiquettes.poser(tags); }
+    private void nexus$pions(RegistryAccess a, boolean memoire, org.spongepowered.asm.mixin.injection.callback.CallbackInfo c) { if (!nexus.client.Escale.lit()) nexus.pions.client.Etiquettes.poser(tags); }
 }

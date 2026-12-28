@@ -9,6 +9,7 @@
   "client": ["LiaisonMixin", "AnnoncesMixin", "ReglagesMixin", "DonneesMixin", "JeuMixin", "PartieMixin", "CommunMixin", "RecettesMixin", "EtiquettesMixin", "DessinMixin", "EntreeMixin", "TamponsMixin", "DeplacementsMixin", "ArretMixin", "CielMixin", "NuagesMixin", "LumiereMixin", "ObjetMixin", "ListesMixin", "ChaleurMixin", "PionCartesMixin", "PionListesMixin", "PionTerrainMixin", "PionCielMixin", "PionEffetMixin",
     "VueMixin", "CreaturesMixin", "ParticulesMixin", "MachinesMixin", "DebitMixin",
     "AilleursMixin", "AilleursCameraMixin", "AilleursTouchesMixin", "EcouteMixin", "AilleursAvisMixin", "AilleursContoursMixin", "AilleursCorpsMixin", "AilleursRegardMixin", "EcransMixin",
-    "VoieMixin", "MorceauxMixin"],
+    "VoieMixin", "MorceauxMixin",
+    "EscaleMixin", "EscaleAccordMixin", "EscaleReglageMixin", "EscaleEntreeMixin", "ParureMixin"],
   "injectors": {"defaultRequire": 1}
 }

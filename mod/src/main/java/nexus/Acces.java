@@ -16,6 +16,8 @@ import net.neoforged.neoforge.event.entity.player.PlayerRespawnPositionEvent;
  * Tout chemin qui n'est pas une porte du nexus (Nether, End, autre mod, commande) compte comme « simple ».
  */
 public final class Acces {
+    /** L'adresse d'un monde Bedrock, telle que la passerelle la comprend (client/Traducteur). */
+    public static boolean bedrock(String a) { if (a.length() > 90 || !a.matches("(nethernet-lan://)?[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?:\\d{1,5}")) return false; int p = Integer.parseInt(a.substring(a.lastIndexOf(':') + 1)); return p > 0 && p < 65536; }
     public static final String SIMPLE = "simple", TABLETTE = "tablette", /** Au bout d'un univers traversé (Couloirs). */ COULOIR = "couloir";
     record Regle(Set<String> entrer, Set<String> sortir) {}
     private static Map<String, Regle> regles = Map.of();

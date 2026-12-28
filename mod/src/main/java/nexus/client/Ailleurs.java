@@ -43,11 +43,19 @@ public final class Ailleurs {
     private static final String FAILLE = "faille";
     private static final Map<String, Chez> CHEZ = new HashMap<>(); private static List<Porte> portes = List.of(); private static Set<UUID> absents = Set.of(); private static final Path CACHE = Path.of("nexus", "scenes");
 
+    /** L'ouverture d'une porte, dans son plan : demi-largeur, hauteur, contour (x, y), et ses triangles quand il n'est pas convexe. */
+    record Forme(float w, float h, float[] c, int[] tr) {
+        static Forme de(Porte p) {
+            Failles.Vue f = p.faille() ? Failles.vue(p) : null; if (f != null) return new Forme(f.c.moitie, f.c.haut, f.c.a(f.k(), null), f.c.triangles);
+            if (p.grande()) { float w = p.largeur() / 2f, h = p.hauteur(); return new Forme(w, h, new float[]{-w, 0, w, 0, w, h, -w, h}, null); }
+            float w = .775f; float[] c = new float[56]; for (int i = 0; i < 28; i++) { c[i * 2] = w * Mth.cos(i * Mth.TWO_PI / 28); c[i * 2 + 1] = 1.3f + 1.172f * Mth.sin(i * Mth.TWO_PI / 28); } return new Forme(w, 2.48f, c, null);
+        }
+    }
     /** Un cadre vu des deux mondes : la même porte, ici et là-bas. */
     private record Cadre(Vec3 ici, double tour, Vector3d la, Peintre.Porte porte, float moitie, float haut) {
         static Cadre de(Porte p, Chez s, String nom) {
-            Scene.Porte q = s.lieu(nom); if (q == null) return null; double y = java.lang.Math.toRadians(q.yaw()); float w, h; float[] c; int[] tr = null; Failles.Vue f = p.faille() ? Failles.vue(p) : null;
-            if (f != null) { w = f.c.moitie; h = f.c.haut; c = f.c.a(f.k(), null); tr = f.c.triangles; } else if (p.grande()) { w = p.largeur() / 2f; h = p.hauteur(); c = new float[]{-w, 0, w, 0, w, h, -w, h}; } else { w = .775f; h = 2.48f; c = new float[56]; for (int i = 0; i < 28; i++) { c[i * 2] = w * Mth.cos(i * Mth.TWO_PI / 28); c[i * 2 + 1] = 1.3f + 1.172f * Mth.sin(i * Mth.TWO_PI / 28); } }
+            Scene.Porte q = s.lieu(nom); if (q == null) return null; double y = java.lang.Math.toRadians(q.yaw()); float w, h; float[] c; int[] tr = null; Forme f = Forme.de(p);
+            w = f.w; h = f.h; c = f.c; tr = f.tr;
             Vector3d la = new Vector3d(q.p()[0], q.p()[1], q.p()[2]); return new Cadre(p.position(), java.lang.Math.toRadians(p.getYRot()) - y, la, new Peintre.Porte(la, new Vector3f((float) java.lang.Math.cos(y), 0, (float) java.lang.Math.sin(y)), new Vector3f((float) -java.lang.Math.sin(y), 0, (float) java.lang.Math.cos(y)), c, tr), w, h);
         }
         /** D'une scène à une autre, par une faille. */
@@ -147,9 +155,9 @@ public final class Ailleurs {
     private static boolean entendre(Chez c, Matrix4f m, float son) { Fente f = fente; if (f == null || f.mc || f.fin == 0 || f.v.d.fermee() || c != f.autre() || !f.prete()) return false; Cadre q = Cadre.entre(f.ici(), f.dela(), f.v.c, 1); c.oreille.trou = new nexus.scene.Ouie.Trou(new Vector3d(q.la).add(0, 1.2, 0), new Vector3d(q.porte.droite()), new Vector3d(0, 1, 0), q.moitie, 1.15); c.oreille.tour(c.v, q.vue(cadre.vue(m)), q.versLa(new Vec3(oeil.x, oeil.y, oeil.z)), son); return true; }
 
     // --- ce que dit le serveur ----------------------------------------------------------------------------------------------------
-    public static void viser(String e) { if (!e.startsWith("scene:") || e.indexOf('|') < 0) return; Chez c = CHEZ.get(e); if (c == null) { if (CHEZ.size() >= 4) return; CHEZ.put(e, c = new Chez(e)); joindre(c); } c.vu = net.minecraft.Util.getMillis(); }
+    public static void viser(String e) { if (e.startsWith(Escale.ENTREE)) { Escale.viser(e); return; } if (!e.startsWith("scene:") || e.indexOf('|') < 0) return; Chez c = CHEZ.get(e); if (c == null) { if (CHEZ.size() >= 4) return; CHEZ.put(e, c = new Chez(e)); joindre(c); } c.vu = net.minecraft.Util.getMillis(); }
     public static void absents(List<UUID> l) { absents = Set.copyOf(l); }
-    /** Le serveur ne nous a pas laissé passer. */ public static void refuse() { if (dedans != null) revenir(false, "refusé"); }
+    /** Le serveur ne nous a pas laissé passer. */ public static void refuse() { Escale.refuse(); if (dedans != null) revenir(false, "refusé"); }
     /** « scene:lien:CLÉ/PASSE|porte » : l'adresse sans ce qui suit, et le laissez-passer d'un univers sur invitation. */
     private static String sansPasse(String e) { e = e.substring(0, e.indexOf('|')); int k = e.indexOf('/'); return k < 0 ? e : e.substring(0, k); }
     private static String passe(String e) { e = e.substring(0, e.indexOf('|')); int k = e.indexOf('/'); return k < 0 ? "" : e.substring(k + 1); }
@@ -163,7 +171,7 @@ public final class Ailleurs {
     }
     static boolean prive(InetAddress i) { byte[] b = i.getAddress(); int x = b[0] & 255, y = b[1] & 255; return i.isLoopbackAddress() || i.isAnyLocalAddress() || i.isLinkLocalAddress() || i.isSiteLocalAddress() || i.isMulticastAddress() || b.length == 4 && (x == 0 || x == 100 && y >= 64 && y < 128 || x >= 224) || b.length == 16 && ((x & 0xFE) == 0xFC || x == 0 && y == 0 || x == 0x20 && y == 2 || x == 0 && y == 0x64); }
     /** Le serveur où l'on joue est lui-même chez nous : il peut nous envoyer à côté de lui. Par une liaison, 127.0.0.1 est quelqu'un d'autre. */
-    private static boolean chezNous() { Minecraft mc = mc(); if (mc.getSingleplayerServer() != null) return true; return mc.getConnection() != null && mc.getConnection().getConnection().getRemoteAddress() instanceof InetSocketAddress s && s.getAddress() != null && prive(s.getAddress()) && !Maison.parLien(s.getPort()); }
+    static boolean chezNous() { Minecraft mc = mc(); if (mc.getSingleplayerServer() != null) return true; return mc.getConnection() != null && mc.getConnection().getConnection().getRemoteAddress() instanceof InetSocketAddress s && s.getAddress() != null && prive(s.getAddress()) && !Maison.parLien(s.getPort()); }
     /** Ce qui nous désigne chez cet univers-là, pour y retrouver notre partie : un nom tiré d'un secret gardé ici, différent partout, donc rien qui nous suive d'un univers à l'autre. */
     private static String chezEux(String entree) {
         try { Path f = Path.of("nexus", "voyageur.cle"); byte[] k; synchronized (Ailleurs.class) { if (secret == null) { if (java.nio.file.Files.isRegularFile(f)) secret = java.nio.file.Files.readAllBytes(f); if (secret == null || secret.length != 32) { secret = new byte[32]; new java.security.SecureRandom().nextBytes(secret); java.nio.file.Files.createDirectories(f.getParent()); java.nio.file.Files.write(f, secret); } } k = secret; }
@@ -246,8 +254,10 @@ public final class Ailleurs {
     private static Vec3 normale() { double y = java.lang.Math.toRadians(porte.getYRot()); return new Vec3(-java.lang.Math.sin(y), 0, java.lang.Math.cos(y)); }
     private static double distance() { return java.lang.Math.abs(cadre.ici.subtract(oeilIci).dot(normale())); }
     /** Rien de ce qui est entre l'œil et la porte : le plan proche devient celui du cadre (Lengyel, « oblique near-plane clipping »). */
-    static Matrix4f coupee(Matrix4f p, Matrix4f vue, double d) {
-        Vec3 n = normale(); double s = java.lang.Math.signum(cadre.ici.subtract(oeilIci).dot(n)); Vector3f w = vue.transformDirection(new Vector3f((float) (n.x * s), 0, (float) (n.z * s))); Vector4f c = new Vector4f(w.x, w.y, w.z, (float) -d + .02f), q = new Matrix4f(p).invert().transpose().transform(new Vector4f(c)); q.set(java.lang.Math.signum(q.x), java.lang.Math.signum(q.y), 1, 1); new Matrix4f(p).invert().transform(q);
+    static Matrix4f coupee(Matrix4f p, Matrix4f vue, double d) { return coupee(p, vue, normale(), cadre.ici.subtract(oeilIci), d); }
+    /** n : la normale du cadre ; vers : de l'œil à lui ; d : sa distance. */
+    static Matrix4f coupee(Matrix4f p, Matrix4f vue, Vec3 n, Vec3 vers, double d) {
+        double s = java.lang.Math.signum(vers.dot(n)); Vector3f w = vue.transformDirection(new Vector3f((float) (n.x * s), 0, (float) (n.z * s))); Vector4f c = new Vector4f(w.x, w.y, w.z, (float) -d + .02f), q = new Matrix4f(p).invert().transpose().transform(new Vector4f(c)); q.set(java.lang.Math.signum(q.x), java.lang.Math.signum(q.y), 1, 1); new Matrix4f(p).invert().transform(q);
         Vector4f r = new Vector4f(p.m03(), p.m13(), p.m23(), p.m33()); float a = 2 * r.dot(q) / c.dot(q); return new Matrix4f(p).m02(a * c.x - r.x).m12(a * c.y - r.y).m22(a * c.z - r.z).m32(a * c.w - r.w);
     }
     /** Après Minecraft, par-dessus lui. */
@@ -324,7 +334,7 @@ public final class Ailleurs {
         jeu.addListener(EventPriority.HIGHEST, (ScreenEvent.Opening e) -> { Screen s = e.getNewScreen(); if (dedans == null || s == null || s instanceof Fenetres) return; if (s instanceof PauseScreen) { e.setNewScreen(new Pause()); return; } if (s instanceof DeathScreen || s instanceof DisconnectedScreen || s instanceof ReceivingLevelScreen && traversee == null || s instanceof TitleScreen || s instanceof ConnectScreen || s instanceof GenericMessageScreen || s instanceof ProgressScreen) { revenir(true, "corps parti"); return; } if (s instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> && mc().player != null) mc().player.closeContainer(); e.setCanceled(true); });
     }
     private static void tour() { /* fermer un écran remet le titre de Minecraft */ if (dedans != null && dedans.v != null && dedans.v.scene != null && mc().player != null && mc().player.tickCount % 5 == 0) mc().getWindow().setTitle(dedans.v.scene.nom);
-        Minecraft mc = mc(); if (mc.level == null || mc.player == null) return; List<Porte> l = new ArrayList<>(); for (var w : Ouvertures.mondes((net.minecraft.client.multiplayer.ClientLevel) mc.player.level())) for (var e : w.entitiesForRendering()) if (e instanceof Porte p && !p.scene().isEmpty()) l.add(p); for (Porte p : portes) if (!l.contains(p)) p.montre = false; portes = l;
+        Minecraft mc = mc(); if (mc.level == null || mc.player == null) return; List<Porte> l = new ArrayList<>(); for (var w : Ouvertures.mondes((net.minecraft.client.multiplayer.ClientLevel) mc.player.level())) for (var e : w.entitiesForRendering()) if (e instanceof Porte p && p.scene().startsWith("scene:")) l.add(p); for (Porte p : portes) if (!l.contains(p)) p.montre = false; portes = l;
         for (Chez c : CHEZ.values()) { int a = c.v == null ? 0 : (int) (c.v.avancement() * 100); if (c.v != null && c.v.prete()) a = 100; if (c == dedans && a < 100) continue; if (a != c.dit && (a == 100 || a < c.dit || a >= c.dit + 5)) { c.dit = a; PacketDistributor.sendToServer(new Reseau.Avance(c.entree, a)); } }
     }
     private Ailleurs() {}
