@@ -94,7 +94,7 @@ func _mur(n: Node, s: SurfaceTool, c: Array) -> void:
 	else: Exporter._mur(n, s, c)
 
 func _lampe(n: Light3D) -> void:
-	if _deja: return
+	if _deja or n is DirectionalLight3D and n.sky_mode == DirectionalLight3D.SKY_MODE_SKY_ONLY: return
 	var c := n.light_color.srgb_to_linear()
 	if n is DirectionalLight3D: vivant.lumiere(-n.global_basis.z, c, n.light_energy * PI / 1.3, 0.0, true)
 	else: vivant.lumiere(n.global_position, c, n.light_energy * PI / 2.0, n.omni_range if n is OmniLight3D else n.spot_range, false)

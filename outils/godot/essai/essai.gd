@@ -42,6 +42,13 @@ func _suivre(ordres: String, S: String) -> void:
 				for x in a[1].split("+"): Input.action_release(x)
 			"recharge": get_tree().reload_current_scene(); await get_tree().process_frame
 			"regarde": porte._tourne = deg_to_rad(f.call(1)); porte._leve = deg_to_rad(f.call(2))
+			"va":   # dans l'autre univers, jusqu'à x z, en regardant où l'on va ; s'arrête aussi si l'on est revenu
+				var t := 0.0
+				while porte.dehors and t < f.call(3, 8.0):
+					var k: Vector4 = porte.univers.visite.pieds(); var d := Vector2(f.call(1) - k.x, f.call(2) - k.z); var dt := get_process_delta_time(); t += dt
+					if d.length() < 0.35: break
+					var e := angle_difference(porte._tourne, atan2(-d.x, -d.y)); porte._tourne += e * minf(1.0, dt * 6.0); porte.pilote = Vector2(1.0 if absf(e) < 0.7 else 0.0, 0.0); await get_tree().process_frame
+				porte.pilote = Vector2.ZERO
 			"tourne":
 				var t := 0.0; var de := porte._tourne
 				while t < f.call(2): t += get_process_delta_time(); porte._tourne = de + deg_to_rad(f.call(1)) * minf(1.0, t / f.call(2)); await get_tree().process_frame

@@ -82,7 +82,7 @@ func _exit_tree() -> void:
 	var g := {"cle": _cle(), "vivant": vivant, "partage": _partage.garder(), "gens": _gens, "dedans": visiteurs.keys(), "dit": _dit}; _garde = g; vivant = null
 	get_tree().create_timer(8.0, true, false, true).timeout.connect(func() -> void: if NexusPorte._garde.get("vivant") == g.vivant: NexusPorte._garde = {}; g.vivant.fermer())
 
-static var _garde := {}
+static var _garde := {}; var _dite := 0
 func _cle() -> String: return "%s|%s|%s|%d" % [owner.scene_file_path if owner else "", name, nom, ouvert]
 func _ne(n: Node) -> void: if _partage and n is MeshInstance3D: _partage.arrive.call_deferred(n)
 
@@ -123,6 +123,10 @@ static func _haut(j: Node3D) -> float:
 
 func _accueillir() -> void:
 	if vivant == null or _partage == null or not _partage.ouvert: return
+	# soixante fois par seconde suffisent : rien ne part plus souvent que vingt
+	var m := Time.get_ticks_usec()
+	if m - _dite < 16000: return
+	_dite = m
 	_partage.dire(); var e = JSON.parse_string(vivant.etat()); var s := "" if e == null else str(e.souci) if e.souci != "" else ("ouvert" + str(e.invitation) if e.ouvert else "")
 	if s != _dit:
 		_dit = s
