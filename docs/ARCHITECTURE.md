@@ -110,9 +110,20 @@ Inventaire, armure, coffre de l'Ender, expérience, vie, faim, effets : ils rest
 
 ## 6. Les portes et l’accès ✅
 - Adresse : `univers / dimension / x y z / moment`. `moment` est réservé : une version passée d'un univers (commit + sauvegarde) ouverte en lecture seule 💭.
-- **Le cadre d'un portail** (`Cadre`, bloc `nexus:anneau`) : un rectangle de blocs pleins, passage de 1 × 2 à 8 × 8, dans les deux orientations, coins facultatifs. Tout suit la surface : réserve et coût d'ouverture = w × h / 9 de ceux d'un 3 × 3. En face, le double a la même taille, ou réduite s'il n'y a pas la place.
-- **Ses connecteurs** : chaque bloc du cadre est aussi un bloc à bions, avec une pièce fixe `cadre_portail` qui porte le connecteur commun sur ses six faces. Aucune règle propre : une batterie ou un bion secteur le nourrit, un signal qui commence (bouton, badge, radio, programme) l'ouvre ou le ferme, une matrice montre où il mène. Programmes : `PORTAIL`, `SI_PORTAIL`, et les événements ouvert, fermé, passé, prêt. Un câble s'accroche droit dessus. Le pupitre est une option.
-- **Sans courant** il vacille 30 s avant de se fermer ; le courant revenu, il se rouvre seul si personne ne l'avait fermé.
+- **Le cadre d'un portail** (`Cadre`, bloc `nexus:anneau`) : un rectangle de blocs pleins, passage de 1 × 2 à 8 × 8, dans les deux orientations, coins facultatifs. Tout suit la surface : sa réserve = w × h / 9 de celle d'un 3 × 3 (20 kJ, une vingtaine de secondes à 1000 W). En face, le double a la même taille, ou réduite s'il n'y a pas la place.
+- **Choisir, puis charger, puis passer** (avant la 0.84 : charger, puis choisir). Sans destination, le cadre ne prend rien au réseau. Dès qu'on en choisit une, il se charge pour elle, prépare l'autre côté, et s'ouvre seul quand **les deux** sont prêts.
+  - *Refusée ou éteinte* : dit au moment du choix, avant de prendre du courant. Si elle s'éteint pendant la charge, le cadre s'arrête, garde son énergie, et reprend quand elle revient.
+  - *Changer d'avis* : l'énergie reste, seule la préparation recommence. *Annuler* (pupitre, `fermer`) : pareil, et tout ce qui était préparé est lâché.
+  - *Coupure* : il vacille, reprend où il en était ; après 30 s il lâche la préparation, jamais l'énergie.
+  - *Bouton, badge, radio, programme* : la dernière destination choisie. Rappuyer pendant la charge ne change rien.
+  - *Posé avant la 0.84* : il garde sa réserve (ramenée au nouveau maximum) et sa destination.
+- **La préparation** (`Preparation`, « où en est ce joueur pour cette porte », de 0 à 1) : la vraie porte est déjà dans le cadre, fermée (`Porte.prepare`), derrière un voile (`client/Voile`). Elle va donc chercher tout ce qu'une porte ouverte va chercher, par les mêmes chemins : terrain des deux côtés, vue, apparences, connexion à l'autre serveur, entrée d'une scène. Chaque joueur proche prépare pour lui ; celui qui arrive plus tard aussi.
+  - Attente bornée une fois chargé : 5 s pour le jeu d'un joueur lent (il n'arrête pas les autres, sa vue se complète ensuite), 10 s pour le terrain d'en face.
+  - Un jeu d'une version d'avant ne fait attendre personne.
+  - La tablette fait pareil pendant que sa porte grandit : 0,7 s, 3 s au plus.
+  - Mesures : `outils/banc-pc/essai-charge.py`, avec un réseau lent (`lenteur.py`).
+- **Ses connecteurs** : chaque bloc du cadre est aussi un bloc à bions, avec une pièce fixe `cadre_portail` qui porte le connecteur commun sur ses six faces. Aucune règle propre : une batterie ou un bion secteur le nourrit, un signal qui commence (bouton, badge, radio, programme) l'ouvre ou le ferme, une matrice montre où il mène. En charge, le même dessin se remplit de bas en haut. Programmes : `PORTAIL`, `SI_PORTAIL` (ouvert, fermé, chargé, se charge, attend l'autre côté, où il va), et les événements ouvert, fermé, passé, prêt (`PORTAIL_PRET` : juste avant de s'ouvrir). Un câble s'accroche droit dessus. Le pupitre est une option.
+- **Sans courant** il vacille 30 s avant de se fermer ; le courant revenu, il se recharge et se rouvre seul si personne ne l'avait fermé.
 - **Avant la 0.31** le portail vivait dans son pupitre : `Portail.ancien` et `reveiller` le passent au cadre (douze segments autour de 3 × 3, c'est déjà un cadre).
 - **Portail électrique** (`Portail`, sorte `simple`) : le cadre est un nœud de `Courant`, donc il décide même là où rien n'est chargé ; la porte et son double ne font que le suivre. Vers une autre machine, il redit toutes les 10 s qu'il tient (bail de 60 s) ; sans nouvelles, le double se ferme.
 - Deux sortes de porte : `simple` et `tablette`. Chaque dimension dit lesquelles marchent, **séparément pour entrer et pour sortir** :

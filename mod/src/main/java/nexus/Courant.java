@@ -41,7 +41,7 @@ public class Courant extends SavedData {
         boolean ciel, signal; /** Un supercondensateur : il ne donne que ce que les autres réserves ne peuvent pas donner, et se remplit sur elles. */ boolean condo; Circuit circuit; /** Pour un cadre seulement ; pour un pupitre d'avant la 0.31, ce qu'il savait, à donner à son cadre. */ Portail portail; /** Pour un pupitre : le cadre qu'il commande. */ Borne passage;
         Noeud(Borne p, Genre g) { lieu = p; pos = p.pos(); genre = g; produit = g.produit; garde = g.reserve; reprend = g.charge; if (g == Genre.PASSAGE) portail = new Portail(); }
         double reserve() { return portail != null ? portail.reserve() : garde; }
-        double charge() { return portail != null ? portail.ouvert() ? 0 : portail.charge() : reprend; }
+        double charge() { return portail != null ? portail.prend() ? portail.charge() : 0 : reprend; }
         double demande() { return (portail != null ? portail.demande() : genre.demande) + watts; }
         /** Un portail ouvert consomme le courant du réseau, pas sa réserve. */ boolean tient() { return portail != null && portail.ouvert(); }
         boolean conduit() { return !isole && (genre != Genre.INTERRUPTEUR || !coupe); }
@@ -74,7 +74,7 @@ public class Courant extends SavedData {
         Noeud m = null; for (Noeud n : portails.values()) if (n.portail.cadre.borde(p) && (m == null || n.portail.entier)) m = n; if (m != null) return m;
         if (accorder) accorder(); for (Borne b : ici(p)) { Noeud q = pupitres.get(b); if (q != null && q.passage != null) return portails.get(q.passage); } return null;
     }
-    Noeud tient(UUID u) { for (Noeud n : portails.values()) if (u.equals(n.portail.paire)) return n; return null; }
+    Noeud tient(UUID u) { for (Noeud n : portails.values()) if (u.equals(n.portail.paire) || u.equals(n.portail.prepa)) return n; return null; }
     /** Ce qui touche sans câble et sans être monté avec : un cadre et ses blocs, un cadre et ses pupitres. */
     private Collection<Borne> loin(Noeud n) {
         if (n.genre == Genre.PORTAIL) return n.passage == null ? List.of() : List.of(n.passage);

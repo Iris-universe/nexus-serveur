@@ -49,7 +49,7 @@ Un monde fait dans Godot, Blender, Unity ou ailleurs s'ouvre depuis ta machine, 
 | **Cubion sur tuyau** | pose une frame autour d'un tuyau, puis ses deux faces miroir (A et B) : il roule, tourne sur lui-même et s'arrête au bout. Une seule face, il ne bouge pas |
 | **Multivers** | en solo : Échap, « Ouvrir au multivers ». Ton monde tourne chez toi, les autres y entrent par une porte ; chaque monde garde l'inventaire qu'on y a |
 | **Chez les autres** | un univers peut avoir ses propres blocs, plantes, bêtes et mondes : tu les vois et tu joues avec, sans rien installer. Ce que tu en rapportes devient un souvenir, et redevient lui-même là-bas |
-| **Portes** | tablette (60 s, partout) ou portail électrique (un rectangle de cadres, du courant ; partout sauf le Néant). Clic droit sur le cadre : où aller |
+| **Portes** | tablette (60 s, partout) ou portail électrique (un rectangle de cadres, du courant ; partout sauf le Néant). Clic droit sur le cadre : où aller ; il se charge, prépare l'autre côté, puis s'ouvre seul |
 | **Vers le Néant** | un bâton (ce qu'il vise part, intact) et un bion d'origine (une zone redevient comme au premier jour, ce qui était bâti part en un morceau) ; un admin peut ramener la zone |
 | **Origine** | un objet venu d'un autre univers dit d'où il vient, signé ; une copie dit qu'elle en est une |
 | **Antennes** | bion antenne + bion secteur + câble : le réseau du jeu (textos, cubions à distance). Une parabole à 6 m de haut, à l'air libre : le vrai internet pour tout le réseau |
@@ -108,7 +108,7 @@ serveur/installer.sh             # installer ou mettre à jour le serveur (Linux
 ```
 
 ## Les portes et le multivers
-La **tablette** ouvre une porte de 60 s vers n'importe quelle dimension ; le **portail électrique** reste ouvert tant que le réseau le nourrit, mais ne mène pas au Néant. Ce qu'il coûte se règle dans `univers.json` : `"portail": {"reserve": 100000, "charge": 1000, "ici": 150, "ailleurs": 400}` (joules, puis watts). Une dimension peut être sur une autre
+La **tablette** ouvre une porte de 60 s vers n'importe quelle dimension ; le **portail électrique** reste ouvert tant que le réseau le nourrit, mais ne mène pas au Néant. Ce qu'il coûte se règle dans `univers.json` : `"portail": {"reserve": 20000, "charge": 1000, "ici": 150, "ailleurs": 400}` (joules, puis watts). Une dimension peut être sur une autre
 machine : `voisins.json` à côté du monde (format en tête de `Voisins.java`, jamais dans git), une clé par paire. Les joueurs et les bêtes passent ;
 chaque univers garde ses objets et ton inventaire : tu le retrouves en revenant. Pour accueillir des joueurs : `accepts-transfers=true` dans `server.properties` et `"public": "adresse:port"` dans `voisins.json`.
 

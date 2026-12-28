@@ -265,10 +265,10 @@ public final class Reseau {
         @Override public Type<CourantGeste> type() { return T; }
     }
     /** Un portail. libre = watts encore disponibles sur le réseau ; crans = les blocs du cadre ; tientIci, tientLoin = secondes avant de manquer de courant (-1 : on n'en voit pas la fin) ; ouvert, le premier dit ce qu'il reste. */
-    public record PortailVu(BlockPos pos, int energie, int reserve, int prend, int libre, int ici, int ailleurs, int crans, int tientIci, int tientLoin, boolean ouvert, boolean faible, String vers, String mot, List<Lieu> liste) implements CustomPacketPayload {
+    public record PortailVu(BlockPos pos, int energie, int reserve, int prend, int libre, int ici, int ailleurs, int crans, int tientIci, int tientLoin, boolean ouvert, boolean faible, /** 0 : rien de choisi, 1 : il se charge, 2 : il attend l'autre côté, 3 : ouvert. */ int etat, /** Là où il va, ou la dernière fois ; univers « ? » : nulle part. */ Adresse choisi, String vers, String mot, List<Lieu> liste) implements CustomPacketPayload {
         static final Type<PortailVu> T = Reseau.type("portail");
-        static final StreamCodec<RegistryFriendlyByteBuf, PortailVu> C = StreamCodec.of((b, v) -> { b.writeBlockPos(v.pos); for (int i : new int[]{v.energie, v.reserve, v.prend, v.libre, v.ici, v.ailleurs, v.crans, v.tientIci, v.tientLoin}) b.writeInt(i); b.writeBoolean(v.ouvert); b.writeBoolean(v.faible); b.writeUtf(v.vers, 128); b.writeUtf(v.mot, 128); b.writeCollection(v.liste, (x, y) -> Lieu.C.encode(x, y)); },
-            b -> new PortailVu(b.readBlockPos(), b.readInt(), b.readInt(), b.readInt(), b.readInt(), b.readInt(), b.readInt(), b.readInt(), b.readInt(), b.readInt(), b.readBoolean(), b.readBoolean(), b.readUtf(128), b.readUtf(128), b.readList(x -> Lieu.C.decode(x))));
+        static final StreamCodec<RegistryFriendlyByteBuf, PortailVu> C = StreamCodec.of((b, v) -> { b.writeBlockPos(v.pos); for (int i : new int[]{v.energie, v.reserve, v.prend, v.libre, v.ici, v.ailleurs, v.crans, v.tientIci, v.tientLoin}) b.writeInt(i); b.writeBoolean(v.ouvert); b.writeBoolean(v.faible); b.writeVarInt(v.etat); v.choisi.ecrire(b); b.writeUtf(v.vers, 128); b.writeUtf(v.mot, 128); b.writeCollection(v.liste, (x, y) -> Lieu.C.encode(x, y)); },
+            b -> new PortailVu(b.readBlockPos(), b.readInt(), b.readInt(), b.readInt(), b.readInt(), b.readInt(), b.readInt(), b.readInt(), b.readInt(), b.readInt(), b.readBoolean(), b.readBoolean(), b.readVarInt(), Adresse.lire(b), b.readUtf(128), b.readUtf(128), b.readList(x -> Lieu.C.decode(x))));
         @Override public Type<PortailVu> type() { return T; }
     }
     /** quoi : 0 = relire, 1 = ouvrir, 2 = fermer. */

@@ -99,6 +99,8 @@ public final class Bascule {
     // --- ses mains, pendant qu'il part --------------------------------------------------------------------------------------------
     /** Il n'est déjà plus vraiment ici : jusqu'à l'échange il ne jette, ne pose et n'ouvre rien (Passager, côté serveur). */
     private static void partant(Prete q) { Minecraft mc = Minecraft.getInstance(); q.part = true; if (mc.screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen) mc.player.closeContainer(); }
+    /** La connexion d'avance attend sur le seuil de l'autre serveur, ses listes lues (Voile). */
+    static boolean prete() { Prete q = p; return q != null && q.pret > 0 && (LISTES.isEmpty() || LISTES.values().stream().allMatch(java.util.concurrent.CompletableFuture::isDone)); }
     /** Entre le départ et l'échange. */
     static boolean enRoute() { Prete q = p; return q != null && q.part; }
     private static int vues, vides; // pour les essais

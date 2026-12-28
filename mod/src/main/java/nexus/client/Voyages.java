@@ -24,7 +24,7 @@ public final class Voyages {
 
     /** Où aller : la liste des dimensions, puis les coordonnées si on veut un endroit précis. */
     static class Ecran extends Ecrans.Base {
-        Reseau.Lieux v; private int choix = -1, haut0; private EditBox cx, cy, cz; private long recu = System.currentTimeMillis();
+        Reseau.Lieux v; int choix = -1, haut0; EditBox cx, cy, cz; private long recu = System.currentTimeMillis();
         Ecran(Reseau.Lieux v) { super("Où aller", 300, 196); this.v = v; premier(); }
         private void premier() { if (choix < 0 || choix >= v.liste().size() || !v.liste().get(choix).ok()) { choix = -1; for (int i = 0; i < v.liste().size() && choix < 0; i++) if (v.liste().get(i).ok()) choix = i; } }
         void recevoir(Reseau.Lieux l) { v = l; recu = System.currentTimeMillis(); premier(); }
@@ -71,21 +71,25 @@ public final class Voyages {
     /** Le même choix que la tablette, avec la réserve du portail, ce qu'il coûte et combien de temps il tient. */
     static final class Pupitre extends Ecran {
         private Reseau.PortailVu p; private int age;
-        Pupitre(Reseau.PortailVu p) { super(new Reseau.Lieux(Acces.SIMPLE, p.liste(), p.mot())); this.p = p; haut = 226; }
+        Pupitre(Reseau.PortailVu p) { super(new Reseau.Lieux(Acces.SIMPLE, p.liste(), p.mot())); this.p = p; haut = 226; for (int i = 0; i < v.liste().size(); i++) if (v.liste().get(i).ok() && vise(v.liste().get(i))) { choix = i; haut0 = Math.max(0, Math.min(i, v.liste().size() - 6)); } }
+        /** C'est la destination déjà choisie, ou la dernière. */
+        private boolean vise(Reseau.Lieu l) { Adresse a = p.choisi(); return a.dimension().equals(l.dimension()) && (a.univers().equals(l.univers()) || a.ici() && l.univers().isEmpty()); }
+        @Override protected void init() { boolean neuf = cx == null; super.init(); if (neuf && !p.choisi().univers().equals("?")) { cx.setValue("" + (int) Math.floor(p.choisi().x())); if (p.choisi().y() > Adresse.SURFACE + 1) cy.setValue("" + (int) p.choisi().y()); cz.setValue("" + (int) Math.floor(p.choisi().z())); } }
+        private boolean pareil(Adresse a) { Adresse c = p.choisi(); return choix >= 0 && choix < v.liste().size() && vise(v.liste().get(choix)) && Math.abs(a.x() - c.x()) < 1 && Math.abs(a.z() - c.z()) < 1 && Math.abs(a.y() - c.y()) < 1; }
         void recevoir(Reseau.PortailVu n) { p = n; recevoir(new Reseau.Lieux(Acces.SIMPLE, n.liste(), n.mot())); }
         private void geste(int q, Adresse a) { PacketDistributor.sendToServer(new Reseau.PortailGeste(p.pos(), q, a)); }
         private static final Adresse RIEN = new Adresse("", "x", 0, 0, 0, "");
         @Override public void tick() { if (++age % 20 == 0) geste(0, RIEN); }
-        @Override String titre() { return p.ouvert() ? "Portail · ouvert vers " + p.vers() : "Portail · vers où ?"; }
+        @Override String titre() { return switch (p.etat()) { case 3 -> "Portail · ouvert vers " + p.vers(); case 2 -> "Portail · prépare " + p.vers(); case 1 -> "Portail · se charge pour " + p.vers(); default -> "Portail · vers où ?"; }; }
         @Override void agir(GuiGraphics g, int mx, int my, Adresse a) {
             int y = gy + haut - 34, w = 178; boolean plein = p.energie() >= p.reserve() - 2;
-            if (p.ouvert()) bouton(g, mx, my, gx + 200, gy + 130, 88, 20, "Fermer", true, true, () -> geste(2, RIEN)); else bouton(g, mx, my, gx + 200, gy + 130, 88, 20, "Ouvrir", a != null && plein && p.mot().isEmpty(), true, () -> geste(1, a));
+            if (p.ouvert()) bouton(g, mx, my, gx + 200, gy + 130, 88, 20, "Fermer", true, true, () -> geste(2, RIEN)); else if (p.etat() > 0 && (a == null || pareil(a))) bouton(g, mx, my, gx + 200, gy + 130, 88, 20, "Annuler", true, false, () -> geste(2, RIEN)); else bouton(g, mx, my, gx + 200, gy + 130, 88, 20, p.etat() > 0 ? "Changer" : plein ? "Ouvrir" : "Charger", a != null, true, () -> geste(1, a));
             int prix = p.ouvert() ? p.prend() : a == null ? 0 : a.ici() || a.univers().isEmpty() ? p.ici() : p.ailleurs();
             int tient = p.ouvert() || a == null || a.ici() || a.univers().isEmpty() ? p.tientIci() : p.tientLoin(); if ((p.ouvert() || a != null && prix <= p.libre()) && tient != 0) t(g, tient < 0 ? "tient longtemps" : "tient " + Electricite.duree(tient), gx + 200, gy + 178, tient >= 0 && tient < 120 ? Electricite.Panneau.ROUGE : Ecrans.GRIS);
             if (prix > 0) { t(g, "Tenir ouvert", gx + 200, gy + 156, Ecrans.GRIS); t(g, Electricite.watts(prix), gx + 200, gy + 167, p.ouvert() || prix <= p.libre() ? Ecrans.CLAIR : Electricite.Panneau.ROUGE); }
             // la réserve, un segment par bloc du cadre
             int N = p.crans(), k = p.ouvert() ? N : (int) ((long) N * p.energie() / Math.max(1, p.reserve())); for (int i = 0; i < N; i++) g.fill(gx + 8 + i * w / N, y, gx + 7 + (i + 1) * w / N, y + 7, p.faible() ? Electricite.Panneau.ROUGE : i < k ? 0xFF28B5C8 : Ecrans.CARTE);
-            String s = p.faible() ? "Le courant manque · se ferme dans " + p.tientIci() + " s" : p.ouvert() ? "Ouvert" : plein ? "Prêt" : p.prend() > 0 ? 100L * p.energie() / p.reserve() + " % · prêt dans " + Electricite.duree((p.reserve() - p.energie()) / (double) p.prend()) : 100L * p.energie() / p.reserve() + " % · rien en trop sur le réseau"; serre(g, s, gx + 8, y + 11, 280, Ecrans.GRIS);
+            String s = p.faible() && p.ouvert() ? "Le courant manque · se ferme dans " + p.tientIci() + " s" : p.ouvert() ? "Ouvert" : p.faible() ? 100L * p.energie() / p.reserve() + " % · pas de courant : un câble sur le cadre, ou une face batterie" : p.etat() == 0 ? plein ? "Chargé · choisis où il mène" : 100L * p.energie() / p.reserve() + " % · choisis où il mène, il se charge ensuite" : plein ? "Chargé · prépare l'autre côté" : p.prend() > 0 ? 100L * p.energie() / p.reserve() + " % · s'ouvre dans " + Electricite.duree((p.reserve() - p.energie()) / (double) p.prend()) : 100L * p.energie() / p.reserve() + " % · rien en trop sur le réseau"; serre(g, s, gx + 8, y + 11, 280, Ecrans.GRIS);
         }
     }
 
@@ -116,7 +120,7 @@ public final class Voyages {
             int[] c = tab ? new int[]{0x2B1A5E, 0x8F6BFF, 0xE9DFFF} : new int[]{0x062B3A, 0x28B5C8, 0xD8FBFF};
             ps.pushPose(); ps.translate(0, e.milieu(), 0); ps.mulPose(Axis.YP.rotationDegrees(-e.getYRot())); if (e.grande() && Ailleurs.apres(e)) { ps.popPose(); return; } if (e.grande()) { Passages.rectangle(e, k, t, ps, b, getFont(), Math.sqrt(entityRenderDispatcher.distanceToSqr(e))); ps.popPose(); return; } ps.scale(.82f * k, 1.24f * k, 1);
             var m = ps.last(); VertexConsumer v = b.getBuffer(RenderType.debugQuads()); int S = 40, A = 9;
-            if (!Vues.voit(e)) for (int a = 0; a < A; a++) for (int s = 0; s < S; s++) {
+            if (!e.prepare() && !Vues.voit(e)) for (int a = 0; a < A; a++) for (int s = 0; s < S; s++) {
                 float r0 = a / (float) A, r1 = (a + 1f) / A;
                 point(v, m, r0, s, S, t, c); point(v, m, r1, s, S, t, c); point(v, m, r1, s + 1, S, t, c); point(v, m, r0, s + 1, S, t, c);
             }
@@ -127,10 +131,16 @@ public final class Voyages {
             }
             ps.popPose(); super.render(e, yaw, p, ps, b, LightTexture.FULL_BRIGHT);
         }
-        private static void point(VertexConsumer v, PoseStack.Pose m, float r, int s, int S, float t, int[] c) {
+        /** Le tourbillon, plein : il cache ce qui se prépare derrière (Voile), puis se dissipe. */
+        static void voile(float k, float t, PoseStack ps, VertexConsumer v, float alpha, boolean tab) {
+            int[] c = tab ? new int[]{0x2B1A5E, 0x8F6BFF, 0xE9DFFF} : new int[]{0x062B3A, 0x28B5C8, 0xD8FBFF}; ps.scale(.82f * k, 1.24f * k, 1); var m = ps.last(); int S = 40, A = 9, o = (int) (255 * alpha);
+            for (int a = 0; a < A; a++) for (int s = 0; s < S; s++) { float r0 = a / (float) A, r1 = (a + 1f) / A; point(v, m, r0, s, S, t, c, o); point(v, m, r1, s, S, t, c, o); point(v, m, r1, s + 1, S, t, c, o); point(v, m, r0, s + 1, S, t, c, o); }
+        }
+        private static void point(VertexConsumer v, PoseStack.Pose m, float r, int s, int S, float t, int[] c) { point(v, m, r, s, S, t, c, (int) (235 - 60 * (1 - r))); }
+        private static void point(VertexConsumer v, PoseStack.Pose m, float r, int s, int S, float t, int[] c, int opaque) {
             float a = (s % S) * Mth.TWO_PI / S, o = .5f + .5f * Mth.sin(a * 3 + r * 9 - t * 2.4f), n = .5f + .5f * Mth.sin(a * 5 - r * 14 + t * 1.7f), f = Mth.clamp(o * n * 1.3f * (.35f + r) + r * r * r * .7f, 0, 1);
             int x = f < .6f ? melange(c[0], c[1], f / .6f) : melange(c[1], c[2], (f - .6f) / .4f);
-            v.addVertex(m, Mth.cos(a) * r, Mth.sin(a) * r, 0).setColor(x >> 16 & 255, x >> 8 & 255, x & 255, (int) (235 - 60 * (1 - r)));
+            v.addVertex(m, Mth.cos(a) * r, Mth.sin(a) * r, 0).setColor(x >> 16 & 255, x >> 8 & 255, x & 255, opaque);
         }
         private static void halo(VertexConsumer v, PoseStack.Pose m, float r, int s, int S, float t, int c, float a) { float w = (s % S) * Mth.TWO_PI / S, q = r * (1 + .025f * Mth.sin(w * 6 + t * 3)); v.addVertex(m, Mth.cos(w) * q, Mth.sin(w) * q, 0).setColor(c >> 16 & 255, c >> 8 & 255, c & 255, (int) (a * 255)); }
         private static int melange(int a, int b, float f) { int o = 0; for (int i = 0; i < 24; i += 8) o |= (int) Mth.lerp(f, a >> i & 255, b >> i & 255) << i; return o; }
