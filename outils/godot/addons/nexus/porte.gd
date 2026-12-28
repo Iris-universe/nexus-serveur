@@ -75,12 +75,29 @@ func _trouver(n: Node) -> Node3D:
 func _exit_tree() -> void:
 	if Engine.is_editor_hint(): return
 	if dehors: revenir()
-	if vivant: vivant.fermer(); vivant = null
+	if get_tree().node_added.is_connected(_ne): get_tree().node_added.disconnect(_ne)
+	if vivant == null: return
+	if _partage == null or not _partage.ouvert: vivant.fermer(); vivant = null; return
+	# le jeu recommence peut-être sa scène : les visiteurs restent dedans, la porte d'après reprend tout
+	var g := {"cle": _cle(), "vivant": vivant, "partage": _partage.garder(), "gens": _gens, "dedans": visiteurs.keys(), "dit": _dit}; _garde = g; vivant = null
+	get_tree().create_timer(8.0, true, false, true).timeout.connect(func() -> void: if NexusPorte._garde.get("vivant") == g.vivant: NexusPorte._garde = {}; g.vivant.fermer())
+
+static var _garde := {}
+func _cle() -> String: return "%s|%s|%s|%d" % [owner.scene_file_path if owner else "", name, nom, ouvert]
+func _ne(n: Node) -> void: if _partage and n is MeshInstance3D: _partage.arrive.call_deferred(n)
 
 # --- accueillir ------------------------------------------------------------------------------------------------------------------
 func _ouvrir() -> void:
 	if _ouvre: return
 	_ouvre = true; await get_tree().process_frame; await get_tree().process_frame
+	if not _garde.is_empty():
+		var g := _garde; _garde = {}
+		if g.cle == _cle():
+			vivant = g.vivant; _gens = g.gens; _dit = g.dit; _partage = NexusPartage.new(); _partage.vivant = vivant; _partage.racine = get_tree().current_scene; _partage.seulement_coches = partage == Quoi.SEULEMENT_COCHES; _partage.reprendre(g.partage); add_child(_partage); await _partage.preparer()
+			if vivant == null: return
+			for q in g.dedans: visiteurs[q] = _corps(); visiteur_entre.emit(visiteurs[q], _gens.get(q, ""))
+			_partage.ouvert = true; get_tree().node_added.connect(_ne); return
+		g.vivant.fermer()
 	var h := hauteur if hauteur > 0.0 else _haut(joueur); var o := {"nom": nom if nom != "" else str(ProjectSettings.get_setting("application/config/name", "Un jeu")), "id": str(get_path()).md5_text().left(8) if nom == "" else nom, "invitation": ouvert == Qui.SUR_INVITATION, "porte": [global_position.x, global_position.y, global_position.z], "yaw": -rad_to_deg(global_rotation.y), "seul": OS.get_environment("NEXUS_SEUL") == "1",
 		"voyageur": {"hauteur": h, "oeil": h * 0.9, "largeur": h / 3.0, "marche": vitesse, "course": vitesse * 1.6, "gravite": 18.0, "saut": sqrt(2.0 * 18.0 * saut), "marche_haute": h * 0.3}, "sans_soleil": true}
 	# seulement pour un banc d'essai : une adresse fixe, un nom, un serveur voisin réglé à la main
@@ -91,7 +108,7 @@ func _ouvrir() -> void:
 		if n is Node3D and scene.is_ancestor_of(n): vivant.cible(str(scene.get_path_to(n)).right(40), n.global_position, n.get_meta("nexus_rayon", 0.8), n.get_meta("nexus_mot", "Utiliser"))
 	await _partage.preparer()
 	if vivant == null: return
-	_partage.ouvert = true; get_tree().node_added.connect(func(n: Node) -> void: if _partage and n is MeshInstance3D: _partage.arrive.call_deferred(n))
+	_partage.ouvert = true; get_tree().node_added.connect(_ne)
 	_partage.dire(); vivant.ouvrir()
 
 static func _haut(j: Node3D) -> float:

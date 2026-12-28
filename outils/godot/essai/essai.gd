@@ -40,6 +40,7 @@ func _suivre(ordres: String, S: String) -> void:
 				for x in a[1].split("+"): Input.action_press(x)
 				await _attends(f.call(2, 0.1))
 				for x in a[1].split("+"): Input.action_release(x)
+			"recharge": get_tree().reload_current_scene(); await get_tree().process_frame
 			"regarde": porte._tourne = deg_to_rad(f.call(1)); porte._leve = deg_to_rad(f.call(2))
 			"tourne":
 				var t := 0.0; var de := porte._tourne
