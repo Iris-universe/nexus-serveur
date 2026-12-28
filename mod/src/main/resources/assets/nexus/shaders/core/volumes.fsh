@@ -1,0 +1,27 @@
+#version 150
+uniform sampler2D Sampler0; // la planche des blocs
+uniform float Dessus[14]; // les images posées par-dessus (le bord d'herbe)
+uniform float FogStart;
+uniform float FogEnd;
+uniform vec4 FogColor;
+in vec3 ou;
+in vec3 bloc;
+in vec2 dedans;
+in vec3 couleur;
+flat in vec3 teinte;
+flat in int dessus;
+flat in vec4 image;
+flat in float face;
+out vec4 fragColor;
+vec4 lire(int d) {
+    if ((d & 4) != 0) return vec4(teinte, 1.0);
+    vec2 planche = vec2(textureSize(Sampler0, 0)), f = ((d & 8) != 0 ? clamp(dedans, 0.0, 0.9999) : fract(dedans)) * image.z;
+    if ((d & 2) != 0) return textureLod(Sampler0, (image.xy + f) / planche, 0.0) * vec4(teinte, 1.0);
+    vec2 k = image.zz / planche, x = dFdx(dedans) * k, y = dFdy(dedans) * k; // la répétition ne doit pas tromper le choix de la finesse
+    vec4 c = textureGrad(Sampler0, (image.xy + f) / planche, x, y); if (dessus == 0) return c * vec4(teinte, 1.0);
+    vec4 h = textureGrad(Sampler0, (vec2(Dessus[dessus * 2 - 2], Dessus[dessus * 2 - 1]) + f) / planche, x, y); return h.a < 0.5 ? c : vec4(h.rgb * teinte, 1.0);
+}
+void main() {
+    vec4 c = lire(int(image.w + 0.5)); float loin = max(length(ou.xz), abs(ou.y));
+    fragColor = vec4(mix(c.rgb * couleur, FogColor.rgb, smoothstep(FogStart, FogEnd, loin)), 1.0);
+}

@@ -75,7 +75,7 @@ E = {
   "blocs": [bloc(0, 0, 0, *machine(20, 20, "fraise"), p("plaque-cuivre", 29, 2, 29), batterie(29, 0, 44))]},
  "ligne-fabrication": {"nom": "Petite ligne de fabrication", "effet": "Montre un bion à la régie : elle en refait à la chaîne.", "mots": "usine, chaîne, production, automatique, convoyeur, bras, robot",
   "blocs": [bloc(0, 0, 0, *(p("convoyeur", 16 * i, 0, 18) for i in range(4)), p("regie", 0, 0, 14, r='{modele:{bion:"bion_interface"}}'), p("fer", 4, 0, 12), p("bras", 10, 0, 14), batterie(14, 0, 14), batterie(20, 0, 14), p("bras", 30, 0, 14), p("bras", 50, 0, 14), p("prise-test", 54, 0, 14), p("caisse", 58, 0, 12), *machine(20, 26, "tete"))]},
- "portail-electrique": {"nom": "Portail électrique", "effet": "Un cadre et ses batteries : laisse-le se charger, clique dessus, choisis où aller.", "mots": "téléporter, voyager, porte, monde, dimension, ailleurs, cadre",
+ "portail-electrique": {"nom": "Portail électrique", "effet": "Un cadre et ses batteries : clique dessus, choisis où aller : il se charge, puis s’ouvre seul.", "mots": "téléporter, voyager, porte, monde, dimension, ailleurs, cadre",
   "blocs": [*(cadre(x, y, 0) for y in range(5) for x in range(5) if x in (0, 4) or y in (0, 4)), *(bloc(x, y, 1, batterie(29, 30, 0)) for x, y in ((0, 0), (4, 0), (0, 1), (4, 1)))]},
  "antenne": {"nom": "Antenne sur mât", "effet": "Le réseau autour d'elle, pour les téléphones et les bions. Plus haut, elle porte plus loin.", "mots": "réseau, téléphone, internet, signal, wifi, relais, mât",
   "blocs": [bloc(0, 0, 0, p("mat", 28, 0, 28), batterie(29, 0, 36)), bloc(0, 1, 0, p("antenne", 30, 0, 30))]},

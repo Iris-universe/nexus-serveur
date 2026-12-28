@@ -26,7 +26,7 @@ import org.joml.*;
  */
 public final class Panoramas {
     private static ShaderInstance nuanceur, /** Le même, sans rien percer : la carte écarte d'avance ce qui est caché. */ entier;
-    static void nuanceurs(RegisterShadersEvent e) { try { e.registerShader(new ShaderInstance(e.getResourceProvider(), Registre.id("panorama"), DefaultVertexFormat.POSITION_COLOR), s -> nuanceur = s); e.registerShader(new ShaderInstance(e.getResourceProvider(), Registre.id("panorama_loin"), DefaultVertexFormat.POSITION_COLOR), s -> entier = s); } catch (java.io.IOException x) { throw new java.io.UncheckedIOException(x); } }
+    static void nuanceurs(RegisterShadersEvent e) { try { e.registerShader(new ShaderInstance(e.getResourceProvider(), Registre.id("panorama"), DefaultVertexFormat.POSITION_COLOR), s -> nuanceur = s); e.registerShader(new ShaderInstance(e.getResourceProvider(), Registre.id("panorama_loin"), DefaultVertexFormat.POSITION_COLOR), s -> entier = s); Volumes.nuanceurs(e); } catch (java.io.IOException x) { throw new java.io.UncheckedIOException(x); } }
 
     // --- les carrés -----------------------------------------------------------------------------------------------------------
     private static final int ENVOLS = 12, MAX = 500;
@@ -68,20 +68,22 @@ public final class Panoramas {
     private static void point(BufferBuilder b, float x, float y, float z, int c) { b.addVertex(x, y, z).setColor(c); }
 
     // --- là où les vrais blocs sont dessinés ------------------------------------------------------------------------------------
-    /** 64 × 64 tronçons, qui se répètent : 1 là où le vrai monde est affiché depuis un moment, sauf sur ses bords, où le panorama passe dessous (il bouche ce que la différence de hauteur laisserait voir). */
+    /** 128 × 128 tronçons, qui se répètent. Rouge : le vrai monde est affiché depuis un moment, sauf sur ses bords, où le lointain passe dessous (il bouche ce que la différence de hauteur laisserait voir). Vert : le même, bords compris, pour l'eau, qui ne doit pas se voir deux fois. Bleu : le vrai terrain lointain y est. */
     private static final class Masque {
-        private static final int C = 64; private DynamicTexture image; private final int[] depuis = new int[C * C]; private final boolean[] plein = new boolean[C * C]; private long fait = -1; /** Au-delà, il n'y a plus rien de vrai. */ double portee;
+        private static final int C = 128; private DynamicTexture image; private final int[] depuis = new int[C * C]; private final boolean[] plein = new boolean[C * C], /** Vrai terrain lointain (Volumes). */ couvert = new boolean[C * C]; private long fait = -1; /** Au-delà, il n'y a plus rien de vrai. */ double portee;
         void jeter() { if (image != null) image.close(); image = null; }
-        void suivre(ClientLevel l, double x, double z, int vue) {
+        void suivre(String d, ClientLevel l, double x, double z, int vue) {
             long t = net.minecraft.Util.getMillis(); if (t - fait < 150) return; fait = t; int r = Math.min(vue + 1, 30), cx = Mth.floor(x) >> 4, cz = Mth.floor(z) >> 4, n = 2 * r + 1; boolean[] la = new boolean[n * n]; if (l != null) for (int i = 0; i < n * n; i++) la[i] = l.getChunkSource().hasChunk(cx - r + i % n, cz - r + i / n);
-            Arrays.fill(plein, false); boolean[] sur = new boolean[C * C]; double max = (vue - 1.5) * 16; portee = vue * 16 + 16;
+            Arrays.fill(plein, false); Arrays.fill(couvert, false); Volumes.couvrir(d, couvert, C, cx, cz); boolean[] sur = new boolean[C * C]; double max = (vue - 1.5) * 16; portee = vue * 16 + 16;
             for (int j = 1; j < n - 1; j++) for (int i = 1; i < n - 1; i++) { boolean tout = true; for (int k = 0; k < 9 && tout; k++) tout = la[(j - 1 + k / 3) * n + i - 1 + k % 3]; if (tout) sur[ou(cx - r + i, cz - r + j)] = true; }
             for (int i = 0; i < C * C; i++) depuis[i] = sur[i] ? Math.min(depuis[i] + 1, 99) : 0;
             for (int j = 2; j < n - 2; j++) for (int i = 2; i < n - 2; i++) { int a = cx - r + i, b = cz - r + j; if (Math.hypot(a * 16 + 8 - x, b * 16 + 8 - z) > max) continue; boolean tout = true; for (int k = 0; k < 9 && tout; k++) tout = depuis[ou(a - 1 + k % 3, b - 1 + k / 3)] > 5; plein[ou(a, b)] = tout; }
-            if (image == null) { image = new DynamicTexture(C, C, false); image.setFilter(false, false); } NativeImage p = image.getPixels(); for (int i = 0; i < C * C; i++) p.setPixelRGBA(i % C, i / C, plein[i] ? -1 : 0); image.upload();
+            bord = max; for (int j = -r; j <= r; j++) for (int i = -r; i <= r; i++) if (!plein[ou(cx + i, cz + j)]) bord = Math.min(bord, Math.hypot(i * 16 + 8 - (x - cx * 16), j * 16 + 8 - (z - cz * 16)) - 12); bord = Math.max(0, bord);
+            if (image == null) { image = new DynamicTexture(C, C, false); image.setFilter(false, false); } NativeImage p = image.getPixels(); for (int i = 0; i < C * C; i++) p.setPixelRGBA(i % C, i / C, 0xFF000000 | (plein[i] ? 0xFF : 0) | (depuis[i] > 5 ? 0xFF00 : 0) | (couvert[i] ? 0xFF0000 : 0)); image.upload();
         }
-        private static int ou(int x, int z) { return (z & 63) * C + (x & 63); }
-        /** Rien à dessiner de ce carré : tout est déjà là en vrai. */ boolean cache(int x, int z, int cote, double ox, double oz) { int k = cote >> 4; if (k > 16 || Math.abs(x + cote / 2 - ox) > 400 || Math.abs(z + cote / 2 - oz) > 400) return false; for (int j = 0; j < k; j++) for (int i = 0; i < k; i++) if (!plein[ou((x >> 4) + i, (z >> 4) + j)]) return false; return true; }
+        /** Jusqu'où tout est affiché en vrai autour du joueur, en blocs ; 0 si un tronçon manque sous ses pieds. */ private double bord; double bord() { return bord; }
+        private static int ou(int x, int z) { return (z & C - 1) * C + (x & C - 1); }
+        /** Rien à dessiner de ce carré : tout est déjà là en vrai. */ boolean cache(int x, int z, int cote, double ox, double oz) { int k = cote >> 4; if (Math.max(Math.abs(x + cote / 2 - ox), Math.abs(z + cote / 2 - oz)) + cote / 2 > 1000) return false; for (int j = 0; j < k; j++) for (int i = 0; i < k; i++) { int o = ou((x >> 4) + i, (z >> 4) + j); if (!plein[o] && !couvert[o]) return false; } return true; }
     }
     /** Le monde d'en face, s'il est déjà ouvert chez ce joueur. */
     private static ClientLevel monde(String d) { if (!net.neoforged.fml.ModList.get().isLoaded("immersive_portals_core")) return null; return Faces.monde(d); }
@@ -90,36 +92,37 @@ public final class Panoramas {
     // --- dessiner ---------------------------------------------------------------------------------------------------------------
     static void brancher(IEventBus jeu) {
         jeu.addListener((RenderLevelStageEvent e) -> { if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_CUTOUT_BLOCKS) dessiner(e); }); jeu.addListener((ClientTickEvent.Post e) -> tour());
-        jeu.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> ETATS.entrySet().removeIf(x -> { if (x.getKey().isConnected()) return false; x.getValue().jeter(); return true; }));
+        jeu.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> Volumes.quitter()); jeu.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> ETATS.entrySet().removeIf(x -> { if (x.getKey().isConnected()) return false; x.getValue().jeter(); return true; }));
     }
     private record Vue(Bout b, float x, float y, float z, int tx, int tz, double loin, boolean perce) {}
     private static long image; static int dessines, points;
     private static int portee(ClientLevel l) { if (l == null || nuanceur == null || entier == null || Shaders.paquet() || Rendu.reglage() == Rendu.Reglage.AUCUN) return 0; Integer p = Regles.de(l).panoramas.get(l.dimension().location().toString()); return p == null ? 0 : Aisance.panorama(p); }
 
     private static void dessiner(RenderLevelStageEvent e) {
-        Minecraft mc = Minecraft.getInstance(); ClientLevel l = mc.level; int r = portee(l); if (r == 0 || Pochoir.fondue() || !Rendu.clair(e.getCamera())) return; Etat s = etat(); if (s == null) return; Regles g = Regles.de(l); String ici = l.dimension().location().toString(), la = g.enFace(ici); Vec3 o = e.getCamera().getPosition(); image = net.minecraft.Util.getMillis(); int vue = mc.options.getEffectiveRenderDistance(); boolean porte = Pochoir.la() != null; dessines = points = 0;
+        Minecraft mc = Minecraft.getInstance(); ClientLevel l = mc.level; int r = portee(l); if (r == 0 || Pochoir.fondue() || !Rendu.clair(e.getCamera())) return; Etat s = etat(); if (s == null) return; Regles g = Regles.de(l); String ici = l.dimension().location().toString(), la = g.enFace(ici); Vec3 o = e.getCamera().getPosition(); image = net.minecraft.Util.getMillis(); int vue = mc.options.getEffectiveRenderDistance(); boolean porte = Pochoir.la() != null; dessines = points = Volumes.dessines = Volumes.points = 0;
         // la profondeur ne se coupe pas : on voit bien plus loin que le jeu
         Matrix4f projection = e.getProjectionMatrix(), coupe = new Matrix4f(projection); coupe.m02(coupe.m03() * .5f).m12(coupe.m13() * .5f).m22(coupe.m23() * .5f).m32(coupe.m33() * .5f);
-        RenderSystem.enableDepthTest(); RenderSystem.depthFunc(515); RenderSystem.depthMask(true); RenderSystem.disableBlend(); RenderSystem.enableCull(); RenderSystem.setShaderColor(1, 1, 1, 1);
-        monde(s, ici, l, o, e.getModelViewMatrix(), projection, coupe, r, porte ? Aisance.porte(vue) : vue);
-        if (la != null && g.panoramas.containsKey(la)) { int plan = g.rencontre(ici).plan(); monde(s, la, monde(la), new Vec3(o.x, 2 * plan - o.y, -o.z), new Matrix4f(e.getModelViewMatrix()).rotateX(Mth.PI), projection, coupe, Aisance.panorama(g.panoramas.get(la)), Aisance.porte(vue)); }
-        VertexBuffer.unbind(); if (dessines > 0) s.dessine = image;
+        RenderSystem.enableDepthTest(); RenderSystem.depthFunc(515); RenderSystem.depthMask(true); RenderSystem.disableBlend(); RenderSystem.enableCull(); RenderSystem.setShaderColor(1, 1, 1, 1); Volumes.Champ a, b = null;
+        a = monde(s, ici, l, o, e.getModelViewMatrix(), projection, coupe, r, porte ? Aisance.porte(vue) : vue);
+        if (la != null && g.panoramas.containsKey(la)) { int plan = g.rencontre(ici).plan(); b = monde(s, la, monde(la), new Vec3(o.x, 2 * plan - o.y, -o.z), new Matrix4f(e.getModelViewMatrix()).rotateX(Mth.PI), projection, coupe, Aisance.panorama(g.panoramas.get(la)), Aisance.porte(vue)); }
+        var jour = mc.gameRenderer.lightTexture(); jour.turnOnLightLayer(); Volumes.tracer(a, 2); Volumes.tracer(b, 2); jour.turnOffLightLayer(); VertexBuffer.unbind(); if (dessines + Volumes.dessines > 0) s.dessine = image;
     }
-    private static void monde(Etat s, String d, ClientLevel l, Vec3 o, Matrix4f vue, Matrix4f projection, Matrix4f coupe, int r, int vrais) {
-        Masque m = s.masques.computeIfAbsent(d, k -> new Masque()); m.suivre(l, o.x, o.z, vrais); List<Vue> liste = new ArrayList<>(); int n = r > 1200 ? 4 : 3, c = Panorama.cote(n), f = Aisance.mailles(); FrustumIntersection champ = new FrustumIntersection(new Matrix4f(coupe).mul(vue));
-        for (int z = Math.floorDiv(Mth.floor(o.z) - r, c); z <= Math.floorDiv(Mth.floor(o.z) + r, c); z++) for (int x = Math.floorDiv(Mth.floor(o.x) - r, c); x <= Math.floorDiv(Mth.floor(o.x) + r, c); x++) choisir(s, d, n, x, z, o, r, f, m, champ, liste); if (liste.isEmpty()) return;
-        liste.sort(Comparator.comparingDouble(Vue::loin)); RenderSystem.setShaderTexture(0, m.image.getId()); Minecraft.getInstance().gameRenderer.lightTexture().turnOnLightLayer(); tracer(liste, true, nuanceur, vue, projection, r); tracer(liste, false, entier, vue, projection, r); Minecraft.getInstance().gameRenderer.lightTexture().turnOffLightLayer();
+    private static Volumes.Champ monde(Etat s, String d, ClientLevel l, Vec3 o, Matrix4f vue, Matrix4f projection, Matrix4f coupe, int r, int vrais) {
+        Masque m = s.masques.computeIfAbsent(d, k -> new Masque()); m.suivre(d, l, o.x, o.z, vrais); List<Vue> liste = new ArrayList<>(); int n = r > 1200 ? 4 : 3, c = Panorama.cote(n), f = Aisance.mailles(); FrustumIntersection champ = new FrustumIntersection(new Matrix4f(coupe).mul(vue));
+        for (int z = Math.floorDiv(Mth.floor(o.z) - r, c); z <= Math.floorDiv(Mth.floor(o.z) + r, c); z++) for (int x = Math.floorDiv(Mth.floor(o.x) - r, c); x <= Math.floorDiv(Mth.floor(o.x) + r, c); x++) choisir(s, d, n, x, z, o, r, f, m, champ, liste);
+        Volumes.Champ v = Volumes.champ(d, o, vue, projection, champ, r, m.bord(), m.image.getId()); Minecraft.getInstance().gameRenderer.lightTexture().turnOnLightLayer(); Volumes.tracer(v, 0); Volumes.tracer(v, 1); if (liste.isEmpty()) return v;
+        liste.sort(Comparator.comparingDouble(Vue::loin)); RenderSystem.setShaderTexture(0, m.image.getId()); tracer(liste, true, nuanceur, vue, projection, r); tracer(liste, false, entier, vue, projection, r); return v;
     }
     private static void tracer(List<Vue> liste, boolean perces, ShaderInstance p, Matrix4f vue, Matrix4f projection, int r) {
         p.setDefaultUniforms(VertexFormat.Mode.QUADS, vue, projection, Minecraft.getInstance().getWindow()); p.safeGetUniform("FogStart").set(r * DEBUT); p.safeGetUniform("FogEnd").set((float) r); p.apply(); var tronc = p.getUniform("Tronc");
-        for (Vue v : liste) if (v.perce == perces) { p.CHUNK_OFFSET.set(v.x, v.y, v.z); p.CHUNK_OFFSET.upload(); if (tronc != null) { tronc.set((float) (v.tx & 63), (float) (v.tz & 63)); tronc.upload(); } v.b.forme.bind(); v.b.forme.draw(); dessines++; points += v.b.points; } p.clear();
+        for (Vue v : liste) if (v.perce == perces) { p.CHUNK_OFFSET.set(v.x, v.y, v.z); p.CHUNK_OFFSET.upload(); if (tronc != null) { tronc.set((float) (v.tx & 127), (float) (v.tz & 127)); tronc.upload(); } v.b.forme.bind(); v.b.forme.draw(); dessines++; points += v.b.points; } p.clear();
     }
     /** Ce carré, ou ses quatre quarts s'il est près et qu'ils sont tous là. Vrai : l'endroit est couvert. */
     private static boolean choisir(Etat s, String d, int n, int x, int z, Vec3 o, int r, int fin, Masque m, FrustumIntersection champ, List<Vue> l) {
-        int c = Panorama.cote(n); double dx = Math.max(0, Math.max((double) x * c - o.x, o.x - (double) (x + 1) * c)), dz = Math.max(0, Math.max((double) z * c - o.z, o.z - (double) (z + 1) * c)), loin = Math.hypot(dx, dz); if (loin > r) return true; if (n < 2 && m.cache(x * c, z * c, c, o.x, o.z)) return true;
+        int c = Panorama.cote(n); double dx = Math.max(0, Math.max((double) x * c - o.x, o.x - (double) (x + 1) * c)), dz = Math.max(0, Math.max((double) z * c - o.z, o.z - (double) (z + 1) * c)), loin = Math.hypot(dx, dz); if (loin > r) return true; if (n < 4 && m.cache(x * c, z * c, c, o.x, o.z)) return true;
         Bout b = bout(s, d, n, x, z, loin);
         if (n > fin && loin < c * .75) { int avant = l.size(); boolean tout = true; for (int q = 0; q < 4; q++) tout &= choisir(s, d, n - 1, 2 * x + (q & 1), 2 * z + (q >> 1), o, r, fin, m, champ, l); if (tout) return true; if (b.pret) while (l.size() > avant) l.removeLast(); else return false; }
-        if (!b.pret) return false; if (b.forme == null) return true; float px = (float) ((double) x * c - o.x), py = (float) -o.y, pz = (float) ((double) z * c - o.z); if (champ.testAab(px, py + b.bas, pz, px + c, py + b.haut, pz + c)) l.add(new Vue(b, px, py, pz, x * (c >> 4), z * (c >> 4), loin, loin < m.portee)); return true;
+        if (!b.pret) return false; if (b.forme == null) return true; float px = (float) ((double) x * c - o.x), py = (float) -o.y, pz = (float) ((double) z * c - o.z); if (champ.testAab(px, py + b.bas, pz, px + c, py + b.haut, pz + c)) l.add(new Vue(b, px, py, pz, x * (c >> 4), z * (c >> 4), loin, loin < 1000)); return true;
     }
     private record Voeu(Panorama.Demande quoi, double loin) {}
     private static final List<Voeu> VOEUX = new ArrayList<>();
@@ -127,7 +130,7 @@ public final class Panoramas {
 
     /** Vingt fois par seconde : demander les plus utiles (les grands d'abord, puis les plus proches), ranger ceux qui sont bâtis, oublier les vieux. */
     private static void tour() {
-        Etat s = etat(); if (s == null) { VOEUX.clear(); return; } var n = Minecraft.getInstance().getConnection(); long t = net.minecraft.Util.getMillis(); s.force = Mth.clamp(s.force + (t - s.dessine < 500 ? .05f : -.1f), 0, 1); int vols = 0, poses = 0;
+        Volumes.tour(); Etat s = etat(); if (s == null) { VOEUX.clear(); return; } var n = Minecraft.getInstance().getConnection(); long t = net.minecraft.Util.getMillis(); s.force = Mth.clamp(s.force + (t - s.dessine < 500 ? .05f : -.1f), 0, 1); int vols = 0, poses = 0;
         for (var i = s.bouts.values().iterator(); i.hasNext(); ) {
             Bout b = i.next(); if (b.atelier != null && b.atelier.isDone() && poses++ < 4) { Maille m = null; try { m = b.atelier.get(); } catch (InterruptedException | ExecutionException x) { com.mojang.logging.LogUtils.getLogger().warn("Panorama : un carré perdu", x); } b.atelier = null; b.pret = true; if (m != null && m.forme != null) { b.forme = new VertexBuffer(VertexBuffer.Usage.STATIC); b.forme.bind(); b.points = m.forme.drawState().vertexCount(); b.forme.upload(m.forme); VertexBuffer.unbind(); b.bas = m.bas; b.haut = m.haut; m.place.close(); } else if (m != null) m.jeter(); }
             if (!b.pret && t - b.demande < 10_000) vols++; if (t - b.vu > (s.bouts.size() > MAX ? 2_000 : 60_000) && t - b.demande > 10_000) { b.jeter(); i.remove(); }
@@ -135,11 +138,11 @@ public final class Panoramas {
         if (n.hasChannel(Panorama.Demande.T)) { VOEUX.sort(Comparator.comparingDouble(Voeu::loin)); for (Voeu v : VOEUX) { if (vols >= ENVOLS) break; Bout b = s.bouts.get(v.quoi); if (b == null || b.pret || b.atelier != null || t - b.demande < 10_000) continue; b.demande = t; vols++; net.neoforged.neoforge.network.PacketDistributor.sendToServer(v.quoi); } } VOEUX.clear();
     }
 
-    /** Où commence la brume, en part de la portée. */ private static final float DEBUT = .3f;
+    /** Où commence la brume, en part de la portée. */ static final float DEBUT = .3f;
     /** La brume des vrais blocs devient celle du panorama : ils s'y fondent au lieu de s'effacer avant lui. */
     static boolean brume(ViewportEvent.RenderFog e) {
         Etat s = etat(); if (s == null || s.force <= 0) return false; int r = portee(Minecraft.getInstance().level); if (r == 0) return false; float f = s.force * s.force; e.setNearPlaneDistance(Mth.lerp(f, e.getNearPlaneDistance(), r * DEBUT)); e.setFarPlaneDistance(Mth.lerp(f, e.getFarPlaneDistance(), r)); e.setCanceled(true); return true;
     }
-    /** Pour mesurer : carrés et sommets de la dernière image. */ public static String mesure() { Etat s = etat(); return dessines + " carrés dessinés, " + points + " sommets ; " + (s == null ? 0 : s.bouts.size()) + " en mémoire"; }
+    /** Pour mesurer : carrés et sommets de la dernière image. */ public static String mesure() { Etat s = etat(); return dessines + " carrés dessinés, " + points + " sommets ; " + (s == null ? 0 : s.bouts.size()) + " en mémoire · " + Volumes.mesure(); }
     private Panoramas() {}
 }

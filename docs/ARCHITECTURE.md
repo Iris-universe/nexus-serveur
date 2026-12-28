@@ -80,6 +80,7 @@ L'arrivée refuse aussi un objet ou une bête chargée (409), au cas où l'autre
 - **Aucune image arrêtée** : le monde d'ici continue d'être joué **et dessiné** pendant que l'autre se construit à côté. `Monde` range une partie entière (monde, joueur, dessin des terrains, caméra, listes d'Immersive Portals) et l'échange avec celle du jeu ; `Monde.avec` y travaille quelques millisecondes puis la repose.
   - À chaque image, un quart de sa durée (2 à 8 ms) sert à lire les messages de l'autre serveur, un par un, puis à préparer ses terrains sans les dessiner (`Bascule.construire`, `viser`). Un message ne se coupe pas : le plus gros fait la pire image. Ce qui se verrait trop tôt (discussion, titres, écrans) attend l'échange.
   - Quand les terrains autour de lui sont prêts (`pret` : moins on en a, plus on attend, jamais d'image figée), l'échange se fait entre deux images, en quelques millisecondes : position relative, élan et regard gardés. Il naît directement à la bonne place (`Passager.situer`).
+  - **Une image dessinée de force ne compte pas** (`Bascule.forcer`, `JeuMixin`) : en changeant de dimension, Minecraft dessine l'écran d'attente au milieu de la lecture du message. Lire la suite de la file à ce moment-là mettait le joueur et le jeu dans deux mondes différents (plantage). Essai : `outils/essai-etranger.py file`, qui tient la file huit secondes (`-Dnexus.essai.file=8000`).
   - L'ancien monde se défait ensuite, un morceau par image. Deux dessins de terrains servent à tour de rôle, et les tampons d'envoi de Sodium passent d'un monde à l'autre (`Tampons`).
   - Pendant ces quelques millisecondes, `Minecraft.player` et `level` sont ceux de l'autre monde, et le joueur peut manquer : rien d'autre que le fil du jeu ne doit les lire (`Greffe` corrige Immersive Portals, qui le faisait).
   - Si le monde quitté tombe pendant la construction, on finit d'entrer dans l'autre. S'il tombe, là ou pendant la visite, ses réglages restent chargés (`ArretMixin`) : ils servent encore là où il est. Pendant ce temps le joueur est déjà dans le décor copié d'en face (`Miroir`), donc l'attente se voit peu.
@@ -109,9 +110,20 @@ Inventaire, armure, coffre de l'Ender, expérience, vie, faim, effets : ils rest
 
 ## 6. Les portes et l’accès ✅
 - Adresse : `univers / dimension / x y z / moment`. `moment` est réservé : une version passée d'un univers (commit + sauvegarde) ouverte en lecture seule 💭.
-- **Le cadre d'un portail** (`Cadre`, bloc `nexus:anneau`) : un rectangle de blocs pleins, passage de 1 × 2 à 8 × 8, dans les deux orientations, coins facultatifs. Tout suit la surface : réserve et coût d'ouverture = w × h / 9 de ceux d'un 3 × 3. En face, le double a la même taille, ou réduite s'il n'y a pas la place.
-- **Ses connecteurs** : chaque bloc du cadre est aussi un bloc à bions, avec une pièce fixe `cadre_portail` qui porte le connecteur commun sur ses six faces. Aucune règle propre : une batterie ou un bion secteur le nourrit, un signal qui commence (bouton, badge, radio, programme) l'ouvre ou le ferme, une matrice montre où il mène. Programmes : `PORTAIL`, `SI_PORTAIL`, et les événements ouvert, fermé, passé, prêt. Un câble s'accroche droit dessus. Le pupitre est une option.
-- **Sans courant** il vacille 30 s avant de se fermer ; le courant revenu, il se rouvre seul si personne ne l'avait fermé.
+- **Le cadre d'un portail** (`Cadre`, bloc `nexus:anneau`) : un rectangle de blocs pleins, passage de 1 × 2 à 8 × 8, dans les deux orientations, coins facultatifs. Tout suit la surface : sa réserve = w × h / 9 de celle d'un 3 × 3 (8 kJ, 8 s à 1000 W). En face, le double a la même taille, ou réduite s'il n'y a pas la place.
+- **Choisir, puis charger, puis passer** (avant la 0.84 : charger, puis choisir). Sans destination, le cadre ne prend rien au réseau. Dès qu'on en choisit une, il se charge pour elle, prépare l'autre côté, et s'ouvre seul quand **les deux** sont prêts.
+  - *Refusée ou éteinte* : dit au moment du choix, avant de prendre du courant. Si elle s'éteint pendant la charge, le cadre s'arrête, garde son énergie, et reprend quand elle revient.
+  - *Changer d'avis* : l'énergie reste, seule la préparation recommence. *Annuler* (pupitre, `fermer`) : pareil, et tout ce qui était préparé est lâché.
+  - *Coupure* : il vacille, reprend où il en était ; après 30 s il lâche la préparation, jamais l'énergie.
+  - *Bouton, badge, radio, programme* : la dernière destination choisie. Rappuyer pendant la charge ne change rien.
+  - *Posé avant la 0.84* : il garde sa réserve (ramenée au nouveau maximum) et sa destination.
+- **La préparation** (`Preparation`, « où en est ce joueur pour cette porte », de 0 à 1) : la vraie porte est déjà dans le cadre, fermée (`Porte.prepare`), derrière un voile (`client/Voile`). Elle va donc chercher tout ce qu'une porte ouverte va chercher, par les mêmes chemins : terrain des deux côtés, vue, apparences, connexion à l'autre serveur, entrée d'une scène. Chaque joueur proche prépare pour lui ; celui qui arrive plus tard aussi.
+  - Attente bornée une fois chargé : 5 s pour le jeu d'un joueur lent (il n'arrête pas les autres, sa vue se complète ensuite), 10 s pour le terrain d'en face.
+  - Un jeu d'une version d'avant ne fait attendre personne.
+  - La tablette fait pareil pendant que sa porte grandit : 0,7 s, 3 s au plus.
+  - Mesures : `outils/banc-pc/essai-charge.py`, avec un réseau lent (`lenteur.py`).
+- **Ses connecteurs** : chaque bloc du cadre est aussi un bloc à bions, avec une pièce fixe `cadre_portail` qui porte le connecteur commun sur ses six faces. Aucune règle propre : une batterie ou un bion secteur le nourrit, un signal qui commence (bouton, badge, radio, programme) l'ouvre ou le ferme, une matrice montre où il mène. En charge, le même dessin se remplit de bas en haut. Programmes : `PORTAIL`, `SI_PORTAIL` (ouvert, fermé, chargé, se charge, attend l'autre côté, où il va), et les événements ouvert, fermé, passé, prêt (`PORTAIL_PRET` : juste avant de s'ouvrir). Un câble s'accroche droit dessus. Le pupitre est une option.
+- **Sans courant** il vacille 30 s avant de se fermer ; le courant revenu, il se recharge et se rouvre seul si personne ne l'avait fermé.
 - **Avant la 0.31** le portail vivait dans son pupitre : `Portail.ancien` et `reveiller` le passent au cadre (douze segments autour de 3 × 3, c'est déjà un cadre).
 - **Portail électrique** (`Portail`, sorte `simple`) : le cadre est un nœud de `Courant`, donc il décide même là où rien n'est chargé ; la porte et son double ne font que le suivre. Vers une autre machine, il redit toutes les 10 s qu'il tient (bail de 60 s) ; sans nouvelles, le double se ferme.
 - Deux sortes de porte : `simple` et `tablette`. Chaque dimension dit lesquelles marchent, **séparément pour entrer et pour sortir** :
@@ -352,7 +364,7 @@ Le format, les bornes, la sécurité, les mesures et les essais : [SCENE.md](SCE
 - **Ses objets restent chez lui** (§5). Ceux rapportés avant la 0.73 sont des souvenirs (`Voyage`), coffres compris, à toute profondeur.
 - **Images et droits** : les images d'un mod sont à qui les a faites. Elles partent chez les visiteurs si le mod le dit (`nexusPartage = true` dans `[modproperties.MOD]` de son `neoforge.mods.toml`) ou si l'hôte en répond (`config/nexus-partage.txt`, un nom par ligne). Sinon le bloc garde sa forme et son nom, sans image, et le journal le dit.
 - `/nexus recharger` relit le tout sans redémarrer ; les joueurs présents le voient à leur prochaine entrée.
-- Essais : `outils/essai-etranger.py` (serveur → serveur, `solo`, `refuse`), `outils/essai-jardin.py` (tous les gestes), `-Dnexus.epreuves=true` (descriptions fausses ou démesurées).
+- Essais : `outils/essai-etranger.py` (serveur → serveur, `solo`, `file`, `refuse`), `outils/essai-jardin.py` (tous les gestes), `-Dnexus.epreuves=true` (descriptions fausses ou démesurées).
 
 ### Déclarer sans Java (`Declares`, `outils/exemple-univers.py`)
 
@@ -385,9 +397,22 @@ Le serveur n'envoie que les chunks proches ; le reste du paysage se dessine quan
 - **Deux mondes qui se rencontrent** : si les deux ont un panorama, l'autre est dessiné tête en bas dans la même image. Les montagnes qui percent le plan se rejoignent sans rien de plus. Vu aussi par une porte.
 - **Le raccord** : le panorama s'efface sous les tronçons déjà affichés depuis un moment, sauf sur la dernière rangée, où il passe dessous pour boucher les différences de hauteur. Sa profondeur est celle d'un point deux fois plus loin : toujours derrière les vrais blocs, jamais coupé au fond. La brume des vrais blocs devient la sienne.
 - **Selon le PC** (`Aisance.panorama`) : 512 blocs en léger, 1024 en normal, la portée demandée en beau ; moitié moins quand ça rame, puis plus rien. F9 jusqu'à « aucun » le coupe. `/qualite` dit ce qui est dessiné, `/nexus panorama` ce que ça coûte au serveur.
-- **Pas là** : avec un paquet de shaders allumé (Iris), par la porte d'un autre serveur (on n'en reçoit qu'un décor), et ce que les joueurs ont bâti au loin.
+- **Pas là** : avec un paquet de shaders allumé (Iris), par la porte d'un autre serveur (on n'en reçoit qu'un décor).
 - **Écarté** : Distant Horizons (LGPL) s'annonce incompatible avec Immersive Portals et demanderait un mod et des chunks de plus ; Voxy est pour Fabric, tous droits réservés.
 - Essais : `EssaisPanorama`.
+
+### Le vrai terrain au loin (`Volume`, `Lointain`, `client/Tailleur`, `client/Volumes`)
+
+Pour les mêmes dimensions que `panoramas`, partout où les chunks existent déjà, les mailles du panorama laissent la place aux **vrais blocs** : arches, falaises creuses, arbres, constructions. Là où rien n'est encore fabriqué, le panorama reste. Aucun réglage de plus.
+
+- **Côté serveur** : seize chunks lus sur le disque (jamais fabriqués) font un carré de 64 × 64 colonnes ; quatre carrés en font un plus gros (1, 2, 4, 8, 16 blocs par maille). Ce que personne ne peut voir (roche enterrée, grottes à plus de 14 blocs du jour) est retiré. Environ 12 Ko le carré, gardé dans `nexus/lointain/MONDE/DIMENSION/` : dossier à jeter sans risque, il se refait. Un seul fil, de basse priorité ; un joueur qui attend passe avant ce qu'on prépare d'avance.
+- **Quand on construit** : à l'écriture d'un chunk, l'empreinte de ses blocs est comparée ; si elle a changé, ses carrés sont refaits et les jeux prévenus (une vingtaine de secondes en tout).
+- **D'avance** : `/nexus panorama cuire RAYON` autour de soi. `nexus/lointain/modele/ESPACE.DIMENSION/0.x.z` : des carrés tirés du même monde (même graine, mêmes mods) fabriqué sur une autre machine ; ils servent tant que le vrai chunk n'existe pas. C'est ainsi que 1000 blocs autour du départ tiennent en quelques Mo au lieu de centaines de Mo de chunks.
+- **Côté joueur** : les faces sont taillées comme celles des chunks (images et finesses de la planche des blocs, teintes de biome, ombre des coins, lumière), celles qui se ressemblent n'en font qu'une dont l'image se répète. Un bloc par maille jusqu'à 304 blocs, 2 jusqu'à 480, 4 jusqu'à 736, 8 ensuite ; la moitié en profil léger, moins quand ça rame. **D'une finesse à l'autre, le passage se fait point par point de l'image** (un grain que les deux carrés partagent) : rien ne saute en marchant.
+- **Un univers étranger** : les états de blocs voyagent par leurs numéros de connexion (`Table`), comme les chunks ; un pion s'y dessine donc aussi. Tout ce qui arrive est borné (`Volume.recevoir`).
+- `/qualite loin mailles` revient au panorama seul le temps d'une partie, pour comparer. Pas de dimension sans ciel (Nether).
+- Méthode inspirée de Distant Horizons et de Voxy (finesses emboîtées, blocs cachés retirés), aucun code repris.
+- Essais : `EssaisLointain`.
 
 ### Ce qu'un joueur ressent (`Ressenti`, `client/Ressentis`, `client/Oreille`, `client/Regard`, capacité `ressenti@1`)
 
