@@ -7,7 +7,7 @@ const VISITEUR := "nexus_visiteur"; const EXCLU := "nexus_prive"; const COCHE :=
 var vivant: RefCounted; var racine: Node; var seulement_coches := false; var ouvert := false
 ## Ce qu'on n'a pas su dire, et combien de fois.
 var laisse := {}
-var _formes := {}; var _images := {}; var _choses := {}; var _libres: Array = []; var _id := 0; var _bougent := {}; var _poses: Array = []; var _tour := 0; var _sons: Array = []; var _squelettes := {}; var _boites := {}; var _t := 0
+var _formes := {}; var _images := {}; var _choses := {}; var _libres: Array = []; var _id := 0; var _bougent := {}; var _poses: Array = []; var _tour := 0; var _sons: Array = []; var _squelettes := {}; var _boites := {}; var _t := 0; var _codes := {}; var _mots: RegEx
 
 # --- que partager, qu'est-ce qui bouge ------------------------------------------------------------------------------------
 func _prive(n: Node) -> bool: return n.is_in_group(EXCLU) or n.is_in_group(VISITEUR) or n is NexusPorte or n is SubViewport
@@ -31,8 +31,20 @@ func _animes(n: Node) -> void:
 					if c is Node3D: _bougent[c] = true
 	for e in n.get_children(true): _animes(e)
 
+## Ce code déplace, cache ou enlève peut-être quelque chose. Celui d'un niveau entier qui ne règle que la lumière ne rend pas ses murs mobiles. Sans son texte (jeu exporté) : peut-être.
+func _agit(s) -> bool:
+	if s == null: return false
+	if not _codes.has(s):
+		var t := ""; var x = s
+		while x is Script:
+			if x.source_code == "": t = "position"; break
+			t += x.source_code; x = x.get_base_script()
+		if _mots == null: _mots = RegEx.create_from_string("(?i)position|origin|transform|rotat|scale|basis|translate|look_at|velocity|move_|tween|visible|hide\\(|show\\(|free\\(|reparent|animation|impulse|force")
+		_codes[s] = _mots.search(t) != null
+	return _codes[s]
+
 ## Il bouge peut-être de lui-même : un corps qui n'est pas un mur, une animation, ou du code à lui.
-func _bouge(n: Node) -> bool: return _bougent.has(n) or n != racine and n is Node3D and (n.is_in_group("nexus_bouge") or n.get_script() != null or n is AnimatableBody3D or n is PhysicsBody3D and not n is StaticBody3D or n is Skeleton3D or n is PathFollow3D or n is RemoteTransform3D)
+func _bouge(n: Node) -> bool: return _bougent.has(n) or n != racine and n is Node3D and (n.is_in_group("nexus_bouge") or _agit(n.get_script()) or n is AnimatableBody3D or n is PhysicsBody3D and not n is StaticBody3D or n is Skeleton3D or n is PathFollow3D or n is RemoteTransform3D)
 
 # --- ouvrir -----------------------------------------------------------------------------------------------------------------
 ## Tout ce qui est là, un peu à chaque image pour ne pas figer le jeu.
@@ -60,7 +72,7 @@ func _parcourir(n: Node, mobile: bool, l: Array) -> void:
 	elif n is GPUParticles3D or n is CPUParticles3D: _laisse("particules")
 	elif n is SpriteBase3D or n is Label3D: _laisse("images et textes plats")
 	elif n is Decal: _laisse("décalcomanies")
-	if (n is CollisionShape3D and n.get_parent() is StaticBody3D or n is CSGShape3D or n is GridMap) and not mobile: l.append([n, false, "mur"])
+	if (n is GridMap or not mobile and (n is CollisionShape3D and n.get_parent() is StaticBody3D or n is CSGShape3D)): l.append([n, false, "mur"])
 	if mobile and n is PhysicsBody3D and not n is CharacterBody3D and _choisi(n): l.append([n, true, "corps"])
 	for e in n.get_children(true): _parcourir(e, mobile, l)
 
@@ -147,9 +159,9 @@ func _forme(maille: Mesh, matieres: Array, squelette: Skeleton3D = null, peau: S
 	if r < 0: _laisse("formes refusées (trop lourdes, ou plus de 500)")
 	_formes[cle] = r; return r
 
-static func _matieres(n: GeometryInstance3D, m: Mesh) -> Array:
+static func _matieres(n: Node3D, m: Mesh) -> Array:
 	var l := []
-	for i in m.get_surface_count(): l.append(n.get_active_material(i) if n is MeshInstance3D else n.material_override if n.material_override else m.surface_get_material(i))
+	for i in m.get_surface_count(): l.append(n.get_active_material(i) if n is MeshInstance3D else n.material_override if n is GeometryInstance3D and n.material_override else m.surface_get_material(i))
 	return l
 
 # --- ce qui est posé pour toujours ---------------------------------------------------------------------------------------------
