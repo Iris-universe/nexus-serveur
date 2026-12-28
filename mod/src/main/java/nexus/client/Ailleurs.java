@@ -46,10 +46,12 @@ public final class Ailleurs {
 
     /** Un cadre vu des deux mondes : la même porte, ici et là-bas. */
     private record Cadre(Vec3 ici, double tour, Vector3d la, Peintre.Porte porte, float moitie, float haut) {
-        static Cadre de(Porte p, Chez s, String nom) {
+        static Cadre de(Porte p, Chez s, String nom) { return de(p, s, nom, null); }
+        /** oeil : d'où l'on regarde. Un monde à plat n'a qu'un endroit : il se montre pareil par les deux faces de la porte. */
+        static Cadre de(Porte p, Chez s, String nom, Vec3 oeil) {
             Scene.Porte q = s.lieu(nom); if (q == null) return null; double y = java.lang.Math.toRadians(q.yaw()); float w, h; float[] c; int[] tr = null; Failles.Vue f = p.faille() ? Failles.vue(p) : null;
             if (f != null) { w = f.c.moitie; h = f.c.haut; c = f.c.a(f.k(), null); tr = f.c.triangles; } else if (p.grande()) { w = p.largeur() / 2f; h = p.hauteur(); c = new float[]{-w, 0, w, 0, w, h, -w, h}; } else { w = .775f; h = 2.48f; c = new float[56]; for (int i = 0; i < 28; i++) { c[i * 2] = w * Mth.cos(i * Mth.TWO_PI / 28); c[i * 2 + 1] = 1.3f + 1.172f * Mth.sin(i * Mth.TWO_PI / 28); } }
-            Vector3d la = new Vector3d(q.p()[0], q.p()[1], q.p()[2]); return new Cadre(p.position(), java.lang.Math.toRadians(p.getYRot()) - y, la, new Peintre.Porte(la, new Vector3f((float) java.lang.Math.cos(y), 0, (float) java.lang.Math.sin(y)), new Vector3f((float) -java.lang.Math.sin(y), 0, (float) java.lang.Math.cos(y)), c, tr), w, h);
+            Vector3d la = new Vector3d(q.p()[0], q.p()[1], q.p()[2]); double a = java.lang.Math.toRadians(p.getYRot()); if (oeil != null && s.v.scene.plat != null && !p.faille() && (oeil.x - p.getX()) * -java.lang.Math.sin(a) + (oeil.z - p.getZ()) * java.lang.Math.cos(a) > 0) a += java.lang.Math.PI; return new Cadre(p.position(), a - y, la, new Peintre.Porte(la, new Vector3f((float) java.lang.Math.cos(y), 0, (float) java.lang.Math.sin(y)), new Vector3f((float) -java.lang.Math.sin(y), 0, (float) java.lang.Math.cos(y)), c, tr), w, h);
         }
         /** D'une scène à une autre, par une faille. */
         static Cadre entre(Scene.Porte a, Scene.Porte b, Contour c, float k) { Vector3d la = new Vector3d(b.p()[0], b.p()[1], b.p()[2]); return new Cadre(new Vec3(a.p()[0], a.p()[1], a.p()[2]), java.lang.Math.toRadians(a.yaw()) - java.lang.Math.toRadians(b.yaw()), la, Failles.lieu(la, b.yaw(), c, k), c.moitie, c.haut); }
@@ -129,6 +131,9 @@ public final class Ailleurs {
         if (approche()) { Matrix4f m = cadre.vue(vueMc); Vector3d o = cadre.versLa(oeilIci); Peintre.Porte q = cadre.porte; float d = (float) distance(); v.peintre.dansLaPorte(i.a(platVue, m, o), new Peintre.Porte(q.p(), q.droite(), q.normale(), plat.contour(q.contour(), d)), 0, projMc, true); return; }
         Peintre.Porte q = null; if (ouvert) { float l = plat.large(platVue.aplat()); float[] c = cadre.porte.contour().clone(); for (int k = 0; k < c.length; k += 2) c[k] *= l; q = new Peintre.Porte(cadre.porte.p(), cadre.porte.droite(), cadre.porte.normale(), c); } v.peintre.partout(i.a(platVue, null, null), q);
     }
+    /** La main et ce que Minecraft écrit s'effacent au début du passage et reviennent à la fin : 1, entiers ; 0, plus rien. */
+    private static float reste() { return plat == null || plat.calme ? 0 : Math.clamp(0f, 1f, 1 - plat.k * 5); } public static boolean sansMain() { return dedans != null && reste() <= 0; }
+    private static void main(RenderHandEvent e) { if (plat != null) { float r = 1 - reste(); e.getPoseStack().translate(0, -r * r * .9f, 0); } }
     /** Le fondu du passage sans mouvement : la dernière image, qui s'efface. */
     private static com.mojang.blaze3d.pipeline.TextureTarget voile; private static long voileT;
     private static void voiler() { var f = mc().getMainRenderTarget(); if (voile == null || voile.width != f.width || voile.height != f.height) { if (voile != null) voile.destroyBuffers(); voile = new com.mojang.blaze3d.pipeline.TextureTarget(f.width, f.height, false, Minecraft.ON_OSX); } org.lwjgl.opengl.GL30.glBindFramebuffer(0x8CA8, f.frameBufferId); org.lwjgl.opengl.GL30.glBindFramebuffer(0x8CA9, voile.frameBufferId); org.lwjgl.opengl.GL30.glBlitFramebuffer(0, 0, f.width, f.height, 0, 0, f.width, f.height, GL11.GL_COLOR_BUFFER_BIT, GL11.GL_NEAREST); f.bindWrite(true); voileT = System.nanoTime(); }
@@ -229,7 +234,7 @@ public final class Ailleurs {
         if (dedans == null) {
             Vec3 o = j.getEyePosition(k); for (Porte p : portes) {
                 Chez c = CHEZ.get(p.scene()); p.montre = !p.isRemoved() && Vues.scene(p) && (p.ouverte() || p.faille() && p.etat() == 2) && c != null && c.v != null && c.v.prete() && Cadre.de(p, c, c.par(p)) != null; if (p.level() != j.level()) continue; Vec3 a = AVANT.put(p, o); if (!p.montre || a == null || j.isPassenger() || j.isSpectator() || mc.getCameraEntity() != j) continue;
-                Cadre q = Cadre.de(p, c, c.par(p)); Plat.Passe g = passeDe(c, p); Vector3d q0 = q.versLa(a), q1 = q.versLa(o); if (p.ouverte() && (!p.faille() || Failles.ouverture(p) > .5f) && (g != null && g.grandit() ? approcher(q, q0, q1) : q.traverse(q0, q1))) { entrer(c, p, q, j, k, o.subtract(a)); break; }
+                Cadre q = Cadre.de(p, c, c.par(p), a); Plat.Passe g = passeDe(c, p); Vector3d q0 = q.versLa(a), q1 = q.versLa(o); if (p.ouverte() && (!p.faille() || Failles.ouverture(p) > .5f) && (g != null && g.grandit() ? approcher(q, q0, q1) : q.traverse(q0, q1))) { entrer(c, p, q, j, k, o.subtract(a)); break; }
             }
         }
         if (dedans != null) { /* d'une scène, on revoit Minecraft par sa porte ; les autres portes à scène y sont des tourbillons */ if (approche()) for (Porte p : portes) { Chez c = CHEZ.get(p.scene()); if (c != null) c.vu = t; } else for (Porte p : portes) if (p != porte) p.montre = false; suivre(j, t); tenir(t); if (dedans != null) { if (plat != null) avancerPlat(mc, j); else avancer(mc, j, t); } }
@@ -271,7 +276,7 @@ public final class Ailleurs {
     private static void dessin(RenderLevelStageEvent e) {
         if (!imbrique()) projVue = new Matrix4f(e.getProjectionMatrix()); boolean fin = Shaders.paquet(); if (e.getStage() != (fin ? RenderLevelStageEvent.Stage.AFTER_LEVEL : RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) || dedans != null && !approche() || portes.isEmpty()) return; Minecraft mc = mc(); Vec3 o = e.getCamera().getPosition();
         for (Porte p : portes) {
-            if (!p.montre || p == porte && dedans != null || p.level() != mc.level || p.distanceToSqr(o) > 96 * 96 || !e.getFrustum().isVisible(p.getBoundingBoxForCulling())) continue; Chez c = CHEZ.get(p.scene()); if (c == null || c.v == null || !c.v.prete()) continue; Cadre q = Cadre.de(p, c, c.par(p)); if (q == null || p.faille() && Failles.ouverture(p) < .02f) continue;
+            if (!p.montre || p == porte && dedans != null || p.level() != mc.level || p.distanceToSqr(o) > 96 * 96 || !e.getFrustum().isVisible(p.getBoundingBoxForCulling())) continue; Chez c = CHEZ.get(p.scene()); if (c == null || c.v == null || !c.v.prete()) continue; Cadre q = Cadre.de(p, c, c.par(p), o); if (q == null || p.faille() && Failles.ouverture(p) < .02f) continue;
             double t = c.v.heure(); Matrix4f vue = q.vue(e.getModelViewMatrix()); Vector3d w = q.versLa(o); c.v.peintre.dansLaPorte(parLaPorte(new Peintre.Image(vue, lointain(e.getProjectionMatrix()), w, t, c.v.horloges, c.v.mobiles(t, q.porte), c.v.futur(), c.v.dresses(t), 0), p, c, vue, w), q.porte, fin ? 0 : Pochoir.couche(), e.getProjectionMatrix());
             if (p.grande() && !fin) { float k = e.getPartialTick().getGameTimeDeltaPartialTick(false); var ps = e.getPoseStack(); MultiBufferSource.BufferSource b = mc.renderBuffers().bufferSource(); ps.pushPose(); ps.translate(p.getX() - o.x, p.getY() - o.y + p.milieu(), p.getZ() - o.z); ps.mulPose(com.mojang.math.Axis.YP.rotationDegrees(-p.getYRot())); Passages.rectangle(p, 1, (p.tickCount + k) / 20, ps, b, mc.font, java.lang.Math.sqrt(p.distanceToSqr(o))); ps.popPose(); b.endBatch(); }
         }
@@ -311,7 +316,7 @@ public final class Ailleurs {
         Minecraft mc = mc(); if (CHEZ.isEmpty() || mc.player == null) return; float son = mc.options.getSoundSourceVolume(SoundSource.BLOCKS); /* celui du volume principal est déjà dans l'oreille du jeu */ Camera cam = mc.gameRenderer.getMainCamera(); Matrix4f m = new Matrix4f().rotation(cam.rotation().conjugate(new Quaternionf()));
         for (Chez c : CHEZ.values()) { if (c.v == null || !c.v.prete()) continue; if (c == dedans) { c.oreille.trou = null; c.oreille.tour(c.v, cadre.vue(m), oeil, son); continue; } Porte p = null; for (Porte x : portes) if (x.montre && x.level() == mc.player.level() && x.scene().equals(c.entree) && (p == null || x.distanceToSqr(cam.getPosition()) < p.distanceToSqr(cam.getPosition()))) p = x;
             // d'ici, on n'entend que ce qui passe par l'ouverture
-            if (entendre(c, m, son)) continue; Cadre q = p == null || dedans != null || p.faille() && !p.ouverte() ? null : Cadre.de(p, c, c.par(p)); if (q == null) { c.oreille.taire(); continue; } var t = q.porte; double h = p.grande() ? p.hauteur() / 2. : 1.172; c.oreille.trou = new nexus.scene.Ouie.Trou(new Vector3d(q.la).add(0, p.milieu(), 0), new Vector3d(t.droite()), new Vector3d(0, 1, 0), q.moitie, h); c.oreille.tour(c.v, q.vue(m), q.versLa(cam.getPosition()), son); }
+            if (entendre(c, m, son)) continue; Cadre q = p == null || dedans != null || p.faille() && !p.ouverte() ? null : Cadre.de(p, c, c.par(p), cam.getPosition()); if (q == null) { c.oreille.taire(); continue; } var t = q.porte; double h = p.grande() ? p.hauteur() / 2. : 1.172; c.oreille.trou = new nexus.scene.Ouie.Trou(new Vector3d(q.la).add(0, p.milieu(), 0), new Vector3d(t.droite()), new Vector3d(0, 1, 0), q.moitie, h); c.oreille.tour(c.v, q.vue(m), q.versLa(cam.getPosition()), son); }
     }
 
     // --- les commandes ------------------------------------------------------------------------------------------------------------------------
@@ -329,7 +334,7 @@ public final class Ailleurs {
     static int large(String s) { return mc().font.width(Component.literal(s).withStyle(POLICE)); }
     private static void devant(RenderGuiEvent.Pre e) {
         if (noir != 0) { LocalPlayer j = mc().player; if (net.minecraft.Util.getMillis() > noir || j == null || rive != null && !rive.loin() && arrive(j, rive)) { noir = 0; rive = null; } else { e.getGuiGraphics().fill(0, 0, e.getGuiGraphics().guiWidth(), e.getGuiGraphics().guiHeight(), 0xFF000000); if (dedans == null) { e.setCanceled(true); return; } } }
-        devoiler(e.getGuiGraphics()); if (dedans == null) return; e.setCanceled(true); Minecraft mc = mc(); GuiGraphics g = e.getGuiGraphics(); int x = g.guiWidth() / 2, y = g.guiHeight() / 2; if (mc.screen != null) return; if (net.minecraft.Util.getMillis() < annonceFin) { int w = large(annonce) + 20; g.fill(x - w / 2, y + 40, x + w / 2, y + 56, 0xB0101418); mot(g, annonce, x, y + 44, 0xFFE8EEF2, true); } if (dedans.v.scene.jeu || plat != null) return; Scene.Cible c = cible();
+        devoiler(e.getGuiGraphics()); if (dedans == null) return; float reste = reste(); if (reste > 0) { com.mojang.blaze3d.systems.RenderSystem.enableBlend(); e.getGuiGraphics().setColor(1, 1, 1, reste); return; } e.setCanceled(true); Minecraft mc = mc(); GuiGraphics g = e.getGuiGraphics(); int x = g.guiWidth() / 2, y = g.guiHeight() / 2; if (mc.screen != null) return; if (net.minecraft.Util.getMillis() < annonceFin) { int w = large(annonce) + 20; g.fill(x - w / 2, y + 40, x + w / 2, y + 56, 0xB0101418); mot(g, annonce, x, y + 44, 0xFFE8EEF2, true); } if (dedans.v.scene.jeu || plat != null) return; Scene.Cible c = cible();
         g.fill(x - 1, y - 1, x + 1, y + 1, c == null ? 0x70FFFFFF : 0xFFFFFFFF); if (c == null) return; String s = c.texte(); int w = large(s) + 26; g.fill(x - w / 2, y + 16, x + w / 2, y + 32, 0xB0101418); g.fill(x - w / 2 + 3, y + 19, x - w / 2 + 14, y + 29, 0xFFE8EEF2); mot(g, "E", x - w / 2 + 6, y + 20, 0xFF101418, false); mot(g, s, x - w / 2 + 19, y + 20, 0xFFE8EEF2, false);
         if (dedans.v.menu != null) mc.setScreen(new Menu());
     }
@@ -373,7 +378,7 @@ public final class Ailleurs {
 
     // --- plus rien de Minecraft ---------------------------------------------------------------------------------------------------------------------
     static void brancher(IEventBus jeu) {
-        jeu.addListener(Ailleurs::dessin); jeu.addListener(Ailleurs::ecouter); jeu.addListener(EventPriority.HIGHEST, Ailleurs::devant);
+        jeu.addListener(Ailleurs::dessin); jeu.addListener(Ailleurs::ecouter); jeu.addListener(EventPriority.HIGHEST, Ailleurs::devant); jeu.addListener(Ailleurs::main); jeu.addListener((RenderGuiEvent.Post e) -> { if (plat != null) e.getGuiGraphics().setColor(1, 1, 1, 1); });
         jeu.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> quitter());
         jeu.addListener((ClientTickEvent.Post e) -> tour());
         jeu.addListener(EventPriority.LOWEST, (MovementInputUpdateEvent e) -> { var i = e.getInput(); if (dedans == null) { if (elan == 0) return; if (touches() != elan) { elan = 0; return; } i.forwardImpulse = elanAvant ? 1 : 0; i.leftImpulse = 0; i.up = elanAvant; i.down = i.left = i.right = false; return; } i.forwardImpulse = i.leftImpulse = 0; i.up = i.down = i.left = i.right = i.jumping = i.shiftKeyDown = false; });
