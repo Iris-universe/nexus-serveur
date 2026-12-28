@@ -44,3 +44,7 @@ path = "essais/accueil.rs"
 [[example]]
 name = "vivant"
 path = "essais/vivant.rs"
+
+[[example]]
+name = "murs"
+path = "essais/murs.rs"

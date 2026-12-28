@@ -1,0 +1,1 @@
+{ "name": "Iris.Nexus.Editor", "references": ["Iris.Nexus"], "includePlatforms": ["Editor"], "autoReferenced": true }

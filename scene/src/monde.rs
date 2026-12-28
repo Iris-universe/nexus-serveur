@@ -171,12 +171,12 @@ pub fn solides(tri: &[[[f64; 3]; 3]], centre: Option<[f64; 2]>) -> R<(Vec<Boite>
 }
 type Cle = (i32, i32, i32, u8, i32);
 fn boites(tri: &[[[f64; 3]; 3]], f: f64) -> Vec<Boite> {
-    let h = 0.5; let mut c: HashMap<Cle, [[f64; 3]; 2]> = HashMap::new(); let pas = [f, h, f];
+    let h = f.max(0.5); let mut c: HashMap<Cle, [[f64; 3]; 2]> = HashMap::new(); let pas = [f, h, f]; let ep = if f > 0.5 { f / 2.0 } else { 0.0 }; // de grandes cases : une roche aux mille facettes n'y fait plus une boîte par facette
     for t in tri {
         let n = croix(moins(t[1], t[0]), moins(t[2], t[0])); let l = long(n); if l < 1e-9 { continue; } let a = n.map(|x| (x / l).abs()); let axe = if a[1] > 0.6 { 1 } else if a[0] > a[2] { 0 } else { 2 };
         // on coupe le triangle par tranches sur x, puis z, puis y
         let mut l = vec![(t.to_vec(), [0i32; 3])]; for q in [0, 2, 1] { let mut m = vec![]; for (p, k) in l { let (lo, hi) = p.iter().fold((f64::MAX, f64::MIN), |a, v| (a.0.min(v[q]), a.1.max(v[q]))); let (i0, i1) = ((lo / pas[q] + 1e-6).floor() as i32, ((hi / pas[q] - 1e-6).floor() as i32).max((lo / pas[q] + 1e-6).floor() as i32)); for i in i0..=i1 { let mut d = p.clone(); if i > i0 { d = couper(&d, q, i as f64 * pas[q], 1.0); } if i < i1 { d = couper(&d, q, (i + 1) as f64 * pas[q], -1.0); } if d.len() > 2 { let mut k = k; k[q] = i; m.push((d, k)); } } } l = m; }
-        for (p, k) in l { let (mut lo, mut hi) = ([f64::MAX; 3], [f64::MIN; 3]); for v in &p { for i in 0..3 { lo[i] = lo[i].min(v[i]); hi[i] = hi[i].max(v[i]); } } let plan = ((lo[axe] + hi[axe]) / 2.0 / if axe == 1 { 0.25 } else { 0.12 }).round() as i32; let e = c.entry((k[0], k[1], k[2], axe as u8, plan)).or_insert([lo, hi]); for i in 0..3 { e[0][i] = e[0][i].min(lo[i]); e[1][i] = e[1][i].max(hi[i]); } }
+        for (p, k) in l { let (mut lo, mut hi) = ([f64::MAX; 3], [f64::MIN; 3]); for v in &p { for i in 0..3 { lo[i] = lo[i].min(v[i]); hi[i] = hi[i].max(v[i]); } } let plan = ((lo[axe] + hi[axe]) / 2.0 / if axe == 1 { ep.max(0.25) } else { ep.max(0.12) }).round() as i32; let e = c.entry((k[0], k[1], k[2], axe as u8, plan)).or_insert([lo, hi]); for i in 0..3 { e[0][i] = e[0][i].min(lo[i]); e[1][i] = e[1][i].max(hi[i]); } }
     }
     // des nombres ronds, pour que les voisines se rejoignent ; les pentes d'autant plus rondes que les cases sont grandes
     let g = (f / 8.0).max(0.03125); let r = |x: f64, g: f64| (x / g).round() as i32; let mut b: Vec<[i32; 6]> = c.values().map(|[a, z]| { let mut q = [r(a[0], 1.0 / 32.0), r(a[1], g), r(a[2], 1.0 / 32.0), r(z[0], 1.0 / 32.0), r(z[1], g), r(z[2], 1.0 / 32.0)]; for i in [0, 2] { if q[i] == q[i + 3] { q[i + 3] += 1; } } q }).collect();

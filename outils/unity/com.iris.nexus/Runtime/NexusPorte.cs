@@ -38,7 +38,7 @@ namespace Iris.Nexus {
         /// Un menu à nous est ouvert : la souris est libre.
         public bool Menu { get { return _choix || _menu != null; } }
 
-        public Partage partage; IntPtr _vivant; readonly Dictionary<uint, GameObject> _visiteurs = new Dictionary<uint, GameObject>(); string _dit = ""; bool _pret; float _dite; readonly Dictionary<string, GameObject> _cibles = new Dictionary<string, GameObject>();
+        public Partage partage; float _murs; IntPtr _vivant; readonly Dictionary<uint, GameObject> _visiteurs = new Dictionary<uint, GameObject>(); string _dit = ""; bool _pret; float _dite; readonly Dictionary<string, GameObject> _cibles = new Dictionary<string, GameObject>();
         GameObject _cadre, _vueO; Mesh _vueM; Material _vueMat; RenderTexture _rt, _rtRetour; string _entree = ""; float _essai; readonly Dictionary<string, float> _rates = new Dictionary<string, float>(); Vector3 _avant; bool _aAvant; Camera _cam, _camRetour; float _presAvant = -1; int _masque; Vector3 _ecart, _pieds; bool _aPieds; Mesh _retourM; Material _retourMat; static Mesh _bloc;
         readonly List<Behaviour> _arretes = new List<Behaviour>(); Rigidbody _rb; bool _rbK; CursorLockMode _souris; bool _sourisVue; bool _choix; string _colle = ""; object _menu; string _mot = ""; Vector2 _liste;
 
@@ -52,7 +52,9 @@ namespace Iris.Nexus {
 
         // --- accueillir ---
         public bool Accueille { get { return _vivant != IntPtr.Zero; } }
-        public void Ouvrir() { if (_vivant == IntPtr.Zero && Coeur.Monde != IntPtr.Zero) StartCoroutine(OuvrirDoucement()); }
+        /// Jusqu'où les murs comptent : resserré tout seul si le jeu en a trop.
+        public float RayonMurs { get { return _murs > 0 ? _murs : rayon; } }
+        public void Ouvrir() { if (_murs <= 0) _murs = rayon; if (_vivant == IntPtr.Zero && Coeur.Monde != IntPtr.Zero) StartCoroutine(OuvrirDoucement()); }
         public void Fermer() { if (_vivant != IntPtr.Zero) { Nx.nx_vivant_fermer(_vivant); _vivant = IntPtr.Zero; } foreach (var v in _visiteurs.Values) if (v != null) { visiteurSort.Invoke(v); Destroy(v); } _visiteurs.Clear(); _pret = false; _dit = ""; Invitation = ""; }
         IEnumerator OuvrirDoucement() {
             yield return null; yield return null; var n = nom != "" ? nom : Application.productName; var p = transform.position; var d = Json.Dire(n); Func<double, string> f = Json.Dire; float h = hauteur;
@@ -70,7 +72,7 @@ namespace Iris.Nexus {
 
         void Accueillir() {
             if (_vivant == IntPtr.Zero || !_pret) return; if (Time.unscaledTime - _dite >= 0.016f) { _dite = Time.unscaledTime; partage.Relever(); }   // soixante fois par seconde suffisent
-            if (Time.frameCount % 15 == 0) { var e = Json.Lire(Nx.S(Nx.nx_vivant_etat(_vivant))); var s = Json.Texte(e, "souci"); bool o = Json.Vrai(e, "ouvert"); var d = o ? "ouvert" + Json.Texte(e, "invitation") : s; if (d != _dit) { _dit = d; if (o) { Invitation = Json.Texte(e, "invitation"); Debug.Log("nexus : « " + Json.Texte(e, "nom") + " » est ouvert" + (Invitation != "" ? " ; invitation : " + Invitation : "") + " ; " + Json.Texte(e, "formes") + " formes, " + Json.Texte(e, "choses") + " choses qui bougent" + partage.Laisse()); ouverte.Invoke(Invitation); } if (s != "") Dire(s); } }
+            if (Time.frameCount % 15 == 0) { var e = Json.Lire(Nx.S(Nx.nx_vivant_etat(_vivant))); var s = Json.Texte(e, "souci"); bool o = Json.Vrai(e, "ouvert"); var d = o ? "ouvert" + Json.Texte(e, "invitation") : s; if (d != _dit) { _dit = d; if (o) { Invitation = Json.Texte(e, "invitation"); Debug.Log("nexus : « " + Json.Texte(e, "nom") + " » est ouvert" + (Invitation != "" ? " ; invitation : " + Invitation : "") + " ; " + Json.Texte(e, "formes") + " formes, " + Json.Texte(e, "choses") + " choses qui bougent" + partage.Laisse()); ouverte.Invoke(Invitation); } if (s.StartsWith("trop de murs") && _murs > 25) { _murs /= 2; Fermer(); Debug.Log("nexus : trop de murs ; seulement ceux à moins de " + _murs + " m"); Ouvrir(); return; } if (s != "") Dire(s); } }
             while (true) {
                 var p = Nx.nx_vivant_geste(_vivant); if (p == IntPtr.Zero) break; var g = Json.Lire(Nx.S(p)); uint q = (uint)Json.Nombre(g, "qui"); GameObject c; _visiteurs.TryGetValue(q, out c);
                 switch (Json.Texte(g, "quoi")) {
