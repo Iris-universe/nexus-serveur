@@ -194,7 +194,7 @@ public final class Peintre implements AutoCloseable {
     private static final Scene.Lumiere NUIT = new Scene.Lumiere(true, new float[]{0, -1, 0}, new float[3], 0, 0, 0);
     private Scene.Lumiere soleil() { for (Scene.Lumiere l : scene.lumieres) if (l.soleil()) return l; return NUIT; }
     /** Le ciel, tout au fond. */
-    private void fond(Image im, boolean teste) { glDisable(GL_CULL_FACE); glDisable(GL_CLIP_DISTANCE0); glDisable(GL_BLEND); prendre(CIEL); mat("uInverse", new Matrix4f(im.projection).mul(im.vue).invert()); ciel(im); salle(); lierCiel(); if (teste) { glDepthFunc(GL_LEQUAL); glDepthMask(false); } glBindVertexArray(vaoVide); glDrawArrays(GL_TRIANGLES, 0, 3); }
+    private void fond(Image im, boolean teste) { glDisable(GL_CULL_FACE); glDisable(GL_CLIP_DISTANCE0); glDisable(GL_BLEND); prendre(CIEL); { Matrix4f q = new Matrix4f(im.projection).mul(im.vue).invert(); if (im.plat != null && im.plat.peinte()) q.mul(new Matrix4f().translation(0, 0, Plat.Vue.FOND).scale(1, 1, 1e-3f)); mat("uInverse", q); } ciel(im); salle(); lierCiel(); if (teste) { glDepthFunc(GL_LEQUAL); glDepthMask(false); } glBindVertexArray(vaoVide); glDrawArrays(GL_TRIANGLES, 0, 3); }
 
     private final Matrix4f soleilM = new Matrix4f(); private boolean ombres;
     private void preparerOmbres(Image im, int fbo) {

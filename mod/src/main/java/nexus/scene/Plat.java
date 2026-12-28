@@ -26,7 +26,7 @@ public final class Plat {
         double u(Vector3d v) { return (v.x - p.x) * axe.x + (v.z - p.z) * axe.z; } double w(Vector3d v) { return (v.x - p.x) * fond.x + (v.z - p.z) * fond.z; }
     }
     /** Ce qu'il faut pour dessiner : l'épaisseur du jeu s'écrase de `aplat` sur son plan. */
-    public record Vue(Matrix4f vue, Matrix4f projection, Vector3d oeil, Vector4f tranche, float epais, float aplat) {}
+    public record Vue(Matrix4f vue, Matrix4f projection, Vector3d oeil, Vector4f tranche, float epais, float aplat, /** Peinte sur un plan derrière la porte : la profondeur y tient dans une tranche étroite autour de `FOND`. */ boolean peinte) { public static final float FOND = .1f; Vue(Matrix4f v, Matrix4f p, Vector3d o, Vector4f t, float e, float a) { this(v, p, o, t, e, a, false); } }
     /** Les pas à envoyer. */ public record Pas2(float avance, float cote, int boutons, float lacet) {}
     public static final int HAUT = 1, BAS = 2, GAUCHE = 4, DROITE = 8;
 
@@ -86,8 +86,8 @@ public final class Plat {
     private Vue image(Matrix4f rotation, Matrix4f projection, Vector3d oeil, Vector3d c1, Vector3d plat, Quaternionf q1, float h1, float tan1, float rapport, float e) {
         float hi = passe.haut, d1 = hi / 2 * projection.m11(); Vector3f droite = new Vector3f(-dir.z, 0, dir.x); Vector3d po = new Vector3d(porte.p()[0], porte.p()[1], porte.p()[2]); double nx = (r.u(po) - r.u(c1)) / (h1 / 2), ny = (po.y - c1.y) / (h1 / 2); Vector3d c = new Vector3d(po).add(dir.x * passe.recul - droite.x * nx * hi / 2, -ny * hi / 2, dir.z * passe.recul - droite.z * nx * hi / 2).sub(oeil);
         Quaternionf q0 = new Quaternionf().setFromNormalized(rotation); Vector3f ce = q0.transform(new Vector3f((float) c.x, (float) c.y, (float) c.z)); Quaternionf qp = q0.mul(new Quaternionf().lookAlong(dir, new Vector3f(0, 1, 0)).conjugate(), new Quaternionf()); ce.lerp(new Vector3f(0, 0, -d1), e); qp.slerp(new Quaternionf(), e);
-        Vector4f x = projection.transform(new Vector4f(qp.transform(new Vector3f(hi / 2 * rapport, 0, 0)), 0)), y = projection.transform(new Vector4f(qp.transform(new Vector3f(0, hi / 2, 0)), 0)), w = projection.transform(new Vector4f(ce, 1)); float A = .1f, B = .03f; Matrix4f g = new Matrix4f(x.x, x.y, A * x.w, x.w, y.x, y.y, A * y.w, y.w, 0, 0, B, 0, w.x, w.y, A * w.w, w.w);
-        return new Vue(new Matrix4f().rotation(q1), g.mul(new Matrix4f().setPerspective(2 * (float) java.lang.Math.atan(tan1), rapport, r.loin * .4f, 3000)), plat, tranche(plat), r.epais, APLAT);
+        Vector4f x = projection.transform(new Vector4f(qp.transform(new Vector3f(hi / 2 * rapport, 0, 0)), 0)), y = projection.transform(new Vector4f(qp.transform(new Vector3f(0, hi / 2, 0)), 0)), w = projection.transform(new Vector4f(ce, 1)); float A = Vue.FOND, B = .03f; Matrix4f g = new Matrix4f(x.x, x.y, A * x.w, x.w, y.x, y.y, A * y.w, y.w, 0, 0, B, 0, w.x, w.y, A * w.w, w.w);
+        return new Vue(new Matrix4f().rotation(q1), g.mul(new Matrix4f().setPerspective(2 * (float) java.lang.Math.atan(tan1), rapport, r.loin * .4f, 3000)), plat, tranche(plat), r.epais, APLAT, true);
     }
     /** Le bord de la porte pendant qu'elle grandit. d : à combien de mètres on en est. */
     public float[] contour(float[] c, float d) { float e = doux(Math.min(1, k * 1.25f)), f = (float) java.lang.Math.exp(e * java.lang.Math.log(3 + 6 * d)), m = 0; for (int i = 1; i < c.length; i += 2) m = Math.max(m, c[i]); m /= 2; float[] r = new float[c.length]; for (int i = 0; i < c.length; i += 2) { r[i] = c[i] * f; r[i + 1] = m + (c[i + 1] - m) * f; } return r; }
