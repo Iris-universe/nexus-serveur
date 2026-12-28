@@ -13,6 +13,7 @@ Aujourd'hui le client est le mod nexus : on voit l'autre univers dans le cadre d
 | `mod/…/nexus/Scenes.java`, `Preparation.java` | le côté serveur Minecraft : le corps qui attend à la porte ; « prépare cette destination » / « prêt » |
 | `jeux/freedoom/` | un vrai jeu par ce format : [JEU.md](JEU.md) |
 | `jeux/librequake/` | un jeu en vraie 3D : [LIBREQUAKE.md](LIBREQUAKE.md) |
+| `jeux/plat/` | un monde en 2D, et un vrai logiciel derrière une porte (essai) : [PLAT.md](PLAT.md) |
 | `outils/scene/banc.sh`, `outils/essai-scene.py` | essais sans Minecraft ; essai complet avec le vrai client |
 | `outils/scene/banc.sh lieux\|cache`, `outils/banc-pc/essai-deux-faces.py` | une image animée gardée d’un niveau à l’autre, six portes sur le même cache ; en vrai jeu, regarder et passer la porte par ses deux faces et revoir Minecraft de l’autre côté |
 

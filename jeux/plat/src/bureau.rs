@@ -20,7 +20,7 @@ impl Bureau {
         let s = self.x.setup(); let (a, z) = (s.min_keycode, s.max_keycode); let r = self.x.get_keyboard_mapping(a, z - a + 1)?.reply()?; let p = r.keysyms_per_keycode as usize; self.par = r.keysyms_per_keycode;
         for (i, k) in r.keysyms.chunks(p).enumerate() { let c = a + i as u8; if k.iter().all(|x| *x == 0) { self.libres.push(c); } else { self.touches.entry(k[0]).or_insert(c); } }
         // d'avance : changer le clavier au moment où l'on tape se voit parfois
-        for c in ('A'..='Z').chain("1234567890!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~éèêëàâäçôöûüùîïÉÈÀÇ°§£«»".chars()).chain("€œ’…–".chars()) { let s = c as u32; self.touche(if s < 256 { s } else { 0x1000000 | s }); } self.x.flush()?; Ok(())
+        for c in "ÉÈÀÇéèêëàâçôùûî".chars().chain('A'..='Z').chain("1234567890!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~éèêëàâäçôöûüùîïÉÈÀÇ°§£«»".chars()).chain("€œ’…–".chars()) { let s = c as u32; if self.tour < self.libres.len() { self.touche(if s < 256 { s } else { 0x1000000 | s }); } } self.x.flush()?; Ok(())
     }
     fn touche(&mut self, s: u32) -> Option<u8> {
         if let Some(c) = self.touches.get(&s) { return Some(*c); } if self.libres.is_empty() { return None; } let c = self.libres[self.tour % self.libres.len()]; self.tour += 1; self.touches.retain(|_, v| *v != c); self.touches.insert(s, c); let l = vec![s; self.par as usize]; self.x.change_keyboard_mapping(1, c, self.par, &l).ok()?; Some(c)
@@ -28,7 +28,7 @@ impl Bureau {
     pub fn jouer(&mut self, e: &Entree) {
         let f = |genre: u8, detail: u8, x: i16, y: i16| { let _ = self.x.xtest_fake_input(genre, detail, 0, self.racine, x, y, 0); };
         match *e { Entree::Souris(x, y) => f(6, 0, x.clamp(0, self.l as i16 - 1), y.clamp(0, self.h as i16 - 1)), Entree::Bouton(b, oui) if (1..=3).contains(&b) => f(if oui { 4 } else { 5 }, b, 0, 0), Entree::Molette(n) => for _ in 0..n.unsigned_abs().min(10) { let b = if n > 0 { 4 } else { 5 }; f(4, b, 0, 0); f(5, b, 0, 0); },
-            Entree::Touche(s, oui) => { let n = self.touches.len(); if let Some(c) = self.touche(s) { let _ = self.x.xtest_fake_input(if oui { 2 } else { 3 }, c, if oui && self.touches.len() != n { 30 } else { 0 }, self.racine, 0, 0, 0); } } _ => {} }
+            Entree::Touche(s, oui) => { let neuf = !self.touches.contains_key(&s); if let Some(c) = self.touche(s) { let _ = self.x.xtest_fake_input(if oui { 2 } else { 3 }, c, if oui && neuf { 30 } else { 0 }, self.racine, 0, 0, 0); } } _ => {} }
     }
     pub fn envoyer(&mut self) { let _ = self.x.flush(); while let Ok(Some(_)) = self.x.poll_for_event() {} }
     /// Ce qui a changé depuis la dernière fois.
