@@ -103,7 +103,11 @@ func _ouvrir() -> void:
 	# seulement pour un banc d'essai : une adresse fixe, un nom, un serveur voisin réglé à la main
 	if OS.get_environment("NEXUS_ECOUTE") != "": o["ecoute"] = OS.get_environment("NEXUS_ECOUTE")
 	if OS.get_environment("NEXUS_VOISIN") != "": var v := OS.get_environment("NEXUS_VOISIN").split("="); o["voisins"] = {v[1]: v[2]}; o["id"] = v[0]
-	var scene := get_tree().current_scene; o.merge(NexusPartage.Exporter._ciel(scene)); vivant = ClassDB.instantiate("NexusVivant"); vivant.creer(coeur(), JSON.stringify(o)); _partage = NexusPartage.new(); _partage.vivant = vivant; _partage.racine = scene; _partage.seulement_coches = partage == Quoi.SEULEMENT_COCHES; add_child(_partage)
+	var scene := get_tree().current_scene; o.merge(NexusPartage.Exporter._ciel(scene)); var w := scene.find_children("*", "WorldEnvironment", true, false); var fond: Image = NexusPartage.Exporter._panorama(w[0].environment) if not w.is_empty() and w[0].environment and w[0].environment.background_mode == Environment.BG_SKY else null
+	if fond: o.ciel.merge({"image": 0, "tours": 1, "milieu": 0.5, "hauteur": PI})
+	vivant = ClassDB.instantiate("NexusVivant"); vivant.creer(coeur(), JSON.stringify(o))
+	if fond: vivant.image(fond)
+	_partage = NexusPartage.new(); _partage.vivant = vivant; _partage.racine = scene; _partage.seulement_coches = partage == Quoi.SEULEMENT_COCHES; add_child(_partage)
 	for n in get_tree().get_nodes_in_group("nexus_cible"):
 		if n is Node3D and scene.is_ancestor_of(n): vivant.cible(str(scene.get_path_to(n)).right(40), n.global_position, n.get_meta("nexus_rayon", 0.8), n.get_meta("nexus_mot", "Utiliser"))
 	await _partage.preparer()
