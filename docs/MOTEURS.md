@@ -1,6 +1,6 @@
 # Brancher un moteur de jeu
 
-Un jeu qui tourne, fait avec Godot, Unity ou autre chose, devient un univers : ses visiteurs y voient tout bouger, et son joueur part par une porte. Le plus gros est commun et ne connaît aucun moteur ; chaque moteur n'ajoute qu'une fine couche. Ce texte dit ce qu'elle doit fournir. Godot l'a déjà : [GODOT.md](GODOT.md), `outils/godot/`.
+Un jeu qui tourne, fait avec Godot, Unity ou autre chose, devient un univers : ses visiteurs y voient tout bouger, et son joueur part par une porte. Le plus gros est commun et ne connaît aucun moteur ; chaque moteur n'ajoute qu'une fine couche. Ce texte dit ce qu'elle doit fournir. Godot l'a déjà : [GODOT.md](GODOT.md), `outils/godot/` ; Unity aussi : [UNITY.md](UNITY.md), `outils/unity/`.
 
 ## Ce que le cœur fait déjà
 
@@ -70,10 +70,16 @@ Un seul objet à poser : la porte. Deux réglages : **qui peut venir** (personne
 - Une taille négative (objet en miroir) ne se dit pas : graver le miroir dans les points.
 - Garder le même n° à une chose tant qu'elle vit ; ne pas le redonner aussitôt.
 
+- **Une matière opaque ignore la transparence de son image** : beaucoup de jeux y rangent la rugosité. Mettre l'alpha à 1, sinon le sol devient du verre.
+- **Un shader maison** : son image n'est pas forcément la première trouvée (« splat », « mask », « control » sont des cartes de mélange). Pour un grand sol, le photographier d'en haut, seul et **de près** : la brume du jeu est souvent dans ses shaders.
+- **Le fond de la caméra ment** : un fond uni peut cacher une voûte à lui.
+- **Peindre l'écran** : selon le rendu, l'interface d'Unity convertit une fois ou deux. Peindre un gris connu, le relire, puis choisir.
+- **La caméra du jeu bouge en dernier** : tester le passage juste avant le dessin, pas dans une mise à jour ordinaire.
+
 ## Vérifier une nouvelle couche
 
 1. Héberger un jeu **pas fait pour ça**, puis le visiter sans écran : `pont/essais/visite.rs`.
-2. Avec Minecraft : `outils/banc-pc/essai-godot.py`, à copier.
+2. Avec Minecraft : `outils/banc-pc/essai-godot.py`, `outils/banc-pc/essai-unity.py`. Des murs qui posent souci : `NEXUS_MURS=` les écrit (Unity), `pont/essais/murs.rs` les héberge sans le jeu.
 3. `SUIVRE=` note où le visiteur voit une chose et `outils/godot/retard.py` la compare à sa vraie place.
 4. Faire passer un joueur du moteur dans l'usine, puis dans un deuxième jeu, puis le faire revenir.
 5. Regarder un visiteur sur une plateforme qui bouge, puis sur une qui disparaît.

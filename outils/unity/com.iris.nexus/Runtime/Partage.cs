@@ -78,21 +78,25 @@ namespace Iris.Nexus {
                 for (int i = 0; i + 2 < ix.Length; i += 3) for (int j = 0; j < 3; j++) { int a = ix[i + (miroir ? j : 2 - j)]; uint q; if (!vus.TryGetValue(a, out q)) { vus[a] = q = (uint)t.p.Count; var uv = m.uv != null ? m.uv[a] : Vector2.zero; Point(t, x.MultiplyPoint3x4(m.p[a]), x.MultiplyVector(m.n[a]).normalized, new Vector2(uv.x * mat.st.x + mat.st.z, uv.y * mat.st.y + mat.st.w), mat.points && m.c != null ? m.c[a] : Color.white); } l.Add(q); } }
         }
         // --- un grand sol dont le shader calcule la couleur ---
-        const int Vue = 32;
+        const int Vue = 32, Rang = 8;
         /// Ses matières ne disent pas sa couleur, et il est assez grand pour qu'on ne voie que lui.
         bool Peignable(Renderer r) { var b = r.bounds; if (b.size.x < 8 || b.size.z < 8 || b.size.y > Mathf.Max(b.size.x, b.size.z)) return false; bool sien = false; foreach (var m in r.sharedMaterials) if (m != null) { if (m.renderQueue >= 2450) return false; sien |= Matiere(m).points; } return sien; }
         /// Vu d'en haut, seul, avec son vrai shader, puis débarrassé de sa lumière. Carré par carré et de près : beaucoup de jeux mettent leur propre brume dans leurs shaders.
         void Peindre(Tas t, int de, Renderer r) {
             var carres = new Dictionary<long, List<int>>(); for (int i = de; i < t.p.Count; i++) { var s = t.p[i]; long k = (long)Mathf.Floor(s.p[0] / 14) * 100000 + (long)Mathf.Floor(-s.p[2] / 14); List<int> l; if (!carres.TryGetValue(k, out l)) carres[k] = l = new List<int>(); l.Add(i); }
-            int calque = r.gameObject.layer; bool brume = RenderSettings.fog; var o = new GameObject("nexus dessus") { hideFlags = HideFlags.HideAndDontSave }; var rt = RenderTexture.GetTemporary(Vue, Vue, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); var e = Eclaire();
+            int calque = r.gameObject.layer; bool brume = RenderSettings.fog; var o = new GameObject("nexus dessus") { hideFlags = HideFlags.HideAndDontSave }; var rt = RenderTexture.GetTemporary(Vue, Vue, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); var tout = RenderTexture.GetTemporary(Vue * Rang, Vue * Rang, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); tout.filterMode = FilterMode.Point; tout.Create(); var e = Eclaire();
             try {
                 r.gameObject.layer = 31; RenderSettings.fog = false; var c = o.AddComponent<Camera>(); c.enabled = false; c.cullingMask = 1 << 31; c.clearFlags = CameraClearFlags.SolidColor; c.backgroundColor = new Color(0, 0, 0, 0); c.allowHDR = false; c.allowMSAA = false; c.useOcclusionCulling = false; c.aspect = 1; c.fieldOfView = 78; c.nearClipPlane = 0.1f; c.farClipPlane = 200; c.targetTexture = rt;
-                foreach (var l in carres.Values) {
-                    float y = 0; Vector3 bas = Vector3.one * 1e9f, haut = -bas; foreach (var i in l) { var s = t.p[i]; var v = new Vector3(s.p[0], s.p[1], -s.p[2]); bas = Vector3.Min(bas, v); haut = Vector3.Max(haut, v); y += v.y / l.Count; }
-                    o.transform.SetPositionAndRotation(new Vector3((bas.x + haut.x) / 2, y + 10, (bas.z + haut.z) / 2), Quaternion.LookRotation(Vector3.down, Vector3.forward)); c.Render(); var vue = c.projectionMatrix * c.worldToCameraMatrix; var p = Pixels(rt, Vue, Vue); Color moyen = Color.black; int n = 0; foreach (var x in p) if (x.a > 0 || x.r + x.g + x.b > 0) { moyen += ((Color)x).linear; n++; } if (n == 0) { moyen = new Color(0.3f, 0.3f, 0.3f) * e; n = 1; } moyen /= n;
-                    foreach (var i in l) { var s = t.p[i]; var w = vue.MultiplyPoint(new Vector3(s.p[0], s.p[1], -s.p[2])) * 0.88f; /* un peu en dedans : le bord d'une dalle donne dans le vide */ var x = p[Mathf.Clamp((int)((w.y + 1) / 2 * Vue), 0, Vue - 1) * Vue + Mathf.Clamp((int)((w.x + 1) / 2 * Vue), 0, Vue - 1)]; var q = x.r + x.g + x.b > 0 ? ((Color)x).linear : moyen; s.c[0] = Mathf.Clamp01(q.r / e.r); s.c[1] = Mathf.Clamp01(q.g / e.g); s.c[2] = Mathf.Clamp01(q.b / e.b); t.p[i] = s; }
+                // toutes les vues d'abord, une seule lecture ensuite : relire la carte fait attendre
+                var lots = new List<List<int>>(carres.Values); for (int de0 = 0; de0 < lots.Count; de0 += Rang * Rang) {
+                    int nl = Mathf.Min(Rang * Rang, lots.Count - de0); var vues = new Matrix4x4[nl]; for (int a = 0; a < nl; a++) {
+                        var l = lots[de0 + a]; float y = 0; Vector3 bas = Vector3.one * 1e9f, haut = -bas; foreach (var i in l) { var s = t.p[i]; var v = new Vector3(s.p[0], s.p[1], -s.p[2]); bas = Vector3.Min(bas, v); haut = Vector3.Max(haut, v); y += v.y / l.Count; }
+                        o.transform.SetPositionAndRotation(new Vector3((bas.x + haut.x) / 2, y + 10, (bas.z + haut.z) / 2), Quaternion.LookRotation(Vector3.down, Vector3.forward)); c.Render(); vues[a] = c.projectionMatrix * c.worldToCameraMatrix; Graphics.CopyTexture(rt, 0, 0, 0, 0, Vue, Vue, tout, 0, 0, a % Rang * Vue, a / Rang * Vue); }
+                    var p = Pixels(tout, Vue * Rang, Vue * Rang); for (int a = 0; a < nl; a++) {
+                        int px = a % Rang * Vue, py = a / Rang * Vue; Func<int, int, Color32> lire = (x, z) => p[(py + z) * Vue * Rang + px + x]; Color moyen = Color.black; int n = 0; for (int z = 0; z < Vue; z++) for (int x = 0; x < Vue; x++) { var q = lire(x, z); if (q.r + q.g + q.b > 0) { moyen += ((Color)q).linear; n++; } } if (n == 0) { moyen = new Color(0.3f, 0.3f, 0.3f) * e; n = 1; } moyen /= n;
+                        foreach (var i in lots[de0 + a]) { var s = t.p[i]; var w = vues[a].MultiplyPoint(new Vector3(s.p[0], s.p[1], -s.p[2])) * 0.88f; /* un peu en dedans : le bord d'une dalle donne dans le vide */ var x = lire(Mathf.Clamp((int)((w.x + 1) / 2 * Vue), 0, Vue - 1), Mathf.Clamp((int)((w.y + 1) / 2 * Vue), 0, Vue - 1)); var q = x.r + x.g + x.b > 0 ? ((Color)x).linear : moyen; s.c[0] = Mathf.Clamp01(q.r / e.r); s.c[1] = Mathf.Clamp01(q.g / e.g); s.c[2] = Mathf.Clamp01(q.b / e.b); t.p[i] = s; } }
                 } c.targetTexture = null;
-            } catch (Exception) { } finally { r.gameObject.layer = calque; RenderSettings.fog = brume; RenderTexture.ReleaseTemporary(rt); UnityEngine.Object.Destroy(o); }
+            } catch (Exception) { } finally { r.gameObject.layer = calque; RenderSettings.fog = brume; RenderTexture.ReleaseTemporary(rt); RenderTexture.ReleaseTemporary(tout); UnityEngine.Object.Destroy(o); }
         }
         /// Ce qu'un sol tout blanc recevrait ici.
         static Color Eclaire() {

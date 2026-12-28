@@ -40,19 +40,25 @@ Le 28/12/2026, sur un portable (Ryzen 5 5500U, puce graphique intégrée, Linux)
 | | Quadrillion Beets 2 (MIT) | Team-Capture (AGPL-3) |
 | --- | --- | --- |
 | Unity · rendu · carte | 6000.3 · URP · OpenGL | 2020.2 · URP · Vulkan |
-| Images/s en jeu → devant la porte de l'usine → dedans | 106 → 84 → 199 | ? → 80 → 165 |
+| Images/s en jeu → devant la porte de l'usine → dedans | 106 → 84 → 199 | 102 → 80 → 165 |
 | Hébergé : posés · qui bougent | 1 357 · 238 | 45 · 0 |
 
-@@ESSAIS@@
+- **Un vrai Minecraft** entre dans Beets, y voit les arbres, l'épouvantail et l'herbe, sa porte de retour montre Minecraft, et il en ressort par elle. Serveur, Minecraft et jeu Unity sur la même machine, mémoire pleine : 33 images par seconde en moyenne et des à-coups ; ce n'est pas une mesure du raccord.
+- **Le joueur de Beets**, dans une vraie partie, passe avec son corps dans l'usine, voit sa ferme par la porte de retour, et rentre où il était.
+- **D'un jeu Unity à l'autre** : Team-Capture montre Beets, on y entre, on y marche, on revient (82 images par seconde pour 4,5 millions de points).
+- **Freedoom** depuis Team-Capture : armes, monstres, barre d'état.
+- **Sur invitation**, par la vraie liaison : Beets ouvert en formes simples ; un visiteur sans écran puis Team-Capture entrent avec le code. Entrée, chute et sortie arrivent en événements.
+- **Marcher** sur les deux terrains de roche : aucune correction, aucune chute.
+- **Ouvrir** prend 10 à 20 s pour Beets (lecture étalée, puis formes) ; le jeu tourne pendant ce temps, avec quelques à-coups.
 
 ## Ce qui ne passe pas, ou n'est pas essayé
 
 - **Les jeux Il2Cpp** : ce greffon vise les jeux Mono. Il2Cpp demande BepInEx 6 ou MelonLoader et une autre couche d'accès : pas faite.
 - **HDRP** (Lethal Company) : le chemin est écrit, jamais essayé.
 - **L'éditeur Unity** : paquet compilé et essayé dans des jeux, mais jamais ouvert dans l'éditeur (il demande un compte). Le menu, l'inspecteur et une compilation Il2Cpp de ton projet restent à voir.
-- **Windows** : la bibliothèque est compilée, pas encore essayée dans un jeu.
+- **Windows** : la bibliothèque se charge et visite un univers sous Wine ; pas encore essayée dans un jeu Windows.
 - **Rendu intégré** : essayé en éteignant URP dans Team-Capture (porte des deux côtés, passage), pas dans un jeu fait avec.
-- **Les shaders d'un jeu** ne voyagent jamais : on garde une couleur et une image. Herbe dessinée par la carte, particules et eau manquent.
+- **Les shaders d'un jeu** ne voyagent jamais : on garde une couleur et une image. Un grand sol dont le shader calcule la couleur est photographié d'en haut (seulement avec les vrais modèles) ; une couture peut se voir entre deux dalles. Herbe dessinée par la carte, particules et eau manquent.
 - **Terrains de roche** : les murs sont des boîtes ; plus le terrain est grand et fin, plus elles sont grosses (jusqu'à 1,5 m). On y marche par marches de quelques dizaines de centimètres.
 - **Trop de murs** : la couche ressert d'elle-même le rayon (200, 100, 50, 25 m).
 - **Un jeu en réseau** : ses autres joueurs ne voient ni la porte ni les visiteurs.
