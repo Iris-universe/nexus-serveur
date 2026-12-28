@@ -72,6 +72,7 @@ namespace Iris.Nexus {
         [DllImport(L, CallingConvention = C)] public static extern int nx_vivant_forme(IntPtr v, NxVForme* f);
         [DllImport(L, CallingConvention = C)] public static extern byte nx_vivant_fixe(IntPtr v, uint forme, float* m);
         [DllImport(L, CallingConvention = C)] public static extern void nx_vivant_murs(IntPtr v, float* t, uint n);
+        [DllImport(L, CallingConvention = C)] public static extern void nx_vivant_boites(IntPtr v, float* b, uint n);
         [DllImport(L, CallingConvention = C)] public static extern void nx_vivant_lumiere(IntPtr v, NxVLumiere* l);
         [DllImport(L, CallingConvention = C)] public static extern int nx_vivant_son(IntPtr v, uint hz, short* ondes, uint n);
         [DllImport(L, CallingConvention = C)] public static extern void nx_vivant_cible(IntPtr v, byte[] id, float* p, float r, byte[] mot);
