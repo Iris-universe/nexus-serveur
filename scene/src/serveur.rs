@@ -22,6 +22,7 @@ const VISITEURS: usize = 32;
     pub boites: Vec<Boite>, pub reglages: Reglages, pub depart: [f64; 3], pub portes: Vec<Porte>, pub voyageur: &'static str, pub commandes: Value,
     /** Des salles et des murs dans tous les sens, au lieu des boîtes. */ pub plan: Option<Arc<Plan>>, /** Ou un monde de plans, avec pentes, étages et eau. */ pub arbre: Option<Arc<Arbre>>, /** Comment se lit une image : {nom: {net, bord, suite, periode}}. */ pub reglages_images: BTreeMap<String, Value>,
     /** Les images découpées que `figures` et `calques` désignent par leur rang. */ pub figures: Option<Value>, /** Ajouté tel quel à « voyageur » : balance, jeu… */ pub plus: Value,
+    /** Un monde à plat, ou un écran en direct : comment on y passe (docs/PLAT.md). */ pub plat: Option<Value>,
     /** Le corps de Tic ici (tic.rs). Rien à dire pour qu'il puisse venir. */ pub tic: Etre,
 }
 /// Une image dressée face au joueur : une créature, un objet, un projectile. `f` : son rang dans `Scene.figures` ; `drapeaux` : 1 barre la route, 2 presque invisible, 4 file droit, 8 vit.
@@ -29,6 +30,8 @@ const VISITEURS: usize = 32;
 /// Un corps en volume : `f` son rang dans `decor.corps`, `pose` et `peau` ce qu'il montre. `drapeaux` : 1 barre la route, 8 vit, 16 file (ses changements partent moins souvent), 32 éclaire. `angles` : lacet, tangage, roulis, en 1/256 de tour.
 /// `boite` : demi-largeur, bas et haut autour de `p`, en 1/32 m.
 #[derive(Clone, Copy, PartialEq, Debug)] pub struct Pose { pub id: u16, pub f: u16, pub pose: u8, pub peau: u8, pub drapeaux: u8, pub p: [f32; 3], pub angles: [u8; 3], pub lum: [u8; 3], pub boite: (u8, i8, u8) }
+/// Ce que fait un visiteur sur l'écran d'un logiciel (docs/PLAT.md). x, y : des points de cet écran.
+#[derive(Clone, Copy, Debug, PartialEq)] pub enum Entree { Souris(i16, i16), Bouton(u8, bool), Molette(i8), Touche(u32, bool) }
 /// Où mettre un voyageur que l'univers déplace lui-même.
 #[derive(Clone, Copy, Debug)] pub struct Place { pub p: [f64; 3], pub lacet: f32 }
 /// Ce qui part vers les joueurs.
@@ -82,6 +85,10 @@ pub trait Univers: Send + 'static {
     fn corrige(&mut self, _qui: u16, _c: &mut Corps) {}
     /// Ce qui bouge librement autour de lui : (numéro de version, heure, tout). Seuls les changements partent.
     fn figures(&self, _qui: u16) -> Option<(u64, f64, &[Figure])> { None }
+    /// L'écran en direct (`Scene.plat.ecran`) : ce qui a changé depuis l'image que ce visiteur a déjà, prêt à partir ; `vu` : la dernière qu'il dit avoir montrée. None : rien de neuf, ou il n'a pas le droit de voir.
+    fn ecran(&mut self, _qui: u16, _vu: u32) -> Option<Vec<u8>> { None }
+    /// Sa souris et son clavier, seulement pendant qu'il est dedans.
+    fn entree(&mut self, _qui: u16, _l: &[Entree]) {}
     /// Pareil, en volume.
     fn poses(&self, _qui: u16) -> Option<(u64, f64, &[Pose])> { None }
 
@@ -107,7 +114,7 @@ impl Version {
     }
 }
 struct Fichier { genre: &'static str, gz: Vec<u8> }
-struct Session { tx: mpsc::Sender<Message>, corps: Option<Corps>, file: VecDeque<Commande>, ack: u32, lacet: f32, budget: f64, entree: Instant, vu: HashMap<u16, ([f32; 4], u8)>, gestes: f64, saute: u32, lieu: usize, genre: Version, attend: bool, figures: HashMap<u16, Figure>, version: u64, poses: HashMap<u16, Pose>, version_p: u64, tic: bool, passage: Option<Passage>, faille: Option<Faille> }
+struct Session { tx: mpsc::Sender<Message>, corps: Option<Corps>, file: VecDeque<Commande>, ack: u32, lacet: f32, budget: f64, entree: Instant, vu: HashMap<u16, ([f32; 4], u8)>, gestes: f64, saute: u32, lieu: usize, genre: Version, attend: bool, figures: HashMap<u16, Figure>, version: u64, poses: HashMap<u16, Pose>, version_p: u64, tic: bool, passage: Option<Passage>, faille: Option<Faille>, ecran_vu: u32 }
 /// Sa faille : où elle est, et jusqu'à quand on peut rentrer par elle.
 struct Faille { q: Porte, fin: Instant }
 /// Une traversée, dite par le Minecraft d'où il vient : son numéro, la porte de sortie, et de quoi signer pour ce Minecraft-là. Le voyageur porte nos mots, il ne peut pas les écrire.
@@ -144,7 +151,7 @@ pub async fn servir(mut u: Box<dyn Univers>, o: Options) -> std::io::Result<()> 
             _ => { let b = ranger(f.glb(v as usize, v != Version::Legere), "model/gltf-binary"); poids += b["gz"].as_u64().unwrap(); b } })).collect();
         if lieu == 0 { println!("version {v:?} : {} formes, {} Ko", f.len(), poids / 1024); }
         let mut w = json!({"t": "bienvenue", "scene": VERSION, "univers": o.id, "nom": scene.nom, "version": format!("{v:?}").to_lowercase(), "formes": f, "images": if matches!(v, Version::Fine | Version::Moyenne) { json!(images) } else { json!({}) }, "sons": sons, "decor": decor, "collisions": boites, "depart": scene.depart, "voyageur": {"forme": scene.voyageur, "largeur": r.largeur, "hauteur": r.hauteur, "oeil": r.oeil, "marche": r.marche, "course": r.course, "saut": r.saut, "gravite": r.gravite, "accel_sol": r.accel_sol, "accel_air": r.accel_air, "marche_haute": r.marche_haute},
-            "portes": scene.portes.iter().map(|p| json!({"id": p.id, "p": p.p, "yaw": p.yaw})).collect::<Vec<_>>(), "commandes": scene.commandes, "failles": !o.sans_failles});
+            "portes": scene.portes.iter().map(|p| json!({"id": p.id, "p": p.p, "yaw": p.yaw})).collect::<Vec<_>>(), "commandes": scene.commandes, "failles": !o.sans_failles}); if let Some(p) = &scene.plat { w["plat"] = p.clone(); }
         let m = w["voyageur"].as_object_mut().unwrap(); if r.frottement > 0.0 { m.insert("frottement".into(), json!(r.frottement)); m.insert("cote".into(), json!(r.cote)); } if let Value::Object(p) = &scene.plus { m.extend(p.clone()); } if let Some(f) = &figures { w["figures"] = f.clone(); } bienvenue.insert(v, w);
     }
     // tout est rangé : un univers de trente niveaux ne garde pas deux fois ses images
@@ -199,6 +206,7 @@ fn boucle(m: Arc<Maison>) {
         for (i, porte) in partis { if let Some(p) = porte { univers.franchie(i, &p, h, &mut e); } partir(sessions, &mut **univers, i, h, &mut e); }
         diffuser(sessions, e);
         for (i, s) in sessions.iter_mut() { if let Some((v, t, l)) = univers.figures(*i) { if v != s.version { s.version = v; montrer(s, t, l); } } if let Some((v, t, l)) = univers.poses(*i) { if v != s.version_p { s.version_p = v; montrer_poses(s, t, l); } } }
+        for (i, s) in sessions.iter_mut() { if m.lieux[s.lieu].scene.plat.is_some() { if let Some(b) = univers.ecran(*i, s.ecran_vu) { let _ = s.tx.try_send(Message::Binary(b)); } } }
         if n % 3 == 0 && (vu.is_some() || sessions.values().any(|s| s.corps.is_some())) { let lui = vu.map(|v| (0u16, [v.p[0] as f32, v.p[1] as f32, v.p[2] as f32, v.lacet], v.geste));
             let tous: Vec<(u16, [f32; 4], u8)> = sessions.iter().filter_map(|(i, s)| s.corps.as_ref().map(|c| (*i, [c.p[0] as f32, c.p[1] as f32, c.p[2] as f32, s.lacet], if !c.sol { 2 } else if c.v[0].hypot(c.v[2]) > 0.4 { 1 } else { 0 }))).collect();
             for (i, s) in sessions.iter_mut() { let mut b = vec![1u8]; b.extend(h.to_le_bytes()); b.extend(s.ack.to_le_bytes()); match &s.corps { Some(c) => { b.push(1 | (c.sol as u8) << 1); for x in c.p.iter().chain(&c.v).chain(&c.porte) { b.extend(x.to_le_bytes()); } } None => b.push(0) }
@@ -260,7 +268,7 @@ async fn visite(m: Arc<Maison>, t: TcpStream) -> R {
     let moi = { let mut g = m.etat.lock().unwrap(); if g.sessions.len() >= VISITEURS { None } else {
         let mut i = g.suivant; while i == 0 || g.sessions.contains_key(&i) { i = i.wrapping_add(1); } g.suivant = i.wrapping_add(1); let h = m.debut.elapsed().as_secs_f64();
         let visiteur = b["visiteur"].as_str().filter(|x| x.len() == 64 && x.bytes().all(|c| c.is_ascii_hexdigit())).unwrap_or(""); let porte: String = b["porte"].as_str().unwrap_or("").chars().take(40).collect(); g.univers.arrive(i, visiteur, &porte);
-        let s = Session { tx: tx.clone(), corps: None, file: VecDeque::new(), ack: 0, lacet: 0.0, budget: 0.0, entree: Instant::now(), vu: HashMap::new(), gestes: 5.0, saute: 0, lieu: g.univers.lieu(i), genre: v, attend: false, figures: HashMap::new(), version: 0, poses: HashMap::new(), version_p: 0, tic: false, passage: None, faille: None }; accueillir(&m, &*g.univers, i, &s, h); for (j, s) in &g.sessions { if s.corps.is_some() { let _ = tx.try_send(Message::Text(json!({"t": "voyageur", "id": j}).to_string())); } }
+        let s = Session { tx: tx.clone(), corps: None, file: VecDeque::new(), ack: 0, lacet: 0.0, budget: 0.0, entree: Instant::now(), vu: HashMap::new(), gestes: 5.0, saute: 0, lieu: g.univers.lieu(i), genre: v, attend: false, figures: HashMap::new(), version: 0, poses: HashMap::new(), version_p: 0, tic: false, passage: None, faille: None, ecran_vu: 0 }; accueillir(&m, &*g.univers, i, &s, h); for (j, s) in &g.sessions { if s.corps.is_some() { let _ = tx.try_send(Message::Text(json!({"t": "voyageur", "id": j}).to_string())); } }
         g.sessions.insert(i, s); Some(i) } };
     let Some(moi) = moi else { let _ = ecrit.send(Message::Text(json!({"t": "non", "mot": "Il y a déjà trop de monde"}).to_string())).await; return Ok(()) }; drop(tx);
     let sortie = tokio::spawn(async move { while let Some(x) = rx.recv().await { if !matches!(timeout(Duration::from_secs(10), ecrit.send(x)).await, Ok(Ok(()))) { break; } } let _ = ecrit.close().await; });
@@ -270,6 +278,9 @@ async fn visite(m: Arc<Maison>, t: TcpStream) -> R {
 }
 /// 1, combien, puis pour chacune : numéro (4), avance, côté, boutons, lacet (4). 2 : pareil, avec d'abord l'heure de ce qu'il voyait (8). 3 : comme 2, puis l'heure de son dernier pas (8), et le tangage (4) après chaque lacet.
 fn commandes(g: &mut Etat, moi: u16, b: &[u8]) -> bool {
+    // 5 : ce qu'il a vu de l'écran, puis sa souris et son clavier (8 octets chacun)
+    if b.first() == Some(&5) { if b.len() < 5 || (b.len() - 5) % 8 != 0 || b.len() > 5 + 8 * 256 { return false; } let Etat { sessions, univers, .. } = g; let Some(s) = sessions.get_mut(&moi) else { return false }; s.ecran_vu = u32::from_le_bytes(b[1..5].try_into().unwrap()); if s.corps.is_none() || b.len() == 5 { return true; }
+        let l: Vec<Entree> = b[5..].chunks(8).filter_map(|k| { let (x, y, c) = (i16::from_le_bytes([k[2], k[3]]), i16::from_le_bytes([k[4], k[5]]), u32::from_le_bytes(k[4..8].try_into().unwrap())); match k[0] { 0 => Some(Entree::Souris(x, y)), 1 => Some(Entree::Bouton(k[1] & 127, k[1] & 128 != 0)), 2 => Some(Entree::Molette(k[1] as i8)), 3 => Some(Entree::Touche(c, k[1] != 0)), _ => None } }).collect(); univers.entree(moi, &l); return true; }
     let pas = if b.first() == Some(&3) { 15 } else { 11 }; let d = match b.first() { Some(1) => 2, Some(2) => 10, Some(3) => 18, _ => return false }; if b.len() < d || b.len() != d + b[1] as usize * pas { return false; } let vue = if d >= 10 { f64::from_le_bytes(b[2..10].try_into().unwrap()) } else { 0.0 }; let heure = if d == 18 { f64::from_le_bytes(b[10..18].try_into().unwrap()) } else { 0.0 }; if !vue.is_finite() || !heure.is_finite() { return false; } let Some(s) = g.sessions.get_mut(&moi) else { return false };
     if s.attend { return true; } for (i, k) in b[d..].chunks(pas).enumerate() { let c = Commande { seq: u32::from_le_bytes(k[..4].try_into().unwrap()), avance: k[4] as i8, cote: k[5] as i8, boutons: k[6], lacet: f32::from_le_bytes(k[7..11].try_into().unwrap()), tangage: if pas == 15 { f32::from_le_bytes(k[11..].try_into().unwrap()).clamp(-1.58, 1.58) } else { 0.0 }, vue, heure: if d == 18 { heure - (b[1] as usize - 1 - i) as f64 * pas::D } else { 0.0 } }; if !c.tangage.is_finite() || !c.lacet.is_finite() || c.lacet.abs() > 1e4 { return false; } if s.file.len() < 120 && c.seq > s.file.back().map_or(s.ack, |x| x.seq) { s.file.push_back(c); } } true
 }

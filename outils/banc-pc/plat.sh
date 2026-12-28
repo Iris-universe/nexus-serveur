@@ -1,0 +1,9 @@
+#!/bin/bash
+# plat.sh NOM PORTE gestes…  : un passage dans un monde à plat, dessiné sur le PC d'essai SANS Minecraft (le vrai moteur de scène, sa vraie puce graphique). Rend /tmp/plat/NOM.mp4 et, avec IMAGES=1, chaque image.
+#   PROG=nexus-logiciel : l'autre univers ; GRAND=1 : 1920x1080 ; gestes : voir Banc.java (plat). Réserver d'abord : nexus-banc prendre 30 hibou
+set -eo pipefail; cd "$(dirname "$0")/../.."; E=$(portable ssh-cmd); H=$(portable hote); D=nexus-banc/plat; N=$1; P=$2; shift 2; PROG=${PROG:-nexus-plat}
+outils/scene/banc.sh rien >/dev/null; C=/tmp/scene-cls-$(basename "$PWD"); B=$(ls -t ~/.cache/cargo-cibles/nexus-plat/*/$PROG | head -1); portable "mkdir -p $D"
+rsync -a --delete -e "$E" "$C/" "$H:$D/cls/"; rsync -a -e "$E" "$B" "$H:$D/"; mkdir -p /tmp/plat
+[ -n "$AILLEURS" ] || LANCE="/p/$PROG --ecoute 127.0.0.1:26650 $OPT >/tmp/u.log 2>&1 & sleep 1.5;"
+portable "docker run --rm --name nexus-banc-plat --network ${RESEAU:-none} --device /dev/dri --group-add 992 --group-add 44 --security-opt seccomp=unconfined -e GRAND=$GRAND -v ~/nexus-banc:/banc:ro -v ~/$D:/p nexus-banc bash -c '$LANCE cat /banc/outils/ecran.sh > /tmp/e.sh; rm -rf /tmp/i; mkdir /tmp/i; CP=\$(find /banc/mc/libraries -name \"lwjgl*3.3.3*.jar\" -o -name \"joml-1*.jar\" -o -name \"gson-2.10*.jar\" | grep -v arm | tr \"\n\" :); bash /tmp/e.sh java -Xmx1200m -cp /p/cls:\$CP Banc plat ${AILLEURS:-127.0.0.1:26650} $P /tmp/i/ $* 2>&1 | grep -v \"^WARN\\|weston\"; tail -3 /tmp/u.log | grep -i \"panic\\|error\"; cat /tmp/i/*.png | ffmpeg -loglevel error -y -f image2pipe -framerate 30 -c:v png -i - -c:v libx264 -preset fast -crf ${CRF:-17} -pix_fmt yuv420p /p/$N.mp4; if [ -n \"$IMAGES\" ]; then rm -rf /p/i-$N; mkdir /p/i-$N; cp /tmp/i/*.png /p/i-$N/; fi; chmod -R a+rwX /p/$N.mp4 /p/i-$N 2>/dev/null; true'"
+rsync -a -e "$E" "$H:$D/$N.mp4" /tmp/plat/; [ -z "$IMAGES" ] || rsync -a --delete -e "$E" "$H:$D/i-$N/" "/tmp/plat/$N/"; ls -la "/tmp/plat/$N.mp4"

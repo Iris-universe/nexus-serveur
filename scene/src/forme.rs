@@ -37,6 +37,11 @@ impl Dessin {
         let v = croix(moins(q[1], q[0]), moins(q[2], q[0])); let bon = v[0] * n[0] + v[1] * n[1] + v[2] * n[2] >= 0.0;
         let m = self.m(); if bon { m.i.extend([i[0], i[1], i[2], i[0], i[2], i[3]]) } else { m.i.extend([i[0], i[2], i[1], i[0], i[3], i[2]]) }
     }
+    /// Un carreau dont on dit soi-même les coordonnées d'image : quatre coins dans l'ordre, vus du côté de `n`.
+    pub fn carreau(&mut self, q: [V3; 4], n: V3, uv: [[f32; 2]; 4]) -> &mut Self {
+        let i: Vec<u32> = (0..4).map(|k| self.point(q[k], n, uv[k])).collect(); let v = croix(moins(q[1], q[0]), moins(q[2], q[0])); let bon = v[0] * n[0] + v[1] * n[1] + v[2] * n[2] >= 0.0;
+        let m = self.m(); if bon { m.i.extend([i[0], i[1], i[2], i[0], i[2], i[3]]) } else { m.i.extend([i[0], i[2], i[1], i[0], i[3], i[2]]) } self
+    }
     /// Une boîte ; `b` : ses arêtes adoucies (0 = vives).
     pub fn boite(&mut self, a: V3, z: V3, b: f32) -> &mut Self {
         let (a, z) = ([a[0].min(z[0]), a[1].min(z[1]), a[2].min(z[2])], [a[0].max(z[0]), a[1].max(z[1]), a[2].max(z[2])]);

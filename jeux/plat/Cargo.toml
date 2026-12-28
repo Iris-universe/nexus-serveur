@@ -1,0 +1,37 @@
+[package]
+name = "nexus-plat"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Deux univers à plat pour le nexus : un petit monde 2D de plateforme, et un vrai logiciel dans son bac à sable (docs/PLAT.md)"
+default-run = "nexus-plat"
+
+[dependencies]
+nexus-scene = { path = "../../scene", default-features = false }
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+serde_json = "1"
+png = "0.17"
+flate2 = "1"
+
+[target.'cfg(unix)'.dependencies]
+memmap2 = "0.9"
+x11rb = { version = "0.13", features = ["xtest"] }
+
+[[bin]]
+name = "nexus-plat"
+path = "src/main.rs"
+
+[[bin]]
+name = "nexus-logiciel"
+path = "src/logiciel.rs"
+
+[profile.release]
+opt-level = 3
+codegen-units = 4
+strip = true
+
+[profile.vite]
+inherits = "release"
+codegen-units = 16
+incremental = true
+strip = false
