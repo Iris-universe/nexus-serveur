@@ -127,7 +127,7 @@ public class EssaisEnsemble {
     }
     @GameTest(template = "grand", batch = "ensemble3", timeoutTicks = 900) public static void le_portail_se_charge_et_s_ouvre(GameTestHelper h) {
         ServerPlayer j = joueur(h); BlockPos o = poser(h, j, "portail-electrique"); var l = h.getLevel(); BlockPos p = h.absolutePos(o.offset(2, 0, 0)); Courant c = Courant.de(l); h.runAfterDelay(6, () -> { var n = c.pupitre(p); h.assertTrue(n != null && n.portail.entier && n.flux == 0, "sans destination : " + (n == null ? null : n.flux + " W")); String non = Portail.ouvrir(l, p, Adresse.ici(l, h.absoluteVec(new Vec3(7.5, 2, 11.5)))); h.assertTrue(non == null && n.flux < -900, "il ne charge pas : " + non + " " + n.flux + " W"); });
-        h.runAfterDelay(100, () -> h.assertFalse(c.pupitre(p).portail.ouvert(), "déjà ouvert")); h.runAfterDelay(700, () -> { h.assertTrue(c.pupitre(p).portail.ouvert(), "il se referme"); partir(j); h.succeed(); });
+        h.runAfterDelay(100, () -> h.assertFalse(c.pupitre(p).portail.ouvert(), "déjà ouvert")); h.runAfterDelay(700, () -> { h.assertTrue(c.pupitre(p).portail.ouvert(), "il se referme"); Portail.fermer(l, p); partir(j); h.succeed(); });
     }
     @GameTest(template = "grand", batch = "ensemble2", timeoutTicks = 100) public static void l_antenne_emet(GameTestHelper h) {
         ServerPlayer j = joueur(h); BlockPos o = poser(h, j, "antenne"); h.runAfterDelay(14, () -> { h.assertTrue(Toile.chemin(h.getLevel(), Vec3.atCenterOf(h.absolutePos(o.north(2)))).barres() == 4, "elle ne couvre rien"); partir(j); h.succeed(); });

@@ -98,7 +98,7 @@ public class EssaisPortail {
     @GameTest(template = "grand") public static void un_cadre_deja_charge_garde_sa_reserve(GameTestHelper h) {
         var l = h.getLevel(); Cadre k = cadre(h, C, true, 3, 3, false); nourrir(h, k, 400_000); var n = noeud(h, k); n.energie = 100_000; n.portail.vers = ici(h, 6.5, 2, 9.5); CompoundTag t = n.portail.ecrire(); t.remove("perdu"); n.portail.lire(t);
         h.startSequence().thenExecuteAfter(30, () -> { h.assertTrue(!n.portail.ouvert() && !n.portail.charge0() && pas(h).isEmpty() && n.energie == n.reserve(), "personne n'a rien demandé : " + n.energie); Portail.signal(l, k.coin().below(), true); })
-        .thenExecuteAfter(12, () -> { h.assertTrue(portes(h).size() == 2 && n.energie == 0, "plein, il s'ouvre tout de suite au bouton"); h.succeed(); });
+        .thenExecuteAfter(12, () -> { h.assertTrue(portes(h).size() == 2 && n.energie == 0, "plein, il s'ouvre tout de suite au bouton"); Portail.fermer(l, k.coin().below()); /* ouvert, il relierait les antennes de l'essai d'à côté */ h.succeed(); });
     }
     /** Ce que la 0.30 avait écrit : le portail dans son pupitre, l'anneau de douze segments sans coins. */
     @GameTest(template = "grand") public static void un_ancien_portail_ouvert_le_reste(GameTestHelper h) {

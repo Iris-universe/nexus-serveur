@@ -108,7 +108,7 @@ public class Porte extends Entity {
     /** Son cadre n'a plus de courant : elle vacille. */ public boolean coupee() { return prepare() && (entityData.get(AVANCE) & COUPE) != 0; }
     /** Le jeu du joueur devra se relier à un autre serveur pour y aller. */ public boolean dehors() { return prepare() && (entityData.get(AVANCE) & DEHORS) != 0; }
     void preparer(float f, boolean coupe) { boolean d = vers != null && !vers.ici() && Voisins.voisin(vers.univers()) instanceof Voisins.Voisin v && !v.scene && !v.entree.isEmpty(); entityData.set(AVANCE, Math.clamp((int) (f * 100), 0, 100) + (coupe ? COUPE : 0) + (d ? DEHORS : 0)); }
-    /** Prête, ou assez attendue. */ void ouvrirEnfin() { entityData.set(AVANCE, -1); entityData.set(NEE, level().getGameTime()); Preparation.oublier(this); }
+    /** Prête, ou assez attendue. */ void ouvrirEnfin() { entityData.set(AVANCE, -1); entityData.set(NEE, level().getGameTime()); if (pupitre == null) Toile.changer(); /* fermée jusqu'ici, elle ne reliait rien */ Preparation.oublier(this); }
     private List<ServerPlayer> proches(ServerLevel l) { return l.getPlayers(j -> j.isAlive() && !j.isSpectator() && j.distanceToSqr(this) < Fenetre.PRES * Fenetre.PRES); }
     /** L'autre côté est là, et chacun de ceux qui sont près a tout reçu. `patience` : depuis combien de ticks on n'attend plus que ça ; un jeu lent ne retient pas les autres, sa vue se complétera. */
     boolean prete(ServerLevel l, long patience) {
