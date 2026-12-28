@@ -9,8 +9,8 @@ A = Path(__file__).resolve().parent; R = A.parents[1]; s = importlib.util.spec_f
 def sh(*a, **k): return subprocess.run(a, check=True, capture_output=True, text=True, **k).stdout.strip()
 def envoyer(de, vers, *o): sh("rsync", "-a", *o, "-e", sh("portable", "ssh-cmd"), str(de), f"{sh('portable', 'hote')}:{vers}")
 def lancer(jar, jeu, ordres="attends 1"):
-    cle = secrets.token_hex(32); B.la(f"docker rm -f {C}; docker run --rm -v {B.L}:/b nexus-banc rm -rf /b/godot; mkdir -p {D}/jeu {D}/sortie {D}/bin")
-    envoyer(f"{jeu}/", f"{D}/jeu/", "--exclude", "addons/nexus"); B.la(f"mkdir -p {D}/jeu/addons/nexus/bin"); envoyer(f"{R}/outils/godot/addons/nexus/", f"{D}/jeu/addons/nexus/")
+    cle = secrets.token_hex(32); B.la(f"docker rm -f {C}; docker run --rm -v {B.L}:/b nexus-banc rm -rf /b/godot/sortie; mkdir -p {D}/jeu {D}/sortie {D}/bin")
+    envoyer(f"{jeu}/", f"{D}/jeu/", "--delete", "--exclude", "addons/nexus"); B.la(f"mkdir -p {D}/jeu/addons/nexus/bin"); envoyer(f"{R}/outils/godot/addons/nexus/", f"{D}/jeu/addons/nexus/")
     envoyer(R / "outils/godot/essai/essai.gd", f"{D}/jeu/essai_nexus.gd"); envoyer(Path.home() / ".cache/godot/Godot_v4.8-stable_linux.x86_64", f"{D}/bin/godot4"); sh("portable", f"cat > {D}/jeu/override.cfg", input='[autoload]\nEssai="*res://essai_nexus.gd"\n')
     B.la(f"docker run -d --name {C} --network host --cpuset-cpus 8-11 --device /dev/dri --group-add 992 --group-add 44 --security-opt seccomp=unconfined --shm-size 512m -e HOME=/tmp -e vblank_mode=0 -e NEXUS_SEUL=1 -e NEXUS_DOSSIER=/tmp/nx -e NEXUS_ECOUTE=127.0.0.1:26693 -e NEXUS_VOISIN=godot=atelier={cle} -e SORTIE=/g/sortie -e SUITE=/g/ordres -e 'ESSAI={ordres}' -v {D}:/g -v {B.L}:/banc:ro nexus-banc bash /banc/outils/ecran.sh /g/bin/godot4 --path /g/jeu --rendering-method gl_compatibility --resolution 1280x720 --max-fps 60")
     for _ in range(40):

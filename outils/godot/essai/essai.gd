@@ -1,6 +1,6 @@
 extends Node
 ## Un essai qui se joue tout seul dans un vrai jeu, sans rien y écrire : lancer.sh l'ajoute par override.cfg. ESSAI = des ordres séparés par « ; » :
-##   attends S · mene ADRESSE · pose x y z [degrés] · passe · marche AVANCE DROITE S [BOUTONS] · regarde DEGRÉS TANGAGE · camera x y z X Y Z (ou « camera non ») · visiteur S (la caméra le suit) · photo NOM · film oui|non · note · fin
+##   attends S · mene ADRESSE · pose x y z [degrés] · passe · marche AVANCE DROITE S [BOUTONS] · regarde DEGRÉS TANGAGE · camera x y z X Y Z (ou « camera non ») · joue ACTION S (le vrai joueur, par ses touches) · photo NOM · film oui|non · note · fin
 var porte: NexusPorte; var _film := false; var _n := 0; var _t := 0.0; var _temps: PackedStringArray = []; var _cam: Camera3D; var _suit := false; var _ips := []
 func _ready() -> void: process_mode = PROCESS_MODE_ALWAYS; process_priority = 1000; _jouer.call_deferred()
 func _porte() -> void:
@@ -36,6 +36,10 @@ func _suivre(ordres: String, S: String) -> void:
 				print("[essai] ", "passé" if porte.dehors else "RATÉ : pas passé")
 			"marche":
 				porte.pilote = Vector2(f.call(1), f.call(2)); porte.pilote_boutons = int(f.call(4)); await _attends(f.call(3)); porte.pilote = Vector2.ZERO; porte.pilote_boutons = 0
+			"joue":   # le joueur du jeu, par ses propres touches : joue ACTION[+ACTION] S
+				for x in a[1].split("+"): Input.action_press(x)
+				await _attends(f.call(2, 0.1))
+				for x in a[1].split("+"): Input.action_release(x)
 			"regarde": porte._tourne = deg_to_rad(f.call(1)); porte._leve = deg_to_rad(f.call(2))
 			"tourne":
 				var t := 0.0; var de := porte._tourne

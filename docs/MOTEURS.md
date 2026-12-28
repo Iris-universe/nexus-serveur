@@ -55,6 +55,7 @@ Un seul objet à poser : la porte. Deux réglages : **qui peut venir** (personne
 ## Les conventions, là où l'on se trompe
 
 - Mètres, **Y en haut, main droite**. Unity est main gauche : retourner Z (places, sens, triangles).
+- **Le sens de la porte.** Dans une scène, `yaw` regarde celui qui arrive par l'autre bout : il en sort de l'autre côté. Pour `nx_vivant_creer`, donner simplement le côté où l'on se tient devant ; le cœur retourne.
 - Lacet : 0 regarde **+Z** et tourne vers −X. En radians, sauf `yaw` d'une porte, en degrés.
 - Faces : sens **anti-horaire** vues de devant. Godot et Unity : l'inverse.
 - Couleurs **linéaires**. Un sélecteur de couleur donne presque toujours du sRGB.
