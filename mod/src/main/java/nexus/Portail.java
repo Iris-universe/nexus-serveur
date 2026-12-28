@@ -23,7 +23,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class Portail {
     /** Ce que coûte un portail ici : `portail` dans univers.json, pour un passage de 3 × 3. Joules, puis watts. */
     record Regle(int reserve, int charge, int ici, int ailleurs) {
-        static final Regle BASE = new Regle(20_000, 1000, 150, 400);
+        static final Regle BASE = new Regle(8_000, 1000, 150, 400);
         static Regle lire(JsonObject u) {
             if (!u.has("portail")) return BASE; JsonObject o = u.getAsJsonObject("portail"); Regle r = new Regle(n(o, "reserve", BASE.reserve), n(o, "charge", BASE.charge), n(o, "ici", BASE.ici), n(o, "ailleurs", BASE.ailleurs));
             if (r.reserve < 1200 || r.charge < 1 || r.ici < 0 || r.ailleurs < 0 || Math.max(r.reserve, Math.max(r.charge, Math.max(r.ici, r.ailleurs))) > 100_000_000) throw new IllegalStateException("portail : reserve (1200 J au moins), charge, ici, ailleurs, en nombres raisonnables"); return r;
@@ -138,7 +138,7 @@ public final class Portail {
     }
     /** main : quelqu'un l'a voulu, donc il ne se rouvrira pas seul. */
     void fermer(ServerLevel l, Courant.Noeud n, boolean main) {
-        if (main && voulu) { voulu = false; if (!ouvert()) { lacher(l); vu = ""; Courant.de(l).toucher(n); afficher(l, n); l.playSound(null, cadre.coin(), SoundEvents.BEACON_DEACTIVATE, SoundSource.BLOCKS, .5f, 1.4f); } } if (!ouvert()) return; perdu = !main; choisi = l.getGameTime(); plein = sec = controle = 0; UUID u = paire; paire = null; lache = fin = 0; allumes = -1; Porte.fermerPaire(u, ""); if (!vers.ici()) Voisins.fermerPaire(vers.univers(), u, System.currentTimeMillis() + BAIL);
+        if (main && voulu) { voulu = false; if (!ouvert()) { lacher(l); vu = ""; Courant.de(l).toucher(n); afficher(l, n); l.playSound(null, cadre.coin(), SoundEvents.BEACON_DEACTIVATE, SoundSource.BLOCKS, .5f, 1.4f); } } if (!ouvert()) return; perdu = !main; choisi = l.getGameTime(); plein = sec = controle = 0; UUID u = paire; paire = null; n.flux = 0; /* ce qui le tenait ouvert ne remplit pas sa réserve */ lache = fin = 0; allumes = -1; Porte.fermerPaire(u, ""); if (!vers.ici()) Voisins.fermerPaire(vers.univers(), u, System.currentTimeMillis() + BAIL);
         Courant.de(l).toucher(n); l.playSound(null, cadre.coin(), SoundEvents.BEACON_DEACTIVATE, SoundSource.BLOCKS, .7f, 1.2f); dire(l, Programme.Sorte.PORTAIL_FERME);
     }
     /** En une ligne : ce qu'il fait, sa charge, sa destination. */

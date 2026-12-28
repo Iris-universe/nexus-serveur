@@ -27,6 +27,7 @@ public final class Voile {
         final Porte p; final boolean avant; boolean chaud, vue; int calme, dit = -1; long tour = -1, ouverte, finie; final long nee = Util.getMillis(); final List<Float> images = new ArrayList<>(); Etat(Porte p) { this.p = p; avant = p.prepare(); }
         float alpha() { return ouverte == 0 ? avant ? 1 : 0 : !avant ? 0 : Mth.clamp(1 - (Util.getMillis() - ouverte) / (float) FOND, 0, 1); }
     }
+    /** Essais : toutes les images des 6 s qui suivent une ouverture, passage compris. */ private static final List<Float> APRES = new ArrayList<>(); private static boolean suit; private static long debut;
     private static final Map<Porte, Etat> ETATS = new WeakHashMap<>(); private static long image, tour;
 
     private static void tour() {
@@ -35,7 +36,7 @@ public final class Voile {
         for (Etat e : List.copyOf(ETATS.values())) { if (e.p.isRemoved() && !(ESSAI && e.ouverte != 0 && !e.vue)) { ETATS.remove(e.p); continue; } suivre(mc, e); }
     }
     private static void suivre(Minecraft mc, Etat e) {
-        Porte p = e.p; long t = Util.getMillis(); if (!p.prepare() && e.ouverte == 0) e.ouverte = t;
+        Porte p = e.p; long t = Util.getMillis(); if (!p.prepare() && e.ouverte == 0) { e.ouverte = t; if (ESSAI && p.level() == mc.level && p.distanceToSqr(mc.player) < 100 && !suit) { suit = true; debut = t; APRES.clear(); } }
         boolean scene = !p.scene().isEmpty(), la = scene ? p.montre : terrains(p) == 1 && dessinee(e); if (la) e.calme++; else e.calme = 0;
         if (e.ouverte == 0) {
             if (scene || p.distanceToSqr(mc.player) > 40 * 40) return; float f = terrains(p); boolean regarde = p.level() == mc.level && mc.levelRenderer.getFrustum().isVisible(p.getBoundingBoxForCulling()) && Vues.compteDans(p);
@@ -43,7 +44,7 @@ public final class Voile {
             if (a != e.dit && mc.getConnection() != null) { if (ESSAI) JOURNAL.info("Préparer {} : {} % après {} ms (terrain {} %, connexion {})", p.destination(), a, t - e.nee, Math.round(f * 100), !p.dehors() ? "inutile" : Bascule.prete() ? "prête" : "en cours"); e.dit = a; PacketDistributor.sendToServer(new Reseau.Avance("porte:" + p.getUUID(), a)); } return;
         }
         if (e.finie == 0 && (scene ? la : e.calme >= CALME)) e.finie = t - (scene ? 0 : CALME * 50);
-        if (ESSAI && !e.vue && t - e.ouverte > 6000) { e.vue = true; List<Float> l = new ArrayList<>(e.images); Collections.sort(l); JOURNAL.info("Première vue vers {} : {} après l'ouverture ({}) | les 6 s qui suivent : pire image {} ms, {} au-dessus de 50 ms, médiane {} ms, {} images", p.destination(), e.finie == 0 ? "jamais complète" : "complète " + Math.max(0, e.finie - e.ouverte) + " ms", e.avant ? "préparée" : "à froid", l.isEmpty() ? 0 : Math.round(l.getLast()), l.stream().filter(x -> x > 50).count(), l.isEmpty() ? 0 : l.get(l.size() / 2), l.size()); }
+        if (ESSAI && !e.vue && t - e.ouverte > 6000) { e.vue = true; List<Float> l = new ArrayList<>(e.images); Collections.sort(l); JOURNAL.info("Première vue vers {} depuis {} : {} après l'ouverture ({}) | les 6 s qui suivent : pire image {} ms, {} au-dessus de 50 ms, médiane {} ms, {} images", p.destination(), p.blockPosition().toShortString(), e.finie == 0 ? "jamais complète" : "complète " + Math.max(0, e.finie - e.ouverte) + " ms", e.avant ? "préparée" : "à froid", l.isEmpty() ? 0 : Math.round(l.getLast()), l.stream().filter(x -> x > 50).count(), l.isEmpty() ? 0 : l.get(l.size() / 2), l.size()); }
         if (ESSAI ? e.vue || t - e.ouverte > 60_000 : e.alpha() == 0) { if (!p.prepare()) ETATS.remove(p); }
     }
     /** De 0 à 1 : le terrain d'en face reçu, près de l'arrivée. Sans Immersive Portals, il n'y a rien à voir d'avance. */
@@ -80,7 +81,7 @@ public final class Voile {
     }
     static void brancher(IEventBus jeu) {
         jeu.addListener((ClientTickEvent.Post e) -> tour()); jeu.addListener(Voile::dessin); jeu.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> ETATS.clear());
-        if (ESSAI) jeu.addListener((RenderFrameEvent.Post e) -> { long t = System.nanoTime(); float ms = image == 0 ? 0 : (t - image) / 1e6f; image = t; for (Etat x : ETATS.values()) if (x.ouverte != 0 && !x.vue && x.images.size() < 5000) x.images.add(ms); });
+        if (ESSAI) jeu.addListener((RenderFrameEvent.Post e) -> { long t = System.nanoTime(); float ms = image == 0 ? 0 : (t - image) / 1e6f; image = t; if (suit) { APRES.add(ms); if (Util.getMillis() - debut > 6000) { suit = false; JOURNAL.info("Depuis l'ouverture : pire image {} ms, {} au-dessus de 50 ms, {} images en 6 s", Math.round(Collections.max(APRES)), APRES.stream().filter(x -> x > 50).count(), APRES.size()); } } for (Etat x : ETATS.values()) if (x.ouverte != 0 && !x.vue && x.images.size() < 5000) x.images.add(ms); });
     }
     private Voile() {}
 }

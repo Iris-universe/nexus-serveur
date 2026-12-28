@@ -110,7 +110,7 @@ Inventaire, armure, coffre de l'Ender, expérience, vie, faim, effets : ils rest
 
 ## 6. Les portes et l’accès ✅
 - Adresse : `univers / dimension / x y z / moment`. `moment` est réservé : une version passée d'un univers (commit + sauvegarde) ouverte en lecture seule 💭.
-- **Le cadre d'un portail** (`Cadre`, bloc `nexus:anneau`) : un rectangle de blocs pleins, passage de 1 × 2 à 8 × 8, dans les deux orientations, coins facultatifs. Tout suit la surface : sa réserve = w × h / 9 de celle d'un 3 × 3 (20 kJ, une vingtaine de secondes à 1000 W). En face, le double a la même taille, ou réduite s'il n'y a pas la place.
+- **Le cadre d'un portail** (`Cadre`, bloc `nexus:anneau`) : un rectangle de blocs pleins, passage de 1 × 2 à 8 × 8, dans les deux orientations, coins facultatifs. Tout suit la surface : sa réserve = w × h / 9 de celle d'un 3 × 3 (8 kJ, 8 s à 1000 W). En face, le double a la même taille, ou réduite s'il n'y a pas la place.
 - **Choisir, puis charger, puis passer** (avant la 0.84 : charger, puis choisir). Sans destination, le cadre ne prend rien au réseau. Dès qu'on en choisit une, il se charge pour elle, prépare l'autre côté, et s'ouvre seul quand **les deux** sont prêts.
   - *Refusée ou éteinte* : dit au moment du choix, avant de prendre du courant. Si elle s'éteint pendant la charge, le cadre s'arrête, garde son énergie, et reprend quand elle revient.
   - *Changer d'avis* : l'énergie reste, seule la préparation recommence. *Annuler* (pupitre, `fermer`) : pareil, et tout ce qui était préparé est lâché.

@@ -81,19 +81,20 @@ public class EssaisPortail {
             // refusé dès le choix, sans rien prendre
             for (Adresse x : List.of(new Adresse("nulle-part", "minecraft:overworld", 0, 60, 0, ""), new Adresse("", "nexus:absente", 0, 60, 0, ""))) { String non = Portail.ouvrir(l, p, x); c.aJour(l); h.assertTrue(non != null && !n.portail.charge0() && n.flux == 0 && n.portail.vers == null, "accepté : " + x); }
             h.assertTrue(Portail.ouvrir(l, p, a) == null && n.flux == -500, "il ne se charge pas : " + n.flux); })
-        .thenExecuteAfter(200, () -> { var n = noeud(h, k); e[0] = Courant.maintenant(n, l.getGameTime()); var d = pas(h); h.assertTrue(Math.abs(e[0] - 5000) < 200 && portes(h).isEmpty() && d.size() == 1 && d.get(0).charge() > .2f && !d.get(0).coupee() && d.get(0).charge() < .3f, "un quart : " + e[0] + " J, " + d); u[0] = d.get(0).getUUID();
+        .thenExecuteAfter(80, () -> { var n = noeud(h, k); e[0] = Courant.maintenant(n, l.getGameTime()); var d = pas(h); h.assertTrue(Math.abs(e[0] - 2000) < 100 && portes(h).isEmpty() && d.size() == 1 && d.get(0).charge() > .2f && !d.get(0).coupee() && d.get(0).charge() < .3f, "un quart : " + e[0] + " J, " + d); u[0] = d.get(0).getUUID();
             h.assertTrue(n.portail.etat(l, n, 6) && n.portail.etat(l, n, 8) && n.portail.etat(l, n, 0) && !n.portail.etat(l, n, 3) && !n.portail.etat(l, n, 7) && !n.portail.etat(l, n, 9), "ce qu'un programme en lit");
             // changer d'avis : l'énergie reste, seul ce qui se prépare recommence
             h.assertTrue(Portail.ouvrir(l, p, b) == null, "il refuse de changer"); h.assertTrue(Courant.maintenant(n, l.getGameTime()) >= e[0] - 1 && b.equals(n.portail.vers), "changer d'avis coûte"); })
         .thenExecuteAfter(4, () -> { var d = pas(h); h.assertTrue(d.size() == 1 && !d.get(0).getUUID().equals(u[0]) && d.get(0).vers().equals(b), "l'ancienne préparation reste : " + d); c.couper(Borne.de(g), q); })
-        .thenExecuteAfter(40, () -> { var n = noeud(h, k); e[0] = Courant.maintenant(n, l.getGameTime()); h.assertTrue(pas(h).size() == 1 && pas(h).get(0).coupee() && e[0] > 5000, "coupé, il vacille et garde sa charge : " + e[0]); })
+        .thenExecuteAfter(40, () -> { var n = noeud(h, k); e[0] = Courant.maintenant(n, l.getGameTime()); h.assertTrue(pas(h).size() == 1 && pas(h).get(0).coupee() && e[0] > 2000, "coupé, il vacille et garde sa charge : " + e[0]); })
         .thenExecuteAfter(60, () -> { h.assertTrue(Courant.maintenant(noeud(h, k), l.getGameTime()) == e[0], "coupé, sa charge bouge"); c.relier(Borne.de(g), q); })
-        .thenExecuteAfter(200, () -> { var n = noeud(h, k); double x = Courant.maintenant(n, l.getGameTime()); h.assertTrue(x > e[0] + 4500 && x < e[0] + 5300 && !pas(h).get(0).coupee(), "il ne reprend pas où il en était : " + e[0] + " → " + x);
+        .thenExecuteAfter(80, () -> { var n = noeud(h, k); double x = Courant.maintenant(n, l.getGameTime()); h.assertTrue(x > e[0] + 1800 && x < e[0] + 2200 && !pas(h).get(0).coupee(), "il ne reprend pas où il en était : " + e[0] + " → " + x);
             // annuler, puis repartir au bouton : la dernière destination choisie
             Portail.fermer(l, p); h.assertTrue(pas(h).isEmpty() && !n.portail.charge0(), "annulé, il continue"); c.aJour(l); h.assertTrue(n.flux == 0 && Courant.maintenant(n, l.getGameTime()) >= x - 1, "annuler coûte"); Portail.signal(l, p, true); c.aJour(l); h.assertTrue(n.portail.charge0() && n.flux == -500, "un signal ne repart pas"); Portail.signal(l, p, true); h.assertTrue(n.portail.charge0(), "rappuyer l'arrête"); })
-        .thenExecuteAfter(440, () -> { var n = noeud(h, k); h.assertTrue(portes(h).size() == 2 && pas(h).isEmpty() && n.portail.ouvert() && n.portail.vers.equals(b), "chargé, il ne s'ouvre pas seul : " + Courant.maintenant(n, l.getGameTime()) + " " + n.flux); h.succeed(); });
+        .thenExecuteAfter(440, () -> { var n = noeud(h, k); h.assertTrue(portes(h).size() == 2 && pas(h).isEmpty() && n.portail.ouvert() && n.portail.vers.equals(b), "chargé, il ne s'ouvre pas seul : " + Courant.maintenant(n, l.getGameTime()) + " " + n.flux); Portail.fermer(l, p); })
+        .thenExecuteAfter(4, () -> { var n = noeud(h, k); c.aJour(l); h.assertTrue(n.energie == 0, "ce qui le tenait ouvert a rempli sa réserve : " + n.energie); h.succeed(); });
     }
-    /** Avant la 0.84, un cadre se remplissait d'avance, et de cinq fois plus. */
+    /** Avant la 0.84, un cadre se remplissait d'avance, et de douze fois plus. */
     @GameTest(template = "grand") public static void un_cadre_deja_charge_garde_sa_reserve(GameTestHelper h) {
         var l = h.getLevel(); Cadre k = cadre(h, C, true, 3, 3, false); nourrir(h, k, 400_000); var n = noeud(h, k); n.energie = 100_000; n.portail.vers = ici(h, 6.5, 2, 9.5); CompoundTag t = n.portail.ecrire(); t.remove("perdu"); n.portail.lire(t);
         h.startSequence().thenExecuteAfter(30, () -> { h.assertTrue(!n.portail.ouvert() && !n.portail.charge0() && pas(h).isEmpty() && n.energie == n.reserve(), "personne n'a rien demandé : " + n.energie); Portail.signal(l, k.coin().below(), true); })
