@@ -110,7 +110,7 @@ serveur/installer.sh             # installer ou mettre à jour le serveur (Linux
 ## Les portes et le multivers
 La **tablette** ouvre une porte de 60 s vers n'importe quelle dimension ; le **portail électrique** reste ouvert tant que le réseau le nourrit, mais ne mène pas au Néant. Ce qu'il coûte se règle dans `univers.json` : `"portail": {"reserve": 8000, "charge": 1000, "ici": 150, "ailleurs": 400}` (joules, puis watts). Une dimension peut être sur une autre
 machine : `voisins.json` à côté du monde (format en tête de `Voisins.java`, jamais dans git), une clé par paire. Les joueurs et les bêtes passent ;
-chaque univers garde ses objets et ton inventaire : tu le retrouves en revenant. Pour accueillir des joueurs : `accepts-transfers=true` dans `server.properties` et `"public": "adresse:port"` dans `voisins.json`.
+chaque univers garde ses objets et ton inventaire : tu le retrouves en revenant. Pour accueillir des joueurs : `accepts-transfers=true` dans `server.properties` et `"public": "adresse:port"` dans `voisins.json`. L’hôte peut aussi choisir de laisser lire une copie, ou de n’avoir qu’un inventaire pour deux univers : [docs/BAGAGE.md](docs/BAGAGE.md).
 
 Sans serveur ni adresse, `/nexus multivers ouvrir NOM` (ou le menu d'un monde solo) ouvre son univers à tous ceux du multivers : ouvert, on y passe ; fermé, rien. Pour en tenir **un** dehors, on fabrique un **sceau** : posé près d'une porte ouverte vers cet univers et touché par un admin, il prend son nom ; engagé et sous tension, il ferme la route. Le casser la rouvre.
 
