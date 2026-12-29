@@ -1,0 +1,25 @@
+# L'univers en briques à plusieurs : les trois lois sont tenues par hote.js (Node), le nexus par nexus-briques. Posé par poser.sh.
+# N'écoute que sur 127.0.0.1 et n'est annoncé nulle part ; la page des briques y arrive par Caddy. Sauvegarde : /var/lib/nexus-briques/briques.json
+[Unit]
+Description=Nexus : un univers en briques, à plusieurs
+After=network.target
+[Service]
+DynamicUser=yes
+StateDirectory=nexus-briques
+ExecStart=/usr/local/lib/nexus-briques/nexus-briques --hote /usr/local/lib/nexus-briques/hote.js --garde /var/lib/nexus-briques/briques.json --seul --ecoute 127.0.0.1:26799
+Restart=on-failure
+RestartSec=10
+MemoryMax=400M
+CPUQuota=100%
+TasksMax=128
+Nice=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+[Install]
+WantedBy=multi-user.target

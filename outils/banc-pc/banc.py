@@ -71,7 +71,7 @@ def servir(quoi):
     print("serveur prêt ;", rcon(f"execute positioned 590.5 {Y} 200.5 rotated 0 0 run nexus porte simple ici minecraft:overworld 3000 -9999 3000")[0])
     if os.environ.get("JEU"): time.sleep(15); print(rcon(f"execute positioned 610.5 {Y} 200.5 rotated 0 0 run nexus porte simple {os.environ.get('LEQUEL', 'freedoom')} scene:seul 0 0 0")[0])
     if os.environ.get("GODOT"): time.sleep(15); print(rcon(f"execute positioned 610.5 {Y} 200.5 rotated 0 0 run nexus porte simple godot scene:jeu 0 0 0")[0])
-    if os.environ.get("USINE") and not os.environ.get("JEU"): time.sleep(15); print(rcon(f"execute positioned 610.5 {Y} 200.5 rotated 0 0 run nexus porte simple usine scene:minecraft 0 0 0")[0])
+    if os.environ.get("USINE") and not os.environ.get("JEU"): time.sleep(15); print(rcon(f"execute positioned 610.5 {Y} 200.5 rotated 0 0 run nexus porte simple usine scene:{os.environ.get('USINE_PORTE', 'minecraft')} 0 0 0")[0])
 def attendre(p=None):
     for i in range(420):
         if not p and i % 10 == 9 and (T / "tunnel.pid").exists() and la(f"docker inspect -f '{{{{.State.Running}}}}' {C}s").strip() == "false": sys.exit("serveur mort : " + la(f"docker logs {C}s 2>&1 | grep -aE 'BIND|FATAL|Exception' | head -4"))
