@@ -47,6 +47,7 @@ Mètres, secondes, Y vers le haut. `yaw` et `lacet` : 0 = vers +Z, en tournant v
 | ● `sors` | il est reparti (et regarde peut-être encore) |
 | ● binaire 1 : `1`, combien, puis n° (u32), avance, côté (i8), boutons (u8 : 1 saut, 2 course), lacet (f32) | un pas de 1/60 s chacun |
 | ○ binaire 2 : pareil, avec l'heure de ce qu'il voyait (f64) après « combien » | pour juger un tir |
+| ○ `faille` {n, lacet, forme} · {fin} | il voudrait ouvrir une faille : [FAILLES.md](FAILLES.md) |
 | ○ `geste` {cible} ou {menu, bouton} · `echo` {n} · `pret` {seq} | |
 
 | De l'univers | |
@@ -58,6 +59,7 @@ Mètres, secondes, Y vers le haut. `yaw` et `lacet` : 0 = vers +Z, en tournant v
 | `voyageur` {id, forme} · `part` {id} | les autres ; `forme` (facultatif) : une forme de la scène au lieu de celle des voyageurs. Le numéro 0 est Tic |
 | `e` {h: [[horloge, position, depuis, vitesse]]} | ce qui bouge |
 | `non` {mot} | refusé, et pourquoi |
+| ○ `faille` {n, p, yaw} · {n, non} | où elle s'ouvre, ou pourquoi pas ; à annoncer par `failles: true` dans `bienvenue` |
 | ○ `menu` · `calques` · `voile` · `corps` · `regard` · binaire 2 | [SCENE.md](SCENE.md) |
 
 **Les pas** ● : l'univers les refait et a toujours raison. Le joueur devine avec le même calcul (`scene/src/pas.rs`, `nexus/scene/Pas.java`, et en JavaScript dans `scene/web/index.html`) ; `scene/essais/pas.json` est un trajet à refaire au milliardième. Un calcul approché marche aussi : on se sent corrigé, c'est tout. Jamais plus de pas que de temps écoulé.

@@ -573,5 +573,20 @@
 "sounds": [
 "nexus:voix/pause"
 ]
+},
+"faille.fend": {
+"sounds": [
+"nexus:faille/fend"
+]
+},
+"faille.ouvre": {
+"sounds": [
+"nexus:faille/ouvre"
+]
+},
+"faille.ferme": {
+"sounds": [
+"nexus:faille/ferme"
+]
 }
 }

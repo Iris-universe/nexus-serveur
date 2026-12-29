@@ -25,6 +25,13 @@ public class EssaisNids {
         NidJeu.clic(j, b, p, q.boite().getCenter().add(0, 20 / 1024., 0)); var k = NidJeu.lire(p.reglage); h.assertTrue(k != null && !k.cookie() && Math.abs(k.place(12)[0] - 500) < 5, "la balle part vers le doigt"); CompoundTag avant = p.reglage.copy();
         NidJeu.clic(j, b, p, q.boite().getCenter().add(-36 / 1024., -46 / 1024., 0)); h.assertTrue(p.reglage.equals(avant), "pas de Tic : pas de cookie"); h.assertTrue(Nid.nom(h.getLevel(), h.absolutePos(P), q).isEmpty() || !Nid.nom(h.getLevel(), h.absolutePos(P), q).contains("null"), "son nom"); h.assertTrue(net.minecraft.world.item.ItemStack.isSameItemSameComponents(Paquet.fermer(p, List.of()), Paquet.fermer(new Posee(q), List.of())), "reprise, elle ne s'empile plus"); EssaisEnsemble.partir(j); h.succeed();
     }
+    /** À plusieurs autour de Tic : chacune son tour. Le même essai que scene/src/suivi.rs. */
+    @GameTest(template = "vide", batch = "nids1") public static void chacune_son_tour(GameTestHelper h) {
+        Suivi s = new Suivi(); suit(h, s, 0, 0); suit(h, s, 0, 0, 1, 30); suit(h, s, 1, 2, 1, 9, 2, 5, 3, 7); suit(h, s, 20, 2, 1, 1, 2, 20, 3, 7); suit(h, s, 46, 3, 1, 9, 2, 1, 3, 7); suit(h, s, 91, 1, 1, 9, 2, 1, 3, 1); suit(h, s, 136, 2, 1, 1, 2, 9, 3, 1);
+        suit(h, s, 140, 3, 1, 5, 3, 6); suit(h, s, 150, 3, 1, 5, 3, 27); suit(h, s, 151, 1, 1, 5, 3, 29); s.vider(); for (int t = 0; t < 500; t++) suit(h, s, t, 7, 7, 3); suit(h, s, 500, 8, 7, 3, 8, 20); suit(h, s, 501, 7, 7, 3); h.succeed();
+    }
+    /** À l'heure t, avec ces gens (numéro, distance, …), c'est le tour de `qui` (0 : personne). */
+    private static void suit(GameTestHelper h, Suivi s, double t, int qui, int... gens) { Map<UUID, Double> m = new HashMap<>(); for (int i = 0; i < gens.length; i += 2) m.put(new UUID(0, gens[i]), (double) gens[i + 1]); UUID q = s.choisir(t, m); h.assertTrue(Objects.equals(q, qui == 0 ? null : new UUID(0, qui)), "à " + t + " s : " + q + ", pas " + qui); }
     private static void face(GameTestHelper h, BlockPos p, int rot) { h.setBlock(p, Registre.CADRE.get()); CadreBE b = h.getBlockEntity(p); h.assertTrue(b.ajouter(new Pose("bion_ir", 30, 4, 30, rot)), "un œil infrarouge"); }
     /** Deux infrarouges : il ne passe que s'ils se regardent, et rien entre eux. */
     @GameTest(template = "grand", batch = "nids2", timeoutTicks = 80) public static void l_infrarouge_ouvre_un_passage(GameTestHelper h) {

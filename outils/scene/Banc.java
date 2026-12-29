@@ -15,7 +15,7 @@ import org.lwjgl.opengl.GL;
 /** Le banc du moteur de scène, sans Minecraft : voir outils/scene/banc.sh. */
 public class Banc {
     static final Path CACHE = Path.of("/tmp/nexus-scene-cache");
-    public static void main(String[] a) throws Exception { switch (a[0]) { case "pas" -> { pas(a[1]); plan(a[2]); arbre(a[3]); } case "jeu" -> jeu(a); case "tir" -> tir(a); case "mechants" -> mechants(a[1]); case "salles" -> salles(a[1]); case "lieux" -> lieux(); case "cache" -> cache(); case "photo" -> photo(a); case "latence" -> latence(a); case "charge" -> charge(a); default -> throw new IllegalArgumentException(a[0]); } System.exit(0); }
+    public static void main(String[] a) throws Exception { switch (a[0]) { case "pas" -> { pas(a[1]); plan(a[2]); arbre(a[3]); } case "jeu" -> jeu(a); case "tir" -> tir(a); case "mechants" -> mechants(a[1]); case "salles" -> salles(a[1]); case "lieux" -> lieux(); case "cache" -> cache(); case "faille" -> faille(a); case "photo" -> photo(a); case "latence" -> latence(a); case "charge" -> charge(a); default -> throw new IllegalArgumentException(a[0]); } System.exit(0); }
     static void dire(String f, Object... x) { System.out.println(String.format(Locale.ROOT, f, x)); }
 
     static void pas(String f) throws Exception {
@@ -140,6 +140,21 @@ public class Banc {
         for (int i = 4; i < a.length; i++) { String[] q = a[i].split(","); double[] c = new double[5]; for (int k = 0; k < 5; k++) c[k] = Double.parseDouble(q[k]); boolean cadre = q.length > 5; for (int k = 0; k < 3; k++) { v.tour(); glBindFramebuffer(GL_FRAMEBUFFER, fbo); glClearColor(.45f, .65f, .95f, 1); glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT); Peintre.Porte o = porte(3, 3); Peintre.Image im = vue(v, c[0], c[1], c[2], c[3], c[4], o); if (cadre) p.dansLaPorte(im, o, 0, im.projection()); else p.partout(im, q.length == 5 && c[1] < 0 ? null : o); int e = glGetError(); if (e != 0) dire("erreur OpenGL %x", e); }
             image(a[2] + (i - 4) + ".png"); dire("%s : %d triangles, %d dessins, %d instances, fil %.1f ms", a[i], p.triangles, p.dessins, p.instancesVues, p.msFil); }
     }
+
+    /** faille ADRESSE_A PORTE_A ADRESSE_B PORTE_B SORTIE GRAINE FERME t… : dans A, une faille vers B, photographiée à ces secondes ; FERME : quand elle se referme ; film : une image tous les 1/30 s jusqu'au dernier t. */
+    static void faille(String[] a) throws Exception {
+        W = Integer.getInteger("large", 960); H = W * 9 / 16; ouvrir(); Peintre pa = new Peintre(), pb = new Peintre(); pa.fixe = pb.fixe = true; Visite v = new Visite(a[1], CACHE, cap(), pa, "ab".repeat(32), a[2]), w = new Visite(a[3], CACHE, cap(), pb, "ab".repeat(32), a[4]); while (!v.prete() || !w.prete()) { v.tour(); w.tour(); if (v.souci() != null || w.souci() != null) throw new IllegalStateException(v.souci() + " " + w.souci()); Thread.sleep(2); }
+        Scene.Porte ea = v.scene.portes.stream().filter(x -> x.id().equals(a[2])).findFirst().get(), eb = w.scene.portes.stream().filter(x -> x.id().equals(a[4])).findFirst().get(); double la = Math.toRadians(ea.yaw() + 180 + Double.parseDouble(System.getProperty("tourne", "0"))); v.entrer(a[2], ea.p(), new double[3], (float) la); for (int i = 0; i < 100; i++) { v.tour(); v.marcher(0, 0, 0, (float) la); Thread.sleep(8); }
+        Contour c = Contour.lire(a[6].contains(",") ? a[6] : "faille:" + a[6]); v.fendre((float) la, a[6]); while (v.place == null) { v.tour(); Thread.sleep(2); } if (v.place.non() != null) throw new IllegalStateException(v.place.non()); Scene.Porte q = v.place.ou(); dire("elle s'ouvre en %s, %s° ; %d points, %d triangles", Arrays.toString(q.p()), q.yaw(), c.xy.length / 2, c.triangles.length / 3);
+        Peintre.Porte ici = lieu(q, c), dela = lieu(eb, c); double ya = Math.toRadians(q.yaw()), yb = Math.toRadians(eb.yaw()), r = ya - yb; Vector3d p = v.pieds(); double t0 = v.heure() * 0 + 100, ferme = Double.parseDouble(a[7]); Dechirure d = new Dechirure(c, t0); d.ouvrir(t0); boolean film = a[8].equals("film"); int n = film ? (int) (Double.parseDouble(a[9]) * 30) : a.length - 8; double vise = Math.toDegrees(java.lang.Math.atan2(-(q.p()[0] - p.x), q.p()[2] - p.z)); long ms = 0;
+        double dernier = -1; for (int i = 0; i < n; i++) { double t = film ? i / 30.0 : Double.parseDouble(a[8 + i]);
+            // les photos passent par les mêmes images qu'un vrai jeu : l'instant où elle casse compte
+            for (double u = film ? t : Math.max(0, dernier); u <= t + 1e-9; u += film ? 1 : Math.max(.0333, (t - Math.max(0, dernier)) / 3)) { if (u > ferme) d.fermer(t0 + ferme); v.tour(); w.tour(); glBindFramebuffer(GL_FRAMEBUFFER, fbo); glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT); Peintre.Image im = vue(v, p.x, p.y + v.oeil(), p.z, vise, 6, null); pa.partout(im, null); float k = d.ouverte(t0 + u); long t1 = System.nanoTime();
+                if (k > .01f) { c.a(k, ici.contour()); c.a(k, dela.contour()); double x = im.oeil().x - q.p()[0], z = im.oeil().z - q.p()[2], co = Math.cos(-r), si = Math.sin(-r); Vector3d o = new Vector3d(x * co - z * si + eb.p()[0], im.oeil().y - q.p()[1] + eb.p()[1], x * si + z * co + eb.p()[2]); double h = w.heure(); pb.dansLaPorte(new Peintre.Image(new Matrix4f(im.vue()).rotateY((float) -r), im.projection(), o, h, w.horloges, w.mobiles(h, dela), w.futur(), w.dresses(h), 0), dela, 0, im.projection()); }
+                d.dessiner(im.vue(), im.projection(), im.oeil(), ici, t0 + u, true); int e = glGetError(); if (e != 0) dire("erreur OpenGL %x à %.2f", e, u); } dernier = t; image(a[5] + String.format("%03d", i) + ".png"); }
+        v.fermer(); w.fermer();
+    }
+    static Peintre.Porte lieu(Scene.Porte q, Contour c) { double y = Math.toRadians(q.yaw()); return new Peintre.Porte(new Vector3d(q.p()[0], q.p()[1], q.p()[2]), new Vector3f((float) Math.cos(y), 0, (float) Math.sin(y)), new Vector3f((float) -Math.sin(y), 0, (float) Math.cos(y)), c.a(0, null), c.triangles); }
 
     /** latence ADRESSE NOM DEVINER : le même trajet, avec ou sans prédiction. */
     static void latence(String[] a) throws Exception {

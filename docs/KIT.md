@@ -22,6 +22,8 @@ Aucun port à ouvrir, aucune adresse à donner, aucun serveur au milieu, rien à
 - En Minecraft : le bouton « Ouvert à tous / Sur invitation », ou `/nexus multivers inviter NOM`.
 - En direct, un visiteur peut voir l'IP de l'hôte. `--relais` la cache (plus lent).
 
+- On peut quitter ton univers par une faille (P), vers n'importe quel autre : [FAILLES.md](FAILLES.md). `--sans-failles` l'interdit.
+
 ## Brancher un monde qui existe déjà
 
 1. **L'exporter en glTF** (`.glb`). Blender : Fichier → Exporter → glTF. Unity : le paquet glTFast. three.js : `GLTFExporter`. Godot : l'extension `outils/godot/addons/nexus`, à copier dans `addons/` du projet, puis Projet → Outils → « Exporter vers le nexus » (elle prend aussi les vrais murs du jeu, le ciel et le brouillard).
