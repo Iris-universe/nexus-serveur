@@ -102,6 +102,10 @@ public class EssaisContrats {
             var autre = Contrats.lire(k.save(new net.minecraft.nbt.CompoundTag(), h.getLevel().registryAccess()), h.getLevel().registryAccess()).dossier(j.getUUID()); h.assertTrue(autre.faits.equals(d.faits) && autre.rayons.equals(d.rayons) && autre.livres == d.livres, "mal gardé");
         } finally { Contrats.poser(new LinkedHashMap<>(tous), r); Banque.de(j.server).commandes.removeIf(c -> c.a().equals(j.getUUID())); partir(j); } h.succeed();
     }
+    @GameTest(template = "vide", batch = "contrat6") public static void qui_jouait_avant_garde_ses_rayons(GameTestHelper h) {
+        ServerPlayer neuf = EssaisEnsemble.joueur(h), vieux = EssaisEnsemble.joueur(h); Contrats k = Contrats.de(neuf.server); Banque b = Banque.de(neuf.server); b.solde(neuf.getUUID()); b.donner(vieux.getUUID(), 40); var x = k.dossier(neuf.getUUID()); var y = k.dossier(vieux.getUUID()); Contrats.ancien(neuf.server, neuf.getUUID(), x); Contrats.ancien(vieux.server, vieux.getUUID(), y);
+        h.assertTrue(x.rayons.isEmpty(), "le nouveau a déjà tout"); h.assertTrue(y.rayons.size() == Famille.values().length, "l'ancien perd des rayons"); partir(neuf); partir(vieux); h.succeed();
+    }
     @GameTest(template = "vide", batch = "contrat6") public static void a_deux_on_partage(GameTestHelper h) {
         ServerPlayer a = EssaisEnsemble.joueur(h), b = EssaisEnsemble.joueur(h); Contrats k = Contrats.de(a.server); Banque q = Banque.de(a.server); long x = q.solde(a.getUUID()), y = q.solde(b.getUUID()); var c = Contrats.tous().get("nuit"); k.dossier(b.getUUID()).choix = "nuit"; k.livrer(a, c, c.paie(), List.of(b));
         h.assertTrue(q.solde(a.getUUID()) - x + q.solde(b.getUUID()) - y == c.paie(), "la paie n'est pas partagée"); h.assertTrue(k.dossier(b.getUUID()).rayons.contains(Famille.CAPTEURS) && k.dossier(b.getUUID()).faits.contains("nuit") && k.dossier(b.getUUID()).choix.isEmpty(), "l'autre n'a rien"); partir(a); partir(b); h.succeed();

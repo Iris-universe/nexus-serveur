@@ -19,6 +19,8 @@ public class Banque extends SavedData {
 
     public static Banque de(MinecraftServer s) { return s.overworld().getDataStorage().computeIfAbsent(new Factory<>(Banque::new, Banque::lire), "nexus_banque"); }
     private Compte compte(UUID u) { return comptes.computeIfAbsent(u, k -> new Compte()); }
+    /** Il s'en est déjà servi : il a acheté, vendu ou gagné quelque chose. */
+    boolean servi(UUID u) { Compte c = comptes.get(u); return c != null && (c.solde != DEPART || c.venduAujourdhui > 0); }
     public long solde(UUID u) { return compte(u).solde; }
     public boolean prendre(UUID u, long n) { Compte c = compte(u); if (n < 0 || c.solde < n) return false; c.solde -= n; setDirty(); return true; }
     public void donner(UUID u, long n) { if (n <= 0) return; Compte c = compte(u); c.solde = Math.min(Long.MAX_VALUE / 4, c.solde + n); setDirty(); }

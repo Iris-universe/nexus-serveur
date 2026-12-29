@@ -14,7 +14,7 @@ os.environ.setdefault("BANC_T", "/tmp/nexus-heure"); os.environ.setdefault("MEM_
 A = Path(__file__).resolve().parent; s = importlib.util.spec_from_file_location("banc", A / "banc.py"); B = importlib.util.module_from_spec(s); s.loader.exec_module(B)
 J = f"{B.L}/jeu"; UNIVERS = os.environ.get("UNIVERS", str(B.R.parent / "univers-atelier"))
 def x(c): return B.la(f"docker exec {B.C} bash -c 'export DISPLAY=$(cat /tmp/ecran); {c}'")
-def ordre(*l): t = "\n".join(l); B.la(f"printf '%s\\n' '{t}' > {J}/o.tmp; mv {J}/o.tmp {J}/mesure.txt.ordre"); time.sleep(.25)
+def ordre(*l): t = "\n".join(l); B.la(f"printf '%s\\n' '{t}' > {J}/o.tmp; mv {J}/o.tmp {J}/mesure.txt.ordre; for i in $(seq 40); do [ -e {J}/mesure.txt.ordre ] || break; sleep .05; done"); time.sleep(.15)   # lu, donc le suivant ne l'écrase pas
 def ou(): import re; p = B.rcon("data get entity Essai Pos")[0]; return [float(v) for v in re.findall(r"(-?[\d.]+)d", p)]
 def vers(a, b, c):
     p = ou(); d = (a - p[0], b - p[1] - 1.62, c - p[2]); ordre(f"regard {math.degrees(math.atan2(-d[0], d[2])):.2f} {-math.degrees(math.atan2(d[1], math.hypot(d[0], d[2]))):.2f}")

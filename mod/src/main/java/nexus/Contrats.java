@@ -111,9 +111,11 @@ public final class Contrats extends SavedData {
     // --- le premier colis --------------------------------------------------------------------------------------------------------------------------
     /** À qui vient pour la première fois, dehors : le vaisseau descend devant lui avec de quoi commencer. */
     static void tour(MinecraftServer s) {
-        if (s.getTickCount() % 40 != 0 || regle.colis.isEmpty()) return; Contrats t = null;
-        for (ServerPlayer j : s.getPlayerList().getPlayers()) { if (j.tickCount < 60 || !j.isAlive() || j.isSpectator() || j.level().dimensionType().hasCeiling() || !j.level().dimensionType().hasSkyLight()) continue; if (t == null) t = de(s); Dossier d = t.dossier(j.getUUID()); if (d.colis) continue; d.colis = true; t.setDirty(); envoyer(j, regle.colis, devant(j), 3); }
+        if (s.getTickCount() % 40 != 0 || regle.colis.isEmpty() && !regle.rayons) return; Contrats t = null;
+        for (ServerPlayer j : s.getPlayerList().getPlayers()) { if (j.tickCount < 60 || !j.isAlive() || j.isSpectator() || j.level().dimensionType().hasCeiling() || !j.level().dimensionType().hasSkyLight()) continue; if (t == null) t = de(s); Dossier d = t.dossier(j.getUUID()); if (d.colis) continue; d.colis = true; t.setDirty(); ancien(s, j.getUUID(), d); if (!regle.colis.isEmpty()) envoyer(j, regle.colis, devant(j), 3); }
     }
+    /** Il jouait ici avant les contrats : ce qu'il pouvait acheter, il le peut toujours. */
+    static void ancien(MinecraftServer s, UUID u, Dossier d) { if (d.faits.isEmpty() && Banque.de(s).servi(u)) d.rayons.addAll(List.of(Famille.values())); }
     /** Sous ses yeux, là où le sol est à peu près au même niveau que lui. */
     private static BlockPos devant(ServerPlayer j) {
         ServerLevel l = j.serverLevel(); BlockPos p = j.blockPosition(), mieux = p.relative(j.getDirection(), 4); int m = 99; Direction d = j.getDirection();
