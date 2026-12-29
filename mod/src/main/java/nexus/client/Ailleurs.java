@@ -177,7 +177,7 @@ public final class Ailleurs {
         if (imbrique()) return; Failles.image(); if (CHEZ.isEmpty()) return; Minecraft mc = mc(); long t = net.minecraft.Util.getMillis();
         for (Chez c : List.copyOf(CHEZ.values())) {
             if (c.v == null && c.adresse != null && c.non == null) { c.v = new Visite(c.adresse, CACHE, capacites(), new Peintre(), chezEux(c.entree), c.porte(), passe(c.entree)); c.lieu = 0; String q = System.getProperty("nexus.scene.qualite"); if (q != null) { c.v.peintre.qualite = Peintre.Qualite.valueOf(q); c.v.peintre.fixe = true; } mc.getMainRenderTarget().enableStencil(); }
-            if (c.v != null) { c.v.tour(); if (c == parOu) porter(); if (c.v.souci() != null) { JOURNAL.info("Univers {} : {}", c.entree, c.v.souci()); if (dedans == c) revenir(false, "coupé"); c.fermer(); c.non = "parti"; } }
+            if (c.v != null) { c.v.tour(); if (c != dedans && c.v.rendu != null) { Bagages.rendre(c.v.rendu); c.v.rendu = null; } if (c == parOu) porter(); if (c.v.souci() != null) { JOURNAL.info("Univers {} : {}", c.entree, c.v.souci()); if (dedans == c) revenir(false, "coupé"); c.fermer(); c.non = "parti"; } }
             if (c.non != null && c.relance == 0) c.relance = t + 5000; if (c.relance != 0 && t > c.relance && c != dedans) { c.relance = 0; joindre(c); }
             if (c != dedans && t - c.vu > 15_000 && (c != parOu || traversee == null)) { c.fermer(); CHEZ.remove(c.entree); }
         }
@@ -195,8 +195,9 @@ public final class Ailleurs {
     private static void entrer(Chez c, Porte p, Cadre q, LocalPlayer j, float k, Vec3 pas) {
         Minecraft mc = mc(); Vec3 pieds = j.getPosition(k); traversee = null; rive = null; parOu = null; loin = false; noir = 0; bout = c.par(p); dedans = c; fente = null; porte = p; porteMonde = j.level(); cadre = q; Vec3 dir = new Vec3(pas.x, 0, pas.z).normalize(); retour = pieds.subtract(dir.scale(1)); Vector3d x = q.versLa(pieds); Vec3 e = j.getDeltaMovement(); Vector3d v = Cadre.tourner(e.x * 20, java.lang.Math.max(e.y * 20, -3), e.z * 20, -q.tour); x.y = java.lang.Math.max(x.y, q.la.y + .001);
         c.v.entrer(bout, new double[]{x.x, x.y, x.z}, new double[]{v.x, v.y, v.z}, q.lacet(j.getViewYRot(k))); hauteurOeil = (float) (j.getEyePosition(k).y - pieds.y); avantLa = null; image0 = 0;
-        camera = mc.options.getCameraType(); mc.options.setCameraType(CameraType.FIRST_PERSON); KeyMapping.releaseAll(); j.setSprinting(false); j.setDeltaMovement(Vec3.ZERO); mc.gameMode.stopDestroyBlock(); if (mc.screen != null) mc.setScreen(null); mc.getWindow().setTitle(c.v.scene.nom); PacketDistributor.sendToServer(new Reseau.Seuils(p.getId(), true));
+        camera = mc.options.getCameraType(); mc.options.setCameraType(CameraType.FIRST_PERSON); KeyMapping.releaseAll(); j.setSprinting(false); j.setDeltaMovement(Vec3.ZERO); mc.gameMode.stopDestroyBlock(); if (mc.screen != null) mc.setScreen(null); mc.getWindow().setTitle(c.v.scene.nom); PacketDistributor.sendToServer(new Reseau.Seuils(p.getId(), true)); c.v.rendu = null; Bagages.demander(p.getId(), c.v.jeton);
     }
+    /** Le bagage signé par l'univers quitté, pour celui où l'on est. */ static void porter(byte[] b) { if (dedans != null && dedans.v != null && dedans.v.voyage) dedans.v.bagage(b); }
     /** Un pas là-bas, puis où est l'œil ; repasser la porte ramène dans Minecraft, au même endroit et du même élan. */
     private static void avancer(Minecraft mc, LocalPlayer j, long t) {
         Visite v = dedans.v; net.minecraft.client.Options o = mc.options; boolean libre = mc.screen == null && mc.isWindowActive(); float av = !libre ? 0 : (tenue(o.keyUp) ? 1 : 0) - (tenue(o.keyDown) ? 1 : 0), co = !libre ? 0 : (tenue(o.keyLeft) ? 1 : 0) - (tenue(o.keyRight) ? 1 : 0);
