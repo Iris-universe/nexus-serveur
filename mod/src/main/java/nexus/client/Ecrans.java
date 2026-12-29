@@ -176,8 +176,8 @@ public final class Ecrans {
         /** Clic : n de plus ; clic droit : n de moins ; Maj : huit fois. */
         private void mettre(String cle, int n) { int k = Math.min(Magasin.PAR_LIGNE, panier.getOrDefault(cle, 0) + (droit ? -n : n) * (hasShiftDown() ? 8 : 1)); if (k > 0) panier.put(cle, k); else panier.remove(cle); }
         /** Sans accents ni majuscules, tous les mots tapés doivent y être. */
-        /** Ce qu'on cherche est dans son nom : d'abord. « air » n'est pas « éclaire ». 0 : des mots entiers du nom, 1 : dans le nom, 2 : ailleurs. */
-        private static int rang(String q, String nom) { String n = simple(nom), s = simple(q).strip(); if (s.isEmpty()) return 0; List<String> mots = List.of(n.split("[^a-z0-9]+")); int r = 0; for (String m : s.split("\\s+")) r = Math.max(r, mots.contains(m) ? 0 : n.contains(m) ? 1 : 2); return r; }
+        /** Ce qu'on cherche est dans son nom : d'abord. « air » n'est pas « éclaire ». -1 : son nom exact, 0 : des mots entiers du nom, 1 : dans le nom, 2 : ailleurs. */
+        private static int rang(String q, String nom) { String n = simple(nom), s = simple(q).strip(); if (s.isEmpty()) return 0; if (n.equals(s)) return -1; List<String> mots = List.of(n.split("[^a-z0-9]+")); int r = 0; for (String m : s.split("\\s+")) r = Math.max(r, mots.contains(m) ? 0 : n.contains(m) ? 1 : 2); return r; }
         private static boolean trouve(String q, String ou) { String t = simple(ou); for (String m : simple(q).split("\\s+")) if (!t.contains(m)) return false; return true; }
         private static String simple(String s) { return java.text.Normalizer.normalize(s.toLowerCase(Locale.ROOT), java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "").strip(); }
         /** Son image, son nom, ce qu'il y a dedans, son prix. Avec toutes ses pièces dans le sac, on peut le monter sans payer. */

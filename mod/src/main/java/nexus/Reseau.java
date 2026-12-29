@@ -584,7 +584,7 @@ public final class Reseau {
     }
     private static String dire(String refus, String bien) { return refus == null ? bien : refus; }
     /** Le magasin ne répond qu'à côté d'une borne : pas de commande à distance avec un client bricolé. */
-    private static boolean pres(ServerPlayer j) {
+    static boolean pres(ServerPlayer j) {
         for (BlockPos p : BlockPos.withinManhattan(j.blockPosition(), 6, 6, 6)) { var b = j.level().getBlockState(p); if (b.is(Registre.MAGASIN.get()) || b.is(Registre.PLATEAU.get())) return true; }
         return false;
     }
