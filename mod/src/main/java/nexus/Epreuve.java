@@ -95,10 +95,10 @@ public final class Epreuve {
         List<Posee> tout = new ArrayList<>(); var m = machine(l, p); for (CadreBE b : m) for (Posee x : b.poses()) if (!cage(x)) tout.add(x); if (tout.stream().allMatch(Valeurs::source)) return false;
         for (CadreBE b : m) for (Posee x : b.poses()) if (Valeurs.source(x) && b.relies(x).stream().allMatch(n -> cage(n.p()) || Valeurs.source(n.p()))) return true; return false;
     }
-    /** Ce qui se règle et que personne n'a touché : un seul capteur, à son réglage de départ, ou plusieurs dont un seul suffit. */
     static final String SEC = ". Elle n'a pas de courant";
+    /** Ce qui se règle et que personne n'a touché : un seul capteur, à son réglage de départ, ou plusieurs dont un seul suffit. */
     static String conseil(ServerLevel l, BlockPos p) {
-        int veut = 0, a = 0; for (CadreBE b : machine(l, p)) for (Posee x : b.poses()) { var r = Univers.role(x.pose.id()); if (r == null) continue; if (r.interrupteur()) a++; if (r.watts() > 0) { veut++; if (Machines.sous(l, b.getBlockPos(), x.pose)) a++; } } if (veut > 0 && a == 0) return SEC;
+        int veut = 0, a = 0; for (CadreBE b : machine(l, p)) for (Posee x : b.poses()) { var r = Univers.role(x.pose.id()); if (r == null) continue; if (r.interrupteur() || r.nature().geste().equals("aimant")) a++; /* un aimant travaille sans courant */ if (r.watts() > 0) { veut++; if (Machines.sous(l, b.getBlockPos(), x.pose)) a++; } } if (veut > 0 && a == 0) return SEC;
         List<Posee> c = new ArrayList<>(); for (CadreBE b : machine(l, p)) for (Posee x : b.poses()) if (Valeurs.capteur(x.pose.id()) != null) c.add(x); if (c.isEmpty() || c.stream().anyMatch(x -> x.reglage.getBoolean(Valeurs.TOUS))) return "";
         return c.size() > 1 ? ". Les " + c.size() + " à la fois ? Clique un capteur" : c.getFirst().reglage.contains("seuil") || machine(l, p).stream().flatMap(b -> b.poses().stream()).allMatch(x -> cage(x) || Valeurs.source(x)) ? "" : ". Clique son capteur pour le régler";
     }

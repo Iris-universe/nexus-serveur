@@ -66,6 +66,9 @@ public final class Programme {
     static int boucle(Plan p) {
         int n = p.blocs.size(); int[] vu = new int[n]; for (int i = 0; i < n; i++) if (vu[i] == 0 && tourne(p, i, vu)) return i; return -1;
     }
+    /** Fait-il quelque chose ? Un départ qui mène à une action, ou un circuit sans puce qui marche seul. */
+    public static boolean agit(Plan de) { Plan p = seul(de); if (p.direct().equals("toujours")) return true; for (int i = 0; i < p.blocs.size(); i++) if (p.blocs.get(i).sorte().quand && mene(p, i, new java.util.BitSet())) return true; return false; }
+    private static boolean mene(Plan p, int i, java.util.BitSet vu) { if (vu.get(i)) return false; vu.set(i); if (p.blocs.get(i).sorte().partie() == 2) return true; for (int k : p.blocs.get(i).vers()) if (mene(p, k, vu)) return true; return false; }
     private static boolean tourne(Plan p, int i, int[] vu) { if (p.blocs.get(i).sorte() == Sorte.ATTENDRE) return false; vu[i] = 1; for (int k : p.blocs.get(i).vers()) if (vu[k] == 1 || vu[k] == 0 && tourne(p, k, vu)) return true; vu[i] = 2; return false; }
 
     // --- les réveils ------------------------------------------------------------------------------------------------------------------------
