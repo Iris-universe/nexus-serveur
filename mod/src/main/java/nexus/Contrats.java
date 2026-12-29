@@ -17,7 +17,7 @@ import net.minecraft.world.level.saveddata.SavedData;
  */
 public final class Contrats extends SavedData {
     /** image : une pièce. apres : ce qu'il faut avoir livré. geste : jugé sur un geste (Progres) et non au plateau. pieces, watts : ce qu'elle peut avoir au plus (0 : autant qu'on veut). */
-    record Contrat(String id, int rang, String nom, String demande, String image, int paie, List<Famille> ouvre, List<String> apres, Map<String, Integer> pret, List<Epreuve.Cas> cas, int tours, String geste, int pieces, int watts) {
+    record Contrat(String id, int rang, String nom, String demande, String image, int paie, List<Famille> ouvre, List<String> apres, Map<String, Integer> pret, List<Epreuve.Cas> cas, int tours, String geste, int pieces, int watts, /** Comment s'y prendre : une ligne par phrase, à droite de la liste. */ String aide) {
         String limites() { StringJoiner s = new StringJoiner(", "); if (pieces > 0) s.add(pieces + " pièces au plus"); if (watts > 0) s.add(watts + " W au plus"); return s.toString(); }
     }
     /** Un « quand » ou un « alors » des demandes sans fin. */
@@ -40,7 +40,7 @@ public final class Contrats extends SavedData {
     static Contrat lire(String id, JsonObject o) {
         if (!id.matches("[a-z0-9_-]{1,40}")) non("nom de fichier refusé"); String nom = Univers.texte(o, "nom", ""), demande = Univers.texte(o, "demande", ""), geste = Univers.texte(o, "geste", ""); if (nom.isEmpty() || demande.isEmpty()) non("il lui faut un nom et une demande");
         List<Epreuve.Cas> cas = new ArrayList<>(); for (JsonElement e : Univers.liste(o, "epreuve")) cas.add(Epreuve.Cas.lire(e.getAsJsonObject())); if (cas.isEmpty() == geste.isEmpty()) non("une « epreuve » ou un « geste »"); if (cas.size() > 16) non("16 cas au plus");
-        return new Contrat(id, o.has("rang") ? o.get("rang").getAsInt() : 100, nom, demande, Univers.texte(o, "image", "cubion"), entier(o, "paie", 0, 1_000_000), familles(o, "ouvre"), mots(o, "apres"), compte(o, "pret"), List.copyOf(cas), entier(o, "tours", 0, 16), geste, entier(o, "pieces", 0, 512), entier(o, "watts", 0, 1_000_000));
+        return new Contrat(id, o.has("rang") ? o.get("rang").getAsInt() : 100, nom, demande, Univers.texte(o, "image", "cubion"), entier(o, "paie", 0, 1_000_000), familles(o, "ouvre"), mots(o, "apres"), compte(o, "pret"), List.copyOf(cas), entier(o, "tours", 0, 16), geste, entier(o, "pieces", 0, 512), entier(o, "watts", 0, 1_000_000), Univers.texte(o, "aide", ""));
     }
     static Regle regle(JsonObject u) {
         if (!u.has("contrats")) return Regle.RIEN; JsonObject o = u.getAsJsonObject("contrats"), f = o.has("sans_fin") ? o.getAsJsonObject("sans_fin") : new JsonObject(); List<Quand> q = new ArrayList<>(); List<Alors> a = new ArrayList<>();
@@ -75,7 +75,7 @@ public final class Contrats extends SavedData {
         int dur = Math.min(3, i % OFFRES + livres / 4); boolean envers = dur > 0 && h.nextInt(4) == 0, deux = dur > 0 && !r.mot.equals(q.mot) && Collections.disjoint(r.oui, q.non) && Collections.disjoint(r.non, q.oui), et = deux && dur > 1 && h.nextBoolean(); List<Epreuve.Cas> l = new ArrayList<>(); int paie = a.paie + q.paie;
         for (boolean x : new boolean[]{true, false}) for (boolean y : deux ? new boolean[]{true, false} : new boolean[]{true}) { List<String> f = new ArrayList<>(x ? q.oui : q.non); if (deux) f.addAll(y ? r.oui : r.non); boolean v = (!deux ? x : et ? x && y : x || y) != envers; l.add(new Epreuve.Cas(List.copyOf(f), List.of((v ? "" : "!") + a.attend), Epreuve.DUREE)); }
         String mot = a.mot + " " + (envers ? "sauf " : "") + q.mot + (deux ? (et ? ", et seulement " : ", ou ") + r.mot : ""); if (deux) paie += r.paie + (et ? 250 : 80); if (envers) paie += 40; int pieces = dur > 1 && h.nextInt(3) == 0 ? et ? 14 : 6 : 0; if (pieces > 0) paie += 80;
-        return new Contrat("sans-fin-" + livres + "-" + i, 1000 + i, "Demande n° " + (livres * OFFRES + i % OFFRES + 1), mot, a.image, paie, List.of(), List.of(), Map.of(), List.copyOf(l), deux ? 7 : 5, "", pieces, 0);
+        return new Contrat("sans-fin-" + livres + "-" + i, 1000 + i, "Demande n° " + (livres * OFFRES + i % OFFRES + 1), mot, a.image, paie, List.of(), List.of(), Map.of(), List.copyOf(l), deux ? 7 : 5, "", pieces, 0, "");
     }
     /** Il prend cette demande (vide : il laisse la sienne). Ce que le vaisseau prête pour elle arrive avec lui, une seule fois. */
     static String prendre(ServerPlayer j, String id) {
@@ -94,7 +94,7 @@ public final class Contrats extends SavedData {
     }
     /** Un contrat jugé sur un geste : il vient de le faire. */
     static void geste(ServerPlayer j, String quoi) {
-        if (!actifs() || quoi.equals("livrer")) return; Contrats t = de(j.server); Contrat c = t.choisi(j.getUUID()); if (c == null || !c.geste.equals(quoi)) return; t.livrer(j, c, c.paie, List.of()); PlateauBE.fete(j.serverLevel(), j.position().add(0, 1, 0)); Reseau.ouvrirContrats(j, "Livré : + " + c.paie + " crédits");
+        if (!actifs() || quoi.equals("livrer")) return; Contrats t = de(j.server); Contrat c = t.choisi(j.getUUID()); if (c == null || !c.geste.equals(quoi)) return; t.livrer(j, c, c.paie, List.of()); PlateauBE.fete(j.serverLevel(), j.position().add(0, 1, 0)); /* sans menu : on regarde ce qu'on vient de faire */ j.displayClientMessage(net.minecraft.network.chat.Component.literal("Livré : + " + c.paie + " cr").withColor(0x5BE38A), true);
     }
 
     // --- les rayons ------------------------------------------------------------------------------------------------------------------------------
@@ -129,7 +129,7 @@ public final class Contrats extends SavedData {
         CompoundTag r = new CompoundTag(); for (Famille x : k.fermes(j)) r.putString(x.name(), tous.values().stream().filter(c -> c.ouvre.contains(x) && !d.faits.contains(c.id)).findFirst().map(Contrat::nom).orElse("")); t.put("fermes", r); return t;
     }
     private static CompoundTag ecrire(Contrat c, boolean pris) {
-        CompoundTag t = new CompoundTag(); t.putString("id", c.id); t.putString("nom", c.nom); t.putString("demande", c.demande); t.putString("image", c.image); t.putInt("paie", c.paie); t.putString("limites", c.cas.isEmpty() ? "" : (c.limites().isEmpty() ? "" : c.limites() + ". ") + "Achetée toute faite : moitié prix"); t.putBoolean("pris", pris); t.putBoolean("geste", !c.geste.isEmpty()); t.putIntArray("ouvre", c.ouvre.stream().mapToInt(Enum::ordinal).toArray());
+        CompoundTag t = new CompoundTag(); t.putString("id", c.id); t.putString("nom", c.nom); t.putString("demande", c.demande); t.putString("image", c.image); t.putInt("paie", c.paie); t.putString("limites", c.cas.isEmpty() ? "" : (c.limites().isEmpty() ? "" : c.limites() + ". ") + "Achetée toute faite : moitié prix"); t.putBoolean("pris", pris); t.putBoolean("geste", !c.geste.isEmpty()); t.putString("aide", c.aide); t.putIntArray("ouvre", c.ouvre.stream().mapToInt(Enum::ordinal).toArray());
         ListTag l = new ListTag(); for (var x : c.cas) l.add(StringTag.valueOf(x.phrase())); t.put("cas", l); CompoundTag p = new CompoundTag(); c.pret.forEach(p::putInt); t.put("pret", p); return t;
     }
 

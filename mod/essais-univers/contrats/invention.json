@@ -2,6 +2,7 @@
  "rang": 10,
  "nom": "De ta main",
  "demande": "Un bion à toi, qui réagit à quelque chose : dessine et monte.",
+ "aide": "Pose un établi : il dit ce qui manque et le commande. Il doit réagir : « Quand… », puis « Il fait ». Bion en main, touche V : visse, puis soude près d'un fer à souder",
  "image": "essai:etabli",
  "paie": 800,
  "apres": [
