@@ -7,6 +7,7 @@
 #   cache                    six portes prennent les mêmes fichiers en même temps
 #   photo PREFIXE QUALITE x,y,z,lacet,tangage[,porte]…     images dans PREFIXE0.png…
 #   plat PORTE PREFIXE gestes…   passer dans un monde à plat, image par image (docs/PLAT.md ; gestes : voir Banc.java)
+#   sortie                   ressortir du monde à plat par la porte du bout, sans la manquer
 #   faille ADR_A PORTE_A ADR_B PORTE_B PREFIXE GRAINE FERME t…|film T   une faille de A vers B, à ces secondes (docs/FAILLES.md)
 #   latence [ms…]            le même trajet avec 0, 40, 80, 150 ms d'aller-retour, avec et sans prédiction (tous à la fois)
 #   jeu SORTIE VISITEUR PORTE gestes…   jouer pour de vrai et prendre des photos (gestes : voir Banc.java)
@@ -26,11 +27,12 @@ case ${1:-} in
   lieux) ecran; lancer lieux ;;
   cache) lancer cache ;;
   photo) ecran; lancer photo $A "${@:2}" ;;
+  sortie) $J/javac -nowarn -cp "$C:$CP" -d $C outils/scene/SortiePlat.java && nice $J/java -XX:+UseSerialGC -cp "$C:$CP" SortiePlat 5.2 7.6 60 30 9.4 26 ;;
   plat) ecran; lancer plat $A "${@:2}" ;;
   faille) ecran; lancer faille "${@:2}" ;;
   latence) ecran; P=(); K=26510; for m in ${2:-0 40 80 150}; do for d in oui non; do K=$((K+1)); $U --retard 127.0.0.1:$K $A $m & P+=($!); done; done; sleep .5; K=26510; E=(); for m in ${2:-0 40 80 150}; do for d in oui non; do K=$((K+1)); MEM=300m lancer latence 127.0.0.1:$K x $d | grep -v prête & E+=($!); done; done; wait "${E[@]}"; kill "${P[@]}" ;;
   jeu) ecran; lancer jeu $A "${@:2}" ;;
   tir) ecran; P=(); K=26530; E=(); for m in ${2:-0 40 80 150}; do K=$((K+1)); $U --retard 127.0.0.1:$K $A $m & P+=($!); done; sleep .5; K=26530; for m in ${2:-0 40 80 150}; do K=$((K+1)); MEM=300m lancer tir 127.0.0.1:$K $(printf "$K" | sha256sum | cut -c1-64) seul | grep -v prête & E+=($!); done; wait "${E[@]}"; kill "${P[@]}" ;;
   charge) ecran; lancer charge $A "${@:2}" ;;
-  *) sed -n 2,14p "$0" ;;
+  *) sed -n 2,15p "$0" ;;
 esac

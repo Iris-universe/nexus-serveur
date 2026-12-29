@@ -35,6 +35,7 @@ Reste moins beau : le contour de la porte est un peu anguleux de très près, et
 
 - La touche tenue garde son sens : avancer devient aller à droite tant qu'on ne la lâche pas. Ensuite : gauche, droite, saut, course ; haut ou bas devant une porte la repasse.
 - 0,8 s, dit par l'univers (`duree`, de 0,1 à 3) ; `-Dnexus.plat.duree=0.6` chez soi. On peut faire demi-tour en plein milieu.
+- **Ressortir par le bout** : la vue repart d'autant plus tôt qu'on court, sinon on franchissait la porte avant qu'elle ait fini, le passage était manqué et on tombait au bout de la tranche (à chaque fois en courant). `outils/scene/banc.sh sortie` : 2720 sorties, marche, course et saut, de 20 à 144 images/s.
 - Ni noir, ni chargement, ni son. Le retour est le même film à l'envers.
 - **Sans mouvement de caméra** : un fondu d'un quart de seconde, dès que « Effets de distorsion » est à 0 dans Minecraft (ou `-Dnexus.plat.calme=true`).
 - Celui resté dehors voit le voyageur, devenu mince, marcher et sauter dans la tranche.

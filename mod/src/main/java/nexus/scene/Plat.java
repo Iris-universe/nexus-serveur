@@ -31,7 +31,7 @@ public final class Plat {
     public static final int HAUT = 1, BAS = 2, GAUCHE = 4, DROITE = 8;
 
     public final Reglage r; public final Scene.Porte porte; public final Passe passe; /** Par où l'on entre. */ private final Vector3f dir; /** Une porte au bout de la tranche : on y entre dans le sens de la marche. 0 : elle est de face. */ private final int bout;
-    public float k; private int sens = 1; private boolean sortie; private int cap = 1, avant; private boolean elan; private int elanTouches, elanVers; public float duree; /** Sans mouvement de caméra : d'une vue à l'autre d'un coup, sous un fondu (Ailleurs le dessine). */ public boolean calme;
+    public float k; private int sens = 1; private boolean sortie; private int cap = 1, avant; private boolean elan; private int elanTouches, elanVers; /** Sa vitesse le long de la tranche, en m/s : on repart d'autant plus tôt qu'on court. */ private double vite; public float duree; /** Sans mouvement de caméra : d'une vue à l'autre d'un coup, sous un fondu (Ailleurs le dessine). */ public boolean calme;
     private double cx, cy; private boolean pose; /** La souris décale un peu la vue : les plans glissent les uns sur les autres. */ private double jx, jy;
 
     public Plat(Reglage r, Scene.Porte porte, Passe passe) { this.r = r; this.porte = porte; this.passe = passe; duree = r.duree; double y = java.lang.Math.toRadians(porte.yaw()); dir = new Vector3f((float) -java.lang.Math.sin(y), 0, (float) java.lang.Math.cos(y)); float d = dir.dot(r.axe); bout = d > .7f ? 1 : d < -.7f ? -1 : 0; if (bout != 0) cap = bout; }
@@ -53,12 +53,12 @@ public final class Plat {
         if (r.ecran != null) { sens = sortie ? -1 : 1; g = 0; }
         else {
             if (elan) i = elanVers; else { i = ((touches & DROITE) != 0 ? 1 : 0) - ((touches & GAUCHE) != 0 ? 1 : 0); if (bout != 0 && i == 0 && k < .6f) { int l = regard(lacetOeil) >= 0 ? 1 : -1; i = (touches & HAUT) != 0 ? l : (touches & BAS) != 0 ? -l : 0; } }
-            if (bout != 0) { double d = (u - up) * bout; sens = i == -bout && d < (calme ? .7 : duree * 4.4) ? -1 : 1; }
+            if (bout != 0) { double d = (u - up) * bout; sens = i == -bout && d < (calme ? .7 : duree * Math.max(4.4, vite) + .8) ? -1 : 1; }
             else { if (!elan && !sortie && k > .5f && sol && (neuves & (HAUT | BAS)) != 0 && Math.abs(u - up) < 1.8) sortie = true; if (sortie && k > .35f && (neuves & (GAUCHE | DROITE)) != 0) sortie = false; sens = sortie ? -1 : 1; if (sortie) { /* il revient d'abord devant la porte */ double e = up - u; i = passe.grandit || Math.abs(e) < .15 ? 0 : e > 0 ? 1 : -1; g = passe.grandit ? g : k < .28f && Math.abs(e) < .45 ? (float) -java.lang.Math.signum(dir.dot(r.fond)) : g; } }
         }
         if (i != 0) cap = i; k = calme ? sens > 0 ? 1 : 0 : (float) Math.clamp(0.0, 1.0, k + sens * dt / duree);
         // tant que l'œil n'est pas revenu dans le corps, on ne repasse pas la porte
-        if (bout != 0 && sens < 0 && k > 0 && (u - up) * bout < .35) i = 0;
+        if (bout != 0 && sens < 0 && k > 0 && (u - up) * bout < .2 + vite * .06) i = 0;
         if (!passe.grandit) { float vers = sens < 0 ? lacetSortie() : lacetEntree, m = k >= 1 ? 1 : (float) (1 - java.lang.Math.exp(-dt * 9)); lacet += (float) java.lang.Math.IEEEremainder(vers - lacet, java.lang.Math.PI * 2) * m; if (sens < 0) tangage *= 1 - m; }
         float fx = r.axe.x * cap, fz = r.axe.z * cap, l = (float) java.lang.Math.atan2(-fx, fz); corps += (float) (java.lang.Math.IEEEremainder(l - corps, java.lang.Math.PI * 2) * (1 - java.lang.Math.exp(-dt * (k < 1 ? 9 : 22)))); float cote = (float) (java.lang.Math.cos(l) * r.fond.x + java.lang.Math.sin(l) * r.fond.z);
         return new Pas2(i != 0 ? 1 : 0, g * java.lang.Math.signum(cote), (saut && !sortie ? Pas.SAUT : 0) | (course ? Pas.COURSE : 0), l);
@@ -66,7 +66,7 @@ public final class Plat {
     /** dx, dy : la souris, en degrés. */ public void souris(double dx, double dy) { jx = Math.clamp(-1.0, 1.0, jx + dx * .02); jy = Math.clamp(-1.0, 1.0, jy - dy * .02); }
     /** La caméra plate suit les pieds ; élan : sa vitesse le long de la tranche. */
     public void suivre(Vector3d pieds, double vx, double vz, double dt, float rapport, int hautEcran) {
-        if (r.ecran != null) { cx = 0; cy = 0; pose = true; return; } float h = hauteur(hautEcran, rapport) / 2, l = h * rapport; double e = vx * r.axe.x + vz * r.axe.z, tx = r.u(pieds) + e * .28, ty = pieds.y - r.p.y + h * .42; float[] b = r.bornes; tx = b[0] + l < b[2] - l ? Math.clamp(b[0] + l, b[2] - l, tx) : (b[0] + b[2]) / 2; ty = b[1] + h < b[3] - h ? Math.clamp(b[1] + h, b[3] - h, ty) : (b[1] + b[3]) / 2;
+        if (r.ecran != null) { cx = 0; cy = 0; pose = true; return; } float h = hauteur(hautEcran, rapport) / 2, l = h * rapport; double e = vx * r.axe.x + vz * r.axe.z; vite = Math.min(20, Math.abs(e)); double tx = r.u(pieds) + e * .28, ty = pieds.y - r.p.y + h * .42; float[] b = r.bornes; tx = b[0] + l < b[2] - l ? Math.clamp(b[0] + l, b[2] - l, tx) : (b[0] + b[2]) / 2; ty = b[1] + h < b[3] - h ? Math.clamp(b[1] + h, b[3] - h, ty) : (b[1] + b[3]) / 2;
         if (!pose || Math.abs(tx - cx) > l * 2) { cx = tx; cy = ty; pose = true; } else { cx += (tx - cx) * (1 - java.lang.Math.exp(-dt * 3.2)); cy += (ty - cy) * (1 - java.lang.Math.exp(-dt * 3.5)); } double f = java.lang.Math.exp(-dt * .7); jx *= f; jy *= f;
     }
     /** Ce qu'on voit de haut en bas une fois à plat : un point du dessin fait un nombre entier de points de l'écran. */
