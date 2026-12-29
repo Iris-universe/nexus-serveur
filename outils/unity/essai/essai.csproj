@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net46</TargetFramework><AssemblyName>NexusEssai</AssemblyName><RootNamespace>Iris.Nexus</RootNamespace><LangVersion>7.3</LangVersion><AllowUnsafeBlocks>true</AllowUnsafeBlocks><AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath><DebugType>none</DebugType><GenerateDependencyFile>false</GenerateDependencyFile><Version>0.1.0</Version><NoWarn>CS0618;CS0649;CS0169;CS0414;MSB3277</NoWarn></PropertyGroup>
+  <ItemGroup><PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" /></ItemGroup>
+  <ItemGroup><Reference Include="../greffon/bin/Release/NexusPortes.dll" Private="false" /><Reference Include="$(Ref)/unity/lib/net45/*.dll" Private="false" /><Reference Include="$(Ref)/bepinex/BepInEx/core/BepInEx.dll" Private="false" /></ItemGroup>
+</Project>

@@ -11,3 +11,7 @@ dist/
 /outils/godot/coeur/target/
 /outils/godot/addons/nexus/bin/
 /outils/godot/essai/bin/
+/outils/unity/*/bin/
+/outils/unity/*/obj/
+/outils/unity/com.iris.nexus/Plugins/x86_64/*.so
+/outils/unity/com.iris.nexus/Plugins/x86_64/*.dll
