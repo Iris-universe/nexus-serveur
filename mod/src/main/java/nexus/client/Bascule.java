@@ -94,7 +94,7 @@ public final class Bascule {
     public static void partir(Reseau.Partir m, Connection de) {
         if (perime(de)) return; Prete q = p; if (q == null || !q.adresse.equals(m.adresse())) { if (q != null) lacher(q, "ailleurs"); q = ouvrir(m.adresse()); } q.base = new Vec3(m.x(), m.y(), m.z()); q.billet = m.billet(); q.franchir = true; q.demande = maintenant(); partant(q); if (q.seuil != null) entrer(q);
     }
-    private static void entrer(Prete q) { if (q.parti) return; q.parti = true; q.seuil.reply(new Reseau.Franchir(q.billet, Seuil.poche(moi()))); }
+    private static void entrer(Prete q) { if (q.parti) return; q.parti = true; byte[] b = Bagages.prendre(); if (b != null && q.seuil.listener().hasChannel(Reseau.Valise.T)) q.seuil.reply(new Reseau.Valise(b)); q.seuil.reply(new Reseau.Franchir(q.billet, Seuil.poche(moi()))); }
 
     // --- ses mains, pendant qu'il part --------------------------------------------------------------------------------------------
     /** Il n'est déjà plus vraiment ici : jusqu'à l'échange il ne jette, ne pose et n'ouvre rien (Passager, côté serveur). */
