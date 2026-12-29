@@ -3,7 +3,7 @@
 //! Une panique ne traverse jamais vers le jeu : l'appel rend « rien », et l'univers est déclaré rompu.
 use nexus_scene::{hote::{self, Hote, Interne}, lecture::*, serveur::Options, visite::*};
 use serde_json::{json, Value};
-use std::{ffi::{c_char, CStr, CString}, panic::{catch_unwind, AssertUnwindSafe}, path::PathBuf, ptr, sync::{Arc, Mutex}};
+use std::{collections::HashMap, ffi::{c_char, CStr, CString}, panic::{catch_unwind, AssertUnwindSafe}, path::PathBuf, ptr, sync::{Arc, Mutex}};
 use tokio::{runtime::Runtime, sync::mpsc};
 
 /// Accueillir des visiteurs dans le jeu.
@@ -13,7 +13,7 @@ pub mod accueil;
 pub fn interne() -> Interne { Arc::new(|cle, relais, sans_local| { let (tx, ordres) = mpsc::channel(256); let (dit, rx) = mpsc::unbounded_channel(); tokio::spawn(async move { if let Err(e) = nexus_lien::tenir(&cle, relais, sans_local, ordres, dit).await { eprintln!("[nexus] liaison : {e}"); } }); (tx, rx) }) }
 
 pub struct Monde { pub(crate) rt: Runtime, pub(crate) dossier: PathBuf, hote: Arc<Mutex<Option<Arc<Hote>>>>, garde: Arc<Mutex<Option<tokio::task::AbortHandle>>>, avis: Arc<Mutex<String>>, texte: CString, secret: [u8; 32], pub(crate) salon: Option<String>, pub(crate) seul: bool }
-pub struct Visiteur { v: Option<Visite>, attend: Option<tokio::sync::oneshot::Receiver<Result<Demande, String>>>, souci: String, main: tokio::runtime::Handle, porte: String, texte: CString, mobiles: Vec<Mobile>, dresses: Vec<Dresse>, calques: Vec<Calque>, bruits: Vec<Bruit>, gens: Vec<[f32; 5]>, lumieres: Vec<Lumiere>, horloges: Vec<f32>, ressources: Vec<Ressource> }
+pub struct Visiteur { v: Option<Visite>, attend: Option<tokio::sync::oneshot::Receiver<Result<Demande, String>>>, souci: String, main: tokio::runtime::Handle, porte: String, texte: CString, mobiles: Vec<Mobile>, neufs: Vec<u32>, dresses: Vec<Dresse>, calques: Vec<Calque>, bruits: Vec<Bruit>, gens: Vec<[f32; 5]>, lumieres: Vec<Lumiere>, horloges: Vec<f32>, ressources: Vec<Ressource> }
 
 pub(crate) fn texte<'a>(p: *const c_char) -> &'a str { if p.is_null() { "" } else { unsafe { CStr::from_ptr(p) }.to_str().unwrap_or("") } }
 fn c(s: impl Into<Vec<u8>>) -> CString { let mut v: Vec<u8> = s.into(); v.retain(|x| *x != 0); CString::new(v).unwrap() }
@@ -45,8 +45,8 @@ fn secret(d: &std::path::Path) -> [u8; 32] { let f = d.join("voyageur.cle"); if 
 #[no_mangle] pub extern "C" fn nx_visite_ouvrir(m: *mut Monde, entree: *const c_char) -> *mut Visiteur {
     sur(m, ptr::null_mut(), |m| { let e = texte(entree).to_string(); let (ou, porte) = e.split_once('|').unwrap_or((&e, "")); let (ou, porte) = (ou.trim_start_matches("scene:").to_string(), porte.to_string()); let sans = ou.split('/').next().unwrap_or("").to_string();
         let visiteur = { use hmac::Mac; let mut h = <hmac::Hmac<sha2::Sha256> as Mac>::new_from_slice(&m.secret).unwrap(); h.update(sans.as_bytes()); hex::encode(h.finalize().into_bytes()) }; let mut d = Demande { cache: m.dossier.join("recus"), visiteur, porte: porte.clone(), cap: json!({"trois_d": true, "memoire_mo": 6000, "triangles": 1_500_000, "debit_kbps": 20_000}), ..Default::default() }; let (tx, rx) = tokio::sync::oneshot::channel(); let hote = m.hote.clone();
-        m.rt.spawn(async move { let r = async { match ou.strip_prefix("lien:") { Some(k) => { let (k, p) = k.split_once('/').unwrap_or((k, "")); if !hote::cle_bonne(k) { return Err("Cette adresse n'est pas un univers".to_string()); } d.passe = p.into(); let mut h = None; for _ in 0..200 { h = hote.lock().unwrap().clone(); if h.is_some() { break; } tokio::time::sleep(std::time::Duration::from_millis(100)).await; } let n = h.ok_or("La liaison ne démarre pas")?.vers(k, "jeu").await.ok_or("Cet univers ne répond pas")?; d.adresse = format!("127.0.0.1:{n}"); } None => d.adresse = ou } Ok(d) }.await; let _ = tx.send(r); });
-        Box::into_raw(Box::new(Visiteur { v: None, attend: Some(rx), souci: String::new(), main: m.rt.handle().clone(), porte, texte: CString::default(), mobiles: vec![], dresses: vec![], calques: vec![], bruits: vec![], gens: vec![], lumieres: vec![], horloges: vec![], ressources: vec![] })) })
+        m.rt.spawn(async move { let (genre, cle) = if let Some(k) = ou.strip_prefix("monde:") { ("scene", Some(k)) } else { ("jeu", ou.strip_prefix("lien:")) }; let r = async { match cle { Some(k) => { let (k, p) = k.split_once('/').unwrap_or((k, "")); if !hote::cle_bonne(k) { return Err("Cette adresse n'est pas un univers".to_string()); } d.passe = p.into(); let mut h = None; for _ in 0..200 { h = hote.lock().unwrap().clone(); if h.is_some() { break; } tokio::time::sleep(std::time::Duration::from_millis(100)).await; } let n = h.ok_or("La liaison ne démarre pas")?.vers(k, genre).await.ok_or("Cet univers ne répond pas")?; d.adresse = format!("127.0.0.1:{n}"); } None => d.adresse = ou.clone() } Ok(d) }.await; let _ = tx.send(r); });
+        Box::into_raw(Box::new(Visiteur { v: None, attend: Some(rx), souci: String::new(), main: m.rt.handle().clone(), porte, texte: CString::default(), mobiles: vec![], neufs: vec![], dresses: vec![], calques: vec![], bruits: vec![], gens: vec![], lumieres: vec![], horloges: vec![], ressources: vec![] })) })
 }
 #[no_mangle] pub extern "C" fn nx_visite_fermer(v: *mut Visiteur) { if !v.is_null() { let _ = catch_unwind(AssertUnwindSafe(|| drop(unsafe { Box::from_raw(v) }))); } }
 /// À chaque image. 0 : il arrive, 1 : il est là, 2 : rompu (nx_visite_souci dit pourquoi).
@@ -74,6 +74,14 @@ fn secret(d: &std::path::Path) -> [u8; 32] { let f = d.join("voyageur.cle"); if 
 #[no_mangle] pub extern "C" fn nx_image_en_ce_moment(v: *mut Visiteur, i: u32) -> u32 { sur(v, i, |v| { let Some(x) = &v.v else { return i }; let Some(s) = &x.scene else { return i }; let Some(q) = s.images.get(i as usize).filter(|q| !q.2.suite.is_empty()) else { return i }; let k = (x.heure() / q.2.periode as f64).rem_euclid(q.2.suite.len() as f64) as usize; s.images.iter().position(|y| y.0 == q.2.suite[k.min(q.2.suite.len() - 1)]).map_or(i, |k| k as u32) }) }
 #[no_mangle] pub extern "C" fn nx_son(v: *mut Visiteur, i: u32, r: *mut CSon) -> bool { sur(v, false, |v| { let Some(s) = v.v.as_ref().and_then(|v| v.sons.get(i as usize)?.as_ref()) else { return false }; unsafe { *r = CSon { hz: s.hz, n: s.ondes.len() as u32, ondes: s.ondes.as_ptr() }; } true }) }
 
+/// De quoi sont faites les faces d'un monde de blocs. Rien : ce n'en est pas un.
+#[no_mangle] pub extern "C" fn nx_morceaux_matieres(v: *mut Visiteur, n: *mut u32) -> *const Matiere { unsafe { *n = 0; } sur(v, ptr::null(), |v| v.v.as_ref().and_then(|x| x.scene.as_ref()).map_or(ptr::null(), |s| rendre(&s.morceaux, n))) }
+/// Les morceaux qui ont changé depuis l'appel d'avant : à refaire, ou à enlever si `nx_morceau` dit non.
+#[no_mangle] pub extern "C" fn nx_morceaux(v: *mut Visiteur, n: *mut u32) -> *const u32 { unsafe { *n = 0; } sur(v, ptr::null(), |v| { let Some(x) = &mut v.v else { return ptr::null() }; v.neufs = std::mem::take(&mut x.morceaux.neufs); rendre(&v.neufs, n) }) }
+#[no_mangle] pub extern "C" fn nx_morceau(v: *mut Visiteur, id: u32, r: *mut CMaille, origine: *mut f64) -> bool { sur(v, false, |v| { let Some(m) = v.v.as_ref().and_then(|x| x.morceaux.l.get(&id)) else { return false }; let q = &m.niveau; unsafe { for i in 0..3 { *origine.add(i) = m.origine[i] as f64; } *r = CMaille { sommets: q.sommets.as_ptr(), n: q.sommets.len() as u32, indices: q.indices.as_ptr(), ni: q.indices.len() as u32, parts: q.parts.as_ptr(), np: q.parts.len() as u32 }; } true }) }
+
+/// Pour les essais : combien de morceaux, d'octets reçus, et ce que contient chacun (ses noms).
+pub fn morceaux(v: *mut Visiteur) -> Option<(usize, usize, usize, HashMap<u32, (Vec<String>, usize)>)> { let v = unsafe { v.as_mut() }?.v.as_ref()?; let m = &v.morceaux; Some((m.l.len(), m.recus, m.octets, m.l.iter().map(|(k, x)| (*k, (x.noms.clone(), x.niveau.indices.len() / 6))).collect())) }
 fn rendre<T>(l: &[T], n: *mut u32) -> *const T { unsafe { *n = l.len() as u32; } if l.is_empty() { ptr::null() } else { l.as_ptr() } }
 /// Tout ce qui ne bouge jamais.
 #[no_mangle] pub extern "C" fn nx_fixes(v: *mut Visiteur, n: *mut u32) -> *const Mobile { unsafe { *n = 0; } sur(v, ptr::null(), |v| { v.mobiles = v.v.as_ref().map_or(vec![], |v| v.fixes()); rendre(&v.mobiles, n) }) }
@@ -104,6 +112,8 @@ fn rendre<T>(l: &[T], n: *mut u32) -> *const T { unsafe { *n = l.len() as u32; }
 #[no_mangle] pub extern "C" fn nx_regard(v: *mut Visiteur, lacet: *mut f32) -> bool { sur(v, false, |v| match v.v.as_mut().and_then(|x| x.regard.take()) { Some(l) => { unsafe { *lacet = l; } true } None => false }) }
 /// Ce qu'on a devant soi : son texte, ou null. `agir` : s'en servir.
 #[no_mangle] pub extern "C" fn nx_cible(v: *mut Visiteur, oeil: *const f64, regard: *const f64, agir: bool) -> *const c_char { let t = |q: *const f64| unsafe { [*q, *q.add(1), *q.add(2)] }; let (o, d) = (t(oeil), t(regard)); sur(v, ptr::null(), |v| { let Some(x) = &v.v else { return ptr::null() }; let Some(q) = x.cible(o, d).cloned() else { return ptr::null() }; if agir { x.agir(&q.id); } v.texte = c(q.texte); v.texte.as_ptr() }) }
+/// Sa main dans un monde de blocs : 0 ouvrir, 1 casser, 2 poser. L'univers cherche lui-même ce qu'elle touche, et fait ce que l'hôte permet.
+#[no_mangle] pub extern "C" fn nx_main(v: *mut Visiteur, regard: *const f64, quoi: u8) { let r = unsafe { [*regard, *regard.add(1), *regard.add(2)] }; let q = ["ouvrir", "casser", "poser"][quoi.min(2) as usize]; sur(v, (), |v| if let Some(x) = v.v.as_ref().filter(|x| x.scene.as_ref().is_some_and(|s| !s.morceaux.is_empty())) { x.dire(json!({"t": "main", "quoi": q, "regard": r})); }) }
 /// Un menu envoyé par l'univers, une fois (JSON), ou null. nx_bouton y répond.
 #[no_mangle] pub extern "C" fn nx_menu(v: *mut Visiteur) -> *const c_char { sur(v, ptr::null(), |v| { let Some(m) = v.v.as_mut().and_then(|x| x.menu.take()) else { return ptr::null() }; v.texte = c(m.to_string()); v.texte.as_ptr() }) }
 #[no_mangle] pub extern "C" fn nx_bouton(v: *mut Visiteur, menu: *const c_char, bouton: *const c_char) { let (m, b) = (texte(menu), texte(bouton)); sur(v, (), |v| if let Some(x) = &v.v { x.dire(json!({"t": "geste", "menu": m, "bouton": b})); }) }

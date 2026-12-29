@@ -30,6 +30,8 @@ int32_t nx_visite_tour(NxVisite*);                                              
 const char* nx_visite_souci(NxVisite*); const char* nx_visite_nom(NxVisite*); float nx_visite_avancement(NxVisite*); uint32_t nx_visite_lieu(NxVisite*);
 bool nx_visite_infos(NxVisite*, NxInfos*); bool nx_forme(NxVisite*, uint32_t i, NxForme*); bool nx_maille(NxVisite*, uint32_t i, uint32_t morceau, uint32_t niveau, NxMaille*);
 bool nx_image(NxVisite*, uint32_t i, NxImage*); uint32_t nx_image_en_ce_moment(NxVisite*, uint32_t i); bool nx_son(NxVisite*, uint32_t i, NxSon*);
+// un monde de blocs (docs/MONDES.md) : n = 0, ce n'en est pas un. nx_morceaux : ceux qui ont changé depuis l'appel d'avant ; nx_morceau : faux, il n'y a plus rien là ; ses places partent de origine (m). Bon jusqu'au nx_visite_tour suivant.
+const NxMatiere* nx_morceaux_matieres(NxVisite*, uint32_t* n); const uint32_t* nx_morceaux(NxVisite*, uint32_t* n); bool nx_morceau(NxVisite*, uint32_t id, NxMaille*, double origine[3]);
 const NxRessource* nx_ressources(NxVisite*, uint32_t* n); void nx_avoir(NxVisite*, const char* nom); // qui l'a pour de vrai le dit AVANT nx_fixes : la forme fournie se cache
 const NxMobile* nx_fixes(NxVisite*, uint32_t* n); const NxMobile* nx_mobiles(NxVisite*, uint32_t* n); const NxDresse* nx_dresses(NxVisite*, const double oeil[3], uint32_t* n);
 const NxCalque* nx_calques(NxVisite*, uint32_t* n); const NxBruit* nx_bruits(NxVisite*, uint32_t* n); const NxLumiere* nx_lumieres(NxVisite*, uint32_t* n); const float* nx_horloges(NxVisite*, uint32_t* n); float nx_clair(NxVisite*);
@@ -37,6 +39,7 @@ void nx_entrer(NxVisite*, const double p[3], const double elan[3], float lacet);
 void nx_marcher(NxVisite*, float avance, float cote, uint8_t boutons, float lacet); void nx_impulsion(NxVisite*, uint8_t boutons);
 void nx_pieds(NxVisite*, double r[4]); bool nx_regard(NxVisite*, float* lacet);
 const char* nx_cible(NxVisite*, const double oeil[3], const double regard[3], bool agir); const char* nx_menu(NxVisite*); void nx_bouton(NxVisite*, const char* menu, const char* bouton);
+void nx_main(NxVisite*, const double regard[3], uint8_t quoi); // dans un monde de blocs : 0 ouvrir, 1 casser, 2 poser ; l'univers dit ce qui est permis
 const float (*nx_autres(NxVisite*, uint32_t* n))[5]; void nx_mesures(NxVisite*, double r[3]);
 
 // ---- accueillir : notre partie devient un univers (accueil.rs) ----

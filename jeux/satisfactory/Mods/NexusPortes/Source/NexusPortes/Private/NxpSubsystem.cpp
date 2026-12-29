@@ -195,7 +195,7 @@ bool UNxpSubsystem::Touche(const FKeyEvent& Ev, bool bBas)
 		if (K == EKeys::Escape) { if (!MenuTexte.IsEmpty()) MenuTexte.Empty(); else Revenir(TEXT("à sa demande")); }
 		else if (N >= 0 && !MenuTexte.IsEmpty()) { if (MenuBoutons.IsValidIndex(N)) nx_bouton(Visite, TCHAR_TO_UTF8(*MenuId), TCHAR_TO_UTF8(*MenuBoutons[N])); }
 		else if (N >= 0) nx_impulsion(Visite, uint8((N + 1) << 4)); else if (K == EKeys::SpaceBar) nx_impulsion(Visite, 1);
-		else if (K == EKeys::E) { if (!MenuTexte.IsEmpty()) MenuTexte.Empty(); else if (Scene->Infos.jeu) nx_impulsion(Visite, 8); else Souris(EKeys::LeftMouseButton, true); }
+		else if (K == EKeys::E) { if (!MenuTexte.IsEmpty()) MenuTexte.Empty(); else if (Scene->Infos.jeu) nx_impulsion(Visite, 8); else if (Scene->EnBlocs()) Main(0); else Souris(EKeys::LeftMouseButton, true); }
 		return true;
 	}
 	if (!AuJeu()) { bMenu = false; return false; }
@@ -214,9 +214,10 @@ bool UNxpSubsystem::Touche(const FKeyEvent& Ev, bool bBas)
 	}
 	else return false; return true;
 }
+void UNxpSubsystem::Main(uint8 Quoi) { double R[3]; const FVector D = FRotator(Tangage, Cap, 0).Vector(); R[0] = D.X; R[1] = D.Z; R[2] = D.Y; nx_main(Visite, R, Quoi); }
 bool UNxpSubsystem::Souris(const FKey& K, bool bBas)
 {
-	if (!bDedans) return false; if (K == EKeys::LeftMouseButton) { bTir = bBas; if (bBas && Scene) { if (Scene->Infos.jeu) nx_impulsion(Visite, 4); else { double O[3], R[3]; const FRotator V(Tangage, Cap, 0); Dela(Pieds + FVector(0, 0, Oeil), O); const FVector D = V.Vector(); R[0] = D.X; R[1] = D.Z; R[2] = D.Y; nx_cible(Visite, O, R, true); } } } return true;
+	if (!bDedans) return false; if (K == EKeys::RightMouseButton && bBas && Scene && Scene->EnBlocs()) Main(2); if (K == EKeys::LeftMouseButton) { bTir = bBas; if (bBas && Scene) { if (Scene->Infos.jeu) nx_impulsion(Visite, 4); else if (Scene->EnBlocs()) Main(1); else { double O[3], R[3]; const FRotator V(Tangage, Cap, 0); Dela(Pieds + FVector(0, 0, Oeil), O); const FVector D = V.Vector(); R[0] = D.X; R[1] = D.Z; R[2] = D.Y; nx_cible(Visite, O, R, true); } } } return true;
 }
 bool UNxpSubsystem::Bouge(const FVector2D& D) { if (!bDedans) return false; Cap = FRotator::NormalizeAxis(Cap + D.X * .12); Tangage = FMath::Clamp(Tangage - D.Y * .12, -89.0, 89.0); return true; }
 bool UNxpSubsystem::Molette(float D) { if (bMenu && Choix.Num()) { Curseur = (Curseur + (D < 0 ? 1 : Choix.Num() - 1)) % Choix.Num(); return true; } return bDedans; }

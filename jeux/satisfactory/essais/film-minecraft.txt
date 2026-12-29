@@ -1,0 +1,48 @@
+# le film : la cour, la porte, y aller, un bâtiment se construit devant nous (outils de l'essai, côté Minecraft), se retourner, revenir
+console t.MaxFPS 40
+camera -1100 -150 170 7 -2
+touche J
+inviter @MINECRAFT@
+choix Minecraft
+camera -350 0 170 0 0
+touche Enter
+prete 60
+camera -1000 -140 170 8 -2
+attendre 4
+film film 1000
+attendre 1.6
+tenir W
+attendre 1.1
+regard 0 0
+attendre 2.7
+lacher W
+attendre 5
+regard -90 -22
+attendre .4
+main 2
+attendre .8
+main 2
+attendre 1
+main 1
+attendre .8
+main 1
+attendre .8
+regard -90 0
+tourner -60 1.5
+attendre 1.8
+tourner 120 2.5
+attendre 2.8
+tourner -60 1.2
+attendre 1.4
+tenir W
+attendre 1.2
+lacher W
+attendre .6
+tourner 180 2
+attendre 2.3
+tenir W
+attendre 3.4
+lacher W
+tourner 172 1.4
+attendre 1.6
+fin

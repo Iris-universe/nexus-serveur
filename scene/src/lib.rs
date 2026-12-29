@@ -27,6 +27,8 @@ pub mod serveur;
 pub mod suivi;
 /// L'univers entier est un nid de Tic : son corps, ses voisins, ce qu'il sent.
 pub mod tic;
+/// Un monde de blocs, par morceaux qui arrivent et changent en cours de visite.
+pub mod morceaux;
 /// Lire une scène reçue.
 pub mod lecture;
 /// Visiter un univers : le client, sans moteur.

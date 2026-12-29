@@ -119,8 +119,10 @@ impl Hote {
     }
     /// Ce qu'on peut visiter chez lui. Son adresse est toujours sa clé : personne ne nous envoie ailleurs.
     fn offre(&self, k: &str, o: &Value) {
-        if !o["capacites"].as_array().is_some_and(|c| c.iter().any(|x| *x == json!(format!("scene@{}", crate::serveur::VERSION)))) { return; } let passe = o["entree"].as_str().and_then(|e| e.strip_prefix("scene:lien:")).and_then(|e| e.split_once('/')).filter(|x| x.0 == k && x.1.len() <= 64 && x.1.bytes().all(|c| c.is_ascii_hexdigit())).map_or(String::new(), |x| format!("/{}", x.1));
-        let portes: Vec<String> = o["dimensions"].as_array().into_iter().flatten().take(16).filter_map(|d| d["id"].as_str()?.strip_prefix("scene:").map(|p| p.chars().filter(|c| !c.is_control()).take(40).collect())).collect(); if let Some(x) = self.connus.lock().unwrap().get_mut(k) { x["entree"] = json!(format!("scene:lien:{k}{passe}")); x["portes"] = json!(portes); }
+        // un jeu qui a déjà son entrée à lui (Minecraft) dit à part comment on le visite sans l'avoir : « visite » (docs/MONDES.md)
+        let sait = |q: &str| o["capacites"].as_array().is_some_and(|c| c.iter().any(|x| x == q)); let (o, par) = if sait("scene@1") { (o, "lien") } else if sait("visite@1") && o["visite"].is_object() { (&o["visite"], "monde") } else { return };
+        let passe = o["entree"].as_str().and_then(|e| e.strip_prefix("scene:lien:")).and_then(|e| e.split_once('/')).filter(|x| x.0 == k && x.1.len() <= 64 && x.1.bytes().all(|c| c.is_ascii_hexdigit())).map_or(String::new(), |x| format!("/{}", x.1));
+        let portes: Vec<String> = o["dimensions"].as_array().into_iter().flatten().take(16).filter_map(|d| d["id"].as_str()?.strip_prefix("scene:").map(|p| p.chars().filter(|c| !c.is_control()).take(40).collect())).collect(); if let Some(x) = self.connus.lock().unwrap().get_mut(k) { x["entree"] = json!(format!("scene:{par}:{k}{passe}")); x["portes"] = json!(portes); }
     }
     /// Les univers ouverts en ce moment où l'on peut aller : [{cle, nom, entree, portes}].
     pub fn ouverts(&self) -> Vec<Value> { self.connus.lock().unwrap().iter().filter(|x| x.1["la"] == json!(true) && x.1["entree"].is_string()).map(|(k, x)| json!({"cle": k, "nom": x["nom"], "entree": x["entree"], "portes": x["portes"]})).collect() }

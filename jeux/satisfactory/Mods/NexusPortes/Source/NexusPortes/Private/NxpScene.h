@@ -37,8 +37,12 @@ public:
 	FTransform Porte;                              // le bas du passage, X vers l'intérieur
 	NxInfos Infos{}; int32 Dessins = 0; int32 NVrais = 0; double MsConstruire = 0; TMap<int32, UTexture2D*> Textures;
 	UTexture2D* Image(int32 I) { return Texture(I); }
+	bool EnBlocs() const { return MatsBlocs.Num() > 0; } int32 NBlocs() const { return Blocs.Num(); } int32 Refaits = 0; double PireBloc = 0; int32 Restent() const { return AMailler.Num(); }
 	bool Visible(const FVector& Oeil, const FVector& Vers) const;
 private:
+	// un monde de blocs (docs/MONDES.md) : un maillage par morceau, refait quand il change
+	struct FBloc { TStrongObjectPtr<UStaticMesh> Maille; TStrongObjectPtr<UStaticMeshComponent> C; };
+	TMap<uint32, FBloc> Blocs; TArray<uint32> AMailler; TArray<UMaterialInterface*> MatsBlocs; int32 Tours = 0; void MaillerBlocs(const FVector& Oeil, double Ms); void Bloc(uint32 Id);
 	struct FMorceau { UStaticMesh* Maille = nullptr; UInstancedStaticMeshComponent* Fixe = nullptr; UInstancedStaticMeshComponent* Mobile = nullptr; int32 N = 0; TArray<FTransform> T; TArray<float> D; };
 	UTexture2D* Texture(int32 I); UMaterialInstanceDynamic* Mat(const NxMatiere& M, bool bCases); UStaticMesh* Mailler(uint32 I, uint32 K); FMorceau* Morceau(uint32 Forme, uint32 K);
 	UInstancedStaticMeshComponent* Lot(UStaticMesh* M, bool bBouge); void Ciel(); void Vrais(); void Cadre(); void Horloges(); void Dresser(const FVector& Oeil);

@@ -60,6 +60,7 @@ Mètres, secondes, Y vers le haut. `yaw` et `lacet` : 0 = vers +Z, en tournant v
 | `e` {h: [[horloge, position, depuis, vitesse]]} | ce qui bouge |
 | `non` {mot} | refusé, et pourquoi |
 | ○ `faille` {n, p, yaw} · {n, non} | où elle s'ouvre, ou pourquoi pas ; à annoncer par `failles: true` dans `bienvenue` |
+| ○ binaire 4 | un morceau d'un monde de blocs, si `cap.morceaux` : [MONDES.md](MONDES.md) |
 | ○ `menu` · `calques` · `voile` · `corps` · `regard` · binaire 2 | [SCENE.md](SCENE.md) |
 
 **Les pas** ● : l'univers les refait et a toujours raison. Le joueur devine avec le même calcul (`scene/src/pas.rs`, `nexus/scene/Pas.java`, et en JavaScript dans `scene/web/index.html`) ; `scene/essais/pas.json` est un trajet à refaire au milliardième. Un calcul approché marche aussi : on se sent corrigé, c'est tout. Jamais plus de pas que de temps écoulé.

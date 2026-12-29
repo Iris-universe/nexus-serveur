@@ -6,6 +6,7 @@ Un mod (`jeux/satisfactory`, SML 3.12) : aller d'une usine à un autre univers, 
 | --- | --- |
 | Une porte vers l'usine d'essai ou Freedoom : voir, entrer, agir, revenir à pied | essayé dans le moteur du jeu, hors écran |
 | Accueillir : un vrai Minecraft entre dans l'usine, voit l'hôte, est vu, sonne, arrête une machine | essayé dans le moteur avec une usine inventée, par internet ; environ 100 images par seconde côté Minecraft (RTX 5060) |
+| Aller dans un monde Minecraft moddé : voir, entrer, marcher, poser, casser, revenir par la porte | essayé dans le moteur, par internet avec l'invitation ; pas encore dans le vrai jeu |
 | Lire les vrais bâtiments du jeu | écrit, compile ; **lancé dans un vrai jeu le 27/12** : 261 constructions lues en 1 ms ; le visiteur tombait sans fin, corrigé en 0.1.1, à revoir dans le vrai jeu (l'outil des moddeurs n'a que des coquilles vides) |
 
 ## S'en servir
@@ -34,14 +35,8 @@ Le menu ne montre que les univers ouverts à tous et ceux où l'on est invité. 
 
 ## Vers un univers Minecraft, depuis Satisfactory
 
-Chiffré, pas commencé. Une scène est un monde tout fait ; un Minecraft est un monde de blocs qui change, avec son protocole. Il faudrait :
-
-1. parler le protocole de Minecraft 1.21.1 et de NeoForge, compte du joueur compris : le plus long, et à refaire à chaque version ;
-2. les morceaux de monde : blocs, états, lumière, maillage au fil de l'eau ;
-3. les modèles et textures des blocs, lus dans le Minecraft du joueur (`RESSOURCES.md`) ou remplacés ; ceux des mods n'existent que dans leur code ;
-4. les créatures, les objets, l'inventaire, les menus : presque tout Minecraft à redessiner.
-
-1 à 3 donnent une visite où l'on marche et regarde, pour plus de code que tout ce mod. Bien plus court : que le serveur Minecraft se **décrive** en scène, comme Satisfactory le fait ici. On y marche et on voit les gens, sans casser de blocs ; tout client du format en profite. C'est la voie à prendre si on la veut.
+Même menu, même invitation. Le serveur Minecraft se décrit lui-même, blocs des mods compris, et le mod dessine ses morceaux : voir [MONDES.md](MONDES.md). On y marche, on voit les blocs changer, les bêtes et les joueurs ; les joueurs Minecraft voient le visiteur. Si l'hôte le permet : E ouvre une porte, clic gauche casse, clic droit pose.
+Parler le protocole de Minecraft depuis Satisfactory aurait demandé de refaire presque tout Minecraft, à chaque version.
 
 ## La sauvegarde
 
