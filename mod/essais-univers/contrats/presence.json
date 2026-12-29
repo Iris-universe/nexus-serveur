@@ -1,7 +1,7 @@
 {
  "rang": 2,
  "nom": "Quelqu'un ?",
- "demande": "Une lampe qui sent quand on arrive. Seul, on n'éclaire pas pour rien.",
+ "demande": "Une lampe qui s'allume quand quelqu'un arrive.",
  "image": "essai:bion-radar",
  "paie": 300,
  "ouvre": [

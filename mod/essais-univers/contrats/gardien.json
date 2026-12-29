@@ -1,7 +1,7 @@
 {
  "rang": 5,
  "nom": "Le portier",
- "demande": "Quelqu'un qui parle quand on arrive, et se tait quand il n'y a personne.",
+ "demande": "Il parle quand on arrive. Personne ? Il se tait.",
  "image": "essai:bion-buzzer",
  "paie": 380,
  "ouvre": [

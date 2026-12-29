@@ -1,7 +1,7 @@
 {
  "rang": 4,
  "nom": "Alerte au gel",
- "demande": "Un témoin qui s'allume quand il gèle. Clic sur un capteur : ce qu'il mesure, et à partir de combien.",
+ "demande": "Un témoin qui s'allume quand il gèle, et seulement là.",
  "image": "essai:bion-air",
  "paie": 320,
  "ouvre": [

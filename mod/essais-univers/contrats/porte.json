@@ -1,7 +1,7 @@
 {
  "rang": 3,
  "nom": "Après vous",
- "demande": "Une porte qui s'ouvre quand on approche, et se referme derrière.",
+ "demande": "Une porte qui s'ouvre quand on approche, puis se referme.",
  "image": "minecraft:iron_door",
  "paie": 300,
  "ouvre": [

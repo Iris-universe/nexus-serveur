@@ -1,7 +1,7 @@
 {
  "rang": 6,
  "nom": "Sa propre lumière",
- "demande": "Fabrique ton courant : 100 W au moins, et une lampe dessus.",
+ "demande": "Fabrique ton courant : 100 W, et une lampe dessus.",
  "image": "essai:moteur-stirling",
  "paie": 600,
  "ouvre": [

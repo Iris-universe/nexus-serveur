@@ -1,7 +1,7 @@
 {
  "rang": 8,
  "nom": "Veilleur de nuit",
- "demande": "Il s'allume quand on arrive, mais seulement la nuit. Le jour, il dort.",
+ "demande": "Il s'allume quand on arrive, mais seulement la nuit.",
  "image": "essai:bion-lumiere-ambiante",
  "paie": 700,
  "apres": [

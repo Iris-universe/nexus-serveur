@@ -1,7 +1,7 @@
 {
  "rang": 11,
  "nom": "Rallumer le passage",
- "demande": "Voilà ce qui reste d'un vieux cadre. Rends-lui du courant, choisis où il mène, et ouvre-le.",
+ "demande": "Un vieux cadre à rallumer : du courant, et choisis où.",
  "image": "anneau",
  "paie": 2000,
  "apres": [

@@ -14,7 +14,7 @@ public enum Famille {
     static void noter(String id, int n) { VUES.put(id, values()[Math.clamp(n, 0, values().length - 1)]); }
     public static Famille vue(String id) { return Catalogue.PIECES.containsKey(id) ? COMPOSANTS : DU_MOD.getOrDefault(id, VUES.getOrDefault(id, STRUCTURE)); }
     /** Du côté du serveur aussi, qui a les fiches des pièces. */
-    static Famille ici(String id) { if (Catalogue.PIECES.containsKey(id) || DU_MOD.containsKey(id)) return vue(id); var d = Univers.connue(id); return d == null ? vue(id) : lire(id, d.brut()); }
+    static Famille ici(String id) { if (!net.neoforged.fml.util.thread.EffectiveSide.get().isServer() || Catalogue.PIECES.containsKey(id) || DU_MOD.containsKey(id)) return vue(id); var d = Univers.connue(id); return d == null ? vue(id) : lire(id, d.brut()); }
     private static boolean un(JsonObject o, String... l) { for (String k : l) if (o.has(k)) return true; return false; }
     static Famille lire(String id, JsonObject o) {
         String dit = Univers.texte(o, "famille", ""); if (!dit.isEmpty()) try { return valueOf(dit.toUpperCase(Locale.ROOT)); } catch (IllegalArgumentException e) { throw new IllegalStateException("famille parmi " + Arrays.toString(values()).toLowerCase(Locale.ROOT)); }

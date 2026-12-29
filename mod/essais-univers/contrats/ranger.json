@@ -1,7 +1,7 @@
 {
  "rang": 7,
  "nom": "Rien ne traîne",
- "demande": "Je jette du fer et des cailloux : le fer finit dans un coffre, pas les cailloux.",
+ "demande": "Fer et pierres tombent : seul le fer va au coffre.",
  "image": "essai:face-aimant",
  "paie": 1000,
  "ouvre": [
