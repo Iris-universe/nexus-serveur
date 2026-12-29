@@ -27,6 +27,7 @@ def neuf(jar):
     p = d / "server.properties"; t = p.read_text().replace("gamemode=creative", "gamemode=survival").replace("spawn-monsters=false", "spawn-monsters=true").replace("spawn-animals=false", "spawn-animals=true").replace("level-type=minecraft\\:flat", "level-type=minecraft\\:normal"); p.write_text(t)
 def lancer(jar):
     os.environ["JAR_SERVEUR"] = jar; e = subprocess.run(["portable", "ssh-cmd"], capture_output=True, text=True).stdout.strip(); h = subprocess.run(["portable", "hote"], capture_output=True, text=True).stdout.strip(); d = B.T / "heure"; B.arreter_serveur()
+    if sys.argv[1] == "reprendre": subprocess.run([sys.executable, B.R / "outils/univers.py", "poser", UNIVERS, d], check=True, stdout=subprocess.DEVNULL)   # l'univers à jour, la partie gardée
     [f.unlink() for f in (d / "mods").glob("nexus-*.jar")]; shutil.copy(jar, d / "mods/nexus-neoforge-banc.jar")
     garde = [] if sys.argv[1] == "neuf" else ["--exclude", "/world", "--exclude", "/nexus"]
     subprocess.run(["rsync", "-a", "--delete", *garde, "--exclude", "/libraries", "-e", e, f"{d}/", f"{h}:{B.L}/serveur/"], check=True)

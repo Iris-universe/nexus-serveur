@@ -85,8 +85,11 @@ public class GrosPlan extends Screen {
         StringJoiner l = new StringJoiner(" · "); n.forEach((k, v) -> l.add(v > 1 ? v + " " + k : k));
         g.drawCenteredString(font, n.isEmpty() ? b.effet() : l.toString(), width / 2, y + 12, Ecrans.CLAIR);
         g.drawCenteredString(font, "Glisser : tourner · Molette : approcher · Clic droit : fermer", width / 2, y + 25, Ecrans.GRIS);
+        var barre = minecraft.gui; if (barre.overlayMessageTime > 0 && barre.overlayMessageString != null) { annonce = barre.overlayMessageString; annonceFin = net.minecraft.Util.getMillis() + 3500; barre.overlayMessageTime = 0; }
+        if (annonce != null && net.minecraft.Util.getMillis() < annonceFin) { g.pose().pushPose(); g.pose().translate(width / 2f, height / 12f, 400); g.pose().scale(2, 2, 1); g.drawCenteredString(font, annonce, 0, 0, Ecrans.CLAIR); g.pose().popPose(); }
         zones.clear(); if (b.creux()) atelier(g, mx, my); else if (monte()) connecteurs(g, mx, my);
     }
+    /** Ce que la barre d'action vient de dire : derrière la pièce, on ne le lisait pas. */ private net.minecraft.network.chat.Component annonce; private long annonceFin;
     /** À gauche ce qui est monté (clic : démonter), à droite ce qui irait dessus (clic : monter du côté qu'on voit). */
     private void atelier(GuiGraphics g, int mx, int my) {
         List<Posee> l = Paquet.contenu(Paquet.de(objet)); Direction cote = cote(); int y = 34, n = 0; boolean ouvre = l.isEmpty() && !objet.is(Registre.PIECE.get());
