@@ -840,6 +840,20 @@ Capacité `ensemble@1`. **Une machine entière dans un seul objet, et rien de sp
 - **Son plan** : la clé lit ce qui se tient (ou le bloc seul) ; il coûte un papier, se copie, et sert de modèle à une ligne de fabrication.
 - **L'onglet créatif et JEI** sont construits avant l'arrivée de l'univers. On refait l'onglet à la réception, deux fois avec un réglage différent, car ModernFix saute une reconstruction identique.
 
+## Les contrats (`Contrats`, `Epreuve`, `PlateauBlock`, `PlateauBE`, `client/PlateauVu`)
+
+Capacité `contrat@1`. **Le vaisseau demande une machine, le jeu juge ce qu'elle FAIT, jamais avec quoi elle est faite.** Livrée, elle paie et ouvre un rayon du magasin. Le mod ne connaît aucun contrat : tout vient de l'univers.
+
+- **Un contrat** : `contrats/<nom>.json` = `rang`, `nom`, `demande` (ce que le joueur lit), `image` (une pièce), `paie`, `ouvre` (des rayons), `apres` (ce qu'il faut avoir livré), `pret` (ce que le vaisseau prête en le prenant, une fois), puis soit `epreuve`, soit `geste` (un geste de `Progres` : `monter`, `ouvrir`…). Limites en option : `pieces`, `watts`.
+- **L'épreuve** : une liste de cas `{"fait": ["nuit", "visiteur"], "attend": ["lumiere"], "secondes": 6}`, mélangés et répétés jusqu'à `tours`. `fait` : `jour`, `nuit`, `visiteur`, `personne`, `signal`, `repos`, `chaud`, `froid`, `tiede`, `bruit`, `silence`, `objets:minecraft:stone:8`. `attend` (« ! » devant : le contraire) : `lumiere`, `signal`, `son`, `porte`, `courant:WATTS`, `coffre:COMBIEN[:OBJET]`. Ce qui est attendu doit tenir une seconde et demie : ni une horloge ni une lampe toujours allumée ne passent.
+- **Rien n'est faux hors du plateau** : les 5 × 5 × 5 blocs autour de lui sont trompés, et seulement pour les capteurs. Le soleil, le climat, les joueurs ne bougent pas. Le visiteur vient du côté de la flèche ; un vrai joueur à côté ne compte pas. Une torche ou une lave ne comptent pas comme lumière : seulement ce qui s'allume et s'éteint (pièces du mod, lampes de redstone, ampoules de cuivre). La redstone du jeu a le droit de servir.
+- **Livrer** : le vaisseau emporte les pièces montées dans cette place, rend ce qu'elles contenaient, et laisse le plan de l'ensemble. Le plateau refuse de se poser près de ce qui est déjà monté. Les joueurs à moins de 24 blocs partagent la paie et gagnent tous le rayon.
+- **Les rayons** : `contrats` dans `univers.json` = `rayons` (ferment-ils ?), `libres` (ouverts d'office), `colis` (ce que le vaisseau apporte à qui vient pour la première fois), `sans_fin`. Un rayon qu'aucun contrat n'ouvre n'est jamais fermé. Fermé, il ne vend pas : fabriquer, poser, le créatif, rien d'autre ne change. `/nexus rayons JOUEUR tous` ouvre tout, `contrats` revient à ce qu'il a livré.
+- **Sans fin** : après `des` contrats, trois demandes tirées de `quand` × `alors` (OU, ET, sauf, nombre de pièces), les mêmes tant qu'on n'en a pas livré une. Rien n'est gardé qu'un compte.
+- **Gardé** dans la sauvegarde (`nexus_contrats`). Une épreuve en cours ne l'est pas : la machine reste où elle est.
+- **Vu d'ailleurs** : un univers sans `contrats` n'en a pas et ne ferme rien. Un visiteur d'un autre jeu voit la machine, sa lampe et le plateau s'il a le mod ; un pion sans le mod voit les blocs les plus proches. Ce qu'il a ouvert reste dans l'univers où il l'a livré.
+- **Une demande = une machine essayée** : `EssaisContrats` joue chacune avec de vraies pièces, du clic à la paie, et vérifie que le magasin vend déjà de quoi y répondre. Un contrat en plus, un essai en plus.
+
 ## Le connecteur (`Connecteur`, `Volume`, `client/Clips`, `outils/connecteur.py`, `outils/pieces-connecteurs.py`)
 
 Un seul connecteur, hermaphrodite, dans quatre sens. En vrai il est dessiné, jamais fabriqué ni essayé (« à l'essai » partout).

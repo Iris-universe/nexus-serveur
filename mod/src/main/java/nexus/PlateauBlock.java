@@ -26,6 +26,10 @@ public class PlateauBlock extends HorizontalDirectionalBlock implements EntityBl
         return defaultBlockState().setValue(FACING, c.getHorizontalDirection().getOpposite());
     }
     @Override protected InteractionResult useWithoutItem(BlockState s, Level l, BlockPos p, Player j, BlockHitResult h) { if (j instanceof ServerPlayer x && l.getBlockEntity(p) instanceof PlateauBE b) b.clic(x); return InteractionResult.sidedSuccess(l.isClientSide); }
+    /** Ce qui se pose, se pose dessus : une pièce, un coffre, une porte, un seau. Le reste, ou la main vide : l'épreuve. */
+    @Override protected net.minecraft.world.ItemInteractionResult useItemOn(net.minecraft.world.item.ItemStack i, BlockState s, Level l, BlockPos p, Player j, net.minecraft.world.InteractionHand m, BlockHitResult h) {
+        return i.getItem() instanceof net.minecraft.world.item.BlockItem || i.getItem() instanceof net.minecraft.world.item.BucketItem || net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(i.getItem()).getNamespace().equals("nexus") ? net.minecraft.world.ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION : net.minecraft.world.ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+    }
     @Override protected boolean isSignalSource(BlockState s) { return true; }
     @Override protected int getSignal(BlockState s, BlockGetter l, BlockPos p, Direction d) { return s.getValue(SIGNAL) ? 15 : 0; }
     @SuppressWarnings("unchecked") @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level l, BlockState s, BlockEntityType<T> t) { return l.isClientSide || t != Registre.PLATEAU_BE.get() ? null : (w, p, q, b) -> ((PlateauBE) b).tour(); }

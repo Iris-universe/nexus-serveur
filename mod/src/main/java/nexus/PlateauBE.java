@@ -23,7 +23,7 @@ public class PlateauBE extends BlockEntity {
     static final String VISITEUR = "nexus_epreuve";
     /** Chez tout le monde : où en est chaque cas (0 à venir, 1 en cours, 2 bon, 3 raté), ce qu'on lit dessous, et s'il fait nuit là. */
     public byte[] notes = {}; public List<String> signes = List.of(); public String mot = ""; public boolean nuit, bon = true;
-    private UUID qui; private Contrats.Contrat contrat; private List<Epreuve.Cas> suite = List.of(); private int rang; private long debut, bien = -1, efface, vise; private Integer chaud; private Entity visiteur; private boolean enVol; private int tenir;
+    private UUID qui; private Contrats.Contrat contrat; private List<Epreuve.Cas> suite = List.of(); private int rang; private long debut, bien = -1, efface, vise; private Integer chaud; private Entity visiteur; private boolean enVol; private Runnable prendre; private long arrivee; private int tenir;
     long entendu = -1; boolean bruit; final Map<String, Integer> avant = new HashMap<>(); private final Random hasard = new Random();
     public PlateauBE(BlockPos p, BlockState s) { super(Registre.PLATEAU_BE.get(), p, s); }
     Entity visiteur() { return visiteur; } boolean nuit() { return nuit; } /** null : la température du lieu. */ Integer degres() { return chaud; }
@@ -63,7 +63,8 @@ public class PlateauBE extends BlockEntity {
     private void eveiller(ServerLevel l) { for (CadreBE b : Epreuve.machine(l, worldPosition)) Capteurs.vite(l, b.getBlockPos()); }
 
     void tour() {
-        ServerLevel l = (ServerLevel) level; long t = l.getGameTime(); if (contrat == null) { if (efface > 0 && t > efface) { efface = 0; notes = new byte[0]; signes = List.of(); mot = ""; voir(); } return; }
+        ServerLevel l = (ServerLevel) level; long t = l.getGameTime(); if (prendre != null && t > arrivee) prendre.run();   // son vaisseau s'est perdu : on ne l'attend pas pour toujours
+        if (contrat == null) { if (efface > 0 && t > efface) { efface = 0; notes = new byte[0]; signes = List.of(); mot = ""; voir(); } return; }
         if (visiteur != null) { double n = Math.max(1.7, 4.4 - (t - vise) * .13); Vec3 v = devant(n); visiteur.moveTo(v.x, v.y, v.z, visiteur.getYRot(), 0); }
         if (bruit && (t - debut) % 25 == 3) { Vec3 v = devant(2); l.playSound(null, v.x, v.y + 1, v.z, SoundEvents.NOTE_BLOCK_BELL.value(), SoundSource.BLOCKS, 1, 1); l.gameEvent(null, GameEvent.NOTE_BLOCK_PLAY, v.add(0, 1, 0)); }
         var c = suite.get(rang); if (t - debut < 20) return; boolean oui = true; for (String a : c.attend()) oui &= Epreuve.vaut(l, this, a, debut); if (oui) { if (bien < 0) bien = t; } else bien = -1;
@@ -71,7 +72,7 @@ public class PlateauBE extends BlockEntity {
         else if (t - debut >= c.dure() && bien < 0) rate(l, c);
     }
     private void rate(ServerLevel l, Epreuve.Cas c) {
-        notes[rang] = 3; String vu = ""; for (String a : c.attend()) if (!Epreuve.vaut(l, this, a, debut)) { vu = Epreuve.mot(a, false); break; } String q = c.quand(); finir(l); dire(q.isEmpty() ? vu : q + ", mais " + vu, false);
+        notes[rang] = 3; String vu = ""; for (String a : c.attend()) if (!Epreuve.vaut(l, this, a, debut)) { vu = Epreuve.mot(a, false); break; } String q = c.quand(); finir(l); dire((q.isEmpty() ? vu : q + ", mais " + vu) + (Epreuve.decousue(l, worldPosition) ? " : son capteur ne touche rien" : ""), false);
         l.playSound(null, worldPosition, SoundEvents.BEACON_DEACTIVATE, SoundSource.BLOCKS, 1, 1.3f); Vec3 v = Vec3.atCenterOf(worldPosition); l.sendParticles(ParticleTypes.SMOKE, v.x, v.y + .8, v.z, 20, .8, .3, .8, .01);
     }
     private void dire(String m, boolean b) { mot = m; bon = b; efface = level.getGameTime() + 400; voir(); }
@@ -83,7 +84,7 @@ public class PlateauBE extends BlockEntity {
     /** Tout est bon : le vaisseau descend, prend la machine, paie. Il laisse le plan de ce qu'on a inventé. */
     private void reussi(ServerLevel l) {
         var c = contrat; UUID u = qui; finir(l); enVol = true; dire("il vient la chercher", true); efface = l.getGameTime() + Vaisseau.DESCENTE + 200; Vaisseau v = new Vaisseau(Registre.VAISSEAU.get(), l); int haut = worldPosition.getY() + 1; for (CadreBE b : Epreuve.machine(l, worldPosition)) haut = Math.max(haut, b.getBlockPos().getY() + 1);
-        v.partir(() -> { enVol = false; if (!isRemoved()) emporter(l, u, c); }, worldPosition.getX() + .5, haut, worldPosition.getZ() + .5); if (!l.addFreshEntity(v)) { enVol = false; emporter(l, u, c); }
+        arrivee = l.getGameTime() + Vaisseau.DESCENTE + 60; prendre = () -> { prendre = null; enVol = false; if (!isRemoved()) emporter(l, u, c); }; v.partir(() -> { if (prendre != null) prendre.run(); }, worldPosition.getX() + .5, haut, worldPosition.getZ() + .5); if (!l.addFreshEntity(v)) prendre.run();
     }
     void emporter(ServerLevel l, UUID u, Contrats.Contrat c) {
         ServerPlayer j = l.getServer().getPlayerList().getPlayer(u); Contrats t = Contrats.de(l.getServer()); List<CadreBE> m = Epreuve.machine(l, worldPosition); if (j == null || m.isEmpty() || t.choisi(u) == null || !t.choisi(u).id().equals(c.id())) { dire("il est reparti sans rien", false); return; }   // parti, démontée entre-temps, ou déjà livrée ailleurs

@@ -87,6 +87,12 @@ public final class Epreuve {
         var m = machine(l, p); if (m.isEmpty()) return "Monte ta machine sur le plateau"; int n = m.stream().mapToInt(b -> b.poses().size()).sum(); if (c.pieces() > 0 && n > c.pieces()) return "Trop grosse : " + n + " pièces, " + c.pieces() + " au plus";
         if (c.watts() > 0) { int w = m.stream().flatMap(b -> b.poses().stream()).mapToInt(x -> { var r = Univers.role(x.pose.id()); return r == null ? 0 : r.watts(); }).sum(); if (w > c.watts()) return "Trop gourmande : " + w + " W, " + c.watts() + " au plus"; } return null;
     }
+    /** Le plus fréquent des ratés : un capteur à côté du reste, sans le toucher. */
+    static boolean decousue(ServerLevel l, BlockPos p) {
+        List<Posee> tout = new ArrayList<>(); var m = machine(l, p); for (CadreBE b : m) for (Posee x : b.poses()) if (!cage(x)) tout.add(x); if (tout.stream().allMatch(Valeurs::source)) return false;
+        for (CadreBE b : m) for (Posee x : b.poses()) if (Valeurs.source(x) && b.relies(x).stream().allMatch(n -> cage(n.p()) || Valeurs.source(n.p()))) return true; return false;
+    }
+    private static boolean cage(Posee x) { return x.pose.id().equals("cubion"); }
     /** L'ordre des cas : chacun au moins une fois, jamais deux fois de suite le même, et jamais le même ordre. Une horloge ne passe pas. */
     static List<Cas> melanger(List<Cas> l, int tours, Random h) {
         if (l.stream().anyMatch(c -> c.attend.contains("son"))) return tourATour(l, tours, h);

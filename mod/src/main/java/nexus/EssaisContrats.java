@@ -65,6 +65,14 @@ public class EssaisContrats {
 
     @GameTest(template = "vide", batch = "contrat4", timeoutTicks = 1200) public static void toujours_allumee_ne_passe_pas(GameTestHelper h) { rater(h, "nuit", machine(LAMPE), "elle éclaire"); }
     @GameTest(template = "vide", batch = "contrat4", timeoutTicks = 1200) public static void eteinte_non_plus(GameTestHelper h) { rater(h, "nuit", machine(VEILLE), "elle est éteinte"); }
+    @GameTest(template = "vide", batch = "contrat4", timeoutTicks = 1200) public static void un_capteur_qui_ne_touche_rien(GameTestHelper h) { rater(h, "nuit", Ensemble.lire(Ensemble.json(JsonParser.parseString(("{'blocs':[{'o':[0,0,0],'pieces':[" + LAMPE.replace("28,0,28", "8,0,8") + "," + VEILLE.replace("30,8,30", "40,0,40") + "]}]}").replace('\'', '"')).getAsJsonObject())), "ne touche rien"); }
+    /** Un clic avec une pièce en main la pose sur le plateau, il ne lance pas l'épreuve. */
+    @GameTest(template = "vide", batch = "contrat5") public static void on_monte_dessus(GameTestHelper h) {
+        ServerPlayer j = EssaisEnsemble.joueur(h); choisir(j, "nuit"); PlateauBE p = plateau(h); BlockPos q = h.absolutePos(P); j.setPos(q.getX() + .5, q.getY() + 1, q.getZ() - 1.5);
+        for (ItemStack s : new ItemStack[]{CadreBE.objet("cubion"), new ItemStack(Items.CHEST), ItemStack.EMPTY}) { var m = net.minecraft.world.InteractionHand.MAIN_HAND; h.assertTrue(p.mot.isEmpty(), "il prend le clic d'avant " + s); j.setItemInHand(m, s); j.gameMode.useItemOn(j, h.getLevel(), j.getItemInHand(m), m, new BlockHitResult(Vec3.atCenterOf(q).add(0, .5, 0), Direction.UP, q, false)); }
+        h.assertBlockPresent(Blocks.CHEST, C);
+        h.assertTrue(p.mot.contains("Monte"), "main vide, il ne répond pas : " + p.mot); partir(j); h.succeed();
+    }
     /** Un OU ne suffit pas quand il demande un ET. */
     @GameTest(template = "vide", batch = "contrat4", timeoutTicks = 2200) public static void l_un_ou_l_autre_ne_suffit_pas(GameTestHelper h) { rater(h, "veilleur", machine(LAMPE, "{'id':'essai:bion-radar','c':[32,8,30],'rot':8}", "{'id':'essai:bion-lumiere-ambiante','c':[28,8,30],'rot':8}"), "elle éclaire"); }
 

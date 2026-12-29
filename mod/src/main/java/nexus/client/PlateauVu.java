@@ -5,6 +5,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.*;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.*;
 import nexus.*;
 
@@ -13,8 +14,8 @@ record PlateauVu(Font f, EntityRenderDispatcher camera) implements BlockEntityRe
     private static final int[] TEINTES = {0xFF6B7490, 0xFFFFFFFF, 0xFF58E88C, 0xFFFF5C5C};
     @Override public void render(PlateauBE e, float p, PoseStack ps, MultiBufferSource b, int l, int o) {
         if (e.notes.length > 0 || !e.mot.isEmpty()) {
-            ps.pushPose(); ps.translate(.5, 3.1, .5); ps.mulPose(camera.cameraOrientation()); ps.scale(.034f, -.034f, .034f); int n = e.notes.length, total = 0; for (int i = 0; i < n; i++) total += f.width(e.signes.get(i)) + 5; int x = -(total - 5) / 2;
-            for (int i = 0; i < n; i++) { String s = e.signes.get(i); ecrire(ps, b, s, x, 0, TEINTES[Math.clamp(e.notes[i], 0, 3)]); if (e.notes[i] == 1) ecrire(ps, b, "_", x + f.width(s) / 2 - 3, 2, 0xFFFF9A3D); x += f.width(s) + 5; }
+            ps.pushPose(); ps.translate(.5, haut(e) + .65, .5); ps.mulPose(camera.cameraOrientation()); ps.scale(.034f, -.034f, .034f); int n = e.notes.length, total = 0; for (int i = 0; i < n; i++) total += f.width(e.signes.get(i)) + 5; int x = -(total - 5) / 2;
+            for (int i = 0; i < n; i++) { String s = e.signes.get(i); ecrire(ps, b, s, x, 0, TEINTES[Math.clamp(e.notes[i], 0, 3)]); if (e.notes[i] == 1) { ps.pushPose(); ps.translate(0, 0, .6f); f.drawInBatch("_", x + f.width(s) / 2f - 3, 2, 0xFFFF9A3D, false, ps.last().pose(), b, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT); ps.popPose(); }; x += f.width(s) + 5; }
             ps.pushPose(); ps.scale(.6f, .6f, 1); ecrire(ps, b, e.mot, -f.width(e.mot) / 2, 22, e.bon ? 0xFFE8ECF8 : 0xFFFF8A7A); ps.popPose(); ps.popPose();
         }
         if (e.nuit) {
@@ -23,7 +24,15 @@ record PlateauVu(Font f, EntityRenderDispatcher camera) implements BlockEntityRe
             v.addVertex(m, a, h, a).setColor(haut); v.addVertex(m, c, h, a).setColor(haut); v.addVertex(m, c, h, c).setColor(haut); v.addVertex(m, a, h, c).setColor(haut);
         }
     }
-    private void ecrire(PoseStack ps, MultiBufferSource b, String s, float x, float y, int c) { f.drawInBatch(s, x, y, c, true, ps.last().pose(), b, Font.DisplayMode.NORMAL, 0x60000000, LightTexture.FULL_BRIGHT); }
+    /** Juste au-dessus de la machine : trop haut, on ne le voit pas de près. */
+    private static double haut(PlateauBE e) { double h = 1; if (e.getLevel() != null) for (BlockPos q : BlockPos.betweenClosed(e.getBlockPos().offset(-1, 1, -1), e.getBlockPos().offset(1, 3, 1))) if (e.getLevel().getBlockEntity(q) instanceof CadreBE b) for (Posee p : b.poses()) h = Math.max(h, q.getY() - e.getBlockPos().getY() + p.pose.boite().maxY); return h; }
+    /** Le fond d'abord, le texte un rien devant : mêlés, l'un cache l'autre. */
+    private void ecrire(PoseStack ps, MultiBufferSource b, String s, float x, float y, int c) {
+        fond(ps, b, s, x, y); ps.pushPose(); ps.translate(0, 0, .6f); f.drawInBatch(s, x, y, c, false, ps.last().pose(), b, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT); ps.popPose();
+    }
+    private void fond(PoseStack ps, MultiBufferSource b, String s, float x, float y) {
+        var v = b.getBuffer(RenderType.textBackground()); var m = ps.last().pose(); float g = x - 2, d = x + f.width(s) + 1, h = y - 2, k = y + 9; for (float[] q : new float[][]{{g, h}, {g, k}, {d, k}, {d, h}}) v.addVertex(m, q[0], q[1], 0).setColor(0x90080A14).setLight(LightTexture.FULL_BRIGHT);
+    }
     @Override public boolean shouldRenderOffScreen(PlateauBE e) { return true; }
     @Override public AABB getRenderBoundingBox(PlateauBE e) { return new AABB(e.getBlockPos()).inflate(3, 5, 3); }
     @Override public int getViewDistance() { return 48; }

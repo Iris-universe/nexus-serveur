@@ -90,7 +90,7 @@ def copier(d, depot, i, nom):
 def poser(d, serveur):
     verifier(d); d = Path(d); s = Path(serveur) / "univers"; t = s.with_name("univers.neuf"); shutil.rmtree(t, ignore_errors=True); t.mkdir()
     shutil.copy(d / "univers.json", t)
-    for g in (*LIBRES, "shaders", "inclus", "data"):
+    for g in (*LIBRES, "shaders", "inclus", "contrats", "data"):
         if (d / g).is_dir(): shutil.copytree(d / g, t / g)
     a = s.with_name("univers.avant"); shutil.rmtree(a, ignore_errors=True)
     if s.exists(): s.rename(a)
