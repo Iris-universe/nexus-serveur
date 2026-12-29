@@ -137,10 +137,12 @@ public final class Nid {
         }
         return c.a.vitrine == null ? null : new Eclaire(c.a.vitrine, null);
     }
-    /** `"tic": {"suit": false}` dans univers.json : on ne lui dit pas où est le joueur. */ static volatile boolean suit = true; /** Pour les bancs : quelqu'un, sans vrai joueur. */ static AABB quelquun;
-    /** Le joueur le plus proche de lui, et l'endroit de cette surface (ou de ce volume) qui en est le plus près, en ‰. */
+    /** `"tic": {"suit": false}` dans univers.json : on ne lui dit pas où est le joueur. */ static volatile boolean suit = true; /** Pour les bancs : des gens, sans vrais joueurs. */ static final Map<UUID, AABB> quelquun = new java.util.concurrent.ConcurrentHashMap<>(); private static final Suivi suivi = new Suivi();
+    /** Ceux qu'il peut voir dans ce monde. */ static Map<UUID, AABB> gens(ServerLevel l) { Map<UUID, AABB> r = new HashMap<>(quelquun); for (ServerPlayer q : l.players()) if (q.isAlive() && !q.isSpectator()) r.put(q.getUUID(), q.getBoundingBox()); return r; }
+    /** À qui le tour (Suivi) ? Dehors comme dans un appareil : il est un seul, le tour aussi. */ static AABB suivre(ServerLevel l, Vec3 lui, Map<UUID, AABB> gens) { Map<UUID, Double> d = new HashMap<>(); gens.forEach((i, b) -> d.put(i, Math.sqrt(b.distanceToSqr(lui)))); UUID q = suivi.choisir(l.getServer().getTickCount() / 20., d); return q == null ? null : gens.get(q); }
+    /** Le joueur dont c'est le tour, et l'endroit de cette surface (ou de ce volume) qui en est le plus près, en ‰. */
     private static JsonObject cible(Lieu c, Eclaire e, int x, int y) {
-        if (!suit || e == null || e.t == null && e.v.genre != HOLOGRAMME && e.v.genre != QUATRE) return null; var ou = e.t == null ? null : e.t.eclaire(x, y); Vec3 lui = ou == null ? c.p : ou.p(); List<AABB> gens = new ArrayList<>(); for (ServerPlayer q : c.l.players()) if (!q.isSpectator() && q.isAlive()) gens.add(q.getBoundingBox()); if (quelquun != null) gens.add(quelquun); AABB j = null; double d = 24 * 24; for (AABB q : gens) { double k = q.distanceToSqr(lui); if (k < d) { d = k; j = q; } } if (j == null) return null; JsonObject r = new JsonObject();
+        if (!suit || e == null || e.t == null && e.v.genre != HOLOGRAMME && e.v.genre != QUATRE) return null; var ou = e.t == null ? null : e.t.eclaire(x, y); Vec3 lui = ou == null ? c.p : ou.p(); AABB j = suivre(c.l, lui, gens(c.l)); if (j == null) return null; JsonObject r = new JsonObject();
         if (e.t != null) { double[] p = e.t.pres(j); if (p == null) return null; r.addProperty("x", (int) Math.round(p[0])); r.addProperty("y", (int) Math.round(p[1])); return r; }
         // dans l'hologramme : 40 × 24 × 28 mm, tourné comme il est dessiné (client/Tic)
         Vec3 q = j.getCenter().add(0, j.getYsize() * .4, 0).subtract(c.t != null || e.v.pose == null ? c.p : Vec3.atLowerCornerOf(e.v.pos).add(e.v.pose.boite().getCenter())); org.joml.Vector3f f = new org.joml.Vector3f(0, 0, 1); if (c.t == null && e.v.pose != null) { Direction k = e.v.pose.dir(); f = k.getAxis() == Direction.Axis.Y ? Rot.q(e.v.pose.rot()).transform(new org.joml.Vector3f(0, 1, 0)) : new org.joml.Vector3f(k.getStepX(), 0, k.getStepZ()); }
@@ -176,7 +178,7 @@ public final class Nid {
         if (invite != null) { try { invite.getOutputStream().close(); if (!invite.waitFor(4, TimeUnit.SECONDS)) invite.destroy(); } catch (IOException | InterruptedException e) { invite.destroy(); } }
         if (ecoute != null) { ecoute.stop(0); ((ExecutorService) ecoute.getExecutor()).shutdownNow(); } ecoute = null; vider();
     }
-    private static void vider() { parOu = ""; fixes = List.of(); sale = true; COURRIER.clear(); RATES.clear(); PUCES.clear(); ROULANTS.clear(); VUS.clear(); tic = null; dernier = lance = 0; apporte = arret = route = false; invite = null; chez = null; bruits = secousses = 0; sonne = secoue = 0; avant = null; ecran = null; TERRAINS.clear(); Promeneur.vider(); maison = null; confiance = null; NidJeu.vider(); MOYENS.clear(); relu = 0; }
+    private static void vider() { suivi.vider(); parOu = ""; fixes = List.of(); sale = true; COURRIER.clear(); RATES.clear(); PUCES.clear(); ROULANTS.clear(); VUS.clear(); tic = null; dernier = lance = 0; apporte = arret = route = false; invite = null; chez = null; bruits = secousses = 0; sonne = secoue = 0; avant = null; ecran = null; TERRAINS.clear(); Promeneur.vider(); maison = null; confiance = null; NidJeu.vider(); MOYENS.clear(); relu = 0; }
 
     // --- parler au nid d'à côté : cette machine seulement, avec la clé -------------------------------------------------------------------
     private static void demande(HttpExchange x) {

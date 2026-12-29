@@ -25,6 +25,8 @@ pub mod choses;
 /// Une forme prise telle quelle dans un moteur de jeu.
 pub mod brut;
 pub mod serveur;
+/// À plusieurs autour de Tic : chacun son tour.
+pub mod suivi;
 /// L'univers entier est un nid de Tic : son corps, ses voisins, ce qu'il sent.
 pub mod tic;
 /// Un monde de blocs, par morceaux qui arrivent et changent en cours de visite.

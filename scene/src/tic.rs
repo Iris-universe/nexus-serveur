@@ -4,7 +4,7 @@
 //! et décide avec lui. Ce fichier répond à ses questions : quelles portes sont ouvertes, ce que son corps a senti, ce qu'il y a autour.
 //! Il lui donne un **corps** dans la physique du lieu ([`Etre`]). L'univers dit ce que ce corps peut faire ; ce qu'il en fait vient de lui.
 //! Ses voisins sont les univers d'où une porte est ouverte ici (`/toile`, redit toutes les 5 s) et en qui on a confiance.
-use crate::{forme::{Dessin, Forme, Matiere, Os, Animation, Piste}, pas::{Commande, Corps, Reglages, SAUT}, serveur::Scene};
+use crate::{forme::{Dessin, Forme, Matiere, Os, Animation, Piste}, pas::{Commande, Corps, Reglages, SAUT}, serveur::Scene, suivi::Suivi};
 use serde_json::{json, Value};
 use std::{collections::{HashMap, HashSet, VecDeque}, io::Write, path::PathBuf, process::{Child, ChildStdin, Command, Stdio}, time::{Duration, Instant}};
 
@@ -38,7 +38,7 @@ pub(crate) struct Nid {
     siens: HashSet<String>, pub cles: HashMap<String, String>, maison: String,
     pub la: bool, pub route: bool, dit: f64, c: Corps, lacet: f32, lieu: usize, etre: Etre, veut: [f64; 3], voulu: f64, avant: ([f64; 3], f64), seuil: Option<Seuil>, cache: bool, geste: u8,
     portes: HashMap<String, Ouverte>, courrier: HashMap<String, VecDeque<Value>>, rates: HashMap<String, f64>, pub arret: bool,
-    gens: Vec<([f64; 3], bool)>, vus: usize, bruit: f64, sources: Vec<([f64; 3], u16, f64, f64)>, sons_lieu: usize,
+    gens: Vec<(u16, [f64; 3], bool)>, suivi: Suivi, vus: usize, bruit: f64, sources: Vec<([f64; 3], u16, f64, f64)>, sons_lieu: usize,
 }
 fn t<'a>(v: &'a Value, k: &str) -> &'a str { v[k].as_str().unwrap_or("") }
 fn loin(a: &[f64; 3], b: &[f64; 3]) -> f64 { ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt() }
@@ -50,7 +50,7 @@ impl Nid {
     pub fn new(moi: &str, prog: PathBuf, d: PathBuf, siens: HashSet<String>, cle: String, port: u16) -> Self {
         let fichier = d.join(format!("{}.json", crate::hote::court(moi))); let cles = std::fs::read(d.join("cles.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
         let garde: Value = std::fs::read(&fichier).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or(Value::Null); let maison = t(&garde, "maison").to_string();
-        Self { moi: moi.into(), cle, port, fichier, prog, enfant: None, lance: None, siens, cles, maison, la: false, route: false, dit: 0.0, c: Corps::default(), lacet: 0.0, lieu: usize::MAX, etre: Etre::default(), veut: [0.0; 3], voulu: 0.0, avant: ([0.0; 3], 0.0), seuil: None, cache: false, geste: 0, portes: HashMap::new(), courrier: HashMap::new(), rates: HashMap::new(), arret: false, gens: vec![], vus: 0, bruit: 0.0, sources: vec![], sons_lieu: usize::MAX }
+        Self { moi: moi.into(), cle, port, fichier, prog, enfant: None, lance: None, siens, cles, maison, la: false, route: false, dit: 0.0, c: Corps::default(), lacet: 0.0, lieu: usize::MAX, etre: Etre::default(), veut: [0.0; 3], voulu: 0.0, avant: ([0.0; 3], 0.0), seuil: None, cache: false, geste: 0, portes: HashMap::new(), courrier: HashMap::new(), rates: HashMap::new(), arret: false, gens: vec![], suivi: Suivi::default(), vus: 0, bruit: 0.0, sources: vec![], sons_lieu: usize::MAX }
     }
     /// Il dort dans notre dossier, ou il y vit.
     pub fn occupe(&self) -> bool { std::fs::read(&self.fichier).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).is_some_and(|v| v["tic"].is_string()) }
@@ -95,7 +95,7 @@ impl Nid {
         let mut sortie = vec![]; for c in o["courrier"].as_array().into_iter().flatten().take(16) { let (u, m) = (t(c, "vers").to_string(), &c["msg"]); if t(m, "t") == "tic" && !(self.sur(&u) && self.portes.values().any(|p| p.univers == u)) { self.pas_parti(&u, m, h); } else { sortie.push((u, m.clone())); } }
         let (ici, la) = (o["ici"] == json!(true), self.la); self.route = o["route"].is_string(); let dt = h - self.avant.1; self.dit = h;
         if ici && !la { // il arrive : par la porte d'où il vient, ou là où on se pose d'habitude
-            self.la = true; self.c = Corps { p: s.depart, ..Default::default() }; self.veut = [0.0; 3]; self.avant = (s.depart, h); let u = t(o, "venu"); if !u.is_empty() && self.portes.values().any(|p| p.univers == u) { self.seuil = self.seuil(u, s, h, false); } }
+            self.la = true; self.suivi = Suivi::default(); self.c = Corps { p: s.depart, ..Default::default() }; self.veut = [0.0; 3]; self.avant = (s.depart, h); let u = t(o, "venu"); if !u.is_empty() && self.portes.values().any(|p| p.univers == u) { self.seuil = self.seuil(u, s, h, false); } }
         if !ici && la { self.la = false; self.veut = [0.0; 3]; self.seuil = if self.route { self.seuil(t(o, "route"), s, h, true) } else { None }; }
         let ouv = self.ouvertes(); let bon: Vec<&String> = ouv.iter().filter(|u| self.sur(u) && self.rates.get(*u).is_none_or(|x| *x < h)).collect();
         let courrier: Vec<Value> = self.courrier.iter_mut().flat_map(|(u, f)| f.drain(..).map(|m| json!({"de": u, "msg": m})).collect::<Vec<_>>()).collect();
@@ -104,10 +104,10 @@ impl Nid {
             let (p, v) = (self.c.p, self.etre.r.marche.max(0.1)); let haut = (self.etre.r.saut.powi(2) / (2.0 * self.etre.r.gravite.max(0.1))).max(0.2);
             // ce que son corps a fait depuis la dernière fois, sur chaque direction : (bougé, repoussé), en centièmes de son plus grand pas
             let axes: Vec<usize> = self.etre.axes.split(',').filter_map(|a| AXES.iter().position(|q| *q == a)).collect(); let fait = |i: usize| { let d = if i == 1 { haut } else { v * dt.clamp(0.2, 3.0) }; let b = ((p[i] - self.avant.0[i]) / d * 100.0).clamp(-100.0, 100.0); let q = self.veut[i]; let b = if (b - q).abs() <= 8.0 { q } else { b }; (b.round(), (b - q).round()) };
-            let mut sens = vec![json!(["personnes", (2 * self.gens.iter().filter(|g| loin(&g.0, &p) < 10.0).count()).min(100)]), json!(["son", self.bruit.min(100.0).round()])]; if self.c.porte != [0.0; 3] { sens.push(json!(["mouvement", 60])); }
+            let mut sens = vec![json!(["personnes", (2 * self.gens.iter().filter(|g| loin(&g.1, &p) < 10.0).count()).min(100)]), json!(["son", self.bruit.min(100.0).round()])]; if self.c.porte != [0.0; 3] { sens.push(json!(["mouvement", 60])); }
             r["moteur"] = json!(axes.iter().map(|i| { let (b, q) = fait(*i); json!([AXES[*i], b, q]) }).collect::<Vec<_>>()); r["sens"] = json!(sens);
-            // le joueur le plus proche, vu de lui : une chose sentie, pas un ordre
-            if let Some(g) = self.gens.iter().filter(|g| loin(&g.0, &p) < ENTEND).min_by(|a, b| loin(&a.0, &p).total_cmp(&loin(&b.0, &p))) { r["suit"] = json!(axes.iter().map(|i| json!([AXES[*i], ((g.0[*i] - p[*i]) / if *i == 1 { haut } else { v } * 100.0).round().clamp(-4000.0, 4000.0)])).collect::<Vec<_>>()); }
+            // une personne, vue de lui, chacune son tour (suivi.rs) : une chose sentie, pas un ordre
+            let l: Vec<(u16, f64)> = self.gens.iter().map(|g| (g.0, loin(&g.1, &p))).collect(); let q = self.suivi.choisir(h, &l); if let Some(g) = self.gens.iter().find(|g| Some(g.0) == q) { r["suit"] = json!(axes.iter().map(|i| json!([AXES[*i], ((g.1[*i] - p[*i]) / if *i == 1 { haut } else { v } * 100.0).round().clamp(-4000.0, 4000.0)])).collect::<Vec<_>>()); }
             self.avant = (p, h); self.veut = [0.0; 3]; self.voulu = h;
             for q in o["bouge"].as_array().into_iter().flatten().take(8) { if let (Some(i), Some(x)) = (AXES.iter().position(|a| q[0] == *a), q[1].as_f64()) { if axes.contains(&i) && x.is_finite() { self.veut[i] = x.clamp(-100.0, 100.0); } } }
         }
@@ -117,8 +117,8 @@ impl Nid {
     // ── son corps, soixante fois par seconde ──
     /// Un bruit vient de naître là.
     pub fn entendre(&mut self, v: &Value) { if !self.la || v["t"] != "e" { return; } for s in v["s"].as_array().into_iter().flatten() { let portee = s[3].as_f64().unwrap_or(0.0); if let Some(p) = trois(&s[1]) { if loin(&p, &self.c.p) < portee.min(ENTEND) { self.bruit = (self.bruit + 40.0 * s[2].as_f64().unwrap_or(0.0)).min(100.0); } } } }
-    /// `gens` : où sont les visiteurs de ce lieu, et s'ils marchent. `marche` : un pas dans la physique d'ici.
-    pub fn tour(&mut self, h: f64, lieu: usize, s: &Scene, gens: Vec<([f64; 3], bool)>, vus: usize, allures: &HashMap<u16, f64>, marche: &mut dyn FnMut(&mut Corps, &Commande, &Reglages)) {
+    /// `gens` : les visiteurs de ce lieu, où ils sont, et s'ils marchent. `marche` : un pas dans la physique d'ici.
+    pub fn tour(&mut self, h: f64, lieu: usize, s: &Scene, gens: Vec<(u16, [f64; 3], bool)>, vus: usize, allures: &HashMap<u16, f64>, marche: &mut dyn FnMut(&mut Corps, &Commande, &Reglages)) {
         self.gens = gens; self.vus = vus; self.portes.retain(|_, p| p.fin > h);
         if lieu != self.lieu { self.lieu = lieu; self.etre = s.tic.clone(); self.c = Corps { p: s.depart, ..Default::default() }; self.avant = (s.depart, h); self.seuil = None; }
         if self.sons_lieu != lieu { self.sons_lieu = lieu; self.sources = s.decor["sources"].as_array().into_iter().flatten().filter_map(|x| Some((trois(&x["p"])?, x["h"].as_u64().unwrap_or(0) as u16, x["volume"].as_f64().unwrap_or(1.0), x["portee"].as_f64().unwrap_or(8.0)))).collect(); }
@@ -127,7 +127,7 @@ impl Nid {
             let k = ((h - q.t0) / if q.sort { SORTIE } else { PASSAGE }).clamp(0.0, 1.0); self.cache = h < q.t0; let d = if q.sort { 1.2 - 1.6 * k } else { -0.4 + 1.6 * k }; let (x, z) = (q.yaw.sin(), -q.yaw.cos()); /* du côté qu'on voit par la porte, de l'autre monde */ self.c = Corps { p: if let Some(a) = q.de { std::array::from_fn(|i| a[i] + (q.p[i] + [x * -0.4, 0.02, z * -0.4][i] - a[i]) * k) } else { [q.p[0] + x * d, q.p[1] + 0.02, q.p[2] + z * d] }, sol: true, ..Default::default() }; self.lacet = if q.sort { q.yaw as f32 } else { (q.yaw + std::f64::consts::PI) as f32 }; self.geste = 1; self.avant = (self.c.p, h);
             if k >= 1.0 { self.seuil = None; } return; }
         if !self.la { return; }
-        let proches = self.gens.iter().filter(|g| g.1 && loin(&g.0, &self.c.p) < 8.0).count(); let ambiant = self.sources.iter().filter(|q| q.1 == 0 || allures.get(&q.1).is_some_and(|v| *v != 0.0)).map(|q| 60.0 * q.2 * (1.0 - loin(&q.0, &self.c.p) / q.3)).fold(0.0, f64::max); self.bruit = self.bruit.max(ambiant).max(15.0 * proches.min(3) as f64);
+        let proches = self.gens.iter().filter(|g| g.2 && loin(&g.1, &self.c.p) < 8.0).count(); let ambiant = self.sources.iter().filter(|q| q.1 == 0 || allures.get(&q.1).is_some_and(|v| *v != 0.0)).map(|q| 60.0 * q.2 * (1.0 - loin(&q.0, &self.c.p) / q.3)).fold(0.0, f64::max); self.bruit = self.bruit.max(ambiant).max(15.0 * proches.min(3) as f64);
         if h - self.voulu > 2.5 { self.veut = [0.0; 3]; }
         let (x, z) = (self.veut[0] / 100.0, self.veut[2] / 100.0); let n = x.hypot(z).min(1.0); if n > 0.02 { self.lacet = (-x).atan2(z) as f32; }
         let mut r = self.etre.r.clone(); let haut = self.veut[1] / 100.0; r.saut *= haut.max(0.0).sqrt(); let k = Commande { avance: (n * 127.0).round() as i8, boutons: if haut > 0.05 && r.saut > 0.0 { SAUT } else { 0 }, lacet: self.lacet, ..Default::default() };
@@ -177,6 +177,11 @@ mod essais {
         vivre(&mut n, &s, &mut t, 4.0, json!([["x", -100], ["y", 100]])); assert!(n.vu().unwrap().p[0] < -3.0, "en sautant, il la passe"); vivre(&mut n, &s, &mut t, 30.0, json!([["x", -100]])); assert!(n.vu().unwrap().p[1] > -30.0, "tombé du monde, il repart");
     }
     #[test] fn sans_ordre_il_ne_bouge_pas() { let (s, mut n, mut t) = (scene(), nid(), 0.0); vivre(&mut n, &s, &mut t, 5.0, json!([])); assert_eq!(n.vu().unwrap().p, [0.0; 3]); }
+    #[test] fn a_plusieurs_chacune_son_tour() {
+        let (s, mut n) = (scene(), nid()); let gens = vec![(4, [4.0, 0.0, 10.0], false), (9, [4.0, 0.0, -12.0], false)]; let (mut t, mut pres, mut qui, mut dir) = (0.0, [0; 2], vec![], [0.0; 2]);
+        for _ in 0..180 { let r = n.repondre(&json!({"ici": true, "bouge": [["x", dir[0]], ["z", dir[1]]]}), &s, t).0; if let Some(z) = r["suit"][2][1].as_f64() { let q = if (n.c.p[2] + z / 100.0 * 2.2 - 10.0).abs() < 0.1 { 4 } else { 9 }; if qui.last() != Some(&q) { qui.push(q); } dir = [r["suit"][0][1].as_f64().unwrap(), z]; } for (i, g) in gens.iter().enumerate() { if loin(&g.1, &n.c.p) < 2.0 { pres[i] += 1; } } for _ in 0..60 { t += 1.0 / 60.0; n.tour(t, 0, &s, gens.clone(), 2, &HashMap::new(), &mut |c, k, g| pas::pas(c, k, g, &s.boites, &|_| 0.0)); } }
+        assert_eq!(qui, [4, 9, 4, 9], "la plus proche, puis l'autre"); assert!(pres.iter().all(|x| *x > 40), "il a tenu compagnie aux deux : {pres:?}");
+    }
     #[test] fn les_portes_sont_ses_voisins() {
         let (s, mut n) = (scene(), nid()); let porte = |q: &str| json!({"paire": q, "ou": {"dimension": "scene:p"}}); let tic = |m: &str| json!({"t": "tic", "h": "00000000000000aa", "maison": m}); let sort = |u: &str| json!({"ici": false, "courrier": [{"vers": u, "msg": {"t": "tic", "h": "00000000000000bb"}}]});
         assert!(!n.recevoir("inconnu", &tic("inconnu")), "sans porte, il n'entre pas"); assert!(n.porte("inconnu", &porte(P), 0.0) && n.porte("ami", &porte(Q), 0.0) && !n.porte("voleur", &porte(P), 0.0));
