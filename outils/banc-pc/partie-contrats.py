@@ -30,7 +30,7 @@ def acheter(*noms):
 def monter(*capteurs, face=True):
     """Le cubion sur le plateau, ses capteurs dedans, la face contre lui."""
     aller(2.5, 67, -20.6); case("cubion"); H.vers(2.5, 68, -18.5); time.sleep(.3); o("utilise"); time.sleep(.6)
-    for i, c in enumerate(capteurs): case(c); H.vers(2.55, 68.125, -18.93) if i == 0 else H.vers(2.55, 68.06, -18.61); time.sleep(.3); o("utilise"); time.sleep(.6)
+    for i, c in enumerate(capteurs): case(c); H.vers(2.55, 68.125, -18.93) if i == 0 else H.vers(2.56, 68.125, -18.497); time.sleep(.3); o("utilise"); time.sleep(.6)
     if face: case("face_rgb"); H.vers(2.508, 68.06, -18.5); time.sleep(.3); o("utilise"); time.sleep(.6)
     print("        ", re.findall(r'id: "([^"]+)"', r("data get block 2 68 -19 poses")[0]))
 def essayer(nom):

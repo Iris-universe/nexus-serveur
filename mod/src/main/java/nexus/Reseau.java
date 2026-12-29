@@ -589,7 +589,7 @@ public final class Reseau {
         return false;
     }
     /** L'écran s'ouvre sur les demandes du vaisseau. */
-    static void ouvrirContrats(ServerPlayer j, String mot) { ouvrirMagasin(j, mot, true); }
+    static void ouvrirContrats(ServerPlayer j, String mot) { if (!j.connection.hasChannel(MagasinVu.T)) return; ouvrirMagasin(j, mot, true); }
     static void ouvrirMagasin(ServerPlayer j, String mot) { ouvrirMagasin(j, mot, false); }
     private static void ouvrirMagasin(ServerPlayer j, String mot, boolean contrats) {
         Banque b = Banque.de(j.server); long t = j.server.overworld().getGameTime();

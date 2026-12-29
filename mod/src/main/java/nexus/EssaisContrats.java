@@ -65,7 +65,7 @@ public class EssaisContrats {
 
     @GameTest(template = "vide", batch = "contrat4", timeoutTicks = 1200) public static void toujours_allumee_ne_passe_pas(GameTestHelper h) { rater(h, "nuit", machine(LAMPE), "elle éclaire"); }
     @GameTest(template = "vide", batch = "contrat4", timeoutTicks = 1200) public static void eteinte_non_plus(GameTestHelper h) { rater(h, "nuit", machine(VEILLE), "elle est éteinte"); }
-    @GameTest(template = "vide", batch = "contrat4", timeoutTicks = 1200) public static void un_capteur_qui_ne_touche_rien(GameTestHelper h) { rater(h, "nuit", Ensemble.lire(Ensemble.json(JsonParser.parseString(("{'blocs':[{'o':[0,0,0],'pieces':[" + LAMPE.replace("28,0,28", "8,0,8") + "," + VEILLE.replace("30,8,30", "40,0,40") + "]}]}").replace('\'', '"')).getAsJsonObject())), "ne touche rien"); }
+    @GameTest(template = "vide", batch = "contrat4", timeoutTicks = 1200) public static void un_capteur_qui_ne_touche_rien(GameTestHelper h) { rater(h, "nuit", Ensemble.lire(Ensemble.json(JsonParser.parseString(("{'blocs':[{'o':[0,0,0],'pieces':[" + LAMPE.replace("28,0,28", "8,0,8") + "," + VEILLE.replace("30,8,30", "40,0,40") + "]}]}").replace('\'', '"')).getAsJsonObject())), "relié à rien"); }
     /** Un clic avec une pièce en main la pose sur le plateau, il ne lance pas l'épreuve. */
     @GameTest(template = "vide", batch = "contrat5") public static void on_monte_dessus(GameTestHelper h) {
         ServerPlayer j = EssaisEnsemble.joueur(h); choisir(j, "nuit"); PlateauBE p = plateau(h); BlockPos q = h.absolutePos(P); j.setPos(q.getX() + .5, q.getY() + 1, q.getZ() - 1.5);
@@ -110,6 +110,11 @@ public class EssaisContrats {
     @GameTest(template = "vide", batch = "contrat5") public static void le_colis_se_pose_a_sa_hauteur(GameTestHelper h) {
         h.setBlock(new BlockPos(3, 0, 3), Blocks.STONE); BlockPos f = new BlockPos(3, 2, 3); h.setBlock(f, Blocks.OAK_LEAVES); h.assertTrue(Magasin.sol(h.getLevel(), h.absolutePos(f.above())).equals(h.absolutePos(f.above())), "pas sur l'arbre : " + Magasin.sol(h.getLevel(), h.absolutePos(f.above())) + " pour " + h.absolutePos(f.above()));
         h.succeed();   // une commande ordinaire, elle, va par terre : le plafond des essais empêche de le voir ici
+    }
+    /** « De ta main » et « Rallumer le passage » se jugent sur un geste, et ce qui est prêté existe vraiment. */
+    @GameTest(template = "vide", batch = "contrat6") public static void juge_sur_un_geste(GameTestHelper h) {
+        for (String id : List.of("invention", "portail")) { ServerPlayer j = EssaisEnsemble.joueur(h); var d = choisir(j, id); var c = Contrats.tous().get(id); Banque b = Banque.de(j.server); long avant = b.solde(j.getUUID()); Progres.fait(j, "aimanter"); h.assertFalse(d.faits.contains(id), "un autre geste suffit"); Progres.fait(j, c.geste()); h.assertTrue(d.faits.contains(id) && b.solde(j.getUUID()) - avant == c.paie(), id + " : " + d.faits); Progres.fait(j, c.geste()); h.assertTrue(b.solde(j.getUUID()) - avant == c.paie(), "payé deux fois"); partir(j); }
+        for (var c : Contrats.tous().values()) for (String k : c.pret().keySet()) h.assertFalse(CadreBE.objet(k).isEmpty(), c.id() + " prête " + k + ", qui n'existe pas"); h.succeed();
     }
     @GameTest(template = "vide", batch = "contrat6") public static void a_deux_on_partage(GameTestHelper h) {
         ServerPlayer a = EssaisEnsemble.joueur(h), b = EssaisEnsemble.joueur(h); Contrats k = Contrats.de(a.server); Banque q = Banque.de(a.server); long x = q.solde(a.getUUID()), y = q.solde(b.getUUID()); var c = Contrats.tous().get("nuit"); k.dossier(b.getUUID()).choix = "nuit"; k.livrer(a, c, c.paie(), List.of(b));
