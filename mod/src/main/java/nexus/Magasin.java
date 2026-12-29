@@ -60,6 +60,11 @@ public final class Magasin {
         return null;
     }
 
+    /** Où il se pose : par terre. Avec une hauteur (celle du joueur), au plus près d'elle : sur le feuillage s'il est dans un arbre, sur le toit s'il est dessus. */
+    static BlockPos sol(ServerLevel l, BlockPos ou) {
+        if (ou.getY() != 0) for (int n = 0; n < 24; n++) { BlockPos p = ou.above(n % 2 == 0 ? -n / 2 : n / 2 + 1); if (l.getBlockState(p).canBeReplaced() && l.getFluidState(p).isEmpty() && !l.getBlockState(p.below()).getCollisionShape(l, p.below()).isEmpty() && l.getBlockState(p.above()).canBeReplaced()) return p; }
+        return l.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, ou);
+    }
     /** Une fois par seconde : les commandes prêtes dont l'endroit est chargé. Rien n'est chargé exprès. */
     static void tour(MinecraftServer s) {
         if (s.getTickCount() % 20 != 0) return;
@@ -69,7 +74,7 @@ public final class Magasin {
             if (t < c.prete() || EN_VOL.contains(c.id())) continue;
             ServerLevel l = s.getLevel(c.monde());
             if (l == null || !l.isPositionEntityTicking(c.ou())) continue;
-            int y = l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, c.ou().getX(), c.ou().getZ());
+            int y = sol(l, c.ou()).getY();
             Vaisseau v = new Vaisseau(Registre.VAISSEAU.get(), l);
             v.partir(c.id(), c.ou().getX() + 0.5, y, c.ou().getZ() + 0.5);
             if (l.addFreshEntity(v)) EN_VOL.add(c.id());
@@ -80,7 +85,7 @@ public final class Magasin {
         Banque b = Banque.de(l.getServer());
         Banque.Commande c = b.commandes.stream().filter(k -> k.id().equals(id)).findFirst().orElse(null);
         if (c == null) return true;
-        BlockPos p = l.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, c.ou());
+        BlockPos p = sol(l, c.ou());
         while (p.getY() < l.getMaxBuildHeight() && !l.getBlockState(p).canBeReplaced()) p = p.above();
         if (p.getY() >= l.getMaxBuildHeight() || !l.setBlockAndUpdate(p, Registre.COLIS.get().defaultBlockState())) return false;
         if (l.getBlockEntity(p) instanceof ColisBE k) k.remplir(c.a(), c.panier());

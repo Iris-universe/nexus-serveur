@@ -54,7 +54,7 @@ public class EssaisContrats {
     @GameTest(template = "vide", batch = "contrat1", timeoutTicks = 1500) public static void il_gele(GameTestHelper h) { livrer(h, "givre", j -> poser(h, j, machine(LAMPE, "{'id':'essai:bion-air','c':[30,8,30],'rot':8,'r':'{seuil:0,sous:1b}'}").objet(), C)); }
     @GameTest(template = "vide", batch = "contrat2", timeoutTicks = 1500) public static void le_portier(GameTestHelper h) { livrer(h, "gardien", j -> poser(h, j, machine(RADAR, "{'id':'essai:bion-buzzer','c':[28,8,30],'rot':8}").objet(), C)); }
     @GameTest(template = "vide", batch = "contrat2", timeoutTicks = 1500) public static void cent_watts(GameTestHelper h) { livrer(h, "courant", j -> poser(h, j, CadreBE.objet("=essai:coin-energie"), C)); }
-    @GameTest(template = "vide", batch = "contrat2", timeoutTicks = 2200) public static void rien_ne_traine(GameTestHelper h) { livrer(h, "ranger", j -> { poser(h, j, CadreBE.objet("=essai:aimant-a-fer"), C); h.setBlock(C.south(), Blocks.CHEST); h.setBlock(C.north().below(), Blocks.STONE); }); }
+    @GameTest(template = "vide", batch = "contrat2", timeoutTicks = 2200) public static void rien_ne_traine(GameTestHelper h) { livrer(h, "ranger", j -> { poser(h, j, CadreBE.objet("=essai:aimant-a-fer"), C); h.setBlock(C.south(), Blocks.CHEST); for (int x = -2; x <= 2; x++) for (int z = 1; z <= 3; z++) h.setBlock(P.offset(x, 0, -z), Blocks.STONE); }); }
     /** La nuit ET quelqu'un, avec trois fois rien : deux capteurs à l'envers dans un cubion (le jour OU personne), une torche de redstone qui dit le contraire, une lampe. */
     @GameTest(template = "vide", batch = "contrat2", timeoutTicks = 2200) public static void le_veilleur_de_nuit(GameTestHelper h) {
         livrer(h, "veilleur", j -> { poser(h, j, machine("{'id':'essai:bion-radar','c':[32,8,30],'rot':8,'r':'{seuil:0,sous:1b}'}", "{'id':'essai:bion-lumiere-ambiante','c':[28,8,30],'rot':8,'r':'{seuil:7,sous:0b}'}").objet(), C); h.setBlock(P.east(), Blocks.STONE); h.setBlock(C.east(), Blocks.REDSTONE_WIRE); h.setBlock(C.east(2), Blocks.STONE); h.setBlock(C.east(2).above(), Blocks.REDSTONE_TORCH); h.setBlock(C.east(2).above(2), Blocks.REDSTONE_LAMP); });
@@ -105,6 +105,11 @@ public class EssaisContrats {
     @GameTest(template = "vide", batch = "contrat6") public static void qui_jouait_avant_garde_ses_rayons(GameTestHelper h) {
         ServerPlayer neuf = EssaisEnsemble.joueur(h), vieux = EssaisEnsemble.joueur(h); Contrats k = Contrats.de(neuf.server); Banque b = Banque.de(neuf.server); b.solde(neuf.getUUID()); b.donner(vieux.getUUID(), 40); var x = k.dossier(neuf.getUUID()); var y = k.dossier(vieux.getUUID()); Contrats.ancien(neuf.server, neuf.getUUID(), x); Contrats.ancien(vieux.server, vieux.getUUID(), y);
         h.assertTrue(x.rayons.isEmpty(), "le nouveau a déjà tout"); h.assertTrue(y.rayons.size() == Famille.values().length, "l'ancien perd des rayons"); partir(neuf); partir(vieux); h.succeed();
+    }
+    /** Apparu dans un arbre, il a son colis sur le feuillage, à sa hauteur, pas au pied. */
+    @GameTest(template = "vide", batch = "contrat5") public static void le_colis_se_pose_a_sa_hauteur(GameTestHelper h) {
+        h.setBlock(new BlockPos(3, 0, 3), Blocks.STONE); BlockPos f = new BlockPos(3, 2, 3); h.setBlock(f, Blocks.OAK_LEAVES); h.assertTrue(Magasin.sol(h.getLevel(), h.absolutePos(f.above())).equals(h.absolutePos(f.above())), "pas sur l'arbre : " + Magasin.sol(h.getLevel(), h.absolutePos(f.above())) + " pour " + h.absolutePos(f.above()));
+        h.succeed();   // une commande ordinaire, elle, va par terre : le plafond des essais empêche de le voir ici
     }
     @GameTest(template = "vide", batch = "contrat6") public static void a_deux_on_partage(GameTestHelper h) {
         ServerPlayer a = EssaisEnsemble.joueur(h), b = EssaisEnsemble.joueur(h); Contrats k = Contrats.de(a.server); Banque q = Banque.de(a.server); long x = q.solde(a.getUUID()), y = q.solde(b.getUUID()); var c = Contrats.tous().get("nuit"); k.dossier(b.getUUID()).choix = "nuit"; k.livrer(a, c, c.paie(), List.of(b));

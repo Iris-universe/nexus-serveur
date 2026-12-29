@@ -82,7 +82,7 @@ public final class Contrats extends SavedData {
         Contrats t = de(j.server); Dossier d = t.dossier(j.getUUID()); if (id.isEmpty()) { d.choix = ""; t.setDirty(); return null; } Contrat c = t.offres(j.getUUID()).stream().filter(x -> x.id.equals(id)).findFirst().orElse(null); if (c == null) return "Il ne le demande plus";
         d.choix = id; t.setDirty(); if (!c.pret.isEmpty() && d.prets.add(id)) { BlockPos p = j.blockPosition().relative(j.getDirection().getClockWise(), 2); envoyer(j, c.pret, p, 10); } return null;
     }
-    private static void envoyer(ServerPlayer j, Map<String, Integer> l, BlockPos p, int secondes) { Banque b = Banque.de(j.server); b.commandes.add(new Banque.Commande(UUID.randomUUID(), j.getUUID(), j.serverLevel().dimension(), new BlockPos(p.getX(), 0, p.getZ()), j.server.overworld().getGameTime() + 20L * secondes, new LinkedHashMap<>(l))); b.setDirty(); }
+    private static void envoyer(ServerPlayer j, Map<String, Integer> l, BlockPos p, int secondes) { Banque b = Banque.de(j.server); b.commandes.add(new Banque.Commande(UUID.randomUUID(), j.getUUID(), j.serverLevel().dimension(), new BlockPos(p.getX(), j.getBlockY(), p.getZ()), j.server.overworld().getGameTime() + 20L * secondes, new LinkedHashMap<>(l))); b.setDirty(); }
 
     /** Montée par lui, elle est payée ce qu'il a dit. Achetée toute faite : la moitié, mais jamais moins que ce qu'elle a coûté. */
     int paie(UUID u, Contrat c, Ensemble e) { if (e != null) for (var d : Ensembles.tous().values()) if (d.prix() > 0 && dossier(u).achetes.contains(d.id()) && d.ensemble() instanceof Ensemble x && x.materiaux().equals(e.materiaux())) return Math.min(c.paie, Math.max(c.paie / 2, d.prix())); return c.paie; }
@@ -119,7 +119,7 @@ public final class Contrats extends SavedData {
     /** Sous ses yeux, là où le sol est à peu près au même niveau que lui. */
     private static BlockPos devant(ServerPlayer j) {
         ServerLevel l = j.serverLevel(); BlockPos p = j.blockPosition(), mieux = p.relative(j.getDirection(), 4); int m = 99; Direction d = j.getDirection();
-        for (Direction v : new Direction[]{d, d.getClockWise(), d.getCounterClockWise(), d.getOpposite()}) for (int n = 5; n >= 3; n--) { BlockPos q = p.relative(v, n); int y = l.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, q.getX(), q.getZ()), e = Math.abs(y - p.getY()) * 2 + (v == d ? 0 : v == d.getOpposite() ? 3 : 2) + (l.canSeeSky(new BlockPos(q.getX(), Math.max(y, p.getY() + 1), q.getZ())) ? 0 : 4); if (!l.getFluidState(new BlockPos(q.getX(), y - 1, q.getZ())).isEmpty()) e += 20; if (e < m) { m = e; mieux = q; } } return mieux;
+        for (Direction v : new Direction[]{d, d.getClockWise(), d.getCounterClockWise(), d.getOpposite()}) for (int n = 5; n >= 3; n--) { BlockPos q = p.relative(v, n); int y = Magasin.sol(l, q).getY(), e = Math.abs(y - p.getY()) * 2 + (v == d ? 0 : v == d.getOpposite() ? 3 : 2) + (l.canSeeSky(new BlockPos(q.getX(), Math.max(y, p.getY() + 1), q.getZ())) ? 0 : 4); if (!l.getFluidState(new BlockPos(q.getX(), y - 1, q.getZ())).isEmpty()) e += 20; if (e < m) { m = e; mieux = q; } } return mieux;
     }
 
     // --- ce qu'on montre au joueur ----------------------------------------------------------------------------------------------------------------------
