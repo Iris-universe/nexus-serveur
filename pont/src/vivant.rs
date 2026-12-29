@@ -20,7 +20,7 @@ const FORMES: usize = 500; const IMAGES: usize = 250; const FIXES: usize = 100_0
 type P = Arc<Mutex<Partage>>;
 /// Une forme rangée : son rang dans `decor.choses`, et quels os du moteur elle a gardés.
 struct Rangee { nom: String, chose: u16, os: Vec<usize> }
-pub struct Vivant { p: P, fin: Arc<tokio::sync::Notify>, texte: CString, venus: Vec<Visiteur>, o: Value, origine: [f64; 3], yaw: f64, scene: Option<Scene>, formes: Vec<Rangee>, images: Vec<String>, sons: usize, fixes: Vec<Value>, lumieres: Vec<Value>, cibles: Vec<Value>, tri: Vec<[[f64; 3]; 3]>, monde: *const Monde, visees: Arc<Mutex<Vec<(String, [f64; 3], f64)>>> }
+pub struct Vivant { p: P, fin: Arc<tokio::sync::Notify>, texte: CString, venus: Vec<Visiteur>, o: Value, origine: [f64; 3], yaw: f64, scene: Option<Scene>, formes: Vec<Rangee>, images: Vec<String>, sons: usize, fixes: Vec<Value>, lumieres: Vec<Value>, cibles: Vec<Value>, tri: Vec<[[f64; 3]; 3]>, boites: Vec<Boite>, monde: *const Monde, visees: Arc<Mutex<Vec<(String, [f64; 3], f64)>>> }
 
 fn liste<'a, T>(p: *const T, n: u32) -> &'a [T] { if p.is_null() || n == 0 { &[] } else { unsafe { std::slice::from_raw_parts(p, n as usize) } } }
 fn a(x: f64) -> f64 { (x * 1e4).round() / 1e4 }
@@ -61,7 +61,7 @@ impl Univers for Chez {
 #[no_mangle] pub extern "C" fn nx_vivant_creer(m: *mut Monde, options: *const c_char) -> *mut Vivant { let monde = m as *const Monde; sur(m, ptr::null_mut(), |_| {
     let o: Value = serde_json::from_str(texte(options)).unwrap_or(Value::Null); let n = |i: usize| o["porte"][i].as_f64().filter(|x| x.is_finite()).unwrap_or(0.0); let origine = [n(0), n(1), n(2)]; let yaw = o["yaw"].as_f64().filter(|x| x.is_finite()).unwrap_or(0.0).rem_euclid(360.0);
     let mut scene = Scene::default(); scene.formes.insert("voyageur".into(), monde::voyageur());
-    Box::into_raw(Box::new(Vivant { p: Default::default(), fin: Default::default(), texte: Default::default(), venus: vec![], o, origine, yaw, scene: Some(scene), formes: vec![], images: vec![], sons: 0, fixes: vec![], lumieres: vec![], cibles: vec![], tri: vec![], monde, visees: Default::default() })) }) }
+    Box::into_raw(Box::new(Vivant { p: Default::default(), fin: Default::default(), texte: Default::default(), venus: vec![], o, origine, yaw, scene: Some(scene), formes: vec![], images: vec![], sons: 0, fixes: vec![], lumieres: vec![], cibles: vec![], tri: vec![], boites: vec![], monde, visees: Default::default() })) }) }
 
 /// Quatre octets par point. Rend son numéro, ou −1 si la scène est pleine. Se donne aussi pendant la partie.
 #[no_mangle] pub extern "C" fn nx_vivant_image(v: *mut Vivant, l: u32, h: u32, rgba: *const u8) -> i32 { sur(v, -1, |v| {
@@ -80,6 +80,8 @@ impl Univers for Chez {
 fn quaternion(m: [f32; 9]) -> [f32; 4] { let t = m[0] + m[4] + m[8]; nexus_scene::forme::droit(if t > 0.0 { let s = (t + 1.0).sqrt() * 2.0; [(m[7] - m[5]) / s, (m[2] - m[6]) / s, (m[3] - m[1]) / s, s / 4.0] } else if m[0] > m[4] && m[0] > m[8] { let s = (1.0 + m[0] - m[4] - m[8]).sqrt() * 2.0; [s / 4.0, (m[1] + m[3]) / s, (m[2] + m[6]) / s, (m[7] - m[5]) / s] } else if m[4] > m[8] { let s = (1.0 + m[4] - m[0] - m[8]).sqrt() * 2.0; [(m[1] + m[3]) / s, s / 4.0, (m[5] + m[7]) / s, (m[2] - m[6]) / s] } else { let s = (1.0 + m[8] - m[0] - m[4]).sqrt() * 2.0; [(m[2] + m[6]) / s, (m[5] + m[7]) / s, s / 4.0, (m[3] - m[1]) / s] }) }
 /// Les murs et les sols qui ne bougent pas : des triangles, neuf nombres chacun, déjà à leur place. Avant l'ouverture.
 #[no_mangle] pub extern "C" fn nx_vivant_murs(v: *mut Vivant, t: *const f32, n: u32) { sur(v, (), |v| { if v.ouvert() { return; } for t in liste(t, n * 9).chunks_exact(9) { if t.iter().all(|x| x.is_finite() && x.abs() < 1e5) { v.tri.push([0, 3, 6].map(|k| v.ici([t[k], t[k + 1], t[k + 2]]))); } } }) }
+/// Des murs déjà en boîtes, droites dans les axes du monde : six nombres chacune, le coin bas puis le coin haut. Pour un moteur qui sait tailler lui-même ses grands sols, au pas qu'il veut. S'ajoutent aux triangles. Avant l'ouverture.
+#[no_mangle] pub extern "C" fn nx_vivant_boites(v: *mut Vivant, b: *const f32, n: u32) { sur(v, (), |v| { if v.ouvert() { return; } for b in liste(b, n * 6).chunks_exact(6) { if v.boites.len() >= monde::BOITES * 2 { return; } if b.iter().all(|x| x.is_finite() && x.abs() < 1e5) && (0..3).all(|i| b[i] < b[i + 3]) { let x = Boite { a: v.ici([b[0], b[1], b[2]]), b: v.ici([b[3], b[4], b[5]]), h: 0, dir: [0.0; 3] }; v.boites.push(x); } } }) }
 #[no_mangle] pub extern "C" fn nx_vivant_lumiere(v: *mut Vivant, l: *const CLumiere) { if l.is_null() { return; } let l = unsafe { *l }; sur(v, (), |v| { if v.lumieres.len() < 500 { let p = if l.soleil != 0 { l.p.map(|x| x as f64) } else { v.ici(l.p) }.map(a); v.lumieres.push(json!({"genre": if l.soleil != 0 { "soleil" } else { "point" }, if l.soleil != 0 { "dir" } else { "p" }: p, "couleur": l.couleur.map(|x| x.clamp(0.0, 1.0)), "force": l.force, "portee": l.portee})); } }) }
 /// Une voix, 16 bits. Rend son numéro, ou −1. Avant l'ouverture.
 #[no_mangle] pub extern "C" fn nx_vivant_son(v: *mut Vivant, hz: u32, ondes: *const i16, n: u32) -> i32 { sur(v, -1, |v| { let i = v.sons; if i >= 200 || n == 0 { return -1; } let Some(s) = &mut v.scene else { return -1 }; s.sons.insert(format!("s{i:03}"), brut::wav(hz, liste(ondes, n))); v.sons += 1; i as i32 }) }
@@ -95,9 +97,9 @@ fn quaternion(m: [f32; 9]) -> [f32; 4] { let t = m[0] + m[4] + m[8]; nexus_scene
     s.decor = json!({"instances": std::mem::take(&mut v.fixes), "lumieres": v.lumieres, "cibles": v.cibles, "choses": v.formes.iter().map(|f| f.nom.clone()).collect::<Vec<_>>()}); for k in ["ciel", "brouillard"] { if o[k].is_object() { s.decor[k] = o[k].clone(); } }
     // l'image du ciel : le rang d'une nx_vivant_image
     if let Some(n) = o["ciel"]["image"].as_u64() { match v.images.get(n as usize) { Some(i) => s.decor["ciel"]["image"] = json!(i), None => { s.decor["ciel"].as_object_mut().unwrap().remove("image"); } } }
-    let (p, fin, tri, origine, visees, salon, seul) = (v.p.clone(), v.fin.clone(), std::mem::take(&mut v.tri), v.origine, v.visees.clone(), m.salon.clone(), m.seul || o["seul"] == json!(true));
+    let (p, fin, (tri, donnees), origine, visees, salon, seul) = (v.p.clone(), v.fin.clone(), (std::mem::take(&mut v.tri), std::mem::take(&mut v.boites)), v.origine, v.visees.clone(), m.salon.clone(), m.seul || o["seul"] == json!(true));
     m.rt.spawn(async move { let q = p.clone(); let r: Result<(), String> = async {
-        let (boites, gros) = tokio::task::spawn_blocking(move || monde::solides(&tri, Some([0.0, 0.0]))).await.map_err(|e| e.to_string())??; if monde::sol(&boites, [0.0; 3], 1.5).is_none() { return Err("la porte n'est pas posée sur un sol".into()); }
+        let (boites, gros) = tokio::task::spawn_blocking(move || -> Result<_, String> { let (mut b, gros) = if tri.is_empty() { (vec![], 0.0) } else { monde::solides(&tri, Some([0.0, 0.0])).map_err(|e| e.to_string())? }; b.extend(donnees); Ok((b, gros)) }).await.map_err(|e| e.to_string())??; if monde::sol(&boites, [0.0; 3], 1.5).is_none() { return Err("la porte n'est pas posée sur un sol".into()); }
         // de grosses boîtes font de hautes marches d'une pente douce : on les monte sans sauter
         if gros >= 0.75 { s.reglages.marche_haute = s.reglages.marche_haute.max(gros * 0.6); }
         // le plus haut sol sous un corps, à un mètre près : dans une pente, on naît dessus, jamais dedans

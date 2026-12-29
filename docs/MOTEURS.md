@@ -25,6 +25,7 @@ Une fois, à l'ouverture, dans cet ordre (`nx_vivant_…`) :
 | `image`, `forme` | chaque maille **une seule fois**, avec ses matières ; si elle a un squelette : ses os au repos et quatre poids par point |
 | `fixe` | où est posé ce qui ne bougera jamais |
 | `murs` | les triangles des **vrais** murs du jeu (ses collisions), pas ceux de ses images |
+| `boites` | des murs déjà en boîtes droites : pour un grand terrain, plus fin et plus sûr que des triangles ([Rust](RUST.md)) |
 | `lumiere`, `son`, `cible` | facultatif ; une cible est un objet dont on peut se servir |
 | `ouvrir` | puis `etat` : ouvert, l'invitation à montrer, ou ce qui ne va pas |
 

@@ -116,7 +116,8 @@ public final class Peintre implements AutoCloseable {
     /** Par forme et par niveau : les instances à dessiner, 16 nombres chacune. */
     private static final class Pile { float[] f = new float[16 * 16]; int n; void ajouter(float[] m, int o, float w) { if (n * 16 == f.length) f = Arrays.copyOf(f, n * 32); System.arraycopy(m, o, f, n * 16, 16); f[n * 16 + 15] = w; n++; } }
     private Pile[][] piles = {}, pilesO = {}; private final List<Object[]> articules = new ArrayList<>(); private final FrustumIntersection cone = new FrustumIntersection(); private final float[] tmp = new float[16];
-    private Pile[][] vider(Pile[][] p) { if (p.length != formes.size()) { p = new Pile[formes.size()][]; for (int i = 0; i < p.length; i++) { int n = formes.get(i) == null ? 0 : formes.get(i).n.length; p[i] = new Pile[n]; for (int k = 0; k < n; k++) p[i][k] = new Pile(); } } else for (Pile[] a : p) for (Pile b : a) b.n = 0; return p; }
+    /** Forme par forme : une autre scène peut en avoir autant, mais avec d'autres niveaux. */
+    private Pile[][] vider(Pile[][] p) { if (p.length != formes.size()) p = new Pile[formes.size()][]; for (int i = 0; i < p.length; i++) { int n = formes.get(i) == null ? 0 : formes.get(i).n.length; if (p[i] == null || p[i].length != n) { p[i] = new Pile[n]; for (int k = 0; k < n; k++) p[i][k] = new Pile(); } else for (Pile b : p[i]) b.n = 0; } return p; }
     private int niveau(Vue v, float r, float d, float zoom, float finesse) { float t = r * zoom / Math.max(d, .01f) * finesse; for (int i = 0; i < v.n.length - 1; i++) if (t >= v.f.seuils[i]) return i; return v.n.length - 1; }
     /** Garde ce qui est dans le cône ; `loin` : au-delà, rien (les reliefs restent). */
     private void trier(Pile[][] p, Matrix4f vp, Vector3d o, float zoom, float finesse, float loin, float petit, List<Mobile> mobiles, boolean ombres) {
