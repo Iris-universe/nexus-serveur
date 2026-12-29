@@ -30,11 +30,12 @@ uniform float Fondu;
 void main() {
     float f = face, plat = length(ou.xz); vec3 n = f < 0.5 ? vec3(0, -1, 0) : f < 1.5 ? vec3(0, 1, 0) : f < 2.5 ? vec3(0, 0, -1) : f < 3.5 ? vec3(0, 0, 1) : f < 4.5 ? vec3(-1, 0, 0) : vec3(1, 0, 0), b = bloc - n * 0.05;
     if (max(abs(ou.x), abs(ou.z)) < 800.0) { vec4 m = texelFetch(Sampler1, ivec2(floor(b.xz / 16.0) + Tronc) & 127, 0); if ((Eau > 0.5 ? m.g : m.r) > 0.5) discard; }
-    // d'une finesse à l'autre : un point sur deux, puis trois sur quatre… les deux carrés tirent le même grain et se complètent
-    float grain = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))));
+    // D'une finesse à l'autre, avec le même grain. Les deux surfaces d'un point de l'image ne sont pas à la même distance : si l'une partait pendant que l'autre arrive, certains points n'auraient ni l'une ni
+    // l'autre, et le ciel percerait. La grosse arrive donc toute sur la première moitié du passage, la fine part sur la seconde. L'eau, transparente, se verrait deux fois : elle garde l'échange direct.
+    float grain = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))), vite = Eau > 0.5 ? 1.0 : 2.0;
     float q = b.z < Fin.y ? (b.x < Fin.y ? Quarts.x : Quarts.y) : (b.x < Fin.y ? Quarts.z : Quarts.w);
-    if (q > 0.0 && (plat - q) / (q * Fondu) <= grain) discard;
-    if ((plat - Fin.x) / (Fin.x * Fondu) > grain) discard;
+    if (q > 0.0 && (plat - q) / (q * Fondu) * vite <= grain) discard;
+    if ((plat - Fin.x) / (Fin.x * Fondu) * vite - (vite - 1.0) > grain) discard;
     int d = int(image.w + 0.5); vec4 c = lire(d);
     if ((d & 1) != 0 && c.a < ((d & 2) != 0 ? 0.1 : 0.5)) discard;
     float loin = max(plat, abs(ou.y));

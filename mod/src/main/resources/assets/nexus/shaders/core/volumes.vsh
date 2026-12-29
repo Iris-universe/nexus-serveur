@@ -9,6 +9,7 @@ uniform mat4 ModelViewMat;
 uniform mat4 ProjMat;
 uniform vec3 ChunkOffset;
 uniform float Unite;
+uniform float Recul;
 out vec3 ou;
 out vec3 bloc;
 out vec2 dedans;
@@ -23,5 +24,5 @@ void main() {
     // La planche de lumière du jeu : les blocs en largeur, le ciel en hauteur.
     couleur = Color.a * texture(Sampler2, clamp(Jour.yx / 256.0, vec2(0.5 / 16.0), vec2(15.5 / 16.0))).rgb;
     gl_Position = ProjMat * ModelViewMat * vec4(ou, 1.0);
-    gl_Position.z = gl_Position.w - 0.05;
+    gl_Position.z = gl_Position.w - 0.05 * Recul; // une grosse finesse un rien derrière la fine : là où elles sont ensemble, elles ne se disputent pas la même place
 }

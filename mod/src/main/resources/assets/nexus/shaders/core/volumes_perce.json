@@ -78,6 +78,14 @@
    ]
   },
   {
+   "name": "Recul",
+   "type": "float",
+   "count": 1,
+   "values": [
+    1
+   ]
+  },
+  {
    "name": "FogStart",
    "type": "float",
    "count": 1,
