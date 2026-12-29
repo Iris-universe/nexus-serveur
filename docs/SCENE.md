@@ -41,12 +41,14 @@ Aucun sac n'est partagé : chaque univers garde le sien, aucun objet ne passe la
 | binaire `3` | si la scène dit `vise` : comme `2`, plus l'heure du dernier pas du paquet (ce qui bouge est alors au même endroit des deux côtés) et le tangage de chaque pas (15 octets) |
 | `pret` {seq} | le nouveau lieu est chargé, il y est |
 | `geste` {cible} ou {menu, bouton} | se servir de quelque chose |
+| `bagage` {b} | ce que son univers dit de lui, signé, en base64 ([BAGAGE.md](BAGAGE.md)) ; facultatif |
 
 | Du serveur | |
 | --- | --- |
-| `bienvenue` | nom, listes de fichiers (empreintes, poids), voyageur, portes, départ |
+| `bienvenue` | `jeton` (le nombre de ce passage, pour le bagage), nom, listes de fichiers (empreintes, poids), voyageur, portes, départ |
 | `e` {h, n, x} | horloges changées ; objets posés ; objets arrivés |
 | binaire `1` | 20 fois par seconde : heure, dernier pas compté, sa place exacte, celle des autres |
+| `bagage` {b} · `jeton` {jeton} | à la sortie : ce qu'on lui donne, signé ; le nombre du prochain passage |
 | binaire `2` | les créatures et objets dressés qui ont changé : numéro, figure, place, sens, lumière, drapeaux |
 | binaire `3` | les corps en volume qui ont changé, 29 octets chacun : numéro, corps, pose, peau, drapeaux (1 barre la route, 8 vit, 16 file, 32 éclaire), place, angles, lumière, boîte |
 | `tenu` {c} | le corps qu'on tient devant soi, sa pose |
