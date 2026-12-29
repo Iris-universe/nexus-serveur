@@ -88,7 +88,7 @@ public class Promeneur extends Entity {
 
     /** Ce que son corps a fait et senti depuis la dernière fois, puis ce qu'il veut maintenant. */
     static void battre(MinecraftServer s, JsonObject o, JsonObject r) {
-        JsonArray sens = new JsonArray(); sonne = Math.min(100, sonne * .7 + 12 * bruits); secoue = Math.min(100, secoue * .7 + 34 * secousses); bruits = secousses = 0; int t = s.getTickCount(); boolean vif = entite() >= 0 && seuil == null;
+        JsonArray sens = new JsonArray(); int t = s.getTickCount(); double use = Math.pow(.7, Math.clamp((t - dit) / 20.0, 0, 3)); sonne = Math.min(100, sonne * use + 12 * bruits); secoue = Math.min(100, secoue * use + 34 * secousses); bruits = secousses = 0; boolean vif = entite() >= 0 && seuil == null;
         if (vif) {
             double dt = Math.clamp(t - dit, 4, 60), pas = PAS * dt; double[] f = {ou.x - avant.x, ou.y - avant.y, ou.z - avant.z}, g = {pas, corps.getGravity() < 1e-4 ? pas : HAUT, pas}; JsonArray m = new JsonArray(); for (int i = 0; i < 3; i++) { double b = Math.clamp(f[i] / g[i] * 100, -100, 100); if (Math.abs(b - veut[i]) <= 12) b = veut[i]; m.add(Nid.liste(AXES[i], (int) Math.round(b), (int) Math.round(b - veut[i]))); } r.add("moteur", m);
             var gens = Nid.gens(monde); int n = 0; for (AABB b : gens.values()) if (b.distanceToSqr(ou) < 100) n++; AABB q = Nid.suit ? Nid.suivre(monde, ou, gens) : null;
