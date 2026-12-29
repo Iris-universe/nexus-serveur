@@ -55,13 +55,13 @@ public final class Multivers {
         mot = "Connexion…"; int jeu; try { jeu = s.isDedicatedServer() ? s.getPort() : nexus.client.Maison.ouvrir(s); } catch (IOException | RuntimeException e) { mot = "Ce monde ne peut pas recevoir de visiteurs"; JOURNAL.error(mot, e); return; }
         Thread.ofVirtual().name("nexus-multivers").start(() -> { try {
             Lien l = new Lien(Path.of("nexus", "cles", o.get("cle").getAsString()), o.has("relais") && o.get("relais").getAsBoolean()); String moi = l.moi(); if (!moi.equals(o.get("publique").getAsString())) { l.fermer(); mot = "La clé de cet univers n'est plus là"; JOURNAL.error("{} : ce n'est pas la clé de {}", mot, Univers.id()); return; }
-            l.trouve = Multivers::chercher; l.servir("courrier", courrier); l.servir("jeu", jeu); invites.clear(); if (o.has("invites")) o.getAsJsonArray("invites").forEach(e -> invites.add(e.getAsString())); code = o.has("prive") && o.get("prive").getAsBoolean() ? code(o) : null; publique = moi; lien = l; mot = code == null ? "Ouvert" : "Sur invitation"; JOURNAL.info("Univers {} ouvert au multivers, clé {}", Univers.id(), moi);
+            l.trouve = Multivers::chercher; l.servir("courrier", courrier); l.servir("jeu", jeu); int visites = Visites.ouvrir(s); if (visites > 0) try { l.servir("scene", visites); } catch (IOException e) { JOURNAL.warn("Cette liaison ne sait pas encore porter les visites sans Minecraft : {}", e.toString()); Visites.fermer(); } invites.clear(); if (o.has("invites")) o.getAsJsonArray("invites").forEach(e -> invites.add(e.getAsString())); code = o.has("prive") && o.get("prive").getAsBoolean() ? code(o) : null; publique = moi; lien = l; mot = code == null ? "Ouvert" : "Sur invitation"; JOURNAL.info("Univers {} ouvert au multivers, clé {}", Univers.id(), moi);
             List<String> d; synchronized (Multivers.class) { d = connus.entrySet().stream().sorted(Comparator.comparingLong(e -> -vu(e.getValue()))).limit(MAX).map(Map.Entry::getKey).filter(k -> code == null || invites.contains(k)).toList(); }
             d.forEach(Multivers::chercher); if (code == null) l.annoncer(System.getProperty("nexus.salon", "nexus"));
             while (lien == l && l.vivant()) { Thread.sleep(45_000); propager(); }
         } catch (IOException | InterruptedException | RuntimeException e) { if (serveur == s) { mot = "La liaison ne démarre pas"; JOURNAL.warn("Multivers", e); } } });
     }
-    static void arreter() { Lien l = lien; lien = null; serveur = null; code = null; visiteurs = null; publique = ""; mot = ""; EN_COURS.clear(); if (l != null) l.fermer(); }
+    static void arreter() { Visites.fermer(); Lien l = lien; lien = null; serveur = null; code = null; visiteurs = null; publique = ""; mot = ""; EN_COURS.clear(); if (l != null) l.fermer(); }
     /** On ferme : ceux qui nous connaissent nous retirent tout de suite de leur liste. Une seconde au plus. */
     static void adieu() {
         if (lien == null) return; var l = Voisins.tous().stream().filter(v -> v.cle != null && v.dims != null).limit(32).toList(); if (l.isEmpty()) return; var fini = new CountDownLatch(l.size());
@@ -148,6 +148,10 @@ public final class Multivers {
     static boolean visiteurs(MinecraftServer s) { Boolean v = visiteurs; if (v == null && s != null) { JsonObject o = lire(fichier(s)); visiteurs = v = o.has("visiteurs") && o.get("visiteurs").getAsBoolean(); } return ouvert() && Boolean.TRUE.equals(v); }
     private static volatile Boolean visiteurs;
     static void visiteurs(MinecraftServer s, boolean oui) { JsonObject o = lire(fichier(s)); o.addProperty("visiteurs", oui); ecrire(fichier(s), o); visiteurs = oui; }
+    /** Le laissez-passer de ceux qui viennent sans Minecraft ; null : ouvert à tous. */
+    static String passe() { String c = code; return c == null ? null : Visites.passe(c); }
+    static void mains(MinecraftServer s, int n) { JsonObject o = lire(fichier(s)); o.addProperty("mains", n); ecrire(fichier(s), o); }
+    static void arrivee(MinecraftServer s, String dim, JsonArray a) { JsonObject o = lire(fichier(s)); if (!o.has("arrivees")) o.add("arrivees", new JsonObject()); o.getAsJsonObject("arrivees").add(dim, a); ecrire(fichier(s), o); }
     public static JsonObject reglages(MinecraftServer s) { return lire(fichier(s)); }
     private Multivers() {}
 }

@@ -48,6 +48,7 @@ Mètres, secondes, Y vers le haut. `yaw` et `lacet` : 0 = vers +Z, en tournant v
 | ● binaire 1 : `1`, combien, puis n° (u32), avance, côté (i8), boutons (u8 : 1 saut, 2 course), lacet (f32) | un pas de 1/60 s chacun |
 | ○ binaire 2 : pareil, avec l'heure de ce qu'il voyait (f64) après « combien » | pour juger un tir |
 | ○ `faille` {n, lacet, forme} · {fin} | il voudrait ouvrir une faille : [FAILLES.md](FAILLES.md) |
+| ○ `montre` | il a chargé la scène : on peut lui envoyer le binaire 5, en entier la première fois |
 | ○ `geste` {cible} ou {menu, bouton} · `echo` {n} · `pret` {seq} | |
 
 | De l'univers | |
@@ -60,6 +61,10 @@ Mètres, secondes, Y vers le haut. `yaw` et `lacet` : 0 = vers +Z, en tournant v
 | `e` {h: [[horloge, position, depuis, vitesse]]} | ce qui bouge |
 | `non` {mot} | refusé, et pourquoi |
 | ○ `faille` {n, p, yaw} · {n, non} | où elle s'ouvre, ou pourquoi pas ; à annoncer par `failles: true` dans `bienvenue` |
+| ○ binaire 4 | un morceau d'un monde de blocs, si `cap.morceaux` : [MONDES.md](MONDES.md) |
+| ○ `formes` {formes, images, choses} | pendant la visite : des formes de plus. Même écriture que dans `bienvenue` ; `choses` s'ajoute à la suite de `decor.choses` |
+| ○ `place` {p} | l'hôte l'a déplacé d'un coup |
+| ○ binaire 5, jusqu'à 20 fois par seconde | les choses d'un jeu en marche, si `cap.choses` : §5 |
 | ○ `menu` · `calques` · `voile` · `corps` · `regard` · binaire 2 | [SCENE.md](SCENE.md) |
 
 **Les pas** ● : l'univers les refait et a toujours raison. Le joueur devine avec le même calcul (`scene/src/pas.rs`, `nexus/scene/Pas.java`, et en JavaScript dans `scene/web/index.html`) ; `scene/essais/pas.json` est un trajet à refaire au milliardième. Un calcul approché marche aussi : on se sent corrigé, c'est tout. Jamais plus de pas que de temps écoulé.
@@ -81,3 +86,21 @@ Mètres, secondes, Y vers le haut. `yaw` et `lacet` : 0 = vers +Z, en tournant v
 - ● **portes** : `p`, le bas du passage au milieu ; `yaw`, par où l'on arrive. Du sol sur 2 m devant.
 
 Les bornes sont dans [SCENE.md](SCENE.md) ; au-delà, l'univers est refusé sans planter le jeu. Jamais de shader, de script ni de code.
+
+## 5. Un jeu en marche : les choses ○
+
+Le décor dit ce qui ne bouge pas ou bouge tout seul. Un moteur de jeu, lui, ne sait pas d'avance ce que feront ses objets : il dit où ils sont. `decor.choses` est la liste des formes qu'ils peuvent avoir (`{"forme": NOM, "os": [...]}`) ; le visiteur annonce `cap.choses: 1`, envoie `montre`, et reçoit des messages binaires 5. Écrit et lu par `scene/src/choses.rs` et `nexus/scene/Choses.java` ; `scene/essais/choses.json` est un exemple à relire.
+
+`5`, heure (f64), combien (u16), puis pour chacune : n° (u16), rang de sa forme (u16), drapeaux (u8), place (3 × f32), sens (4 × i16, sur 32 767), et selon les drapeaux :
+
+| Drapeau | Ce qui suit |
+| --- | --- |
+| 1 solide · 2 déplacée d'un coup · 4 elle repart après un arrêt | rien |
+| 8 | taille (3 × f32) |
+| 16 | sa boîte autour de sa place, axes du monde (6 × f32) |
+| 64 | sa vitesse (3 × f32) |
+| 32 | des os : combien (u8), puis rang (u8) et sens (4 × i16) ; combien (u8), puis rang et place (3 × f32) |
+
+Puis combien ont disparu (u16) et leurs n°. Seul ce qui a changé est dit, moins souvent au-delà de 40 m, encore moins au-delà de 120 m. 4 096 choses, 64 os chacune.
+
+Une chose ordinaire se montre 0,12 s en retard, en glissant d'une place à la suivante. Une chose **solide** se dessine en avance, là où elle sera quand nos pas arriveront chez l'hôte : c'est la même place pour les yeux et pour les pieds, on tient donc sur une plateforme qui bouge malgré la distance.

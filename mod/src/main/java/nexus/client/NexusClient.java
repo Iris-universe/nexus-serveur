@@ -62,7 +62,7 @@ public class NexusClient {
             e.registerBlockEntityRenderer(Registre.ELEC_BE.get(), c -> new Electricite.Cables());
             e.registerBlockEntityRenderer(Registre.ETAL_BE.get(), c -> new EtalVu(c.getItemRenderer()));
         });
-        var jeu = NeoForge.EVENT_BUS;
+        var jeu = NeoForge.EVENT_BUS; Bagages.brancher(jeu);
         jeu.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> { Boites.quitter(); Telephone.quitter(); Tic.quitter(); Impression.quitter(); Soudage.quitter(); Lignes.quitter(); Convois.quitter(); Robots.quitter(); Ailes.quitter(); Baby.quitter(); Projecteurs.quitter(); Affiches.quitter(); Ordis.quitter(); Sons.quitter(); Rayons.quitter(); Tenues.quitter(); Electricite.quitter(); });
         // Immersive Portals se vide à un changement de monde ordinaire et n'est prêt qu'à l'image suivante : la réponse à un clic de bloc arrivée entre les deux ferait sortir le joueur
         if (net.neoforged.fml.ModList.get().isLoaded("immersive_portals_core")) try {
