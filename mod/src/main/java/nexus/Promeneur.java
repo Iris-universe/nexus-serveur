@@ -18,7 +18,7 @@ import net.minecraft.world.phys.*;
  * Tic n'est pas dedans : rien n'est écrit dans le monde, et si ce corps disparaît, il en reçoit un autre.
  */
 public class Promeneur extends Entity {
-    /** Marche en blocs par tour (2,2 m/s), saut, et ce que ce saut monte. */ static final double PAS = .11, SAUT = .42, HAUT = 1.25; static final int ENTEND = 16, SUIT = 24, PASSAGE = 18, SORTIE = 12;
+    /** Marche en blocs par tour (2,2 m/s), saut, et ce que ce saut monte. */ static final double PAS = .11, SAUT = .42, HAUT = 1.25; static final int ENTEND = 16, PASSAGE = 18, SORTIE = 12;
     private int lx; private double cx, cy, cz; private float ca; /** Dessin : le balancement de ses pieds. */ public float pas, pasAvant, elan, elanAvant;
     public Promeneur(EntityType<? extends Promeneur> t, Level l) { super(t, l); blocksBuilding = false; }
     @Override protected void defineSynchedData(SynchedEntityData.Builder b) {}
@@ -91,8 +91,8 @@ public class Promeneur extends Entity {
         JsonArray sens = new JsonArray(); sonne = Math.min(100, sonne * .7 + 12 * bruits); secoue = Math.min(100, secoue * .7 + 34 * secousses); bruits = secousses = 0; int t = s.getTickCount(); boolean vif = entite() >= 0 && seuil == null;
         if (vif) {
             double dt = Math.clamp(t - dit, 4, 60), pas = PAS * dt; double[] f = {ou.x - avant.x, ou.y - avant.y, ou.z - avant.z}, g = {pas, corps.getGravity() < 1e-4 ? pas : HAUT, pas}; JsonArray m = new JsonArray(); for (int i = 0; i < 3; i++) { double b = Math.clamp(f[i] / g[i] * 100, -100, 100); if (Math.abs(b - veut[i]) <= 12) b = veut[i]; m.add(Nid.liste(AXES[i], (int) Math.round(b), (int) Math.round(b - veut[i]))); } r.add("moteur", m);
-            int n = 0; ServerPlayer j = null; double d = SUIT * SUIT; for (ServerPlayer q : monde.players()) if (q.isAlive() && !q.isSpectator()) { double k = q.position().distanceToSqr(ou); if (k < 100) n++; if (k < d) { d = k; j = q; } } AABB q = j != null ? j.getBoundingBox() : Nid.quelquun; if (j == null && q != null) { if (q.getCenter().distanceToSqr(ou) < SUIT * SUIT) n++; else q = null; }
-            if (q != null && Nid.suit) { double[] e = {q.getCenter().x - ou.x, q.minY - ou.y, q.getCenter().z - ou.z}; double p = PAS * 20; JsonArray u = new JsonArray(); for (int i = 0; i < 3; i++) u.add(Nid.liste(AXES[i], (int) Math.clamp(Math.round(e[i] / (i == 1 ? HAUT : p) * 100), -4000, 4000))); r.add("suit", u); }
+            var gens = Nid.gens(monde); int n = 0; for (AABB b : gens.values()) if (b.distanceToSqr(ou) < 100) n++; AABB q = Nid.suit ? Nid.suivre(monde, ou, gens) : null;
+            if (q != null) { double[] e = {q.getCenter().x - ou.x, q.minY - ou.y, q.getCenter().z - ou.z}; double p = PAS * 20; JsonArray u = new JsonArray(); for (int i = 0; i < 3; i++) u.add(Nid.liste(AXES[i], (int) Math.clamp(Math.round(e[i] / (i == 1 ? HAUT : p) * 100), -4000, 4000))); r.add("suit", u); }
             sens.add(Nid.liste("personnes", Math.min(100, 2 * n))); sens.add(Nid.liste("son", (int) sonne)); sens.add(Nid.liste("lumiere", monde.getMaxLocalRawBrightness(BlockPos.containing(ou).above()) * 100 / 15)); if (secoue >= 1) sens.add(Nid.liste("mouvement", (int) secoue));
             Arrays.fill(veut, 0); voulu = t; for (JsonElement e : Univers.liste(o, "bouge")) { if (!e.isJsonArray() || e.getAsJsonArray().size() != 2) continue; JsonArray z = e.getAsJsonArray(); int i = List.of(AXES).indexOf(z.get(0).getAsString()); double v = z.get(1).getAsDouble(); if (i >= 0 && Double.isFinite(v)) veut[i] = Math.clamp(v, -100, 100); }
         }

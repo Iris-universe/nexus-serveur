@@ -25,9 +25,10 @@ if __name__ == "__main__":
         v.preparer(); v.S.pop("b"); u = tmp / "atelier"; shutil.copytree(v.R.parent / "univers-atelier", u, ignore=shutil.ignore_patterns(".git"))
         for c in (["pieces-machines.py", u], ["univers.py", "poser", u, v.D / "a"]): subprocess.run([sys.executable, v.R / "outils" / c[0], *c[1:]], check=True, stdout=subprocess.DEVNULL)
         (v.D / "a/nexus").mkdir(exist_ok=True); (v.D / "a/nexus/nid.json").write_text(json.dumps({"port": n.JEU["na"][1], "cle": n.CLE["na"]}))
+        n.appareils("a")   # seulement les appareils : dehors, il se promène (essai-tic-univers.py)
         n.W.mkdir(); (n.W / "dehors").mkdir(); (n.W / "dehors/tic.tic").write_text("TIC 3\ng 1\nne 1796209200\npropre 0\nfuseau 3600\n%%\n" + n.FIN)
         v.lancer("a"); v.pret("a"); threading.Thread(target=n.veiller, daemon=True).start(); rcon("a", "gamerule doMobSpawning false", "forceload add 0 0 15 15", "time set midnight"); [n.nid(x) for x in n.PORTS]
-        rcon("a", f"fill 0 78 {MUR} 15 88 {MUR} stone", f"fill 0 78 9 15 78 15 stone", f"setblock 9 80 9 stone", projecteur()); n.antenne("a", "atelier"); n.grande(); n.veut("dehors", '"aller" "na"'); ok("il vient", n.ici("na", 40), n.detail()); L = n.lieu("a", "cubion"); n.veut("na", f'"lieu" "{L}"'); ok("il va dans le projecteur", L and attendre(lambda: la()["tic"] == L, 12), n.detail())
+        rcon("a", f"fill 0 78 {MUR} 15 88 {MUR} stone", f"fill 0 78 9 15 78 15 stone", f"setblock 9 80 9 stone", projecteur()); n.antenne("a", "atelier"); n.grande(); n.veut("dehors", '"aller" "na"'); ok("il vient", n.ici("na", 40), n.detail()); L = attendre(lambda: n.lieu("a", "cubion"), 12); n.veut("na", f'"lieu" "{L}"'); ok("il va dans le projecteur", L and attendre(lambda: la()["tic"] == L, 12), n.detail())
         ok("il est posé sur une vraie surface", attendre(place, 10) and la()["ecran"] == 4 and abs(place()[2] - (MUR + 1)) < .01 and la()["cote"] == "south", la()); print("  ", place(), la()["cote"])
         # --- il se déplace : de côté sur le bloc qui dépasse, en bas sur le sol
         n.veut("na", '"bouge" (liste (liste "x" 0) (liste "y" 100))'); vus = set(); f = time.time() + 7
