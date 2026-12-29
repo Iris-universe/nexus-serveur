@@ -44,13 +44,19 @@ pub fn options(id: &str, a: &[String]) -> R<Options> {
     let joindre = a.windows(2).filter(|w| w[0] == "--joindre").filter_map(|w| w[1].split_once('=')).map(|(x, y)| (x.into(), y.into())).collect();
     let mut o = Options { joindre, sans_tic: la("--sans-tic"), sans_failles: la("--sans-failles"), id: v("--id").unwrap_or(id.into()), ecoute: v("--ecoute").unwrap_or(if la("--seul") && std::net::TcpListener::bind("127.0.0.1:26500").is_ok() { "127.0.0.1:26500".into() } else { "127.0.0.1:0".into() }), adresse: v("--adresse").unwrap_or_default(), voisins, lien: v("--lien").zip(v("--cle")), nom: v("--nom"), relais: la("--relais"), salon: v("--salon").or(std::env::var("SALON").ok()), ..Default::default() };
     if la("--seul") || la("--ecoute") || !o.voisins.is_empty() || o.lien.is_some() { return Ok(o); }
-    let Some(p) = programme() else { return Err("il manque nexus-lien, à poser à côté de ce programme (ou --seul pour rester sur cette machine)".into()) };
+    chez_soi(&mut o, la("--invitation"), la("--nouveau-code"))?; Ok(o)
+}
+/// La liaison dans ce programme même, au lieu de nexus-lien à côté : (fichier de clé, relais seul, sans s'annoncer dans la maison) → de quoi lui parler et l'écouter.
+pub type Interne = Arc<dyn Fn(String, bool, bool) -> (mpsc::Sender<String>, mpsc::UnboundedReceiver<String>) + Send + Sync>;
+/// Hébergé sur cette machine, sans réglage : la clé, le verrou, le code d'invitation.
+pub fn chez_soi(o: &mut Options, invitation: bool, nouveau: bool) -> R {
+    let p = if o.interne.is_some() { PathBuf::from("interne") } else { let Some(p) = programme() else { return Err("il manque nexus-lien, à poser à côté de ce programme (ou --seul pour rester sur cette machine)".into()) }; p };
     let d = dossier(&court(&o.id)); std::fs::create_dir_all(&d)?; let verrou = std::fs::File::create(d.join("verrou"))?; if verrou.try_lock().is_err() { return Err(format!("« {} » est déjà ouvert sur cette machine (--id AUTRE pour en ouvrir un deuxième)", o.id).into()); } o.verrou = Some(verrou); o.lien = Some((p.to_string_lossy().into(), d.join("univers.cle").to_string_lossy().into())); o.chez_soi = true;
-    if la("--invitation") || la("--nouveau-code") {
-        let f = d.join("invitation"); if la("--nouveau-code") { let _ = std::fs::remove_file(d.join("invites.json")); }
-        let c = match std::fs::read_to_string(&f) { Ok(c) if c.trim().len() == 32 && !la("--nouveau-code") => c.trim().to_string(), _ => { let c = hasard(16)?; ecrire(&f, c.as_bytes())?; c } }; o.code = Some(c);
+    if invitation || nouveau {
+        let f = d.join("invitation"); if nouveau { let _ = std::fs::remove_file(d.join("invites.json")); }
+        let c = match std::fs::read_to_string(&f) { Ok(c) if c.trim().len() == 32 && !nouveau => c.trim().to_string(), _ => { let c = hasard(16)?; ecrire(&f, c.as_bytes())?; c } }; o.code = Some(c);
     }
-    Ok(o)
+    Ok(())
 }
 /// Tout le reste d'un `main` : lire les options, héberger, dire quoi faire si ça ne part pas.
 pub async fn heberger(u: Box<dyn Univers>, id: &str, a: &[String], page: Option<&'static str>) {
@@ -107,10 +113,19 @@ impl Hote {
         tokio::spawn(async move { if let Err(e) = h.visiter(&k).await { if std::env::var("BAVARD").is_ok() { eprintln!("{} : {e}", &k[..8]); } } h.en_cours.lock().unwrap().remove(&k); });
     }
     async fn visiter(self: &Arc<Self>, k: &str) -> R {
-        let (code, r) = self.poster(k, "/etat", b"").await?; if code != 200 { return Err(format!("réponse {code}").into()); } let o: Value = serde_json::from_str(&r)?; let prive = o["prive"] == json!(true); let nom: String = o["nom"].as_str().unwrap_or("?").chars().filter(|c| !c.is_control()).take(40).collect(); let neuf = self.retenir(k, &nom, prive); if neuf { println!("Rencontré : {nom}"); }
+        let (code, r) = self.poster(k, "/etat", b"").await?; if code != 200 { return Err(format!("réponse {code}").into()); } let o: Value = serde_json::from_str(&r)?; let prive = o["prive"] == json!(true); let nom: String = o["nom"].as_str().unwrap_or("?").chars().filter(|c| !c.is_control()).take(40).collect(); let neuf = self.retenir(k, &nom, prive); self.offre(k, &o); if neuf { println!("Rencontré : {nom}"); }
         // de proche en proche ; sur invitation, on ne parle de personne à personne
         if self.code.is_none() && neuf { let (c, r) = self.poster(k, "/connus", self.liste().as_bytes()).await?; if c == 200 { self.apprendre(r.as_bytes()); } } Ok(())
     }
+    /// Ce qu'on peut visiter chez lui. Son adresse est toujours sa clé : personne ne nous envoie ailleurs.
+    fn offre(&self, k: &str, o: &Value) {
+        if !o["capacites"].as_array().is_some_and(|c| c.iter().any(|x| *x == json!(format!("scene@{}", crate::serveur::VERSION)))) { return; } let passe = o["entree"].as_str().and_then(|e| e.strip_prefix("scene:lien:")).and_then(|e| e.split_once('/')).filter(|x| x.0 == k && x.1.len() <= 64 && x.1.bytes().all(|c| c.is_ascii_hexdigit())).map_or(String::new(), |x| format!("/{}", x.1));
+        let portes: Vec<String> = o["dimensions"].as_array().into_iter().flatten().take(16).filter_map(|d| d["id"].as_str()?.strip_prefix("scene:").map(|p| p.chars().filter(|c| !c.is_control()).take(40).collect())).collect(); if let Some(x) = self.connus.lock().unwrap().get_mut(k) { x["entree"] = json!(format!("scene:lien:{k}{passe}")); x["portes"] = json!(portes); }
+    }
+    /// Les univers ouverts en ce moment où l'on peut aller : [{cle, nom, entree, portes}].
+    pub fn ouverts(&self) -> Vec<Value> { self.connus.lock().unwrap().iter().filter(|x| x.1["la"] == json!(true) && x.1["entree"].is_string()).map(|(k, x)| json!({"cle": k, "nom": x["nom"], "entree": x["entree"], "portes": x["portes"]})).collect() }
+    /// Une invitation reçue (nexus-CLÉ ou nexus-CLÉ-CODE) : se présenter avec le code.
+    pub async fn accepter(self: &Arc<Self>, i: &str) -> R { let (k, code) = i.trim().trim_start_matches("nexus-").split_once('-').unwrap_or((i.trim().trim_start_matches("nexus-"), "")); if !cle_bonne(k) || code.len() > 64 { return Err("ce code n'est pas une invitation".into()); } let (c, r) = self.poster(k, "/etat", code.as_bytes()).await.map_err(|_| "cet univers ne répond pas")?; if c != 200 { return Err("cette invitation ne passe plus".into()); } let o: Value = serde_json::from_str(&r)?; self.retenir(k, &o["nom"].as_str().unwrap_or("?").chars().filter(|c| !c.is_control()).take(40).collect::<String>(), true); self.offre(k, &o); Ok(()) }
     /// Vrai si on ne l'avait pas vu depuis qu'on est ouvert.
     fn retenir(&self, k: &str, nom: &str, prive: bool) -> bool {
         let t = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs(); let mut c = self.connus.lock().unwrap(); let neuf = c.get(k).is_none_or(|x| x["la"] != json!(true)); if !neuf { return false; }
@@ -131,22 +146,26 @@ impl Hote {
 }
 
 /// Lance nexus-lien et le met sur notre port. Rend la liaison dès que la clé est connue, et de quoi l'arrêter proprement.
-pub async fn lier(o: &Options, nom: &str, port: u16) -> R<(Arc<Hote>, Child, tokio::task::AbortHandle)> {
-    let (prog, cle) = o.lien.clone().unwrap(); let mut c = tokio::process::Command::new(&prog); c.arg(&cle); if o.relais { c.arg("--relais-seul"); } if std::env::var_os("SANS_LOCAL").is_some() { c.arg("--sans-local"); }
+pub async fn lier(o: &Options, nom: &str, port: u16) -> R<(Arc<Hote>, Option<Child>, tokio::task::AbortHandle)> {
+    let (prog, cle) = o.lien.clone().unwrap(); let sans_local = std::env::var_os("SANS_LOCAL").is_some(); let (tx, mut recu, p, ecrit);
+    if let Some(f) = &o.interne { let (a, b) = f(cle.clone(), o.relais, sans_local); tx = a; recu = b; p = None; ecrit = tokio::spawn(async {}).abort_handle(); } else {
+    let mut c = tokio::process::Command::new(&prog); c.arg(&cle); if o.relais { c.arg("--relais-seul"); } if sans_local { c.arg("--sans-local"); }
     c.stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).stderr(if std::env::var("BAVARD").is_ok() { std::process::Stdio::inherit() } else { std::process::Stdio::null() }).kill_on_drop(true);
     #[cfg(unix)] c.process_group(0); // Ctrl+C est pour nous : à nous de l'arrêter, une fois les visiteurs prévenus
-    let mut p = c.spawn().map_err(|e| format!("{prog} : {e}"))?; let mut entree = p.stdin.take().unwrap(); let mut l = BufReader::new(p.stdout.take().unwrap()).lines(); let (tx, mut rx) = mpsc::channel::<String>(256);
-    let ecrit = tokio::spawn(async move { while let Some(x) = rx.recv().await { if entree.write_all(format!("{x}\n").as_bytes()).await.is_err() { break; } } }).abort_handle();
-    let moi = loop { let x = timeout(Duration::from_secs(20), l.next_line()).await.map_err(|_| "la liaison ne démarre pas")??.ok_or("la liaison s'est arrêtée")?; if let Some(k) = x.strip_prefix("moi ") { break k.to_string(); } }; if !cle_bonne(&moi) { return Err("clé illisible".into()); }
+    let mut q = c.spawn().map_err(|e| format!("{prog} : {e}"))?; let mut entree = q.stdin.take().unwrap(); let mut l = BufReader::new(q.stdout.take().unwrap()).lines(); let (a, mut rx) = mpsc::channel::<String>(256); let (dit, b) = mpsc::unbounded_channel();
+    tokio::spawn(async move { while let Ok(Some(x)) = l.next_line().await { if dit.send(x).is_err() { break; } } });
+    ecrit = tokio::spawn(async move { while let Some(x) = rx.recv().await { if entree.write_all(format!("{x}\n").as_bytes()).await.is_err() { break; } } }).abort_handle(); tx = a; recu = b; p = Some(q);
+    }
+    let moi = loop { let x = timeout(Duration::from_secs(20), recu.recv()).await.map_err(|_| "la liaison ne démarre pas")?.ok_or("la liaison s'est arrêtée")?; if let Some(k) = x.strip_prefix("moi ") { break k.to_string(); } }; if !cle_bonne(&moi) { return Err("clé illisible".into()); }
     // chez soi, le nom d'un univers finit par le début de sa clé : deux usines ne se confondent pas
     let id = if o.chez_soi { format!("{}_{}", court(&o.id), &moi[..8]) } else { o.id.clone() }; let nom = if o.chez_soi && o.nom.is_none() { format!("{nom} · {}", &moi[..4]) } else { nom.into() };
     let f = o.chez_soi.then(|| Path::new(&cle).with_file_name(if o.code.is_some() { "invites.json" } else { "connus.json" })); let connus: Map<String, Value> = f.as_ref().and_then(|f| serde_json::from_slice(&std::fs::read(f).ok()?).ok()).unwrap_or_default();
     let h = Arc::new(Hote { moi, id, nom, code: o.code.clone(), ordres: tx.clone(), attentes: Default::default(), secrets: Default::default(), connus: Mutex::new(connus), en_cours: Default::default(), f_connus: f });
-    { let h = h.clone(); tokio::spawn(async move { while let Ok(Some(x)) = l.next_line().await { let q: Vec<&str> = x.split(' ').collect(); match q[..] {
+    { let h = h.clone(); tokio::spawn(async move { while let Some(x) = recu.recv().await { let q: Vec<&str> = x.split(' ').collect(); match q[..] {
         ["cle", k, s] => h.repondu(format!("cle {k}"), s), ["porte", k, g, n] => h.repondu(format!("porte {k} {g}"), n), ["vu", k] if h.f_connus.is_some() && h.code.is_none() => h.saluer(k), _ => {} } }
         eprintln!("La liaison s'est arrêtée : plus personne ne peut venir. Relance cet univers."); }); }
-    for g in ["jeu", "courrier"] { tx.send(format!("servir {g} 127.0.0.1:{port}")).await?; }
-    if h.code.is_none() && o.salon.as_deref() != Some("") { tx.send(format!("annoncer {}", o.salon.as_deref().unwrap_or("nexus"))).await?; }
+    if port > 0 { for g in ["jeu", "courrier"] { tx.send(format!("servir {g} 127.0.0.1:{port}")).await?; } }
+    if h.code.is_none() && o.salon.as_deref() != Some("") { tx.send(format!("{} {}", if port > 0 { "annoncer" } else { "ecouter" }, o.salon.as_deref().unwrap_or("nexus"))).await?; }
     // ceux d'avant n'attendent pas le tableau
     if h.f_connus.is_some() { let l: Vec<String> = h.connus.lock().unwrap().keys().cloned().collect(); for k in l.into_iter().take(32) { h.saluer(&k); } } Ok((h, p, ecrit))
 }

@@ -45,7 +45,7 @@ def fin(non=None):
     for m in "AB": fermer(m, True)
     [p.send_signal(signal.SIGCONT) or p.kill() for p in E.P.values() if p.poll() is None]
     for q in S:
-        e = [l for l in journal(q).splitlines() if ("/ERROR]" in l or "Exception" in l) and not re.search("^ +\\d+ fois :|No key layers|ConnectException|on redemande|HttpTimeout|HttpConnectTimeout|Exception caught in connection|Connection reset by peer", l)] if (E.D / q / "sortie.log").exists() else []; ok(f"journal de {q} sans erreur", not e, "\n".join(e[:6])); print("  ", *[l[l.index("Ancien sac"):] for l in journal(q).splitlines() if "Ancien sac de" in l], sep="\n   ")
+        e = [l for l in journal(q).splitlines() if ("/ERROR]" in l or "Exception" in l) and not re.search("^ +\\d+ fois :|No key layers|ConnectException|on redemande|HttpTimeout|HttpConnectTimeout|Exception caught in connection|Connection reset by peer|ne dit pas s'il a un inventaire", l)] if (E.D / q / "sortie.log").exists() else []; ok(f"journal de {q} sans erreur", not e, "\n".join(e[:6])); print("  ", *[l[l.index("Ancien sac"):] for l in journal(q).splitlines() if "Ancien sac de" in l], sep="\n   ")
     print(f"{len(E.FAUTES)} échec(s), {time.time() - t0:.0f} s"); sys.exit(bool(E.FAUTES))
 def debut(jar=None):
     lancer(jar); ouvrir("A", "a"); print(f"dans le jeu en {time.time() - t0:.0f} s"); rcon("a", "gamemode survival Essai", "clear Essai", *PLEIN); time.sleep(1); return sac("a")

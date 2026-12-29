@@ -1,0 +1,42 @@
+[package]
+name = "nexus-pont"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Le nexus dans un autre jeu : visiter et héberger des univers, en C, sans rien d'un moteur"
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+nexus-scene = { path = "../scene", default-features = false }
+nexus-lien = { path = "../lien" }
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "net"] }
+serde_json = "1"
+sha2 = "0.10"
+hmac = "0.12"
+hex = "0.4"
+getrandom = "0.2"
+
+[profile.release]
+opt-level = 2
+lto = "thin"
+codegen-units = 4
+
+[profile.vite]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true
+
+[[example]]
+name = "visite"
+path = "essais/visite.rs"
+
+[[example]]
+name = "univers"
+path = "essais/univers.rs"
+
+[[example]]
+name = "accueil"
+path = "essais/accueil.rs"
