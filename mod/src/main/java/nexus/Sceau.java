@@ -30,6 +30,9 @@ public final class Sceau {
     /** Un voisin de voisins.json dit lui-même sa clé : tant qu'on ne la sait pas, il attend. */
     static boolean banni(Voisins.Voisin v) { return !bannis.isEmpty() && (v.signe() == null || bannis.containsKey(v.signe())); }
 
+    /** Un univers qui regarde chez nous par un autre : c'est lui qui compte. */
+    static boolean banni(String cle) { return !bannis.isEmpty() && (cle.isEmpty() || bannis.containsKey(cle)); }
+
     /** Ce que ce bion scelle, s'il est engagé là où il est : déplacé ou recopié, il faut le réengager. */
     static Cible engage(BlockPos p, Posee x) { CompoundTag s = x.reglage.getCompound("sceau"); return s.contains("la") && s.getLong("la") == p.asLong() ? Cible.lire(s) : null; }
     /** Clic droit : dit ce qu'il scelle ; un admin l'engage ou le relâche. */

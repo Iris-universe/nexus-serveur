@@ -59,14 +59,14 @@ final class Passager {
     static String presenter(UUID u, byte[] billet, byte[] ancien) {
         PORTES.remove(u); if (serveur == null || Origine.publique().isEmpty()) return null; Anciens.presenter(u, ancien); CompoundTag p = lire(billet, u); if (p == null) return null;
         Adresse a = Adresse.CODEC.parse(NbtOps.INSTANCE, p.getCompound("vers")).result().orElse(null); if (a == null || !a.univers().equals(Univers.id())) return null;
-        Voisins.Voisin v = Voisins.parSignature(p.getString("par")); if (v == null) return "Ces deux univers ne se connaissent pas"; if (!a.bonne() || serveur.getLevel(a.cle()) == null) return "cette dimension n'existe pas"; if (!Acces.entrer(a.dimension(), p.getString("sorte"))) return "cette porte n'entre pas ici";
+        Voisins.Voisin v = Voisins.parSignature(p.getString("par")); if (v == null) return "Ces deux univers ne se connaissent pas"; if (!a.bonne() || serveur.getLevel(a.cle()) == null) return "cette dimension n'existe pas"; if (!Acces.entrer(a.dimension(), p.getString("sorte"))) return "cette porte n'entre pas ici"; String garde = Couloirs.garde(serveur, a.dimension(), a.x(), a.z(), p.getString("sorte")); if (garde != null) return garde;
         CompoundTag note; try { note = note(absent(u)); } catch (IOException e) { note = new CompoundTag(); } boolean chezLui = note.getBoolean("nexus_dehors"); String trop = Voisins.trop(v, a, chezLui); if (trop != null) return trop; if (!chezLui) p.putString("de", v.id); PORTES.put(u, p); Bagage.presenter(u, billet); Commun.prevoir(u); return null;
     }
     /** Avant qu'il n'entre dans un monde : sa vraie sauvegarde (en solo, le jeu garde celle de l'ouverture), et sa place s'il vient d'une porte. */
     static Optional<CompoundTag> situer(net.minecraft.server.players.PlayerList l, ServerPlayer j, Optional<CompoundTag> o) {
         UUID u = j.getUUID(); if (serveur == null) return o; if (proprietaire(j)) { var vrai = l.playerIo.load(j); if (vrai.isPresent()) o = vrai; } if (o.isEmpty()) NEUFS.add(u);
-        CompoundTag t = PORTES.get(u); boolean porte = t != null, cache = o.isPresent() && Miroir.cache(o.get().getString("Dimension")); if (!porte && !cache) return o; if (!porte) t = new CompoundTag();
-        Adresse a = Adresse.CODEC.parse(NbtOps.INSTANCE, porte ? t.get("vers") : note(j).getCompound("nexus_seuil")).result().orElse(null); if (a != null && Miroir.cache(a.dimension())) a = null; ServerLevel w = a == null ? null : serveur.getLevel(a.cle()); if (w == null) { w = serveur.overworld(); a = Adresse.ici(w, w.getSharedSpawnPos().getBottomCenter()); }
+        CompoundTag t = PORTES.get(u); Adresse coupure = Couloirs.coupure(j); if (coupure != null) Couloirs.oublier(j); boolean porte = t != null, cache = coupure != null || o.isPresent() && Miroir.cache(o.get().getString("Dimension")); if (!porte && !cache) return o; if (!porte) t = new CompoundTag();
+        Adresse a = Adresse.CODEC.parse(NbtOps.INSTANCE, porte ? t.get("vers") : note(j).getCompound("nexus_seuil")).result().orElse(null); if (!porte && coupure != null) a = coupure; if (a != null && Miroir.cache(a.dimension())) a = null; ServerLevel w = a == null ? null : serveur.getLevel(a.cle()); if (w == null) { w = serveur.overworld(); a = Adresse.ici(w, w.getSharedSpawnPos().getBottomCenter()); }
         Vec3 b = Porte.arrivee(w, a), v = b; if (porte) { Vec3 d = new Vec3(t.getDouble("ox"), t.getDouble("oy"), t.getDouble("oz")); if (d.lengthSqr() < 144 && Porte.libre(w, b.add(d))) v = b.add(d); }
         float yaw = t.getFloat("yaw"), pitch = t.getFloat("pitch"); if (!porte || !Float.isFinite(yaw) || !Float.isFinite(pitch)) { yaw = j.getYRot(); pitch = 0; } j.moveTo(v.x, v.y, v.z, yaw, Math.clamp(pitch, -90, 90)); j.setDeltaMovement(Vec3.ZERO);
         // il était parti d'ici mort, sans réapparaître : ce qu'il avait est déjà tombé, il passe la porte vivant
@@ -82,6 +82,13 @@ final class Passager {
     }
 
     // --- partir par une porte -----------------------------------------------------------------------------------------
+    /** Au bout d'un couloir : il marche déjà dans le décor de l'arrivée, à `la`. Si l'autre serveur ne veut pas de lui, il revient à `retour`. */
+    static void partir(ServerPlayer j, Adresse vers, String sorte, Vec3 ecart, Vec3 la, Adresse retour) {
+        Voisins.Voisin v = Voisins.voisin(vers.univers()); note(j).put("nexus_seuil", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, retour).getOrThrow()); byte[] b;
+        try { if (v == null || !v.joueurs || v.entree.isEmpty()) throw new IOException("il n'accueille personne"); CompoundTag p = new CompoundTag(); p.putUUID("joueur", j.getUUID()); p.putLong("heure", System.currentTimeMillis()); p.putString("sorte", sorte); p.put("vers", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, vers).getOrThrow()); p.putDouble("ox", ecart.x); p.putDouble("oy", ecart.y); p.putDouble("oz", ecart.z); p.putFloat("yaw", j.getYRot()); p.putFloat("pitch", j.getXRot()); b = signer(p); }
+        catch (IOException | RuntimeException e) { JOURNAL.warn("Le bout du couloir ne répond pas : {}", e.toString()); placer(j, retour); dire(j, "L'autre bout ne répond pas"); return; }
+        j.closeContainer(); note(j).putBoolean("nexus_dehors", true); ENTRE.add(j.getUUID()); PacketDistributor.sendToPlayer(j, new Reseau.Partir(v.entree, la.x, la.y, la.z, b));
+    }
     static void partir(ServerPlayer j, Porte porte) { partir(j, porte, Voisins.voisin(porte.vers().univers())); }
     /** Sans porte : renvoyé chez lui, il revient là d'où il était parti. */
     private static void partir(ServerPlayer j, Porte porte, Voisins.Voisin v) {

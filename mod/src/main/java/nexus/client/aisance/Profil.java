@@ -7,8 +7,8 @@ import java.util.Locale;
  * Rien du jeu ici : la règle s'essaie seule.
  */
 public enum Profil {
-    //    vue porte étages creatures simples loin(blocs) particules/tour image pixels(M) Mo/s décors
-    LEGER(8, 4, 1, 60, 120, 40, 40, 512, 24, 4, 48), NORMAL(12, 8, 2, 200, 300, 64, 200, 1024, 64, 12, 64), BEAU(16, 32, 5, 1000, 1000, 128, 1000, 4096, 256, 64, 128);
+    //    vue porte étages creatures simples loin(blocs) particules/tour image pixels(M) Mo/s décors portes voix
+    LEGER(8, 4, 2, 60, 120, 40, 40, 512, 24, 4, 48, 3, 12), NORMAL(12, 8, 2, 200, 300, 64, 200, 1024, 64, 12, 64, 6, 20), BEAU(16, 32, 3, 1000, 1000, 128, 1000, 4096, 256, 64, 128, 16, 32);
     /** Distance de vue, en tronçons. */ public final int vue;
     /** Au plus loin qu'on voit par une porte, en tronçons. */ public final int porte;
     /** Une porte vue dans une porte : combien de fois. */ public final int etages;
@@ -18,7 +18,9 @@ public enum Profil {
     /** Côté le plus grand d'une image reçue ; et tout ce qu'un serveur peut envoyer d'images, en millions de points. */ public final int image, pixels;
     /** Données lues par seconde. */ public final int debit;
     /** Blocs animés (coffres, machines) : jusqu'où, en blocs. */ public final int machines;
-    Profil(int v, int p, int e, int c, int s, int l, int pa, int i, int px, int d, int m) { vue = v; porte = p; etages = e; creatures = c; simples = s; loin = l; particules = pa; image = i; pixels = px; debit = d; machines = m; }
+    /** Portes qui montrent l'autre monde en direct, dans une image : les plus proches. */ public final int portes;
+    /** Sons d'autres mondes en même temps. */ public final int voix;
+    Profil(int v, int p, int e, int c, int s, int l, int pa, int i, int px, int d, int m, int po, int vo) { portes = po; voix = vo; vue = v; porte = p; etages = e; creatures = c; simples = s; loin = l; particules = pa; image = i; pixels = px; debit = d; machines = m; }
 
     /** La puce graphique est dans le processeur : elle partage sa mémoire et sa chaleur avec le reste. */
     public static boolean integree(String puce) {

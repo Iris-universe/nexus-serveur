@@ -11,11 +11,12 @@ import org.lwjgl.opengl.GL11;
  * donc une passe sur l'image s'arrête d'elle-même au bord. Pour le monde de devant, il faut l'inverse : percer un trou là où étaient ses portes. Tout par réflexion.
  */
 final class Pochoir {
-    private static final boolean LA; private static MethodHandle rend, couche, porte, dest, aire, borner, moteur; private static Object normal;
+    private static final boolean LA; private static MethodHandle rend, couche, porte, dest, aire, borner, moteur, fond; private static Object normal;
     static {
         boolean la = false; if (net.neoforged.fml.ModList.get().isLoaded("immersive_portals_core")) try {
             var l = MethodHandles.publicLookup(); String R = "qouteall.imm_ptl.core.render."; Class<?> r = Class.forName(R + "context_management.PortalRendering"), p = Class.forName("qouteall.imm_ptl.core.portal.Portal"), g = Class.forName("qouteall.imm_ptl.core.IPCGlobal"), s = Class.forName(R + "renderer.RendererUsingStencil"), m = Class.forName(R + "renderer.PortalRenderer"); var b = boolean.class;
             rend = l.findStatic(r, "isRendering", MethodType.methodType(b)); couche = l.findStatic(r, "getPortalLayer", MethodType.methodType(int.class)); porte = l.findStatic(r, "getRenderingPortal", MethodType.methodType(p)).asType(MethodType.methodType(Object.class)); dest = l.findVirtual(p, "getDestPos", MethodType.methodType(Vec3.class)).asType(MethodType.methodType(Vec3.class, Object.class));
+            fond = l.findVirtual(p, "isFuseView", MethodType.methodType(b)).asType(MethodType.methodType(b, Object.class));
             aire = l.findStatic(Class.forName(R + "ViewAreaRenderer"), "renderPortalArea", MethodType.methodType(void.class, p, Vec3.class, Matrix4f.class, Matrix4f.class, b, b, b, b)).asType(MethodType.methodType(void.class, Object.class, Vec3.class, Matrix4f.class, Matrix4f.class, b, b, b, b));
             borner = l.findStatic(s, "clampStencilValue", MethodType.methodType(void.class, int.class)); moteur = l.findStaticGetter(g, "renderer", m).asType(MethodType.methodType(Object.class)); normal = s; la = true;
         } catch (ReflectiveOperationException e) { com.mojang.logging.LogUtils.getLogger().warn("Immersive Portals a changé : pas de shader d'univers", e); rend = null; }
@@ -28,6 +29,9 @@ final class Pochoir {
     static int couche() { if (!LA) return 0; try { return (int) couche.invokeExact(); } catch (Throwable t) { throw non(t); } }
     /** L'endroit que montre la porte qu'on dessine, ou null. */
     static Vec3 la() { if (!LA) return null; try { return (boolean) rend.invokeExact() ? (Vec3) dest.invokeExact((Object) porte.invokeExact()) : null; } catch (Throwable t) { throw non(t); } }
+
+    /** On dessine le monde d'en face, à travers un plan de rencontre : pas de ciel, et la même profondeur que le monde de devant. */
+    static boolean fondue() { if (!LA) return false; try { return (boolean) rend.invokeExact() && (boolean) fond.invokeExact((Object) porte.invokeExact()); } catch (Throwable t) { throw non(t); } }
 
     /** Les portes dessinées dans chaque couche de cette image. */
     private static final List<List<Object>> VUES = new ArrayList<>();

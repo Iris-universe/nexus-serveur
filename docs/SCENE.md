@@ -1,5 +1,7 @@
 # Un univers qui n'est pas un Minecraft
 
+Pour ouvrir le sien : [KIT.md](KIT.md). Pour écrire le sien dans un autre langage : [PROTOCOLE.md](PROTOCOLE.md).
+
 Le serveur de l'univers fait la logique. Le client reçoit une **scène** (des données) et la dessine à la qualité que son PC permet.
 Aujourd'hui le client est le mod nexus : on voit l'autre univers dans le cadre de la porte, on passe, et plus rien de Minecraft ne reste.
 
@@ -9,7 +11,10 @@ Aujourd'hui le client est le mod nexus : on voit l'autre univers dans le cadre d
 | `mod/…/nexus/scene/` (Java) | la visite et le dessin, sans une ligne de Minecraft : OpenGL 3.3, OpenAL, Gson |
 | `mod/…/nexus/client/Ailleurs.java` | le raccord avec Minecraft : la porte, le passage, ce qui se cache, le retour |
 | `mod/…/nexus/Scenes.java`, `Preparation.java` | le côté serveur Minecraft : le corps qui attend à la porte ; « prépare cette destination » / « prêt » |
+| `jeux/freedoom/` | un vrai jeu par ce format : [JEU.md](JEU.md) |
+| `jeux/librequake/` | un jeu en vraie 3D : [LIBREQUAKE.md](LIBREQUAKE.md) |
 | `outils/scene/banc.sh`, `outils/essai-scene.py` | essais sans Minecraft ; essai complet avec le vrai client |
+| `outils/scene/banc.sh lieux\|cache`, `outils/banc-pc/essai-deux-faces.py` | une image animée gardée d’un niveau à l’autre, six portes sur le même cache ; en vrai jeu, regarder et passer la porte par ses deux faces et revoir Minecraft de l’autre côté |
 
 ## Qui fait quoi
 
@@ -32,6 +37,9 @@ Aucun sac n'est partagé : chaque univers garde le sien, aucun objet ne passe la
 | `bonjour` {scene, cap} | version du format et capacités : `trois_d`, `memoire_mo`, `triangles`, `debit_kbps` |
 | `entre` {porte, p, v, lacet} · `sors` | il passe la porte, avec sa place et son élan · il repart |
 | binaire `1` | les pas : numéro, avance, côté, boutons, lacet (11 octets chacun, 60 par seconde) |
+| binaire `2` | pareil dans un jeu, avec l'heure de l'image que le joueur regardait : de quoi juger un tir |
+| binaire `3` | si la scène dit `vise` : comme `2`, plus l'heure du dernier pas du paquet (ce qui bouge est alors au même endroit des deux côtés) et le tangage de chaque pas (15 octets) |
+| `pret` {seq} | le nouveau lieu est chargé, il y est |
 | `geste` {cible} ou {menu, bouton} | se servir de quelque chose |
 | `bagage` {b} | ce que son univers dit de lui, signé, en base64 ([BAGAGE.md](BAGAGE.md)) ; facultatif |
 
@@ -41,7 +49,15 @@ Aucun sac n'est partagé : chaque univers garde le sien, aucun objet ne passe la
 | `e` {h, n, x} | horloges changées ; objets posés ; objets arrivés |
 | binaire `1` | 20 fois par seconde : heure, dernier pas compté, sa place exacte, celle des autres |
 | `bagage` {b} · `jeton` {jeton} | à la sortie : ce qu'on lui donne, signé ; le nombre du prochain passage |
+| binaire `2` | les créatures et objets dressés qui ont changé : numéro, figure, place, sens, lumière, drapeaux |
+| binaire `3` | les corps en volume qui ont changé, 29 octets chacun : numéro, corps, pose, peau, drapeaux (1 barre la route, 8 vit, 16 file, 32 éclaire), place, angles, lumière, boîte |
+| `tenu` {c} | le corps qu'on tient devant soi, sa pose |
+| `e` {g, l, b} | gerbes d'étincelles, éclairs, traits de foudre |
+| `calques` · `voile` · `corps` · `regard` | ce qu'on tient, la barre, un tableau · une couleur sur l'écran · immobile, hauteur de l'œil · où regarder |
+| `bienvenue` une deuxième fois | un autre lieu du même univers (un niveau) : seules les images nouvelles se chargent |
 | `voyageur` · `part` · `menu` · `non` | |
+
+`bonjour` peut aussi porter `visiteur` (un nom propre à cet univers, pour y retrouver sa partie) et `porte`.
 
 **Une horloge** est (position, vitesse, depuis quand). Un tapis de 200 objets coûte zéro octet tant qu'il roule.
 
@@ -58,6 +74,16 @@ Bornes vérifiées à la lecture (`Scene.java`, `Forme.java`) : tout ce qui dép
 | Chemins et convois | des points, une horloge ; ce qui roule dessus | 4 096 chemins, 20 000 objets |
 | Lumières, particules, sources, cibles, ciel, brume | des nombres | 512 / 1 024 / 512 / 4 096 |
 | Collisions | des boîtes ; un tapis emporte | 50 000 |
+| Salles (`plan`) | des lignes dans tous les sens entre des salles ; sols et plafonds de hauteurs différentes, qui suivent une horloge | 16 384 salles, 65 536 lignes |
+| Arbre (`arbre`) | un monde de plans : pentes, étages, plafonds, eau ; des volumes suivent une horloge (portes, ascenseurs) | bornes dans `Arbre.java` |
+| Lumière peinte (`TEXCOORD_1`, `_ECART`, `_LAMPES`) | jusqu'à quatre couches de lumière par mur, chacune à l'allure d'une horloge ; `onde`, `ciel`, `eclats` sur la matière | pages de 1024 |
+| Corps à poses (`mesh.extras.poses`) | un modèle et ses poses, mélangées deux à deux sur la carte graphique | |
+| `motifs`, `voilage`, `ciel.nuages` | des lampes qui clignotent, une brume, un ciel à deux couches | |
+| Cases (`_CASES`, u16 × 4 par sommet) | l'horloge qui monte ce sommet, celle où s'accroche l'image, celle de sa lumière, celle qui le montre | |
+| Figures | des images dressées face au joueur, une ou plusieurs vues tout autour, découpées dans des pages | 8 192 à la fois |
+| Calques | des figures posées sur l'écran, sur une toile de 320 × 200 ou autre | 512 par calque, 4 calques |
+| Images | `net` (points nets), `page`, `bord`, `suite` et `periode` (images qui s'enchaînent) | |
+| Ciel et pénombre | une image tout autour ; la lumière d'une salle qui baisse avec la distance | |
 | Voyageur | taille, œil, marche, course, saut, pesanteur… | |
 | Menus | lignes de texte et boutons ; le client les dessine avec sa police | |
 | Portes | place, sens, nom | 64 |
@@ -144,5 +170,5 @@ Rien n'est commencé. Chacun garde sa logique et ajoute `scene/` comme biblioth�
 - **Univers du nexus** : leurs pièces ont déjà une apparence décrite en données ; il faut un traducteur pièce → glTF. Leur terrain, lui, reste à Minecraft.
 - **Bions et cubions** : les modèles existent (OpenSCAD, CAO) ; à alléger et à exporter en glTF. Un cubion qui tourne = 27 instances et une horloge par tranche. Son écran demande une image qui change (petit flux d'images, pas prévu en version 1).
 - **IrisNeuro** : grille et créatures simples, tout se passe déjà côté calcul ; il manque l'envoi de nombreuses créatures qui bougent librement (le paquet des voyageurs s'étend sans peine à quelques centaines).
-- **Tic** : on n'y touche pas. S'il passait un jour, ce serait par un nid de plus, dans l'univers d'arrivée : son langage et ses règles restent les siens, et la scène ne montrerait que ce que ce nid affiche.
+- **Tic** : fait. On n'y a pas touché : tout univers de la bibliothèque est un nid (`scene/src/tic.rs`, [ARCHITECTURE.md](ARCHITECTURE.md)). La scène lui donne un corps (`Scene::tic`) ; `Univers::tic_lieu`, `tic_voit`, `tic_marche` et `tic` servent aux univers à plusieurs parties, à physique ou à dessin particuliers.
 - **IrisBench** : pas un univers, mais l'atelier : son export glTF suffirait à fournir des modèles.

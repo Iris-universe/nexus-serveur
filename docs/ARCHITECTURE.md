@@ -80,6 +80,7 @@ L'arrivée refuse aussi un objet ou une bête chargée (409), au cas où l'autre
 - **Aucune image arrêtée** : le monde d'ici continue d'être joué **et dessiné** pendant que l'autre se construit à côté. `Monde` range une partie entière (monde, joueur, dessin des terrains, caméra, listes d'Immersive Portals) et l'échange avec celle du jeu ; `Monde.avec` y travaille quelques millisecondes puis la repose.
   - À chaque image, un quart de sa durée (2 à 8 ms) sert à lire les messages de l'autre serveur, un par un, puis à préparer ses terrains sans les dessiner (`Bascule.construire`, `viser`). Un message ne se coupe pas : le plus gros fait la pire image. Ce qui se verrait trop tôt (discussion, titres, écrans) attend l'échange.
   - Quand les terrains autour de lui sont prêts (`pret` : moins on en a, plus on attend, jamais d'image figée), l'échange se fait entre deux images, en quelques millisecondes : position relative, élan et regard gardés. Il naît directement à la bonne place (`Passager.situer`).
+  - **Une image dessinée de force ne compte pas** (`Bascule.forcer`, `JeuMixin`) : en changeant de dimension, Minecraft dessine l'écran d'attente au milieu de la lecture du message. Lire la suite de la file à ce moment-là mettait le joueur et le jeu dans deux mondes différents (plantage). Essai : `outils/essai-etranger.py file`, qui tient la file huit secondes (`-Dnexus.essai.file=8000`).
   - L'ancien monde se défait ensuite, un morceau par image. Deux dessins de terrains servent à tour de rôle, et les tampons d'envoi de Sodium passent d'un monde à l'autre (`Tampons`).
   - Pendant ces quelques millisecondes, `Minecraft.player` et `level` sont ceux de l'autre monde, et le joueur peut manquer : rien d'autre que le fil du jeu ne doit les lire (`Greffe` corrige Immersive Portals, qui le faisait).
   - Si le monde quitté tombe pendant la construction, on finit d'entrer dans l'autre. S'il tombe, là ou pendant la visite, ses réglages restent chargés (`ArretMixin`) : ils servent encore là où il est. Pendant ce temps le joueur est déjà dans le décor copié d'en face (`Miroir`), donc l'attente se voit peu.
@@ -110,9 +111,20 @@ Inventaire, armure, coffre de l'Ender, expérience, vie, faim, effets : ils rest
 
 ## 6. Les portes et l’accès ✅
 - Adresse : `univers / dimension / x y z / moment`. `moment` est réservé : une version passée d'un univers (commit + sauvegarde) ouverte en lecture seule 💭.
-- **Le cadre d'un portail** (`Cadre`, bloc `nexus:anneau`) : un rectangle de blocs pleins, passage de 1 × 2 à 8 × 8, dans les deux orientations, coins facultatifs. Tout suit la surface : réserve et coût d'ouverture = w × h / 9 de ceux d'un 3 × 3. En face, le double a la même taille, ou réduite s'il n'y a pas la place.
-- **Ses connecteurs** : chaque bloc du cadre est aussi un bloc à bions, avec une pièce fixe `cadre_portail` qui porte le connecteur commun sur ses six faces. Aucune règle propre : une batterie ou un bion secteur le nourrit, un signal qui commence (bouton, badge, radio, programme) l'ouvre ou le ferme, une matrice montre où il mène. Programmes : `PORTAIL`, `SI_PORTAIL`, et les événements ouvert, fermé, passé, prêt. Un câble s'accroche droit dessus. Le pupitre est une option.
-- **Sans courant** il vacille 30 s avant de se fermer ; le courant revenu, il se rouvre seul si personne ne l'avait fermé.
+- **Le cadre d'un portail** (`Cadre`, bloc `nexus:anneau`) : un rectangle de blocs pleins, passage de 1 × 2 à 8 × 8, dans les deux orientations, coins facultatifs. Tout suit la surface : sa réserve = w × h / 9 de celle d'un 3 × 3 (8 kJ, 8 s à 1000 W). En face, le double a la même taille, ou réduite s'il n'y a pas la place.
+- **Choisir, puis charger, puis passer** (avant la 0.84 : charger, puis choisir). Sans destination, le cadre ne prend rien au réseau. Dès qu'on en choisit une, il se charge pour elle, prépare l'autre côté, et s'ouvre seul quand **les deux** sont prêts.
+  - *Refusée ou éteinte* : dit au moment du choix, avant de prendre du courant. Si elle s'éteint pendant la charge, le cadre s'arrête, garde son énergie, et reprend quand elle revient.
+  - *Changer d'avis* : l'énergie reste, seule la préparation recommence. *Annuler* (pupitre, `fermer`) : pareil, et tout ce qui était préparé est lâché.
+  - *Coupure* : il vacille, reprend où il en était ; après 30 s il lâche la préparation, jamais l'énergie.
+  - *Bouton, badge, radio, programme* : la dernière destination choisie. Rappuyer pendant la charge ne change rien.
+  - *Posé avant la 0.84* : il garde sa réserve (ramenée au nouveau maximum) et sa destination.
+- **La préparation** (`Preparation`, « où en est ce joueur pour cette porte », de 0 à 1) : la vraie porte est déjà dans le cadre, fermée (`Porte.prepare`), derrière un voile (`client/Voile`). Elle va donc chercher tout ce qu'une porte ouverte va chercher, par les mêmes chemins : terrain des deux côtés, vue, apparences, connexion à l'autre serveur, entrée d'une scène. Chaque joueur proche prépare pour lui ; celui qui arrive plus tard aussi.
+  - Attente bornée une fois chargé : 5 s pour le jeu d'un joueur lent (il n'arrête pas les autres, sa vue se complète ensuite), 10 s pour le terrain d'en face.
+  - Un jeu d'une version d'avant ne fait attendre personne.
+  - La tablette fait pareil pendant que sa porte grandit : 0,7 s, 3 s au plus.
+  - Mesures : `outils/banc-pc/essai-charge.py`, avec un réseau lent (`lenteur.py`).
+- **Ses connecteurs** : chaque bloc du cadre est aussi un bloc à bions, avec une pièce fixe `cadre_portail` qui porte le connecteur commun sur ses six faces. Aucune règle propre : une batterie ou un bion secteur le nourrit, un signal qui commence (bouton, badge, radio, programme) l'ouvre ou le ferme, une matrice montre où il mène. En charge, le même dessin se remplit de bas en haut. Programmes : `PORTAIL`, `SI_PORTAIL` (ouvert, fermé, chargé, se charge, attend l'autre côté, où il va), et les événements ouvert, fermé, passé, prêt (`PORTAIL_PRET` : juste avant de s'ouvrir). Un câble s'accroche droit dessus. Le pupitre est une option.
+- **Sans courant** il vacille 30 s avant de se fermer ; le courant revenu, il se recharge et se rouvre seul si personne ne l'avait fermé.
 - **Avant la 0.31** le portail vivait dans son pupitre : `Portail.ancien` et `reveiller` le passent au cadre (douze segments autour de 3 × 3, c'est déjà un cadre).
 - **Portail électrique** (`Portail`, sorte `simple`) : le cadre est un nœud de `Courant`, donc il décide même là où rien n'est chargé ; la porte et son double ne font que le suivre. Vers une autre machine, il redit toutes les 10 s qu'il tient (bail de 60 s) ; sans nouvelles, le double se ferme.
 - Deux sortes de porte : `simple` et `tablette`. Chaque dimension dit lesquelles marchent, **séparément pour entrer et pour sortir** :
@@ -126,7 +138,8 @@ Inventaire, armure, coffre de l'Ender, expérience, vie, faim, effets : ils rest
 - HTTP signé (HMAC-SHA256, heure et numéro unique) avec une clé par paire de serveurs, gardée hors de git. Messages bornés à 256 Ko.
 - Un voisin ajouté à la liste est ouvert comme les autres : joueurs et bêtes passent, chaque univers garde ses objets (§5). Un sceau le tient dehors comme les autres.
 - L'inventaire d'un joueur ne passe par ce courrier que si les deux univers le synchronisent (`/commun`, [BAGAGE.md](BAGAGE.md)). `/ancien` sert seulement à retrouver le sac commun d'avant la 0.73.
-- **Voir à travers une porte vers une autre machine** (`Miroir`) : l'autre serveur envoie les blocs autour de l'arrivée (57 × 57 × 37), recopiés dans une dimension cachée où personne n'entre ; la fenêtre donne dessus. Rafraîchi toutes les 10 s, seuls les blocs changés bougent. Le terrain demandé est chargé en tâche de fond des deux côtés : la vue attend, jamais les joueurs. Ni joueurs, ni mobs, ni pièces d'univers : c'est un décor.
+- **Voir à travers une porte vers une autre machine** (`Miroir`) : l'autre serveur envoie les blocs autour de l'arrivée (57 × 57 × 37), recopiés dans une dimension cachée où personne n'entre ; la fenêtre donne dessus. Rafraîchi toutes les 10 s, seuls les blocs changés bougent. Le terrain demandé est chargé en tâche de fond des deux côtés : la vue attend, jamais les joueurs. Ni joueurs, ni mobs, ni pièces d'univers : c'est un décor. Ses portes ouvertes y sont, et on l'entend.
+- **Le son par une porte, plusieurs portes à la fois, une porte dans une porte** : [PORTES.md](PORTES.md).
 
 ## 8. Proposer une PR
 La question à se poser : *un deuxième univers peut-il s'en servir sans écrire de Java ?* Si oui, c'est une mécanique, elle va dans le mod. Sinon, c'est une
@@ -282,23 +295,36 @@ La prise pour le reste du mod : `Toile.chemin(monde, position)` → réseau, bar
 
 Essais : `outils/essais.sh` (adresses locales, redirections, taille, lenteur, antennes) et `outils/essai-antennes.py` (deux serveurs, vraie météo).
 
-## Les nids de Tic (`Nid`, `client/Tic`, `outils/nid/module_nexus.py`, `lien/src/nid`)
+## Les nids de Tic (`Nid`, `Promeneur`, `client/Tic`, `outils/nid/module_nexus.py`, `lien/src/nid`, `scene/src/tic.rs`)
 
 Tic est un vrai petit programme qui voyage d'appareil en appareil, hors du jeu aussi. Il n'y en a qu'un, jamais copié.
 - **Il n'est jamais dans le jeu ni dans le monde sauvegardé.** Un nid tourne à côté du serveur et garde son fichier. Le jeu lui dit quels appareils existent et quels chemins sont ouverts ; lui choisit. Un monde restauré ou un serveur tué ne peut donc ni le perdre ni le doubler.
+- **Un univers entier est un nid.** Rien à poser : le lieu `univers` est toujours là, dehors, dans un corps d'ici. Les appareils à puce sont d'autres lieux du même nid, où il entre et d'où il ressort à côté. Ses voisins sont les univers derrière une porte ouverte.
 - Un lieu = un groupe monté avec au moins une puce, un cubion sur tuyau garni, ou le téléphone d'un joueur. Une pièce d'univers le dit avec `"puce": "radio"`, `"fil"` ou `"non"` ; sinon sa recette le dit (XIAO, ESP32 : radio ; Pico : fil).
 - Ce qui le montre : `"montre"` (anneau, hologramme) ou une matrice `leds`. Ce qu'il sent : `"sens"` des composants (micro : son ; gyroscope : mouvement). Rien d'autre, et le jeu ne lui dicte aucun geste.
 - **Projeté** (face projecteur, plus bas) : son écran est ce que le projecteur éclaire vraiment. Allumé et devant quelque chose, il passe avant les autres écrans de l'appareil. Là où la lumière ne touche rien, le jeu ramène Tic au bord (`place`), et il le sent comme un mur. Il sent aussi `lumiere` (0 à 100 : à quel point on le voit là) et `sol`, `mur` ou `plafond`.
-- **Où est le joueur** (`suit`, projecteur et hologramme) : le jeu donne à son nid l'endroit de la surface le plus près du joueur le plus proche (24 blocs au plus, jamais un spectateur) ; le nid en fait `((axe d) …)`, d en centièmes de pas. C'est une entrée, pas un ordre : ce qu'il en fait vient de lui. `"tic": {"suit": false}` dans `univers.json` : on ne le lui dit pas.
-- Chemins : la grande antenne ouvre le vrai internet ; antennes et câbles relient les appareils ; une porte ouverte mène à l'univers d'en face. Plus de chemin : il attend 10 min au plus, puis sa sortie se rouvre. Jeu muet 30 s ou arrêté : il sort tout de suite.
+- **Où est le joueur** (`suit`, projecteur et hologramme) : le jeu donne à son nid l'endroit de la surface le plus près d'un joueur (24 blocs au plus, jamais un spectateur) ; le nid en fait `((axe d) …)`, d en centièmes de pas. C'est une entrée, pas un ordre : ce qu'il en fait vient de lui. `"tic": {"suit": false}` dans `univers.json` : on ne le lui dit pas.
+- Chemins : la grande antenne ouvre le vrai internet ; antennes et câbles relient les appareils ; une porte ouverte mène à l'univers d'en face. Plus de chemin : il attend 10 min au plus, puis sa sortie se rouvre. Jeu muet 30 s ou arrêté : il sort tout de suite. Dehors, il passe par toute porte ouverte ; dans un appareil, il faut en plus qu'il soit relié.
 - **Deux sortes de nids.** Chez Tic : `nexus/nid.json` (`{"port", "cle"}`) et `module_nexus.py`, reliés à ses autres nids. Partout ailleurs, le mod apporte le sien : `nexus-lien nid`, lancé quand une porte mène dans un autre univers. Rien à installer ni à régler. Il garde Tic dans `nexus/tic/UNIVERS.json`, hors du monde, et s'arrête avec le jeu ; Tic y dort alors, entier.
-- **Tout univers ouvert, par les mêmes portes que le reste.** Il faut une porte ouverte, un appareil relié là-bas et un nid qui répond. Un univers scellé ne le reçoit pas ; s'il y était, il y reste et rentre quand le sceau tombe.
+- **Tout univers ouvert, par les mêmes portes que le reste.** Il faut une porte ouverte (sauf un couloir), un nid qui répond là-bas, et la confiance (ci-dessous). Un univers scellé ne le reçoit pas ; s'il y était, il y reste et rentre quand le sceau tombe.
 - **Un passage finit d'un seul côté.** Celui qui l'envoie l'endort, l'écrit sur le disque, puis demande « as-tu tel numéro ? » jusqu'à un oui (il efface le sien) ou un non (il le réveille). Dire non, c'est refuser ce numéro pour toujours. Pas de délai : si l'autre ne répond plus, Tic dort jusqu'à ce qu'il réponde. Messages : `fiche tic as-tu recu refus ici`. Un départ certainement pas parti est un non : il se réveille, et cette porte-là attend 10 s. L'univers qui s'éteint lui laisse 5 s pour rentrer s'il en a envie ; redémarré, il s'y réveille dans un appareil.
 - **Un univers étranger peut mentir.** Chez lui, on n'accepte qu'un seul retour, avec le numéro donné au départ, la même naissance, un rang et une taille possibles. Son état revient ; son programme reste celui d'ici, jamais celui qu'on nous rend. D'une fiche étrangère on ne croit que la place et l'odeur, bornées. Un menteur peut le garder ou le copier chez lui, pas le faire rentrer deux fois.
+- **La confiance se donne univers par univers.** Au départ : seulement ceux que l'hôte a réglés lui-même (`voisins.json`, `--joindre`). Pour un inconnu : `/nexus tic confiance UNIVERS oui` (niveau 3), gardé avec sa clé dans `nexus/tic/confiance.json`. `non` n'enferme pas Tic là-bas : rentrer chez lui est toujours permis.
+- **Ce qu'on ne peut pas empêcher.** Tic là-bas, c'est son programme sur la machine d'un autre : il peut le lire, le garder, le copier, ne jamais le rendre. Aucun code ne l'interdit. On garantit seulement ce qui rentre : une fois, avec le programme d'ici. D'où la confiance.
 - **Où il est** : `/nexus tic`, ou un clic droit sur un nid. Sans nouvelles pendant un jour, son nid le dit (`prevenir` dans son réglage) ; rien n'est restauré tout seul.
 - Le jeu n'écoute que sur 127.0.0.1, avec une clé.
 - Limites : le nid ne sait pas où regarde une personne. Un générateur et une batterie n'ont pas de puce, donc pas de nid ; le pupitre a un Pico, donc un nid par fil.
-- Essais, avec un Tic d'essai dans un réseau coupé du monde : `outils/essai-tic-dehors.py` (les deux nids sans Minecraft : pannes au hasard, univers qui ment), `outils/essai-nid.py` (dans le jeu), `outils/essai-projecteur.py` (projeté, et vers le joueur), et `cargo test` dans `lien/`.
+- Essais, avec un Tic d'essai dans un réseau coupé du monde : `outils/essai-tic-univers.py` (se promener, passer les portes, l'usine, Freedoom, LibreQuake, les pannes, l'univers d'un inconnu ; `suit` : aller vers une personne, puis deux ; `outils/banc-pc/isole.sh` le lance sur un autre PC), `outils/essai-tic-dehors.py` (les deux nids sans Minecraft : pannes au hasard, univers qui ment), `outils/essai-nid.py` (dans le jeu), `outils/essai-projecteur.py` (projeté, et vers le joueur), et `cargo test` dans `lien/`.
+
+### Son corps, dans chaque univers (`Promeneur`, `client/PromeneurVu`, `tic::Etre`)
+
+- L'univers donne le corps et dit ce qu'il **peut** faire (axes, vitesse, saut) ; Tic décide seul. Il sent ce qu'il a vraiment fait (`moteur` : bougé, repoussé), les personnes, le bruit, et où est l'une d'elles (`suit`). Sans ordre, le corps ne bouge pas. Les gestes de marche sont l'allure d'un pas, pas une décision.
+- Minecraft : une petite bête en blocs, `nexus:promeneur`. Elle n'est jamais dans le monde sauvegardé, et n'est qu'une image : tuée ou soufflée, Tic n'a rien, il a un autre corps. L'usine : un robot. Freedoom : une bête dessinée comme les siennes, inconnue du moteur. Ailleurs : la petite créature du kit. Toutes portent le même cadran orange.
+- **Au passage, jamais deux corps à l'image** : il entre dans la porte en 0,6 s, l'autre côté attend ce temps avant de le montrer sortir. Il ressort par la porte d'où il vient.
+- Un univers à plusieurs parties ou niveaux : il est dans une seule, celle où quelqu'un joue.
+- **À plusieurs, chacun son tour** (`scene/src/suivi.rs`, `Suivi.java` : la même règle, le même essai). `suit` donne une seule personne : d'abord la plus proche, 45 s, puis celle qui attend depuis le plus longtemps. On passe tout de suite à la suivante si elle part, ou à plus de 28 m. Seule, elle reste la sienne ; quelqu'un arrive après 45 s : c'est à lui.
+  - Mesuré au banc (vrai programme de Tic en copie d'essai, 2, 3 et 5 personnes qui marchent, se croisent, restent, partent, courent) : avec « la plus proche », jusqu'à 5,5 changements d'avis par minute, et 1,6 personne oubliée du début à la fin quand personne ne bouge. Avec le tour : 1,2 changement au plus, presque plus d'oubli (0,04), et il est près de quelqu'un aussi souvent.
+  - Essayé et laissé de côté : passer à quelqu'un de nettement plus proche. Rien de mieux, une règle de plus. Tours de 20, 30 et 60 s : plus de trajets, ou plus d'attente.
 
 ### Passer de proche en proche, jouer, quatre dimensions (`Nid.relier`, `NidJeu`, `outils/pieces-nids.py`, capacité `jeu@1`)
 
@@ -313,7 +339,7 @@ Tic est un vrai petit programme qui voyage d'appareil en appareil, hors du jeu a
 - **`nexus-lien`** (Rust, [iroh](https://github.com/n0-computer/iroh)) tourne à côté du jeu et lui donne des ports locaux qui mènent chez les autres. Connexion directe et chiffrée, à travers les box ; si elle ne passe pas, un relais d'iroh fait suivre sans pouvoir lire.
 - **Se trouver** : un tableau de 8 cases dans le réseau distribué de BitTorrent (BEP 44), que tout le monde lit et réécrit, puis de proche en proche (`/connus`). Une ligne du tableau ne prouve rien : c'est la clé qui répond, ou personne. Quelqu'un de malveillant peut vider ou remplir le tableau ; ceux qui se sont déjà rencontrés (`nexus/connus.json`) se retrouvent sans lui.
 - **Le courrier** est le même qu'avec `voisins.json`, signé avec un secret que les deux clés calculent chacune de leur côté.
-- **Ouvert, c'est ouvert** : on vient, on repart, les bêtes aussi ; chaque univers garde ses objets et l'inventaire de chacun (§5), comme entre deux serveurs de `voisins.json`. Un univers est ouvert ou fermé ; seule une liste blanche posée par l'hôte retient quelqu'un (« Laisser entrer »). Restent des bornes techniques (`Voisins.trop`) : données valides, tailles, 120 envois par minute, à moins de 512 blocs du départ ou d'une porte.
+- **Ouvert, c'est ouvert** : on vient, on repart, les bêtes aussi ; chaque univers garde ses objets et l'inventaire de chacun (§5), comme entre deux serveurs de `voisins.json`. Un univers est ouvert ou fermé ; seule une liste blanche posée par l'hôte retient quelqu'un (« Laisser entrer »). **Sur invitation**, il n'est pas annoncé : seul un univers à qui on a donné le code le voit (docs/PROTOCOLE.md §2). Restent des bornes techniques (`Voisins.trop`) : données valides, tailles, 120 envois par minute, à moins de 512 blocs du départ ou d'une porte.
 - Ce qui reste limité pour un univers venu par la liaison : arriver, regarder et ouvrir une porte à 512 blocs du point de départ (ou près d'une porte déjà ouverte vers lui), 4 portes, 120 arrivées par minute, et seulement des bêtes sans rien sur elles (pas de wagon à commandes). Le compte Minecraft est toujours vérifié.
 - **Un monde solo s'éteint** : ses invités repartent chez eux ; ce qu'ils avaient dans ce monde les y attend.
 - **Ce que ça n'empêche pas** : le maître d'un univers peut fabriquer ce qu'il veut chez lui, mais rien n'en sort : ni objet, ni inventaire. Si ça dérange quand même : le sceau.
@@ -329,7 +355,7 @@ Tic est un vrai petit programme qui voyage d'appareil en appareil, hors du jeu a
 ## Un univers qui n'est pas un Minecraft (`Scenes`, `Preparation`, `nexus.scene`, `client/Ailleurs`, dossier `scene/`, capacité `scene@1`)
 
 Essayé avec le vrai client. Le serveur de l'univers envoie une scène (formes, images, sons, mouvements), le jeu la dessine : dans la porte d'abord, partout une fois passé.
-Le format, les bornes, la sécurité, les mesures et les essais : [SCENE.md](SCENE.md).
+Le format, les bornes, la sécurité, les mesures et les essais : [SCENE.md](SCENE.md). En sortir par une faille : [FAILLES.md](FAILLES.md). En ouvrir un chez soi : [KIT.md](KIT.md).
 
 ## Les pions : entrer chez quelqu'un sans son mod (`nexus.pions`, capacité `inconnus@1`)
 
@@ -342,7 +368,7 @@ Le format, les bornes, la sécurité, les mesures et les essais : [SCENE.md](SCE
 - **Ses objets restent chez lui** (§5). Ceux rapportés avant la 0.73 sont des souvenirs (`Voyage`), coffres compris, à toute profondeur.
 - **Images et droits** : les images d'un mod sont à qui les a faites. Elles partent chez les visiteurs si le mod le dit (`nexusPartage = true` dans `[modproperties.MOD]` de son `neoforge.mods.toml`) ou si l'hôte en répond (`config/nexus-partage.txt`, un nom par ligne). Sinon le bloc garde sa forme et son nom, sans image, et le journal le dit.
 - `/nexus recharger` relit le tout sans redémarrer ; les joueurs présents le voient à leur prochaine entrée.
-- Essais : `outils/essai-etranger.py` (serveur → serveur, `solo`, `refuse`), `outils/essai-jardin.py` (tous les gestes), `-Dnexus.epreuves=true` (descriptions fausses ou démesurées).
+- Essais : `outils/essai-etranger.py` (serveur → serveur, `solo`, `file`, `refuse`), `outils/essai-jardin.py` (tous les gestes), `-Dnexus.epreuves=true` (descriptions fausses ou démesurées).
 
 ### Déclarer sans Java (`Declares`, `outils/exemple-univers.py`)
 
@@ -365,6 +391,32 @@ Un univers est un dossier `univers/` à côté du monde. `exemples/jardin` est u
 - **`rencontres`** (`rencontre@1`) : `{a, b, plan, bas}`, deux dimensions tête contre tête reliées par un plan sans bord. On voit l'autre à l'envers et on y tombe. La première chute après le passage ne blesse pas.
 - **`ciels`** (`ciel@1`) : par nom d'`effects` d'un type de dimension : `nuages` `sol` `genre` (`normal`, `fin`, `aucun`) `eclaire` `ambiante` `teinte` `brume`.
 - **`particules`** (`particules@1`) : `{bloc, quoi, chance, x, y, z, vx, vy, vz}` ; des formules avec `h1 h2 h3` (hasards) et `dx dy dz` (une face au hasard).
+
+### Voir plus loin que les chunks (`Panorama`, `client/Panoramas`, capacité `panorama@1`)
+
+Le serveur n'envoie que les chunks proches ; le reste du paysage se dessine quand même, en grosses mailles. Dans `regles.json` : `"panoramas": [{"dimension": "x:plaine", "portee": 1024}]` (128 à 2048 blocs).
+
+- **Aucun chunk n'est créé.** Le serveur calcule des carrés de 64 × 64 mailles (2 à 32 blocs de côté selon l'éloignement) : une hauteur et une couleur par maille, environ 2,5 Ko le carré compressé, une seule fois, dans un fil de fond de basse priorité. Le jeu demande ceux qui lui manquent (40 par seconde au plus).
+- **Sans rien d'autre à écrire**, les hauteurs viennent du générateur de la dimension et les couleurs de ses biomes. Un mod du serveur qui connaît son relief va bien plus vite et plus juste : `Panorama.source(dimension, monde -> carre -> …)`, à dire avant le démarrage. Appelé hors du fil du jeu : ne rien y lire du monde vivant.
+- **Deux mondes qui se rencontrent** : si les deux ont un panorama, l'autre est dessiné tête en bas dans la même image. Les montagnes qui percent le plan se rejoignent sans rien de plus. Vu aussi par une porte.
+- **Le raccord** : le panorama s'efface sous les tronçons déjà affichés depuis un moment, sauf sur la dernière rangée, où il passe dessous pour boucher les différences de hauteur. Sa profondeur est celle d'un point deux fois plus loin : toujours derrière les vrais blocs, jamais coupé au fond. La brume des vrais blocs devient la sienne.
+- **Selon le PC** (`Aisance.panorama`) : 512 blocs en léger, 1024 en normal, la portée demandée en beau ; moitié moins quand ça rame, puis plus rien. F9 jusqu'à « aucun » le coupe. `/qualite` dit ce qui est dessiné, `/nexus panorama` ce que ça coûte au serveur.
+- **Pas là** : avec un paquet de shaders allumé (Iris), par la porte d'un autre serveur (on n'en reçoit qu'un décor).
+- **Écarté** : Distant Horizons (LGPL) s'annonce incompatible avec Immersive Portals et demanderait un mod et des chunks de plus ; Voxy est pour Fabric, tous droits réservés.
+- Essais : `EssaisPanorama`.
+
+### Le vrai terrain au loin (`Volume`, `Lointain`, `client/Tailleur`, `client/Volumes`)
+
+Pour les mêmes dimensions que `panoramas`, partout où les chunks existent déjà, les mailles du panorama laissent la place aux **vrais blocs** : arches, falaises creuses, arbres, constructions. Là où rien n'est encore fabriqué, le panorama reste. Aucun réglage de plus.
+
+- **Côté serveur** : seize chunks lus sur le disque (jamais fabriqués) font un carré de 64 × 64 colonnes ; quatre carrés en font un plus gros (1, 2, 4, 8, 16 blocs par maille). Ce que personne ne peut voir (roche enterrée, grottes à plus de 14 blocs du jour) est retiré. Environ 12 Ko le carré, gardé dans `nexus/lointain/MONDE/DIMENSION/` : dossier à jeter sans risque, il se refait. Un seul fil, de basse priorité ; un joueur qui attend passe avant ce qu'on prépare d'avance.
+- **Quand on construit** : à l'écriture d'un chunk, l'empreinte de ses blocs est comparée ; si elle a changé, ses carrés sont refaits et les jeux prévenus (une vingtaine de secondes en tout).
+- **D'avance** : `/nexus panorama cuire RAYON` autour de soi. `nexus/lointain/modele/ESPACE.DIMENSION/0.x.z` : des carrés tirés du même monde (même graine, mêmes mods) fabriqué sur une autre machine ; ils servent tant que le vrai chunk n'existe pas. C'est ainsi que 1000 blocs autour du départ tiennent en quelques Mo au lieu de centaines de Mo de chunks.
+- **Côté joueur** : les faces sont taillées comme celles des chunks (images et finesses de la planche des blocs, teintes de biome, ombre des coins, lumière), celles qui se ressemblent n'en font qu'une dont l'image se répète. Un bloc par maille jusqu'à 304 blocs, 2 jusqu'à 480, 4 jusqu'à 736, 8 ensuite ; la moitié en profil léger, moins quand ça rame. **D'une finesse à l'autre, le passage se fait point par point de l'image** (un grain que les deux carrés partagent) : rien ne saute en marchant.
+- **Un univers étranger** : les états de blocs voyagent par leurs numéros de connexion (`Table`), comme les chunks ; un pion s'y dessine donc aussi. Tout ce qui arrive est borné (`Volume.recevoir`).
+- `/qualite loin mailles` revient au panorama seul le temps d'une partie, pour comparer. Pas de dimension sans ciel (Nether).
+- Méthode inspirée de Distant Horizons et de Voxy (finesses emboîtées, blocs cachés retirés), aucun code repris.
+- Essais : `EssaisLointain`.
 
 ### Ce qu'un joueur ressent (`Ressenti`, `client/Ressentis`, `client/Oreille`, `client/Regard`, capacité `ressenti@1`)
 

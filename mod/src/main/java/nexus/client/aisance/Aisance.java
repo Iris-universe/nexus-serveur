@@ -56,10 +56,11 @@ public final class Aisance {
         o.save(); if (!b) shaders(false);
     }
     private static void shaders(boolean oui) { try { Object api = Class.forName("net.irisshaders.iris.api.v0.IrisApi").getMethod("getInstance").invoke(null), c = api.getClass().getMethod("getConfig").invoke(api); if ((boolean) Class.forName("net.irisshaders.iris.api.v0.IrisApiConfig").getMethod("areShadersEnabled").invoke(c) != oui) Class.forName("net.irisshaders.iris.api.v0.IrisApiConfig").getMethod("setShadersEnabledAndApply", boolean.class).invoke(c, oui); } catch (ReflectiveOperationException | RuntimeException e) { /* pas d'Iris */ } }
-    /** « /qualite » : ce qui est choisi ; « /qualite leger|normal|beau|auto » : changer, options du jeu comprises. */
+    /** « /qualite » : ce qui est choisi ; « /qualite leger|normal|beau|auto » : changer, options du jeu comprises ; « /qualite loin vrai|mailles » : le paysage au loin, jusqu'à la fin de la partie. */
     private static void commande(RegisterClientCommandsEvent e) {
-        var r = net.minecraft.commands.Commands.literal("qualite").executes(c -> { dire("Qualité : " + nom(profil) + (REGLE.cran() == 0 ? "" : ", baissée de " + REGLE.cran() + " sur " + Regulateur.CRANS) + " · " + ips + " images/s"); return 1; });
+        var r = net.minecraft.commands.Commands.literal("qualite").executes(c -> { dire("Qualité : " + nom(profil) + (REGLE.cran() == 0 ? "" : ", baissée de " + REGLE.cran() + " sur " + Regulateur.CRANS) + " · " + ips + " images/s · " + nexus.client.Panoramas.mesure()); return 1; });
         for (Choix x : Choix.values()) r.then(net.minecraft.commands.Commands.literal(x.name().toLowerCase(Locale.ROOT)).executes(c -> { CHOIX.set(x); spec.save(); profil = x == Choix.AUTO ? deviner() : Profil.valueOf(x.name()); REGLE.remettre(); regler(profil); Minecraft.getInstance().levelRenderer.allChanged(); dire("Qualité : " + nom(profil)); return 1; }));
+        r.then(net.minecraft.commands.Commands.literal("loin").then(net.minecraft.commands.Commands.literal("vrai").executes(c -> { nexus.client.Volumes.simple = false; dire("Au loin : le vrai terrain"); return 1; })).then(net.minecraft.commands.Commands.literal("mailles").executes(c -> { nexus.client.Volumes.simple = true; dire("Au loin : de grosses mailles"); return 1; })));
         e.getDispatcher().register(r);
     }
     private static String nom(Profil p) { return switch (p) { case LEGER -> "légère"; case NORMAL -> "normale"; case BEAU -> "belle"; }; }
@@ -69,7 +70,7 @@ public final class Aisance {
     private static long avant, seconde; private static int images, ips, calme; private static float pire; private static Object ou;
     private static void image() {
         long t = System.nanoTime(); if (avant != 0) pire = Math.max(pire, (t - avant) / 1e6f); avant = t; images++; if (t - seconde < 1_000_000_000L) return; long d = t - seconde; ips = (int) (images * 1_000_000_000L / d); float p = pire; images = 0; pire = 0; seconde = t;
-        Minecraft mc = Minecraft.getInstance(); if (mc.level == null || mc.getOverlay() != null || mc.isPaused() || d > 5_000_000_000L) { calme = 0; return; } if (mc.level != ou) { ou = mc.level; calme = 0; } if (++calme < 8 || !SEUL.get()) return;   // un monde qui arrive rame toujours un peu
+        Minecraft mc = Minecraft.getInstance(); if (mc.level == null || mc.getOverlay() != null || mc.isPaused() || d > 5_000_000_000L) { calme = 0; return; } if (mc.level != ou) { ou = mc.level; calme = 0; } if (++calme < 8 || !SEUL.get() || ESSAI.length > 0) return;   // un monde qui arrive rame toujours un peu
         int l = mc.options.framerateLimit().get(), plafond = mc.options.enableVsync().get() ? Math.min(l, Math.max(30, mc.getWindow().getRefreshRate())) : l;
         if (REGLE.seconde(ips, p, plafond)) com.mojang.logging.LogUtils.getLogger().info("[nexus] qualité baissée de {} sur {} ({} images/s)", REGLE.cran(), Regulateur.CRANS, ips);
     }
@@ -78,8 +79,16 @@ public final class Aisance {
     /** mixin/VueMixin : la distance de vue, jamais plus que le réglage du joueur. */
     public static int vue(int v) { int c = REGLE.cran(); return c < 3 ? v : Math.min(v, Math.max(c >= 5 ? 4 : 5, v - (c - 2) * 2)); }
     /** mixin/ip/PorteeMixin : jusqu'où on voit par une porte. Toujours au moins deux tronçons : la vue reste. */
-    public static int porte(int v) { int c = REGLE.cran(); return Math.max(2, Math.min(v, c == 0 ? profil.porte : c < 3 ? Math.min(profil.porte, 3) : 2)); }
-    public static int etages(int n) { return Math.max(1, Math.min(n, REGLE.cran() > 0 ? 1 : profil.etages)); }
+    public static int porte(int v) { if (ESSAI.length > 2) return Math.min(v, ESSAI[2]); int c = REGLE.cran(); return Math.max(2, Math.min(v, c == 0 ? profil.porte : c < 3 ? Math.min(profil.porte, 3) : 2)); }
+    /** Pour mesurer ce que coûte chaque porte : « portes x étages » (4x2), et jusqu'où on y voit (4x2x32), sans que la qualité bouge. */ private static final int[] ESSAI = java.util.Arrays.stream(System.getProperty("nexus.essai.budget", "").split("[,x]")).filter(s -> !s.isEmpty()).mapToInt(Integer::parseInt).toArray();
+    public static int etages(int n) { return ESSAI.length > 1 ? ESSAI[1] : Math.max(1, Math.min(n, REGLE.cran() > 0 ? 1 : profil.etages)); }
+    /** Combien de portes montrent l'autre monde en direct dans une image (client/Vues) ; jamais moins d'une. */
+    public static int portes() { if (ESSAI.length > 0) return ESSAI[0]; int c = REGLE.cran(); return c == 0 ? profil.portes : c < 3 ? Math.max(1, profil.portes / 2) : 1; }
+    /** Sons d'autres mondes en même temps (client/Ecoute). */ public static int voix() { return REGLE.cran() < 3 ? profil.voix : profil.voix / 2; }
+    /** Jusqu'où dessiner le paysage au-delà des chunks, en blocs (client/Panoramas) ; 0 : rien. */
+    public static int panorama(int portee) { int c = REGLE.cran(), p = profil == Profil.LEGER ? 512 : profil == Profil.NORMAL ? 1024 : 2048; return c >= 4 ? 0 : Math.min(portee, c >= 2 ? p / 2 : p); }
+    /** Ses mailles les plus fines : 0 pour deux blocs, 1 pour quatre. */ public static int mailles() { return profil == Profil.LEGER || REGLE.cran() > 0 ? 1 : 0; }
+    /** Jusqu'où le vrai terrain garde un bloc par maille (client/Volumes), en part de 304 blocs. */ public static float finesse() { int c = REGLE.cran(); return (profil == Profil.LEGER ? .5f : 1) * (c == 0 ? 1 : c < 3 ? .7f : .5f); }
     private static int creatures() { int c = REGLE.cran(); return c < 2 ? profil.creatures : c < 4 ? profil.creatures / 2 : profil.creatures / 4; }
     public static boolean shadersCoupes() { return profil == Profil.LEGER || REGLE.cran() >= 4; }
     private static int restent, minute;

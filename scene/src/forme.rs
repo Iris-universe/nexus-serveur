@@ -11,8 +11,8 @@ pub fn unite(a: V3) -> V3 { let n = (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).sq
 
 /// `image` : le nom d'une image de la scène (`Scene.images`), partagée par toutes les formes et posée en mètres (1 unité d'UV = 1 m). `lueur` : la lumière qu'elle donne elle-même.
 #[derive(Clone)]
-pub struct Matiere { pub nom: &'static str, pub metal: f32, pub rugueux: f32, pub lueur: V3, pub force: f32, pub image: Option<&'static str>, pub alpha: f32 }
-impl Matiere { pub fn new(nom: &'static str, metal: f32, rugueux: f32) -> Self { Self { nom, metal, rugueux, lueur: [0.0; 3], force: 1.0, image: None, alpha: 1.0 } } pub fn lueur(mut self, c: V3, f: f32) -> Self { self.lueur = c; self.force = f; self } pub fn image(mut self, p: &'static str) -> Self { self.image = Some(p); self } pub fn alpha(mut self, a: f32) -> Self { self.alpha = a; self } }
+pub struct Matiere { pub nom: &'static str, pub metal: f32, pub rugueux: f32, pub lueur: V3, pub force: f32, pub image: Option<&'static str>, pub alpha: f32, /** Troué là où l'image est plus transparente que ça ; 0 = plein. */ pub coupe: f32, /** Vu des deux côtés. */ pub double: bool, /** Sans lumière ni ombre. */ pub nue: bool }
+impl Matiere { pub fn new(nom: &'static str, metal: f32, rugueux: f32) -> Self { Self { nom, metal, rugueux, lueur: [0.0; 3], force: 1.0, image: None, alpha: 1.0, coupe: 0.0, double: false, nue: false } } pub fn lueur(mut self, c: V3, f: f32) -> Self { self.lueur = c; self.force = f; self } pub fn image(mut self, p: &'static str) -> Self { self.image = Some(p); self } pub fn alpha(mut self, a: f32) -> Self { self.alpha = a; self } }
 
 #[derive(Clone, Default)]
 pub struct Maille { pub p: Vec<V3>, pub n: Vec<V3>, pub uv: Vec<[f32; 2]>, pub c: Vec<[u8; 4]>, pub os: Vec<u8>, pub i: Vec<u32> }
@@ -88,7 +88,7 @@ impl Dessin {
 #[derive(Clone)] pub struct Piste { pub os: usize, pub place: bool, pub t: Vec<f32>, pub v: Vec<V3> }
 #[derive(Clone)] pub struct Animation { pub nom: &'static str, pub pistes: Vec<Piste> }
 #[derive(Clone, Default)]
-pub struct Forme { pub matieres: Vec<Matiere>, /** Du plus fin au plus simple. */ pub niveaux: Vec<Dessin>, pub os: Vec<Os>, pub animations: Vec<Animation> }
+pub struct Forme { pub matieres: Vec<Matiere>, /** Du plus fin au plus simple. */ pub niveaux: Vec<Dessin>, pub os: Vec<Os>, pub animations: Vec<Animation>, /** Un GLB déjà écrit (voir `batiment`), le même pour tous ; `niveaux` n'a alors que sa boîte. */ pub brute: Option<Vec<u8>> }
 
 /// glTF veut les couleurs des sommets en lumière, pas en sRGB : 16 bits, sinon les tons sombres se perdent.
 fn lineaire(c: u8) -> f32 { let c = c as f32 / 255.0; if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) } }
@@ -101,6 +101,7 @@ impl Forme {
     pub fn boite(&self) -> [V3; 2] { let mut b = [[f32::MAX; 3], [f32::MIN; 3]]; for d in &self.niveaux { for p in d.mailles.iter().flat_map(|m| &m.p) { for i in 0..3 { b[0][i] = b[0][i].min(p[i]); b[1][i] = b[1][i].max(p[i]); } } } b }
     /// `depuis` : le premier niveau gardé (un appareil modeste ne reçoit que les simples). `images` : avec ou sans.
     pub fn glb(&self, depuis: usize, images: bool) -> Vec<u8> {
+        if let Some(b) = &self.brute { return b.clone(); }
         let mut bin: Vec<u8> = vec![]; let (mut vues, mut acc) = (vec![], vec![]);
         fn vue(bin: &mut Vec<u8>, vues: &mut Vec<Value>, d: &[u8], pas: usize, cible: u32) -> usize { while bin.len() % 4 != 0 { bin.push(0); } let mut v = json!({"buffer": 0, "byteOffset": bin.len(), "byteLength": d.len()}); if pas > 0 { v["byteStride"] = json!(pas); } if cible > 0 { v["target"] = json!(cible); } bin.extend(d); vues.push(v); vues.len() - 1 }
         let depuis = depuis.min(self.niveaux.len() - 1); let garde = &self.niveaux[depuis..]; let sq = !self.os.is_empty();
@@ -124,7 +125,7 @@ impl Forme {
             let mut nd = json!({"mesh": mailles.len()}); if sq { nd["skin"] = json!(0); } else { nd["translation"] = json!(mi); nd["scale"] = json!([k, k, k]); } noeuds.push(nd); mailles.push(json!({"primitives": prims}));
         }
         if garde.len() > 1 { noeuds[0]["extensions"] = json!({"MSFT_lod": {"ids": (1..garde.len()).collect::<Vec<_>>()}}); noeuds[0]["extras"] = json!({"MSFT_screencoverage": if garde.len() == 3 { json!([0.16, 0.035, 0.0]) } else { json!([0.05, 0.0]) }}); }
-        let mut racines = vec![0]; let mut o = json!({"asset": {"version": "2.0", "generator": "nexus-scene"}, "scene": 0, "extensionsUsed": ["MSFT_lod", "KHR_mesh_quantization", "KHR_materials_emissive_strength"], "extensionsRequired": ["KHR_mesh_quantization"]});
+        let mut racines = vec![0]; let mut o = json!({"asset": {"version": "2.0", "generator": "nexus-scene"}, "scene": 0, "extensionsUsed": ["MSFT_lod", "KHR_mesh_quantization", "KHR_materials_emissive_strength", "KHR_materials_unlit"], "extensionsRequired": ["KHR_mesh_quantization"]});
         if sq {
             let base = noeuds.len(); let mut monde: Vec<V3> = vec![];
             for (i, os) in self.os.iter().enumerate() { monde.push(os.parent.map_or(os.p, |p| plus(monde[p], os.p))); let enfants: Vec<_> = self.os.iter().enumerate().filter(|(_, x)| x.parent == Some(i)).map(|(j, _)| base + j).collect(); let mut n = json!({"name": os.nom, "translation": os.p}); if !enfants.is_empty() { n["children"] = json!(enfants); } noeuds.push(n); if os.parent.is_none() { racines.push(base + i); } }
@@ -137,8 +138,8 @@ impl Forme {
             if !an.is_empty() { o["animations"] = json!(an); }
         }
         let (mut mats, mut imgs, mut texs) = (vec![], vec![], vec![]);
-        for m in utiles.iter().map(|i| &self.matieres[*i]) { let mut x = json!({"name": m.nom, "pbrMetallicRoughness": {"metallicFactor": m.metal, "roughnessFactor": m.rugueux, "baseColorFactor": [1.0, 1.0, 1.0, m.alpha]}}); if m.alpha < 1.0 { x["alphaMode"] = json!("BLEND"); }
-            if m.lueur != [0.0; 3] { x["emissiveFactor"] = json!(m.lueur); x["extensions"] = json!({"KHR_materials_emissive_strength": {"emissiveStrength": m.force}}); }
+        for m in utiles.iter().map(|i| &self.matieres[*i]) { let mut x = json!({"name": m.nom, "pbrMetallicRoughness": {"metallicFactor": m.metal, "roughnessFactor": m.rugueux, "baseColorFactor": [1.0, 1.0, 1.0, m.alpha]}}); if m.alpha < 1.0 { x["alphaMode"] = json!("BLEND"); } else if m.coupe > 0.0 && images { x["alphaMode"] = json!("MASK"); x["alphaCutoff"] = json!(m.coupe); } if m.double { x["doubleSided"] = json!(true); }
+            if m.lueur != [0.0; 3] { x["emissiveFactor"] = json!(m.lueur); x["extensions"] = json!({"KHR_materials_emissive_strength": {"emissiveStrength": m.force}}); } if m.nue { x["extensions"]["KHR_materials_unlit"] = json!({}); }
             if let (true, Some(p)) = (images, m.image) { let u = json!({"uri": format!("scene:{p}")}); let k = imgs.iter().position(|x| *x == u).unwrap_or_else(|| { imgs.push(u); texs.push(json!({"source": imgs.len() - 1})); imgs.len() - 1 }); x["pbrMetallicRoughness"]["baseColorTexture"] = json!({"index": k}); } mats.push(x); }
         o["materials"] = json!(mats); if !imgs.is_empty() { o["images"] = json!(imgs); o["textures"] = json!(texs); }
         while bin.len() % 4 != 0 { bin.push(0); }

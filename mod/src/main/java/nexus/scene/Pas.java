@@ -5,11 +5,11 @@ package nexus.scene;
  * scene/essais/pas.json : le même long trajet dans les trois langages. Rien de Minecraft ici.
  */
 public final class Pas {
-    public static final double D = 1 / 60.0; private static final double E = 1e-7; public static final int SAUT = 1, COURSE = 2;
-    public record Reglages(double largeur, double hauteur, double oeil, double marche, double course, double saut, double gravite, double accelSol, double accelAir, double marcheHaute) {}
+    public static final double D = 1 / 60.0; private static final double E = 1e-7; public static final int SAUT = 1, COURSE = 2; /** Pour les jeux : l'action principale, se servir ; un choix de 1 à 12 dans les quatre bits du haut. */ public static final int AGIR = 4, SERVIR = 8;
+    public record Reglages(double largeur, double hauteur, double oeil, double marche, double course, double saut, double gravite, double accelSol, double accelAir, double marcheHaute, double frottement, double cote) { public Reglages(double l, double h, double o, double m, double c, double s, double g, double a, double b, double k) { this(l, h, o, m, c, s, g, a, b, k, 0, 1); } }
     /** Une boîte où l'on ne passe pas ; h : l'horloge du tapis qui emporte vers d (0 : aucune). */
     public record Boite(double[] a, double[] b, int h, double[] d) {}
-    public record Commande(int seq, int avance, int cote, int boutons, float lacet) {}
+    /** tangage : où l'on vise, vers le haut ; pour nager et tirer. */ public record Commande(int seq, int avance, int cote, int boutons, float lacet, float tangage) { public Commande(int s, int a, int c, int b, float l) { this(s, a, c, b, l, 0); } }
     public interface Vitesses { double de(int h); }
     public static final class Corps {
         public final double[] p = new double[3], v = new double[3], porte = new double[3]; public boolean sol;

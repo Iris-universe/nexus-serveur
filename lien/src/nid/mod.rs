@@ -129,6 +129,8 @@ impl Hote {
     }
     /// Le joueur le plus proche, vu de lui, sur ses axes d'ici : ((axe d) …), en centièmes de pas (PROTOCOLE de Tic). Le jeu ne le dit pas : rien.
     fn suit(&self) -> Option<V> {
+        // un corps que le jeu mène (`moteur`) : le jeu a déjà compté en pas
+        if let Some(q) = self.rep.get("suit").and_then(Value::as_array).filter(|_| self.vivant()) { let l: Vec<V> = q.iter().take(4).filter_map(|x| Some(tic::liste(vec![tic::txt(x.get(0)?.as_str().filter(|a| a.len() <= 8)?), V::N(x.get(1)?.as_f64()?.clamp(-4000.0, 4000.0).round())]))).collect(); return if l.is_empty() { None } else { Some(tic::liste(l)) }; }
         let (p, c) = (self.plan.as_ref()?, self.rep.get("cible")?); if !self.vivant() { return None; }
         let l: Vec<V> = p.axes.iter().zip(&p.place).filter_map(|(a, x)| Some(tic::liste(vec![tic::txt(a), V::N((c.get(a)?.as_i64()?.clamp(0, 1000) * plan::PLAN / 1000 - x) as f64)]))).collect(); if l.is_empty() { None } else { Some(tic::liste(l)) }
     }
@@ -203,6 +205,10 @@ mod essais {
         let rep = |c: Value| { let mut r = json!({"moi": "a", "lieux": ["x"], "ecran": "x,y"}); for (k, v) in c.as_object().unwrap() { r[k] = v.clone(); } r }; h.reponse(rep(json!({}))); h.tourner(false); assert_eq!(h.montre["pos"], json!({"x": 500, "y": 500})); assert!(h.suit().is_none());
         for _ in 0..30 { h.reponse(rep(json!({"cible": {"x": 900, "y": 400}}))); h.tourner(false); } assert_eq!(h.montre["pos"], json!({"x": 900, "y": 400}), "il se rapproche");
         h.reponse(rep(json!({"cible": {"x": 900, "y": 400}, "place": {"x": 700, "y": 400}}))); assert_eq!(h.plan.as_ref().unwrap().place, vec![2800, 1600]); assert_eq!(h.plan.as_ref().unwrap().senti[0], (-800, -800)); std::fs::remove_dir_all(d).unwrap();
+    }
+    #[test] fn dans_un_corps_que_le_jeu_mene() {
+        let d = dossier(); let mut h = Hote::ouvrir(&d.join("hote.json")).unwrap(); let prog = "TIC 3\ng 1\nne 1796209200\npropre 0\nfuseau 3600\n%%\n(si suit (fait \"bouge\" suit))\n(fait \"montrer\" \"attend\")\n"; let mut m = tic_msg("00000000000000ab"); m["fichier"] = json!(ticz::json_z(prog)); h.recevoir("m", &m);
+        h.reponse(json!({"moi": "a", "lieux": ["univers"], "ecran": "", "moteur": [["x", 0, 0], ["y", 0, 0], ["z", 0, 0]], "suit": [["x", 40], ["z", -9e9]]})); h.tourner(false); assert_eq!(h.battement()["bouge"], json!([["x", 40.0], ["z", -4000.0]])); std::fs::remove_dir_all(d).unwrap();
     }
     #[test] fn on_ne_lui_fait_pas_avaler_n_importe_quoi() {
         let d = dossier(); let mut h = Hote::ouvrir(&d.join("hote.json")).unwrap(); let mut m = tic_msg("00000000000000cc"); m["fichier"] = json!(ticz::json_z(&"a".repeat(900_000))); h.recevoir("x", &m); assert!(!h.occupe()); h.recevoir("x", &tic_msg("00000000000000cc")); assert!(!h.occupe(), "un numéro refusé entre quand même");

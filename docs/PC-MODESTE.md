@@ -42,7 +42,9 @@ Choisi au premier lancement d'après la puce, les cœurs et la mémoire. Un joue
 |---|---|---|---|
 | Vue, en tronçons | 8 | 12 | 16 |
 | Vue par une porte, en tronçons | 4 | 8 | 32 |
-| Portes dans des portes | 1 | 2 | 5 |
+| Portes en direct dans la même vue ([PORTES.md](PORTES.md)) | 3 | 6 | 16 |
+| Étages : une porte vue dans une porte | 2 | 2 | 3 |
+| Sons venus d'autres mondes à la fois | 12 | 20 | 32 |
 | Créatures entières / en silhouettes | 60 / 120 | 200 / 300 | 1000 / 1000 |
 | Créatures visibles jusqu'à, en blocs | 40 | 64 | 128 |
 | Particules nouvelles par tour | 40 | 200 | 1000 |
@@ -82,6 +84,9 @@ Serveur compris, 4 fils, Mekanism, sans carte graphique (`outils/banc-pc/jumeau.
 Le jumeau peignait chaque image au processeur, pour personne : il envoie des triangles, pas une photo. Il ne peint plus. Il dort quand aucun écran n'est ouvert et que rien ne bouge près d'un joueur. Une animation est calculée une fois et envoyée à tous les joueurs à moins de 48 blocs. Les écrans, eux, servent un joueur à la fois : l'autre garde une version simple, avec les mêmes cases (vu à deux).
 Avec les bêtes animées de Naturalist devant un joueur : 0,42 cœur et 12 Ko/s pour 13 bêtes.
 Il dort mais ne s'éteint pas : il vit dans le même programme que le serveur, et le rallumer prendrait 45 s. Sa mémoire (environ 0,5 Go) reste donc prise.
+
+## Le paysage au-delà des chunks (0.81.0)
+Même machine, profil léger (512 blocs), deux mondes qui se rencontrent. Au même endroit, avec puis sans : 186 et 201 images par seconde immobile, 174 et 208 en tournant. Dessiné avant les vrais blocs, il coûtait bien plus (173 contre 295) : il l'est maintenant après, et la carte écarte d'avance ce qui est caché.
 
 ## Refaire les mesures
 `outils/banc-pc/banc.py` (aide en tête de fichier), `profil.py` (où passe le temps), `jumeau.py` (coût pour l'hôte), `compiler.sh` (compiler sur le PC d'essai). Essais de la logique : `outils/essais.sh EssaisAisance`.

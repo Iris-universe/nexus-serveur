@@ -1,0 +1,25 @@
+#!/usr/bin/env python3
+"""Un monde Minecraft SOLO ouvert au multivers sur une autre machine (la tour, dans une autre maison), trouvé et rejoint par une porte depuis ici, sans rien déclarer.
+  nexus-banc prendre 15 tour, puis : essai-solo-loin.py [--invitation]     il faut le monde de Bob laissé par essai-solo.py ; 3 min ; images dans /tmp/nexus-vue
+  LOIN= la commande qui parle à l'autre machine (tour-linux, dysno-linux, portable)"""
+import importlib.util, json, os, re, shutil, subprocess, sys, time
+from pathlib import Path
+R = Path(__file__).resolve().parent; s = importlib.util.spec_from_file_location("m", R / "essai-multivers.py"); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); v = m.v; rcon, attendre, ok = v.rcon, v.attendre, v.ok
+LOIN, L, C, PRIVE = os.environ.get("LOIN", "tour-linux"), "/home/xb/nexus-banc", "nexus-solo", "--invitation" in sys.argv; K = Path.home() / ".cache/nexus-client"; BOB, INV, V = K / "bob", K / "invite", Path("/tmp/nexus-vue"); T0 = time.time()
+def la(c, **k): return subprocess.run([LOIN, c], capture_output=True, text=True, **k).stdout
+liste = lambda: rcon("a", "nexus multivers liste"); journal = lambda: la(f"docker logs --tail 4000 {C} 2>&1"); lire = lambda p: p.read_text(errors="replace") if p.exists() else ""; ici = lambda: "Essai" in rcon("a", "list")
+bob = lambda: re.search(r"(\w+) · « Chez Bob » · allumé", liste())
+if __name__ == "__main__":
+    jar = max((R.parent / "mod/build/libs").glob("nexus-*.jar"), key=os.path.getmtime); v.preparer(); shutil.rmtree(v.D / "a/univers"); (v.D / "a/voisins.json").unlink(); p = v.D / "a/server.properties"; p.write_text(p.read_text() + "accepts-transfers=true\nallow-flight=true\n")
+    r = json.loads((BOB / "saves/bob/nexus_multivers.json").read_text()); r.update(prive=PRIVE, ouvert=True); r.pop("invites", None); t = Path("/tmp/nexus-solo-loin"); shutil.rmtree(t, ignore_errors=True); (t / "mods").mkdir(parents=True); shutil.copytree(BOB / "saves", t / "saves"); shutil.copytree(BOB / "nexus", t / "nexus"); (t / "nexus/connus.json").unlink(missing_ok=True); (t / "saves/bob/nexus_multivers.json").write_text(json.dumps(r)); (t / "saves/bob/session.lock").unlink(missing_ok=True); shutil.copy(jar, t / "mods"); shutil.copy(BOB / "options.txt", t)
+    la(f"docker rm -f {C}; rm -rf {L}/solo"); subprocess.run(f"tar cz -C {t.parent} {t.name} | {LOIN} 'tar xz -C {L} && mv {L}/{t.name} {L}/solo'", shell=True, check=True)
+    m.lancer("a"); v.pret("a"); rcon("a", "nexus multivers ouvrir Chez Alice", "gamerule doMobSpawning false"); ok("Alice est ouverte, ici", attendre(lambda: "Ouvert" in liste(), 30), liste())
+    jvm = " ".join(f"--jvm-arg={x}" for x in ("-Xmx3G", "-Dnexus.essai.voyage=1", f"-Dnexus.salon={m.SALON}", "-Dnexus.lien.sanslocal=true")); la(f"docker run -d --name {C} --network host --device /dev/dri --security-opt seccomp=unconfined --shm-size 512m -v {L}:/banc nexus-banc bash /banc/outils/ecran.sh /opt/v/bin/portablemc --main-dir /banc/mc start neoforge::21.1.268 --mc-dir /banc/solo {jvm} --resolution 1280x720 -u Bob --join-world bob")
+    subprocess.run(["pkill", "-KILL", "-f", f"gameDir {INV}"]); shutil.rmtree(INV, ignore_errors=True); subprocess.Popen([R / "vrai-client.sh"], env={**os.environ, "SEUL": "1", "JEU": str(INV), "JOURNAL": "invite", "PORT": str(v.S["a"][1]), "MEMOIRE": "-Xmx1500M"}, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    ouvre = attendre(lambda: "ouvert au multivers" in journal(), 100); ok("le monde solo de Bob s'ouvre, sur l'autre machine", ouvre, journal()[-2500:]); t1 = time.time()
+    if PRIVE:
+        ok("sur invitation, on ne le voit pas", not attendre(bob, 12), liste()); c = la(f"cat {L}/solo/nexus/cles/{r['cle']}.code").strip(); rcon("a", f"nexus multivers rejoindre nexus-{r['publique']}-{c}")
+    b = attendre(bob, 60); ok("Alice le trouve seule" if not PRIVE else "avec l'invitation, si", b, liste()); print(f"  {time.time() - t1:.1f} s après son ouverture"); ok("l'invité est chez Alice", attendre(ici, 60)); rcon("a", "gamemode survival Essai", "clear Essai", "give Essai diamond 7")
+    ok("la porte s'ouvre", attendre(lambda: "ouverte" in rcon("a", f"execute positioned 8 -60 8 rotated 0 0 run nexus porte simple {b[1]} minecraft:overworld 8 -60 8"), 40)); rcon("a", "tp Essai 8 -60 5.5 0 8"); time.sleep(3); rcon("a", "tp Essai 8 -60 8")
+    ok("il entre dans le monde solo de l'autre machine", attendre(lambda: "Essai a rejoint la partie" in journal(), 60), lire(V / "invite.log")[-1500:]); ok("et n'est plus chez Alice", attendre(lambda: not ici(), 20)); time.sleep(4); subprocess.run([R / "vue.sh", "photo", "solo-loin"]); la(f"docker exec {C} bash -c 'export DISPLAY=$(cat /tmp/ecran); xdotool getactivewindow'")
+    la(f"docker stop -t 15 {C}"); ok("Bob ferme : il n'est plus dans la liste", attendre(lambda: not bob(), 40), liste()); subprocess.run(["pkill", "-TERM", "-f", f"gameDir {INV}"]); rcon("a", "stop"); v.P["a"].wait(60); la(f"docker rm -f {C}; rm -rf {L}/solo"); print(f"{len(v.FAUTES)} échec(s), {time.time() - T0:.0f} s"); sys.exit(bool(v.FAUTES))

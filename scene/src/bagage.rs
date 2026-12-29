@@ -3,7 +3,6 @@
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use serde_json::{json, Map, Value};
-use std::io::Read;
 
 pub const MAX: usize = 24_000;
 const ENTETE: &[u8] = b"nexus/bagage/1\n";
@@ -20,7 +19,7 @@ impl Bagage {
 }
 /// Un texte venu d'ailleurs, montrable.
 pub fn propre(s: &str, n: usize) -> String { s.chars().filter(|c| !c.is_control() && !matches!(*c, '§' | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}')).take(n).collect() }
-fn hasard<const N: usize>() -> [u8; N] { let mut b = [0; N]; std::fs::File::open("/dev/urandom").and_then(|mut f| f.read_exact(&mut b)).expect("/dev/urandom"); b }
+fn hasard<const N: usize>() -> [u8; N] { let mut b = [0; N]; getrandom::getrandom(&mut b).expect("le hasard du système"); b }
 pub fn nombre() -> String { hex::encode(hasard::<16>()) }
 pub fn sujet(s: &str) -> bool { let bon = |x: &str, plus: &str| !x.is_empty() && x.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || plus.contains(c)); s.len() <= 64 && s.split_once(':').is_some_and(|(a, b)| bon(a, "_.-") && bon(b, "_./-")) }
 /// Des données seules : six étages, quatre mille valeurs, des textes courts (une image : 8 Ko).
@@ -34,7 +33,7 @@ pub struct Cle(SigningKey);
 impl Cle {
     pub fn ouvrir(fichier: Option<&str>) -> std::io::Result<Self> {
         let Some(f) = fichier else { return Ok(Cle(SigningKey::from_bytes(&hasard()))) };
-        if !std::path::Path::new(f).exists() { use std::{io::Write, os::unix::fs::OpenOptionsExt}; std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(f)?.write_all(format!("{}\n", hex::encode(hasard::<32>())).as_bytes())?; }
+        if !std::path::Path::new(f).exists() { use std::io::Write; let mut o = std::fs::OpenOptions::new(); o.write(true).create_new(true); #[cfg(unix)] { use std::os::unix::fs::OpenOptionsExt; o.mode(0o600); } o.open(f)?.write_all(format!("{}\n", hex::encode(hasard::<32>())).as_bytes())?; }
         let b: [u8; 32] = hex::decode(std::fs::read_to_string(f)?.trim()).ok().and_then(|b| b.try_into().ok()).ok_or_else(|| std::io::Error::other("clé illisible"))?; Ok(Cle(SigningKey::from_bytes(&b)))
     }
     pub fn publique(&self) -> String { hex::encode(self.0.verifying_key().to_bytes()) }

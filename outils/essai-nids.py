@@ -19,7 +19,7 @@ if __name__ == "__main__":
         v.preparer(); v.S.pop("b"); u = tmp / "atelier"; shutil.copytree(v.R.parent / "univers-atelier", u, ignore=shutil.ignore_patterns(".git"))
         for c in (["pieces-nids.py", u], ["pieces-energie.py", u], ["ensembles-xerboxion.py", u], ["univers.py", "poser", u, v.D / "a"]): subprocess.run([sys.executable, v.R / "outils" / c[0], *c[1:]], check=True, stdout=subprocess.DEVNULL)
         (v.D / "a/nexus").mkdir(exist_ok=True); (v.D / "a/nexus/nid.json").write_text(json.dumps({"port": n.JEU["na"][1], "cle": n.CLE["na"]}))
-        n.W.mkdir(); (n.W / "dehors").mkdir(); (n.W / "dehors/tic.tic").write_text("TIC 3\ng 1\nne 1796209200\npropre 0\nfuseau 3600\n%%\n" + n.FIN)
+        n.appareils("a"); n.W.mkdir(); (n.W / "dehors").mkdir(); (n.W / "dehors/tic.tic").write_text("TIC 3\ng 1\nne 1796209200\npropre 0\nfuseau 3600\n%%\n" + n.FIN)
         v.lancer("a"); v.pret("a"); threading.Thread(target=n.veiller, daemon=True).start(); rcon("a", "gamerule doMobSpawning false", "forceload add 0 0 15 15"); [n.nid(x) for x in n.PORTS]
         poser(u, "nid-a-jouer", 8, 80, 13); poser(u, "nid-quatre-dimensions", 11, 80, 13); poser(u, "cubion-porte", 14, 80, 13); n.antenne("a", "atelier"); n.grande(); n.veut("dehors", '"aller" "na"'); ok("il vient", n.ici("na", 40), n.detail()); J, Q, P = nomme(8, 80, 13), nomme(11, 80, 13), nomme(14, 80, 13); ok("trois nids", J and Q and P and len({J, Q, P}) == 3, la())
         # --- jouer

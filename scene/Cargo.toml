@@ -6,17 +6,28 @@ license = "MIT"
 description = "Un univers pour le nexus, sans Minecraft : le format de scène, un serveur, et une petite usine en exemple"
 
 [dependencies]
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "sync", "time", "process"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "sync", "time", "process", "signal"] }
 tokio-tungstenite = { version = "0.24", default-features = false, features = ["handshake"] }
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 serde_json = "1"
 sha2 = "0.10"
 hmac = "0.12"
 hex = "0.4"
+getrandom = "0.2"
 flate2 = "1"
 png = "0.17"
 ed25519-dalek = "2"
 base64 = "0.22"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"], optional = true }
+
+[features]
+default = ["monde"]
+# lire un monde glTF, et le programme « univers »
+monde = ["dep:image"]
+
+[[bin]]
+name = "univers"
+required-features = ["monde"]
 
 [profile.release]
 opt-level = 3

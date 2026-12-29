@@ -7,6 +7,23 @@
 //!
 //! Un univers donne un [`serveur::Univers`] : sa scène (des données), et ce qui se passe à chaque tour.
 pub mod bagage;
+/// Des murs, des sols et des plafonds qui bougent et s'éclairent salle par salle.
+pub mod batiment;
 pub mod forme;
+/// Héberger chez soi : la liaison, l'annonce, les invitations.
+pub mod hote;
+/// Un monde 3D fait ailleurs (glTF) devient un univers.
+#[cfg(feature = "monde")] pub mod monde;
+/// Un univers en dossier : son monde, ses formes, ses sons, et un programme dans n'importe quel langage.
+#[cfg(feature = "monde")] pub mod programme;
+/// Dire ce qui est bon et ce qui manque dans un univers.
+#[cfg(feature = "monde")] pub mod verifier;
 pub mod pas;
+pub mod peint;
+/// Pentes, étages, eau, portes qui bougent : un monde de plans.
+pub mod arbre;
 pub mod serveur;
+/// À plusieurs autour de Tic : chacun son tour.
+pub mod suivi;
+/// L'univers entier est un nid de Tic : son corps, ses voisins, ce qu'il sent.
+pub mod tic;

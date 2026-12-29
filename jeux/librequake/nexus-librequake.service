@@ -1,0 +1,27 @@
+# Un vrai jeu derrière une porte (les niveaux de LibreQuake), ouvert depuis nexus-mc. Posé par poser.sh.
+# Secret partagé avec voisins.json du serveur Minecraft : /etc/nexus-librequake.env (root). N'écoute que sur 127.0.0.1 ; les joueurs arrivent par nexus-lien.
+[Unit]
+Description=Nexus : un vrai jeu derrière une porte (les niveaux de LibreQuake)
+After=network-online.target
+Wants=network-online.target
+[Service]
+DynamicUser=yes
+StateDirectory=nexus-librequake
+EnvironmentFile=/etc/nexus-librequake.env
+ExecStart=/usr/local/lib/nexus-librequake/nexus-librequake --prets /usr/local/lib/nexus-librequake --parties /var/lib/nexus-librequake/parties --ecoute 127.0.0.1:26798 --voisin ${VOISIN} --joindre atelier=http://127.0.0.1:26796 --lien /usr/local/lib/nexus-librequake/nexus-lien --cle /var/lib/nexus-librequake/librequake.cle --cartes toutes
+Restart=on-failure
+RestartSec=10
+MemoryMax=3G
+CPUQuota=200%
+TasksMax=256
+Nice=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+[Install]
+WantedBy=multi-user.target

@@ -26,6 +26,9 @@ Le modifier : `serveur/serveur-mc.mjs` (une seule adresse de téléchargement, `
 ## Ton univers à toi
 Un dossier `univers/` à côté du monde : des blocs, des plantes, des bêtes qu'on monte, des dimensions, une pesanteur, un ciel, en fichiers JSON et en images, sans Java. Personne n'installe quoi que ce soit pour y entrer : le modpack public suffit. Pour commencer, copie [`exemples/jardin`](exemples/jardin) ; tout est dans [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), « Déclarer sans Java ». Un serveur en liste blanche laisse entrer ceux qui passent une porte avec `/nexus multivers visiteurs true`.
 
+## Ton monde 3D, dans le nexus
+Un monde fait dans Godot, Blender, Unity ou ailleurs s'ouvre depuis ta machine, sans port ni réglage : `univers monde.glb`. Il apparaît dans la tablette et les portails des autres, à tous ou sur invitation ; tu fermes, ils rentrent chez eux. `univers neuf NOM` pour partir d'un exemple. Tout est dans [docs/KIT.md](docs/KIT.md).
+
 ## Dans le jeu
 | | |
 |---|---|
@@ -46,11 +49,11 @@ Un dossier `univers/` à côté du monde : des blocs, des plantes, des bêtes qu
 | **Cubion sur tuyau** | pose une frame autour d'un tuyau, puis ses deux faces miroir (A et B) : il roule, tourne sur lui-même et s'arrête au bout. Une seule face, il ne bouge pas |
 | **Multivers** | en solo : Échap, « Ouvrir au multivers ». Ton monde tourne chez toi, les autres y entrent par une porte ; chaque monde garde l'inventaire qu'on y a |
 | **Chez les autres** | un univers peut avoir ses propres blocs, plantes, bêtes et mondes : tu les vois et tu joues avec, sans rien installer. Ce que tu en rapportes devient un souvenir, et redevient lui-même là-bas |
-| **Portes** | tablette (60 s, partout) ou portail électrique (un rectangle de cadres, du courant ; partout sauf le Néant). Clic droit sur le cadre : où aller |
+| **Portes** | tablette (60 s, partout) ou portail électrique (un rectangle de cadres, du courant ; partout sauf le Néant). Clic droit sur le cadre : où aller ; il se charge, prépare l'autre côté, puis s'ouvre seul |
 | **Vers le Néant** | un bâton (ce qu'il vise part, intact) et un bion d'origine (une zone redevient comme au premier jour, ce qui était bâti part en un morceau) ; un admin peut ramener la zone |
 | **Origine** | un objet venu d'un autre univers dit d'où il vient, signé ; une copie dit qu'elle en est une |
 | **Antennes** | bion antenne + bion secteur + câble : le réseau du jeu (textos, cubions à distance). Une parabole à 6 m de haut, à l'air libre : le vrai internet pour tout le réseau |
-| **Tic** | tout appareil à puce est un nid où il peut venir, par une grande antenne puis les antennes, les câbles et les portes, jusque dans les autres univers ; en volume sur une face hologramme |
+| **Tic** | il se promène dans tout l'univers, avec un corps d'ici, et passe les portes ouvertes vers les autres univers (l'usine, Freedoom…), puis revient ; tout appareil à puce est aussi un nid où il peut venir, par une grande antenne puis les antennes, les câbles et les portes, jusque dans les autres univers ; en volume sur une face hologramme |
 | **Face projecteur** | clipsée sur un cubion, avec du courant : elle éclaire le mur, le sol, les coins, comme une vraie. Mieux dans le noir. Tic peut venir s'y promener ; plusieurs qui se recouvrent font un terrain plus grand. Clic droit : allumer, éteindre |
 | **Bions radio** | Bluetooth 30 m, Wi-Fi 60 m, LoRa 2 km mais très lent, 5G par les antennes du jeu : un signal ou un fichier passe entre deux du même canal. Clic droit : qui on entend, à quel débit |
 | **Face sans fil** | colle-la une fois à une autre : ce qui touche l'une commande ce qui touche l'autre, jusqu'à 100 m |
@@ -94,7 +97,7 @@ Un signal qui traverse 1 600 cubions collés d'un coup : environ 2 ms (un tour d
 ```
 cd mod && ./gradlew build        # Java 21
 outils/essais.sh                 # vérifications sur un serveur sans écran
-outils/essai-voyage.py · essai-chacun.py · essai-antennes.py · essai-nid.py · essai-tic-dehors.py · essai-multivers.py · essai-visite.py · essai-solo.py   # entre machines : deux serveurs, deux inconnus, un vrai jeu, un monde solo
+outils/essai-voyage.py · essai-chacun.py · essai-antennes.py · essai-nid.py · essai-tic-dehors.py · essai-tic-univers.py · essai-multivers.py · essai-visite.py · essai-solo.py   # entre machines : deux serveurs, deux inconnus, un vrai jeu, un monde solo
 outils/essai-survie.sh [neuf]   # jouer pour de vrai : survie, modpack complet, sans écran
 outils/vue.sh demarrer           # vrai jeu sans écran + vitrine ; outils/photos.sh pour les captures
 outils/mailles.py                # refaire les formes depuis les plans
@@ -105,7 +108,7 @@ serveur/installer.sh             # installer ou mettre à jour le serveur (Linux
 ```
 
 ## Les portes et le multivers
-La **tablette** ouvre une porte de 60 s vers n'importe quelle dimension ; le **portail électrique** reste ouvert tant que le réseau le nourrit, mais ne mène pas au Néant. Ce qu'il coûte se règle dans `univers.json` : `"portail": {"reserve": 100000, "charge": 1000, "ici": 150, "ailleurs": 400}` (joules, puis watts). Une dimension peut être sur une autre
+La **tablette** ouvre une porte de 60 s vers n'importe quelle dimension ; le **portail électrique** reste ouvert tant que le réseau le nourrit, mais ne mène pas au Néant. Ce qu'il coûte se règle dans `univers.json` : `"portail": {"reserve": 8000, "charge": 1000, "ici": 150, "ailleurs": 400}` (joules, puis watts). Une dimension peut être sur une autre
 machine : `voisins.json` à côté du monde (format en tête de `Voisins.java`, jamais dans git), une clé par paire. Les joueurs et les bêtes passent ;
 chaque univers garde ses objets et ton inventaire : tu le retrouves en revenant. Pour accueillir des joueurs : `accepts-transfers=true` dans `server.properties` et `"public": "adresse:port"` dans `voisins.json`. L’hôte peut aussi choisir de laisser lire une copie, ou de n’avoir qu’un inventaire pour deux univers : [docs/BAGAGE.md](docs/BAGAGE.md).
 
