@@ -7,6 +7,8 @@ fn plus(a: V3, b: V3) -> V3 { [a[0] + b[0], a[1] + b[1], a[2] + b[2]] }
 fn moins(a: V3, b: V3) -> V3 { [a[0] - b[0], a[1] - b[1], a[2] - b[2]] }
 fn fois(a: V3, k: f32) -> V3 { [a[0] * k, a[1] * k, a[2] * k] }
 fn croix(a: V3, b: V3) -> V3 { [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]] }
+/// Un quaternion de longueur un.
+pub fn droit(q: [f32; 4]) -> [f32; 4] { let n = q.iter().map(|x| x * x).sum::<f32>().sqrt(); if n < 1e-6 { [0.0, 0.0, 0.0, 1.0] } else { q.map(|x| x / n) } }
 pub fn unite(a: V3) -> V3 { let n = (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).sqrt(); if n < 1e-9 { [0.0, 1.0, 0.0] } else { fois(a, 1.0 / n) } }
 
 /// `image` : le nom d'une image de la scène (`Scene.images`), partagée par toutes les formes et posée en mètres (1 unité d'UV = 1 m). `lueur` : la lumière qu'elle donne elle-même.
@@ -36,6 +38,11 @@ impl Dessin {
         let i: Vec<u32> = q.iter().map(|p| self.point(*p, n, uv(*p))).collect();
         let v = croix(moins(q[1], q[0]), moins(q[2], q[0])); let bon = v[0] * n[0] + v[1] * n[1] + v[2] * n[2] >= 0.0;
         let m = self.m(); if bon { m.i.extend([i[0], i[1], i[2], i[0], i[2], i[3]]) } else { m.i.extend([i[0], i[2], i[1], i[0], i[3], i[2]]) }
+    }
+    /// Un carreau dont on dit soi-même les coordonnées d'image : quatre coins dans l'ordre, vus du côté de `n`.
+    pub fn carreau(&mut self, q: [V3; 4], n: V3, uv: [[f32; 2]; 4]) -> &mut Self {
+        let i: Vec<u32> = (0..4).map(|k| self.point(q[k], n, uv[k])).collect(); let v = croix(moins(q[1], q[0]), moins(q[2], q[0])); let bon = v[0] * n[0] + v[1] * n[1] + v[2] * n[2] >= 0.0;
+        let m = self.m(); if bon { m.i.extend([i[0], i[1], i[2], i[0], i[2], i[3]]) } else { m.i.extend([i[0], i[2], i[1], i[0], i[3], i[2]]) } self
     }
     /// Une boîte ; `b` : ses arêtes adoucies (0 = vives).
     pub fn boite(&mut self, a: V3, z: V3, b: f32) -> &mut Self {

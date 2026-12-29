@@ -1,0 +1,18 @@
+# accueillir : une usine inventée, une porte ; quelqu'un vient d'ailleurs (outils/venir.sh), sonne, arrête une machine
+usine
+# 3 cm sous la dalle, comme dans une vraie partie : le visiteur doit rester debout
+accueillir 1030 0 17 0
+camera 1560 -130 182 170 -6
+ouvert
+photo 1-ouvert
+visiteurs 1 90
+geste cloche
+photo 2-visiteur
+attendre 2
+photo 3-visiteur
+visiteurs 0 60
+touche J
+attendre .3
+photo 4-menu
+touche Escape
+fin

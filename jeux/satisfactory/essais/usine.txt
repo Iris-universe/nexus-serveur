@@ -1,0 +1,36 @@
+# une porte vers l'usine : la voir, entrer à pied, se retourner, revenir
+camera -600 0 160 0 0
+attendre 1
+photo 0-cour
+touche J
+inviter @USINE@
+choix usine
+photo 1-menu
+camera -350 0 160 0 0
+touche Enter
+portes 1
+camera -600 0 160 0 0
+prete 60
+attendre 1
+photo 1-porte
+camera -300 150 160 -25 0
+photo 2-biais
+camera -200 0 160 0 0
+attendre .5
+photo 3-pres
+cout
+tenir W
+attendre 1.5
+lacher W
+attendre .3
+dedans 1
+photo 4-dedans
+tenir W
+attendre 2
+lacher W
+photo 5-loin
+regard 90 0
+attendre .3
+photo 6-retour
+cout
+fin

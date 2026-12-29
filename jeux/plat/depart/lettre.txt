@@ -1,0 +1,8 @@
+Bonjour, toi qui passes la porte.
+
+Ceci est un vrai éditeur de texte, avec de vraies lettres :
+rien n'est dessiné par le jeu, l'image vient d'un écran virtuel.
+
+Écris quelque chose, puis F12 pour revenir.
+
+> 
