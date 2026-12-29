@@ -346,7 +346,7 @@ async fn courrier(m: &Maison, chemin: &str, v: &(dyn Fn(&str) -> String + Sync),
     // comparer les sceaux de deux signatures ne dit rien du temps passé
     if Sha256::digest(signer(&secret, [chemin, &t, &n, &de, &nous], corps)) != Sha256::digest(&s) { return (403, String::new(), String::new()); }
     let hote = m.hote.as_ref().filter(|_| !m.voisins.contains_key(&de)); if hote.is_some_and(|h| !h.admis(&cle, chemin, corps)) { return (403, String::new(), String::new()); }
-    // sa clé, dans un courrier que lui seul a pu signer : on saura reconnaître ses bagages Après l'invitation : un inconnu n'inscrit rien, et son nom est sa clé, pas celui qu'il se donne.
+    // sa clé, dans un courrier que lui seul a pu signer : on saura reconnaître ses bagages. Après l'invitation : un inconnu n'inscrit rien, et son nom est sa clé, pas celui qu'il se donne.
     if chemin == "/etat" { if let Some(k) = serde_json::from_slice::<Value>(corps).ok().and_then(|o| o["cle"].as_str().map(str::to_string)).filter(|k| k.len() == 64) { let qui = if hote.is_some() { &cle } else { &de }; let mut s = m.signataires.lock().unwrap(); s.retain(|_, n| n != qui); if s.len() < 4096 { s.insert(k, qui.clone()); } } }
     // sa porte est ouverte : la clé sous laquelle lui répondre, et la seule qu'on écoutera sous ce nom
     let retenir = || if hote.is_some() { if let Some(t) = &mut m.etat.lock().unwrap().tic { t.retenir(&de, &cle); } };
