@@ -132,7 +132,7 @@ class Jeu:
         s.f.unlink(missing_ok=True); s.reveil.set()
 
     def suit(s):
-        """Le joueur le plus proche, vu de lui, sur ses axes d'ici : ((axe d) …), en centièmes de pas (BUT.md, PROTOCOLE.md). Le jeu ne le dit pas : rien."""
+        """Une personne (le jeu choisit : chacune son tour), vue de lui, sur ses axes d'ici : ((axe d) …), en centièmes de pas (BUT.md, PROTOCOLE.md). Le jeu ne le dit pas : rien."""
         q = s.rep.get("suit") if s.vivant() else None   # un corps que le jeu mène (moteur) : il a déjà compté en pas
         if isinstance(q, list): return [[str(a)[:8], max(-4000, min(4000, round(d)))] for a, d in q[:4]]
         c = s.rep.get("cible") if s.plan and s.vivant() else None
