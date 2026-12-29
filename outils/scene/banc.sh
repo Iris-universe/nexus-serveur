@@ -19,7 +19,7 @@ T=${CARGO_TARGET_DIR:-$HOME/.cache/cargo-cibles/nexus-scene}; U=$(ls -t $T/{rele
 lancer() { nice $J/java $JVM -XX:+UseSerialGC -Xmx${MEM:-900m} -cp "$C:$CP" Banc "$@"; }
 ecran() { [ -n "${DISPLAY:-}" ] || { export DISPLAY=:94; pgrep -f 'Xvfb :94' >/dev/null || { Xvfb :94 -screen 0 1280x720x24 >/dev/null 2>&1 & sleep 1; }; }; }
 case ${1:-} in
-  pas) lancer pas scene/essais/pas.json scene/essais/plan.json scene/essais/arbre.json ;;
+  pas) lancer pas scene/essais/pas.json scene/essais/plan.json scene/essais/arbre.json scene/essais/choses.json ;;
   mechants) D=$(mktemp -d); $U --ecrire $D && lancer mechants $D/four.glb; rm -rf $D ;;
   salles) lancer salles ${2:-/tmp/nexus-scene-cache} ;;
   lieux) ecran; lancer lieux ;;

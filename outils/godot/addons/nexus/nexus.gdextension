@@ -1,0 +1,8 @@
+[configuration]
+entry_symbol = "nexus_godot"
+compatibility_minimum = "4.3"
+reloadable = false
+
+[libraries]
+linux.x86_64 = "bin/libnexus_godot.so"
+windows.x86_64 = "bin/nexus_godot.dll"
