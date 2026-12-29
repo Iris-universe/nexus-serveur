@@ -1,0 +1,29 @@
+[package]
+name = "nexus-briques"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Un univers en briques, visité de tous les univers du nexus : 14 756 briques, pas une de plus, et la gravité tourne aux arêtes"
+
+[dependencies]
+nexus-scene = { path = "../../scene", default-features = false }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }
+serde_json = "1"
+flate2 = "1"
+png = "0.17"
+
+[profile.release]
+opt-level = 3
+codegen-units = 4
+strip = true
+
+[profile.vite]
+inherits = "release"
+opt-level = 2
+codegen-units = 16
+incremental = true
+strip = false
+
+[[example]]
+name = "tour"
+path = "essais/tour.rs"
