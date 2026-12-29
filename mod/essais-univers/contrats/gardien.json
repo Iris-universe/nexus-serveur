@@ -1,0 +1,33 @@
+{
+ "rang": 5,
+ "nom": "Le portier",
+ "demande": "Quelqu'un qui parle quand on arrive, et se tait quand il n'y a personne.",
+ "image": "essai:bion-buzzer",
+ "paie": 380,
+ "ouvre": [
+  "son",
+  "porter"
+ ],
+ "apres": [
+  "presence"
+ ],
+ "tours": 4,
+ "epreuve": [
+  {
+   "fait": [
+    "personne"
+   ],
+   "attend": [
+    "!son"
+   ]
+  },
+  {
+   "fait": [
+    "visiteur"
+   ],
+   "attend": [
+    "son"
+   ]
+  }
+ ]
+}

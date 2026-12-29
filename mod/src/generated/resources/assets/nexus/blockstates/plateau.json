@@ -1,0 +1,20 @@
+{
+ "variants": {
+  "facing=north": {
+   "model": "nexus:block/plateau",
+   "y": 0
+  },
+  "facing=east": {
+   "model": "nexus:block/plateau",
+   "y": 90
+  },
+  "facing=south": {
+   "model": "nexus:block/plateau",
+   "y": 180
+  },
+  "facing=west": {
+   "model": "nexus:block/plateau",
+   "y": 270
+  }
+ }
+}

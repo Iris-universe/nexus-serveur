@@ -1,0 +1,115 @@
+package nexus;
+
+import com.google.gson.*;
+import java.util.*;
+import net.minecraft.core.*;
+import net.minecraft.gametest.framework.*;
+import net.minecraft.server.level.*;
+import net.minecraft.world.item.*;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.state.properties.*;
+import net.minecraft.world.phys.*;
+import net.neoforged.neoforge.gametest.*;
+
+/** Les contrats du vaisseau : une vraie machine pour chacun, jugée du clic à la paie, et tout ce qui ne doit pas passer. */
+@GameTestHolder("nexus")
+@PrefixGameTestTemplate(false)
+public class EssaisContrats {
+    private static final BlockPos C = new BlockPos(7, 1, 4), P = C.below();
+    private static final String VEILLE = "{'id':'essai:bion-lumiere-ambiante','c':[30,8,30],'rot':8}", RADAR = "{'id':'essai:bion-radar','c':[30,8,30],'rot':8}", LAMPE = "{'id':'face_rgb','c':[28,0,28],'rot':8}";
+
+    private static Ensemble machine(String... pieces) { return Ensemble.lire(Ensemble.json(JsonParser.parseString(("{'blocs':[{'o':[0,0,0],'pieces':[{'id':'cubion','c':[28,0,28],'rot':8}" + (pieces.length > 0 ? "," : "") + String.join(",", pieces) + "]}]}").replace('\'', '"')).getAsJsonObject())); }
+    private static void poser(GameTestHelper h, ServerPlayer j, ItemStack s, BlockPos p) {
+        h.setBlock(p.below(), Blocks.STONE); j.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, s); BlockPos q = h.absolutePos(p.below()); var t = new BlockHitResult(Vec3.atCenterOf(q).add(0, .5, 0), Direction.UP, q, false); h.assertTrue(Ensemble.poser(j, s, t), "ne se pose pas"); j.getInventory().clearContent();
+    }
+    private static PlateauBE plateau(GameTestHelper h) { h.setBlock(P, Registre.PLATEAU.get().defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, Direction.NORTH)); return h.getBlockEntity(P); }
+    /** Il a livré tout ce qui vient avant, et il vient de prendre celui-là. */
+    private static Contrats.Dossier choisir(ServerPlayer j, String id) { Contrats k = Contrats.de(j.server); var d = k.dossier(j.getUUID()); avant(d.faits, id); d.choix = id; if (k.choisi(j.getUUID()) == null) throw new GameTestAssertException(id + " n'est pas proposé"); return d; }
+    private static void avant(Set<String> l, String id) { for (String a : Contrats.tous().get(id).apres()) { avant(l, a); l.add(a); } }
+
+    /** Du clic à la paie : la machine part, le compte monte, le rayon s'ouvre, le plan reste. */
+    private static void livrer(GameTestHelper h, String id, java.util.function.Consumer<ServerPlayer> monter) { livrer(h, id, false, monter); }
+    private static void livrer(GameTestHelper h, String id, boolean pres, java.util.function.Consumer<ServerPlayer> monter) {
+        ServerPlayer j = EssaisEnsemble.joueur(h); Contrats.Contrat c = Contrats.tous().get(id); var d = choisir(j, id); Banque b = Banque.de(j.server); long[] avant = {0}; monter.accept(j); PlateauBE p = plateau(h); if (pres) h.assertTrue(j.distanceToSqr(Vec3.atCenterOf(h.absolutePos(C))) < 16, "il est loin"); else j.setPos(j.getX(), j.getY() + 40, j.getZ());   // les joueurs des essais voisins ne partagent pas
+        h.startSequence().thenExecuteAfter(30, () -> { avant[0] = b.solde(j.getUUID()); p.clic(j); h.assertTrue(p.enCours(), id + " ne commence pas : " + p.mot); })
+        .thenWaitUntil(() -> { if (!p.bon && !p.enCours() && !p.mot.isEmpty()) { System.out.println("[nexus] contrats raté " + id + " : " + p.mot + " " + Arrays.toString(p.notes)); h.fail(id + " : " + p.mot); } h.assertTrue(d.faits.contains(id), id + " : " + p.mot + " " + Arrays.toString(p.notes)); })
+        .thenExecute(() -> {
+            h.assertTrue(b.solde(j.getUUID()) - avant[0] == c.paie(), "payé " + (b.solde(j.getUUID()) - avant[0])); h.assertTrue(d.rayons.containsAll(c.ouvre()), "rayons " + d.rayons); h.assertTrue(d.choix.isEmpty(), "toujours pris"); h.assertTrue(Epreuve.machine(h.getLevel(), h.absolutePos(P)).isEmpty(), "elle est restée");
+            h.assertTrue(j.getInventory().items.stream().anyMatch(s -> s.is(Registre.PLAN_ENSEMBLE.get()) && Ensemble.de(s).nom().equals(c.nom())), "pas de plan"); h.assertTrue(p.visiteur() == null && Epreuve.en(h.getLevel(), Vec3.atCenterOf(h.absolutePos(C))) == null, "l'épreuve dure encore"); partir(j);
+        }).thenSucceed();
+    }
+    private static void partir(ServerPlayer j) { EssaisEnsemble.partir(j); }
+    /** Celle-là ne doit pas passer, et le jeu dit pourquoi. */
+    private static void rater(GameTestHelper h, String id, Ensemble e, String dit) {
+        ServerPlayer j = EssaisEnsemble.joueur(h); var d = choisir(j, id); poser(h, j, e.objet(), C); if (dit.equals("elle éclaire") && id.equals("nuit")) { CadreBE b = h.getBlockEntity(C); b.basculerVers(b.poses().getFirst(), true); } PlateauBE p = plateau(h);
+        h.startSequence().thenExecuteAfter(30, () -> { p.clic(j); h.assertTrue(p.enCours(), "ne commence pas : " + p.mot); }).thenWaitUntil(() -> h.assertFalse(p.enCours(), "encore")).thenExecute(() -> { h.assertTrue(!p.bon && p.mot.contains(dit), "il dit : " + p.mot); h.assertFalse(d.faits.contains(id), "livré"); h.assertFalse(Epreuve.machine(h.getLevel(), h.absolutePos(P)).isEmpty(), "il l'a prise"); partir(j); }).thenSucceed();
+    }
+
+    @GameTest(template = "vide", batch = "contrat1", timeoutTicks = 1500) public static void la_veilleuse(GameTestHelper h) { livrer(h, "nuit", j -> poser(h, j, machine(LAMPE, VEILLE).objet(), C)); }
+    @GameTest(template = "vide", batch = "contrat1", timeoutTicks = 1500) public static void quelqu_un_vient(GameTestHelper h) { livrer(h, "presence", j -> poser(h, j, CadreBE.objet("=essai:lampe-presence"), C)); }
+    @GameTest(template = "vide", batch = "contrat1", timeoutTicks = 1500) public static void la_porte_s_ouvre(GameTestHelper h) {
+        livrer(h, "porte", j -> { poser(h, j, machine(RADAR).objet(), C); BlockPos p = C.east(); h.setBlock(p.below(), Blocks.STONE); h.setBlock(p, Blocks.IRON_DOOR.defaultBlockState()); h.setBlock(p.above(), Blocks.IRON_DOOR.defaultBlockState().setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER)); });
+    }
+    @GameTest(template = "vide", batch = "contrat1", timeoutTicks = 1500) public static void il_gele(GameTestHelper h) { livrer(h, "givre", j -> poser(h, j, machine(LAMPE, "{'id':'essai:bion-air','c':[30,8,30],'rot':8,'r':'{seuil:0,sous:1b}'}").objet(), C)); }
+    @GameTest(template = "vide", batch = "contrat2", timeoutTicks = 1500) public static void le_portier(GameTestHelper h) { livrer(h, "gardien", j -> poser(h, j, machine(RADAR, "{'id':'essai:bion-buzzer','c':[28,8,30],'rot':8}").objet(), C)); }
+    @GameTest(template = "vide", batch = "contrat2", timeoutTicks = 1500) public static void cent_watts(GameTestHelper h) { livrer(h, "courant", j -> poser(h, j, CadreBE.objet("=essai:coin-energie"), C)); }
+    @GameTest(template = "vide", batch = "contrat2", timeoutTicks = 2200) public static void rien_ne_traine(GameTestHelper h) { livrer(h, "ranger", j -> { poser(h, j, CadreBE.objet("=essai:aimant-a-fer"), C); h.setBlock(C.south(), Blocks.CHEST); h.setBlock(C.north().below(), Blocks.STONE); }); }
+    /** La nuit ET quelqu'un, avec trois fois rien : deux capteurs à l'envers dans un cubion (le jour OU personne), une torche de redstone qui dit le contraire, une lampe. */
+    @GameTest(template = "vide", batch = "contrat2", timeoutTicks = 2200) public static void le_veilleur_de_nuit(GameTestHelper h) {
+        livrer(h, "veilleur", j -> { poser(h, j, machine("{'id':'essai:bion-radar','c':[32,8,30],'rot':8,'r':'{seuil:0,sous:1b}'}", "{'id':'essai:bion-lumiere-ambiante','c':[28,8,30],'rot':8,'r':'{seuil:7,sous:0b}'}").objet(), C); h.setBlock(P.east(), Blocks.STONE); h.setBlock(C.east(), Blocks.REDSTONE_WIRE); h.setBlock(C.east(2), Blocks.STONE); h.setBlock(C.east(2).above(), Blocks.REDSTONE_TORCH); h.setBlock(C.east(2).above(2), Blocks.REDSTONE_LAMP); });
+    }
+    @GameTest(template = "grand", batch = "contrat3", timeoutTicks = 4500) public static void la_mine_tourne(GameTestHelper h) {
+        livrer(h, "mine", j -> { poser(h, j, CadreBE.objet("=essai:petite-mine"), C); h.setBlock(C.south(), Blocks.CHEST); h.setBlock(C.north(), Blocks.COBBLESTONE); h.onEachTick(() -> { if (h.getTick() % 20 == 0 && h.getBlockState(C.north()).isAir()) h.setBlock(C.north(), Blocks.COBBLESTONE); }); });   // l'eau et la lave, en plus sage
+    }
+
+    @GameTest(template = "vide", batch = "contrat4", timeoutTicks = 1200) public static void toujours_allumee_ne_passe_pas(GameTestHelper h) { rater(h, "nuit", machine(LAMPE), "elle éclaire"); }
+    @GameTest(template = "vide", batch = "contrat4", timeoutTicks = 1200) public static void eteinte_non_plus(GameTestHelper h) { rater(h, "nuit", machine(VEILLE), "elle est éteinte"); }
+    /** Un OU ne suffit pas quand il demande un ET. */
+    @GameTest(template = "vide", batch = "contrat4", timeoutTicks = 2200) public static void l_un_ou_l_autre_ne_suffit_pas(GameTestHelper h) { rater(h, "veilleur", machine(LAMPE, "{'id':'essai:bion-radar','c':[32,8,30],'rot':8}", "{'id':'essai:bion-lumiere-ambiante','c':[28,8,30],'rot':8}"), "elle éclaire"); }
+
+    @GameTest(template = "vide", batch = "contrat5") public static void ils_se_lisent(GameTestHelper h) {
+        var l = Contrats.tous(); h.assertTrue(l.size() == 11, "contrats : " + l.keySet()); Set<String> faits = new HashSet<>(); Set<Famille> ouverts = EnumSet.of(Famille.LUMIERE, Famille.STRUCTURE, Famille.COMPOSANTS);
+        for (int i = 0; i < 20 && faits.size() < l.size(); i++) for (var c : l.values()) if (faits.containsAll(c.apres())) { faits.add(c.id()); ouverts.addAll(c.ouvre()); } h.assertTrue(faits.size() == l.size(), "on ne va pas au bout : " + faits); h.assertTrue(ouverts.size() == Famille.values().length, "jamais ouverts : " + ouverts);
+        String bon = "{'nom':'a','demande':'b','epreuve':[{'fait':['nuit'],'attend':['lumiere']}]}"; Contrats.lire("a", json(bon));
+        for (String faux : List.of("{}", "{'nom':'a','demande':'b'}", bon.replace("nuit", "pluie"), bon.replace("lumiere", "beau"), bon.replace("'nom'", "'geste':'monter','nom'"), bon.replace("'nom'", "'ouvre':['rien'],'nom'"), bon.replace("'nom'", "'paie':-5,'nom'"), bon.replace("nuit", "objets:minecraft:stone:999"), bon.replace("lumiere", "coffre:beaucoup"))) { boolean non = false; try { Contrats.lire("a", json(faux)); } catch (IllegalStateException e) { non = true; } h.assertTrue(non, "accepté : " + faux); } h.succeed();
+    }
+    private static JsonObject json(String s) { return JsonParser.parseString(s.replace('\'', '"')).getAsJsonObject(); }
+
+    /** À chaque contrat, le magasin vend déjà de quoi y répondre : la même machine que les essais du dessus. */
+    @GameTest(template = "vide", batch = "contrat5") public static void on_peut_toujours_acheter_de_quoi_repondre(GameTestHelper h) {
+        Map<String, List<String>> avec = new LinkedHashMap<>(); avec.put("presence", List.of("cubion", "face_rgb", "essai:bion-radar")); avec.put("porte", List.of("cubion", "essai:bion-radar")); avec.put("givre", List.of("cubion", "face_rgb", "essai:bion-air")); avec.put("gardien", List.of("cubion", "essai:bion-radar", "essai:bion-buzzer")); avec.put("courant", List.of("=essai:coin-energie")); avec.put("ranger", List.of("=essai:aimant-a-fer")); avec.put("veilleur", List.of("cubion", "essai:bion-radar", "essai:bion-lumiere-ambiante")); avec.put("mine", List.of("=essai:petite-mine")); avec.put("invention", List.of("essai:etabli")); avec.put("portail", List.of("=essai:portail-electrique"));
+        StringBuilder t = new StringBuilder(); List<String> bloque = new ArrayList<>(); 
+        for (var e : avec.entrySet()) { Set<String> f = new HashSet<>(); avant(f, e.getKey()); Set<Famille> non = EnumSet.allOf(Famille.class); non.removeAll(Set.of(Famille.LUMIERE, Famille.STRUCTURE, Famille.COMPOSANTS)); long gagne = Banque.DEPART; for (String a : f) { non.removeAll(Contrats.tous().get(a).ouvre()); gagne += Contrats.tous().get(a).paie(); } int prix = 0; for (String k : e.getValue()) { prix += Catalogue.prix(k); if (Contrats.ferme(non, k) instanceof Famille x) bloque.add(e.getKey() + " : " + k + " est au rayon " + x); } t.append("\n  ").append(e.getKey()).append(" coûte ").append(prix).append(", paie ").append(Contrats.tous().get(e.getKey()).paie()).append(", gagné avant ").append(gagne); }
+        System.out.println("[nexus] contrats :" + t.toString().replace("\n", " |")); h.assertTrue(bloque.isEmpty(), "" + bloque); h.succeed();
+    }
+
+    @GameTest(template = "vide", batch = "contrat6") public static void un_rayon_ferme_ne_vend_pas(GameTestHelper h) {
+        var tous = Contrats.tous(); var r = Contrats.regle(); ServerPlayer j = EssaisEnsemble.joueur(h); Contrats k = Contrats.de(j.server); var d = k.dossier(j.getUUID()); Banque.de(j.server).donner(j.getUUID(), 5000);
+        try {
+            Contrats.poser(new LinkedHashMap<>(tous), new Contrats.Regle(true, Set.of(Famille.LUMIERE, Famille.STRUCTURE, Famille.COMPOSANTS), Map.of(), 3, r.quand(), r.alors()));
+            h.assertTrue(k.fermes(j).size() == 9, "fermés : " + k.fermes(j)); long s = Banque.de(j.server).solde(j.getUUID()); String non = Magasin.commander(j, Map.of("essai:bion-radar", 1), 8, 8); h.assertTrue(non != null && non.startsWith("Rayon fermé"), "il vend : " + non); h.assertTrue(Magasin.commander(j, Map.of("=essai:lampe-presence", 1), 8, 8) != null, "par un ensemble, ça passe"); h.assertTrue(Banque.de(j.server).solde(j.getUUID()) == s, "payé quand même"); h.assertTrue(Magasin.commander(j, Map.of("cubion", 1), 8, 8) == null, "un cubion ne se vend pas");
+            k.livrer(j, tous.get("nuit"), List.of()); h.assertTrue(Magasin.commander(j, Map.of("essai:bion-radar", 1), 8, 8) == null, "ouvert, il ne vend pas"); Contrats.ouvrirTout(j, true); h.assertTrue(k.fermes(j).isEmpty(), "tout ouvrir"); Contrats.ouvrirTout(j, false); h.assertTrue(k.fermes(j).size() == 8, "refermés : " + k.fermes(j)); j.setGameMode(GameType.CREATIVE); h.assertTrue(k.fermes(j).isEmpty(), "le créatif est bloqué"); j.setGameMode(GameType.SURVIVAL);
+            Contrats.poser(new LinkedHashMap<>(tous), r); h.assertTrue(k.fermes(j).isEmpty(), "l'univers ne ferme rien, et pourtant");
+            var autre = Contrats.lire(k.save(new net.minecraft.nbt.CompoundTag(), h.getLevel().registryAccess()), h.getLevel().registryAccess()).dossier(j.getUUID()); h.assertTrue(autre.faits.equals(d.faits) && autre.rayons.equals(d.rayons) && autre.livres == d.livres, "mal gardé");
+        } finally { Contrats.poser(new LinkedHashMap<>(tous), r); Banque.de(j.server).commandes.removeIf(c -> c.a().equals(j.getUUID())); partir(j); } h.succeed();
+    }
+    @GameTest(template = "vide", batch = "contrat6") public static void a_deux_on_partage(GameTestHelper h) {
+        ServerPlayer a = EssaisEnsemble.joueur(h), b = EssaisEnsemble.joueur(h); Contrats k = Contrats.de(a.server); Banque q = Banque.de(a.server); long x = q.solde(a.getUUID()), y = q.solde(b.getUUID()); var c = Contrats.tous().get("nuit"); k.dossier(b.getUUID()).choix = "nuit"; k.livrer(a, c, List.of(b));
+        h.assertTrue(q.solde(a.getUUID()) - x + q.solde(b.getUUID()) - y == c.paie(), "la paie n'est pas partagée"); h.assertTrue(k.dossier(b.getUUID()).rayons.contains(Famille.CAPTEURS) && k.dossier(b.getUUID()).faits.contains("nuit") && k.dossier(b.getUUID()).choix.isEmpty(), "l'autre n'a rien"); partir(a); partir(b); h.succeed();
+    }
+    /** Mille demandes tirées : toujours les mêmes pour les mêmes nombres, jamais une qui se contredit ni une qu'une machine inerte contente. */
+    @GameTest(template = "vide", batch = "contrat6") public static void sans_fin(GameTestHelper h) {
+        Random r = new Random(4); Set<String> mots = new TreeSet<>();
+        for (int n = 0; n < 1000; n++) { UUID u = new UUID(r.nextLong(), r.nextLong()); var c = Contrats.tirer(u, n % 40, n % 12); h.assertTrue(c.equals(Contrats.tirer(u, n % 40, n % 12)), "elle change"); mots.add(c.demande()); Map<Set<String>, String> vu = new HashMap<>(); Set<String> attend = new HashSet<>(); for (var k : c.cas()) { String a = k.attend().getFirst(), v = vu.put(Set.copyOf(k.fait()), a); h.assertTrue(v == null || v.equals(a), c.demande() + " se contredit"); attend.add(a); } h.assertTrue(attend.size() == 2, "toujours pareil : " + c.demande()); h.assertTrue(c.paie() > 100, "paie " + c.paie()); }
+        for (int n = 0; n < 200; n++) { var c = Contrats.tous().get(n % 2 == 0 ? "gardien" : "veilleur"); var l = Epreuve.melanger(c.cas(), c.tours(), r); h.assertTrue(l.size() >= c.tours() && l.containsAll(c.cas()), "il manque un cas"); for (int i = 1; i < l.size(); i++) h.assertTrue(l.get(i) != l.get(i - 1), "deux fois de suite"); if (n % 2 == 0) h.assertTrue(l.getFirst().attend().contains("!son"), "il commence par le bruit"); }
+        System.out.println("[nexus] sans fin : " + mots.size() + " demandes, dont " + mots.stream().skip(3).limit(4).toList()); h.assertTrue(mots.size() > 60, "que " + mots.size()); h.succeed();
+    }
+    /** Ce qui est monté à côté n'est pas emporté, et un vrai joueur tout près ne trompe pas le radar. */
+    @GameTest(template = "vide", batch = "contrat7", timeoutTicks = 1500) public static void ce_qui_est_a_cote_reste(GameTestHelper h) {
+        BlockPos loin = C.east(4); livrer(h, "presence", true, j -> { poser(h, j, machine(LAMPE).objet(), loin); poser(h, j, CadreBE.objet("=essai:lampe-presence"), C); h.onEachTick(() -> { if (!(h.getLevel().getBlockEntity(h.absolutePos(loin)) instanceof CadreBE b) || b.vide()) h.fail("la voisine est partie"); }); });
+    }
+    @GameTest(template = "vide", batch = "contrat5", timeoutTicks = 200) public static void vide_il_refuse(GameTestHelper h) {
+        ServerPlayer j = EssaisEnsemble.joueur(h); choisir(j, "nuit"); PlateauBE p = plateau(h); p.clic(j); h.assertTrue(!p.enCours() && !p.bon && p.mot.contains("Monte"), p.mot); h.setBlock(P, Blocks.AIR); h.assertTrue(Epreuve.en(h.getLevel(), Vec3.atCenterOf(h.absolutePos(C))) == null, "il reste une épreuve"); partir(j); h.succeed();
+    }
+}

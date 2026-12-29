@@ -1,0 +1,36 @@
+{
+ "rang": 2,
+ "nom": "Quelqu'un ?",
+ "demande": "Une lampe qui sent quand on arrive. Seul, on n'éclaire pas pour rien.",
+ "image": "essai:bion-radar",
+ "paie": 300,
+ "ouvre": [
+  "controles"
+ ],
+ "apres": [
+  "nuit"
+ ],
+ "tours": 5,
+ "epreuve": [
+  {
+   "fait": [
+    "personne"
+   ],
+   "attend": [
+    "!lumiere"
+   ]
+  },
+  {
+   "fait": [
+    "visiteur"
+   ],
+   "attend": [
+    "lumiere"
+   ]
+  }
+ ],
+ "pret": {
+  "cubion": 1,
+  "face_rgb": 1
+ }
+}

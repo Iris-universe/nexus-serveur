@@ -1,0 +1,19 @@
+{
+ "rang": 9,
+ "nom": "Pendant que tu dors",
+ "demande": "Une machine qui casse de la pierre et la range : huit de plus au coffre, sans tes mains. L'eau et la lave refont la pierre.",
+ "image": "essai:face-foreuse",
+ "paie": 1400,
+ "apres": [
+  "courant"
+ ],
+ "epreuve": [
+  {
+   "fait": [],
+   "attend": [
+    "coffre:8"
+   ],
+   "secondes": 180
+  }
+ ]
+}

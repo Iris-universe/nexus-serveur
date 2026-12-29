@@ -1,0 +1,30 @@
+package nexus.client;
+
+import com.mojang.blaze3d.vertex.*;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.renderer.*;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
+import net.minecraft.world.phys.*;
+import nexus.*;
+
+/** L'épreuve, à lire en l'air au-dessus du plateau : un signe par cas (gris à venir, blanc en cours, vert bon, rouge raté), ce qui se passe dessous ; et quand il y fait nuit, on la voit tomber. */
+record PlateauVu(Font f, EntityRenderDispatcher camera) implements BlockEntityRenderer<PlateauBE> {
+    private static final int[] TEINTES = {0xFF6B7490, 0xFFFFFFFF, 0xFF58E88C, 0xFFFF5C5C};
+    @Override public void render(PlateauBE e, float p, PoseStack ps, MultiBufferSource b, int l, int o) {
+        if (e.notes.length > 0 || !e.mot.isEmpty()) {
+            ps.pushPose(); ps.translate(.5, 3.1, .5); ps.mulPose(camera.cameraOrientation()); ps.scale(.034f, -.034f, .034f); int n = e.notes.length, total = 0; for (int i = 0; i < n; i++) total += f.width(e.signes.get(i)) + 5; int x = -(total - 5) / 2;
+            for (int i = 0; i < n; i++) { String s = e.signes.get(i); ecrire(ps, b, s, x, 0, TEINTES[Math.clamp(e.notes[i], 0, 3)]); if (e.notes[i] == 1) ecrire(ps, b, "_", x + f.width(s) / 2 - 3, 2, 0xFFFF9A3D); x += f.width(s) + 5; }
+            ps.pushPose(); ps.scale(.6f, .6f, 1); ecrire(ps, b, e.mot, -f.width(e.mot) / 2, 22, e.bon ? 0xFFE8ECF8 : 0xFFFF8A7A); ps.popPose(); ps.popPose();
+        }
+        if (e.nuit) {
+            var v = b.getBuffer(RenderType.debugQuads()); var m = ps.last().pose(); float a = -1.98f, c = 2.98f, y = 1.002f, h = 4.98f; int haut = 0x9A060A1E, bas = 0x50101A40;
+            float[][] q = {{a, a, c, a}, {c, a, c, c}, {c, c, a, c}, {a, c, a, a}}; for (float[] k : q) { v.addVertex(m, k[0], y, k[1]).setColor(bas); v.addVertex(m, k[2], y, k[3]).setColor(bas); v.addVertex(m, k[2], h, k[3]).setColor(haut); v.addVertex(m, k[0], h, k[1]).setColor(haut); }
+            v.addVertex(m, a, h, a).setColor(haut); v.addVertex(m, c, h, a).setColor(haut); v.addVertex(m, c, h, c).setColor(haut); v.addVertex(m, a, h, c).setColor(haut);
+        }
+    }
+    private void ecrire(PoseStack ps, MultiBufferSource b, String s, float x, float y, int c) { f.drawInBatch(s, x, y, c, true, ps.last().pose(), b, Font.DisplayMode.NORMAL, 0x60000000, LightTexture.FULL_BRIGHT); }
+    @Override public boolean shouldRenderOffScreen(PlateauBE e) { return true; }
+    @Override public AABB getRenderBoundingBox(PlateauBE e) { return new AABB(e.getBlockPos()).inflate(3, 5, 3); }
+    @Override public int getViewDistance() { return 48; }
+}

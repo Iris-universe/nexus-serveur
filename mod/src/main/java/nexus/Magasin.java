@@ -30,6 +30,7 @@ public final class Magasin {
     public static String commander(ServerPlayer j, Map<String, Integer> panier, int x, int z, int delai) {
         if (panier.isEmpty()) return "Panier vide";
         for (var e : panier.entrySet()) if (Catalogue.prix(e.getKey()) < 1 || Ensembles.est(e.getKey()) && Ensembles.objet(e.getKey()).isEmpty() || e.getValue() < 1 || e.getValue() > PAR_LIGNE) return "Commande refusée";
+        Set<Famille> f = Contrats.de(j.server).fermes(j); for (String k : panier.keySet()) if (Contrats.ferme(f, k) instanceof Famille r) return "Rayon fermé : " + r.nom;
         ServerLevel l = j.serverLevel();
         if (Math.abs((long) x) > LOIN || Math.abs((long) z) > LOIN || !l.getWorldBorder().isWithinBounds(new BlockPos(x, 64, z))) return "Hors du monde";
         if (l.dimensionType().hasCeiling()) return "Un vaisseau ne descend pas sous un plafond";

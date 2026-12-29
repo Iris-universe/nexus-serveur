@@ -20,9 +20,16 @@ public final class Reseau {
     public record Route(int x, int z, int secondes, int pieces) {
         static final StreamCodec<ByteBuf, Route> C = StreamCodec.composite(ByteBufCodecs.INT, Route::x, ByteBufCodecs.INT, Route::z, ByteBufCodecs.VAR_INT, Route::secondes, ByteBufCodecs.VAR_INT, Route::pieces, Route::new);
     }
-    public record MagasinVu(long solde, long aVendre, List<Route> routes, String mot) implements CustomPacketPayload {
+    /** Il prend une demande du vaisseau ; vide : il laisse la sienne. */
+    public record Prendre(String id) implements CustomPacketPayload {
+        static final Type<Prendre> T = Reseau.type("prendre");
+        static final StreamCodec<ByteBuf, Prendre> C = StreamCodec.composite(ByteBufCodecs.stringUtf8(64), Prendre::id, Prendre::new);
+        @Override public Type<Prendre> type() { return T; }
+    }
+    /** contrats : les demandes du vaisseau et les rayons fermés (Contrats.vue) ; vide, cet univers n'en a pas. */
+    public record MagasinVu(long solde, long aVendre, List<Route> routes, String mot, net.minecraft.nbt.CompoundTag contrats) implements CustomPacketPayload {
         static final Type<MagasinVu> T = Reseau.type("magasin");
-        static final StreamCodec<ByteBuf, MagasinVu> C = StreamCodec.composite(ByteBufCodecs.VAR_LONG, MagasinVu::solde, ByteBufCodecs.VAR_LONG, MagasinVu::aVendre, Route.C.apply(ByteBufCodecs.list(16)), MagasinVu::routes, COURT, MagasinVu::mot, MagasinVu::new);
+        static final StreamCodec<ByteBuf, MagasinVu> C = StreamCodec.composite(ByteBufCodecs.VAR_LONG, MagasinVu::solde, ByteBufCodecs.VAR_LONG, MagasinVu::aVendre, Route.C.apply(ByteBufCodecs.list(16)), MagasinVu::routes, COURT, MagasinVu::mot, ByteBufCodecs.TRUSTED_COMPOUND_TAG, MagasinVu::contrats, MagasinVu::new);
         @Override public Type<MagasinVu> type() { return T; }
     }
     public record EtalVu(BlockPos pos, ItemStack article, int stock, long prix, String nom, boolean aMoi, long solde, String mot) implements CustomPacketPayload {
@@ -512,7 +519,7 @@ public final class Reseau {
     }
 
     /** Le langage entre le jeu et le serveur. Il ne change que si un message change en cassant : une petite version du mod reste compatible. */
-    static final String LANGAGE = "29";
+    static final String LANGAGE = "30";
     static void enregistrer(RegisterPayloadHandlersEvent e) {
         var r = e.registrar(LANGAGE); nexus.pions.Etranger.canaux(e);
         r.playToClient(Pieces.T, Pieces.C, (p, c) -> { if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) return; Catalogue.recevoir(p.liste); nexus.client.NexusClient.pieces(p); });
@@ -555,6 +562,7 @@ public final class Reseau {
         r.playToClient(MagasinVu.T, MagasinVu.C, (p, c) -> nexus.client.Ecrans.magasin(p));
         r.playToClient(EtalVu.T, EtalVu.C, (p, c) -> nexus.client.Ecrans.etal(p));
         r.playToServer(Commander.T, Commander.C, (p, c) -> { ServerPlayer j = (ServerPlayer) c.player(); if (pres(j)) ouvrirMagasin(j, dire(Magasin.commander(j, p.panier, p.x, p.z), "Commande partie")); });
+        r.playToServer(Prendre.T, Prendre.C, (p, c) -> { ServerPlayer j = (ServerPlayer) c.player(); if (pres(j)) ouvrirMagasin(j, dire(Contrats.prendre(j, p.id), "")); });
         r.playToServer(Vendre.T, Vendre.C, (p, c) -> { ServerPlayer j = (ServerPlayer) c.player(); if (pres(j)) ouvrirMagasin(j, dire(Magasin.vendre(j, p.id), "Vendu")); });
         r.playToServer(Etal.T, Etal.C, (p, c) -> {
             ServerPlayer j = (ServerPlayer) c.player();
@@ -577,14 +585,17 @@ public final class Reseau {
     private static String dire(String refus, String bien) { return refus == null ? bien : refus; }
     /** Le magasin ne répond qu'à côté d'une borne : pas de commande à distance avec un client bricolé. */
     private static boolean pres(ServerPlayer j) {
-        for (BlockPos p : BlockPos.withinManhattan(j.blockPosition(), 6, 6, 6)) if (j.level().getBlockState(p).is(Registre.MAGASIN.get())) return true;
+        for (BlockPos p : BlockPos.withinManhattan(j.blockPosition(), 6, 6, 6)) { var b = j.level().getBlockState(p); if (b.is(Registre.MAGASIN.get()) || b.is(Registre.PLATEAU.get())) return true; }
         return false;
     }
-    static void ouvrirMagasin(ServerPlayer j, String mot) {
+    /** L'écran s'ouvre sur les demandes du vaisseau. */
+    static void ouvrirContrats(ServerPlayer j, String mot) { ouvrirMagasin(j, mot, true); }
+    static void ouvrirMagasin(ServerPlayer j, String mot) { ouvrirMagasin(j, mot, false); }
+    private static void ouvrirMagasin(ServerPlayer j, String mot, boolean contrats) {
         Banque b = Banque.de(j.server); long t = j.server.overworld().getGameTime();
-        List<Route> r = new ArrayList<>();
+        List<Route> r = new ArrayList<>(); var k = Contrats.vue(j); if (contrats) k.putBoolean("devant", true);
         for (var c : b.commandes) if (c.a().equals(j.getUUID())) r.add(new Route(c.ou().getX(), c.ou().getZ(), (int) Math.max(0, (c.prete() - t) / 20), c.panier().values().stream().mapToInt(i -> i).sum()));
-        PacketDistributor.sendToPlayer(j, new MagasinVu(b.solde(j.getUUID()), b.resteAVendre(j.getUUID(), j.server.overworld().getDayTime() / 24000), r, mot));
+        PacketDistributor.sendToPlayer(j, new MagasinVu(b.solde(j.getUUID()), b.resteAVendre(j.getUUID(), j.server.overworld().getDayTime() / 24000), r, mot, k));
     }
     static void ouvrirEtal(ServerPlayer j, EtalBE b) { ouvrirEtal(j, b, ""); }
     static void ouvrirEtal(ServerPlayer j, EtalBE b, String mot) {

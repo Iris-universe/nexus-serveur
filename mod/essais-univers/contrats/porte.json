@@ -1,0 +1,32 @@
+{
+ "rang": 3,
+ "nom": "Après vous",
+ "demande": "Une porte qui s'ouvre quand on approche, et se referme derrière.",
+ "image": "minecraft:iron_door",
+ "paie": 300,
+ "ouvre": [
+  "energie"
+ ],
+ "apres": [
+  "presence"
+ ],
+ "tours": 5,
+ "epreuve": [
+  {
+   "fait": [
+    "personne"
+   ],
+   "attend": [
+    "!porte"
+   ]
+  },
+  {
+   "fait": [
+    "visiteur"
+   ],
+   "attend": [
+    "porte"
+   ]
+  }
+ ]
+}

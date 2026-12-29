@@ -51,6 +51,9 @@ public final class Registre {
     public static final DeferredBlock<ColisBlock> COLIS = BLOCS.register("colis", () -> new ColisBlock(metal().strength(-1, 3600000).noLootTable().noOcclusion().pushReaction(PushReaction.BLOCK)));
     public static final DeferredBlock<EtalBlock> ETAL = BLOCS.register("etal", () -> new EtalBlock(metal().strength(1.5f, 3600000).noOcclusion().pushReaction(PushReaction.BLOCK)));
     public static final DeferredBlock<MagasinBlock> MAGASIN = BLOCS.register("magasin", () -> new MagasinBlock(metal().strength(1.5f, 6).lightLevel(s -> 7)));
+    public static final DeferredBlock<PlateauBlock> PLATEAU = BLOCS.register("plateau", () -> new PlateauBlock(metal().strength(1.5f, 6).lightLevel(s -> 4)));
+    public static final Supplier<BlockEntityType<PlateauBE>> PLATEAU_BE = BES.register("plateau", () -> BlockEntityType.Builder.of(PlateauBE::new, PLATEAU.get()).build(null));
+    static final DeferredItem<BlockItem> O_PLATEAU = OBJETS.registerSimpleBlockItem(PLATEAU);
     public static final DeferredBlock<TuyauBlock> TUYAU = BLOCS.register("tuyau", () -> new TuyauBlock(metal().noOcclusion().forceSolidOn()));
 
     /** Les machines électriques, une par genre. */
@@ -98,7 +101,7 @@ public final class Registre {
     static final Supplier<CreativeModeTab> ONGLET_UNIVERS = ONGLETS.register("univers", () -> CreativeModeTab.builder().title(Component.translatable("itemGroup.nexus.univers")).icon(() -> new ItemStack(Items.ENDER_EYE)).displayItems((p, o) -> { for (Item i : nexus.pions.Etranger.objets()) if (i != Items.AIR) o.accept(i); }).build());
     static final Supplier<CreativeModeTab> ONGLET = ONGLETS.register("nexus", () -> CreativeModeTab.builder().title(Component.literal("Nexus"))
         .icon(() -> new ItemStack(BIONS.get("bion_interface").get()))
-        .displayItems((p, o) -> { for (var e : Ensembles.tous().values()) o.accept(e.objet()); o.accept(O_MAGASIN); o.accept(O_ETAL); BIONS.forEach((k, v) -> { if (!k.equals("cubion_tuyau")) o.accept(v); }); for (String id : Catalogue.venues().keySet()) if (!Etabli.prototype(id) && Ordi.ferme(id).equals(id)) o.accept(CadreBE.objet(id)); o.accept(O_TUYAU); o.accept(CLE); boolean bions = Catalogue.venues().values().stream().anyMatch(Catalogue.Bion::foyer); O_ELEC.forEach(x -> { if (!bions || x.get().getBlock() == ELEC.get(Courant.Genre.POTEAU).get()) o.accept(x); }); o.accept(O_ANNEAU); o.accept(CABLE); o.accept(TABLETTE); PIECES.values().forEach(o::accept); Matieres.OBJETS.forEach(o::accept); }).build());
+        .displayItems((p, o) -> { for (var e : Ensembles.tous().values()) o.accept(e.objet()); o.accept(O_MAGASIN); o.accept(O_PLATEAU); o.accept(O_ETAL); BIONS.forEach((k, v) -> { if (!k.equals("cubion_tuyau")) o.accept(v); }); for (String id : Catalogue.venues().keySet()) if (!Etabli.prototype(id) && Ordi.ferme(id).equals(id)) o.accept(CadreBE.objet(id)); o.accept(O_TUYAU); o.accept(CLE); boolean bions = Catalogue.venues().values().stream().anyMatch(Catalogue.Bion::foyer); O_ELEC.forEach(x -> { if (!bions || x.get().getBlock() == ELEC.get(Courant.Genre.POTEAU).get()) o.accept(x); }); o.accept(O_ANNEAU); o.accept(CABLE); o.accept(TABLETTE); PIECES.values().forEach(o::accept); Matieres.OBJETS.forEach(o::accept); }).build());
 
     static void brancher(IEventBus bus) { Matieres.preparer(); for (var r : List.of(BLOCS, OBJETS, BES, ENTITES, ONGLETS, COMPOSANTS, RECETTES, CONDITIONS, GESTES)) r.register(bus); bus.addListener((net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent e) -> e.put(CORPS.get(), Corps.attributs().build())); }
     public static ResourceLocation id(String s) { return ResourceLocation.fromNamespaceAndPath("nexus", s); }

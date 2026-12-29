@@ -1,0 +1,26 @@
+{
+ "rang": 7,
+ "nom": "Rien ne traîne",
+ "demande": "Je jette du fer et des cailloux : le fer finit dans un coffre, pas les cailloux.",
+ "image": "essai:face-aimant",
+ "paie": 1000,
+ "ouvre": [
+  "ordis"
+ ],
+ "apres": [
+  "courant"
+ ],
+ "epreuve": [
+  {
+   "fait": [
+    "objets:minecraft:iron_ingot:6",
+    "objets:minecraft:cobblestone:6"
+   ],
+   "attend": [
+    "coffre:6:minecraft:iron_ingot",
+    "!coffre:1:minecraft:cobblestone"
+   ],
+   "secondes": 60
+  }
+ ]
+}

@@ -15,5 +15,5 @@ public final class Progres extends SimpleCriterionTrigger<Progres.Fait> {
         static final Codec<Fait> CODEC = RecordCodecBuilder.create(i -> i.group(EntityPredicate.ADVANCEMENT_CODEC.optionalFieldOf("player").forGetter(Fait::player), Codec.STRING.fieldOf("quoi").forGetter(Fait::quoi)).apply(i, Fait::new));
     }
     @Override public Codec<Fait> codec() { return Fait.CODEC; }
-    static void fait(ServerPlayer j, String quoi) { if (j.connection != null) Registre.PROGRES.get().trigger(j, f -> f.quoi.equals(quoi)); }
+    static void fait(ServerPlayer j, String quoi) { if (j.connection == null) return; Contrats.geste(j, quoi); Registre.PROGRES.get().trigger(j, f -> f.quoi.equals(quoi)); }
 }
