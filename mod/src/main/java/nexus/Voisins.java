@@ -38,7 +38,8 @@ public final class Voisins {
 
     // quelqu'un qui n'en finit pas de parler ne bloque pas les autres
     static { System.setProperty("sun.net.httpserver.maxReqTime", "15"); System.setProperty("sun.net.httpserver.maxRspTime", "60"); }
-    static void demarrer(MinecraftServer s) {
+    static void demarrer(MinecraftServer s) { lancer(s); Bedrock.demarrer(); }
+    private static void lancer(MinecraftServer s) {
         serveur = s; Path f = Path.of(System.getProperty("nexus.voisins", "voisins.json")); Origine.demarrer(s); if (Univers.id().isEmpty()) return; boolean seul = !Files.exists(f); if (seul && Multivers.identite(s) == null) return;
         try {
             JsonObject o = seul ? JsonParser.parseString("{\"port\":0,\"voisins\":{}}").getAsJsonObject() : Multivers.lire(f); Map<String, Voisin> m = new LinkedHashMap<>();
@@ -57,6 +58,8 @@ public final class Voisins {
     /** Un univers rencontré en route. On prend de ses nouvelles ; éteint, de moins en moins souvent. */
     static void ajouter(Voisin v) { voisins.put(v.id, v); suivre(v); }
     private static void suivre(Voisin v) { Thread.ofVirtual().start(() -> { while (voisins.get(v.id) == v) { regarder(v); v.rate = v.dims != null ? 0 : v.rate + 1; try { Thread.sleep(Math.min(300, 10L << Math.min(v.rate, 5)) * 1000); } catch (InterruptedException e) { return; } } }); }
+    /** Un lieu à qui l'on ne parle pas (Bedrock) : rien à suivre. */
+    static void placer(Voisin v) { voisins.put(v.id, v); }
     static void retirer(String id) { voisins.remove(id); }
     static Voisin parCle(String c) { for (Voisin v : voisins.values()) if (c.equals(v.cle)) return v; return null; }
     static Voisin parSignature(String c) { for (Voisin v : voisins.values()) if (c.equals(v.signe())) return v; return null; }
@@ -88,6 +91,7 @@ public final class Voisins {
     record Reponse(int code, String texte) {}
     /** ConnectException : rien n'est parti. Toute autre erreur : on ne sait pas si l'autre a reçu. */
     static Reponse demander(Voisin v, String chemin, byte[] corps) throws IOException, InterruptedException {
+        if (v.url.isEmpty()) throw new ConnectException("on ne lui parle pas");
         String t = Long.toString(System.currentTimeMillis()), n = UUID.randomUUID().toString();
         var q = HttpRequest.newBuilder(URI.create(v.url + chemin)).timeout(Duration.ofSeconds(12)).header("X-Nexus-De", Univers.id()).header("X-Nexus-Heure", t).header("X-Nexus-Numero", n).header("X-Nexus-Cle", Multivers.publique()).header("X-Nexus-Signe", signer(v.secret, chemin, t, n, Univers.id(), v.cle == null ? v.id : v.cle, corps)).POST(HttpRequest.BodyPublishers.ofByteArray(corps)).build();
         var r = client.send(q, HttpResponse.BodyHandlers.ofInputStream()); byte[] b; try (InputStream i = r.body()) { b = i.readNBytes(CORPS_MAX + 1); }

@@ -26,6 +26,9 @@ Le modifier : `serveur/serveur-mc.mjs` (une seule adresse de téléchargement, `
 ## Ton univers à toi
 Un dossier `univers/` à côté du monde : des blocs, des plantes, des bêtes qu'on monte, des dimensions, une pesanteur, un ciel, en fichiers JSON et en images, sans Java. Personne n'installe quoi que ce soit pour y entrer : le modpack public suffit. Pour commencer, copie [`exemples/jardin`](exemples/jardin) ; tout est dans [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), « Déclarer sans Java ». Un serveur en liste blanche laisse entrer ceux qui passent une porte avec `/nexus multivers visiteurs true`.
 
+## Une porte vers Minecraft Bedrock
+Depuis Java, une porte montre un monde Bedrock avant d'y entrer ; on y joue, on revient, chaque monde garde son sac. Le compte Bedrock reste sur l'ordinateur du joueur. Tout est dans [docs/BEDROCK.md](docs/BEDROCK.md).
+
 ## Ton monde 3D, dans le nexus
 Un monde fait dans Godot, Blender, Unity ou ailleurs s'ouvre depuis ta machine, sans port ni réglage : `univers monde.glb`. Il apparaît dans la tablette et les portails des autres, à tous ou sur invitation ; tu fermes, ils rentrent chez eux. `univers neuf NOM` pour partir d'un exemple. Tout est dans [docs/KIT.md](docs/KIT.md).
 

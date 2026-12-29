@@ -55,5 +55,10 @@ public final class Table {
     @SuppressWarnings({"unchecked", "rawtypes"}) static int id(Registry r, Object v) { return r.getId(v); }
 
     public interface Action<T, E extends Throwable> { T faire() throws E; }
+    // --- la passerelle Bedrock (client/Escale) : une connexion où aucun mod n'ajoute rien aux messages ---
+    private static final AttributeKey<Boolean> DEHORS = AttributeKey.valueOf("nexus:dehors"); private static final ThreadLocal<Boolean> EN_DEHORS = new ThreadLocal<>(); /** Du fil du dessin : on lit ou on écrit pour elle. */ public static volatile java.util.function.BooleanSupplier dehorsIci = () -> false;
+    public static void dehors(Connection c) { c.channel().attr(DEHORS).set(true); }
+    public static void message(Channel c, Runnable r) { if (c == null || c.attr(DEHORS).get() == null) { r.run(); return; } EN_DEHORS.set(true); try { r.run(); } finally { EN_DEHORS.remove(); } }
+    public static boolean passerelle() { return EN_DEHORS.get() != null || dehorsIci.getAsBoolean(); }
     public static <T, E extends Throwable> T avec(Table t, Action<T, E> f) throws E { if (t == null) return f.faire(); Table a = COURANTE.get(); COURANTE.set(t); try { return f.faire(); } finally { COURANTE.set(a); } }
 }

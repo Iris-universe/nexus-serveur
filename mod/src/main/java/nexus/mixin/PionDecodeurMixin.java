@@ -14,4 +14,4 @@ import io.netty.channel.ChannelHandlerContext;
 import net.minecraft.network.PacketDecoder;
 
 @Mixin(PacketDecoder.class)
-abstract class PionDecodeurMixin { @WrapMethod(method = "decode") private void nexus$lire(ChannelHandlerContext x, ByteBuf b, List<Object> l, Operation<Void> o) { Table.avec(Table.de(x.channel()), () -> o.call(x, b, l)); } }
+abstract class PionDecodeurMixin { @WrapMethod(method = "decode") private void nexus$lire(ChannelHandlerContext x, ByteBuf b, List<Object> l, Operation<Void> o) { Table.message(x.channel(), () -> Table.avec(Table.de(x.channel()), () -> o.call(x, b, l))); } }

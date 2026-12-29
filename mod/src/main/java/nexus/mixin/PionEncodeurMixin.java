@@ -15,4 +15,4 @@ import net.minecraft.network.PacketEncoder;
 import net.minecraft.network.protocol.Packet;
 
 @Mixin(PacketEncoder.class)
-abstract class PionEncodeurMixin { @WrapMethod(method = "encode(Lio/netty/channel/ChannelHandlerContext;Lnet/minecraft/network/protocol/Packet;Lio/netty/buffer/ByteBuf;)V") private void nexus$ecrire(ChannelHandlerContext x, Packet<?> p, ByteBuf b, Operation<Void> o) { Table.avec(Table.de(x.channel()), () -> o.call(x, p, b)); } }
+abstract class PionEncodeurMixin { @WrapMethod(method = "encode(Lio/netty/channel/ChannelHandlerContext;Lnet/minecraft/network/protocol/Packet;Lio/netty/buffer/ByteBuf;)V") private void nexus$ecrire(ChannelHandlerContext x, Packet<?> p, ByteBuf b, Operation<Void> o) { Table.message(x.channel(), () -> Table.avec(Table.de(x.channel()), () -> o.call(x, p, b))); } }

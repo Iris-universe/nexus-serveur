@@ -30,6 +30,13 @@ public final class Mesure {
     private void ordre(Minecraft mc, String[] q) throws ReflectiveOperationException {
         switch (q[0]) {
             case "inventaire" -> { var g = net.minecraft.client.MouseHandler.class.getDeclaredField("mouseGrabbed"); g.setAccessible(true); g.set(mc.mouseHandler, false); mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)); }
+            // l'écran virtuel plante quand la souris est relâchée puis déplacée : ces gestes passent par le jeu, pas par elle
+            case "utiliser" -> { var g = net.minecraft.client.MouseHandler.class.getDeclaredField("mouseGrabbed"); g.setAccessible(true); g.set(mc.mouseHandler, false); if (mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult h && h.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) mc.gameMode.useItemOn(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND, h); }
+            case "case" -> mc.gameMode.handleInventoryMouseClick(mc.player.containerMenu.containerId, Integer.parseInt(q[1]), 0, net.minecraft.world.inventory.ClickType.valueOf(q[2]), mc.player);
+            case "dire" -> mc.getConnection().sendChat(String.join(" ", q).substring(5)); case "commande" -> { var c = String.join(" ", q).substring(9); if (!net.neoforged.neoforge.client.ClientCommandHandler.runCommand(c)) mc.getConnection().sendCommand(c); }
+            case "fermerCoffre" -> { if (mc.player.containerMenu != mc.player.inventoryMenu) mc.player.closeContainer(); }
+            case "reapparaitre" -> { if (!mc.player.isAlive()) mc.player.respawn(); if (mc.screen instanceof net.minecraft.client.gui.screens.DeathScreen) mc.setScreen(null); }
+            case "quitter" -> { var s = new net.minecraft.client.gui.screens.PauseScreen(true); mc.setScreen(s); var m = net.minecraft.client.gui.screens.PauseScreen.class.getDeclaredMethod("onDisconnect"); m.setAccessible(true); m.invoke(s); }
             case "fermer" -> mc.setScreen(null);
             case "vole" -> { mc.player.getAbilities().flying = true; mc.player.onUpdateAbilities(); }
             case "tenir" -> TENUES.add(q[1]); case "lacher" -> { TENUES.remove(q[1]); touche(mc, q[1]).setDown(false); }
