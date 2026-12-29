@@ -79,9 +79,14 @@ public class EssaisContrats {
         h.assertTrue(p.mot.contains("Monte"), "main vide, il ne répond pas : " + p.mot); partir(j); h.succeed();
     }
     /** Un OU ne suffit pas quand il demande un ET. */
-    @GameTest(template = "vide", batch = "contrat4", timeoutTicks = 2200) public static void l_un_ou_l_autre_ne_suffit_pas(GameTestHelper h) { rater(h, "veilleur", machine(LAMPE, "{'id':'essai:bion-radar','c':[32,8,30],'rot':8}", "{'id':'essai:bion-lumiere-ambiante','c':[28,8,30],'rot':8}"), "tous à la fois"); }
+    @GameTest(template = "vide", batch = "contrat4", timeoutTicks = 2200) public static void l_un_ou_l_autre_ne_suffit_pas(GameTestHelper h) { rater(h, "veilleur", machine(LAMPE, "{'id':'essai:bion-radar','c':[32,8,30],'rot':8}", "{'id':'essai:bion-lumiere-ambiante','c':[28,8,30],'rot':8}"), "à la fois ?"); }
     /** Au réglage de départ, le bion air attend la chaleur : il le dit. */
     @GameTest(template = "vide", batch = "contrat4", timeoutTicks = 1200) public static void pas_regle_il_le_dit(GameTestHelper h) { rater(h, "givre", machine(LAMPE, "{'id':'essai:bion-air','c':[30,8,30],'rot':8}"), "pour le régler"); }
+    /** Une foreuse sans rien pour la nourrir : c'est ça qu'il faut dire. Et la batterie du magasin arrive pleine. */
+    @GameTest(template = "vide", batch = "contrat4", timeoutTicks = 600) public static void sans_courant_il_le_dit(GameTestHelper h) {
+        ItemStack s = Magasin.livre("essai:batterie"); h.assertTrue(Monture.reglage(s).getInt("J") == Univers.role("essai:batterie").reserve()[0], "livrée vide"); h.assertTrue(ItemStack.isSameItemSameComponents(Magasin.livre("essai:bion-radar"), CadreBE.objet("essai:bion-radar")), "un radar n'a rien à charger");
+        rater(h, "mine", machine("{'id':'essai:face-foreuse','c':[28,0,28],'rot':8}"), "pas de courant");
+    }
     /** Tout ce qui sert dans une machine s'achète monté : sinon on ne peut qu'acheter la machine toute faite. */
     @GameTest(template = "vide", batch = "contrat5") public static void les_pieces_se_vendent_montees(GameTestHelper h) {
         List<String> non = new ArrayList<>(); for (var d : Ensembles.tous().values()) for (String k : d.ensemble().materiaux().keySet()) if (k.startsWith("essai:") && Catalogue.prix(k) < 1 && !non.contains(k)) non.add(k); h.assertTrue(non.isEmpty(), "pas à vendre : " + non); h.succeed();

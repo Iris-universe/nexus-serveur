@@ -69,7 +69,7 @@ public class PlateauBE extends BlockEntity {
         if (bruit && (t - debut) % 25 == 3) { Vec3 v = devant(2); l.playSound(null, v.x, v.y + 1, v.z, SoundEvents.NOTE_BLOCK_BELL.value(), SoundSource.BLOCKS, 1, 1); l.gameEvent(null, GameEvent.NOTE_BLOCK_PLAY, v.add(0, 1, 0)); }
         var c = suite.get(rang); if (t - debut < 20) return; boolean oui = true; for (String a : c.attend()) oui &= Epreuve.vaut(l, this, a, debut); if (oui) { if (bien < 0) bien = t; } else bien = -1;
         if (oui && t - bien >= tenir) { notes[rang] = 2; l.playSound(null, worldPosition, SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.BLOCKS, 1, (float) Math.pow(2, Math.min(rang, 12) / 12.0)); Vec3 v = Vec3.atCenterOf(worldPosition); l.sendParticles(ParticleTypes.HAPPY_VILLAGER, v.x, v.y + .8, v.z, 8, 1, .2, 1, 0); suivant(l); }
-        else if (t - debut >= c.dure() && bien < 0) rate(l, c);
+        else if (bien < 0 && (t - debut >= c.dure() || t - debut == 200 && c.dure() > 600 && Epreuve.conseil(l, worldPosition).equals(Epreuve.SEC))) rate(l, c);   // sans courant, inutile d'attendre trois minutes
     }
     private void rate(ServerLevel l, Epreuve.Cas c) {
         notes[rang] = 3; String vu = ""; for (String a : c.attend()) if (!Epreuve.vaut(l, this, a, debut)) { vu = Epreuve.mot(a, false); break; } String q = c.quand(); finir(l); dire((q.isEmpty() ? vu : q + ", mais " + vu) + (Epreuve.decousue(l, worldPosition) ? " : son capteur n'est relié à rien" : Epreuve.conseil(l, worldPosition)), false);

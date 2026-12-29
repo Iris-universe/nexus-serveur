@@ -94,6 +94,10 @@ public final class Magasin {
         if (j != null) j.displayClientMessage(Component.literal("Colis posé en " + p.getX() + " " + p.getY() + " " + p.getZ()), true);
         return true;
     }
+    /** Ce qui sort du colis : des accus pleins, comme dans un ensemble. Vides, on ne sait pas pourquoi rien ne marche. */
+    static ItemStack livre(String id) {
+        ItemStack s = CadreBE.objet(id); if (s.getItem() instanceof BionItem && Univers.role(id) instanceof Machines.Role r && r.reserve() != null && !Monture.reglage(s).contains("J")) { var t = Monture.reglage(s); t.putInt("J", r.reserve()[0]); Monture.noter(s, t); } return s;
+    }
     static void atterri(UUID id) { EN_VOL.remove(id); }
     static void vider() { EN_VOL.clear(); }
     private Magasin() {}

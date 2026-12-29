@@ -33,7 +33,7 @@ def monter(*capteurs, face=True):
     for i, c in enumerate(capteurs): case(c); H.vers(2.55, 68.125, -18.93) if i == 0 else H.vers(2.56, 68.125, -18.497); time.sleep(.3); o("utilise"); time.sleep(.6)
     if face: case("face_rgb"); H.vers(2.508, 68.06, -18.5); time.sleep(.3); o("utilise"); time.sleep(.6)
     print("        ", re.findall(r'id: "([^"]+)"', r("data get block 2 68 -19 poses")[0]))
-def machine(): return any("poses" in d for d in r(*[f"data get block {x} {y} {z}" for x in range(0, 5) for y in (67, 68, 69, 70) for z in range(-21, -16)]))
+def machine(): return any("poses" in d for d in r(*[f"data get block {x} 68 -19" for x in (1, 2, 3)]))   # là où il monte tout
 def essayer(nom, secondes=30):
     aller(3.6, 67, -21); main_vide(); time.sleep(.8); H.vers(2.7, 67.6, -18.98); time.sleep(.2); o("utilise"); H.vers(2.5, 68.3, -19); t = time.time(); fini = False
     for i in range(2 * secondes):

@@ -24,7 +24,7 @@ public class ColisBlock extends Block implements EntityBlock {
         if (!(l.getBlockEntity(p) instanceof ColisBE b)) return InteractionResult.PASS;
         if (b.a != null && !b.a.equals(j.getUUID())) { j.displayClientMessage(Component.literal("Ce colis n'est pas à toi"), true); return InteractionResult.CONSUME; }
         var c = new java.util.LinkedHashMap<>(b.contenu); b.contenu.clear(); l.removeBlock(p, false);
-        c.forEach((id, n) -> { ItemStack o = CadreBE.objet(id); o.setCount(n); Registre.donner(j, o); });
+        c.forEach((id, n) -> { ItemStack o = Magasin.livre(id); o.setCount(n); Registre.donner(j, o); });
         l.playSound(null, p, SoundEvents.BARREL_OPEN, SoundSource.BLOCKS, 1, 1.2f);
         return InteractionResult.CONSUME;
     }
