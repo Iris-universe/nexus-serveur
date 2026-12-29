@@ -12,7 +12,7 @@ W.ecoute = (x, y, z) => { const b = W.lire(x, y, z); change.push(x, y, z, b === 
 const porte = W.placer(0, [2]) || { p: [0, 7.5, 0], up: 2, n: 4 }; W.portails = [{ ...porte, i: 0 }];
 { const l = []; for (const [k, b] of W.m) l.push(k % 1024 - 512, Math.floor(k / 1024) % 1024 - 512, Math.floor(k / 1048576) - 512, b); dire({ t: "tout", l, total: W.total, porte }); }
 const poche = q => { const v = W.visiteurs.get(q); if (v) dire({ t: "poche", q, n: v.poche }); };
-const garder = () => { if (!F || !sale) return; sale = false; const vraie = W.poche; W.poche = vraie.slice(); for (const v of W.visiteurs.values()) v.poche.forEach((n, c) => { W.poche[c] += n; }); const s = W.exporter(); W.poche = vraie; fs.writeFileSync(F + ".neuf", s); fs.renameSync(F + ".neuf", F); };
+const garder = () => { if (!F || !sale) return; sale = false; const vraie = W.poche; W.poche = vraie.slice(); for (const v of W.visiteurs.values()) v.poche.forEach((n, c) => { W.poche[c] += n; }); const s = W.exporter(); W.poche = vraie; try { fs.writeFileSync(F + ".neuf", s); fs.renameSync(F + ".neuf", F); } catch (e) { console.error("pas pu garder : " + e.message); } };
 const G = {
   // sa poche l'attend, s'il revient vite : il est parti avec, elle reste comptée
   entre({ q, cle }) { const a = cle && attente.get(cle); let p; if (a) { clearTimeout(a.t); attente.delete(cle); p = W.sac(a.q); W.visiteurs.delete(a.q); } W.arrive(q, p); cles.set(q, cle); poche(q); },
