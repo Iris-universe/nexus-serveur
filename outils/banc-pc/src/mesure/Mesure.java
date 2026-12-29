@@ -41,6 +41,9 @@ public final class Mesure {
             case "frappe" -> { prise(mc, true); var m = Minecraft.class.getDeclaredMethod("startAttack"); m.setAccessible(true); try { m.invoke(mc); } catch (java.lang.reflect.InvocationTargetException e) { f.println("X " + e.getCause()); } }
             case "souris" -> { sx = Double.parseDouble(q[1]); sy = Double.parseDouble(q[2]); }
             case "clic" -> { sx = Double.parseDouble(q[1]); sy = Double.parseDouble(q[2]); int b = q.length > 3 ? Integer.parseInt(q[3]) : 0; if (mc.screen == null) { f.println("X pas d'écran"); break; } double k = mc.getWindow().getGuiScale(); mc.screen.mouseClicked(sx / k, sy / k, b); if (mc.screen != null) mc.screen.mouseReleased(sx / k, sy / k, b); }
+            // garder le bouton : « appuie X Y », puis « lache » (visser, glisser)
+            case "appuie" -> { sx = Double.parseDouble(q[1]); sy = Double.parseDouble(q[2]); double k = mc.getWindow().getGuiScale(); if (mc.screen != null) mc.screen.mouseClicked(sx / k, sy / k, 0); }
+            case "lache" -> { double k = mc.getWindow().getGuiScale(); if (mc.screen != null) mc.screen.mouseReleased(sx / k, sy / k, 0); }
             case "molette" -> { double k = mc.getWindow().getGuiScale(); if (mc.screen != null) mc.screen.mouseScrolled(sx / k, sy / k, 0, Double.parseDouble(q[1])); else mc.player.getInventory().swapPaint(Double.parseDouble(q[1])); }
             case "case" -> mc.player.getInventory().selected = Integer.parseInt(q[1]);
             default -> {}

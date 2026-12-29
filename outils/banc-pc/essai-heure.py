@@ -3,7 +3,7 @@
   nexus-banc prendre 60 hibou, puis : essai-heure.py neuf MOD.jar     monde neuf, le joueur entre au départ (2 min) ; reprendre MOD.jar : la même partie
   essai-heure.py cmd "say x" …      ordres au serveur
   essai-heure.py x "xdotool key e"  vrai clavier (jamais la vraie souris : l'écran virtuel plante)
-  essai-heure.py ordre "utilise" "attaque 3" "clic 960 540" "case 2" "molette -1" …   la main (Mesure.java) ; écrans en pixels
+  essai-heure.py ordre "utilise" "attaque 3" "clic 960 540" "appuie 960 540" "lache" "case 2" "molette -1" …   la main (Mesure.java) ; écrans en pixels
   essai-heure.py regard LACET TANGAGE | vers X Y Z    où il regarde
   essai-heure.py photo NOM          → $BANC_T/NOM.png
   essai-heure.py arreter            (le monde reste sur Hibou jusqu'au prochain « neuf »)

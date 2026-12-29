@@ -31,7 +31,7 @@ public class GrosPlan extends Screen {
     // --- monter ses connecteurs (Monture) ---------------------------------------------------------------------------------------------------
     private boolean tout, fer, pose; private String mot = ""; private long motA, visA; private int visN = -1, dernier = -1; private int[] boutonTout; private final Set<Integer> envoyes = new HashSet<>();
     public static void vu(Reseau.MonterVu v) { if (net.minecraft.client.Minecraft.getInstance().screen instanceof GrosPlan g) { g.tout = v.tout(); g.fer = v.fer(); g.envoyes.clear(); if (!v.mot().isEmpty()) { g.mot = v.mot(); g.motA = System.currentTimeMillis(); } } }
-    @Override protected void init() { if (monte()) PacketDistributor.sendToServer(new Reseau.Monter(0, -1, true)); }
+    @Override protected void init() { if (monte()) { PacketDistributor.sendToServer(new Reseau.Monter(0, -1, true)); /* tourné vers ce qui reste à monter */ var l = bion.bion(objet).connecteurs(); var r = Monture.reglage(objet); for (int n = 0; n < l.size(); n++) if (l.get(n).plaque() && Monture.etat(r, n) != Monture.TOUT) { montrer(n); break; } } }
     private boolean monte() { return Monture.compte(objet)[1] > 0; }
     private org.joml.Matrix4f matrice() { float t = Math.min(width, height) * .62f * zoom * (.6f + .4f * ouverture); return new org.joml.Matrix4f().translate(width / 2f, height * .42f, 0).scale(t, -t, t).rotate(new Quaternionf().rotationXYZ(.38f, -.45f, 0)).rotate(camera).rotate(q); }
     /** Le milieu d'un connecteur à l'écran, puis ce que vaut un mm vers la droite et vers le haut sur sa face ; null : on ne le voit pas. */
@@ -117,7 +117,7 @@ public class GrosPlan extends Screen {
         Quaternionf d = new Quaternionf().rotationXYZ((float) dy * .012f, (float) dx * .012f, 0);
         q.premul(new Quaternionf(camera).invert().mul(d).mul(camera)).normalize(); cible = new Quaternionf(q); setDragging(true); return true;
     }
-    @Override public boolean mouseReleased(double x, double y, int b) { setDragging(false); if (pose) { pose = false; visN = -1; return true; } cible = Rot.q(Rot.proche(q)); return true; }
+    @Override public boolean mouseReleased(double x, double y, int b) { boolean tourne = isDragging(); setDragging(false); if (pose) { pose = false; visN = -1; return true; } if (tourne) cible = Rot.q(Rot.proche(q)); /* un simple clic a pu demander un autre côté */ return true; }
     @Override public boolean mouseScrolled(double x, double y, double h, double v) { if (x < 140 && !zones.isEmpty()) { haut -= (int) Math.signum(v); return true; } zoom = Mth.clamp(zoom * (v > 0 ? 1.15f : .87f), .5f, 3); return true; }
     @Override public boolean mouseClicked(double x, double y, int b) { if (b == 1) { onClose(); return true; } if (monte() && b == 0) {
             if (boutonTout != null && x >= boutonTout[0] && x < boutonTout[0] + 100 && y >= boutonTout[1] && y < boutonTout[1] + 17) { PacketDistributor.sendToServer(new Reseau.Monter(0, Monture.BITS, true)); return true; }
