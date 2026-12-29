@@ -416,13 +416,13 @@ public final class Reseau {
     }
 
     /** Un capteur : ce qu'il sait mesurer, ce qu'il lit, son seuil et de tant à tant. */
-    public record CapteurVu(boolean ouvre, BlockPos pos, Pose pose, List<String> quois, int quoi, String texte, int v, int seuil, int min, int max, boolean dessus, boolean vrai) implements CustomPacketPayload {
+    public record CapteurVu(boolean ouvre, BlockPos pos, Pose pose, List<String> quois, int quoi, String texte, int v, int seuil, int min, int max, boolean dessus, boolean vrai, /** Combien de capteurs dans sa machine, et s'il les faut tous à la fois. */ int combien, boolean tous) implements CustomPacketPayload {
         static final Type<CapteurVu> T = Reseau.type("capteur");
-        static final StreamCodec<RegistryFriendlyByteBuf, CapteurVu> C = StreamCodec.of((b, v) -> { b.writeBoolean(v.ouvre); b.writeBlockPos(v.pos); Pose.C.encode(b, v.pose); b.writeCollection(v.quois, (x, s) -> x.writeUtf(s, 64)); b.writeVarInt(v.quoi); b.writeUtf(v.texte, 64); b.writeInt(v.v); b.writeInt(v.seuil); b.writeInt(v.min); b.writeInt(v.max); b.writeBoolean(v.dessus); b.writeBoolean(v.vrai); },
-            b -> new CapteurVu(b.readBoolean(), b.readBlockPos(), Pose.C.decode(b), b.readList(x -> x.readUtf(64)), b.readVarInt(), b.readUtf(64), b.readInt(), b.readInt(), b.readInt(), b.readInt(), b.readBoolean(), b.readBoolean()));
+        static final StreamCodec<RegistryFriendlyByteBuf, CapteurVu> C = StreamCodec.of((b, v) -> { b.writeBoolean(v.ouvre); b.writeBlockPos(v.pos); Pose.C.encode(b, v.pose); b.writeCollection(v.quois, (x, s) -> x.writeUtf(s, 64)); b.writeVarInt(v.quoi); b.writeUtf(v.texte, 64); b.writeInt(v.v); b.writeInt(v.seuil); b.writeInt(v.min); b.writeInt(v.max); b.writeBoolean(v.dessus); b.writeBoolean(v.vrai); b.writeVarInt(v.combien); b.writeBoolean(v.tous); },
+            b -> new CapteurVu(b.readBoolean(), b.readBlockPos(), Pose.C.decode(b), b.readList(x -> x.readUtf(64)), b.readVarInt(), b.readUtf(64), b.readInt(), b.readInt(), b.readInt(), b.readInt(), b.readBoolean(), b.readBoolean(), b.readVarInt(), b.readBoolean()));
         @Override public Type<CapteurVu> type() { return T; }
     }
-    /** quoi -1 = seulement relire. */
+    /** quoi -1 = seulement relire ; -2 = tous à la fois (dessus) ou un seul suffit. */
     public record CapteurGeste(BlockPos pos, Pose pose, int quoi, int seuil, boolean dessus) implements CustomPacketPayload {
         static final Type<CapteurGeste> T = Reseau.type("capteur_geste");
         static final StreamCodec<ByteBuf, CapteurGeste> C = StreamCodec.composite(BlockPos.STREAM_CODEC, CapteurGeste::pos, Pose.C, CapteurGeste::pose, ByteBufCodecs.INT, CapteurGeste::quoi, ByteBufCodecs.INT, CapteurGeste::seuil, ByteBufCodecs.BOOL, CapteurGeste::dessus, CapteurGeste::new);

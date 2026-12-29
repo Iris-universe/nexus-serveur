@@ -185,8 +185,8 @@ public final class Capteurs {
 
     // --- le régler ----------------------------------------------------------------------------------------------------------------------------------------------
     static String texte(Regle r, Posee x) { Quoi q = r.genre.quois.get(quoi(r, x)); String n = q.nom; int k = n.indexOf('('); String u = k > 0 ? n.substring(k + 1, n.length() - 1) : r.genre.unite; return x.reglage.contains(Valeurs.VAL) ? x.reglage.getInt(Valeurs.VAL) + (u.isEmpty() ? "" : " " + u) : "…"; }
-    static void ouvrir(ServerPlayer j, BlockPos p, Posee x, boolean ouvre) { Regle r = Valeurs.capteur(x.pose.id()); if (r != null) PacketDistributor.sendToPlayer(j, vue(p, x, r, ouvre)); }
-    static Reseau.CapteurVu vue(BlockPos p, Posee x, Regle r, boolean ouvre) { Quoi q = r.genre.quois.get(quoi(r, x)); return new Reseau.CapteurVu(ouvre, p, x.pose, r.genre.quois.stream().map(Quoi::nom).toList(), quoi(r, x), texte(r, x), x.reglage.getInt(Valeurs.VAL), seuil(r, x), q.min, q.max, dessus(r, x), x.reglage.getBoolean(Valeurs.VRAI)); }
+    static void ouvrir(ServerPlayer j, BlockPos p, Posee x, boolean ouvre) { Regle r = Valeurs.capteur(x.pose.id()); if (r != null && j.level().getBlockEntity(p) instanceof CadreBE) PacketDistributor.sendToPlayer(j, vue((CadreBE) j.level().getBlockEntity(p), p, x, r, ouvre)); }
+    static Reseau.CapteurVu vue(CadreBE b, BlockPos p, Posee x, Regle r, boolean ouvre) { Quoi q = r.genre.quois.get(quoi(r, x)); return new Reseau.CapteurVu(ouvre, p, x.pose, r.genre.quois.stream().map(Quoi::nom).toList(), quoi(r, x), texte(r, x), x.reglage.getInt(Valeurs.VAL), seuil(r, x), q.min, q.max, dessus(r, x), x.reglage.getBoolean(Valeurs.VRAI), Valeurs.sources(b, x), Valeurs.tous(b, x)); }
     /** quoi -1 : relire seulement. Changer ce qu'il mesure remet son seuil de départ. */
     static void geste(ServerPlayer j, Reseau.CapteurGeste g) {
         var l = j.serverLevel(); if (!l.isLoaded(g.pos()) || !j.canInteractWithBlock(g.pos(), 2) || !(l.getBlockEntity(g.pos()) instanceof CadreBE b)) return; Posee x = b.trouver(g.pose()); Regle r = x == null ? null : Valeurs.capteur(x.pose.id()); if (r == null) return;
@@ -194,6 +194,7 @@ public final class Capteurs {
             Quoi q = r.genre.quois.get(g.quoi()); if (g.quoi() != quoi(r, x)) { x.reglage.putInt("quoi", g.quoi()); x.reglage.remove("seuil"); x.reglage.remove("sous"); } else { x.reglage.putInt("seuil", Math.clamp(g.seuil(), q.min, q.max)); x.reglage.putBoolean("sous", !g.dessus()); }
             b.setChanged(); mesurer(l, b, x, r); if (b.trouver(x.pose) != x) return;
         }
+        if (g.quoi() == -2 && j.mayBuild() && l.mayInteract(j, g.pos())) { Valeurs.tous(b, x, g.dessus()); if (b.trouver(x.pose) != x) return; }
         ouvrir(j, g.pos(), x, false);
     }
     /** Le nom d'une pièce qu'on regarde dit aussi ce qu'elle mesure, ou où elle en est. */
@@ -202,8 +203,8 @@ public final class Capteurs {
     // --- dans un cubion sur tuyau ------------------------------------------------------------------------------------------------------------------------------
     /** Son seuil passe : il s'arrête. Il lâche : il repart comme avant. */
     static void rouler(CubionTuyau c) {
-        if ((c.tickCount + c.getId()) % RYTHME != 0) return; boolean un = false, v = false; for (Posee x : c.contenu()) { Regle r = Valeurs.capteur(x.pose.id()); if (r == null) continue; un = true; var q = c.tournee(c.angle(1)).mul(Rot.q(x.pose.rot())); Vec3 d = v(q, 0, 0, -1), o = c.milieu(x.pose, c.angle(1)).add(d.scale(.03)); var n = lire((ServerLevel) c.level(), new Oeil(o, d, v(q, 1, 0, 0), v(q, 0, 1, 0)), r, quoi(r, x), false); boolean k = passe(r, x, n.v()); x.reglage.putBoolean(Valeurs.VRAI, k); v |= k; }
-        if (un) c.obstacle(v);
+        if ((c.tickCount + c.getId()) % RYTHME != 0) return; boolean un = false, v = false, tous = false, tout = true; for (Posee x : c.contenu()) { Regle r = Valeurs.capteur(x.pose.id()); if (r == null) continue; un = true; var q = c.tournee(c.angle(1)).mul(Rot.q(x.pose.rot())); Vec3 d = v(q, 0, 0, -1), o = c.milieu(x.pose, c.angle(1)).add(d.scale(.03)); var n = lire((ServerLevel) c.level(), new Oeil(o, d, v(q, 1, 0, 0), v(q, 0, 1, 0)), r, quoi(r, x), false); boolean k = passe(r, x, n.v()); x.reglage.putBoolean(Valeurs.VRAI, k); v |= k; tout &= k; tous |= x.reglage.getBoolean(Valeurs.TOUS); }
+        if (un) c.obstacle(tous ? tout : v);
     }
     private static Vec3 v(org.joml.Quaternionf q, float x, float y, float z) { var r = q.transform(new org.joml.Vector3f(x, y, z)); return new Vec3(r.x, r.y, r.z); }
     private Capteurs() {}

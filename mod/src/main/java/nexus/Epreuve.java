@@ -41,11 +41,14 @@ public final class Epreuve {
     static void verifierFait(String f) { if (FAITS.containsKey(f)) return; if (f.startsWith("objets:") && f.matches("objets:[a-z0-9_.-]+:[a-z0-9_./-]+:[0-9]{1,2}")) return; throw new IllegalStateException("« " + f + " » : " + String.join(", ", FAITS.keySet()) + " ou objets:NOM:COMBIEN"); }
     static void verifierAttente(String a) { String s = a.startsWith("!") ? a.substring(1) : a; if (!VOIT.containsKey(s) && !s.matches("courant:[0-9]{1,6}") && !s.matches("coffre:[0-9]{1,4}(:[a-z0-9_.-]+:[a-z0-9_./-]+)?")) throw new IllegalStateException("« " + a + " » : " + String.join(", ", new TreeSet<>(VOIT.keySet())) + ", courant:WATTS ou coffre:COMBIEN[:OBJET]"); }
     private static Item item(String id) { return BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(id)); }
-    private static String objet(String f, int de) { int i = f.lastIndexOf(':'); return f.substring(i + 1) + " × " + item(f.substring(de, i)).getDescription().getString(); }
+    private static String objet(String f, int de) { int i = f.lastIndexOf(':'); return f.substring(i + 1) + " × " + nomDe(f.substring(de, i)); }
+    /** Le serveur parle anglais : il envoie la clé du nom, et chacun la lit dans sa langue (clair). */
+    private static String nomDe(String id) { return "{" + item(id).getDescriptionId() + "}"; }
+    public static String clair(String s) { return s.indexOf('{') < 0 ? s : java.util.regex.Pattern.compile("\\{([a-z0-9_./-]+)}").matcher(s).replaceAll(m -> java.util.regex.Matcher.quoteReplacement(net.minecraft.locale.Language.getInstance().getOrDefault(m.group(1), m.group(1)))); }
     /** Ce qu'on attendait, ou (vrai = false) ce qu'on a vu à la place. */
     static String mot(String a, boolean vrai) {
         boolean non = a.startsWith("!"); String s = non ? a.substring(1) : a; if (VOIT.get(s) instanceof String[] v) return v[non == vrai ? 1 : 0]; String[] p = s.split(":", 3);
-        if (p[0].equals("courant")) return non == vrai ? "moins de " + p[1] + " W" : p[1] + " W produits"; String o = p.length > 2 ? " × " + item(p[2]).getDescription().getString() : p[1].equals("1") ? " objet" : " objets"; return non == vrai ? "pas " + p[1] + o + " au coffre" : p[1] + o + " au coffre";
+        if (p[0].equals("courant")) return non == vrai ? "moins de " + p[1] + " W" : p[1] + " W produits"; if (p.length > 2 && p[1].equals("1")) return non == vrai ? nomDe(p[2]) + " : pas au coffre" : nomDe(p[2]) + " au coffre"; String o = p.length > 2 ? " × " + nomDe(p[2]) : p[1].equals("1") ? " objet" : " objets"; return non == vrai ? "pas " + p[1] + o + " au coffre" : p[1] + o + " au coffre";
     }
 
     // --- ce qui est vrai pour les capteurs d'ici -----------------------------------------------------------------------------------------------------
@@ -91,6 +94,11 @@ public final class Epreuve {
     static boolean decousue(ServerLevel l, BlockPos p) {
         List<Posee> tout = new ArrayList<>(); var m = machine(l, p); for (CadreBE b : m) for (Posee x : b.poses()) if (!cage(x)) tout.add(x); if (tout.stream().allMatch(Valeurs::source)) return false;
         for (CadreBE b : m) for (Posee x : b.poses()) if (Valeurs.source(x) && b.relies(x).stream().allMatch(n -> cage(n.p()) || Valeurs.source(n.p()))) return true; return false;
+    }
+    /** Ce qui se règle et que personne n'a touché : un seul capteur, à son réglage de départ, ou plusieurs dont un seul suffit. */
+    static String conseil(ServerLevel l, BlockPos p) {
+        List<Posee> c = new ArrayList<>(); for (CadreBE b : machine(l, p)) for (Posee x : b.poses()) if (Valeurs.capteur(x.pose.id()) != null) c.add(x); if (c.isEmpty() || c.stream().anyMatch(x -> x.reglage.getBoolean(Valeurs.TOUS))) return "";
+        return c.size() > 1 ? ". Clique un capteur : un seul suffit, ou tous à la fois" : c.getFirst().reglage.contains("seuil") || machine(l, p).stream().flatMap(b -> b.poses().stream()).allMatch(x -> cage(x) || Valeurs.source(x)) ? "" : ". Clique son capteur pour le régler";
     }
     private static boolean cage(Posee x) { return x.pose.id().equals("cubion"); }
     /** L'ordre des cas : chacun au moins une fois, jamais deux fois de suite le même, et jamais le même ordre. Une horloge ne passe pas. */

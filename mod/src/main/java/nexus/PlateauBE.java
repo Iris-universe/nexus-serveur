@@ -72,7 +72,7 @@ public class PlateauBE extends BlockEntity {
         else if (t - debut >= c.dure() && bien < 0) rate(l, c);
     }
     private void rate(ServerLevel l, Epreuve.Cas c) {
-        notes[rang] = 3; String vu = ""; for (String a : c.attend()) if (!Epreuve.vaut(l, this, a, debut)) { vu = Epreuve.mot(a, false); break; } String q = c.quand(); finir(l); dire((q.isEmpty() ? vu : q + ", mais " + vu) + (Epreuve.decousue(l, worldPosition) ? " : son capteur n'est relié à rien" : ""), false);
+        notes[rang] = 3; String vu = ""; for (String a : c.attend()) if (!Epreuve.vaut(l, this, a, debut)) { vu = Epreuve.mot(a, false); break; } String q = c.quand(); finir(l); dire((q.isEmpty() ? vu : q + ", mais " + vu) + (Epreuve.decousue(l, worldPosition) ? " : son capteur n'est relié à rien" : Epreuve.conseil(l, worldPosition)), false);
         l.playSound(null, worldPosition, SoundEvents.BEACON_DEACTIVATE, SoundSource.BLOCKS, 1, 1.3f); Vec3 v = Vec3.atCenterOf(worldPosition); l.sendParticles(ParticleTypes.SMOKE, v.x, v.y + .8, v.z, 20, .8, .3, .8, .01);
     }
     private void dire(String m, boolean b) { mot = m; bon = b; efface = level.getGameTime() + 400; voir(); }

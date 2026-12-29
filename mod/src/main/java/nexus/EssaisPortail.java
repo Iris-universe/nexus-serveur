@@ -120,4 +120,10 @@ public class EssaisPortail {
             for (int i = 0; i < 2; i++) { var e = i == 0 ? EntityType.MINECART.create(l) : EntityType.PIG.create(l); Vec3 v = k.pied().add(i == 0 ? -2.4 : 2.4, .1, .9); e.moveTo(v.x, v.y, v.z, 0, 0); e.setDeltaMovement(0, 0, -.35); e.setNoGravity(true); l.addFreshEntity(e); } ItemEntity o = new ItemEntity(l, k.pied().x - 2.8, k.pied().y + 3.6, k.pied().z + .6, new ItemStack(Items.EMERALD), 0, 0, -.3); o.setNoGravity(true); l.addFreshEntity(o); })
         .thenExecuteAfter(12, () -> { for (var t : List.of(EntityType.MINECART, EntityType.PIG, EntityType.ITEM)) h.assertTrue(l.getEntities(t, new AABB(k.coin()).inflate(12), e -> e.position().z > k.coin().getZ() + 4).size() == 1, "n'est pas passé : " + t); h.succeed(); });
     }
+    /** « Rallumer le passage » : choisir où aller ne suffit pas, il faut qu'il s'ouvre. */
+    @GameTest(template = "grand", timeoutTicks = 300) public static void choisir_n_est_pas_ouvrir(GameTestHelper h) {
+        var l = h.getLevel(); Cadre k = cadre(h, C, true, 3, 3, false); BlockPos p = k.coin().below(); ServerPlayer j = EssaisEnsemble.joueur(h); j.setPos(Vec3.atCenterOf(p).add(0, 0, -1.5)); nourrir(h, k, 400_000); Contrats.Dossier d = Contrats.de(j.server).dossier(j.getUUID()); Adresse a = ici(h, 6.5, 2, 9.5); for (String x : Contrats.tous().keySet()) if (!x.equals("portail")) d.faits.add(x); d.choix = "portail";
+        h.startSequence().thenExecuteAfter(4, () -> { String non = Portail.ouvrir(l, p, a); h.assertTrue(non == null, "refusé : " + non); noeud(h, k).portail.choisir(j); h.assertFalse(noeud(h, k).portail.ouvert() || d.faits.contains("portail"), "livré sans courant"); })
+        .thenExecuteAfter(20, () -> { h.assertFalse(d.faits.contains("portail"), "livré pendant la charge"); remplir(h, k); }).thenWaitUntil(() -> h.assertTrue(noeud(h, k).portail.ouvert(), "il ne s'ouvre pas")).thenExecute(() -> { h.assertTrue(d.faits.contains("portail"), "ouvert, pas livré"); EssaisEnsemble.partir(j); }).thenSucceed();
+    }
 }

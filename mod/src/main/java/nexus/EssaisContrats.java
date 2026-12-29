@@ -59,6 +59,11 @@ public class EssaisContrats {
     @GameTest(template = "vide", batch = "contrat2", timeoutTicks = 2200) public static void le_veilleur_de_nuit(GameTestHelper h) {
         livrer(h, "veilleur", j -> { poser(h, j, machine("{'id':'essai:bion-radar','c':[32,8,30],'rot':8,'r':'{seuil:0,sous:1b}'}", "{'id':'essai:bion-lumiere-ambiante','c':[28,8,30],'rot':8,'r':'{seuil:7,sous:0b}'}").objet(), C); h.setBlock(P.east(), Blocks.STONE); h.setBlock(C.east(), Blocks.REDSTONE_WIRE); h.setBlock(C.east(2), Blocks.STONE); h.setBlock(C.east(2).above(), Blocks.REDSTONE_TORCH); h.setBlock(C.east(2).above(2), Blocks.REDSTONE_LAMP); });
     }
+    /** Comme quelqu'un le ferait : deux capteurs, une face, et dans l'écran d'un capteur « tous à la fois ». */
+    @GameTest(template = "vide", batch = "contrat2", timeoutTicks = 2200) public static void le_veilleur_tous_a_la_fois(GameTestHelper h) {
+        livrer(h, "veilleur", j -> { poser(h, j, machine(LAMPE, "{'id':'essai:bion-radar','c':[32,8,30],'rot':8}", "{'id':'essai:bion-lumiere-ambiante','c':[28,8,30],'rot':8}").objet(), C); CadreBE b = h.getBlockEntity(C); Posee r = b.poses().stream().filter(x -> x.pose.id().equals("essai:bion-radar")).findFirst().orElseThrow(); h.assertTrue(Valeurs.sources(b, r) == 2 && !Valeurs.tous(b, r), "sources : " + Valeurs.sources(b, r));
+            Valeurs.tous(b, r, true); h.assertTrue(b.poses().stream().filter(Valeurs::source).allMatch(x -> x.reglage.getBoolean(Valeurs.TOUS)), "le geste n'arrive pas"); });
+    }
     @GameTest(template = "grand", batch = "contrat3", timeoutTicks = 4500) public static void la_mine_tourne(GameTestHelper h) {
         livrer(h, "mine", j -> { poser(h, j, CadreBE.objet("=essai:petite-mine"), C); h.setBlock(C.south(), Blocks.CHEST); h.setBlock(C.north(), Blocks.COBBLESTONE); h.onEachTick(() -> { if (h.getTick() % 20 == 0 && h.getBlockState(C.north()).isAir()) h.setBlock(C.north(), Blocks.COBBLESTONE); }); });   // l'eau et la lave, en plus sage
     }
@@ -74,7 +79,13 @@ public class EssaisContrats {
         h.assertTrue(p.mot.contains("Monte"), "main vide, il ne répond pas : " + p.mot); partir(j); h.succeed();
     }
     /** Un OU ne suffit pas quand il demande un ET. */
-    @GameTest(template = "vide", batch = "contrat4", timeoutTicks = 2200) public static void l_un_ou_l_autre_ne_suffit_pas(GameTestHelper h) { rater(h, "veilleur", machine(LAMPE, "{'id':'essai:bion-radar','c':[32,8,30],'rot':8}", "{'id':'essai:bion-lumiere-ambiante','c':[28,8,30],'rot':8}"), "elle éclaire"); }
+    @GameTest(template = "vide", batch = "contrat4", timeoutTicks = 2200) public static void l_un_ou_l_autre_ne_suffit_pas(GameTestHelper h) { rater(h, "veilleur", machine(LAMPE, "{'id':'essai:bion-radar','c':[32,8,30],'rot':8}", "{'id':'essai:bion-lumiere-ambiante','c':[28,8,30],'rot':8}"), "tous à la fois"); }
+    /** Au réglage de départ, le bion air attend la chaleur : il le dit. */
+    @GameTest(template = "vide", batch = "contrat4", timeoutTicks = 1200) public static void pas_regle_il_le_dit(GameTestHelper h) { rater(h, "givre", machine(LAMPE, "{'id':'essai:bion-air','c':[30,8,30],'rot':8}"), "pour le régler"); }
+    /** Tout ce qui sert dans une machine s'achète monté : sinon on ne peut qu'acheter la machine toute faite. */
+    @GameTest(template = "vide", batch = "contrat5") public static void les_pieces_se_vendent_montees(GameTestHelper h) {
+        List<String> non = new ArrayList<>(); for (var d : Ensembles.tous().values()) for (String k : d.ensemble().materiaux().keySet()) if (k.startsWith("essai:") && Catalogue.prix(k) < 1 && !non.contains(k)) non.add(k); h.assertTrue(non.isEmpty(), "pas à vendre : " + non); h.succeed();
+    }
 
     @GameTest(template = "vide", batch = "contrat5") public static void ils_se_lisent(GameTestHelper h) {
         var l = Contrats.tous(); h.assertTrue(l.size() == 11, "contrats : " + l.keySet()); Set<String> faits = new HashSet<>(); Set<Famille> ouverts = EnumSet.of(Famille.LUMIERE, Famille.STRUCTURE, Famille.COMPOSANTS);
@@ -116,6 +127,14 @@ public class EssaisContrats {
         for (String id : List.of("invention", "portail")) { ServerPlayer j = EssaisEnsemble.joueur(h); var d = choisir(j, id); var c = Contrats.tous().get(id); Banque b = Banque.de(j.server); long avant = b.solde(j.getUUID()); Progres.fait(j, "aimanter"); h.assertFalse(d.faits.contains(id), "un autre geste suffit"); Progres.fait(j, c.geste()); h.assertTrue(d.faits.contains(id) && b.solde(j.getUUID()) - avant == c.paie(), id + " : " + d.faits); Progres.fait(j, c.geste()); h.assertTrue(b.solde(j.getUUID()) - avant == c.paie(), "payé deux fois"); partir(j); }
         for (var c : Contrats.tous().values()) for (String k : c.pret().keySet()) h.assertFalse(CadreBE.objet(k).isEmpty(), c.id() + " prête " + k + ", qui n'existe pas"); h.succeed();
     }
+    /** « De ta main » : un kit fini ne suffit pas, un bion dessiné oui, et seulement quand son dernier connecteur est monté. */
+    @GameTest(template = "vide", batch = "contrat6") public static void un_kit_n_est_pas_une_invention(GameTestHelper h) {
+        ServerPlayer j = EssaisEnsemble.joueur(h); var d = choisir(j, "invention"); d.choix = "invention"; ItemStack kit = CadreBE.objet("essai:bion-64"); int n = Catalogue.bion("essai:bion-64").connecteurs().size(); int[] m = new int[n]; Arrays.fill(m, Monture.TOUT); m[0] &= ~1024; Monture.noter(kit, mon(m)); j.setGameMode(GameType.CREATIVE);
+        j.getInventory().clearContent(); j.getInventory().selected = 0; j.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, kit); String non = Monture.un(j, kit, Catalogue.bion("essai:bion-64"), 0, 10, true); h.assertTrue(non == null && !Monture.reglage(kit).contains("mon"), "le kit ne se finit pas : " + non); h.assertFalse(d.faits.contains("invention"), "un kit suffit");
+        Plan p = Plan.neuf(48); p.nom = "Invention " + h.absolutePos(P).asLong(); p.couleurs[2] = (int) (h.getLevel().getGameTime() & 0xFFFFFF) ^ 0x5A5A5A; h.assertTrue(p.ajouter("xiao_s3"), "puce"); non = Etabli.fabriquer(j, p, 1); h.assertTrue(non == null, "pas fabriqué : " + non); ItemStack s = j.getInventory().items.stream().filter(x -> Monture.compte(x)[1] == 6).findFirst().orElse(ItemStack.EMPTY); h.assertFalse(s.isEmpty(), "pas de bion");
+        h.assertFalse(d.faits.contains("invention"), "dessiné, pas monté, et livré"); var b = Catalogue.bion(((BionItem) s.getItem()).id(s)); Arrays.fill(m = new int[6], Monture.TOUT); m[3] &= ~1024; Monture.noter(s, mon(m)); non = Monture.un(j, s, b, 3, 10, true); h.assertTrue(non == null && d.faits.contains("invention"), "fini, pas livré : " + non + " " + d.faits); partir(j); h.succeed();
+    }
+    private static net.minecraft.nbt.CompoundTag mon(int[] m) { var r = new net.minecraft.nbt.CompoundTag(); r.putIntArray("mon", m); return r; }
     @GameTest(template = "vide", batch = "contrat6") public static void a_deux_on_partage(GameTestHelper h) {
         ServerPlayer a = EssaisEnsemble.joueur(h), b = EssaisEnsemble.joueur(h); Contrats k = Contrats.de(a.server); Banque q = Banque.de(a.server); long x = q.solde(a.getUUID()), y = q.solde(b.getUUID()); var c = Contrats.tous().get("nuit"); k.dossier(b.getUUID()).choix = "nuit"; k.livrer(a, c, c.paie(), List.of(b));
         h.assertTrue(q.solde(a.getUUID()) - x + q.solde(b.getUUID()) - y == c.paie(), "la paie n'est pas partagée"); h.assertTrue(k.dossier(b.getUUID()).rayons.contains(Famille.CAPTEURS) && k.dossier(b.getUUID()).faits.contains("nuit") && k.dossier(b.getUUID()).choix.isEmpty(), "l'autre n'a rien"); partir(a); partir(b); h.succeed();

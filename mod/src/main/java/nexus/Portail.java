@@ -134,8 +134,12 @@ public final class Portail {
         ServerLevel w = a.ici() ? l.getServer().getLevel(a.cle()) : null; Vec3 la = w == null ? null : Porte.arrivee(w, a); int[] d = w == null ? new int[]{k.w(), k.h()} : Porte.place(w, la, k.large(), k.w(), k.h());
         Porte s = deja != null ? deja : Porte.portail(l, ou, k.yaw(), a, u, k.coin(), true, 0, k.w(), k.h()); if (deja != null) deja.ouvrirEnfin(); if (s == null) { q.paire = null; c.toucher(n); return "Rien ne s'allume ici"; } s.autre(d[0], d[1]);
         Adresse retour = Adresse.ici(l, ou); if (w == null) q.redire(l, n); else { Porte x = Porte.portail(w, la, k.yaw(), retour, u, k.coin(), false, 0, d[0], d[1]); if (x != null) x.autre(k.w(), k.h()); }
-        q.voulu = true; q.allumes = -1; l.playSound(null, k.coin(), SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, .7f, 1.3f); q.dire(l, Programme.Sorte.PORTAIL_OUVERT); return null;
+        q.voulu = true; q.allumes = -1; l.playSound(null, k.coin(), SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, .7f, 1.3f); q.dire(l, Programme.Sorte.PORTAIL_OUVERT); q.fait(l); return null;
     }
+    /** Qui a choisi où aller : le geste « ouvrir » est à lui, mais seulement quand le portail s'ouvre pour de bon, pas quand il commence à se charger. */
+    private UUID qui;
+    void choisir(ServerPlayer j) { qui = j.getUUID(); if (ouvert()) fait(j.serverLevel()); }
+    private void fait(ServerLevel l) { ServerPlayer j = qui == null ? null : l.getServer().getPlayerList().getPlayer(qui); if (j != null) { qui = null; Progres.fait(j, "ouvrir"); } }
     /** main : quelqu'un l'a voulu, donc il ne se rouvrira pas seul. */
     void fermer(ServerLevel l, Courant.Noeud n, boolean main) {
         if (main && voulu) { voulu = false; if (!ouvert()) { lacher(l); vu = ""; Courant.de(l).toucher(n); afficher(l, n); l.playSound(null, cadre.coin(), SoundEvents.BEACON_DEACTIVATE, SoundSource.BLOCKS, .5f, 1.4f); } } if (!ouvert()) return; perdu = !main; choisi = l.getGameTime(); plein = sec = controle = 0; UUID u = paire; paire = null; n.flux = 0; /* ce qui le tenait ouvert ne remplit pas sa réserve */ lache = fin = 0; allumes = -1; Porte.fermerPaire(u, ""); if (!vers.ici()) Voisins.fermerPaire(vers.univers(), u, System.currentTimeMillis() + BAIL);
@@ -236,10 +240,10 @@ public final class Portail {
     }
     static void geste(ServerPlayer j, Reseau.PortailGeste g) {
         if (!j.level().isLoaded(g.pos()) || !j.canInteractWithBlock(g.pos(), 2) || !j.mayBuild() || Courant.de(j.serverLevel()).pupitre(g.pos()) == null) return; String mot = "";
-        if (g.quoi() == 1) { mot = ouvrir(j.serverLevel(), g.pos(), g.vers()); if (mot == null) { mot = ""; Progres.fait(j, "ouvrir"); } } else if (g.quoi() == 2) fermer(j.serverLevel(), g.pos());
+        if (g.quoi() == 1) { mot = ouvrir(j.serverLevel(), g.pos(), g.vers()); if (mot == null) { mot = ""; Courant.de(j.serverLevel()).pupitre(g.pos()).portail.choisir(j); } } else if (g.quoi() == 2) fermer(j.serverLevel(), g.pos());
         montrer(j, g.pos(), mot);
     }
 
-    CompoundTag ecrire() { CompoundTag t = cadre == null ? new CompoundTag() : cadre.ecrire(); if (paire != null) t.putUUID("paire", paire); if (vers != null) Adresse.CODEC.encodeStart(NbtOps.INSTANCE, vers).ifSuccess(x -> t.put("vers", x)); t.putBoolean("entier", entier); t.putBoolean("voulu", voulu); t.putBoolean("perdu", perdu); t.putBoolean("signal", signal); t.putLong("lache", lache); t.putLong("fin", fin); return t; }
-    void lire(CompoundTag t) { vers = Adresse.CODEC.parse(NbtOps.INSTANCE, t.get("vers")).result().orElse(null); cadre = Cadre.lire(t); entier = t.getBoolean("entier"); voulu = t.getBoolean("voulu"); signal = t.getBoolean("signal"); lache = t.getLong("lache"); fin = t.getLong("fin"); perdu = !t.contains("perdu") || t.getBoolean("perdu"); paire = cadre != null && vers != null && t.hasUUID("paire") ? t.getUUID("paire") : null; }
+    CompoundTag ecrire() { CompoundTag t = cadre == null ? new CompoundTag() : cadre.ecrire(); if (paire != null) t.putUUID("paire", paire); if (qui != null) t.putUUID("qui", qui); if (vers != null) Adresse.CODEC.encodeStart(NbtOps.INSTANCE, vers).ifSuccess(x -> t.put("vers", x)); t.putBoolean("entier", entier); t.putBoolean("voulu", voulu); t.putBoolean("perdu", perdu); t.putBoolean("signal", signal); t.putLong("lache", lache); t.putLong("fin", fin); return t; }
+    void lire(CompoundTag t) { vers = Adresse.CODEC.parse(NbtOps.INSTANCE, t.get("vers")).result().orElse(null); cadre = Cadre.lire(t); entier = t.getBoolean("entier"); voulu = t.getBoolean("voulu"); signal = t.getBoolean("signal"); qui = t.hasUUID("qui") ? t.getUUID("qui") : null; lache = t.getLong("lache"); fin = t.getLong("fin"); perdu = !t.contains("perdu") || t.getBoolean("perdu"); paire = cadre != null && vers != null && t.hasUUID("paire") ? t.getUUID("paire") : null; }
 }
