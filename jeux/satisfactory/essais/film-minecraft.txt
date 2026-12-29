@@ -16,7 +16,18 @@ attendre 1.1
 regard 0 0
 attendre 2.7
 lacher W
-attendre 6
+attendre 5
+regard -90 -22
+attendre .4
+main 2
+attendre .8
+main 2
+attendre 1
+main 1
+attendre .8
+main 1
+attendre .8
+regard -90 0
 tourner -60 1.5
 attendre 1.8
 tourner 120 2.5

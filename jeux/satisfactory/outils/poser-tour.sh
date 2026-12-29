@@ -3,7 +3,7 @@
 #   poser-tour.sh verifier|installer|retirer [paquet.zip]        (PC=pc pour l'autre machine)
 # Refuse si le jeu est ouvert. Copie les sauvegardes et vérifie la copie AVANT de poser. Ne touche à aucun autre mod.
 set -euo pipefail
-quoi=${1:-}; zip=${2:-$HOME/projets/nexus-paquets/NexusPortes-0.1.1.zip}; PC=${PC:-tour}
+quoi=${1:-}; zip=${2:-$HOME/projets/nexus-paquets/NexusPortes-0.2.0.zip}; PC=${PC:-tour}
 case "$quoi" in verifier|installer|retirer) ;; *) sed -n '2,4s/^# \{0,1\}//p' "$0"; exit 2;; esac
 sha=-
 if [ "$quoi" = installer ]; then
@@ -12,6 +12,7 @@ if [ "$quoi" = installer ]; then
   "$PC" envoyer "$zip" C:/ProgramData/IrisPC/satisfactory/NexusPortes.zip
   # les univers de ce serveur (nexus-invite@…) au menu du jeu : leurs codes vont dans un fichier à côté des portes, jamais dans git ni à l'écran
   t=$(mktemp); trap 'rm -f "$t"' EXIT; for u in $(systemctl list-units --no-legend --plain 'nexus-invite@*' | awk '{print $1}'); do sudo journalctl -u "$u" -o cat --no-pager | grep -oE 'nexus-[0-9a-f]{64}-[0-9a-f]+' | tail -1 || true; done > "$t"
+  if command -v nexus-monde >/dev/null; then nexus-monde invitation >> "$t" || true; fi   # et le petit monde Minecraft moddé (docs/MONDES.md)
   "$PC" envoyer "$t" C:/ProgramData/IrisPC/satisfactory/invitations.txt
 fi
 corps=$(cat <<'E'
