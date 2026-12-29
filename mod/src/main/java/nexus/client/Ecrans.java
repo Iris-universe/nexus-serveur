@@ -64,7 +64,7 @@ public final class Ecrans {
 
     static class MagasinEcran extends Base {
         Reseau.MagasinVu v; final Map<String, Integer> panier = new LinkedHashMap<>(); EditBox cx, cz, cherche; /** 0 les ensembles, 1 de quoi faire un bion, 2 les pièces, 3 vendre, 4 les demandes du vaisseau. */ int onglet; long recu; int haut0; /** La demande qu'on lit. */ String lue = ""; /** Le rayon ouvert ; null : tout. */ Famille rayon;
-        MagasinEcran(Reseau.MagasinVu v) { super("Magasin stellaire", 344, 222); this.v = v; recu = System.currentTimeMillis(); if (Ensembles.tous().isEmpty()) onglet = 1; if (contrats() && (v.contrats().getBoolean("devant") || !pris().isEmpty() || v.contrats().getList("faits", 8).isEmpty())) onglet = 4; kits = kits(); }
+        MagasinEcran(Reseau.MagasinVu v) { super("Magasin stellaire", 344, 222); this.v = v; recu = System.currentTimeMillis(); if (Ensembles.tous().isEmpty()) onglet = 1; if (contrats()) onglet = 4; kits = kits(); }
         private boolean contrats() { return v.contrats().contains("offres"); }
         private String pris() { for (var t : v.contrats().getList("offres", 10)) if (((net.minecraft.nbt.CompoundTag) t).getBoolean("pris")) return ((net.minecraft.nbt.CompoundTag) t).getString("id"); return ""; }
         private Set<Famille> fermes() { Set<Famille> f = EnumSet.noneOf(Famille.class); for (String k : v.contrats().getCompound("fermes").getAllKeys()) f.add(Famille.valueOf(k)); return f; }

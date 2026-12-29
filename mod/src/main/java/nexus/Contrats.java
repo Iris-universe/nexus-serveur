@@ -58,7 +58,7 @@ public final class Contrats extends SavedData {
 
     // --- ce que chacun a fait --------------------------------------------------------------------------------------------------------------------
     /** faits : livrés. rayons : ouverts, gardés même si l'univers change ses contrats. choix : la demande prise. livres : combien de demandes sans fin. */
-    static final class Dossier { final Set<String> faits = new LinkedHashSet<>(), prets = new HashSet<>(); final Set<Famille> rayons = EnumSet.noneOf(Famille.class); String choix = ""; int livres; boolean colis; }
+    static final class Dossier { final Set<String> faits = new LinkedHashSet<>(), prets = new HashSet<>(), /** Les ensembles qu'il a achetés tout faits. */ achetes = new HashSet<>(); final Set<Famille> rayons = EnumSet.noneOf(Famille.class); String choix = ""; int livres; boolean colis; }
     private final Map<UUID, Dossier> dossiers = new HashMap<>();
     static Contrats de(MinecraftServer s) { return s.overworld().getDataStorage().computeIfAbsent(new Factory<>(Contrats::new, Contrats::lire), "nexus_contrats"); }
     Dossier dossier(UUID u) { return dossiers.computeIfAbsent(u, k -> new Dossier()); }
@@ -84,15 +84,17 @@ public final class Contrats extends SavedData {
     }
     private static void envoyer(ServerPlayer j, Map<String, Integer> l, BlockPos p, int secondes) { Banque b = Banque.de(j.server); b.commandes.add(new Banque.Commande(UUID.randomUUID(), j.getUUID(), j.serverLevel().dimension(), new BlockPos(p.getX(), 0, p.getZ()), j.server.overworld().getGameTime() + 20L * secondes, new LinkedHashMap<>(l))); b.setDirty(); }
 
+    /** Montée par lui, elle est payée ce qu'il a dit. Achetée toute faite : la moitié, mais jamais moins que ce qu'elle a coûté. */
+    int paie(UUID u, Contrat c, Ensemble e) { if (e != null) for (var d : Ensembles.tous().values()) if (d.prix() > 0 && dossier(u).achetes.contains(d.id()) && d.ensemble() instanceof Ensemble x && x.materiaux().equals(e.materiaux())) return Math.min(c.paie, Math.max(c.paie / 2, d.prix())); return c.paie; }
     /** Livrée. Ceux qui sont là ont aidé : ils se partagent la paie, et chacun gagne le rayon. */
-    void livrer(ServerPlayer j, Contrat c, List<ServerPlayer> avec) {
+    void livrer(ServerPlayer j, Contrat c, int paie, List<ServerPlayer> avec) {
         int n = 1 + avec.size(); Banque b = Banque.de(j.server); List<ServerPlayer> l = new ArrayList<>(List.of(j)); l.addAll(avec);
-        for (ServerPlayer x : l) { Dossier d = dossier(x.getUUID()); b.donner(x.getUUID(), x == j ? c.paie - (long) c.paie / n * (n - 1) : c.paie / n); d.rayons.addAll(c.ouvre); if (d.choix.equals(c.id) && (x == j || tous.containsKey(c.id))) d.choix = ""; if (tous.containsKey(c.id)) { if (x == j || d.faits.containsAll(c.apres)) d.faits.add(c.id); } else if (x == j) d.livres++; Progres.fait(x, "livrer"); }
+        for (ServerPlayer x : l) { Dossier d = dossier(x.getUUID()); b.donner(x.getUUID(), x == j ? paie - (long) paie / n * (n - 1) : paie / n); d.rayons.addAll(c.ouvre); if (d.choix.equals(c.id) && (x == j || tous.containsKey(c.id))) d.choix = ""; if (tous.containsKey(c.id)) { if (x == j || d.faits.containsAll(c.apres)) d.faits.add(c.id); } else if (x == j) d.livres++; Progres.fait(x, "livrer"); }
         setDirty();
     }
     /** Un contrat jugé sur un geste : il vient de le faire. */
     static void geste(ServerPlayer j, String quoi) {
-        if (!actifs() || quoi.equals("livrer")) return; Contrats t = de(j.server); Contrat c = t.choisi(j.getUUID()); if (c == null || !c.geste.equals(quoi)) return; t.livrer(j, c, List.of()); PlateauBE.fete(j.serverLevel(), j.position().add(0, 1, 0)); Reseau.ouvrirContrats(j, "Livré : + " + c.paie + " crédits");
+        if (!actifs() || quoi.equals("livrer")) return; Contrats t = de(j.server); Contrat c = t.choisi(j.getUUID()); if (c == null || !c.geste.equals(quoi)) return; t.livrer(j, c, c.paie, List.of()); PlateauBE.fete(j.serverLevel(), j.position().add(0, 1, 0)); Reseau.ouvrirContrats(j, "Livré : + " + c.paie + " crédits");
     }
 
     // --- les rayons ------------------------------------------------------------------------------------------------------------------------------
@@ -103,6 +105,7 @@ public final class Contrats extends SavedData {
     public static Famille ferme(Set<Famille> f, String article) {
         if (f.isEmpty()) return null; Ensembles.Def d = Ensembles.de(article); if (d == null) { Famille x = Famille.ici(article); return f.contains(x) ? x : null; } Ensemble e = d.ensemble(); if (e != null) for (String m : e.materiaux().keySet()) { Famille x = Famille.ici(m); if (f.contains(x)) return x; } return null;
     }
+    static void achete(ServerPlayer j, Set<String> panier) { if (!actifs()) return; Contrats t = de(j.server); for (String k : panier) if (Ensembles.de(k) instanceof Ensembles.Def d && t.dossier(j.getUUID()).achetes.add(d.id())) t.setDirty(); }
     static void ouvrirTout(ServerPlayer j, boolean oui) { Contrats t = de(j.server); Dossier d = t.dossier(j.getUUID()); if (oui) d.rayons.addAll(List.of(Famille.values())); else { d.rayons.clear(); for (Contrat c : tous.values()) if (d.faits.contains(c.id)) d.rayons.addAll(c.ouvre); } t.setDirty(); }
 
     // --- le premier colis --------------------------------------------------------------------------------------------------------------------------
@@ -124,16 +127,16 @@ public final class Contrats extends SavedData {
         CompoundTag r = new CompoundTag(); for (Famille x : k.fermes(j)) r.putString(x.name(), tous.values().stream().filter(c -> c.ouvre.contains(x) && !d.faits.contains(c.id)).findFirst().map(Contrat::nom).orElse("")); t.put("fermes", r); return t;
     }
     private static CompoundTag ecrire(Contrat c, boolean pris) {
-        CompoundTag t = new CompoundTag(); t.putString("id", c.id); t.putString("nom", c.nom); t.putString("demande", c.demande); t.putString("image", c.image); t.putInt("paie", c.paie); t.putString("limites", c.limites()); t.putBoolean("pris", pris); t.putBoolean("geste", !c.geste.isEmpty()); t.putIntArray("ouvre", c.ouvre.stream().mapToInt(Enum::ordinal).toArray());
+        CompoundTag t = new CompoundTag(); t.putString("id", c.id); t.putString("nom", c.nom); t.putString("demande", c.demande); t.putString("image", c.image); t.putInt("paie", c.paie); t.putString("limites", c.cas.isEmpty() ? "" : (c.limites().isEmpty() ? "" : c.limites() + ". ") + "Achetée toute faite : moitié prix"); t.putBoolean("pris", pris); t.putBoolean("geste", !c.geste.isEmpty()); t.putIntArray("ouvre", c.ouvre.stream().mapToInt(Enum::ordinal).toArray());
         ListTag l = new ListTag(); for (var x : c.cas) l.add(StringTag.valueOf(x.phrase())); t.put("cas", l); CompoundTag p = new CompoundTag(); c.pret.forEach(p::putInt); t.put("pret", p); return t;
     }
 
     // --- garder -------------------------------------------------------------------------------------------------------------------------------------------
     @Override public CompoundTag save(CompoundTag t, HolderLookup.Provider r) {
-        ListTag l = new ListTag(); dossiers.forEach((u, d) -> { CompoundTag x = new CompoundTag(); x.putUUID("u", u); x.put("faits", liste(d.faits)); x.put("prets", liste(d.prets)); x.put("rayons", liste(d.rayons.stream().map(Enum::name).toList())); x.putString("choix", d.choix); x.putInt("livres", d.livres); x.putBoolean("colis", d.colis); l.add(x); }); t.put("dossiers", l); return t;
+        ListTag l = new ListTag(); dossiers.forEach((u, d) -> { CompoundTag x = new CompoundTag(); x.putUUID("u", u); x.put("faits", liste(d.faits)); x.put("prets", liste(d.prets)); x.put("achetes", liste(d.achetes)); x.put("rayons", liste(d.rayons.stream().map(Enum::name).toList())); x.putString("choix", d.choix); x.putInt("livres", d.livres); x.putBoolean("colis", d.colis); l.add(x); }); t.put("dossiers", l); return t;
     }
     private static ListTag liste(Collection<String> c) { ListTag l = new ListTag(); for (String s : c) l.add(StringTag.valueOf(s)); return l; }
     static Contrats lire(CompoundTag t, HolderLookup.Provider r) {
-        Contrats c = new Contrats(); for (Tag g : t.getList("dossiers", Tag.TAG_COMPOUND)) { CompoundTag x = (CompoundTag) g; Dossier d = c.dossier(x.getUUID("u")); for (Tag s : x.getList("faits", Tag.TAG_STRING)) d.faits.add(s.getAsString()); for (Tag s : x.getList("prets", Tag.TAG_STRING)) d.prets.add(s.getAsString()); for (Tag s : x.getList("rayons", Tag.TAG_STRING)) try { d.rayons.add(Famille.valueOf(s.getAsString())); } catch (IllegalArgumentException e) { /* un rayon qui n'existe plus */ } d.choix = x.getString("choix"); d.livres = x.getInt("livres"); d.colis = x.getBoolean("colis"); } return c;
+        Contrats c = new Contrats(); for (Tag g : t.getList("dossiers", Tag.TAG_COMPOUND)) { CompoundTag x = (CompoundTag) g; Dossier d = c.dossier(x.getUUID("u")); for (Tag s : x.getList("faits", Tag.TAG_STRING)) d.faits.add(s.getAsString()); for (Tag s : x.getList("prets", Tag.TAG_STRING)) d.prets.add(s.getAsString()); for (Tag s : x.getList("achetes", Tag.TAG_STRING)) d.achetes.add(s.getAsString()); for (Tag s : x.getList("rayons", Tag.TAG_STRING)) try { d.rayons.add(Famille.valueOf(s.getAsString())); } catch (IllegalArgumentException e) { /* un rayon qui n'existe plus */ } d.choix = x.getString("choix"); d.livres = x.getInt("livres"); d.colis = x.getBoolean("colis"); } return c;
     }
 }
