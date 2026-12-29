@@ -26,7 +26,7 @@ final class Decors {
     static void recevoir(Etranger.Decor d) {
         if (d.octets().length == 0) { DECORS.remove(d.place()); return; }
         try { CompoundTag t = NbtIo.read(new DataInputStream(new ByteArrayInputStream(Accueil.gonfler(d.octets(), 4 << 20))), NbtAccounter.create(16 << 20)); Decor x = new Decor(); x.monde = t.getString("monde"); x.coin = new BlockPos(t.getInt("x"), t.getInt("y"), t.getInt("z")); x.l = t.getInt("l"); x.h = t.getInt("h"); x.ou = t.getIntArray("ou"); x.quoi = t.getIntArray("quoi"); var p = t.getList("palette", Tag.TAG_COMPOUND); x.noms = new CompoundTag[p.size()]; for (int i = 0; i < x.noms.length; i++) x.noms[i] = p.getCompound(i);
-            if (!x.monde.startsWith("nexus:miroir") || x.ou.length != x.quoi.length || x.l < 1 || x.l > 256 || x.h < 1 || x.h > 256 || d.place() < 0 || d.place() > 64) return; for (int i = 1; i < x.ou.length; i++) x.ou[i] += x.ou[i - 1]; for (int i = 0; i < x.ou.length; i++) if (x.ou[i] < 0 || x.ou[i] >= x.l * x.l * x.h || x.quoi[i] < 0 || x.quoi[i] >= x.noms.length) return; teindre(x, t.getIntArray("teintes"), t.getIntArray("biomes")); DECORS.put(d.place(), x);
+            if (!x.monde.startsWith("nexus:miroir") || x.ou.length != x.quoi.length || x.l < 1 || x.l > 256 || x.h < 1 || x.h > 256 || d.place() < 0 || d.place() > 64) return; for (int i = 1; i < x.ou.length; i++) x.ou[i] += x.ou[i - 1]; for (int i = 0; i < x.ou.length; i++) if (x.ou[i] < 0 || x.ou[i] >= x.l * x.l * x.h || x.quoi[i] < 0 || x.quoi[i] >= x.noms.length) return; teindre(x, t.getIntArray("teintes"), t.getIntArray("biomes"), t.getIntArray("climats")); DECORS.put(d.place(), x);
         } catch (IOException | RuntimeException e) { Etranger.LOG.warn("Décor illisible : {}", e.toString()); }
     }
     private static void poser(Decor d) {
@@ -37,9 +37,13 @@ final class Decors {
         d.repos = tour + 20; if (d.poses > 0) Etranger.LOG.info("Décor de la porte : {} blocs de là-bas posés", d.poses); d.poses = 0;
     }
     // --- ses couleurs : des biomes à lui, posés dans ses images seulement
-    private static void teindre(Decor d, int[] t, int[] c) {
+    private static void teindre(Decor d, int[] t, int[] c, int[] cl) {
         int n = (d.l + Decalque.CASE - 1) / Decalque.CASE, k = t.length / Decalque.TEINTES; if (k < 1 || k > Decalque.BIOMES || t.length % Decalque.TEINTES != 0 || c.length != n * n) return; for (int x : c) if (x < 0 || x >= k) return; List<Holder<Biome>> l = new ArrayList<>();
-        for (int i = 0; i < k; i++) { int o = i * Decalque.TEINTES; var e = new BiomeSpecialEffects.Builder().grassColorOverride(t[o] & 0xFFFFFF).foliageColorOverride(t[o + 1] & 0xFFFFFF).waterColor(t[o + 2] & 0xFFFFFF).waterFogColor(t[o + 3] & 0xFFFFFF).skyColor(t[o + 4] & 0xFFFFFF).fogColor(t[o + 5] & 0xFFFFFF).build(); l.add(Holder.direct(new Biome.BiomeBuilder().hasPrecipitation(false).temperature(.8f).downfall(.4f).specialEffects(e).mobSpawnSettings(MobSpawnSettings.EMPTY).generationSettings(BiomeGenerationSettings.EMPTY).build())); }
+        for (int i = 0; i < k; i++) { int o = i * Decalque.TEINTES; var e = new BiomeSpecialEffects.Builder().waterColor(t[o + 2] & 0xFFFFFF).waterFogColor(t[o + 3] & 0xFFFFFF).skyColor(t[o + 4] & 0xFFFFFF).fogColor(t[o + 5] & 0xFFFFFF); float chaud = .8f, pluie = .4f; var melanges = BiomeSpecialEffects.GrassColorModifier.values();
+            // sans couleur à lui, le biome prend celle de son climat, dans les images de ce jeu ; un univers d'avant la 0.82.1 ne dit pas son climat, et envoyait du noir : alors celle d'un pré
+            boolean dit = cl.length == k * Decalque.CLIMATS; int q = dit ? cl[i * Decalque.CLIMATS + 2] : 3; if (dit) { chaud = Float.intBitsToFloat(cl[i * Decalque.CLIMATS]); pluie = Float.intBitsToFloat(cl[i * Decalque.CLIMATS + 1]); if (!Float.isFinite(chaud) || !Float.isFinite(pluie) || q < 0 || q >> 2 >= melanges.length) return; }
+            if ((q & 1) == 0) e.grassColorModifier(melanges[q >> 2]); else if (dit || (t[o] & 0xFFFFFF) != 0) e.grassColorOverride(t[o] & 0xFFFFFF); if ((q & 2) != 0 && (dit || (t[o + 1] & 0xFFFFFF) != 0)) e.foliageColorOverride(t[o + 1] & 0xFFFFFF);
+            l.add(Holder.direct(new Biome.BiomeBuilder().hasPrecipitation(false).temperature(chaud).downfall(pluie).specialEffects(e.build()).mobSpawnSettings(MobSpawnSettings.EMPTY).generationSettings(BiomeGenerationSettings.EMPTY).build())); }
         d.biomes = l; d.cases = c;
     }
     private static void colorer(ClientLevel l, Decor d) {

@@ -21,6 +21,8 @@ pub mod peint;
 /// Pentes, étages, eau, portes qui bougent : un monde de plans.
 pub mod arbre;
 pub mod serveur;
+/// À plusieurs autour de Tic : chacun son tour.
+pub mod suivi;
 /// L'univers entier est un nid de Tic : son corps, ses voisins, ce qu'il sent.
 pub mod tic;
 /// Un monde de blocs, par morceaux qui arrivent et changent en cours de visite.

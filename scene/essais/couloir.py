@@ -67,4 +67,4 @@ async def tout(u, f):
             except OSError: await asyncio.sleep(.1)
     try: await asyncio.gather(*(pret(i) for i in range(len(P)))); await asyncio.gather(usine(), *([jeu(1, False), jeu(2, True)] if f else []))
     finally: [p.kill() for p in P]
-asyncio.run(asyncio.wait_for(tout(sys.argv[1], (sys.argv + [None])[2]), 55)); sys.exit(not bon)
+if __name__ == "__main__": asyncio.run(asyncio.wait_for(tout(sys.argv[1], (sys.argv + [None])[2]), 55)); sys.exit(not bon)

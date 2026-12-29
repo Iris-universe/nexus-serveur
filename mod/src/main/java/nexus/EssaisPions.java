@@ -33,4 +33,12 @@ public class EssaisPions {
         if (a.gestes.size() != 2 || a.gestes.get(0).signe() != -a.gestes.get(1).signe() || a.entrees != 1) h.fail("les deux ailes en miroir, une valeur du serveur");
         for (String s : List.of("{'texture':'x:y','os':[{'nom':'a','parent':'b'}]}", "{'texture':'x:y'," + os + ",'anime':{'queue.rx':'1'}}", "{'texture':'x:y'," + os + ",'anime':{'corps.zz':'1'}}", "{'texture':'x:y'," + os + ",'tour':[['age','1']]}", "{'texture':'x:y','os':[{'nom':'a','pivot':[1e9,0,0]}]}")) refuse(h, s, () -> new Allure(o(s))); h.succeed();
     }
+    /** Ici, pas d'écran, donc pas l'image des couleurs : le sol des portes vers un autre serveur était noir (0.73 à 0.81). */
+    @GameTest(template = "vide") public static void l_herbe_vue_par_une_porte_n_est_pas_noire(GameTestHelper h) {
+        var r = h.getLevel().registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.BIOME); for (var b : r) if (Decalque.climat(b, true) == 0 || Decalque.climat(b, false) == 0) h.fail("noir : " + r.getKey(b));
+        // relevé dans le jeu d'un joueur : prés, désert, taïga, neige
+        for (var e : Map.of("plains", 0x91BD59, "desert", 0xBFB755, "taiga", 0x86B783, "snowy_plains", 0x80B497).entrySet()) { int a = Decalque.climat(r.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(e.getKey())), true), v = e.getValue(); for (int d = 0; d < 24; d += 8) if (Math.abs((a >> d & 255) - (v >> d & 255)) > 16) h.fail(e.getKey() + " : " + Integer.toHexString(a)); }
+        var o = new net.minecraft.nbt.CompoundTag(); Decalque.teintes(h.getLevel(), h.absolutePos(net.minecraft.core.BlockPos.ZERO), 57, o); int[] t = o.getIntArray("teintes"), c = o.getIntArray("climats"); if (t.length == 0 || c.length / Decalque.CLIMATS != t.length / Decalque.TEINTES) h.fail("climats perdus");
+        for (int i = 0; i < t.length; i += Decalque.TEINTES) if ((t[i] & 0xFFFFFF) == 0 || (t[i + 1] & 0xFFFFFF) == 0) h.fail("teinte noire"); h.succeed();
+    }
 }

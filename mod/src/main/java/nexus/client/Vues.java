@@ -29,6 +29,7 @@ public final class Vues {
     }
     private static boolean compte(Level l, Vec3 p) { ClientLevel ici = Minecraft.getInstance().player == null ? null : (ClientLevel) Minecraft.getInstance().player.level(); if (ici != null && ici != monde) choisir(ici); return direct.contains(cle(l, p)); }
     /** Cette porte à scène a-t-elle sa place parmi celles en direct ? */ static boolean scene(Porte p) { return compte(p.level(), milieu(p)); }
+    static boolean compteDans(Porte p) { return compte(p.level(), milieu(p)); }
     /** Voit-on l'autre monde dans ce cadre, dans l'image qu'on dessine en ce moment ? Sinon, son tourbillon. */
     static boolean voit(Porte p) { if (!p.voit()) return false; if (p.montre) return true; return !Ouvertures.LA || compte(p.level(), milieu(p)) && Vrai.encore(); }
 
@@ -47,7 +48,7 @@ public final class Vues {
         /** Déjà créé ? getOptionalWorld, lui, le créerait. */ private static boolean connu(net.minecraft.resources.ResourceKey<Level> d) { for (ClientLevel w : ClientWorldLoader.getClientWorlds()) if (w.dimension() == d) return true; return false; }
         static void brancher(IEventBus jeu) {
             /* Un monde encore inconnu ne se crée jamais pendant qu'on dessine une porte : il y naîtrait sans rien pour se dessiner, et le jeu planterait. compter() le prépare entre deux images. */
-            jeu.addListener((PortalRenderer.PortalRenderingPredicateEvent e) -> { if (PortalRendering.isRendering() && !connu(e.portal.getDestDim()) || notre(e.portal) && !compte(e.portal.level(), e.portal.getOriginPos())) e.setCanRender(false); });
+            jeu.addListener((PortalRenderer.PortalRenderingPredicateEvent e) -> { if (PortalRendering.isRendering() && !connu(e.portal.getDestDim()) || Decoupe.fermee(e.portal) || notre(e.portal) && (!compte(e.portal.level(), e.portal.getOriginPos()) || Voile.cache(e.portal.level(), e.portal.getOriginPos()))) e.setCanRender(false); });
         }
     }
     static void brancher(IEventBus jeu) {
