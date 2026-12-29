@@ -128,5 +128,10 @@ public final class Forme {
         if (a != null) { float s = (float) (((t % a.duree) + a.duree) % a.duree); for (Piste q : a.pistes) { int i = Arrays.binarySearch(q.t, s); if (i < 0) i = -i - 2; int x = Math.clamp(i, 0, q.t.length - 1), y = Math.min(x + 1, q.t.length - 1); float g = q.marche || y == x || i < 0 ? 0 : (s - q.t[x]) / Math.max(1e-6f, q.t[y] - q.t[x]); if (q.quoi == 1) r[q.os] = new Quaternionf(q.v[x * 4], q.v[x * 4 + 1], q.v[x * 4 + 2], q.v[x * 4 + 3]).slerp(new Quaternionf(q.v[y * 4], q.v[y * 4 + 1], q.v[y * 4 + 2], q.v[y * 4 + 3]), g); else { Vector3f v = new Vector3f(q.v[x * 3], q.v[x * 3 + 1], q.v[x * 3 + 2]).lerp(new Vector3f(q.v[y * 3], q.v[y * 3 + 1], q.v[y * 3 + 2]), g); if (q.quoi == 0) p[q.os] = v; else e[q.os] = v; } } }
         Matrix4f[] m = new Matrix4f[n]; Matrix4f k = new Matrix4f(); for (int i = 0; i < n; i++) { m[i] = new Matrix4f().translationRotateScale(p[i], r[i], e[i]); if (os[i].parent >= 0) m[i].mulLocal(m[os[i].parent]); m[i].mul(os[i].inverse, k); lignes(k, f, i * 12); }
     }
+    /** Des places dites une à une (Choses) : sept nombres par os ; ceux dont on ne sait rien restent au repos. */
+    public void poser(float[] a, float[] b, float k, float[] f) {
+        Matrix4f[] m = new Matrix4f[os.length]; Matrix4f t = new Matrix4f(); for (int i = 0; i < m.length; i++) { int j = i * 7; boolean su = j < a.length && j < b.length; Vector3f p = su ? new Vector3f(a[j], a[j + 1], a[j + 2]).lerp(new Vector3f(b[j], b[j + 1], b[j + 2]), k) : os[i].p; Quaternionf r = su ? new Quaternionf(a[j + 3], a[j + 4], a[j + 5], a[j + 6]).nlerp(new Quaternionf(b[j + 3], b[j + 4], b[j + 5], b[j + 6]), k) : os[i].r;
+            m[i] = new Matrix4f().translationRotateScale(p, r, os[i].e); if (os[i].parent >= 0) m[i].mulLocal(m[os[i].parent]); m[i].mul(os[i].inverse, t); lignes(t, f, i * 12); }
+    }
     static void lignes(Matrix4f m, float[] f, int i) { f[i] = m.m00(); f[i + 1] = m.m10(); f[i + 2] = m.m20(); f[i + 3] = m.m30(); f[i + 4] = m.m01(); f[i + 5] = m.m11(); f[i + 6] = m.m21(); f[i + 7] = m.m31(); f[i + 8] = m.m02(); f[i + 9] = m.m12(); f[i + 10] = m.m22(); f[i + 11] = m.m32(); }
 }

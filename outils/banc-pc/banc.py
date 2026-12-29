@@ -61,6 +61,8 @@ def servir(quoi):
         import secrets; cle = secrets.token_hex(32); subprocess.run(["portable", "envoyer", os.environ.get("USINE_BIN") or str(max((Path.home() / ".cache/cargo-cibles/nexus-scene").glob("*/usine"), key=os.path.getmtime)), f"{L}/outils/usine"], check=True, capture_output=True)
         f, deux = f"{L}/serveur/voisins.json", bool(os.environ.get("JEU")); p, nom = (26694, "v") if deux else (26693, "u"); d0 = json.loads(la(f"cat {f}")) if deux else {"port": 26692, "ecoute": "127.0.0.1", "voisins": {}}; d0["voisins"]["usine"] = {"url": f"http://127.0.0.1:{p}", "cle": cle}
         subprocess.run(["portable", f"cat > {f}"], input=json.dumps(d0), text=True, check=True); la(f"docker rm -f {C}{nom}; docker run -d --name {C}{nom} --network host --cpuset-cpus 8-11 -v {L}/outils:/o nexus-banc /o/usine --ecoute 127.0.0.1:{p} --voisin atelier={cle}")
+    if os.environ.get("GODOT"):   # un jeu Godot en marche, lancé à côté (essai-godot.py) ; GODOT = la clé partagée
+        subprocess.run(["portable", f"cat > {L}/serveur/voisins.json"], input=json.dumps({"port": 26692, "ecoute": "127.0.0.1", "voisins": {"godot": {"url": "http://127.0.0.1:26693", "cle": os.environ["GODOT"]}}}), text=True, check=True)
     if os.environ.get("AUTRE"):   # un deuxième serveur Minecraft, à côté : l'autre machine (essai-portes.py)
         import secrets; cle = secrets.token_hex(32); f = f"{L}/serveur/voisins.json"; d0 = json.loads(la(f"cat {f}") or "null") or {"port": 26692, "ecoute": "127.0.0.1", "voisins": {}}; d0["public"] = f"127.0.0.1:{PORT}"; d0["voisins"]["bob"] = {"url": f"http://127.0.0.1:{os.environ.get('WEB_BOB', 26697)}", "cle": cle}
         pose = lambda p, t: subprocess.run(["portable", f"cat > {p}"], input=t, text=True, check=True); pose(f, json.dumps(d0)); B2 = f"{L}/autre"; la(f"docker rm -f {C}b; rm -rf {B2}; mkdir -p {B2}/univers; cp -r {L}/serveur/mods {B2}/; ln -s /l/libraries {B2}/libraries; echo eula=true > {B2}/eula.txt; echo accepts-transfers=true >> {L}/serveur/server.properties")
@@ -76,6 +78,7 @@ def servir(quoi):
         for i, p in enumerate(["cote", "face", "cadre"]): print(rcon(f"execute positioned {610.5 + i * 8} {Y} 200.5 rotated 0 0 run nexus porte simple {u} scene:{p} 0 0 0")[0])
         if os.environ.get("LOGICIEL"): print(rcon(f"execute positioned 634.5 {Y} 200.5 rotated 0 0 run nexus porte simple logiciel scene:ecran 0 0 0")[0])
     elif os.environ.get("JEU"): time.sleep(15); print(rcon(f"execute positioned 610.5 {Y} 200.5 rotated 0 0 run nexus porte simple {os.environ.get('LEQUEL', 'freedoom')} scene:seul 0 0 0")[0])
+    if os.environ.get("GODOT"): time.sleep(15); print(rcon(f"execute positioned 610.5 {Y} 200.5 rotated 0 0 run nexus porte simple godot scene:jeu 0 0 0")[0])
     if os.environ.get("USINE") and not os.environ.get("JEU"): time.sleep(15); print(rcon(f"execute positioned 610.5 {Y} 200.5 rotated 0 0 run nexus porte simple usine scene:minecraft 0 0 0")[0])
 def attendre(p=None):
     for i in range(420):

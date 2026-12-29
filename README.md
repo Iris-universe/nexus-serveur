@@ -27,7 +27,10 @@ Le modifier : `serveur/serveur-mc.mjs` (une seule adresse de téléchargement, `
 Un dossier `univers/` à côté du monde : des blocs, des plantes, des bêtes qu'on monte, des dimensions, une pesanteur, un ciel, en fichiers JSON et en images, sans Java. Personne n'installe quoi que ce soit pour y entrer : le modpack public suffit. Pour commencer, copie [`exemples/jardin`](exemples/jardin) ; tout est dans [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), « Déclarer sans Java ». Un serveur en liste blanche laisse entrer ceux qui passent une porte avec `/nexus multivers visiteurs true`.
 
 ## Ton monde 3D, dans le nexus
-Un monde fait dans Godot, Blender, Unity ou ailleurs s'ouvre depuis ta machine, sans port ni réglage : `univers monde.glb`. Il apparaît dans la tablette et les portails des autres, à tous ou sur invitation ; tu fermes, ils rentrent chez eux. `univers neuf NOM` pour partir d'un exemple. Tout est dans [docs/KIT.md](docs/KIT.md).
+Un monde fait dans Godot, Blender, Unity ou ailleurs s'ouvre depuis ta machine, sans port ni réglage : `univers monde.glb`. Il apparaît dans la tablette et les portails des autres, à tous ou sur invitation ; tu fermes, ils rentrent chez eux. `univers neuf NOM` pour partir d'un exemple. Tout est dans [docs/KIT.md](docs/KIT.md). Un jeu Godot peut aussi être visité pendant qu'il tourne, et son joueur partir ailleurs : [docs/GODOT.md](docs/GODOT.md) (un autre moteur : [docs/MOTEURS.md](docs/MOTEURS.md)).
+
+## Depuis Satisfactory
+Un mod en cours d'essai : une porte dans ton usine mène à un autre univers, et un ami resté dans Minecraft peut venir se promener chez toi. Voir [docs/SATISFACTORY.md](docs/SATISFACTORY.md).
 
 ## Dans le jeu
 | | |

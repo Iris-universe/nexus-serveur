@@ -54,7 +54,7 @@ async fn main() {
         }
         fn ecran(&mut self, qui: u16, vu: u32) -> Option<Vec<u8>> {
             if !self.partage && !self.a_lui(qui) { return None; } let v = self.vus.get_mut(&qui)?; if v.seq.wrapping_sub(vu) >= 2 { return None; }
-            let (m, version) = self.b.changes(v.version, PAQUET)?; v.version = version; v.seq += 1; v.images += 1; let mut b = vec![4u8]; b.extend(v.seq.to_le_bytes()); b.extend(m); v.octets += b.len() as u64; Some(b)
+            let (m, version) = self.b.changes(v.version, PAQUET)?; v.version = version; v.seq += 1; v.images += 1; let mut b = vec![6u8]; b.extend(v.seq.to_le_bytes()); b.extend(m); v.octets += b.len() as u64; Some(b)
         }
         fn geste(&mut self, _: u16, _: &Corps, _: f64, _: &Value, _: &mut Envoi) {}
         fn etat(&self, _: f64) -> Vec<Value> { vec![] }

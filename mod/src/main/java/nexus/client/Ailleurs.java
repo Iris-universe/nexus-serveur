@@ -46,12 +46,10 @@ public final class Ailleurs {
 
     /** Un cadre vu des deux mondes : la même porte, ici et là-bas. */
     private record Cadre(Vec3 ici, double tour, Vector3d la, Peintre.Porte porte, float moitie, float haut) {
-        static Cadre de(Porte p, Chez s, String nom) { return de(p, s, nom, null); }
-        /** oeil : d'où l'on regarde. Un monde à plat n'a qu'un endroit : il se montre pareil par les deux faces de la porte. */
-        static Cadre de(Porte p, Chez s, String nom, Vec3 oeil) {
+        static Cadre de(Porte p, Chez s, String nom) {
             Scene.Porte q = s.lieu(nom); if (q == null) return null; double y = java.lang.Math.toRadians(q.yaw()); float w, h; float[] c; int[] tr = null; Failles.Vue f = p.faille() ? Failles.vue(p) : null;
             if (f != null) { w = f.c.moitie; h = f.c.haut; c = f.c.a(f.k(), null); tr = f.c.triangles; } else if (p.grande()) { w = p.largeur() / 2f; h = p.hauteur(); c = new float[]{-w, 0, w, 0, w, h, -w, h}; } else { w = .775f; h = 2.48f; c = new float[56]; for (int i = 0; i < 28; i++) { c[i * 2] = w * Mth.cos(i * Mth.TWO_PI / 28); c[i * 2 + 1] = 1.3f + 1.172f * Mth.sin(i * Mth.TWO_PI / 28); } }
-            Vector3d la = new Vector3d(q.p()[0], q.p()[1], q.p()[2]); double a = java.lang.Math.toRadians(p.getYRot()); if (oeil != null && s.v.scene.plat != null && !p.faille() && (oeil.x - p.getX()) * -java.lang.Math.sin(a) + (oeil.z - p.getZ()) * java.lang.Math.cos(a) > 0) a += java.lang.Math.PI; return new Cadre(p.position(), a - y, la, new Peintre.Porte(la, new Vector3f((float) java.lang.Math.cos(y), 0, (float) java.lang.Math.sin(y)), new Vector3f((float) -java.lang.Math.sin(y), 0, (float) java.lang.Math.cos(y)), c, tr), w, h);
+            Vector3d la = new Vector3d(q.p()[0], q.p()[1], q.p()[2]); return new Cadre(p.position(), java.lang.Math.toRadians(p.getYRot()) - y, la, new Peintre.Porte(la, new Vector3f((float) java.lang.Math.cos(y), 0, (float) java.lang.Math.sin(y)), new Vector3f((float) -java.lang.Math.sin(y), 0, (float) java.lang.Math.cos(y)), c, tr), w, h);
         }
         /** D'une scène à une autre, par une faille. */
         static Cadre entre(Scene.Porte a, Scene.Porte b, Contour c, float k) { Vector3d la = new Vector3d(b.p()[0], b.p()[1], b.p()[2]); return new Cadre(new Vec3(a.p()[0], a.p()[1], a.p()[2]), java.lang.Math.toRadians(a.yaw()) - java.lang.Math.toRadians(b.yaw()), la, Failles.lieu(la, b.yaw(), c, k), c.moitie, c.haut); }
@@ -65,6 +63,11 @@ public final class Ailleurs {
         static boolean passe(Peintre.Porte porte, float moitie, float haut, Vector3d a, Vector3d b) { Vector3d la = porte.p();
             Vector3f n = porte.normale(), r = porte.droite(); double d = (a.x - la.x) * n.x + (a.z - la.z) * n.z, e = (b.x - la.x) * n.x + (b.z - la.z) * n.z; if (d == 0 || (d > 0) == (e > 0) || a.distanceSquared(b) > 25) return false;
             double k = d / (d - e), x = a.x + (b.x - a.x) * k - la.x, y = a.y + (b.y - a.y) * k - la.y, z = a.z + (b.z - a.z) * k - la.z; return java.lang.Math.abs(x * r.x + z * r.z) < moitie && y > 0 && y < haut;
+        }
+        /** oeil : d'où l'on regarde. Un monde à plat n'a qu'un endroit : il se montre pareil par les deux faces de la porte. */
+        static Cadre de(Porte p, Chez s, String nom, Vec3 oeil) {
+            Cadre c = de(p, s, nom); double a = java.lang.Math.toRadians(p.getYRot()); if (c == null || oeil == null || s.v.scene.plat == null || p.faille() || (oeil.x - p.getX()) * -java.lang.Math.sin(a) + (oeil.z - p.getZ()) * java.lang.Math.cos(a) <= 0) return c;
+            return new Cadre(c.ici, c.tour + java.lang.Math.PI, c.la, c.porte, c.moitie, c.haut);
         }
     }
 
@@ -218,7 +221,7 @@ public final class Ailleurs {
             var m = javax.crypto.Mac.getInstance("HmacSHA256"); m.init(new javax.crypto.spec.SecretKeySpec(k, "HmacSHA256")); return HexFormat.of().formatHex(m.doFinal(sansPasse(entree).getBytes(java.nio.charset.StandardCharsets.UTF_8))); } catch (IOException | java.security.GeneralSecurityException e) { JOURNAL.warn("Pas de nom de voyageur : {}", e.toString()); return ""; }
     }
     private static byte[] secret;
-    private static JsonObject capacites() { JsonObject o = new JsonObject(); o.addProperty("trois_d", true); o.addProperty("memoire_mo", java.lang.Runtime.getRuntime().maxMemory() >> 20); o.addProperty("triangles", 2_000_000); o.addProperty("debit_kbps", 20_000); return o; }
+    private static JsonObject capacites() { JsonObject o = new JsonObject(); o.addProperty("trois_d", true); o.addProperty("memoire_mo", java.lang.Runtime.getRuntime().maxMemory() >> 20); o.addProperty("triangles", 2_000_000); o.addProperty("debit_kbps", 20_000); o.addProperty("choses", 1); return o; }
 
     // --- à chaque image, avant tout le reste ----------------------------------------------------------------------------------------
     public static void image(DeltaTracker d) {

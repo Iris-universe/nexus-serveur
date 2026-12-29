@@ -87,5 +87,5 @@ Portable à puce graphique **intégrée** (Ryzen 5 5500U), vrai Minecraft avec t
 
 `Scene.plat` (donc `plat` dans `bienvenue`) : `p` le milieu, `axe` la droite de l'image, `haut` les mètres visibles de bas en haut, `loin` le recul, `epais` ce qui reste d'épaisseur, `bornes`, `duree`, `portes` {id: {passe: `aplatir` | `grandir`}}, `ecran` {image, l, h, large, haut}.
 
-- Univers → joueur, binaire `4` : n° (u32), largeur, hauteur, combien (u16), puis autant de carrés (x, y, l, h : u16), puis leurs points en RVB, serrés par zlib. Deux images en route au plus.
+- Univers → joueur, binaire `6` : n° (u32), largeur, hauteur, combien (u16), puis autant de carrés (x, y, l, h : u16), puis leurs points en RVB, serrés par zlib. Deux images en route au plus.
 - Joueur → univers, binaire `5` : la dernière image montrée (u32), puis 8 octets par geste (souris, bouton, molette, touche). Lu seulement s'il est dedans.

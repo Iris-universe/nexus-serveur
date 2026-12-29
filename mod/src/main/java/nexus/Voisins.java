@@ -138,7 +138,7 @@ public final class Voisins {
     private static String etat(Voisin v) {
         JsonObject o = new JsonObject(); o.addProperty("id", Univers.id()); o.addProperty("nom", Univers.nom()); JsonArray c = new JsonArray(); Univers.CAPACITES.forEach(c::add); o.add("capacites", c); o.addProperty("joueurs", !adresse().isEmpty()); o.addProperty("entree", adresse()); if (Multivers.prive()) o.addProperty("prive", true); if (Sceau.banni(v)) o.addProperty("ferme", true); if (!Origine.publique().isEmpty()) o.addProperty("cle", Origine.publique()); JsonArray l = new JsonArray();
         for (ServerLevel w : serveur.getAllLevels()) { if (Miroir.cache(Acces.nom(w))) continue; JsonObject d = new JsonObject(); String i = Acces.nom(w); d.addProperty("id", i); d.addProperty("nom", Univers.nomDe(i)); JsonArray s = new JsonArray(); for (String k : List.of(Acces.SIMPLE, Acces.TABLETTE, Acces.COULOIR)) if (Acces.entrer(i, k)) s.add(k); d.addProperty("poids", Poids.de(w)); d.add("entrer", s); l.add(d); }
-        o.add("dimensions", l); return o.toString();
+        o.add("dimensions", l); JsonObject z = Visites.etat(serveur); if (z != null && !Sceau.banni(v)) { c.add(Visites.CAPACITE); o.add("visite", z); } return o.toString();
     }
     // --- préparer l'autre côté : les apparences de ses pièces arrivent pendant que la porte est ouverte ------------------------
     /** Va chercher les apparences que ce voisin a, puis les donne aux joueurs près de la porte. */

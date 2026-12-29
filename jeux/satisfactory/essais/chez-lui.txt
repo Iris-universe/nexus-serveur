@@ -1,0 +1,19 @@
+# un vrai Minecraft vient chez nous (outils/banc-pc/essai-satisfactory.py) : l'hôte le regarde arriver
+usine
+accueillir 1030 0 20 0
+camera 1560 -130 182 170 -6
+ouvert
+touche J
+attendre .3
+touche Down
+touche Down
+touche Enter
+photo 1-menu
+touche Escape
+visiteurs 1 110
+film hote 800
+geste cloche
+geste machine
+visiteurs 0 60
+photo 2-parti
+fin

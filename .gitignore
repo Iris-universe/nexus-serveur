@@ -8,3 +8,6 @@ mod/src/main/generated/.cache/
 __pycache__/
 dist/
 /lien/target/
+/outils/godot/coeur/target/
+/outils/godot/addons/nexus/bin/
+/outils/godot/essai/bin/

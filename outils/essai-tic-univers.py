@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Tout l'univers est un nid : un Tic D'ESSAI se promène dans Minecraft sans rien de posé, passe une porte, vit dans l'usine, rentre. Réseau coupé (sinon il refuse de partir).
   nexus-banc sur dysno outils/banc-pc/isole.sh essai-tic-univers.py mc | univers | freedoom | librequake | pannes | etranger        une minute environ chacun ; plusieurs à la fois avec BANC=1…
+  … essai-tic-univers.py suit mc | usine | freedoom | librequake | kit        il va vers la personne qu'on lui dit : une seule, puis deux, chacune son tour (3 min chacun)
 Il faut le mod et l'usine compilés (BIN/usine) et nexus-lien (lien/dist)."""
 import base64, importlib.util, json, os, re, secrets, shutil, signal, socket, struct, subprocess, sys, tempfile, threading, time
 from pathlib import Path
@@ -10,9 +11,9 @@ BIN = Path(os.environ.get("BIN", "/tmp/cargo-nexus-tic")); LIEN = v.R / "lien/di
 jeu = lambda: n.jeu("a"); la = lambda: jeu().get("la"); corps = lambda: v.combien("a", "@e[type=nexus:promeneur]")
 
 # --- un univers du kit, et quelqu'un qui le regarde
-KIT = {"usine": [BIN / "usine"], "freedoom": [BIN / "nexus-freedoom", "--prets", "/prets", "--parties", U / "parties"], "librequake": [BIN / "nexus-librequake", "--prets", os.environ.get("QUAKE", "/quake"), "--parties", U / "parties"]}; QUI = "usine"
+KIT = {"usine": [BIN / "usine"], "freedoom": [BIN / "nexus-freedoom", "--prets", "/prets", "--parties", U / "parties"], "librequake": [BIN / "nexus-librequake", "--prets", os.environ.get("QUAKE", "/quake"), "--parties", U / "parties"], "kit": [BIN / "univers", U / "monde"]}; QUI = "usine"
 def usine():
-    U.mkdir(exist_ok=True); n.NP["usine"] = subprocess.Popen([*KIT[QUI], "--id", "usine", "--ecoute", f"127.0.0.1:{PU}", "--voisin", f"atelier={SECRET}", "--joindre", f"atelier=http://127.0.0.1:{PA}", "--lien", LIEN, "--cle", U / "univers.cle"], stdout=open(W / "usine.log", "a"), stderr=subprocess.STDOUT); return n.NP["usine"]
+    U.mkdir(exist_ok=True); QUI == "kit" and not (U / "monde").exists() and subprocess.run([BIN / "univers", "neuf", "monde"], cwd=U, check=True, stdout=subprocess.DEVNULL); n.NP["usine"] = subprocess.Popen([*KIT[QUI], "--id", "usine", "--ecoute", f"127.0.0.1:{PU}", "--voisin", f"atelier={SECRET}", "--joindre", f"atelier=http://127.0.0.1:{PA}", "--lien", LIEN, "--cle", U / "univers.cle"], stdout=open(W / "usine.log", "a"), stderr=subprocess.STDOUT); return n.NP["usine"]
 def fichier(): return next((f for f in U.glob("tic/*.json") if f.name != "cles.json"), None)
 def hote():
     f = fichier()
@@ -21,8 +22,14 @@ def hote():
 def chez(): h = hote(); return [x for x in n.PORTS if n.etat(x).get("tic")] + (["nu"] if h.get("tic") and not h.get("route") else [])
 class Regard(threading.Thread):
     """Un visiteur : qui est là, sous quelle forme, où. `entre` : il y joue, sans bouger."""
-    def __init__(s, porte="", entre=False): super().__init__(daemon=True); s.gens, s.place, s.images, s.formes, s.porte, s.entre = {}, {}, [], [], porte, entre; s.start()
-    def dire(s, o): b = json.dumps(o).encode(); m = os.urandom(4); s.c.sendall(bytes([0x81, 0x80 | min(len(b), 126)]) + (struct.pack(">H", len(b)) if len(b) > 125 else b"") + m + bytes(x ^ m[i % 4] for i, x in enumerate(b)))
+    def __init__(s, porte="", entre=False): super().__init__(daemon=True); s.gens, s.place, s.images, s.formes, s.porte, s.entre = {}, {}, [], [], porte, entre; s.moi, s.pas, s.verrou = None, 0, threading.Lock(); s.start()
+    def dire(s, o): b = json.dumps(o).encode(); s.trame(0x81, b)
+    def trame(s, g, b):
+        m = os.urandom(4)
+        with s.verrou: s.c.sendall(bytes([g, 0x80 | min(len(b), 126)]) + (struct.pack(">H", len(b)) if len(b) > 125 else b"") + m + bytes(x ^ m[i % 4] for i, x in enumerate(b)))
+    def marcher(s, dure, lacet):
+        """Il marche tout droit, comme un joueur : soixante pas par seconde, six par paquet."""
+        for _ in range(int(dure * 10)): s.trame(0x82, bytes([1, 6]) + b"".join(struct.pack("<IbbBf", s.pas + i + 1, 127, 0, 0, lacet) for i in range(6))); s.pas += 6; time.sleep(.1)
     def run(s):
         s.c = c = socket.create_connection(("127.0.0.1", PU)); c.sendall(f"GET /scene HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: {base64.b64encode(os.urandom(16)).decode()}\r\n\r\n".encode()); f = c.makefile("rb")
         while f.readline().strip(): pass
@@ -37,6 +44,7 @@ class Regard(threading.Thread):
                     elif t == "voyageur": s.gens[o["id"]] = o.get("forme")
                     elif t == "part": s.gens.pop(o["id"], None); s.place.pop(o["id"], None)
                 elif q == 2 and b[0] == 1:
+                    if b[13] & 1: s.moi = struct.unpack_from("<3d", b, 14)
                     d = 14 + 72 * (b[13] & 1); k, = struct.unpack_from("<H", b, d); d += 2
                     for i, x, y, z, l, a in struct.iter_unpack("<HffffB", b[d:d + 19 * k]): s.place.setdefault(i, []).append((x, y, z, a))
                 elif q == 2 and b[0] == 2:
@@ -88,6 +96,36 @@ def freedoom():
 def librequake():
     global QUI, SORTE; QUI, SORTE = "librequake", "simple"; debut(True); n.veut("na"); lu = lambda: (W / "usine.log").read_text(); ok("la porte s'ouvre sur LibreQuake", porte(), PORTE()); R = Regard("ensemble", True); ok("quelqu'un y joue", attendre(lambda: "1 est entré" in lu(), 30), lu()[-500:]); ok("il y va", part(16), n.detail() + lu()[-600:]); ok("en petite bête", attendre(lambda: R.gens.get(0) == "tic", 6) and "tic" in R.formes, R.gens)
     ok("il y marche", attendre(lambda: len(R.place.get(0, [])) > 60, 12), len(R.place.get(0, []))); l = R.place.get(0, []); d = [max(q[i] for q in l) - min(q[i] for q in l) for i in range(3)] if l else []; print("    parcouru", [round(q, 1) for q in d]); ok("pour de vrai, sur le sol", l and max(d) > 1.5 and min(q[1] for q in l) > -200, d); ok("il rentre, entier", n.ici("na", 45), n.detail()); ok("plus personne", attendre(lambda: 0 not in R.gens, 6), R.gens); ok("LibreQuake n'a pas bronché", n.NP["usine"].poll() is None and "panicked" not in lu())
+def pres(a, b, d): return a and b and (a[0] - b[0]) ** 2 + (a[2] - b[2]) ** 2 < d * d
+def compagnie(tic, gens, t):
+    """Pendant t secondes, auprès de qui il est (à moins de 2 m, d'un seul), dans l'ordre."""
+    l, fin = [], time.time() + t
+    while time.time() < fin:
+        q = [i for i, g in enumerate(gens) if pres(tic(), g(), 2)]
+        if len(q) == 1 and l[-1:] != q: l += q; print(f"    {t - fin + time.time():.0f} s : près de {'AB'[q[0]]}")
+        time.sleep(.2)
+    return l
+def suit():
+    """`suit` dit où est quelqu'un ; ce Tic d'essai y va toujours. Une seule personne, puis deux : chacune son tour (scene/src/suivi.rs, Suivi.java)."""
+    global QUI, SORTE; QUI = sys.argv[2]; mc = QUI == "mc"; debut(not mc); n.veut("na")
+    if mc:
+        rcon("a", "fill -16 -60 -16 31 -55 31 air"); p = la(); A, B = (p[0] - 6, -60, p[2]), (p[0] + 7, -60, p[2]); n.programme("na", '(si suit (fait "bouge" suit))\n' + n.FIN); time.sleep(3); ok("personne : il ne bouge pas", pres(p, la(), .1), (p, la())); q = lambda i, g: rcon("a", f"nexus essai quelquun {g[0]:.2f} {g[1]} {g[2]:.2f} {i}")
+        q(1, A); ok("une seule personne : il va vers elle", attendre(lambda: pres(la(), A, 1.5), 15), (la(), A)); time.sleep(5); ok("et il reste autour (il va et vient : ses ordres ont un temps de retard)", pres(la(), A, 3), (la(), A)); q(2, B); tic, gens = la, [lambda: A, lambda: B]
+    else:
+        SORTE = "paire" if QUI == "usine" else "simple"; ou = "ensemble" if QUI in ("freedoom", "librequake") else ""; lu = lambda: (W / "usine.log").read_text()[-700:]
+        P = lambda: re.search(r"porte « (\S+) »", (W / "usine.log").read_text()); global PORTE
+        if QUI == "kit": attendre(P, 10); PORTE = lambda: rcon("a", f"execute in {M} positioned 8 -60 12 run nexus porte simple usine scene:{P()[1]} 0 0 0")
+        ok("la porte s'ouvre", porte(), PORTE() + lu()); a = Regard(ou, True); ok("A y joue", attendre(lambda: a.moi, 30), lu()); d0 = a.moi; ok("personne d'autre", 0 not in a.gens, a.gens)
+        for i in range(8): # le côté dégagé : il s'éloigne de sa porte tout droit
+            x = a.moi; a.marcher(1.2, i * .785); time.sleep(.3)
+            if ((a.moi[0] - x[0]) ** 2 + (a.moi[2] - x[2]) ** 2) ** .5 > 3 and abs(a.moi[1] - x[1]) < .3: break
+            a.marcher(1.2, i * .785 + 3.1416); time.sleep(.3)
+        a.marcher(.6, i * .785); time.sleep(.3); print("    A de", [round(q, 1) for q in d0], "à", [round(q, 1) for q in a.moi]); tic = lambda: (a.place.get(0) or [None])[-1]
+        n.programme("na", "(mets k 0)\n" + n.FIN); time.sleep(2.5); n.programme("na", '(si (= ici "univers-usine") (fais (mets k (+ k 1)) (si suit (fait "bouge" suit)) (si (> k 140) (fait "aller" "na"))))\n(si (= ici "na") (si (et (= k 0) (dans "univers-usine" ouverts)) (fait "aller" "univers-usine")))\n' + n.FIN); ok("il y va", n.ici("nu", 45), n.detail() + lu())
+        ok("une seule personne : il va vers elle", attendre(lambda: pres(tic(), a.moi, 2), 25), (tic(), a.moi)); time.sleep(4); ok("et il y reste", pres(tic(), a.moi, 2), (tic(), a.moi)); b = Regard(ou, True); ok("B arrive par la porte", attendre(lambda: b.moi, 20), lu()); b.marcher(.9, i * .785 + 3.1416); time.sleep(.3); print("    B en", [round(q, 1) for q in b.moi], "· A en", [round(q, 1) for q in a.moi]); ok("assez loin l'un de l'autre pour en juger", not pres(a.moi, b.moi, 4), (a.moi, b.moi)); gens = [lambda: a.moi, lambda: b.moi]
+    l = compagnie(tic, gens, 105); ok("à deux : A, puis B, puis A, sans hésiter", l[:3] == [0, 1, 0] and len(l) <= 4, l)
+    if mc: rcon("a", "nexus essai quelquun"); n.veut("na")
+    else: QUI == "usine" and porte(); ok("il rentre, entier", n.ici("na", 60), n.detail()); ok("l'univers n'a pas bronché", n.NP["usine"].poll() is None and "panicked" not in lu())
 def pannes():
     debut(True); n.veut("na"); ok("la porte s'ouvre", porte(), PORTE()); ok("il est dans l'usine", part(9999), n.detail()); u = n.NP["usine"]; u.kill(); u.wait(); time.sleep(2); ok("usine tuée net : personne ne le recrée", [c for c in chez() if c != "nu"] == [], n.detail()); usine(); ok("elle repart : il s'y réveille", n.ici("nu", 30), n.detail())
     # sa volonté est là-bas : on la lui change en lui faisant croire à une minute plus tard, comme le ferait le temps
@@ -118,7 +156,7 @@ def etranger():
     ouvre(); pars(12); ok("il y retourne", n.ici("nu", 40), n.detail()); r = rcon("a", f"nexus tic confiance {u} non"); ok("on dit non pendant qu'il y est : il rentre quand même", "n'ira plus" in r and n.ici("na", 50), r + n.detail()); ouvre(); pars(5); ok("et n'y retourne plus", n.reste("na", 12), n.detail()); ok("le oui était gardé hors du monde, avec la clé", (v.D / "a/nexus/tic/confiance.json").read_text() == "{}")
 if __name__ == "__main__":
     t0 = time.time(); tmp = tempfile.mkdtemp()
-    try: {"mc": mc, "univers": univers, "freedoom": freedoom, "librequake": librequake, "pannes": pannes, "etranger": etranger}[sys.argv[1]](); fin()
+    try: {"mc": mc, "univers": univers, "freedoom": freedoom, "librequake": librequake, "pannes": pannes, "etranger": etranger, "suit": suit}[sys.argv[1]](); fin()
     finally:
         for p in [*n.NP.values(), *v.P.values()]: p.kill()
         shutil.rmtree(tmp)
