@@ -53,12 +53,12 @@ public final class Plat {
         if (r.ecran != null) { sens = sortie ? -1 : 1; g = 0; }
         else {
             if (elan) i = elanVers; else { i = ((touches & DROITE) != 0 ? 1 : 0) - ((touches & GAUCHE) != 0 ? 1 : 0); if (bout != 0 && i == 0 && k < .6f) { int l = regard(lacetOeil) >= 0 ? 1 : -1; i = (touches & HAUT) != 0 ? l : (touches & BAS) != 0 ? -l : 0; } }
-            if (bout != 0) { double d = (u - up) * bout; sens = i == -bout && d < (calme ? .7 : duree * Math.max(4.4, vite) + .8) ? -1 : 1; }
+            if (bout != 0) { double d = (u - up) * bout; sens = i == -bout && d < (calme ? .7 : duree * Math.max(4.4, vite) + 1.2) ? -1 : 1; }
             else { if (!elan && !sortie && k > .5f && sol && (neuves & (HAUT | BAS)) != 0 && Math.abs(u - up) < 1.8) sortie = true; if (sortie && k > .35f && (neuves & (GAUCHE | DROITE)) != 0) sortie = false; sens = sortie ? -1 : 1; if (sortie) { /* il revient d'abord devant la porte */ double e = up - u; i = passe.grandit || Math.abs(e) < .15 ? 0 : e > 0 ? 1 : -1; g = passe.grandit ? g : k < .28f && Math.abs(e) < .45 ? (float) -java.lang.Math.signum(dir.dot(r.fond)) : g; } }
         }
         if (i != 0) cap = i; k = calme ? sens > 0 ? 1 : 0 : (float) Math.clamp(0.0, 1.0, k + sens * dt / duree);
         // tant que l'œil n'est pas revenu dans le corps, on ne repasse pas la porte
-        if (bout != 0 && sens < 0 && k > 0 && (u - up) * bout < .2 + vite * .06) i = 0;
+        if (bout != 0 && sens < 0 && k > 0 && (u - up) * bout < .2 + vite * vite / 60) i = 0;
         if (!passe.grandit) { float vers = sens < 0 ? lacetSortie() : lacetEntree, m = k >= 1 ? 1 : (float) (1 - java.lang.Math.exp(-dt * 9)); lacet += (float) java.lang.Math.IEEEremainder(vers - lacet, java.lang.Math.PI * 2) * m; if (sens < 0) tangage *= 1 - m; }
         float fx = r.axe.x * cap, fz = r.axe.z * cap, l = (float) java.lang.Math.atan2(-fx, fz); corps += (float) (java.lang.Math.IEEEremainder(l - corps, java.lang.Math.PI * 2) * (1 - java.lang.Math.exp(-dt * (k < 1 ? 9 : 22)))); float cote = (float) (java.lang.Math.cos(l) * r.fond.x + java.lang.Math.sin(l) * r.fond.z);
         return new Pas2(i != 0 ? 1 : 0, g * java.lang.Math.signum(cote), (saut && !sortie ? Pas.SAUT : 0) | (course ? Pas.COURSE : 0), l);
