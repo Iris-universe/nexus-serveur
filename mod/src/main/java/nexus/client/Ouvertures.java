@@ -22,7 +22,7 @@ final class Ouvertures {
             /* il pose lui-même un son de l'autre côté, une fois, sans l'étouffer ni le suivre : un seul des deux */ IPGlobal.enableCrossPortalSound = false;
             if (!ClientWorldLoader.getIsInitialized()) return List.of(); List<Ecoute.Passage> r = new ArrayList<>(); Set<String> vus = new HashSet<>();
             // deux faces par porte, un seul passage
-            for (Portal p : IPMcHelper.getNearbyPortalList(l, o, Ouie.LOIN + 8, p -> p.isPortalValid() && p.isVisible() && p.getDistanceToNearestPointInPortal(o) < Ouie.LOIN)) {
+            for (Portal p : IPMcHelper.getNearbyPortalList(l, o, Ouie.LOIN + 8, p -> p.isPortalValid() && p.isVisible() && !Voile.muette(l, p.getOriginPos()) && p.getDistanceToNearestPointInPortal(o) < Ouie.LOIN)) {
                 Level la = ClientWorldLoader.getOptionalWorld(p.getDestDim()); Vec3 c = p.getOriginPos(), d = p.getDestPos(); if (la == null || !vus.add(p.getDestDim().location() + " " + Math.round(c.x * 8) + " " + Math.round(c.y * 8) + " " + Math.round(c.z * 8) + " " + Math.round(d.x * 8) + " " + Math.round(d.z * 8))) continue;
                 r.add(new Ecoute.Passage(la, new Ouie.Trou(v(c), v(p.getAxisW()), v(p.getAxisH()), p.getWidth() / 2, p.getHeight() / 2), p::inverseTransformPoint, p::transformPoint));
             }

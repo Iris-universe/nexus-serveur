@@ -105,11 +105,27 @@ static func _enveloppe(p: PackedVector3Array) -> PackedVector3Array:
 	return r
 
 ## Le ciel et le brouillard de la scène, s'ils sont faits de couleurs.
+## Un ciel en image : un tour complet, à l'horizon au milieu.
+static func _panorama(e: Environment) -> Image:
+	var m = e.sky.sky_material if e.sky else null; var t: Texture2D = m.panorama if m is PanoramaSkyMaterial else null; var i := t.get_image() if t else null
+	if i == null or i.is_empty(): return null
+	i = i.duplicate()
+	if i.is_compressed(): i.decompress()
+	i.clear_mipmaps(); i.convert(Image.FORMAT_RGBAF); i.resize(1024, 512, Image.INTERPOLATE_BILINEAR)
+	# le jeu l'éclaircit ou l'assombrit ; l'image, elle, est en sRGB
+	var k := pow(maxf(e.background_energy_multiplier * m.energy_multiplier, 0.0), 1.0 / 2.2)
+	if absf(k - 1.0) > 0.02: i.adjust_bcs(k, 1.0, 1.0)
+	i.convert(Image.FORMAT_RGBA8); return i
+
 static func _ciel(scene: Node) -> Dictionary:
 	var l := scene.find_children("*", "WorldEnvironment", true, false); var r := {}
 	if l.is_empty() or l[0].environment == null: return r
 	var e: Environment = l[0].environment; var v := func(c: Color) -> Array: var q := c.srgb_to_linear(); return [q.r, q.g, q.b]
 	if e.sky and e.sky.sky_material is ProceduralSkyMaterial: var m: ProceduralSkyMaterial = e.sky.sky_material; r["ciel"] = {"haut": v.call(m.sky_top_color), "horizon": v.call(m.sky_horizon_color), "bas": v.call(m.ground_bottom_color)}
+	elif e.sky and e.background_mode == Environment.BG_SKY and _panorama(e) != null:
+		var i := _panorama(e); i.resize(1, 6, Image.INTERPOLATE_LANCZOS); var a: Array = v.call(i.get_pixel(0, 0)); var b: Array = v.call(i.get_pixel(0, 2).lerp(i.get_pixel(0, 3), 0.5)); r["ciel"] = {"haut": a, "horizon": b, "bas": v.call(i.get_pixel(0, 5))}
+		# ces trois couleurs éclairent aussi : si le jeu a choisi sa lumière ambiante, c'est elle
+		if e.ambient_light_source == Environment.AMBIENT_SOURCE_COLOR: var amb: Array = v.call(e.ambient_light_color * e.ambient_light_energy); r["ciel"] = {"haut": amb, "horizon": amb, "bas": amb}
 	elif e.background_mode == Environment.BG_COLOR: r["ciel"] = {"haut": v.call(e.background_color), "horizon": v.call(e.background_color), "bas": v.call(e.background_color)}
 	if e.fog_enabled and e.fog_density > 0: r["brouillard"] = {"couleur": v.call(e.fog_light_color), "debut": 0.2 / e.fog_density, "fin": 3.0 / e.fog_density}
 	return r

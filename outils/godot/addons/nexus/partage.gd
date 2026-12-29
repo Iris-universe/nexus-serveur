@@ -7,7 +7,7 @@ const VISITEUR := "nexus_visiteur"; const EXCLU := "nexus_prive"; const COCHE :=
 var vivant: RefCounted; var racine: Node; var seulement_coches := false; var ouvert := false
 ## Ce qu'on n'a pas su dire, et combien de fois.
 var laisse := {}
-var _formes := {}; var _images := {}; var _choses := {}; var _libres: Array = []; var _id := 0; var _bougent := {}; var _poses: Array = []; var _tour := 0; var _sons: Array = []; var _squelettes := {}; var _boites := {}; var _t := 0
+var _formes := {}; var _images := {}; var _choses := {}; var _libres: Array = []; var _id := 0; var _bougent := {}; var _poses: Array = []; var _tour := 0; var _sons: Array = []; var _squelettes := {}; var _boites := {}; var _t := 0; var _codes := {}; var _mots: RegEx; var _os := {}; var _deja := false
 
 # --- que partager, qu'est-ce qui bouge ------------------------------------------------------------------------------------
 func _prive(n: Node) -> bool: return n.is_in_group(EXCLU) or n.is_in_group(VISITEUR) or n is NexusPorte or n is SubViewport
@@ -31,8 +31,28 @@ func _animes(n: Node) -> void:
 					if c is Node3D: _bougent[c] = true
 	for e in n.get_children(true): _animes(e)
 
+## Ce code déplace, cache ou enlève peut-être quelque chose. Celui d'un niveau entier qui ne règle que la lumière ne rend pas ses murs mobiles. Sans son texte (jeu exporté) : peut-être.
+func _agit(s) -> bool:
+	if s == null: return false
+	if not _codes.has(s):
+		var t := ""; var x = s
+		while x is Script:
+			if x.source_code == "": t = "position"; break
+			t += x.source_code; x = x.get_base_script()
+		if _mots == null: _mots = RegEx.create_from_string("(?i)position|origin|transform|rotat|scale|basis|translate|look_at|velocity|move_|tween|visible|hide\\(|show\\(|free\\(|reparent|animation|impulse|force")
+		_codes[s] = _mots.search(t) != null
+	return _codes[s]
+
 ## Il bouge peut-être de lui-même : un corps qui n'est pas un mur, une animation, ou du code à lui.
-func _bouge(n: Node) -> bool: return _bougent.has(n) or n != racine and n is Node3D and (n.is_in_group("nexus_bouge") or n.get_script() != null or n is AnimatableBody3D or n is PhysicsBody3D and not n is StaticBody3D or n is Skeleton3D or n is PathFollow3D or n is RemoteTransform3D)
+func _bouge(n: Node) -> bool: return _bougent.has(n) or n != racine and n is Node3D and (n.is_in_group("nexus_bouge") or _agit(n.get_script()) or n is AnimatableBody3D or n is PhysicsBody3D and not n is StaticBody3D or n is Skeleton3D or n is PathFollow3D or n is RemoteTransform3D)
+
+## La même scène, rechargée : les visiteurs ont déjà son décor et ses formes, seul ce qui bouge est à relire.
+func reprendre(a: Dictionary) -> void:
+	_deja = true
+	for k in a: set(k, a[k])
+func garder() -> Dictionary:
+	for n in _choses: _libres.append(_choses[n].id)
+	return {"_formes": _formes, "_images": _images, "_ondes": _ondes, "_codes": _codes, "_id": _id, "_libres": _libres, "laisse": laisse}
 
 # --- ouvrir -----------------------------------------------------------------------------------------------------------------
 ## Tout ce qui est là, un peu à chaque image pour ne pas figer le jeu.
@@ -42,12 +62,14 @@ func preparer() -> void:
 		if Time.get_ticks_usec() - _t > 8000: await get_tree().process_frame; _t = Time.get_ticks_usec()
 		if not is_instance_valid(x[0]): continue
 		var n: Node = x[0]
-		if x[2] == "mur": _mur(n, murs, c)
+		if x[2] == "mur":
+			if not _deja: _mur(n, murs, c)
 		elif x[2] == "corps": corps.append(n)
 		elif x[1]: _ajouter(n)
 		else: _fixer(n)
 	for b in corps: _solidifier(b)
-	var f := murs.commit().get_faces() if c[0] > 0 else PackedVector3Array(); vivant.murs(f)
+	var f := murs.commit().get_faces() if c[0] > 0 else PackedVector3Array()
+	if not _deja: vivant.murs(f)
 
 func _parcourir(n: Node, mobile: bool, l: Array) -> void:
 	if _prive(n): return
@@ -60,11 +82,11 @@ func _parcourir(n: Node, mobile: bool, l: Array) -> void:
 	elif n is GPUParticles3D or n is CPUParticles3D: _laisse("particules")
 	elif n is SpriteBase3D or n is Label3D: _laisse("images et textes plats")
 	elif n is Decal: _laisse("décalcomanies")
-	if (n is CollisionShape3D and n.get_parent() is StaticBody3D or n is CSGShape3D or n is GridMap) and not mobile: l.append([n, false, "mur"])
+	if (n is GridMap or not mobile and (n is CollisionShape3D and n.get_parent() is StaticBody3D or n is CSGShape3D)): l.append([n, false, "mur"])
 	if mobile and n is PhysicsBody3D and not n is CharacterBody3D and _choisi(n): l.append([n, true, "corps"])
 	for e in n.get_children(true): _parcourir(e, mobile, l)
 
-func _laisse(quoi: String) -> void: laisse[quoi] = laisse.get(quoi, 0) + 1
+func _laisse(quoi: String) -> void: if not _deja: laisse[quoi] = laisse.get(quoi, 0) + 1
 
 func _mur(n: Node, s: SurfaceTool, c: Array) -> void:
 	if n is CollisionShape3D:
@@ -72,6 +94,7 @@ func _mur(n: Node, s: SurfaceTool, c: Array) -> void:
 	else: Exporter._mur(n, s, c)
 
 func _lampe(n: Light3D) -> void:
+	if _deja or n is DirectionalLight3D and n.sky_mode == DirectionalLight3D.SKY_MODE_SKY_ONLY: return
 	var c := n.light_color.srgb_to_linear()
 	if n is DirectionalLight3D: vivant.lumiere(-n.global_basis.z, c, n.light_energy * PI / 1.3, 0.0, true)
 	else: vivant.lumiere(n.global_position, c, n.light_energy * PI / 2.0, n.omni_range if n is OmniLight3D else n.spot_range, false)
@@ -105,9 +128,16 @@ func _matiere(m: Material, uv: Array) -> PackedFloat32Array:
 			elif v is Color and c == Color.WHITE: c = v.srgb_to_linear()
 	return PackedFloat32Array([c.r, c.g, c.b, 1, 0, 0, 0, 0, 0.8, 0, i, 0, 0, 0])
 
+## Deux squelettes pareils sont le même : celui d'avant et celui d'après un « recommencer ».
+func _repos(s: Skeleton3D) -> int:
+	if not _os.has(s): var l := []; _repos_de(s, l); _os[s] = l.hash()
+	return _os[s]
+static func _repos_de(s: Skeleton3D, l: Array) -> void:
+	for b in s.get_bone_count(): l.append_array([s.get_bone_name(b), s.get_bone_parent(b), s.get_bone_rest(b)])
+
 ## Une maille et ses matières, une seule fois. `etire` : gravé dans ses points quand l'échelle n'est pas la même partout. Rend son numéro, ou −1.
 func _forme(maille: Mesh, matieres: Array, squelette: Skeleton3D = null, peau: Skin = null, etire := Vector3.ONE) -> int:
-	var cle := [maille, matieres, peau, squelette.get_instance_id() if squelette else 0, etire.snapped(Vector3.ONE * 0.001)]
+	var cle := [maille, matieres, peau, _repos(squelette) if squelette else 0, etire.snapped(Vector3.ONE * 0.001)]
 	if _formes.has(cle): return _formes[cle]
 	var p := PackedVector3Array(); var n := PackedVector3Array(); var uv := PackedVector2Array(); var c := PackedColorArray(); var ix := PackedInt32Array(); var parts := PackedInt32Array(); var ms := PackedFloat32Array(); var os := PackedFloat32Array(); var liens := PackedInt32Array(); var poids := PackedFloat32Array(); var vers := {}
 	if squelette and peau:
@@ -147,9 +177,9 @@ func _forme(maille: Mesh, matieres: Array, squelette: Skeleton3D = null, peau: S
 	if r < 0: _laisse("formes refusées (trop lourdes, ou plus de 500)")
 	_formes[cle] = r; return r
 
-static func _matieres(n: GeometryInstance3D, m: Mesh) -> Array:
+static func _matieres(n: Node3D, m: Mesh) -> Array:
 	var l := []
-	for i in m.get_surface_count(): l.append(n.get_active_material(i) if n is MeshInstance3D else n.material_override if n.material_override else m.surface_get_material(i))
+	for i in m.get_surface_count(): l.append(n.get_active_material(i) if n is MeshInstance3D else n.material_override if n is GeometryInstance3D and n.material_override else m.surface_get_material(i))
 	return l
 
 # --- ce qui est posé pour toujours ---------------------------------------------------------------------------------------------
@@ -168,6 +198,7 @@ func _fixer(n: Node) -> void:
 			if m: _poser(m, _matieres(n, m), n.global_transform * Transform3D(n.get_cell_item_basis(k).scaled(Vector3.ONE * n.cell_scale), n.map_to_local(k)) * n.mesh_library.get_item_mesh_transform(i))
 
 func _poser(m: Mesh, matieres: Array, t: Transform3D) -> void:
+	if _deja: return
 	var e := t.basis.get_scale(); var pareil := absf(e.x - e.y) < 0.001 * absf(e.x) and absf(e.x - e.z) < 0.001 * absf(e.x) and t.basis.determinant() > 0
 	if pareil: vivant.fixe(_forme(m, matieres), t); return
 	if t.basis.determinant() < 0: e.y = -absf(e.y)
@@ -251,7 +282,7 @@ func dire() -> void:
 		if t.basis.determinant() < 0: e = -e
 		var q := t.basis.get_rotation_quaternion() if e.x > 0 else (t.basis * Basis.from_scale(-Vector3.ONE)).get_rotation_quaternion(); var p := t.origin; var d := 0; var bas := Vector3.ZERO; var haut := Vector3.ZERO; var de := 0; var combien := 0
 		if c.solide and is_instance_valid(c.corps) and _dur(c.corps): var b: AABB = c.corps.global_transform * c.boite; bas = b.position - p; haut = b.end - p; d = 1
-		if c.avant != Vector3.INF and c.avant.distance_squared_to(p) > 9.0: d |= 2
+		if c.avant == Vector3.INF or c.avant.distance_squared_to(p) > 9.0: d |= 2
 		c.avant = p
 		if c.squelette:
 			if not _squelettes.has(c.squelette):

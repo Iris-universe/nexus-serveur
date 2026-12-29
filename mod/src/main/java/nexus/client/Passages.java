@@ -23,9 +23,9 @@ public final class Passages {
     /** L'origine est au milieu du passage, face à soi. */
     static void rectangle(Porte e, float k, float t, PoseStack ps, MultiBufferSource b, Font f, double loin) {
         int[] c = BLEU; long reste = e.reste(); float a = e.largeur() / 2f * k, h = e.hauteur() / 2f * k, vif = reste < 0 ? 1 : Mth.clamp(.35f + .65f * reste / Portail.PALIT, .35f, 1);
-        if (e.faible()) { float w = Mth.sin(t * 23) * Mth.sin(t * 7.3f); vif *= .75f + .45f * w; if (w < -.6f) vif = .06f; }   // le courant manque
+        if (e.prepare()) vif = vif(e, t); else if (e.faible()) { float w = Mth.sin(t * 23) * Mth.sin(t * 7.3f); vif *= .75f + .45f * w; if (w < -.6f) vif = .06f; }   // le courant manque
         var m = ps.last(); int X = e.largeur() * 5, Y = e.hauteur() * 5;
-        if (!Vues.voit(e)) { VertexConsumer v = b.getBuffer(RenderType.debugQuads()); for (int i = 0; i < X; i++) for (int j = 0; j < Y; j++) for (int[] q : new int[][]{{0, 0}, {1, 0}, {1, 1}, {0, 1}}) point(v, m, 2f * (i + q[0]) / X - 1, 2f * (j + q[1]) / Y - 1, a, h, t, c, vif); }
+        if (!e.prepare() && !Vues.voit(e)) { VertexConsumer v = b.getBuffer(RenderType.debugQuads()); for (int i = 0; i < X; i++) for (int j = 0; j < Y; j++) for (int[] q : new int[][]{{0, 0}, {1, 0}, {1, 1}, {0, 1}}) point(v, m, 2f * (i + q[0]) / X - 1, 2f * (j + q[1]) / Y - 1, a, h, t, c, vif); }
         // un filet de lumière le long du cadre, jusque dans les coins
         VertexConsumer v = b.getBuffer(RenderType.lightning()); float d = .16f + .03f * Mth.sin(t * 3); float[][] o = {{-a, -h}, {a, -h}, {a, h}, {-a, h}}, n = {{-a + d, -h + d}, {a - d, -h + d}, {a - d, h - d}, {-a + d, h - d}};
         for (int i = 0; i < 4; i++) { int j = (i + 1) % 4; for (int s = 0; s < 2; s++) { float[][] q = s == 0 ? new float[][]{o[i], o[j], n[j], n[i]} : new float[][]{n[i], n[j], o[j], o[i]}; for (int p = 0; p < 4; p++) { boolean bord = p < 2 == (s == 0); int z = bord ? c[2] : c[1]; v.addVertex(m, q[p][0], q[p][1], s == 0 ? .03f : -.03f).setColor(z >> 16 & 255, z >> 8 & 255, z & 255, bord ? (int) (225 * vif) : 0); } } }
@@ -35,10 +35,19 @@ public final class Passages {
         { ps.pushPose(); ps.mulPose(Axis.YP.rotationDegrees(180 * i)); ps.translate(0, h - .22f, .09f); ps.scale(.02f, -.02f, .02f); for (int q = 0; q < 2; q++) { f.drawInBatch(s, -f.width(s) / 2f, 0, g, false, ps.last().pose(), b, Font.DisplayMode.NORMAL, q == 0 ? 0xB0000000 : 0, LightTexture.FULL_BRIGHT); if (b instanceof MultiBufferSource.BufferSource z) z.endBatch(); ps.translate(0, 0, 1); }   // le fond, puis le texte devant
             ps.popPose(); }
     }
+    /** Son cadre se charge : il s'éclaire avec lui ; sans courant, il vacille. */
+    private static float vif(Porte e, float t) { float v = .3f + .7f * e.charge(); if (!e.coupee()) return v; float w = Mth.sin(t * 23) * Mth.sin(t * 7.3f); return w < -.5f ? .05f : v * (.4f + .3f * w); }
+    /** Le même, plein : il cache ce qui se prépare derrière (Voile), puis se dissipe. */
+    static void voile(Porte e, float k, float t, PoseStack.Pose m, VertexConsumer v, float alpha) {
+        float a = e.largeur() / 2f * k, h = e.hauteur() / 2f * k, vif = e.prepare() ? vif(e, t) : 1; int X = e.largeur() * 5, Y = e.hauteur() * 5;
+        for (int i = 0; i < X; i++) for (int j = 0; j < Y; j++) for (int[] q : new int[][]{{0, 0}, {1, 0}, {1, 1}, {0, 1}}) point(v, m, 2f * (i + q[0]) / X - 1, 2f * (j + q[1]) / Y - 1, a, h, t, BLEU, vif, (int) (255 * alpha));
+    }
     /** Le même tourbillon qu'un ovale, étiré jusqu'aux coins : la distance au milieu se mesure au bord du rectangle. */
-    private static void point(VertexConsumer v, PoseStack.Pose m, float x, float y, float a, float h, float t, int[] c, float vif) {
+    private static void point(VertexConsumer v, PoseStack.Pose m, float x, float y, float a, float h, float t, int[] c, float vif) { point(v, m, x, y, a, h, t, c, vif, -1); }
+    /** plein : son opacité ; -1 : plus claire au milieu. */
+    private static void point(VertexConsumer v, PoseStack.Pose m, float x, float y, float a, float h, float t, int[] c, float vif, int plein) {
         float r = Math.max(Math.abs(x), Math.abs(y)), w = (float) Mth.atan2(y * h, x * a), o = .5f + .5f * Mth.sin(w * 3 + r * 9 - t * 2.4f), n = .5f + .5f * Mth.sin(w * 5 - r * 14 + t * 1.7f), f = Mth.clamp(o * n * 1.3f * (.35f + r) + r * r * r * .7f, 0, 1) * Math.min(1, r * 6);
-        int z = f < .6f ? melange(c[0], c[1], f / .6f) : melange(c[1], c[2], (f - .6f) / .4f); v.addVertex(m, x * a, y * h, 0).setColor((int) ((z >> 16 & 255) * vif), (int) ((z >> 8 & 255) * vif), (int) ((z & 255) * vif), (int) (235 - 60 * (1 - r)));
+        int z = f < .6f ? melange(c[0], c[1], f / .6f) : melange(c[1], c[2], (f - .6f) / .4f); v.addVertex(m, x * a, y * h, 0).setColor((int) ((z >> 16 & 255) * vif), (int) ((z >> 8 & 255) * vif), (int) ((z & 255) * vif), plein >= 0 ? plein : (int) (235 - 60 * (1 - r)));
     }
     private static int melange(int a, int b, float f) { int o = 0; for (int i = 0; i < 24; i += 8) o |= (int) Mth.lerp(f, a >> i & 255, b >> i & 255) << i; return o; }
 

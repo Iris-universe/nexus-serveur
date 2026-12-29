@@ -49,6 +49,8 @@ Mesuré le 27/12/2026 dans le même monde (Mekanism, Farmer's Delight, Naturalis
 
 On a pris (a) : (b) demande au visiteur le jeu qu'il n'a justement pas.
 
+Dans Unreal, sur DYSNO, 1280×720 hors écran : 115 à 140 images par seconde dans ce monde.
+
 Chez l'hôte (PC, 12 fils) : 0,2 à 0,4 ms par morceau pour copier les blocs sur le fil du jeu, 1 à 2 ms pour faire les faces à côté, environ 4 Ko par morceau, 400 à 440 morceaux en vue.
 
 ## Ce qui ne passe pas

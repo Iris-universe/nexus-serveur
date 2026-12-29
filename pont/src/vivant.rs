@@ -57,7 +57,7 @@ impl Univers for Chez {
     }
 }
 
-/// `options` : {nom, id, invitation, nouveau_code, seul, porte: [x, y, z], yaw (degrés, par où l'on arrive), ciel, brouillard, voyageur: {marche, course, saut, gravite, …}}.
+/// `options` : {nom, id, invitation, nouveau_code, seul, voisins: {nom: clé} (un serveur réglé à la main), porte: [x, y, z], yaw (degrés, par où l'on arrive), ciel, brouillard, voyageur: {marche, course, saut, gravite, …}}.
 #[no_mangle] pub extern "C" fn nx_vivant_creer(m: *mut Monde, options: *const c_char) -> *mut Vivant { let monde = m as *const Monde; sur(m, ptr::null_mut(), |_| {
     let o: Value = serde_json::from_str(texte(options)).unwrap_or(Value::Null); let n = |i: usize| o["porte"][i].as_f64().filter(|x| x.is_finite()).unwrap_or(0.0); let origine = [n(0), n(1), n(2)]; let yaw = o["yaw"].as_f64().filter(|x| x.is_finite()).unwrap_or(0.0).rem_euclid(360.0);
     let mut scene = Scene::default(); scene.formes.insert("voyageur".into(), monde::voyageur());
@@ -91,13 +91,16 @@ fn quaternion(m: [f32; 9]) -> [f32; 4] { let t = m[0] + m[4] + m[8]; nexus_scene
     let Some(mut s) = v.scene.take() else { return false }; let m = unsafe { &*v.monde }; let o = v.o.clone(); let x = |k: &str, d: f64, lo: f64, hi: f64| o["voyageur"][k].as_f64().filter(|x| x.is_finite()).unwrap_or(d).clamp(lo, hi); let d = Reglages::default();
     s.reglages = Reglages { largeur: x("largeur", d.largeur, 0.1, 4.0), hauteur: x("hauteur", d.hauteur, 0.3, 8.0), oeil: x("oeil", d.oeil, 0.1, 8.0), marche: x("marche", d.marche, 0.0, 60.0), course: x("course", d.course, 0.0, 60.0), saut: x("saut", d.saut, 0.0, 60.0), gravite: x("gravite", d.gravite, 0.0, 200.0), marche_haute: x("marche_haute", d.marche_haute, 0.0, 4.0), ..d };
     if !v.lumieres.iter().any(|l| l["genre"] == "soleil") && o["sans_soleil"] != json!(true) { v.lumieres.insert(0, json!({"genre": "soleil", "dir": [-0.45, -0.75, 0.48], "couleur": [1.0, 0.95, 0.86], "force": 3.0})); }
-    let nom: String = o["nom"].as_str().unwrap_or("Un jeu").chars().filter(|c| !c.is_control()).take(40).collect(); s.nom = nom.clone(); s.voyageur = "voyageur"; s.commandes = json!([{"id": "agir", "nom": "Utiliser"}]); s.portes = vec![Porte { id: "jeu", p: [0.0; 3], yaw: v.yaw }]; let (si, co) = v.yaw.to_radians().sin_cos(); s.depart = [-si * 1.5, 0.05, co * 1.5];
+    let nom: String = o["nom"].as_str().unwrap_or("Un jeu").chars().filter(|c| !c.is_control()).take(40).collect(); s.nom = nom.clone(); s.voyageur = "voyageur"; s.commandes = json!([{"id": "agir", "nom": "Utiliser"}]); /* « yaw » est le côté où l'on se tient ; une porte de scène regarde celui qui arrive par l'autre bout, on en sort donc à l'opposé */ s.portes = vec![Porte { id: "jeu", p: [0.0; 3], yaw: (v.yaw + 180.0).rem_euclid(360.0) }]; let (si, co) = v.yaw.to_radians().sin_cos(); s.depart = [-si * 1.5, 0.05, co * 1.5];
     s.decor = json!({"instances": std::mem::take(&mut v.fixes), "lumieres": v.lumieres, "cibles": v.cibles, "choses": v.formes.iter().map(|f| f.nom.clone()).collect::<Vec<_>>()}); for k in ["ciel", "brouillard"] { if o[k].is_object() { s.decor[k] = o[k].clone(); } }
+    // l'image du ciel : le rang d'une nx_vivant_image
+    if let Some(n) = o["ciel"]["image"].as_u64() { match v.images.get(n as usize) { Some(i) => s.decor["ciel"]["image"] = json!(i), None => { s.decor["ciel"].as_object_mut().unwrap().remove("image"); } } }
     let (p, fin, tri, origine, visees, salon, seul) = (v.p.clone(), v.fin.clone(), std::mem::take(&mut v.tri), v.origine, v.visees.clone(), m.salon.clone(), m.seul || o["seul"] == json!(true));
     m.rt.spawn(async move { let q = p.clone(); let r: Result<(), String> = async {
         let (boites, _) = tokio::task::spawn_blocking(move || monde::solides(&tri, Some([0.0, 0.0]))).await.map_err(|e| e.to_string())??; if let Some(y) = monde::sol(&boites, [0.0; 3], 1.5) { for q in &mut s.portes { q.p[1] = y; } s.depart[1] += y; } else { return Err("la porte n'est pas posée sur un sol".into()); } s.boites = boites;
         let q = p.clone(); let mut r = Options { id: hote::court(o["id"].as_str().unwrap_or(&nom)), ecoute: o["ecoute"].as_str().unwrap_or("127.0.0.1:0").into(), nom: Some(nom), salon, interne: Some(interne()), arreter: Some(fin), ouvert: Some(Box::new(move |x| q.lock().unwrap().ouvert = Some(x))), ..Default::default() };
         if !seul { hote::chez_soi(&mut r, o["invitation"] != json!(false), o["nouveau_code"] == json!(true)).map_err(|e| e.to_string())?; } else { r.interne = None; }
+        for (k, x) in o["voisins"].as_object().into_iter().flatten() { if let Some(x) = x.as_str() { r.voisins.insert(k.clone(), x.into()); } }
         let u = Chez { scene: Mutex::new(Some(s)), p: p.clone(), origine, version: 0, heure: 0.0, choses: vec![], os: vec![], murs: vec![], vus: HashMap::new(), visees, noms: HashMap::new() }; serveur::servir(Box::new(u), r).await.map_err(|e| e.to_string()) }.await;
         let mut q = q.lock().unwrap(); q.ouvert = None; q.venus.clear(); if let Err(e) = r { q.souci = e; } }); true }) }
 
