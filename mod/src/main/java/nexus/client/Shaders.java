@@ -74,7 +74,7 @@ final class Shaders {
         int n = Pochoir.couche(); List<Object> portes = Pochoir.finir(n); dessine = n > 0; Rendu.Vu v = Rendu.courant();
         // il vient de changer d'univers : le shader d'avant s'efface pendant que celui d'ici arrive
         float r = n == 0 ? Fondu.reste() : 0; Rendu.Vu a = r > 0 ? Fondu.ancien() : null; String g = v == null ? null : v.glsl; if (a != null && a.glsl != null && a.glsl.equals(g)) r = 0; else if (a != null && a.glsl != null) passe(e, a, n, portes, r);
-        if (g != null) passe(e, v, n, portes, 1 - r); if (n == 0) Regard.dessiner(e);
+        if (g != null) passe(e, v, n, portes, 1 - r); if (n == 0) { Frissons.dessiner(e); Regard.dessiner(e); }
     }
     private static void passe(RenderLevelStageEvent e, Rendu.Vu v, int n, List<Object> portes, float part) {
         if (n > 0 && passes >= PASSES - 1 || !permis()) return; Prog p = prog(v.glsl); if (p.s == null || p.coupe) return; passes++;

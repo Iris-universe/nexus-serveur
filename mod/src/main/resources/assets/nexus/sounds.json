@@ -588,5 +588,10 @@
 "sounds": [
 "nexus:faille/ferme"
 ]
+},
+"frisson.coeur": {
+"sounds": [
+"nexus:frisson/coeur"
+]
 }
 }
