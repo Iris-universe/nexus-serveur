@@ -1,11 +1,13 @@
 {
  "format": 1,
  "id": "premier-cubion",
- "rang": 1,
+ "theme": "debuter",
+ "rang": 2,
  "image": "cubion",
  "titre": {"fr": "Ton premier cubion"},
  "resume": {"fr": "Une cage, un bouton, une lampe : ta première machine tient dans la main."},
  "sujets": ["nexus:cubion", "nexus:bion_interface", "nexus:face_rgb", "atelier:face-couleur"],
+ "ensuite": ["prendre", "connecteur", "faces"],
  "sol": {"de": [-1, -1], "a": [1, 1]},
  "vue": {"vers": [0.5, 0.07, 0.5], "loin": 0.55, "tour": -28, "haut": 24},
  "etapes": [

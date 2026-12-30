@@ -1,0 +1,31 @@
+{
+ "format": 1,
+ "id": "tablette",
+ "theme": "portes",
+ "rang": 1,
+ "image": "tablette",
+ "titre": {"fr": "La porte de poche"},
+ "resume": {"fr": "Une minute pour aller voir ailleurs."},
+ "sujets": ["nexus:tablette"],
+ "ensuite": ["portail-electrique", "faille"],
+ "sol": {"de": [-3, -4], "a": [4, 4]},
+ "vue": {"vers": [0.5, 1.1, 0], "loin": 6.2, "tour": -32, "haut": 12},
+ "etapes": [
+  {"texte": {"fr": "Prends une tablette en main, clic droit, et choisis où aller."}, "dure": 4, "gestes": [
+   {"quand": 0.2, "fait": "pose", "nom": "joueur", "bloc": [0, 0, -3], "forme": "joueur"},
+   {"quand": 1.2, "fait": "clic", "bouton": "droit", "sur": "joueur", "avec": "nexus:tablette"},
+   {"quand": 2.1, "fait": "mot", "sur": "joueur", "texte": {"fr": "l'End"}, "dure": 1.6}
+  ]},
+  {"texte": {"fr": "Une porte s'ouvre devant toi. Tu vois l'autre côté avant d'y aller."}, "dure": 4.2, "gestes": [
+   {"quand": 0.3, "fait": "passage", "nom": "porte", "ou": [0.5, 1.2, 0.5], "taille": [1.4, 2.4], "monde": "neant", "en": 1},
+   {"quand": 0.6, "fait": "vue", "loin": 5.4, "tour": -24, "haut": 8, "en": 2.4}
+  ]},
+  {"texte": {"fr": "Passe en marchant. Tu peux revenir par la même porte."}, "dure": 4, "gestes": [
+   {"quand": 0.2, "fait": "bouge", "noms": ["joueur"], "de": [0, 0, 3.3], "en": 2.2},
+   {"quand": 2.4, "fait": "retire", "noms": ["joueur"], "vers": "bas", "loin": 0, "en": 0.1}
+  ]},
+  {"texte": {"fr": "Au bout de 60 secondes, elle se referme."}, "dure": 3.4, "gestes": [
+   {"quand": 1, "fait": "ferme", "nom": "porte", "en": 1}
+  ]}
+ ]
+}

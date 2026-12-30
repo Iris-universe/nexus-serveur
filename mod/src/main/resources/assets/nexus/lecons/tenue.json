@@ -1,0 +1,34 @@
+{
+ "format": 1,
+ "id": "tenue",
+ "theme": "porter",
+ "rang": 1,
+ "image": "tenue-veste",
+ "titre": {"fr": "Une veste à bions"},
+ "resume": {"fr": "Clipse, enfile, et tout marche sur toi."},
+ "sujets": ["atelier:tenue-veste", "atelier:tenue-pantalon", "atelier:tenue-capuche", "atelier:tenue-complete", "atelier:bion-visiere", "atelier:cerveau-pi"],
+ "ensuite": ["turbine", "presence"],
+ "sol": {"de": [-1, -1], "a": [2, 2]},
+ "vue": {"vers": [0.5, 0.35, 0.5], "loin": 1.9, "tour": -24, "haut": 14},
+ "etapes": [
+  {"texte": {"fr": "Pose la veste : elle est couverte de connecteurs."}, "dure": 3.6, "gestes": [
+   {"quand": 0.2, "fait": "pose", "nom": "veste", "bloc": [0, 0, 0], "machine": "atelier:tenue-complete", "seulement": [0]}
+  ]},
+  {"texte": {"fr": "Des batteries, un chauffage et son bion 12 volts : elle te tient chaud."}, "dure": 4.4, "gestes": [
+   {"quand": 0.2, "fait": "pose", "nom": "bat", "bloc": [0, 0, 0], "machine": "atelier:tenue-complete", "seulement": [1, 2], "un_par_un": 0.4, "depuis": "nord"},
+   {"quand": 1.2, "fait": "pose", "nom": "chaud", "bloc": [0, 0, 0], "machine": "atelier:tenue-complete", "seulement": [3, 4], "un_par_un": 0.4, "depuis": "nord"},
+   {"quand": 2.4, "fait": "allume", "noms": ["bat", "chaud"]},
+   {"quand": 2.4, "fait": "allume", "noms": ["chaud"]}
+  ]},
+  {"texte": {"fr": "Dans le dos, un cerveau : sans lui, ni capteurs ni visière."}, "dure": 4.2, "gestes": [
+   {"quand": 0, "fait": "vue", "tour": -152, "en": 1.6},
+   {"quand": 1.4, "fait": "pose", "nom": "cerv", "bloc": [0, 0, 0], "machine": "atelier:tenue-complete", "seulement": [8], "depuis": "sud"},
+   {"quand": 2.1, "fait": "pose", "nom": "sol", "bloc": [0, 0, 0], "machine": "atelier:tenue-complete", "seulement": [12], "depuis": "sud"}
+  ]},
+  {"texte": {"fr": "Main vide, clic droit : tu la portes. {key.nexus.tenue|B} montre ce que tu as dessus."}, "dure": 4.6, "gestes": [
+   {"quand": 0, "fait": "vue", "tour": -24, "en": 1.6},
+   {"quand": 1.6, "fait": "clic", "bouton": "droit", "sur": "veste"},
+   {"quand": 2.8, "fait": "touche", "texte": "B", "cle": "key.nexus.tenue", "sur": "veste", "dure": 1.6}
+  ]}
+ ]
+}

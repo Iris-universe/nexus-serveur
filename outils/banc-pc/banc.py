@@ -13,12 +13,15 @@ import argparse, json, math, os, re, shutil, socket, struct, subprocess, sys, ti
 from pathlib import Path
 R = Path(__file__).resolve().parents[2]; T = Path(os.environ.get("BANC_T", "/tmp/banc-pc")); S = T / "serveur"; NF = Path("/tmp/nexus-inst/serveur"); PORT, RC = 26690, 26691; RCL = int(os.environ.get("BANC_RC", RC)); LOCAL = {0: RCL, 5: RCL + 55}; L = "/home/xb/nexus-banc"; Y = 150
 JAVA = "/usr/lib/jvm/java-21-openjdk-amd64/bin/java"; C = "nexus-banc-x"
+QUI = os.environ.get("QUI", "Essai")   # le joueur dont on tient la main ; le deuxième (« Ami ») a son conteneur et son dossier : essai-heure.py ami
 # port : comme vu de la machine d'essai ; par le tunnel, il est décalé d'autant que RCL ; RCL + 5 est un vrai service du VPS, d’où LOCAL
 def rcon(*cmds, port=None):
+    import fcntl; v = open("/tmp/nexus-rcon.verrou", "a"); fcntl.flock(v, fcntl.LOCK_EX); cmds = [c.replace("Essai", QUI) for c in cmds]   # deux consoles à la fois mélangent leurs réponses
     s = socket.create_connection(("127.0.0.1", LOCAL[(port or RC) - RC]), 20); s.settimeout(90); f = s.makefile("rb"); r = []
     def env(t, x): b = struct.pack("<ii", 1, t) + x.encode() + b"\0\0"; s.sendall(struct.pack("<i", len(b)) + b); return f.read(struct.unpack("<i", f.read(4))[0])[8:-2].decode("utf8", "replace")
     env(3, "essai"); r = [env(2, c) for c in cmds]; s.close(); return r
-def la(cmd, **k): return subprocess.run(["portable", cmd], capture_output=True, text=True, **k).stdout
+ICI = bool(os.environ.get("ICI"))   # le programme tourne déjà sur le PC d'essai
+def la(cmd, **k): return subprocess.run(["bash", "-c", cmd] if ICI else ["portable", cmd], capture_output=True, text=True, **k).stdout
 SCENES = {"vide": ("minecraft:the_end", 500.5, 80, 500.5, 0, 0), "terrain": ("minecraft:overworld", 0.5, 130, 0.5, 180, 18), "marche": ("minecraft:overworld", 0.5, 130, 0.5, 180, 18), "base": ("minecraft:overworld", 230.5, Y, 165.5, 0, 12), "betes": ("minecraft:overworld", 400.5, Y + 3, 183.5, 0, 15), "porte": ("minecraft:overworld", 600.5, Y, 205.5, 180, 0), "porte-pres": ("minecraft:overworld", 590.5, Y, 202.3, 180, 0), "telephone": ("minecraft:overworld", 0.5, 130, 0.5, 180, 18), "usine": ("minecraft:overworld", 610.5, Y, 205.5, 180, 0), "usine-dedans": ("minecraft:overworld", 610.5, Y, 201.4, 180, 0), "tablette": ("minecraft:overworld", 0.5, 130, 0.5, 180, 18), "pions": ("minecraft:overworld", 800.5, Y + 2, 180.5, 0, 10)}
 def aller(n, yaw=None): d, x, y, z, w, p = SCENES[n]; return f"execute in {d} run tp Essai {x} {y} {z} {w if yaw is None else yaw} {p}"
 def preparer(mods):

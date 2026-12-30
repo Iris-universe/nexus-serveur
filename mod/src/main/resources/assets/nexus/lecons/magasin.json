@@ -1,11 +1,13 @@
 {
  "format": 1,
  "id": "magasin",
- "rang": 3,
+ "theme": "debuter",
+ "rang": 1,
  "image": "magasin",
  "titre": {"fr": "Commander au magasin"},
  "resume": {"fr": "Une borne, un panier, et un vaisseau qui livre."},
  "sujets": ["nexus:magasin"],
+ "ensuite": ["premier-cubion", "petite-mine"],
  "sol": {"de": [-2, -3], "a": [3, 3]},
  "vue": {"vers": [0.5, 0.7, -0.2], "loin": 4.6, "tour": -32, "haut": 20},
  "etapes": [

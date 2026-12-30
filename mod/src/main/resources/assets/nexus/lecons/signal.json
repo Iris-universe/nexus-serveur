@@ -1,0 +1,52 @@
+{
+ "format": 1,
+ "id": "signal",
+ "theme": "assembler",
+ "rang": 3,
+ "image": "bion_interface",
+ "titre": {"fr": "Un signal allume tout"},
+ "resume": {"fr": "Ce qui se touche s'allume ensemble, de cubion en cubion."},
+ "sujets": ["nexus:bion_interface", "nexus:bion_micro", "nexus:bion_nfc", "#capteurs"],
+ "ensuite": ["presence", "redstone", "sans-fil"],
+ "sol": {"de": [-1, -1], "a": [2, 2]},
+ "vue": {"vers": [0.45, 0.09, 0.5], "loin": 0.85, "tour": -26, "haut": 24},
+ "etapes": [
+  {"texte": {"fr": "Des cubions qui se touchent ne font qu'une machine."}, "dure": 4, "gestes": [
+   {"quand": 0.1, "fait": "pose", "nom": "c0", "bloc": [0, 0, 0], "id": "cubion", "c": [20, 0, 28], "rot": 8},
+   {"quand": 0.3, "fait": "pose", "nom": "l0", "bloc": [0, 0, 0], "id": "face_rgb", "c": [20, 0, 28], "rot": 8, "depuis": "nord"},
+   {"quand": 0.44999999999999996, "fait": "pose", "nom": "c1", "bloc": [0, 0, 0], "id": "cubion", "c": [28, 0, 28], "rot": 8},
+   {"quand": 0.6499999999999999, "fait": "pose", "nom": "l1", "bloc": [0, 0, 0], "id": "face_rgb", "c": [28, 0, 28], "rot": 8, "depuis": "nord"},
+   {"quand": 0.7999999999999999, "fait": "pose", "nom": "c2", "bloc": [0, 0, 0], "id": "cubion", "c": [36, 0, 28], "rot": 8},
+   {"quand": 1.0, "fait": "pose", "nom": "l2", "bloc": [0, 0, 0], "id": "face_rgb", "c": [36, 0, 28], "rot": 8, "depuis": "nord"},
+   {"quand": 1.15, "fait": "pose", "nom": "c3", "bloc": [0, 0, 0], "id": "cubion", "c": [44, 0, 28], "rot": 8},
+   {"quand": 1.3499999999999999, "fait": "pose", "nom": "l3", "bloc": [0, 0, 0], "id": "face_rgb", "c": [44, 0, 28], "rot": 8, "depuis": "nord"}
+  ]},
+  {"texte": {"fr": "Un bouton sur l'un d'eux : le signal passe de cage en cage."}, "dure": 4.2, "gestes": [
+   {"quand": 0.1, "fait": "pose", "nom": "bouton", "bloc": [0, 0, 0], "id": "bion_interface", "c": [47, 8, 31], "rot": 8, "depuis": "haut"},
+   {"quand": 1.2, "fait": "clic", "bouton": "droit", "sur": "bouton"},
+   {"quand": 1.7, "fait": "allume", "noms": ["bouton"], "lueur": "#ffe2b0"},
+   {"quand": 1.7, "fait": "courant", "par": [[0.75, 0.14, 0.5], [0.75, 0.07, 0.5], [0.35, 0.07, 0.5]], "dure": 0.9},
+   {"quand": 1.7, "fait": "allume", "noms": ["l3"], "lueur": "#ffe2b0"},
+   {"quand": 1.92, "fait": "allume", "noms": ["l2"], "lueur": "#ffe2b0"},
+   {"quand": 2.14, "fait": "allume", "noms": ["l1"], "lueur": "#ffe2b0"},
+   {"quand": 2.36, "fait": "allume", "noms": ["l0"], "lueur": "#ffe2b0"}
+  ]},
+  {"texte": {"fr": "Un micro fait pareil : un bruit, et tout s'allume deux secondes."}, "dure": 5, "gestes": [
+   {"quand": 0.1, "fait": "eteint", "noms": ["bouton", "l0", "l1", "l2", "l3"]},
+   {"quand": 0.4, "fait": "pose", "nom": "micro", "bloc": [0, 0, 0], "id": "bion_micro", "c": [22, 8, 30], "rot": 8, "depuis": "haut"},
+   {"quand": 1.5, "fait": "mot", "sur": "micro", "texte": {"fr": "clap !"}, "dure": 1.2},
+   {"quand": 1.9, "fait": "allume", "noms": ["l0"], "lueur": "#ffe2b0"},
+   {"quand": 2.05, "fait": "allume", "noms": ["l1"], "lueur": "#ffe2b0"},
+   {"quand": 2.1999999999999997, "fait": "allume", "noms": ["l2"], "lueur": "#ffe2b0"},
+   {"quand": 2.3499999999999996, "fait": "allume", "noms": ["l3"], "lueur": "#ffe2b0"},
+   {"quand": 1.9, "fait": "allume", "noms": ["micro"]},
+   {"quand": 3.9, "fait": "eteint", "noms": ["micro", "l0", "l1", "l2", "l3"]}
+  ]},
+  {"texte": {"fr": "Écarte un cubion : la chaîne est coupée là."}, "dure": 4.2, "gestes": [
+   {"quand": 0.3, "fait": "bouge", "noms": ["c3", "l3", "bouton"], "de": [0.12, 0, 0], "en": 0.7},
+   {"quand": 1.4, "fait": "clic", "bouton": "droit", "sur": "bouton"},
+   {"quand": 1.9, "fait": "allume", "noms": ["bouton", "l3"], "lueur": "#ffe2b0"},
+   {"quand": 2.2, "fait": "fleche", "de": [0.77, 0.25, 0.45], "a": [0.77, 0.07, 0.45], "dure": 1.6}
+  ]}
+ ]
+}

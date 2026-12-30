@@ -1,0 +1,33 @@
+{
+ "format": 1,
+ "id": "curseur",
+ "theme": "capteurs",
+ "rang": 2,
+ "image": "bion-curseur",
+ "titre": {"fr": "Doser une lampe"},
+ "resume": {"fr": "Un curseur donne une valeur, et la lampe suit."},
+ "sujets": ["atelier:bion-curseur", "atelier:bion-molette", "atelier:bion-joystick", "atelier:lampe-variable", "atelier:lampe", "#controles"],
+ "ensuite": ["presence", "signal", "interrupteur"],
+ "sol": {"de": [-1, -1], "a": [1, 1]},
+ "vue": {"vers": [0.5, 0.08, 0.5], "loin": 0.62, "tour": -24, "haut": 24},
+ "etapes": [
+  {"texte": {"fr": "Une batterie et une lampe, de chaque côté d'un cubion."}, "dure": 4, "gestes": [
+   {"quand": 0.1, "fait": "pose", "nom": "cage", "bloc": [0, 0, 0], "machine": "atelier:lampe-variable", "seulement": [1]},
+   {"quand": 0.8, "fait": "pose", "nom": "bat", "bloc": [0, 0, 0], "machine": "atelier:lampe-variable", "seulement": [0], "depuis": "ouest"},
+   {"quand": 1.6, "fait": "pose", "nom": "lampe", "bloc": [0, 0, 0], "machine": "atelier:lampe-variable", "seulement": [3], "depuis": "est"},
+   {"quand": 2.3, "fait": "allume", "noms": ["bat"]}
+  ]},
+  {"texte": {"fr": "Un bion curseur devant : clique où tu veux le mettre."}, "dure": 4, "gestes": [
+   {"quand": 0.2, "fait": "pose", "nom": "cur", "bloc": [0, 0, 0], "machine": "atelier:lampe-variable", "seulement": [2], "depuis": "nord"},
+   {"quand": 1.4, "fait": "clic", "bouton": "droit", "sur": "cur"},
+   {"quand": 1.9, "fait": "allume", "noms": ["cur"]},
+   {"quand": 1.9, "fait": "allume", "noms": ["lampe"], "lueur": "#6b5a3c"}
+  ]},
+  {"texte": {"fr": "Plus loin, la lampe brille plus fort. La molette marche aussi."}, "dure": 4.2, "gestes": [
+   {"quand": 0.4, "fait": "clic", "bouton": "droit", "ou": [0.55, 0.06, 0.42]},
+   {"quand": 0.9, "fait": "allume", "noms": ["lampe"], "lueur": "#c9a56a"},
+   {"quand": 1.9, "fait": "clic", "bouton": "droit", "ou": [0.58, 0.06, 0.42]},
+   {"quand": 2.4, "fait": "allume", "noms": ["lampe"], "lueur": "#fff0cc"}
+  ]}
+ ]
+}

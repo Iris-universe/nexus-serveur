@@ -186,6 +186,10 @@ public final class Machines extends SavedData {
         if (!(l.getBlockEntity(o.pos()) instanceof CadreBE b)) return false; Posee p = b.trouver(o); if (p == null) return false; if (Espace.est(l)) return !couvert(l, b, p); if ((p.pose.bion().plaque() ? p.pose.dir() : Rot.tourner(p.pose.rot(), Direction.UP)) != Direction.UP || !ciel(l, o.pos())) return false; AABB a = p.pose.boite();
         if (couvre(b, p, a, a.maxY)) return false; int haut = l.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, o.pos().getX(), o.pos().getZ()); for (var q = o.pos().mutable().move(Direction.UP); q.getY() < haut; q.move(Direction.UP)) if (l.getBlockState(q).getBlock() instanceof CadreBlock && l.getBlockEntity(q) instanceof CadreBE c && couvre(c, null, a, 0)) return false; return true;
     }
+    /** On vient de poser ou d'ôter un bloc contre celui-ci : ses panneaux ont pu passer à l'ombre, ou en sortir. */
+    static void ombre(ServerLevel l, CadreBE b) {
+        for (Posee p : b.poses()) { Role r = Univers.role(p.pose.id()); if (r == null || !r.soleil) continue; Borne o = Borne.de(b.getBlockPos(), p.pose); Courant c = Courant.de(l); var n = c.noeud(o); if (n != null && soleil(l, o) != n.ciel) c.ciel(n); }
+    }
     /** Dans le vide le soleil vient de partout où rien ne le cache : un bloc plein collé devant sa face, ou une pièce posée dessus. */
     private static boolean couvert(ServerLevel l, CadreBE b, Posee p) { Direction d = p.pose.bion().plaque() ? p.pose.dir() : Rot.tourner(p.pose.rot(), Direction.UP); BlockPos q = b.getBlockPos().relative(d); if (l.isLoaded(q) && l.getBlockState(q).canOcclude()) return true; for (Posee o : b.poses()) if (o != p && !o.pose.cage() && p.pose.touche(o.pose, d, 0)) return true; return false; }
     private static boolean couvre(CadreBE b, Posee sauf, AABB a, double y) { for (Posee q : b.poses()) { AABB c = q.pose.boite(); if (q != sauf && !q.pose.cage() && c.minY >= y - 1e-4 && c.minX < a.maxX - 1e-3 && c.maxX > a.minX + 1e-3 && c.minZ < a.maxZ - 1e-3 && c.maxZ > a.minZ + 1e-3) return true; } return false; }

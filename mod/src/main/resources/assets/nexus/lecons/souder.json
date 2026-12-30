@@ -1,0 +1,39 @@
+{
+ "format": 1,
+ "id": "souder",
+ "theme": "fabriquer",
+ "rang": 5,
+ "image": "fer",
+ "titre": {"fr": "Souder un bion"},
+ "resume": {"fr": "Un fer, un tapis, de l'étain, du courant."},
+ "sujets": ["atelier:fer", "atelier:etain", "atelier:tapis", "atelier:poste-a-souder"],
+ "ensuite": ["etabli", "imprimer"],
+ "sol": {"de": [-1, -1], "a": [2, 2]},
+ "vue": {"vers": [0.5, 0.06, 0.5], "loin": 0.62, "tour": -26, "haut": 30},
+ "etapes": [
+  {"texte": {"fr": "Un tapis, un fer, un tube d'étain, une batterie juste à côté."}, "dure": 4.6, "gestes": [
+   {"quand": 0.1, "fait": "pose", "nom": "tapis", "bloc": [0, 0, 0], "machine": "atelier:poste-a-souder", "seulement": [0]},
+   {"quand": 0.8, "fait": "pose", "nom": "fer", "bloc": [0, 0, 0], "machine": "atelier:poste-a-souder", "seulement": [1]},
+   {"quand": 1.5, "fait": "pose", "nom": "etain", "bloc": [0, 0, 0], "machine": "atelier:poste-a-souder", "seulement": [2]},
+   {"quand": 2.2, "fait": "pose", "nom": "bat", "bloc": [0, 0, 0], "machine": "atelier:poste-a-souder", "seulement": [3], "depuis": "est"},
+   {"quand": 3, "fait": "allume", "noms": ["bat"]}
+  ]},
+  {"texte": {"fr": "Clic droit sur le fer : choisis quoi assembler, avec tes composants."}, "dure": 4, "gestes": [
+   {"quand": 0.6, "fait": "clic", "bouton": "droit", "sur": "fer"},
+   {"quand": 1.4, "fait": "jette", "id": "minecraft:copper_ingot", "par": [[0.5, 0.3, 0.2], [0.5, 0.03, 0.44]], "dure": 0.8, "petit": true}
+  ]},
+  {"texte": {"fr": "Touche chaque point : ça fume un peu, et ça tient."}, "dure": 4.6, "gestes": [
+   {"quand": 0, "fait": "vue", "vers": [0.5, 0.04, 0.45], "loin": 0.5, "tour": -20, "haut": 40, "en": 1.2},
+   {"quand": 1, "fait": "clic", "bouton": "gauche", "ou": [0.47, 0.02, 0.42]},
+   {"quand": 1.4, "fait": "eclats", "ou": [0.47, 0.03, 0.42], "couleur": "#c9d2e6", "dure": 0.8},
+   {"quand": 1.9, "fait": "clic", "bouton": "gauche", "ou": [0.5, 0.02, 0.44]},
+   {"quand": 2.3, "fait": "eclats", "ou": [0.5, 0.03, 0.44], "couleur": "#c9d2e6", "dure": 0.8},
+   {"quand": 2.8, "fait": "clic", "bouton": "gauche", "ou": [0.53, 0.02, 0.42]},
+   {"quand": 3.2, "fait": "eclats", "ou": [0.53, 0.03, 0.42], "couleur": "#c9d2e6", "dure": 0.8}
+  ]},
+  {"texte": {"fr": "Tu obtiens une électronique. Avec une coque autour, c'est un bion."}, "dure": 4.2, "gestes": [
+   {"quand": 0, "fait": "vue", "vers": [0.5, 0.05, 0.45], "loin": 0.6, "tour": -26, "haut": 30, "en": 1.2},
+   {"quand": 0.8, "fait": "pose", "nom": "bion", "bloc": [0, 0, 0], "id": "bion_interface", "c": [31, 1, 26], "rot": 8, "en": 0.8}
+  ]}
+ ]
+}

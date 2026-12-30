@@ -50,7 +50,7 @@ public class CadreBlock extends BaseEntityBlock {
     @Override protected void tick(BlockState s, ServerLevel l, BlockPos p, RandomSource r) { if (l.getBlockEntity(p) instanceof CadreBE b) b.rendezVous(); }
     /** De la redstone (pas un autre cubion : eux se parlent par leurs contacts) allume le cubion. */
     @Override protected void neighborChanged(BlockState s, Level l, BlockPos p, Block de, BlockPos ou, boolean m) {
-        if (l instanceof ServerLevel sl && l.getBlockEntity(p) instanceof CadreBE k) { Machines.redstone(k); Chaleur.revoir(sl, k); Automate.reveiller(k); Convoi.reveiller(sl, List.of(p)); }
+        if (l instanceof ServerLevel sl && l.getBlockEntity(p) instanceof CadreBE k) { Machines.redstone(k); Machines.ombre(sl, k); Chaleur.revoir(sl, k); Automate.reveiller(k); Convoi.reveiller(sl, List.of(p)); }
         if (!l.isClientSide && !(de instanceof CadreBlock) && !(l.getBlockState(ou).getBlock() instanceof CadreBlock)
             && l.getSignal(ou, Direction.getNearest(Vec3.atLowerCornerOf(ou.subtract(p)))) > 0 && l.getBlockEntity(p) instanceof CadreBE b && !b.actif()) { Automate.sourde = true; try { b.impulsion(x -> true, 40); } finally { Automate.sourde = false; } }
     }

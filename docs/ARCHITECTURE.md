@@ -246,6 +246,10 @@ Une pièce avec des `accroches` de type `broche` les numérote dans l'ordre : 64
 - Les blocs changent d'état au tick suivant, jamais pendant le calcul : une prise peut commander son propre interrupteur sans boucle.
 - Une machine de plus = des bions (section suivante), jamais un bloc.
 
+### Montrer comment ça marche (`Lecon`, `Lecons`, `client/LeconScene`, capacité `lecon@1`)
+
+Des scènes 3D animées, écrites en données : les mêmes fichiers pour le jeu et pour le site. Celles du mod sont dans ses ressources, celles d'un univers dans `lecons/`, données au joueur à l'entrée. Le format, les bornes, un exemple : [LECONS.md](LECONS.md).
+
 ### Les bions du courant (`Machines`, `outils/pieces-courant.py`, capacité `courant@1`)
 Produire, garder, éclairer, couper sont des rôles de bion, dans la clé `machine` de sa pièce. Montés ensemble, ils font une machine, avec ou sans câble : une batterie et une lampe clipsées suffisent.
 

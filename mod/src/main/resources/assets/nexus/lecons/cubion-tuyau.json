@@ -1,11 +1,13 @@
 {
  "format": 1,
  "id": "cubion-tuyau",
- "rang": 8,
+ "theme": "bouger",
+ "rang": 1,
  "image": "cubion-tuyau",
  "titre": {"fr": "Un cubion qui roule"},
  "resume": {"fr": "Deux faces miroir autour d'un tuyau, et il se déplace tout seul."},
  "sujets": ["nexus:tuyau", "nexus:face_tuyau_a", "nexus:face_tuyau_b", "nexus:cubion_tuyau", "atelier:cubion-tuyau"],
+ "ensuite": ["galerie", "robot"],
  "sol": {"de": [-1, -1], "a": [6, 2]},
  "vue": {"vers": [2.5, 0.9, 0.5], "loin": 6, "tour": -24, "haut": 18},
  "etapes": [

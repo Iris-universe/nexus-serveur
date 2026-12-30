@@ -1,0 +1,4 @@
+#!/bin/bash
+# mesure.sh : le chronomètre et la main du banc (src/mesure) compilés sur le PC d'essai, 5 s, après un compiler.sh ; posés d'office pour le prochain jeu
+set -eo pipefail; cd "$(dirname "$0")"; E=$(portable ssh-cmd); H=$(portable hote); N=$(basename "$(cd ../.. && pwd)"); rsync -a -e "$E" src/mesure/Mesure.java res "$H:nexus-banc/src-$N/mesure/"
+portable "docker run --rm --user \$(id -u):\$(id -g) -v ~/nexus-banc:/g -w /g/src-$N/mesure eclipse-temurin:21-jdk bash -c 'rm -rf o; mkdir o; javac -proc:none -implicit:none -nowarn -encoding UTF-8 --release 21 -cp ../mod/build/moddev/artifacts/neoforge-21.1.268.jar:\$(find /g/gradle/caches/modules-2 -name \"*.jar\" ! -name \"*sources*\" | tr \"\\n\" :) -d o Mesure.java 2>&1 | grep -E \"error|Mesure\" ; cp -r res/. o/; jar cf /g/outils/mesure.jar -C o . && ls -la /g/outils/mesure.jar'"

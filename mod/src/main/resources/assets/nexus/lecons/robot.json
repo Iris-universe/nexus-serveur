@@ -1,11 +1,13 @@
 {
  "format": 1,
  "id": "robot",
- "rang": 9,
+ "theme": "bouger",
+ "rang": 2,
  "image": "m-robot-a-roues",
  "titre": {"fr": "Un robot sur roues"},
  "resume": {"fr": "Un châssis, quatre roues, une batterie, un capteur : il avance et contourne."},
  "sujets": ["atelier:chassis-robot", "atelier:roue-motrice", "atelier:roue-folle", "atelier:bion-distance", "atelier:robot-a-roues"],
+ "ensuite": ["robot-bras", "drone"],
  "sol": {"de": [-2, -4], "a": [4, 2]},
  "vue": {"vers": [0.5, 0.1, 0.5], "loin": 0.62, "tour": -38, "haut": 24},
  "etapes": [
@@ -26,7 +28,7 @@
   ]},
   {"texte": {"fr": "Appuie : il part tout droit."}, "dure": 4, "gestes": [
    {"quand": 0.3, "fait": "clic", "bouton": "droit", "sur": "bouton"},
-   {"quand": 0.6, "fait": "allume", "noms": ["capteur", "bouton", "pile"]},
+   {"quand": 0.6, "fait": "allume", "noms": ["bouton", "pile"]},
    {"quand": 1, "fait": "vue", "vers": [0.6, 0.2, -0.9], "loin": 3.4, "tour": -148, "haut": 27, "en": 1.6},
    {"quand": 0.6, "fait": "pose", "nom": "mur", "bloc": [0, 0, -3], "jeu": "minecraft:oak_planks"},
    {"quand": 1, "fait": "anime", "noms": ["r1", "r2"], "dure": 1.8},
@@ -37,7 +39,7 @@
    {"quand": 1, "fait": "tourne", "noms": ["chassis", "r1", "r2", "folles", "cage", "pile", "capteur", "bouton"], "pivot": [0.5, 0, 0.5], "axe": "y", "deg": -90, "en": 0.6},
    {"quand": 1, "fait": "anime", "noms": ["r1", "r2"], "dure": 4},
    {"quand": 1.8, "fait": "bouge", "noms": ["chassis", "r1", "r2", "folles", "cage", "pile", "capteur", "bouton"], "de": [1, 0, 0], "en": 0.9},
-    {"quand": 2.4, "fait": "vue", "vers": [1.2, 0.2, -2.1], "loin": 3.4, "tour": -166, "haut": 30, "en": 2},
+   {"quand": 2.4, "fait": "vue", "vers": [1.2, 0.2, -2.1], "loin": 3.4, "tour": -166, "haut": 30, "en": 2},
    {"quand": 2.9, "fait": "tourne", "noms": ["chassis", "r1", "r2", "folles", "cage", "pile", "capteur", "bouton"], "pivot": [0.5, 0, 0.5], "axe": "y", "deg": 90, "en": 0.6},
    {"quand": 3.6, "fait": "bouge", "noms": ["chassis", "r1", "r2", "folles", "cage", "pile", "capteur", "bouton"], "de": [0, 0, -1.8], "en": 1.6}
   ]}

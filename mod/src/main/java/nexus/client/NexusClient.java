@@ -32,7 +32,7 @@ import nexus.*;
 
 @Mod(value = "nexus", dist = Dist.CLIENT)
 public class NexusClient {
-    static final List<String> DECORS = List.of("vaisseau", "cubion_tuyau");
+    static final List<String> DECORS = List.of("vaisseau", "cubion_tuyau", "colis");
     static final KeyMapping ZOOM = new KeyMapping("key.nexus.zoom", InputConstants.KEY_C, "key.categories.nexus"), REGARDER = new KeyMapping("key.nexus.regarder", InputConstants.KEY_V, "key.categories.nexus"), QUART = new KeyMapping("key.nexus.quart", InputConstants.KEY_R, "key.categories.nexus");
     /** 1 = vue normale. */
     private static float zoom = 1; private static double finesse = 1;
@@ -41,7 +41,7 @@ public class NexusClient {
     private static boolean tenu;
 
     public NexusClient(IEventBus bus, net.neoforged.fml.ModContainer mod) {
-        nexus.pions.client.Arrivee.brancher(bus, NeoForge.EVENT_BUS); mod.registerConfig(net.neoforged.fml.config.ModConfig.Type.CLIENT, Rendu.SPEC); mod.registerExtensionPoint(net.neoforged.neoforge.client.gui.IConfigScreenFactory.class, net.neoforged.neoforge.client.gui.ConfigurationScreen::new); Rendu.brancher(NeoForge.EVENT_BUS); nexus.client.aisance.Aisance.brancher(NeoForge.EVENT_BUS, Rendu.SPEC); Fondu.brancher(NeoForge.EVENT_BUS); Shaders.brancher(NeoForge.EVENT_BUS); Ressentis.brancher(NeoForge.EVENT_BUS); bus.addListener((net.neoforged.neoforge.client.event.sound.SoundEngineLoadEvent e) -> Oreille.neuf()); bus.addListener(Regard::nuanceur); NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.GameShuttingDownEvent e) -> Shaders.quitter());
+        nexus.pions.client.Arrivee.brancher(bus, NeoForge.EVENT_BUS); LeconTouche.brancher(bus, NeoForge.EVENT_BUS); mod.registerConfig(net.neoforged.fml.config.ModConfig.Type.CLIENT, Rendu.SPEC); mod.registerExtensionPoint(net.neoforged.neoforge.client.gui.IConfigScreenFactory.class, net.neoforged.neoforge.client.gui.ConfigurationScreen::new); Rendu.brancher(NeoForge.EVENT_BUS); nexus.client.aisance.Aisance.brancher(NeoForge.EVENT_BUS, Rendu.SPEC); Fondu.brancher(NeoForge.EVENT_BUS); Shaders.brancher(NeoForge.EVENT_BUS); Ressentis.brancher(NeoForge.EVENT_BUS); bus.addListener((net.neoforged.neoforge.client.event.sound.SoundEngineLoadEvent e) -> Oreille.neuf()); bus.addListener(Regard::nuanceur); NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.GameShuttingDownEvent e) -> Shaders.quitter());
         bus.addListener((ModelEvent.RegisterAdditional e) -> {
             for (var b : Catalogue.BIONS.values()) if (b.surGrille()) { e.register(CadreModele.lieu(b.id())); if (!b.id().equals("cubion") && b.leds() == 0) e.register(CadreModele.lieu(b.id() + "_on")); }
             for (String d : DECORS) e.register(CadreModele.lieu(d));
@@ -142,7 +142,7 @@ public class NexusClient {
         if (t == null || !t.ok()) return InteractionResult.FAIL;
         aPoser = new Reseau.Poser(t.pos(), t.pose()); pose = true; return InteractionResult.SUCCESS;
     }
-    private static Posee vise(BlockHitResult h) {
+    static Posee vise(BlockHitResult h) {
         Minecraft mc = Minecraft.getInstance();
         return mc.level.getBlockEntity(h.getBlockPos()) instanceof CadreBE b ? b.vise(h.getLocation().subtract(Vec3.atLowerCornerOf(h.getBlockPos())), CadreBlock.enMain(mc.player)) : null;
     }

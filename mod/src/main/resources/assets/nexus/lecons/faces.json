@@ -1,0 +1,36 @@
+{
+ "format": 1,
+ "id": "faces",
+ "theme": "assembler",
+ "rang": 2,
+ "image": "face-ecran",
+ "titre": {"fr": "Six côtés, six métiers"},
+ "resume": {"fr": "Une face ferme un côté du cubion et y fait une chose."},
+ "sujets": ["nexus:face_rgb", "atelier:face-ecran", "atelier:face-solaire", "atelier:face-hp", "atelier:face-ventilo", "nexus:cubion"],
+ "ensuite": ["signal", "fondre"],
+ "sol": {"de": [-1, -1], "a": [1, 1]},
+ "vue": {"vers": [0.5, 0.07, 0.5], "loin": 0.55, "tour": -32, "haut": 24},
+ "etapes": [
+  {"texte": {"fr": "Une face se clipse sur un côté. Ici, un écran."}, "dure": 3.6, "gestes": [
+   {"quand": 0.1, "fait": "pose", "nom": "cage", "bloc": [0, 0, 0], "id": "cubion", "c": [28, 0, 28], "rot": 8},
+   {"quand": 1.1, "fait": "pose", "nom": "ecran", "bloc": [0, 0, 0], "id": "atelier:face-ecran", "c": [28, 0, 28], "rot": 8, "depuis": "nord"}
+  ]},
+  {"texte": {"fr": "Un haut-parleur à côté, un ventilateur en face."}, "dure": 4, "gestes": [
+   {"quand": 0.3, "fait": "pose", "nom": "hp", "bloc": [0, 0, 0], "id": "atelier:face-hp", "c": [28, 0, 28], "rot": 16, "depuis": "ouest"},
+   {"quand": 1.3, "fait": "pose", "nom": "vent", "bloc": [0, 0, 0], "id": "atelier:face-ventilo", "c": [35, 0, 28], "rot": 20, "depuis": "est"},
+   {"quand": 0, "fait": "vue", "tour": -44, "en": 1.2}
+  ]},
+  {"texte": {"fr": "Le milieu reste libre : une batterie y tient, et nourrit toutes les faces."}, "dure": 4.4, "gestes": [
+   {"quand": 0, "fait": "vue", "tour": -30, "haut": 44, "en": 1.2},
+   {"quand": 1.1, "fait": "pose", "nom": "bat", "bloc": [0, 0, 0], "id": "atelier:batterie", "c": [29, 1, 30], "rot": 8, "depuis": "haut"},
+   {"quand": 1.9, "fait": "allume", "noms": ["bat", "ecran"]},
+   {"quand": 1.9, "fait": "allume", "noms": ["ecran"], "lueur": "#9fd8ff"},
+   {"quand": 1.9, "fait": "anime", "noms": ["vent"], "dure": 99}
+  ]},
+  {"texte": {"fr": "Une face solaire dessus. Il en va une par côté, donc six au plus."}, "dure": 4.2, "gestes": [
+   {"quand": 0, "fait": "vue", "tour": -34, "haut": 26, "en": 1.4},
+   {"quand": 0.8, "fait": "pose", "nom": "sol", "bloc": [0, 0, 0], "id": "atelier:face-solaire", "c": [28, 7, 28], "rot": 4, "depuis": "haut"},
+   {"quand": 1.8, "fait": "entoure", "sur": "cage", "dure": 2}
+  ]}
+ ]
+}

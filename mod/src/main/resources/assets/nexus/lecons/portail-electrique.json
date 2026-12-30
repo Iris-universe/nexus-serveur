@@ -1,11 +1,13 @@
 {
  "format": 1,
  "id": "portail-electrique",
- "rang": 6,
+ "theme": "portes",
+ "rang": 2,
  "image": "m-portail-electrique",
  "titre": {"fr": "Le portail électrique"},
  "resume": {"fr": "Un cadre, du courant, une destination. Il s'ouvre quand l'autre côté est prêt."},
  "sujets": ["nexus:anneau", "atelier:pupitre", "atelier:portail-electrique"],
+ "ensuite": ["faille", "tablette"],
  "sol": {"de": [-1, -4], "a": [6, 3]},
  "vue": {"vers": [2.5, 2.3, 0.5], "loin": 9.4, "tour": -26, "haut": 12},
  "etapes": [

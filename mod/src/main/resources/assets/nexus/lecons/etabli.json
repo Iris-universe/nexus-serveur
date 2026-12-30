@@ -1,0 +1,31 @@
+{
+ "format": 1,
+ "id": "etabli",
+ "theme": "fabriquer",
+ "rang": 6,
+ "image": "etabli",
+ "titre": {"fr": "Inventer un bion"},
+ "resume": {"fr": "L'établi dessine, essaie et fabrique."},
+ "sujets": ["atelier:etabli", "atelier:coque-bion"],
+ "ensuite": ["souder", "imprimer"],
+ "sol": {"de": [-1, -1], "a": [2, 2]},
+ "vue": {"vers": [0.5, 0.05, 0.5], "loin": 0.55, "tour": -28, "haut": 30},
+ "etapes": [
+  {"texte": {"fr": "Pose l'établi, clic droit : tu dessines ton bion au millimètre."}, "dure": 4.2, "gestes": [
+   {"quand": 0.2, "fait": "pose", "nom": "etabli", "bloc": [0, 0, 0], "id": "atelier:etabli", "c": [24, 0, 24], "rot": 8},
+   {"quand": 1.4, "fait": "clic", "bouton": "droit", "sur": "etabli"}
+  ]},
+  {"texte": {"fr": "Choisis ses pièces, puis ce qu'il fait : des blocs à relier, sans code."}, "dure": 4.2, "gestes": [
+   {"quand": 0.4, "fait": "mot", "sur": "etabli", "texte": {"fr": "Quand… il fait…"}, "dure": 2.6}
+  ]},
+  {"texte": {"fr": "« Essayer » pose un prototype sur l'établi. C'est gratuit."}, "dure": 4, "gestes": [
+   {"quand": 0.5, "fait": "pose", "nom": "proto", "bloc": [0, 0, 0], "id": "bion_interface", "c": [31, 1, 31], "rot": 8},
+   {"quand": 1.8, "fait": "clic", "bouton": "droit", "sur": "proto"},
+   {"quand": 2.2, "fait": "allume", "noms": ["proto"], "lueur": "#ffe2b0"}
+  ]},
+  {"texte": {"fr": "Quand il te plaît, tu le fabriques avec de vrais composants."}, "dure": 4, "gestes": [
+   {"quand": 0.2, "fait": "retire", "noms": ["proto"], "vers": "haut", "loin": 0.2, "en": 0.5},
+   {"quand": 1, "fait": "pose", "nom": "vrai", "bloc": [0, 0, 0], "id": "atelier:bion-bouton", "c": [31, 1, 31], "rot": 8}
+  ]}
+ ]
+}

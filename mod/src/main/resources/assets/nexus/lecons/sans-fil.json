@@ -1,0 +1,38 @@
+{
+ "format": 1,
+ "id": "sans-fil",
+ "theme": "donnees",
+ "rang": 2,
+ "image": "face-sans-fil",
+ "titre": {"fr": "Reliées pour toujours"},
+ "resume": {"fr": "Deux faces sans fil appairées agissent comme si elles se touchaient."},
+ "sujets": ["atelier:face-sans-fil", "atelier:faces-sans-fil"],
+ "ensuite": ["radio", "signal"],
+ "sol": {"de": [-1, -1], "a": [3, 2]},
+ "vue": {"vers": [0.5, 0.06, 0.5], "loin": 0.6, "tour": -24, "haut": 24},
+ "etapes": [
+  {"texte": {"fr": "Une face sans fil sur chaque batterie. D'un côté un bouton, de l'autre une lampe."}, "dure": 4.6, "gestes": [
+   {"quand": 0.1, "fait": "pose", "nom": "a", "bloc": [0, 0, 0], "machine": "atelier:faces-sans-fil", "seulement": [0, 1, 2], "un_par_un": 0.4},
+   {"quand": 1.3, "fait": "vue", "vers": [0.97, 0.12, 0.5], "loin": 1.75, "tour": -22, "haut": 22, "en": 1.4},
+   {"quand": 2.2, "fait": "pose", "nom": "b", "bloc": [-2, 0, 0], "machine": "atelier:faces-sans-fil", "seulement": [3, 4, 5], "un_par_un": 0.3},
+   {"quand": 3.6, "fait": "allume", "noms": ["a", "b"]},
+   {"quand": 3.61, "fait": "eteint", "noms": ["a", "b"]}
+  ]},
+  {"texte": {"fr": "Colle-les une fois, face à face : elles sont reliées."}, "dure": 4.4, "gestes": [
+   {"quand": 0, "fait": "vue", "vers": [0.45, 0.05, 0.45], "loin": 0.6, "tour": -74, "haut": 30, "en": 1.4},
+   {"quand": 0.2, "fait": "tourne", "noms": ["b"], "axe": "y", "deg": 180, "pivot": [1.4219, 0, 0.5], "en": 0.8},
+   {"quand": 0.2, "fait": "bouge", "noms": ["b"], "de": [-1, 0, -0.094], "en": 1.4},
+   {"quand": 2, "fait": "courant", "par": [[0.44, 0.03, 0.47], [0.44, 0.03, 0.44]], "dure": 0.8, "couleur": "#7fd0ff"},
+   {"quand": 2, "fait": "entoure", "sur": "b", "couleur": "#7fd0ff", "dure": 1.4}
+  ]},
+  {"texte": {"fr": "Emporte l'une jusqu'à 100 mètres. Clic sur le bouton : la lampe s'allume là-bas."}, "dure": 5.6, "gestes": [
+   {"quand": 0.2, "fait": "tourne", "noms": ["b"], "axe": "y", "deg": -180, "pivot": [1.4219, 0, 0.5], "en": 0.8},
+   {"quand": 0.2, "fait": "bouge", "noms": ["b"], "de": [1, 0, 0.094], "en": 1.6},
+   {"quand": 0.2, "fait": "vue", "vers": [0.97, 0.12, 0.5], "loin": 1.75, "tour": -22, "haut": 22, "en": 1.8},
+   {"quand": 2.6, "fait": "clic", "bouton": "droit", "ou": [0.5, 0.03, 0.5]},
+   {"quand": 3.1, "fait": "allume", "noms": ["a"]},
+   {"quand": 3.1, "fait": "courant", "par": [[0.5, 0.08, 0.5], [0.97, 0.3, 0.5], [1.5, 0.08, 0.5]], "dure": 0.8, "couleur": "#7fd0ff"},
+   {"quand": 3.7, "fait": "allume", "noms": ["b"], "lueur": "#ffe2b0"}
+  ]}
+ ]
+}
