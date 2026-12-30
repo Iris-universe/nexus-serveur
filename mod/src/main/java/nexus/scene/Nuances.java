@@ -12,11 +12,13 @@ final class Nuances {
         """;
     /** La lumière d'une salle, moins vive au loin ; et un ciel peint tout autour. */
     static final String SALLE = """
-        uniform sampler2D sDeux; uniform bool uNuages; uniform float uHeure; uniform vec4 uVoilage;
-        vec3 voiler(vec3 c, float d) { float k = d * uVoilage.w; return mix(uVoilage.rgb, c, exp(-k * k)); }
+        uniform float uIci; uniform vec4 uBulle; uniform sampler2D sDeux; uniform bool uNuages; uniform float uHeure; uniform vec4 uVoilage;
+        vec3 voiler(vec3 c, float d) { if (uIci > 0.0) return c * uIci; float k = d * uVoilage.w; return mix(uVoilage.rgb, c, exp(-k * k)); }
         vec3 nuages(sampler2D s, vec3 d) { vec2 q = vec2(d.x, -d.z) * (2.95 / length(vec3(d.x, d.y * 3.0, d.z))); vec4 a = texture(s, q + uHeure * 0.0625), b = texture(sDeux, q + uHeure * 0.125); return mix(uVoilage.rgb, mix(a.rgb, b.rgb, b.a), uVoilage.w > 0.0 ? 0.5 : 1.0); }
         uniform vec3 uPenombre; uniform float uClair; uniform vec4 uPano; uniform vec3 uPanoH, uPanoB; uniform bool uPeint;
-        float eclaire(float l, float d) { l = min(l + uClair, 1.0); if (uPenombre.x == 0.0) return l; return clamp(1.0 - uPenombre.x * (1.0 - l) + uPenombre.y / (1.0 + uPenombre.z * d), 0.04, 1.0); }
+        float eclaire(float l, float d) { if (uIci > 0.0) return l * uIci; l = min(l + uClair, 1.0); if (uPenombre.x == 0.0) return l; return clamp(1.0 - uPenombre.x * (1.0 - l) + uPenombre.y / (1.0 + uPenombre.z * d), 0.04, 1.0); }
+        float grain(vec3 p) { p = fract(floor(p * 5.0) * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
+        bool loinDe(vec4 b, vec3 p) { return length(p - b.xyz) > b.w * (0.72 + 0.28 * grain(p - b.xyz + 64.0)); }
         vec3 peint(sampler2D s, vec3 d) { if (uNuages) return nuages(s, d); float h = atan(d.y, length(d.xz)), v = uPano.y - h / uPano.z; vec3 c = textureLod(s, vec2(atan(d.x, -d.z) / 6.2831853 * uPano.x, clamp(v, 0.004, 0.996)), 0.0).rgb; c = mix(c, uPanoH, smoothstep(0.12, -0.25, v)); return mix(c, uPanoB, smoothstep(0.98, 1.2, v)); }
         """;
     static final String FORME_V = """
@@ -47,6 +49,7 @@ final class Nuances {
             vec3 f = f0 + (1.0 - f0) * pow(1.0 - max(dot(h, v), 0.0), 5.0); vec3 s = f * (a2 / (3.1416 * d * d)) / (4.0 * (nl * (1.0 - k) + k) * (nv * (1.0 - k) + k)); return (base * (1.0 - me) * (1.0 - f) / 3.1416 + min(s, vec3(8.0))) * c * nl;
         }
         void main() {
+            if (uBulle.w > 0.0 && loinDe(uBulle, vP)) discard;
             // une face ne se voit que du côté où elle regarde : un mur qu'un plafond a retourné n'existe plus
             if (uNu) { if (!uDouble && dot(vN, vP) > 0.0) discard; if (uFenetre) { sortieC = vec4(uPeint ? peint(sImage, vP) : sortie(ciel(normalize(vP))), 1.0); return; } vec2 uv = uOnde ? vU + 0.125 * sin(vU.yx * 8.0 + uHeure) : vU; vec4 t = uImage ? texture(sImage, uv) : vec4(1.0); if (t.a * uCouleur.a < uSeuil) discard;
                 if (uCuit) {
@@ -59,7 +62,7 @@ final class Nuances {
             vec3 am = mix(mix(uBas, uHorizon, 0.55), uHaut * 1.35 + uHorizon * 0.18, n.y * 0.5 + 0.5); c += b.rgb * (1.0 - me) * am * 0.62; vec3 r = reflect(-v, n); vec3 re = mix(ciel(r), am, ru * ru); vec3 fr = f0 + (max(vec3(1.0 - ru), f0) - f0) * pow(1.0 - max(dot(n, v), 0.0), 5.0); c += re * fr * mix(1.0, 0.45, ru);
             for (int i = 0; i < uPoints; i++) { vec3 l = uPointP[i].xyz - vP; float d2 = dot(l, l), po = uPointP[i].w, q = d2 / (po * po); if (q >= 1.0) continue; float at = (1.0 - q) * (1.0 - q) / (d2 + 0.35); c += lumiere(b.rgb, n, v, l / sqrt(d2), uPointC[i] * at, me, ru, f0); }
             c += uLueur * vC.rgb; float loin = length(vP), g = smoothstep(uBrumeL.x, uBrumeL.y, loin); vec3 fond = mix(uBrume, ciel(vec3(-v.x, max(-v.y, 0.0), -v.z)), 0.65); c = mix(c, fond, g * g * 0.3 + g * 0.7);
-            sortieC = vec4(sortie(c), b.a);
+            if (uIci > 0.0) { sortieC = vec4(sortie(c) * uIci, b.a); return; } sortieC = vec4(sortie(c), b.a);
         }
         """;
     /** Un corps à poses : chaque point à sa place entre deux poses, sous la lumière de l'endroit et les éclairs. */
@@ -124,4 +127,41 @@ final class Nuances {
     /** Une image posée sur l'écran, ou une couleur unie (uImage faux). */
     static final String CALQUE_V = "#version 150 core\nuniform vec4 uOu, uDe; out vec2 vU; void main() { vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1); vU = mix(uDe.xy, uDe.zw, c); gl_Position = vec4(mix(uOu.xy, uOu.zw, c), 0.0, 1.0); }\n", CALQUE_F = "#version 150 core\nin vec2 vU; uniform sampler2D sImage; uniform vec4 uTeinte; uniform bool uImage; out vec4 sortieC; void main() { vec4 t = uImage ? texture(sImage, vU) : vec4(1.0); if (uImage && t.a < 0.5) discard; sortieC = vec4(t.rgb * uTeinte.rgb, uTeinte.a); }\n";
     private Nuances() {}
+    /** Un dessin venu d'ailleurs que d'une scène (Copie) : ses sommets, son image, sa teinte, éclairés comme le jeu éclaire ses créatures. */
+    static final String COPIE_V = """
+        #version 150 core
+        in vec3 aP; in vec3 aN; in vec2 aU; in vec4 aC; uniform mat4 uVP; uniform vec3 uDe; uniform vec2 uTour; out vec2 vU; out vec4 vC; out vec3 vP, vN;
+        vec3 tourner(vec3 v) { return vec3(v.x * uTour.x - v.z * uTour.y, v.y, v.x * uTour.y + v.z * uTour.x); }
+        void main() { vP = tourner(aP) + uDe; vN = tourner(aN); vU = aU; vC = aC; gl_Position = uVP * vec4(vP, 1.0); }
+        """;
+    static final String COPIE_F = """
+        #version 150 core
+        in vec2 vU; in vec4 vC; in vec3 vP, vN; out vec4 sortieC; uniform sampler2D sImage; uniform bool uVivant; uniform float uSeuil;
+        """ + SALLE + """
+        void main() {
+            if (uBulle.w > 0.0 && loinDe(uBulle, vP)) discard; vec4 t = texture(sImage, vU) * vC; if (t.a < uSeuil) discard; float l = 1.0;
+            if (uVivant) { vec3 n = normalize(vN); l = min(1.0, 0.4 + 0.6 * (max(dot(n, vec3(0.1617, 0.8085, -0.5659)), 0.0) + max(dot(n, vec3(-0.1617, 0.8085, 0.5659)), 0.0))); }
+            sortieC = vec4(t.rgb * l * uIci * t.a, t.a);
+        }
+        """;
+    /** Une tache douce sous ce qui se tient là : sans elle, une apparition flotte. */
+    static final String TACHE_V = """
+        #version 150 core
+        uniform mat4 uVP; uniform vec4 uOu; out vec2 vU;
+        void main() { vU = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0; gl_Position = uVP * vec4(uOu.xyz + vec3(vU.x, 0.0, vU.y) * uOu.w, 1.0); }
+        """;
+    static final String TACHE_F = """
+        #version 150 core
+        in vec2 vU; out vec4 sortieC; void main() { float d = 1.0 - dot(vU, vU); if (d <= 0.0) discard; sortieC = vec4(0.0, 0.0, 0.0, 0.55 * d); }
+        """;
+    /** L'apparition entière, posée d'un coup sur l'image du jeu à sa vraie profondeur : l'air ondule un peu autour, ses couleurs se décalent, jamais sa lumière ne saute. */
+    static final String COUCHE_F = """
+        #version 150 core
+        in vec2 vU; out vec4 sortieC; uniform sampler2D sImage, sOmbre; uniform float uForce, uHeure, uVague; uniform vec2 uPoint;
+        void main() {
+            vec2 o = uVague * vec2(sin(vU.y * 23.0 + uHeure * 0.9) + 0.5 * sin(vU.y * 57.0 - uHeure * 1.3), 0.6 * sin(vU.x * 19.0 + uHeure * 0.7)) * uPoint * 2.5, u = vU + o; vec2 e = vec2(uPoint.x * (1.0 + 1.5 * uVague), 0.0);
+            vec4 c = texture(sImage, u), g = texture(sImage, u - e), d = texture(sImage, u + e); vec4 k = vec4(mix(c.r, g.r, 0.6), c.g, mix(c.b, d.b, 0.6), (c.a * 2.0 + g.a + d.a) * 0.25);
+            float p = min(texture(sOmbre, u).r, min(texture(sOmbre, u - e).r, texture(sOmbre, u + e).r)); if (k.a < 0.004) discard; gl_FragDepth = p; sortieC = k * uForce;
+        }
+        """;
 }

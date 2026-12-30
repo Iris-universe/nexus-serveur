@@ -145,9 +145,9 @@ public final class Visite {
     private Pas.Boite[] solides() { if (scene.plan == null && scene.arbre == null) return RIEN; List<Pas.Boite> r = new ArrayList<>(); vivants.solides(r, corps.p); for (Etre e : etres.values()) { if ((e.drapeaux & 1) == 0 || e.fin < 1e17) continue; double[] q = e.der(); if (Math.abs(q[1] - corps.p[0]) > 5 || Math.abs(q[3] - corps.p[2]) > 5) continue; r.add(new Pas.Boite(new double[]{q[1] - e.demi, -1e4, q[3] - e.demi}, new double[]{q[1] + e.demi, 1e4, q[3] + e.demi}, 0, new double[3])); } return r.toArray(RIEN); } private static final Pas.Boite[] RIEN = {};
     private final List<Peintre.Dresse> dresses = new ArrayList<>();
     public List<Peintre.Dresse> dresses(double t) {
-        vivants.avancer(scene, t); peintre.vivants = vivants; peintre.tient = voyage && dedans; peintre.balance = (float) (balOeil() * bal); dresses.clear(); double q = t - RETARD; etres.values().removeIf(e -> e.fin <= q); for (Etre e : etres.values()) { double[] a = null, b = null; for (double[] x : e.l) if (x != null) { if (x[0] <= q && (a == null || x[0] > a[0])) a = x; if (x[0] > q && (b == null || x[0] < b[0])) b = x; } if (a == null) { if (e.n > 1 || b[0] - q > RETARD * .5) continue; a = b; b = null; }
+        vivants.avancer(scene, t); peintre.vivants = vivants; peintre.tient = voyage && dedans; peintre.balance = (float) (balOeil() * bal); dresses.clear(); double q = t - RETARD; etres.values().removeIf(e -> e.fin <= q); for (var ee : etres.entrySet()) { Etre e = ee.getValue(); double[] a = null, b = null; for (double[] x : e.l) if (x != null) { if (x[0] <= q && (a == null || x[0] > a[0])) a = x; if (x[0] > q && (b == null || x[0] < b[0])) b = x; } if (a == null) { if (e.n > 1 || b[0] - q > RETARD * .5) continue; a = b; b = null; }
             double k = 0; if (b != null) { double de = Math.max(a[0], b[0] - RETARD), dx = b[1] - a[1], dy = b[2] - a[2], dz = b[3] - a[3]; if (dx * dx + dy * dy + dz * dz < 9) k = Math.max(0, Math.min(1, (q - de) / Math.max(1e-6, b[0] - de))); } else b = a;
-            dresses.add(new Peintre.Dresse((int) a[5], a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k, (float) a[4], (float) a[6], (int) a[7])); } return dresses;
+            dresses.add(new Peintre.Dresse((int) a[5], a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k, (float) a[4], (float) a[6], (int) a[7], ee.getKey())); } return dresses;
     }
 
     // --- ce qui se pose sur l'écran, et les bruits -------------------------------------------------------------------------------------
@@ -180,6 +180,8 @@ public final class Visite {
             m.m.identity().translate((float) porte.p().x, (float) porte.p().y, (float) porte.p().z).mul(new Matrix4f(porte.droite().x, 0, porte.droite().z, 0, 0, 1, 0, 0, -porte.droite().z, 0, porte.droite().x, 0, 0, 0, 0, 1)).translate(b[0], b[1], -z).scale(b[2] - b[0], b[3] - b[1], z * 2); l.add(m); } }
         return l;
     }
+    /** Les autres voyageurs seulement, chacun avec son numéro (`teinte` et place à nous) : pour les voir sans leur décor. */
+    public Map<Integer, Peintre.Mobile> voyageurs(double t) { Map<Integer, Peintre.Mobile> r = new LinkedHashMap<>(); for (var e : autres.entrySet()) { Autre a = e.getValue(); double[] p = a.a(t - .12); if (p == null || a.forme < 0 || e.getKey() == 0) continue; Peintre.Mobile m = new Peintre.Mobile(); m.forme = a.forme; m.m.translation((float) p[1], (float) p[2], (float) p[3]).rotateY((float) -p[4]); os(m, GESTES[Math.max(0, Math.min(2, (int) p[5]))], t); r.put(e.getKey(), m); } return r; }
     private void os(Peintre.Mobile m, String anim, double t) { Forme f = formes[0][m.forme]; if (f.os.length == 0) return; if (m.os == null || m.os.length != f.os.length * 12) m.os = new float[f.os.length * 12]; f.poser(f.animation(anim), t, m.os); }
 
     // --- se servir de quelque chose --------------------------------------------------------------------------------------------------

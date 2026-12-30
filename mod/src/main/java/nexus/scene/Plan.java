@@ -10,7 +10,7 @@ import java.util.*;
 public final class Plan {
     public interface Hauteurs { double de(int h); }
     private static final double CASE = 4, MARGE = 1e-4, TOL = 1e-6; public static final int SALLES = 16_384, LIGNES = 65_536;
-    private final double[] sol, plafond, ax, az, bx, bz; private final int[] hSol, hPlafond, devant, derriere; private final boolean[] mur; private final double x, z; private final int nx, nz; private final int[][] cases;
+    final double[] sol, plafond, ax, az, bx, bz; final int[] hSol, hPlafond, devant, derriere; final boolean[] mur; private final double x, z; private final int nx, nz; private final int[][] cases;
 
     private static void exige(boolean b) { if (!b) throw new IllegalArgumentException("scène refusée : plan"); }
     private static double d(JsonElement e) { double v = e.getAsDouble(); exige(Double.isFinite(v) && Math.abs(v) < 1e5); return v; }
@@ -34,6 +34,7 @@ public final class Plan {
         double mieux = -1e18; int r = -1, v = cz(pz); for (int u = cx(px); u >= 0; u--) { for (int i : cases[v * nx + u]) { if (az[i] > pz == bz[i] > pz) continue; double q = ax[i] + (bx[i] - ax[i]) * (pz - az[i]) / (bz[i] - az[i]); if (q <= px && q > mieux) { mieux = q; r = bz[i] < az[i] ? devant[i] : derriere[i]; } } if (mieux >= x + (double) u * CASE) break; } return r;
     }
     private double sol(int s, Hauteurs h) { return hSol[s] == 0 ? sol[s] : sol[s] + h.de(hSol[s]); }
+    /** La hauteur du sol à cet endroit, en ce moment ; NaN : dehors. */ public double sol(double px, double pz, Hauteurs h) { int s = salle(px, pz); return s < 0 ? Double.NaN : sol(s, h); }
     private double plafond(int s, Hauteurs h) { return hPlafond[s] == 0 ? plafond[s] : plafond[s] + h.de(hPlafond[s]); }
     private double bas, haut;
     /** Ce qui porte ce corps (`bas`) et ce qu'il a au-dessus (`haut`). false : dehors. */

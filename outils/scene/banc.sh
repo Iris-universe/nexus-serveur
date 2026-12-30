@@ -29,6 +29,7 @@ case ${1:-} in
   latence) ecran; P=(); K=26510; for m in ${2:-0 40 80 150}; do for d in oui non; do K=$((K+1)); $U --retard 127.0.0.1:$K $A $m & P+=($!); done; done; sleep .5; K=26510; E=(); for m in ${2:-0 40 80 150}; do for d in oui non; do K=$((K+1)); MEM=300m lancer latence 127.0.0.1:$K x $d | grep -v prête & E+=($!); done; done; wait "${E[@]}"; kill "${P[@]}" ;;
   jeu) ecran; lancer jeu $A "${@:2}" ;;
   tir) ecran; P=(); K=26530; E=(); for m in ${2:-0 40 80 150}; do K=$((K+1)); $U --retard 127.0.0.1:$K $A $m & P+=($!); done; sleep .5; K=26530; for m in ${2:-0 40 80 150}; do K=$((K+1)); MEM=300m lancer tir 127.0.0.1:$K $(printf "$K" | sha256sum | cut -c1-64) seul | grep -v prête & E+=($!); done; wait "${E[@]}"; kill "${P[@]}" ;;
+  apparition) ecran; lancer apparition $A "${@:2}" ;;
   charge) ecran; lancer charge $A "${@:2}" ;;
   *) sed -n 2,14p "$0" ;;
 esac

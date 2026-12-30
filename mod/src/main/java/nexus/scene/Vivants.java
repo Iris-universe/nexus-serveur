@@ -13,7 +13,7 @@ import org.joml.Math;
 public final class Vivants {
     public static final int CORPS = 4096, GRAINS = 6000, ECLAIRS = 64, TRAITS = 64;
     /** Un modèle à dessiner : le mélange de deux poses. `fondu` : 1 plein, moins : transparent. */
-    public static final class Pose { public int forme, a, b, peau; public float k, fondu = 1; public final Matrix4f m = new Matrix4f(); public final float[] lum = {1, 1, 1}; }
+    public static final class Pose { public int forme, a, b, peau; public float k, fondu = 1; public final Matrix4f m = new Matrix4f(); public final float[] lum = {1, 1, 1}; /** Qui c'est (-1 : un meuble), s'il vit, et où sont ses pieds sous sa place. */ public int id = -1; public boolean vit; public float bas; }
     /** Une lumière brève. */ public static final class Eclair { public double x, y, z; public float r, g, b, portee; }
     /** Un éclat : né en (x, y, z) à t0, il suit son élan et sa chute. */ public static final class Grain { public double x, y, z, t0; public float vx, vy, vz, chute, vie, ta, tb; public final float[] c0 = new float[4], c1 = new float[4]; public boolean lueur; }
 
@@ -53,15 +53,15 @@ public final class Vivants {
 
     // --- à chaque image -----------------------------------------------------------------------------------------------------------
     private static float tour(float a, float b, float k) { return a + (float) java.lang.Math.IEEEremainder(b - a, java.lang.Math.PI * 2) * k; }
-    private Pose prendre(int i) { if (libres.size() == i) libres.add(new Pose()); Pose p = libres.get(i); p.fondu = 1; return p; }
+    private Pose prendre(int i) { if (libres.size() == i) libres.add(new Pose()); Pose p = libres.get(i); p.fondu = 1; p.id = -1; p.vit = false; p.bas = 0; return p; }
     /** Où en est chacun à l'heure t. */
     public void avancer(Scene s, double t) {
         poses.clear(); eclairs.clear(); double q = t - Visite.RETARD, dt = Math.max(0, Math.min(.1, t - avant)); avant = t; etres.values().removeIf(e -> e.fin <= q); int n = 0;
         for (Scene.Fixe x : s.fixes) { Pose p = prendre(n++); p.forme = s.corps[x.corps()].forme(); p.peau = x.peau(); double u = t / x.periode(); int k = (int) java.lang.Math.floor(u); p.a = x.pose() + java.lang.Math.floorMod(k, x.n()); p.b = x.pose() + java.lang.Math.floorMod(k + 1, x.n()); p.k = x.n() > 1 ? (float) (u - k) : 0; System.arraycopy(x.lum(), 0, p.lum, 0, 3); p.m.set(x.m()); if (s.corps[x.corps()].tourne()) p.m.rotateY((float) (t * 1.75 % 6.2831853)); poses.add(p); }
-        for (Etre e : etres.values()) {
+        for (var ee : etres.entrySet()) { Etre e = ee.getValue();
             Etat a = null, b = null; for (Etat x : e.l) if (x != null) { if (x.h <= q && (a == null || x.h > a.h)) a = x; if (x.h > q && (b == null || x.h < b.h)) b = x; } if (a == null) { if (e.n > 1 || b.h - q > Visite.RETARD * .5) continue; a = b; b = null; }
             float k = 0; if (b != null) { double de = Math.max(a.h, b.h - Visite.RETARD); float dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z; if (dx * dx + dy * dy + dz * dz < 25) k = (float) Math.max(0, Math.min(1, (q - de) / Math.max(1e-6, b.h - de))); } else b = a;
-            Scene.Vivant v = s.corps[e.f]; Pose p = prendre(n++); p.forme = v.forme(); p.a = a.pose; p.b = b.pose; p.k = k; p.peau = b.peau; for (int i = 0; i < 3; i++) p.lum[i] = a.lum[i] + (b.lum[i] - a.lum[i]) * k; double x = a.x + (b.x - a.x) * k, y = a.y + (b.y - a.y) * k, z = a.z + (b.z - a.z) * k;
+            Scene.Vivant v = s.corps[e.f]; Pose p = prendre(n++); p.forme = v.forme(); p.a = a.pose; p.b = b.pose; p.k = k; p.peau = b.peau; p.id = ee.getKey(); p.vit = (e.drapeaux & 8) != 0; p.bas = e.bas; for (int i = 0; i < 3; i++) p.lum[i] = a.lum[i] + (b.lum[i] - a.lum[i]) * k; double x = a.x + (b.x - a.x) * k, y = a.y + (b.y - a.y) * k, z = a.z + (b.z - a.z) * k;
             p.m.translation((float) x, (float) y, (float) z).rotateY(v.tourne() ? (float) (t * 1.75 % 6.2831853) : tour(a.lacet, b.lacet, k)).rotateZ(tour(a.tangage, b.tangage, k)).rotateX(tour(a.roulis, b.roulis, k)); poses.add(p);
             if ((e.drapeaux & 32) != 0) eclair(x, y + .5, z, .5f, .55f, .8f, 7); if (v.lumiere() != null) { float[] c = v.lumiere(); eclair(x, y, z, c[0], c[1], c[2], c[3]); }
             if (v.trainee() != null) { Scene.Panache o = v.trainee(); double ex = x - e.sx, ey = y - e.sy, ez = z - e.sz, l = java.lang.Math.sqrt(ex * ex + ey * ey + ez * ez); if (e.suivi && l > 1e-4 && l < 8) { e.reste += l * o.debit(); int m = (int) Math.min(e.reste, 24); e.reste -= m; for (int i = 0; i < m; i++) { double w = (i + hasard.nextDouble()) / m; Grain g = nouveau(); g.x = e.sx + ex * w; g.y = e.sy + ey * w; g.z = e.sz + ez * w; g.t0 = t - dt * (1 - w); boule(g, o.hasard()); g.chute = o.gravite(); g.vie = o.vie() * (.6f + .4f * (float) hasard.nextDouble()); g.ta = o.taille()[0]; g.tb = o.taille()[1]; System.arraycopy(o.c0(), 0, g.c0, 0, 4); System.arraycopy(o.c1(), 0, g.c1, 0, 4); g.lueur = o.lueur(); } } e.suivi = true; e.sx = x; e.sy = y; e.sz = z; }
