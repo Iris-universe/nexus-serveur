@@ -61,9 +61,9 @@ def fluide(c): return nom(*c) in ("water", "lava")
 def passe(c): return vide(c) or herbe(c)
 def plein(c): return not passe(c) and not fluide(c)
 def relire(*cases):
-    """Ce qu'il y a vraiment là, maintenant."""
-    cases = [tuple(c) for c in cases]; q = r(*[f"execute if block {x} {y} {z} {k}" for x, y, z in cases for k in ("#minecraft:air", "#minecraft:replaceable", "minecraft:water", "minecraft:lava")])
-    for i, c in enumerate(cases): a, b, e, l = ["passed" in m for m in q[i * 4:i * 4 + 4]]; n = nom(*c); M[c] = "air" if a else "water" if e else "lava" if l else (n if n in HERBES else "short_grass") if b else (n if plein(c) else "stone")
+    """Ce qu'il y a vraiment là, maintenant (il neige pendant la partie : la neige se vise au ras du sol, pas comme une herbe)."""
+    cases = [tuple(c) for c in cases]; q = r(*[f"execute if block {x} {y} {z} {k}" for x, y, z in cases for k in ("#minecraft:air", "#minecraft:replaceable", "minecraft:water", "minecraft:lava", "minecraft:snow")])
+    for i, c in enumerate(cases): a, b, e, l, s = ["passed" in m for m in q[i * 5:i * 5 + 5]]; n = nom(*c); M[c] = "air" if a else "snow" if s else "water" if e else "lava" if l else (n if n in HERBES and n != "snow" else "short_grass") if b else (n if plein(c) else "stone")
 def zone(x0, x1, y0, y1, z0, z1): relire(*[(x, y, z) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1) for z in range(z0, z1 + 1)])
 
 # --- marcher ----------------------------------------------------------------------------------------------------------------------------------------

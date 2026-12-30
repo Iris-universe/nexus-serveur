@@ -44,6 +44,14 @@ public class EssaisPortail {
         j.gameMode.destroyBlock(a); h.assertTrue(h.getLevel().getBlockState(a).isAir() && h.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(a).inflate(2), i -> i.getItem().is(Registre.ANNEAU.get().asItem())).size() == 1, "l'anneau est perdu"); h.succeed();
     }
 
+    /** De la terre dans la main, contre un cadre pas fini : elle se pose. Le cadre fermé, le clic le montre. */
+    @GameTest(template = "grand") public static void un_bloc_se_pose_sur_un_cadre_pas_fini(GameTestHelper h) {
+        ServerPlayer j = EssaisEnsemble.joueur(h); var l = h.getLevel(); BlockPos a = h.absolutePos(C); mettre(h, a, true); ItemStack t = new ItemStack(Items.DIRT, 2); var m = net.minecraft.world.InteractionHand.MAIN_HAND; j.setItemInHand(m, t);
+        j.gameMode.useItemOn(j, l, t, m, new BlockHitResult(Vec3.atCenterOf(a).add(0, .5, 0), Direction.UP, a, false)); h.assertTrue(l.getBlockState(a.above()).is(Blocks.DIRT), "la terre ne se pose pas sur l'anneau"); mettre(h, a, false); l.setBlock(a.above(), Blocks.AIR.defaultBlockState(), 3);
+        Cadre k = cadre(h, C, true, 2, 3, false); BlockPos b = k.bord().iterator().next(); for (BlockPos p : k.bord()) if (p.getY() > b.getY()) b = p;
+        h.assertTrue(l.getBlockState(b).useItemOn(t, l, j, m, new BlockHitResult(Vec3.atCenterOf(b).add(0, .5, 0), Direction.UP, b, false)) == net.minecraft.world.ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION, "le cadre fermé ne se montre plus"); h.succeed();
+    }
+
     @GameTest(template = "grand") public static void toutes_les_tailles_dans_les_deux_sens(GameTestHelper h) {
         BlockPos o = new BlockPos(3, 2, 3); var l = h.getLevel(); Courant c = Courant.de(l); int avant = c.portails.size();
         for (boolean large : new boolean[]{true, false}) for (int[] t : new int[][]{{1, 2, 0}, {3, 3, 0}, {5, 2, 1}, {2, 7, 1}, {8, 8, 0}, {8, 8, 1}}) {

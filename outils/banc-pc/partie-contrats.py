@@ -179,10 +179,14 @@ def portail():
     Z = -1; prendre("portail"); acheter("bion batterie"); avoir(("anneau", "batterie")); terre(10, MOTTES); aller(*ici(9.5, 0, Z - 2.5))
     zone(OX + 6, OX + 13, OY, OY + 5, OZ + Z - 3, OZ + Z + 3); degager([ici(x, y, z) for x in range(7, 13) for y in range(1, 6) for z in range(Z - 1, Z + 3) if nom(*ici(x, y, z)).endswith("leaves")])
     for x, y in ((8, 0), (11, 0)): poser(ici(x, y, Z), "dirt")
-    for x, y in CADRE[:8]: veille(); poser(ici(x, y, Z), "anneau") or print("   anneau pas posé", x, y)
-    for x, y in ((10, 0), (9, 0), (9, 1), (8, 0), (8, 1), (8, 2)): poser(ici(x, y, Z + 2), "dirt") or print("   marche pas posée", x, y)   # trois marches, pour atteindre le haut
-    poser(ici(8, 4, Z), "dirt") or print("   coin pas posé")
-    for x, y in CADRE[8:]: poser(ici(x, y, Z), "anneau") or print("   anneau pas posé", x, y)
+    pose = lambda c, quoi, mot: plein(ici(*c)) or poser(ici(*c), quoi) or print(f"   {mot} pas posé", *c)
+    for x, y in CADRE: veille(); y < 3 and pose((x, y, Z), "anneau", "anneau")
+    for x, y in ((10, 0), (9, 0), (9, 1), (8, 0), (8, 1), (8, 2)): pose((x, y, Z + 2), "dirt", "marche")   # trois marches, pour atteindre le haut
+    for x in (8, 11): veille(); pose((x, 3, Z), "anneau", "anneau")
+    pose((8, 4, Z), "dirt", "coin")
+    for x in (9, 10): pose((x, 4, Z), "anneau", "anneau")
+    manque = [c for c in CADRE if not plein(ici(*c, Z))]
+    if manque: print("   cadre pas fini :", manque); photo("portail-cadre"); etape("« portail » PAS livré"); return False   # une batterie sur un trou s'y poserait
     aller(*ici(9.5, 0, Z - 2.5)); case("batterie"); H.vers(OX + 9.5, OY + .5, OZ + Z); time.sleep(.3); o("utilise"); time.sleep(.6); photo("portail-cadre"); main_vide(); aller(*ici(10.6, 0, Z - 2.5)); H.vers(OX + 10.5, OY + .5, OZ + Z); time.sleep(.3); o("utilise"); time.sleep(1.2); photo("portail-choix"); print("  ", ecran())
     o("clic 850 445"); time.sleep(.5); o("clic 1147 595"); time.sleep(1); photo("portail-choisi"); sortir(); aller(*ici(10, 0, Z - 5)); H.vers(OX + 10, OY + 2, OZ + Z); t = time.time()
     while choix() == "portail" and time.time() - t < 60: time.sleep(1); veille(4)
