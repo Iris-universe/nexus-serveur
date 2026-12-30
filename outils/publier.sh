@@ -8,10 +8,11 @@ set -euo pipefail; cd "$(dirname "$0")/.."; V=$(sed -n "s/^version = '\(.*\)'/\1
 # sans nexus-lien pour les quatre systèmes, le mod marche mais le multivers est coupé ; un vieux nexus-lien n'a pas le nid de Tic
 for x in linux-x64 windows-x64.exe mac-arm64 mac-x64; do [ -s "lien/dist/nexus-lien/$x" ] || M=1; done; [ "$(cat lien/dist/nexus-lien/source 2>/dev/null)" = "$(git rev-parse HEAD:lien/src)" ] || M=1
 [ -z "${M:-}" ] || { echo "lien/dist/nexus-lien manque ou n'est pas à jour : copie celui de ~/projets/nexus-serveur (cp -r ~/projets/nexus-serveur/lien/dist lien/), ou refais-le (lien/construire.sh + action GitHub pour Mac), puis git rev-parse HEAD:lien/src > lien/dist/nexus-lien/source"; exit 2; }
+[ -z "${JAR_PRET:-}" ] || { J=$(ls -t mod/build/libs/nexus-*.jar | head -1); [ "$(basename "$J" .jar)" = "nexus-neoforge-1.21.1-$V" ] && [ -z "$(find mod/src mod/build.gradle lien/dist -newer "$J" -type f | head -1)" ] || { echo "le jar prêt n'est pas celui des sources : recompile"; exit 2; }; }
 export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
 python3 outils/ressources.py >/dev/null; python3 outils/licences-lien.py >/dev/null; node outils/essai-serveur-mc.mjs
 [ "${SANS_ESSAIS:-}" ] || outils/essais.sh
-if [ "${JAR_PRET:-}" ]; then J=$(ls -t mod/build/libs/nexus-*.jar | head -1); [ "$(basename "$J" .jar)" = "nexus-neoforge-1.21.1-$V" ] && [ -z "$(find mod/src mod/build.gradle lien/dist -newer "$J" -type f | head -1)" ] || { echo "le jar prêt n'est pas celui des sources : recompile"; exit 2; }; else (cd mod; ./gradlew --daemon --offline build -q); fi
+[ "${JAR_PRET:-}" ] || (cd mod; ./gradlew --daemon --offline build -q)
 [ "${SANS_ESSAIS:-}" ] || timeout 480 outils/essai-pack.sh | tee /tmp/nexus-pack.txt; [ "${SANS_ESSAIS:-}" ] || grep -q "toujours là 40 s après" /tmp/nexus-pack.txt
 pkill -f nexus-client/mc || true; python3 outils/rcon.py 26391 essai stop >/dev/null 2>&1 || true
 for i in $(seq 60); do nexus-mc cmd list | grep -q "There are 0 of" && break; [ "$i" = 60 ] && { echo "quelqu'un joue : pas de mise à jour maintenant"; exit 3; }; sleep 10; done
