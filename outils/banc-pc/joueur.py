@@ -126,7 +126,8 @@ def pas(x, z, tol=.12):
 def aller(x, y, z, tol=.1):
     """Il y va à pied. Vraiment coincé : d'un coup, et c'est noté."""
     but = (math.floor(x), math.floor(y + .01), math.floor(z))
-    for essai in range(3):
+    for essai in range(6):
+        if essai > 1: sortir(); time.sleep(2 * essai)   # le jeu rame peut-être : il attend un peu et réessaie
         p = ou()
         if droit(p, (x, y, z)):
             if pas(x, z, tol): return
