@@ -75,7 +75,7 @@ def demonter():
     main_vide()
     for _ in range(12):
         l = pieces()
-        if not l: M[ici(0, 1, 0)] = "air"; return
+        if not l: M[ici(0, 1, 0)] = "air"; ramasser(4); return
         n, (x, y, z) = l[-1]; aller(*ici(.5, 0, -1.6)); H.vers(OX + x + .01, OY + 1 + y + .02, OZ + z); time.sleep(.2); o("frappe"); time.sleep(.5)
 def monter(id, l, secondes=40, regler=None):
     """Monter, régler, essayer ; ratée, il démonte et recommence, comme on fait."""

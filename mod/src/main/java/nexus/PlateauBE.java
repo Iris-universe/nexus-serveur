@@ -83,7 +83,7 @@ public class PlateauBE extends BlockEntity {
     private void finir(ServerLevel l) { contrat = null; partir(l); nuit = false; chaud = null; bruit = false; if (getBlockState().getValue(PlateauBlock.SIGNAL)) l.setBlockAndUpdate(worldPosition, getBlockState().setValue(PlateauBlock.SIGNAL, false)); Epreuve.sortir(l, this); eveiller(l); }
     /** Le plateau s'en va, ou le jeu s'arrête. */
     void arreter(ServerLevel l) { contrat = null; if (visiteur != null) visiteur.discard(); visiteur = null; Epreuve.sortir(l, this); }
-    @Override public void setRemoved() { super.setRemoved(); if (level instanceof ServerLevel l) { poses(l).remove(worldPosition); arreter(l); } }
+    @Override public void setRemoved() { super.setRemoved(); if (level instanceof ServerLevel l) { Set<BlockPos> p = POSES.get(l); if (p != null) p.remove(worldPosition); arreter(l); } }
 
     /** Tout est bon : le vaisseau descend, prend la machine, paie. Il laisse le plan de ce qu'on a inventé. */
     private void reussi(ServerLevel l) {
