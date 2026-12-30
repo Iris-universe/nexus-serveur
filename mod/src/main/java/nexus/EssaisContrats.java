@@ -122,6 +122,14 @@ public class EssaisContrats {
         ServerPlayer neuf = EssaisEnsemble.joueur(h), vieux = EssaisEnsemble.joueur(h); Contrats k = Contrats.de(neuf.server); Banque b = Banque.de(neuf.server); b.solde(neuf.getUUID()); b.donner(vieux.getUUID(), 40); var x = k.dossier(neuf.getUUID()); var y = k.dossier(vieux.getUUID()); Contrats.ancien(neuf.server, neuf.getUUID(), x); Contrats.ancien(vieux.server, vieux.getUUID(), y);
         h.assertTrue(x.rayons.isEmpty(), "le nouveau a déjà tout"); h.assertTrue(y.rayons.size() == Famille.values().length, "l'ancien perd des rayons"); partir(neuf); partir(vieux); h.succeed();
     }
+    /** Autour du plateau, rien n'apparaît la nuit ; plus loin, dessous, ou sans la règle, tout est comme avant. */
+    @GameTest(template = "vide", batch = "contrat6") public static void le_plateau_abrite(GameTestHelper h) {
+        var tous = Contrats.tous(); var r = Contrats.regle(); plateau(h); var p = h.absolutePos(P); var l = h.getLevel();
+        java.util.function.BiFunction<Integer, Integer, Boolean> nait = (x, y) -> { var m = net.minecraft.world.entity.EntityType.ZOMBIE.create(l); m.moveTo(p.getX() + x, p.getY() + y, p.getZ()); var e = new net.neoforged.neoforge.event.entity.living.MobSpawnEvent.PositionCheck(m, l, net.minecraft.world.entity.MobSpawnType.NATURAL, null); net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(e); return e.getResult() != net.neoforged.neoforge.event.entity.living.MobSpawnEvent.PositionCheck.Result.FAIL; };
+        h.runAfterDelay(5, () -> { /* le plateau se déclare au tour d'après */
+        try { h.assertTrue(nait.apply(5, 0), "sans la règle, il abrite quand même"); Contrats.poser(new LinkedHashMap<>(tous), new Contrats.Regle(false, Set.of(), Map.of(), 3, r.quand(), r.alors(), 24)); h.assertFalse(nait.apply(20, 0), "un monstre est né à vingt blocs"); h.assertTrue(nait.apply(20, -12), "les grottes sont vides"); h.assertTrue(nait.apply(4000, 0), "le monde entier est vide"); h.setBlock(P, Blocks.AIR); h.assertTrue(PlateauBE.poses(l).stream().noneMatch(p::equals), "parti, il abrite encore"); }
+        finally { Contrats.poser(new LinkedHashMap<>(tous), r); } h.succeed(); });
+    }
     /** Apparu dans un arbre, il a son colis sur le feuillage, à sa hauteur, pas au pied. */
     @GameTest(template = "vide", batch = "contrat5") public static void le_colis_se_pose_a_sa_hauteur(GameTestHelper h) {
         h.setBlock(new BlockPos(3, 0, 3), Blocks.STONE); BlockPos f = new BlockPos(3, 2, 3); h.setBlock(f, Blocks.OAK_LEAVES); h.assertTrue(Magasin.sol(h.getLevel(), h.absolutePos(f.above())).equals(h.absolutePos(f.above())), "pas sur l'arbre : " + Magasin.sol(h.getLevel(), h.absolutePos(f.above())) + " pour " + h.absolutePos(f.above()));

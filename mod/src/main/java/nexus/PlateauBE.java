@@ -12,6 +12,7 @@ import net.minecraft.sounds.*;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.*;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -27,6 +28,9 @@ public class PlateauBE extends BlockEntity {
     long entendu = -1; boolean bruit; final Map<String, Integer> avant = new HashMap<>(); private final Random hasard = new Random();
     public PlateauBE(BlockPos p, BlockState s) { super(Registre.PLATEAU_BE.get(), p, s); }
     Entity visiteur() { return visiteur; } boolean nuit() { return nuit; } /** null : la température du lieu. */ Integer degres() { return chaud; }
+    private static final Map<Level, Set<BlockPos>> POSES = Collections.synchronizedMap(new WeakHashMap<>());
+    /** Les plateaux chargés de ce monde. */ static Set<BlockPos> poses(Level l) { return POSES.getOrDefault(l, Set.of()); }
+    @Override public void onLoad() { super.onLoad(); if (level instanceof ServerLevel) POSES.computeIfAbsent(level, k -> java.util.concurrent.ConcurrentHashMap.newKeySet()).add(worldPosition.immutable()); }
     boolean enCours() { return contrat != null; }
 
     void clic(ServerPlayer j) {
@@ -79,7 +83,7 @@ public class PlateauBE extends BlockEntity {
     private void finir(ServerLevel l) { contrat = null; partir(l); nuit = false; chaud = null; bruit = false; if (getBlockState().getValue(PlateauBlock.SIGNAL)) l.setBlockAndUpdate(worldPosition, getBlockState().setValue(PlateauBlock.SIGNAL, false)); Epreuve.sortir(l, this); eveiller(l); }
     /** Le plateau s'en va, ou le jeu s'arrête. */
     void arreter(ServerLevel l) { contrat = null; if (visiteur != null) visiteur.discard(); visiteur = null; Epreuve.sortir(l, this); }
-    @Override public void setRemoved() { super.setRemoved(); if (level instanceof ServerLevel l) arreter(l); }
+    @Override public void setRemoved() { super.setRemoved(); if (level instanceof ServerLevel l) { poses(l).remove(worldPosition); arreter(l); } }
 
     /** Tout est bon : le vaisseau descend, prend la machine, paie. Il laisse le plan de ce qu'on a inventé. */
     private void reussi(ServerLevel l) {

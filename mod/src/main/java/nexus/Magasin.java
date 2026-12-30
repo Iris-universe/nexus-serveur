@@ -12,7 +12,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 
 /** Le magasin stellaire : on commande des pièces, un vaisseau les pose là où on a dit. */
 public final class Magasin {
-    public static final int DELAI = 20 * 60, PAR_LIGNE = 64, EN_ROUTE_MAX = 5, LOIN = 30_000_000;
+    public static final int DELAI = 20 * 60, /** Il attend ta machine : il n'est pas loin. */ PRESSE = 20 * 10, PAR_LIGNE = 64, EN_ROUTE_MAX = 5, LOIN = 30_000_000;
     /** Ce que le magasin rachète (crédits par objet). */
     public static final Map<String, Integer> RACHAT = new LinkedHashMap<>();
     static {
@@ -26,7 +26,7 @@ public final class Magasin {
     public static long prix(Map<String, Integer> panier) { long t = 0; for (var e : panier.entrySet()) t += (long) Catalogue.prix(e.getKey()) * e.getValue(); return t; }
 
     /** null = commande passée ; sinon la raison du refus. Tout est revérifié ici : le client ne décide de rien. */
-    public static String commander(ServerPlayer j, Map<String, Integer> panier, int x, int z) { return commander(j, panier, x, z, DELAI); }
+    public static String commander(ServerPlayer j, Map<String, Integer> panier, int x, int z) { return commander(j, panier, x, z, Contrats.actifs() && Contrats.de(j.server).choisi(j.getUUID()) != null ? Math.min(DELAI, PRESSE) : DELAI); }
     public static String commander(ServerPlayer j, Map<String, Integer> panier, int x, int z, int delai) {
         if (panier.isEmpty()) return "Panier vide";
         for (var e : panier.entrySet()) if (Catalogue.prix(e.getKey()) < 1 || Ensembles.est(e.getKey()) && Ensembles.objet(e.getKey()).isEmpty() || e.getValue() < 1 || e.getValue() > PAR_LIGNE) return "Commande refusée";

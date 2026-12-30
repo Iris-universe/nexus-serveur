@@ -100,7 +100,12 @@ def pas(x, z, tol=.12):
         if e <= tol + .04: break
         if e < mieux[0] - .05: mieux = (e, time.time())
         if time.time() - mieux[1] > 1.6: o("va"); break
-    FAITS["marché"] += d; return e <= tol + .1
+    FAITS["marché"] += d; p2 = ou()
+    for _ in range(20):   # il glisse encore un peu : viser avant l'arrêt, c'est viser à côté
+        time.sleep(.055); p = ou()
+        if math.dist(p, p2) < .002: break
+        p2 = p
+    return math.hypot(x - p[0], z - p[2]) <= tol + .1
 def aller(x, y, z, tol=.1):
     """Il y va à pied. Vraiment coincé : d'un coup, et c'est noté."""
     but = (math.floor(x), math.floor(y + .01), math.floor(z))
@@ -110,7 +115,7 @@ def aller(x, y, z, tol=.1):
             if pas(x, z, tol): return
         a = pied(); l = chemin(a, but)
         if not l: a and zone(a[0] - 2, a[0] + 2, a[1] - 1, a[1] + 2, a[2] - 2, a[2] + 2); zone(but[0] - 1, but[0] + 1, but[1] - 1, but[1] + 1, but[2] - 1, but[2] + 1); continue
-        i = 0
+        i = 0; sortir()
         while i < len(l) - 1:   # au plus loin en ligne droite
             j = i + 1
             while j + 1 < len(l) and l[j + 1][1] == l[i][1] and droit((l[i][0] + .5, l[i][1], l[i][2] + .5), (l[j + 1][0] + .5, l[j + 1][1], l[j + 1][2] + .5)): j += 1
@@ -294,6 +299,7 @@ def bois(n):
 MECHANTS = ("#minecraft:undead", "#minecraft:arthropod", "creeper")
 def veille(loin=7):
     """Ce qui approche : il se retourne et frappe."""
+    if vivant() <= 0: renaitre()
     for _ in range(40):
         m = [re.findall(r"(-?[\d.]+)d", t) for t in r(*[f"execute at Essai as @e[type={k},distance=..{loin},sort=nearest,limit=1] run data get entity @s Pos" for k in MECHANTS])]; l = [tuple(map(float, x)) for x in m if len(x) >= 3]
         if not l: return
@@ -303,5 +309,13 @@ def veille(loin=7):
         H.vers(q[0], q[1] + .9, q[2])
         if d < 3.3: o("frappe"); FAITS["frappé"] += 1; time.sleep(.5)
         else: time.sleep(.25)
+def renaitre():
+    """Mort : il réapparaît, revient à pied et reprend ses affaires."""
+    p = ou(); FAITS["morts"] += 1; print(f"   mort en {[round(v) for v in p]} :", H.B.la(f"grep -a ' Essai ' {B.L}/serveur/logs/latest.log | grep -av 'RCON\\|issued' | tail -1").strip()[-90:], flush=True); time.sleep(1.5); o("clic 960 434")
+    for _ in range(40):
+        time.sleep(.25)
+        if vivant() > 0: break
+    time.sleep(1); q = ou(); lire(int(min(p[0], q[0])) - 30, int(max(p[0], q[0])) + 30, int(min(p[2], q[2])) - 30, int(max(p[2], q[2])) + 30); c = (math.floor(p[0]), math.floor(p[1] + .3), math.floor(p[2])); l = chemin(pied(), c, 3)
+    if l: aller(l[-1][0] + .5, l[-1][1], l[-1][2] + .5, .4); ramasser(8)
 def vivant():
     v = r1("data get entity Essai Health"); return float(re.findall(r"([\d.]+)f", v)[0]) if "f" in v.split(":")[-1] else 0

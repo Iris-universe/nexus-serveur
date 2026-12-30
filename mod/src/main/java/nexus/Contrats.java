@@ -24,7 +24,7 @@ public final class Contrats extends SavedData {
     record Quand(String mot, List<String> oui, List<String> non, int paie) {}
     record Alors(String mot, String attend, String image, int paie) {}
     /** rayons : ferment-ils ? des : combien de contrats livrés avant les demandes sans fin (-1 : jamais). */
-    record Regle(boolean rayons, Set<Famille> libres, Map<String, Integer> colis, int des, List<Quand> quand, List<Alors> alors) { static final Regle RIEN = new Regle(false, Set.of(), Map.of(), -1, List.of(), List.of()); }
+    record Regle(boolean rayons, Set<Famille> libres, Map<String, Integer> colis, int des, List<Quand> quand, List<Alors> alors, /** À tant de blocs d'un plateau, aucun monstre n'apparaît en surface (0 : comme partout). */ int abri) { Regle(boolean rayons, Set<Famille> libres, Map<String, Integer> colis, int des, List<Quand> quand, List<Alors> alors) { this(rayons, libres, colis, des, quand, alors, 0); } static final Regle RIEN = new Regle(false, Set.of(), Map.of(), -1, List.of(), List.of()); }
     static final int MAX = 200, OFFRES = 3;
     private static volatile Map<String, Contrat> tous = Map.of(); private static volatile Regle regle = Regle.RIEN;
     static boolean actifs() { return !tous.isEmpty() || !regle.alors.isEmpty(); }
@@ -47,7 +47,7 @@ public final class Contrats extends SavedData {
         for (JsonElement e : Univers.liste(f, "quand")) { JsonObject x = e.getAsJsonObject(); q.add(new Quand(Univers.texte(x, "mot", "?"), mots(x, "oui"), mots(x, "non"), entier(x, "paie", 0, 100_000))); q.getLast().oui.forEach(Epreuve::verifierFait); q.getLast().non.forEach(Epreuve::verifierFait); }
         for (JsonElement e : Univers.liste(f, "alors")) { JsonObject x = e.getAsJsonObject(); a.add(new Alors(Univers.texte(x, "mot", "?"), Univers.texte(x, "attend", ""), Univers.texte(x, "image", "cubion"), entier(x, "paie", 0, 100_000))); Epreuve.verifierAttente(a.getLast().attend); }
         if (q.isEmpty() != a.isEmpty()) non("contrats.sans_fin : des « quand » et des « alors »");
-        return new Regle(o.has("rayons") && o.get("rayons").getAsBoolean(), Set.copyOf(familles(o, "libres")), compte(o, "colis"), a.isEmpty() ? -1 : entier(f, "des", 0, MAX), List.copyOf(q), List.copyOf(a));
+        return new Regle(o.has("rayons") && o.get("rayons").getAsBoolean(), Set.copyOf(familles(o, "libres")), compte(o, "colis"), a.isEmpty() ? -1 : entier(f, "des", 0, MAX), List.copyOf(q), List.copyOf(a), entier(o, "abri", 0, 128));
     }
     private static void non(String m) { throw new IllegalStateException(m); }
     private static int entier(JsonObject o, String k, int min, int max) { int n = o.has(k) ? o.get(k).getAsInt() : 0; if (n < min || n > max) non(k + " : de " + min + " à " + max); return n; }
@@ -95,6 +95,12 @@ public final class Contrats extends SavedData {
     /** Un contrat jugé sur un geste : il vient de le faire. */
     static void geste(ServerPlayer j, String quoi) {
         if (!actifs() || quoi.equals("livrer")) return; Contrats t = de(j.server); Contrat c = t.choisi(j.getUUID()); if (c == null || !c.geste.equals(quoi)) return; t.livrer(j, c, c.paie, List.of()); PlateauBE.fete(j.serverLevel(), j.position().add(0, 1, 0)); /* sans menu : on regarde ce qu'on vient de faire */ j.displayClientMessage(net.minecraft.network.chat.Component.literal("Livré : + " + c.paie + " cr").withColor(0x5BE38A), true);
+    }
+
+    // --- l'abri ---
+    /** On lit une demande, on règle un capteur : ce n'est pas le moment d'être tué. Autour d'un plateau, la nuit reste la nuit, mais rien n'y apparaît. Dessous, dans les grottes, tout est comme avant ; ce qui vient de plus loin aussi. */
+    static boolean abrite(ServerLevel l, double x, double y, double z) {
+        int n = regle.abri; if (n < 1) return false; for (BlockPos p : PlateauBE.poses(l)) if (Math.abs(p.getX() + .5 - x) <= n && Math.abs(p.getZ() + .5 - z) <= n && y > p.getY() - 6) return true; return false;
     }
 
     // --- les rayons ------------------------------------------------------------------------------------------------------------------------------

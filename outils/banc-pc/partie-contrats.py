@@ -17,11 +17,18 @@ FAITS_, T0, DERNIER = [], 0, [500, 0]
 def credits():
     """Ce qu'il a en banque, lu dans la sauvegarde."""
     r("save-all"); time.sleep(.3); t = nbt(gzip.decompress((Path(B.L) / "serveur/world/data/nexus_banque.dat").read_bytes())); return next(iter(t["data"]["comptes"]), {}).get("s", 500)
+def choix():
+    """Le contrat qu'il a pris, lu dans la sauvegarde."""
+    r("save-all"); time.sleep(.3); t = nbt(gzip.decompress((Path(B.L) / "serveur/world/data/nexus_contrats.dat").read_bytes())); return next(iter(t["data"]["dossiers"]), {}).get("choix", "")
 def etape(n): c = credits(); print(f"{(tick() - T0) / 1200:5.1f} min  {n}   [{c} cr, {c - DERNIER[0]:+d} ; vie {vivant():.0f}]", flush=True); DERNIER[0] = c
 def photo(n): H.photo(n)
-def borne(): veille(); aller(*ici(-2.4, 0, -1.5)); main_vide(); H.vers(OX - 3, OY + .5, OZ - 1.5); time.sleep(.15); o("utilise"); time.sleep(.5)
+def borne():
+    veille(); aller(*ici(-2.4, 0, -1.5)); main_vide(); H.vers(OX - 3, OY + .5, OZ - 1.5); time.sleep(.15); o("utilise"); time.sleep(.5)
+    if ecran() == "jeu": raise SystemExit("la borne ne s'ouvre pas")
 def offres(): return [c["id"] for c in CONTRATS if c["id"] not in FAITS_ and all(a in FAITS_ for a in c.get("apres", []))]
-def prendre(id): borne(); o(f"clic 810 {410 + 86 * offres().index(id)}"); time.sleep(.3); photo(f"{id}-pris"); o("clic 1186 682"); time.sleep(.4); sortir(); etape(f"« {id} » pris")
+def prendre(id):
+    if choix() == id: return
+    borne(); o(f"clic 810 {410 + 86 * offres().index(id)}"); time.sleep(.3); photo(f"{id}-pris"); o("clic 1186 682"); time.sleep(.4); sortir(); assert choix() == id, f"{id} : pas pris"; etape(f"« {id} » pris")
 def acheter(*noms, ensemble=None):
     borne(); o("clic 755 342"); time.sleep(.3)
     for n in noms: o("clic 750 382"); H.x("xdotool key --clearmodifiers ctrl+a; xdotool type " + repr(n).replace("'", '"')); time.sleep(.4); o("clic 730 465"); time.sleep(.15)
@@ -43,16 +50,35 @@ def avoir(quoi, *acheter_):
     """Tant qu'il ne l'a pas : attendre les colis."""
     for _ in range(4):
         if all(any(v.endswith(q) for v in sac().values()) for q in quoi): return True
-        colis(45)
+        colis(75)
     raise SystemExit(f"il n'a jamais reçu {quoi} : {sac()}")
 def clip(quoi, x, y, z, d=(.5, 0, -1.6)):
     """Aimanter une pièce, en visant ce point de la machine."""
     veille(); aller(*ici(*d)); case(quoi); H.vers(OX + x, OY + y, OZ + z); time.sleep(.2); o("utilise"); time.sleep(.35)
 def machine(cases=((0, 1, 0), (1, 1, 0), (-1, 1, 0))): return any("poses" in d for d in r(*["data get block %d %d %d" % ici(*c) for c in cases]))
-def cubion(): clip("cubion", .5, 1, .5); M[ici(0, 1, 0)] = "cubion"
+def cubion(): clip("cubion", .53, 1, .53); M[ici(0, 1, 0)] = "cubion"
+def pieces(c=(0, 1, 0)): return [(i.split(":")[-1], tuple(int(v) / 64 for v in re.findall(r"(-?\d+)B", k)[:3])) for k, i in re.findall(r'\{c: \[B; ([^\]]*)\].*?\bid: "([^"]+)"', r1("data get block %d %d %d poses" % ici(*c)))]
+REPRISES = []
+def demonter():
+    """Il reprend tout ce qui est monté sur le plateau, pièce par pièce."""
+    main_vide()
+    for _ in range(12):
+        l = pieces()
+        if not l: M[ici(0, 1, 0)] = "air"; return
+        n, (x, y, z) = l[-1]; aller(*ici(.5, 0, -1.6)); H.vers(OX + x + .01, OY + 1 + y + .02, OZ + z); time.sleep(.2); o("frappe"); time.sleep(.5)
+def monter(id, l, secondes=40, regler=None):
+    """Monter, régler, essayer ; ratée, il démonte et recommence, comme on fait."""
+    for essai in range(3):
+        for quoi, ou_ in l: cubion() if quoi == "cubion" else clip(quoi, *ou_)
+        if regler: regler()
+        if essayer(id, secondes): return True
+        REPRISES.append(id); print("   ", pieces(), flush=True); demonter()
+    return False
 CAPTEUR, SECOND, FACE = (.55, 1.125, .07), (.56, 1.125, .503), (.508, 1.06, .5)
 def essayer(id, secondes=40, de=(1.6, 0, -2)):
-    aller(*ici(*de)); main_vide(); H.vers(OX + .7, OY + .6, OZ + .02); time.sleep(.15); o("utilise"); H.vers(OX + .5, OY + 1.3, OZ); t = time.time(); n = 0
+    aller(*ici(*de)); main_vide(); H.vers(OX + .7, OY + .6, OZ + .02); time.sleep(.15); o("utilise"); time.sleep(.3)
+    if ecran() != "jeu": photo(f"{id}-ecran"); sortir(); print("   le plateau a ouvert un écran")
+    H.vers(OX + .5, OY + 1.3, OZ); t = time.time(); n = 0
     while time.time() - t < secondes:
         time.sleep(.5); n += 1
         if n in (4, 10): photo(f"{id}-{n}")
@@ -67,9 +93,9 @@ def ranger_plans():
 def arriver():
     colis(40); etape("premier colis ouvert : " + ", ".join(sac().values())); aller(*ici(.5, 0, -2.5)); etape("arrivé au plat")
     bois(8); etape(f"{combien('_log')} troncs coupés"); aller(*ici(.5, 0, -2.5)); poser(ici(-4, 0, -2), "magasin"); poser(ici(0, 0, 0), "plateau"); etape("borne et plateau posés")
-def nuit(): prendre("nuit"); avoir(("cubion", "ambiante", "face_rgb")); cubion(); clip("ambiante", *CAPTEUR); clip("face_rgb", *FACE); return essayer("nuit")
-def presence(): prendre("presence"); acheter("radar"); avoir(("cubion", "bion-radar", "face_rgb")); cubion(); clip("radar", *CAPTEUR); clip("face_rgb", *FACE); return essayer("presence")
-def gardien(): prendre("gardien"); acheter("cubion 128", "radar", "buzzer"); avoir(("cubion", "bion-radar", "buzzer")); cubion(); clip("radar", *CAPTEUR); clip("buzzer", *SECOND); return essayer("gardien")
+def nuit(): prendre("nuit"); avoir(("cubion", "ambiante", "face_rgb")); return monter("nuit", (("cubion", 0), ("ambiante", CAPTEUR), ("face_rgb", FACE)))
+def presence(): prendre("presence"); acheter("radar"); avoir(("cubion", "bion-radar", "face_rgb")); return monter("presence", (("cubion", 0), ("bion-radar", CAPTEUR), ("face_rgb", FACE)))
+def gardien(): prendre("gardien"); acheter("cubion 128", "radar", "buzzer"); avoir(("cubion", "bion-radar", "bion-buzzer")); return monter("gardien", (("cubion", 0), ("bion-radar", CAPTEUR), ("bion-buzzer", SECOND)))
 def menuiserie():
     """Un établi du jeu, une épée, une porte, un coffre : de ses huit troncs."""
     if combien("crafting_table") + combien("chest"): return
@@ -78,10 +104,9 @@ def menuiserie():
     v = sac(); j = next(k for k in range(9, 36) if k not in v and k != i); clic(*ecran_case(j)); time.sleep(.15); clic(*ecran_case(j)); time.sleep(.12)
     for a, b in ((98, 18), (116, 18), (98, 36), (116, 36)): clic(a, b, 1); time.sleep(.06)
     clic(*ecran_case(j)); time.sleep(.3); clic(154, 28); time.sleep(.2); k = next(k for k in range(35, 8, -1) if k not in v and k != j); clic(*ecran_case(k)); time.sleep(.2); sortir()
-    t = ici(-4, 0, -6); poser(t, "crafting_table"); P = "_planks"; fabriquer(t, [None] * 4 + [P] + [None] * 2 + [P, None][:2], 1); fabriquer(t, [None, P, None, None, P, None, None, "stick", None]); fabriquer(t, [P, P, None] * 3); fabriquer(t, [P, P, P, P, None, P, P, P, P]); etape("fabriqué : " + ", ".join(sac().values()))
+    t = ici(-4, 0, -6); poser(t, "crafting_table"); P = "_planks"; fabriquer(t, [None] * 4 + [P] + [None] * 2 + [P, None][:2], 1); fabriquer(t, [None, P, None, None, P, None, None, "stick", None]); fabriquer(t, [P, P, None] * 3); fabriquer(t, [P, P, P, P, None, P, P, P, P]); case("_sword"); etape("fabriqué : " + ", ".join(sac().values()))
 def porte():
-    menuiserie(); prendre("porte"); acheter("cubion 128", "radar"); avoir(("cubion", "bion-radar")); cubion(); clip("radar", *CAPTEUR)
-    poser(ici(1, 0, 0), "_planks"); aller(*ici(1.5, 0, -1.7)); case("_door"); H.vers(OX + 1.5, OY + 1, OZ + .5); time.sleep(.2); o("utilise"); time.sleep(.3); oui_ = essayer("porte"); reprendre_(ici(1, 1, 0), ici(1, 0, 0)); return oui_
+    menuiserie(); prendre("porte"); acheter("cubion 128", "radar"); avoir(("cubion", "bion-radar")); poser(ici(1, 0, 0), "_planks"); aller(*ici(1.5, 0, -1.7)); case("_door"); H.vers(OX + 1.5, OY + 1, OZ + .5); time.sleep(.2); o("utilise"); time.sleep(.3); oui_ = monter("porte", (("cubion", 0), ("bion-radar", CAPTEUR))); reprendre_(ici(1, 1, 0), ici(1, 0, 0)); return oui_
 def reprendre_(*cases):
     """Ce qu'il a posé lui-même, il le reprend."""
     zone(OX - 2, OX + 3, OY, OY + 2, OZ - 2, OZ + 2)
@@ -92,15 +117,17 @@ def reprendre_(*cases):
         main_vide(); casser(c, 3)
     ramasser(4)
 def givre():
-    prendre("givre"); acheter("cubion 128", "bion air", "face rgb"); avoir(("cubion", "bion-air", "face_rgb")); cubion(); clip("bion-air", *CAPTEUR); clip("face_rgb", *FACE)
-    aller(*ici(.5, 0, -1.6)); main_vide(); H.vers(OX + .55, OY + 1.13, OZ + .07); time.sleep(.3); o("utilise"); time.sleep(.6); o("clic 838 606"); time.sleep(.3); o("clic 889 553"); time.sleep(.4); photo("givre-regle"); sortir(); return essayer("givre", 60)
+    prendre("givre"); acheter("cubion 128", "bion air", "face rgb"); avoir(("cubion", "bion-air", "face_rgb")); 
+    def regler(): aller(*ici(.5, 0, -1.6)); main_vide(); H.vers(OX + .55, OY + 1.13, OZ + .07); time.sleep(.3); o("utilise"); time.sleep(.6); o("clic 838 606"); time.sleep(.3); o("clic 889 553"); time.sleep(.4); photo("givre-regle"); sortir()
+    return monter("givre", (("cubion", 0), ("bion-air", CAPTEUR), ("face_rgb", FACE)), 60, regler)
 def courant(): prendre("courant"); acheter(ensemble=("coin", 840)); avoir(("ensemble",)); clip("ensemble", .5, 1, .4, (.5, 0, -2.2)); return essayer("courant", 60)
 MOTTES = [ici(x, -1, z) for z in (5, 6, 7, 8) for x in range(-3, 5)]   # un coin où personne ne passe
 def ranger():
-    prendre("ranger"); acheter("face aimant", "cubion 128"); terre(3, MOTTES); avoir(("cubion", "face-aimant")); cubion(); clip("face-aimant", *FACE); poser(ici(0, 0, 1), "dirt"); poser(ici(0, 1, 1), "chest"); return essayer("ranger", 80)
+    prendre("ranger"); acheter("face aimant", "cubion 128"); terre(3, MOTTES); avoir(("cubion", "face-aimant")); poser(ici(0, 0, 1), "dirt"); poser(ici(0, 1, 1), "chest"); return monter("ranger", (("cubion", 0), ("face-aimant", FACE)), 80)
 def veilleur():
-    prendre("veilleur"); acheter("cubion 128", "radar", "ambiante", "face rgb"); avoir(("cubion", "bion-radar", "ambiante", "face_rgb")); cubion(); clip("radar", *CAPTEUR); clip("ambiante", *SECOND); clip("face_rgb", *FACE)
-    aller(*ici(.5, 0, -1.6)); main_vide(); H.vers(OX + .55, OY + 1.13, OZ + .07); time.sleep(.3); o("utilise"); time.sleep(.6); o("clic 1068 639"); time.sleep(.4); photo("veilleur-regle"); sortir(); return essayer("veilleur", 90)
+    prendre("veilleur"); acheter("cubion 128", "radar", "ambiante", "face rgb"); avoir(("cubion", "bion-radar", "ambiante", "face_rgb")); 
+    def regler(): aller(*ici(.5, 0, -1.6)); main_vide(); H.vers(OX + .55, OY + 1.13, OZ + .07); time.sleep(.3); o("utilise"); time.sleep(.6); o("clic 1068 639"); time.sleep(.4); photo("veilleur-regle"); sortir()
+    return monter("veilleur", (("cubion", 0), ("bion-radar", CAPTEUR), ("ambiante", SECOND), ("face_rgb", FACE)), 90, regler)
 def coffre(c, *noms):
     """Vider ces choses-là d'un coffre dans son sac."""
     v = [k + .5 for k in c]; q = next(q for q in places(c, 3) if math.dist(oeil(q), v) < 4 and rayon(oeil(q), v)[0] == c); aller(*q, .2); main_vide(); H.vers(*v); time.sleep(.15); o("utilise"); time.sleep(.6); t = r1("data get block %d %d %d Items" % c); pleines = sac()
@@ -122,6 +149,20 @@ def mine():
     fini = not machine(((0, 1, 0),)); photo("mine-fin"); zone(OX - 3, OX + 4, OY, OY + 2, OZ - 3, OZ + 2)
     if fini: FAITS_.append("mine")
     etape("« mine » " + ("livré" if fini else "PAS livré")); return fini
+CADRE = [(5, 0), (6, 0), (4, 1), (4, 2), (4, 3), (7, 1), (7, 2), (7, 3), (5, 4), (6, 4)]   # x, y ; debout, sans les coins
+def portail():
+    """Dix anneaux prêtés, de la terre aux quatre coins pour s'y tenir, une batterie collée dessus, et choisir où."""
+    Z = 5; prendre("portail"); acheter("bion batterie"); avoir(("anneau", "batterie")); terre(6, MOTTES)
+    for x, y in ((4, 0), (7, 0)): poser(ici(x, y, Z), "dirt")
+    for x, y in CADRE[:8]: veille(); poser(ici(x, y, Z), "anneau") or print("   anneau pas posé", x, y)
+    for x, y in ((4, 4), (7, 4)): poser(ici(x, y, Z), "dirt") or print("   coin pas posé", x, y)
+    for x, y in CADRE[8:]: poser(ici(x, y, Z), "anneau") or print("   anneau pas posé", x, y)
+    aller(*ici(5.5, 0, Z - 2.5)); case("batterie"); H.vers(OX + 5.5, OY + .5, OZ + Z); time.sleep(.3); o("utilise"); time.sleep(.6); photo("portail-cadre"); main_vide(); aller(*ici(6.6, 0, Z - 2.5)); H.vers(OX + 6.5, OY + .5, OZ + Z); time.sleep(.3); o("utilise"); time.sleep(1.2); photo("portail-choix"); print("  ", ecran())
+    o("clic 850 445"); time.sleep(.5); o("clic 1147 595"); time.sleep(1); photo("portail-choisi"); sortir(); aller(*ici(6, 0, Z - 5)); H.vers(OX + 6, OY + 2, OZ + Z); t = time.time()
+    while choix() == "portail" and time.time() - t < 60: time.sleep(1); veille(4)
+    fini = choix() != "portail"; photo("portail-fin")
+    if fini: FAITS_.append("portail")
+    etape("« portail » " + ("livré" if fini else "PAS livré")); return fini
 SUITE = [nuit, presence, gardien, porte, givre, courant, ranger, veilleur, mine]
 if __name__ == "__main__":
     T0 = tick(); lire(-20, 110, -70, 30); de = sys.argv[sys.argv.index("--de") + 1] if "--de" in sys.argv else None
@@ -130,4 +171,4 @@ if __name__ == "__main__":
     DERNIER[0] = credits()
     for f in SUITE[len(FAITS_):]:
         if not f(): break
-    print("livrés :", len(FAITS_), "/", len(CONTRATS), "·", {k: round(v) for k, v in FAITS.items()}, "· aides :", AIDES or "aucune")
+    print("livrés :", len(FAITS_), "/", len(CONTRATS), "·", {k: round(v) for k, v in FAITS.items()}, "· remontées :", REPRISES or "aucune", "· aides :", AIDES or "aucune")
