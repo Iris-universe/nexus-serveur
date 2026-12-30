@@ -64,6 +64,27 @@ def zone(x0, x1, y0, y1, z0, z1): relire(*[(x, y, z) for x in range(x0, x1 + 1) 
 # --- marcher ----------------------------------------------------------------------------------------------------------------------------------------
 def debout(c): x, y, z = c; return plein((x, y - 1, z)) and passe(c) and passe((x, y + 1, z)) and "fire" not in (nom(*c), nom(x, y + 1, z)) and not any(nom(x + a, y - 1 + k, z + b) == "lava" for a in (-1, 0, 1) for b in (-1, 0, 1) for k in (0, 1))
 def pied(): p = ou(); return (math.floor(p[0]), math.floor(p[1] + .3), math.floor(p[2]))
+def marches(c):
+    """Où l'on peut aller d'un pas, et ce que ça coûte."""
+    x, y, z = c
+    for a in (-1, 0, 1):
+        for b in (-1, 0, 1):
+            if not a and not b: continue
+            if a and b and not all(passe((x + i, y + k, z + j)) for i, j in ((a, 0), (0, b)) for k in (0, 1)): continue
+            for dy in (0, 1, -1, -2, -3):
+                n = (x + a, y + dy, z + b)
+                if not debout(n): continue
+                if dy > 0 and (a and b or not passe((x, y + 2, z))): continue
+                if dy < 0 and not all(passe((x + a, y + k, z + b)) for k in range(dy, 2)): continue
+                yield n, math.hypot(a, b) + (1 if dy > 0 else .4 * -dy)
+def joignables(c, loin=9):
+    """Tout ce qu'il peut atteindre à pied, près de cette case."""
+    d = pied(); vu = {d}; f = [d]; R = max(loin, math.dist(d, c) + 3)
+    while f:
+        n = f.pop()
+        for m, _ in marches(n):
+            if m not in vu and abs(m[0] - c[0]) <= R and abs(m[2] - c[2]) <= R: vu.add(m); f.append(m)
+    return vu
 def chemin(d, but, pres=0):
     """Pas à pas, en montant d'un bloc et en descendant de trois. pres : s'arrêter à cette distance."""
     f, g, vu = [(0, d)], {d: 0}, {d: None}; h = lambda c: math.hypot(c[0] - but[0], c[2] - but[2]) + abs(c[1] - but[1]) * .3
@@ -73,18 +94,9 @@ def chemin(d, but, pres=0):
             l = [c]
             while vu[l[-1]]: l.append(vu[l[-1]])
             return l[::-1]
-        x, y, z = c
-        for a in (-1, 0, 1):
-            for b in (-1, 0, 1):
-                if not a and not b: continue
-                if a and b and not all(passe((x + i, y + k, z + j)) for i, j in ((a, 0), (0, b)) for k in (0, 1)): continue
-                for dy in (0, 1, -1, -2, -3):
-                    n = (x + a, y + dy, z + b)
-                    if not debout(n): continue
-                    if dy > 0 and (a and b or not passe((x, y + 2, z))): continue
-                    if dy < 0 and not all(passe((x + a, y + k, z + b)) for k in range(dy, 2)): continue
-                    k = g[c] + math.hypot(a, b) + (1 if dy > 0 else .4 * -dy)
-                    if k < g.get(n, 1e9): g[n] = k; vu[n] = c; heapq.heappush(f, (k + h(n), n))
+        for n, d_ in marches(c):
+            k = g[c] + d_
+            if k < g.get(n, 1e9): g[n] = k; vu[n] = c; heapq.heappush(f, (k + h(n), n))
     return None
 def droit(p, q):
     """Rien entre les deux, au même niveau, pour quelqu'un de 0,6 de large."""
@@ -183,9 +195,11 @@ def viser_vide(c, e, faces=None):
 def poser(c, quoi, garder=False, haut=False):
     """Poser ce qu'il a en main dans cette case, en se plaçant où il faut (garder : sans bouger ; haut : d'au-dessus, sur le fond : un seau ne se renverse pas à côté)."""
     c = tuple(c); vus = []; f = FACES[:1] if haut else None
+    if not garder: zone(c[0] - 2, c[0] + 2, c[1] - 1, c[1] + 1, c[2] - 2, c[2] + 2); la = joignables(c)
     for _ in range(6):
         for p in [p for p in places(c) if not haut or p[1] > c[1] + .9][:1 if garder else 60]:
             if any(math.dist(p, v) < .25 for v in vus): continue   # d'ici, ça n'a pas marché : ailleurs
+            if not garder and p != tuple(ou()) and tuple(math.floor(k + .01) for k in p) not in la: continue
             b = (math.floor(p[0]), math.floor(p[1] + .3), math.floor(p[2]))
             if b[1] - 1 < c[1] < b[1] + 2 and all(c[k] - .32 < p[k] < c[k] + 1.32 for k in (0, 2)): continue   # son corps est dans la place
             q, h = viser_vide(c, oeil(p), f)

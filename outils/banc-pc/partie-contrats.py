@@ -157,18 +157,19 @@ def mine():
     fini = not machine(((0, 1, 0),)); photo("mine-fin"); zone(OX - 3, OX + 4, OY, OY + 2, OZ - 3, OZ + 2)
     if fini: FAITS_.append("mine")
     etape("« mine » " + ("livré" if fini else "PAS livré")); return fini
-CADRE = [(5, 0), (6, 0), (4, 1), (4, 2), (4, 3), (7, 1), (7, 2), (7, 3), (5, 4), (6, 4)]   # x, y ; debout, sans les coins
+CADRE = [(9, 0), (10, 0), (8, 1), (8, 2), (8, 3), (11, 1), (11, 2), (11, 3), (9, 4), (10, 4)]   # x, y ; debout, sans les coins
 def portail():
-    """Dix anneaux prêtés, de la terre aux quatre coins pour s'y tenir, une batterie collée dessus, et choisir où."""
-    Z = 5; prendre("portail"); acheter("bion batterie"); avoir(("anneau", "batterie")); terre(6, MOTTES)
-    for x, y in ((4, 0), (7, 0)): poser(ici(x, y, Z), "dirt")
+    """Dix anneaux prêtés, de la terre à trois coins et un escalier pour s'y tenir, une batterie collée dessus, et choisir où."""
+    Z = 2; prendre("portail"); acheter("bion batterie"); avoir(("anneau", "batterie")); terre(10, MOTTES)
+    for x, y in ((8, 0), (11, 0)): poser(ici(x, y, Z), "dirt")
     for x, y in CADRE[:8]: veille(); poser(ici(x, y, Z), "anneau") or print("   anneau pas posé", x, y)
-    for x, y in ((4, 4), (7, 4)): poser(ici(x, y, Z), "dirt") or print("   coin pas posé", x, y)
+    for x, y in ((10, 0), (9, 0), (9, 1), (8, 0), (8, 1), (8, 2)): poser(ici(x, y, Z + 2), "dirt") or print("   marche pas posée", x, y)   # trois marches, pour atteindre le haut
+    poser(ici(8, 4, Z), "dirt") or print("   coin pas posé")
     for x, y in CADRE[8:]: poser(ici(x, y, Z), "anneau") or print("   anneau pas posé", x, y)
-    aller(*ici(5.5, 0, Z - 2.5)); case("batterie"); H.vers(OX + 5.5, OY + .5, OZ + Z); time.sleep(.3); o("utilise"); time.sleep(.6); photo("portail-cadre"); main_vide(); aller(*ici(6.6, 0, Z - 2.5)); H.vers(OX + 6.5, OY + .5, OZ + Z); time.sleep(.3); o("utilise"); time.sleep(1.2); photo("portail-choix"); print("  ", ecran())
-    o("clic 850 445"); time.sleep(.5); o("clic 1147 595"); time.sleep(1); photo("portail-choisi"); sortir(); aller(*ici(6, 0, Z - 5)); H.vers(OX + 6, OY + 2, OZ + Z); t = time.time()
+    aller(*ici(9.5, 0, Z - 2.5)); case("batterie"); H.vers(OX + 9.5, OY + .5, OZ + Z); time.sleep(.3); o("utilise"); time.sleep(.6); photo("portail-cadre"); main_vide(); aller(*ici(10.6, 0, Z - 2.5)); H.vers(OX + 10.5, OY + .5, OZ + Z); time.sleep(.3); o("utilise"); time.sleep(1.2); photo("portail-choix"); print("  ", ecran())
+    o("clic 850 445"); time.sleep(.5); o("clic 1147 595"); time.sleep(1); photo("portail-choisi"); sortir(); aller(*ici(10, 0, Z - 5)); H.vers(OX + 10, OY + 2, OZ + Z); t = time.time()
     while choix() == "portail" and time.time() - t < 60: time.sleep(1); veille(4)
-    fini = choix() != "portail"; photo("portail-fin")
+    fini = choix() != "portail"; time.sleep(1); photo("portail-fin")
     if fini: FAITS_.append("portail")
     etape("« portail » " + ("livré" if fini else "PAS livré")); return fini
 def ecran_etabli(*l):
@@ -177,15 +178,34 @@ def ecran_etabli(*l):
 PLACE = (-4, 0, 3)   # l'établi à bions ; le fer est à côté
 def invention():
     """L'établi à bions : deux composants, « Quand… » puis « Il fait », commander ce qui manque, monter à la main, souder."""
-    prendre("invention"); acheter("établi à bions", "cubion 128", ensemble=("souder", 840)); avoir(("etabli", "ensemble", "cubion"))
-    e = ici(*PLACE); aller(e[0] + .5, e[1], e[2] - 1.6); case("etabli"); H.vers(e[0] + .5, e[1], e[2] + .5); time.sleep(.2); o("utilise"); time.sleep(.5); photo("invention-pose")
-    return False
-SUITE = [nuit, presence, gardien, porte, givre, courant, ranger, veilleur, mine]
+    prendre("invention"); acheter("etabli", "cubion 128", ensemble=("souder", 840)); avoir(("etabli", "ensemble", "cubion"))
+    e = ici(*PLACE); x, y, z = e[0] + .5, e[1], e[2] + .5; aller(x, y, z - 2.1); case("etabli"); H.vers(x, y, z); time.sleep(.2); o("utilise"); time.sleep(.4); case("ensemble"); H.vers(x + 1.1, y, z); time.sleep(.3); o("utilise"); time.sleep(.6)
+    def ouvrir(): aller(x, y, z - 1.5); main_vide(); H.vers(x, y + .02, z); time.sleep(.3); o("utilise"); time.sleep(.8)
+    ouvrir(); bas = ["molette -1"] * 14; ecran_etabli((800, 211), (450, 500), *bas, (450, 632), (450, 676)); photo("invention-pieces")   # une puce, un bouton, un buzzer
+    ecran_etabli((1115, 211), (460, 342), *bas, (460, 660)); photo("invention-programme"); ecran_etabli((1425, 211), (547, 781)); time.sleep(.4); photo("invention-commande"); sortir(); etape("bion dessiné : quand on appuie, il joue ; commandé")
+    avoir(("coque", "xiao_s3", "bouton", "buzzer")); ouvrir(); ecran_etabli((1425, 211), (547, 781)); time.sleep(.5); sortir(); etape("fabriqué")
+    aller(x + 1, y, z - 1.7); case(next(v for v in sac().values() if v.startswith("atelier:plan-"))); H.vers(x + 1.2, y, z); time.sleep(.3); H.x("xdotool key v"); time.sleep(1.2); o("clic 870 522"); time.sleep(1)
+    ecran_etabli((836, 436), (902, 448), (790, 474), (948, 504), (790, 542), (948, 570), (836, 598), (902, 610))   # quatre aimants, quatre vis
+    for a in ((902, 448), (790, 474), (948, 570), (836, 598)): o(f"appuie {a[0]} {a[1]}"); time.sleep(.6); o("lache"); time.sleep(.2)
+    photo("invention-visse"); ecran_etabli((870, 522), (844, 518), (870, 564)); time.sleep(.8); photo("invention-livre"); sortir()   # trois fils, au fer
+    fini = choix() != "invention"
+    if fini: FAITS_.append("invention")
+    etape("« invention » " + ("livré" if fini else "PAS livré")); return fini
+SUITE = [nuit, presence, gardien, porte, givre, courant, ranger, veilleur, mine, invention, portail]
+def film(debut):
+    """Toute la partie en image, dix fois par seconde : photos/partie.mkv."""
+    B.la(f"docker exec -d {B.C} bash -c 'export DISPLAY=$(cat /tmp/ecran); nice ffmpeg -loglevel error -y -f x11grab -framerate 10 -window_id $(xdotool search --name Minecraft | tail -1) -i $DISPLAY -c:v libx264 -preset ultrafast -threads 2 -crf 24 -pix_fmt yuv420p /banc/photos/partie.mkv'") if debut else H.x("pkill -INT ffmpeg")
 if __name__ == "__main__":
+    film(True)
     T0 = tick(); lire(-20, 110, -70, 30); de = sys.argv[sys.argv.index("--de") + 1] if "--de" in sys.argv else None
     if de: FAITS_ += [f.__name__ for f in SUITE[:[f.__name__ for f in SUITE].index(de)]]
     else: print(f"(entré depuis {T0 / 1200:.1f} min ; {r1('difficulty').strip()})"); arriver()
     DERNIER[0] = credits()
-    for f in SUITE[len(FAITS_):]:
-        if not f(): break
+    try:
+        for f in SUITE[len(FAITS_):]:
+            if not f(): break
+    except BaseException: film(False); raise
+    if "portail" in FAITS_:   # et il y va
+        aller(*ici(10, 0, -.6)); H.vers(OX + 10, OY + 2, OZ + 3); photo("portail-ouvert"); o(f"va {OX + 10} {OZ + 4.5} .3"); time.sleep(3.5); o("va"); photo("ailleurs"); print("   passé :", r1("data get entity Essai Dimension"))
     print("livrés :", len(FAITS_), "/", len(CONTRATS), "·", {k: round(v) for k, v in FAITS.items()}, "· remontées :", REPRISES or "aucune", "· aides :", AIDES or "aucune")
+    film(False)
