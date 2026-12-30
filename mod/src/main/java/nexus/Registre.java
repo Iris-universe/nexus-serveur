@@ -106,5 +106,7 @@ public final class Registre {
     static void brancher(IEventBus bus) { Matieres.preparer(); for (var r : List.of(BLOCS, OBJETS, BES, ENTITES, ONGLETS, COMPOSANTS, RECETTES, CONDITIONS, GESTES)) r.register(bus); bus.addListener((net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent e) -> e.put(CORPS.get(), Corps.attributs().build())); }
     public static ResourceLocation id(String s) { return ResourceLocation.fromNamespaceAndPath("nexus", s); }
     static void donner(Player j, ItemStack s) { if (!s.isEmpty() && !j.getInventory().add(s)) j.drop(s, false); }
+    /** Au fond du sac d'abord : ce qu'on garde ne prend pas la place de ce qu'on tient. */
+    static void ranger(Player j, ItemStack s) { var l = j.getInventory().items; for (int i = 9; i < l.size() && !s.isEmpty(); i++) if (l.get(i).isEmpty()) { l.set(i, s.copyAndClear()); j.getInventory().setChanged(); } donner(j, s); }
     private Registre() {}
 }

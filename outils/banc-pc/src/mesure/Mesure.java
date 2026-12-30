@@ -45,9 +45,16 @@ public final class Mesure {
             case "appuie" -> { sx = Double.parseDouble(q[1]); sy = Double.parseDouble(q[2]); double k = mc.getWindow().getGuiScale(); if (mc.screen != null) mc.screen.mouseClicked(sx / k, sy / k, 0); }
             case "lache" -> { double k = mc.getWindow().getGuiScale(); if (mc.screen != null) mc.screen.mouseReleased(sx / k, sy / k, 0); }
             case "molette" -> { double k = mc.getWindow().getGuiScale(); if (mc.screen != null) mc.screen.mouseScrolled(sx / k, sy / k, 0, Double.parseDouble(q[1])); else mc.player.getInventory().swapPaint(Double.parseDouble(q[1])); }
+            // marcher pour de vrai jusqu'à X Z (« avant » tenu, un saut quand ça bute) ; « va » tout seul : s'arrêter
+            case "va" -> { if (va != null) mc.options.keyUp.setDown(false); mc.options.keyJump.setDown(false); mc.options.keyShift.setDown(false); va = q.length < 3 ? null : new double[]{Double.parseDouble(q[1]), Double.parseDouble(q[2]), q.length > 3 ? Double.parseDouble(q[3]) : .12}; }
             case "case" -> mc.player.getInventory().selected = Integer.parseInt(q[1]);
             default -> {}
         }
+    }
+    private double[] va;
+    private void marcher(Minecraft mc) {
+        if (va == null || mc.player == null) return; double x = va[0] - mc.player.getX(), z = va[1] - mc.player.getZ(), d = Math.hypot(x, z); var o = mc.options; if (d < va[2] || mc.screen != null) { o.keyUp.setDown(false); o.keyJump.setDown(false); o.keyShift.setDown(false); if (d < va[2]) va = null; return; }
+        mc.player.setYRot((float) Math.toDegrees(Math.atan2(-x, z))); o.keyUp.setDown(true); o.keyShift.setDown(d < .45); /* à petits pas : il s'arrête où il faut */ o.keyJump.setDown(mc.player.horizontalCollision || mc.player.isInWater());
     }
     private long casse; private double sx = -1, sy;
     private static void prise(Minecraft mc, boolean v) throws ReflectiveOperationException { var g = net.minecraft.client.MouseHandler.class.getDeclaredField("mouseGrabbed"); g.setAccessible(true); g.set(mc.mouseHandler, v); }
@@ -56,7 +63,7 @@ public final class Mesure {
             if (mc.screen != null && sx >= 0) for (String n : new String[]{"xpos", "ypos"}) { var g = net.minecraft.client.MouseHandler.class.getDeclaredField(n); g.setAccessible(true); g.set(mc.mouseHandler, n.equals("xpos") ? sx : sy); } } catch (ReflectiveOperationException e) { f.println("X " + e); }
     }
     private void image() {
-        ordres(); mains(Minecraft.getInstance());
+        ordres(); marcher(Minecraft.getInstance()); mains(Minecraft.getInstance());
         long t = System.nanoTime(); if (avant != 0) images.append(images.isEmpty() ? "" : ",").append(String.format(Locale.ROOT, "%.1f", (t - avant) / 1e6)); avant = t; var mc = Minecraft.getInstance();
         String e = mc.getOverlay() != null ? "chargement" : mc.screen != null ? mc.screen.getClass().getSimpleName() : mc.level == null ? "rien" : "jeu"; if (!e.equals(ecran)) f.println("E " + System.currentTimeMillis() + " " + (ecran = e));
         // « clic » : ouvrir ce qu'on tient. L'écran virtuel plante quand le jeu relâche la souris : on lui dit qu'elle l'est déjà

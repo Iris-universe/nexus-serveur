@@ -14,13 +14,14 @@ os.environ.setdefault("BANC_T", "/tmp/nexus-heure"); os.environ.setdefault("MEM_
 A = Path(__file__).resolve().parent; s = importlib.util.spec_from_file_location("banc", A / "banc.py"); B = importlib.util.module_from_spec(s); s.loader.exec_module(B)
 J = f"{B.L}/jeu"; UNIVERS = os.environ.get("UNIVERS", str(B.R.parent / "univers-atelier"))
 def x(c): return B.la(f"docker exec {B.C} bash -c 'export DISPLAY=$(cat /tmp/ecran); {c}'")
-def ordre(*l): t = "\n".join(l); B.la(f"printf '%s\\n' '{t}' > {J}/o.tmp; mv {J}/o.tmp {J}/mesure.txt.ordre; for i in $(seq 40); do [ -e {J}/mesure.txt.ordre ] || break; sleep .05; done"); time.sleep(.15)   # lu, donc le suivant ne l'écrase pas
+def ordre(*l): t = "\n".join(l); B.la(f"printf '%s\\n' '{t}' > {J}/o.tmp; mv {J}/o.tmp {J}/mesure.txt.ordre; for i in $(seq 40); do [ -e {J}/mesure.txt.ordre ] || break; sleep .05; done"); time.sleep(.06 if B.ICI else .15)   # lu, donc le suivant ne l'écrase pas
 def ou(): import re; p = B.rcon("data get entity Essai Pos")[0]; return [float(v) for v in re.findall(r"(-?[\d.]+)d", p)]
 def vers(a, b, c):
     p = ou(); d = (a - p[0], b - p[1] - 1.62, c - p[2]); ordre(f"regard {math.degrees(math.atan2(-d[0], d[2])):.2f} {-math.degrees(math.atan2(d[1], math.hypot(d[0], d[2]))):.2f}")
 def photo(n):
     x(f'ffmpeg -loglevel error -y -f x11grab -window_id $(xdotool search --name Minecraft | tail -1) -i $DISPLAY -frames:v 1 /banc/photos/{n}.png')
-    subprocess.run(["portable", "recevoir", f"{B.L}/photos/{n}.png", str(B.T)], capture_output=True); return B.T / f"{n}.png"
+    if not B.ICI: subprocess.run(["portable", "recevoir", f"{B.L}/photos/{n}.png", str(B.T)], capture_output=True)
+    return B.T / f"{n}.png"
 def neuf(jar):
     B.T.mkdir(exist_ok=True); os.environ["JAR_SERVEUR"] = jar; B.preparer([]); d = B.T / "heure"; shutil.rmtree(d, ignore_errors=True); shutil.move(B.S, d)
     subprocess.run([sys.executable, B.R / "outils/univers.py", "poser", UNIVERS, d], check=True, stdout=subprocess.DEVNULL)
