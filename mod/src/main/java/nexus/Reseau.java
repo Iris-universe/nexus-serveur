@@ -516,7 +516,7 @@ public final class Reseau {
     static void enregistrer(RegisterPayloadHandlersEvent e) {
         var r = e.registrar(LANGAGE); nexus.pions.Etranger.canaux(e);
         r.playToClient(Pieces.T, Pieces.C, (p, c) -> { if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) return; Catalogue.recevoir(p.liste); nexus.client.NexusClient.pieces(p); });
-        Apparitions.canaux(e);
+        Apparitions.canaux(e); Frissons.canaux(e);
         // facultatifs : un jeu ou un serveur d'avant ne les a pas, et ses portes restent des tourbillons
         var o = e.registrar("1").optional(); o.playToClient(Airs.T, Airs.C, (p, c) -> nexus.client.Sons.airs(p)); o.playToServer(Fendre.T, Fendre.C, (p, c) -> Failles.geste((ServerPlayer) c.player(), p)); o.playToClient(Fendue.T, Fendue.C, (p, c) -> nexus.client.Failles.reponse(p)); o.playToClient(Traversee.T, Traversee.C, (p, c) -> nexus.client.Ailleurs.traverser(p)); o.playToClient(Rive.T, Rive.C, (p, c) -> nexus.client.Ailleurs.rive(p)); o.playToServer(Issue.T, Issue.C, (p, c) -> Couloirs.dire((ServerPlayer) c.player(), p)); o.playToClient(Viser.T, Viser.C, (p, c) -> nexus.client.Ailleurs.viser(p.entree)); o.playToServer(Avance.T, Avance.C, (p, c) -> Preparation.dit((ServerPlayer) c.player(), p)); o.playBidirectional(Seuils.T, Seuils.C, (p, c) -> { if (c.player() instanceof ServerPlayer j) Scenes.franchir(j, p); else nexus.client.Ailleurs.refuse(); }); o.playToClient(Absents.T, Absents.C, (p, c) -> nexus.client.Ailleurs.absents(p.liste));
         e.registrar("1").optional().playToClient(Lecons.Vues.T, Lecons.Vues.C, (p, c) -> nexus.client.LeconsVues.recevoir(p, c.connection()));

@@ -9,8 +9,8 @@ import net.minecraft.resources.ResourceLocation;
  * Le jeu ne donne que des quantités de 0 à 1 à des traitements connus ; il les fait toujours entrer et sortir en fondu, et c'est lui qui tient les limites (client/Ressentis). Rien ici ne peut éblouir, clignoter ni monter le volume.
  */
 public final class Ressenti {
-    /** Ce qu'une formule peut lire. `force` : ce qu'il ressent déjà, une fois le fondu fait. */
-    public static final List<String> NOMS = List.of("niveau", "age", "reste", "total", "temps", "musique", "grave", "medium", "aigu", "amis", "jour", "lumiere", "couvert", "eau", "y", "vie", "vitesse", "force");
+    /** Ce qu'une formule peut lire. `force` : ce qu'il ressent déjà, une fois le fondu fait. `frisson` : la peur que l'univers met en scène (nexus.Frissons), de 0 à 1. */
+    public static final List<String> NOMS = List.of("niveau", "age", "reste", "total", "temps", "musique", "grave", "medium", "aigu", "amis", "jour", "lumiere", "couvert", "eau", "y", "vie", "vitesse", "force", "frisson");
     /** Le son : aigus (étouffés), echo, salle (réverbération), hauteur (1 : normale). */ public static final List<String> SON = List.of("aigus", "echo", "salle", "hauteur");
     /** L'image, toujours de 0 à 1, sauf saturation (1 : normale). */
     public static final List<String> IMAGE = List.of("teinte", "saturation", "chaleur", "arc", "vague", "souffle", "double", "flou", "halo", "ciel", "plantes", "trainee", "voile", "roulis");

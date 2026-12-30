@@ -157,11 +157,12 @@ final class Nuances {
     /** L'apparition entière, posée d'un coup sur l'image du jeu à sa vraie profondeur : l'air ondule un peu autour, ses couleurs se décalent, jamais sa lumière ne saute. */
     static final String COUCHE_F = """
         #version 150 core
-        in vec2 vU; out vec4 sortieC; uniform sampler2D sImage, sOmbre; uniform float uForce, uHeure, uVague; uniform vec2 uPoint;
+        in vec2 vU; out vec4 sortieC; uniform sampler2D sImage, sOmbre; uniform float uForce, uHeure, uVague, uCouleurs; uniform vec2 uPoint; uniform vec4 uBrume; uniform mat4 uInverse;
         void main() {
             vec2 o = uVague * vec2(sin(vU.y * 23.0 + uHeure * 0.9) + 0.5 * sin(vU.y * 57.0 - uHeure * 1.3), 0.6 * sin(vU.x * 19.0 + uHeure * 0.7)) * uPoint * 2.5, u = vU + o; vec2 e = vec2(uPoint.x * (1.0 + 1.5 * uVague), 0.0);
             vec4 c = texture(sImage, u), g = texture(sImage, u - e), d = texture(sImage, u + e); vec4 k = vec4(mix(c.r, g.r, 0.6), c.g, mix(c.b, d.b, 0.6), (c.a * 2.0 + g.a + d.a) * 0.25);
-            float p = min(texture(sOmbre, u).r, min(texture(sOmbre, u - e).r, texture(sOmbre, u + e).r)); if (k.a < 0.004) discard; gl_FragDepth = p; sortieC = k * uForce;
+            float p = min(texture(sOmbre, u).r, min(texture(sOmbre, u - e).r, texture(sOmbre, u + e).r)); if (k.a < 0.004) discard; k.rgb = mix(vec3(dot(k.rgb, vec3(0.299, 0.587, 0.114))), k.rgb, uCouleurs);
+            if (uBrume.w > 0.0) { vec4 q = uInverse * vec4(vec3(vU, p) * 2.0 - 1.0, 1.0); k.rgb = mix(k.rgb, uBrume.rgb * k.a, smoothstep(0.18, 1.0, length(q.xyz / q.w) * uBrume.w)); } gl_FragDepth = p; sortieC = k * uForce;
         }
         """;
 }
