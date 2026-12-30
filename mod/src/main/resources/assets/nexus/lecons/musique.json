@@ -24,7 +24,7 @@
    {"quand": 0.3, "fait": "pose", "nom": "lit", "bloc": [0, 0, 0], "machine": "atelier:chaine-hifi", "seulement": [14], "depuis": "haut"},
    {"quand": 1.6, "fait": "clic", "bouton": "droit", "sur": "lit", "avec": "minecraft:music_disc_cat"},
    {"quand": 2.2, "fait": "allume", "noms": ["lit", "leds"]},
-   {"quand": 2.2, "fait": "allume", "noms": ["leds"]}
+   {"quand": 2.2, "fait": "allume", "noms": ["leds"], "montre": "son"}
   ]},
   {"texte": {"fr": "Un haut-parleur porte à 32 blocs. Avec un caisson, 64."}, "dure": 4, "gestes": [
    {"quand": 0, "fait": "vue", "tour": 20, "haut": 12, "en": 2.4},

@@ -18,7 +18,7 @@ import org.lwjgl.glfw.GLFW;
 
 /** Garder la touche appuyée sur une pièce, dans un sac ou devant soi : une jauge se remplit, et sa scène s'ouvre. Un appui bref, sans rien viser d'un écran : le sommaire. */
 final class LeconTouche {
-    static final KeyMapping TOUCHE = new KeyMapping("key.nexus.scene", InputConstants.KEY_G, "key.categories.nexus"); private static final float DUREE = .55f; private static final int LARGE = 60;
+    static final KeyMapping TOUCHE = new KeyMapping("key.nexus.scene", InputConstants.KEY_G, "key.categories.nexus"); private static final float DUREE = .55f; private static final int LARGE = 60; /** Un jeu qui saccade ne doit pas faire lâcher la jauge : la pièce reste « regardée » ce temps-là (ms). */ private static final long LENT = 500;
     private static String sujet; private static float jauge; private static long quand; /** Il faut relâcher avant d'en ouvrir une autre. */ private static boolean usee; private static long survol; private static double motX = -1, motY = -1;
     record Invite(float jauge) implements TooltipComponent {}
 
@@ -27,15 +27,15 @@ final class LeconTouche {
         bus.addListener((RegisterGuiLayersEvent e) -> e.registerAbove(net.neoforged.neoforge.client.gui.VanillaGuiLayers.CROSSHAIR, Registre.id("scene"), (g, t) -> dehors(g)));
         jeu.addListener((RenderTooltipEvent.GatherComponents e) -> { if (Minecraft.getInstance().screen == null) return; String s = LeconsVues.sujet(e.getItemStack()); if (s == null || TOUCHE.isUnbound() || LeconsVues.de(s).isEmpty()) return; survol = Util.getMillis(); e.getTooltipElements().add(Either.right(new Invite(tenir(s, null)))); });
         // dans une recherche, la lettre ne s'écrit pas si la souris vient de se poser sur la pièce ; sans bouger la souris, on écrit
-        jeu.addListener((ScreenEvent.CharacterTyped.Pre e) -> { if (prise()) e.setCanceled(true); else { var m = Minecraft.getInstance().mouseHandler; motX = m.xpos(); motY = m.ypos(); } }); jeu.addListener((ScreenEvent.KeyPressed.Pre e) -> { if (TOUCHE.matches(e.getKeyCode(), e.getScanCode()) && Util.getMillis() - survol < 150 && bouge()) e.setCanceled(true); });
+        jeu.addListener((ScreenEvent.CharacterTyped.Pre e) -> { if (prise()) e.setCanceled(true); else { var m = Minecraft.getInstance().mouseHandler; motX = m.xpos(); motY = m.ypos(); } }); jeu.addListener((ScreenEvent.KeyPressed.Pre e) -> { if (TOUCHE.matches(e.getKeyCode(), e.getScanCode()) && Util.getMillis() - survol < LENT && bouge()) e.setCanceled(true); });
     }
-    private static boolean bouge() { var m = Minecraft.getInstance().mouseHandler; return m.xpos() != motX || m.ypos() != motY; } private static boolean prise() { return Util.getMillis() - survol < 150 && appuyee() && bouge(); }
+    private static boolean bouge() { var m = Minecraft.getInstance().mouseHandler; return m.xpos() != motX || m.ypos() != motY; } private static boolean prise() { return Util.getMillis() - survol < LENT && appuyee() && bouge(); }
     /** Lue au clavier même : dans un écran, le jeu ne suit pas ses touches. */
     static boolean appuyee() { var k = TOUCHE.getKey(); long w = Minecraft.getInstance().getWindow().getWindow(); return k.getValue() >= 0 && (k.getType() == InputConstants.Type.MOUSE ? GLFW.glfwGetMouseButton(w, k.getValue()) == 1 : k.getType() == InputConstants.Type.KEYSYM && InputConstants.isKeyDown(w, k.getValue())); }
 
     /** À chaque image où cette pièce est regardée ; rend où en est la jauge. Pleine, la scène s'ouvre. sauf : celle qu'on regarde déjà. */
     static float tenir(String s, LeconsVues.Carte sauf) {
-        long n = Util.getMillis(); float dt = Math.min(.1f, (n - quand) / 1000f); boolean suite = s.equals(sujet) && n - quand < 250; quand = n; if (!suite) { sujet = s; jauge = 0; dt = 0; } boolean bas = appuyee(); if (!bas) usee = false; jauge = Math.clamp(jauge + (bas && !usee && bouge() ? dt / DUREE : -dt * 3), 0, 1);
+        long n = Util.getMillis(); float dt = Math.min(.1f, (n - quand) / 1000f); boolean suite = s.equals(sujet) && n - quand < LENT; quand = n; if (!suite) { sujet = s; jauge = 0; dt = 0; } boolean bas = appuyee(); if (!bas) usee = false; jauge = Math.clamp(jauge + (bas && !usee && bouge() ? dt / DUREE : -dt * 3), 0, 1);
         if (jauge >= 1) { usee = true; jauge = 0; var l = LeconsVues.de(s).stream().filter(c -> c != sauf).toList(); if (!l.isEmpty()) { Minecraft mc = Minecraft.getInstance(); Screen e = mc.screen; var w = mc.getWindow(); int x = e == null ? w.getGuiScaledWidth() / 2 : (int) (mc.mouseHandler.xpos() * w.getGuiScaledWidth() / w.getScreenWidth()), y = e == null ? w.getGuiScaledHeight() / 2 : (int) (mc.mouseHandler.ypos() * w.getGuiScaledHeight() / w.getScreenHeight()); mc.tell(() -> { if (mc.screen == e) LeconEcran.ouvrir(l.get(0), e, x, y); }); } return 1; } return jauge;
     }
     /** La touche, puis la barre qui se remplit. */
