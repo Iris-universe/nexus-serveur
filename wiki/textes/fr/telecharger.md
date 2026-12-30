@@ -8,7 +8,7 @@ Il te faut Minecraft **Java** (pas Bedrock) et un lanceur qui sait lire les modp
 2. Télécharge le modpack avec le gros bouton au-dessus. Ne l'ouvre pas, ne le décompresse pas.
 3. Dans Prism : **Ajouter une instance**, puis **Importer**, puis choisis `{MODPACK}`. Tu peux aussi glisser le fichier sur la fenêtre.
 4. Valide. Prism te dit que `{JAR}` n'est ni sur Modrinth ni sur CurseForge : c'est vrai, il vient d'ici. Tu peux vérifier sa somme de contrôle en bas de page, puis cocher **Je fais confiance** et **OK**. Il va ensuite chercher Minecraft, NeoForge et les autres mods tout seul.
-5. Clic droit sur l'instance, **Modifier**, **Paramètres**, **Mémoire** : mets 3000 Mo au maximum.
+5. Clic droit sur l'instance, **Modifier**, **Paramètres**, onglet **Java** : coche **Mémoire** et mets 3000 en « mémoire maximale ».
 6. **Lancer**, puis **Solo**, **Créer un nouveau monde**. Minecraft prévient que des réglages sont « expérimentaux » : c'est normal, ce sont les mondes en plus du mod, réponds **Oui**. Une fois dedans, appuie sur {{touche L}} : tes premiers pas t'attendent.
 
 {{note L'appli Modrinth marche aussi : bouton +, « From file », puis le même fichier.}}
