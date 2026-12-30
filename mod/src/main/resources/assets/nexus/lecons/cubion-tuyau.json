@@ -1,0 +1,34 @@
+{
+ "format": 1,
+ "id": "cubion-tuyau",
+ "rang": 8,
+ "image": "cubion-tuyau",
+ "titre": {"fr": "Un cubion qui roule"},
+ "resume": {"fr": "Deux faces miroir autour d'un tuyau, et il se déplace tout seul."},
+ "sujets": ["nexus:tuyau", "nexus:face_tuyau_a", "nexus:face_tuyau_b", "nexus:cubion_tuyau", "atelier:cubion-tuyau"],
+ "sol": {"de": [-1, -1], "a": [6, 2]},
+ "vue": {"vers": [2.5, 0.9, 0.5], "loin": 6, "tour": -24, "haut": 18},
+ "etapes": [
+  {"texte": {"fr": "Pose des tuyaux. Deux voisins se relient seuls, et les virages se font tout seuls."}, "dure": 4.4, "gestes": [
+   {"quand": 0.2, "fait": "pose", "nom": "tuyaux", "bloc": [0, 0, 0], "machine": "atelier:cubion-tuyau", "seulement": [0, 1, 2, 3, 4, 5, 6], "un_par_un": 0.22}
+  ]},
+  {"texte": {"fr": "Passe un cubion autour."}, "dure": 3.2, "gestes": [
+   {"quand": 0, "fait": "vue", "vers": [2.5, 1.5, 0.5], "loin": 1.1, "tour": -34, "haut": 20, "en": 1.6},
+   {"quand": 1, "fait": "pose", "nom": "cage", "bloc": [0, 0, 0], "machine": "atelier:cubion-tuyau", "seulement": [7], "depuis": "haut"}
+  ]},
+  {"texte": {"fr": "Clipse deux faces tuyau face à face, la A et la B. Avec une seule, il ne bouge pas."}, "dure": 4.4, "gestes": [
+   {"quand": 0.4, "fait": "pose", "nom": "a", "bloc": [0, 0, 0], "machine": "atelier:cubion-tuyau", "seulement": [8], "depuis": "nord", "loin": 0.25},
+   {"quand": 1.6, "fait": "pose", "nom": "b", "bloc": [0, 0, 0], "machine": "atelier:cubion-tuyau", "seulement": [9], "depuis": "sud", "loin": 0.25}
+  ]},
+  {"texte": {"fr": "Il roule jusqu'au bout du tuyau et s'arrête là."}, "dure": 5, "gestes": [
+   {"quand": 0, "fait": "vue", "vers": [2.5, 1.35, 0.5], "loin": 4.3, "tour": -24, "haut": 16, "en": 1.2},
+   {"quand": 0.8, "fait": "bouge", "noms": ["cage", "a", "b"], "de": [1.6, 0, 0], "en": 1.6},
+   {"quand": 2.8, "fait": "bouge", "noms": ["cage", "a", "b"], "de": [-3.2, 0, 0], "en": 2}
+  ]},
+  {"texte": {"fr": "Il tourne aussi autour du tuyau. Mets une foreuse, une caméra ou une imprimante dessus."}, "dure": 4.6, "gestes": [
+   {"quand": 0, "fait": "bouge", "noms": ["cage", "a", "b"], "de": [1.6, 0, 0], "en": 1.2},
+   {"quand": 0.2, "fait": "vue", "vers": [2.5, 1.5, 0.5], "loin": 1.2, "tour": -46, "haut": 18, "en": 1.4},
+   {"quand": 1.6, "fait": "tourne", "noms": ["cage", "a", "b"], "pivot": [2.5, 1.5, 0.5], "axe": "x", "deg": 360, "en": 2.4}
+  ]}
+ ]
+}

@@ -1,0 +1,37 @@
+{
+ "format": 1,
+ "id": "premier-cubion",
+ "rang": 1,
+ "image": "cubion",
+ "titre": {"fr": "Ton premier cubion"},
+ "resume": {"fr": "Une cage, un bouton, une lampe : ta première machine tient dans la main."},
+ "sujets": ["nexus:cubion", "nexus:bion_interface", "nexus:face_rgb", "atelier:face-couleur"],
+ "sol": {"de": [-1, -1], "a": [1, 1]},
+ "vue": {"vers": [0.5, 0.07, 0.5], "loin": 0.55, "tour": -28, "haut": 24},
+ "etapes": [
+  {"texte": {"fr": "Pose un cubion par terre. C'est une cage de 12,8 cm : huit côte à côte font un bloc."}, "dure": 4, "gestes": [
+   {"quand": 0.3, "fait": "pose", "nom": "cage", "id": "cubion", "bloc": [0, 0, 0], "c": [28, 0, 28], "rot": 8},
+   {"quand": 1.4, "fait": "entoure", "sur": "cage", "dure": 2}
+  ]},
+  {"texte": {"fr": "Clipse une face RGB sur un côté. Ce sera la lampe."}, "dure": 3.6, "gestes": [
+   {"quand": 0.2, "fait": "pose", "nom": "lampe", "id": "face_rgb", "bloc": [0, 0, 0], "c": [28, 0, 28], "rot": 8, "depuis": "nord"},
+   {"quand": 0.2, "fait": "vue", "tour": -20, "haut": 16, "en": 1.6}
+  ]},
+  {"texte": {"fr": "Ajoute un bion interface sur le dessus. C'est le bouton."}, "dure": 3.6, "gestes": [
+   {"quand": 0.2, "fait": "pose", "nom": "bouton", "id": "bion_interface", "bloc": [0, 0, 0], "c": [31, 8, 31], "rot": 8, "depuis": "haut"},
+   {"quand": 0.2, "fait": "vue", "tour": -34, "haut": 30, "en": 1.6}
+  ]},
+  {"texte": {"fr": "Clic droit dessus : tout le cubion s'allume."}, "dure": 4, "gestes": [
+   {"quand": 0.6, "fait": "clic", "bouton": "droit", "sur": "bouton"},
+   {"quand": 1, "fait": "allume", "noms": ["bouton", "lampe"], "lueur": "#ffe2b0"},
+   {"quand": 1, "fait": "courant", "par": [[0.5, 0.14, 0.5], [0.5, 0.07, 0.44]], "dure": 1.2}
+  ]},
+  {"texte": {"fr": "Colle un deuxième cubion garni : il s'allume aussi. Ce qui se touche travaille ensemble."}, "dure": 5, "gestes": [
+   {"quand": 0, "fait": "vue", "vers": [0.56, 0.07, 0.5], "loin": 0.68, "tour": -22, "haut": 22, "en": 1.4},
+   {"quand": 0.8, "fait": "pose", "nom": "cage2", "id": "cubion", "bloc": [0, 0, 0], "c": [36, 0, 28], "rot": 8, "depuis": "est"},
+   {"quand": 1.6, "fait": "pose", "nom": "lampe2", "id": "atelier:face-couleur", "bloc": [0, 0, 0], "c": [36, 0, 28], "rot": 8, "depuis": "nord"},
+   {"quand": 2.6, "fait": "courant", "par": [[0.5, 0.07, 0.5], [0.625, 0.07, 0.5], [0.625, 0.07, 0.44]], "dure": 1.2},
+   {"quand": 3, "fait": "allume", "noms": ["lampe2"], "lueur": "#c9a2ff"}
+  ]}
+ ]
+}
