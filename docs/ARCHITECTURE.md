@@ -857,6 +857,7 @@ Capacité `contrat@1`. **Le vaisseau demande une machine, le jeu juge ce qu'elle
 - **Le premier colis** (et ce qui est prêté) se pose à la hauteur du joueur, même s'il apparaît dans un arbre (`Magasin.sol`).
 - **La nuit, on n'y meurt pas** : `"abri": 48` (0 à 128, absent = 0) dans `contrats` : aucun monstre n'apparaît seul à moins de tant de blocs du plateau, ni en dessous de 6 blocs sous lui (les grottes restent). Ce qui vient de plus loin vient (`Contrats.abrite`, `MobSpawnEvent.PositionCheck`).
 - **Un contrat pris, le colis est pressé** : 10 s au lieu de 60 (`Magasin.PRESSE`). Le plan rendu va au fond du sac, pas dans la main (`Registre.ranger`) ; le visiteur est plus petit que nature, pour voir la machine derrière lui.
+- **La vraie première heure, rejouée** : `outils/banc-pc/partie-contrats.py`, un robot dans le vrai client, en survie, monstres allumés. Il marche, coupe son bois, commande, monte, règle, creuse, puise eau et lave, dessine un bion et le soude, bâtit le portail. Rien n'est donné. Il filme (`photos/partie.mkv`) et note le temps et les crédits ; `outils/bilan-partie.py` en fait un tableau. `joueur.py` est sa main : ce qu'il n'a pas su faire à pied est écrit dans « aides ».
 - **Une demande = une machine essayée** : `EssaisContrats` joue chacune avec de vraies pièces, du clic à la paie, et vérifie que le magasin vend déjà de quoi y répondre. Un contrat en plus, un essai en plus.
 
 ## Le connecteur (`Connecteur`, `Volume`, `client/Clips`, `outils/connecteur.py`, `outils/pieces-connecteurs.py`)
