@@ -92,7 +92,7 @@ public final class Frissons {
     private static ShaderInstance shader; private static RenderTarget fond;
     static void nuanceur(RegisterShadersEvent e) { try { e.registerShader(new ShaderInstance(e.getResourceProvider(), Registre.id("frisson"), DefaultVertexFormat.POSITION), s -> shader = s); } catch (IOException x) { throw new java.io.UncheckedIOException(x); } }
     /** La brume à cet instant : rouge, vert, bleu, un sur sa distance. */
-    static float[] brume(float p) { float c = .10f + .90f * lum; return new float[]{couleur[0] * c, couleur[1] * c, couleur[2] * c, Mth.lerp(p, kA, k)}; }
+    static float[] brume(float p) { float c = .34f + .66f * lum; return new float[]{couleur[0] * c, couleur[1] * c, couleur[2] * c, Mth.lerp(p, kA, k)}; }
     /** Plus rien à voir à partir d'ici. */ static double portee() { return k <= 0 ? 1e9 : 1 / k; }
     /** Sur le monde fini, avant les ressentis et les apparitions : rien ne dépasse, ni le ciel ni les nuages. */
     static void dessiner(RenderLevelStageEvent e) {

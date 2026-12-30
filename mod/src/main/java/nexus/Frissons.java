@@ -60,9 +60,10 @@ public final class Frissons {
     private static final Map<UUID, Masque> MASQUES = new HashMap<>();
     /** Ce bloc devient s pour lui seul, jusqu'à `demasquer`, son départ ou un changement du vrai. La même boîte de choc (ou aucune) : sinon il se cognerait à ce qu'il ne voit pas ; refusé sinon. */
     public static boolean masquer(ServerPlayer j, BlockPos p, BlockState s) {
-        ServerLevel l = j.serverLevel(); BlockState v = l.getBlockState(p); if (!peut(j) || Shapes.joinIsNotEmpty(v.getCollisionShape(l, p), s.getCollisionShape(l, p), BooleanOp.NOT_SAME)) return false;
+        ServerLevel l = j.serverLevel(); if (!peut(j) || !pareil(l, p, s)) return false;
         Masque m = MASQUES.get(j.getUUID()); if (m == null || m.l != l) { demasquer(j); MASQUES.put(j.getUUID(), m = new Masque(l)); } if (m.b.size() >= 256) return false; m.b.put(p.immutable(), s); j.connection.send(new ClientboundBlockUpdatePacket(p, s)); return true;
     }
+    /** Se cogne-t-on à l'un exactement comme à l'autre ? */ static boolean pareil(ServerLevel l, BlockPos p, BlockState s) { return !Shapes.joinIsNotEmpty(l.getBlockState(p).getCollisionShape(l, p), s.getCollisionShape(l, p), BooleanOp.NOT_SAME); }
     public static boolean masque(ServerPlayer j, BlockPos p) { Masque m = MASQUES.get(j.getUUID()); return m != null && m.b.containsKey(p); }
     /** Le vrai bloc revient. Par le chemin ordinaire du jeu : tous ceux qui le voient le reçoivent tel qu'il est, même derrière une porte. */
     public static void demasquer(ServerPlayer j, BlockPos p) { Masque m = MASQUES.get(j.getUUID()); if (m != null && m.b.remove(p) != null) m.l.getChunkSource().blockChanged(p); }
