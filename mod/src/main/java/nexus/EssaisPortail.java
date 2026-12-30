@@ -37,6 +37,13 @@ public class EssaisPortail {
     }
     private static CadreBE be(GameTestHelper h, Cadre k, int a, int b, Direction n) { return (CadreBE) h.getLevel().getBlockEntity(k.la(a, b).relative(n)); }
 
+    /** Posé de travers, un anneau se reprend à la main, en survie ; un bloc de pièces, lui, ne se casse jamais d'un coup. */
+    @GameTest(template = "grand") public static void un_anneau_mal_pose_se_reprend(GameTestHelper h) {
+        ServerPlayer j = EssaisEnsemble.joueur(h); BlockPos a = h.absolutePos(C), b = a.above(3); h.getLevel().setBlock(a, Registre.ANNEAU.get().defaultBlockState(), 3); h.getLevel().setBlock(b, Registre.CADRE.get().defaultBlockState(), 3);
+        for (BlockPos p : List.of(a, b)) h.assertTrue(net.neoforged.neoforge.common.CommonHooks.onLeftClickBlock(j, p, Direction.UP, net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK).isCanceled() == (p == b), p == a ? "l'anneau ne se casse plus" : "le bloc de pièces se casse d'un coup");
+        j.gameMode.destroyBlock(a); h.assertTrue(h.getLevel().getBlockState(a).isAir() && h.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(a).inflate(2), i -> i.getItem().is(Registre.ANNEAU.get().asItem())).size() == 1, "l'anneau est perdu"); h.succeed();
+    }
+
     @GameTest(template = "grand") public static void toutes_les_tailles_dans_les_deux_sens(GameTestHelper h) {
         BlockPos o = new BlockPos(3, 2, 3); var l = h.getLevel(); Courant c = Courant.de(l); int avant = c.portails.size();
         for (boolean large : new boolean[]{true, false}) for (int[] t : new int[][]{{1, 2, 0}, {3, 3, 0}, {5, 2, 1}, {2, 7, 1}, {8, 8, 0}, {8, 8, 1}}) {

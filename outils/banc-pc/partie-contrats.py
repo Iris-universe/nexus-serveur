@@ -85,7 +85,9 @@ def essayer(id, secondes=40, de=(1.6, 0, -2)):
         if not machine(): break
         veille(4)
     else: photo(f"{id}-rate"); zone(OX - 1, OX + 2, OY, OY + 2, OZ - 1, OZ + 1); etape(f"« {id} » PAS livré"); return False
-    time.sleep(.5); photo(f"{id}-livre"); FAITS_.append(id); zone(OX - 2, OX + 2, OY, OY + 3, OZ - 2, OZ + 2); etape(f"« {id} » livré"); r1("list"); ranger_plans(); return True
+    time.sleep(.5); photo(f"{id}-livre")
+    if choix() == id: etape(f"« {id} » PAS livré : plus rien sur le plateau"); return False
+    FAITS_.append(id); zone(OX - 2, OX + 2, OY, OY + 3, OZ - 2, OZ + 2); etape(f"« {id} » livré"); r1("list"); ranger_plans(); return True
 def ranger_plans():
     """Les plans gardés vont au fond du sac, comme on fait."""
 
@@ -121,7 +123,7 @@ def givre():
     def regler(): aller(*ici(.5, 0, -1.6)); main_vide(); H.vers(OX + .55, OY + 1.13, OZ + .07); time.sleep(.3); o("utilise"); time.sleep(.6); o("clic 838 606"); time.sleep(.3); o("clic 889 553"); time.sleep(.4); photo("givre-regle"); sortir()
     return monter("givre", (("cubion", 0), ("bion-air", CAPTEUR), ("face_rgb", FACE)), 60, regler)
 def courant(): prendre("courant"); acheter(ensemble=("coin", 840)); avoir(("ensemble",)); clip("ensemble", .5, 1, .4, (.5, 0, -2.2)); return essayer("courant", 60)
-MOTTES = [ici(x, -1, z) for z in (5, 6, 7, 8) for x in range(-3, 5)]   # un coin où personne ne passe
+MOTTES = [ici(x, -1, z) for z in (5, 6, 7, 8) for x in range(-3, 5)] + [ici(x, -1, z) for z in (6, 7, 8, 9) for x in range(5, 14)]   # un coin où personne ne passe
 def ranger():
     prendre("ranger"); acheter("face aimant", "cubion 128"); terre(3, MOTTES); avoir(("cubion", "face-aimant")); poser(ici(0, 0, 1), "dirt"); poser(ici(0, 1, 1), "chest"); return monter("ranger", (("cubion", 0), ("face-aimant", FACE)), 80)
 def veilleur():
@@ -137,13 +139,16 @@ def coffre(c, *noms):
     sortir()
 # De la terre autour d'un canal : l'eau tombe dans un trou, la lave vient la toucher, et la pierre se refait devant la foreuse. (0, 1, -1) reste libre : c'est elle qu'on mine.
 CANAL = [(-2, 0, -1), (-1, 0, -1), (0, 0, -1), (2, 0, -1), (3, 0, -1), (1, 0, 0), (-1, 0, 0), (2, 0, 0), (-1, 0, -2), (0, 0, -2), (1, 0, -2), (2, 0, -2), (-1, 1, 0), (1, 1, 0), (2, 1, 0), (-2, 1, -1), (3, 1, -1), (2, 1, -2), (1, 1, -2), (0, 1, -2), (-1, 1, -2), (0, 0, -3), (2, 0, -3)]
+VIDES = [(1, 0, -1), (-1, 1, -1), (0, 1, -1), (1, 1, -1), (2, 1, -1)]   # le lit du canal, et le trou où l'eau se perd
 def mine():
     prendre("mine"); acheter("face foreuse", "bion batterie", "cubion 128"); fer = ici(0, 1, 1); coffre(fer, "iron_ingot"); I = "iron_ingot"; fabriquer(ici(-4, 0, -6), [I, None, I, None, I, None, None, None, None], 2); etape("deux seaux, avec le fer trié")
     avoir(("cubion", "face-foreuse", "batterie")); cubion(); clip("foreuse", .56, 1.06, .5); clip("batterie", .56, 1.125, .57); terre(len(CANAL), MOTTES); etape(f"{combien('dirt')} mottes de terre")
+    zone(OX - 3, OX + 4, OY, OY + 4, OZ - 5, OZ + 1); degager([ici(x, y, z) for x in range(-2, 4) for y in (1, 2, 3, 4) for z in range(-4, 1) if nom(*ici(x, y, z)).endswith("leaves")])   # un sapin au-dessus : il ne pourrait pas monter
     for _ in range(3):
         for c in CANAL:
             if not plein(ici(*c)): veille(); poser(ici(*c), "dirt")
-        relire(*[ici(*c) for c in CANAL]); trous = [c for c in CANAL if not plein(ici(*c))]
+        relire(*[ici(*c) for c in CANAL + VIDES]); trous = [c for c in CANAL if not plein(ici(*c))]
+        degager([ici(*c) for c in VIDES])
         if not trous: break
         print("   trous dans le canal", trous); ramasser(5); terre(len(trous), MOTTES)
     else: etape("« mine » PAS livré : canal troué"); return False   # on ne verse pas de lave là-dedans
@@ -154,13 +159,14 @@ def mine():
     while machine(((0, 1, 0),)) and time.time() - t < 210:
         time.sleep(1); veille(4); n += 1
         if n in (4, 20): photo(f"mine-{n}")
-    fini = not machine(((0, 1, 0),)); photo("mine-fin"); zone(OX - 3, OX + 4, OY, OY + 2, OZ - 3, OZ + 2)
+    time.sleep(.5); fini = choix() != "mine"; photo("mine-fin"); zone(OX - 3, OX + 4, OY, OY + 2, OZ - 3, OZ + 2)
     if fini: FAITS_.append("mine")
     etape("« mine » " + ("livré" if fini else "PAS livré")); return fini
 CADRE = [(9, 0), (10, 0), (8, 1), (8, 2), (8, 3), (11, 1), (11, 2), (11, 3), (9, 4), (10, 4)]   # x, y ; debout, sans les coins
 def portail():
     """Dix anneaux prêtés, de la terre à trois coins et un escalier pour s'y tenir, une batterie collée dessus, et choisir où."""
-    Z = 2; prendre("portail"); acheter("bion batterie"); avoir(("anneau", "batterie")); terre(10, MOTTES)
+    Z = -1; prendre("portail"); acheter("bion batterie"); avoir(("anneau", "batterie")); terre(10, MOTTES); aller(*ici(9.5, 0, Z - 2.5))
+    zone(OX + 6, OX + 13, OY, OY + 5, OZ + Z - 3, OZ + Z + 3); degager([ici(x, y, z) for x in range(7, 13) for y in range(1, 6) for z in range(Z - 1, Z + 3) if nom(*ici(x, y, z)).endswith("leaves")])
     for x, y in ((8, 0), (11, 0)): poser(ici(x, y, Z), "dirt")
     for x, y in CADRE[:8]: veille(); poser(ici(x, y, Z), "anneau") or print("   anneau pas posé", x, y)
     for x, y in ((10, 0), (9, 0), (9, 1), (8, 0), (8, 1), (8, 2)): poser(ici(x, y, Z + 2), "dirt") or print("   marche pas posée", x, y)   # trois marches, pour atteindre le haut
@@ -206,6 +212,6 @@ if __name__ == "__main__":
             if not f(): break
     except BaseException: film(False); raise
     if "portail" in FAITS_:   # et il y va
-        aller(*ici(10, 0, -.6)); H.vers(OX + 10, OY + 2, OZ + 3); photo("portail-ouvert"); o(f"va {OX + 10} {OZ + 4.5} .3"); time.sleep(3.5); o("va"); photo("ailleurs"); print("   passé :", r1("data get entity Essai Dimension"))
+        aller(*ici(10, 0, -4)); H.vers(OX + 10, OY + 2, OZ); photo("portail-ouvert"); o(f"va {OX + 10} {OZ + 1.5} .3"); time.sleep(3.5); o("va"); photo("ailleurs"); print("   passé :", r1("data get entity Essai Dimension"))
     print("livrés :", len(FAITS_), "/", len(CONTRATS), "·", {k: round(v) for k, v in FAITS.items()}, "· remontées :", REPRISES or "aucune", "· aides :", AIDES or "aucune")
     film(False)

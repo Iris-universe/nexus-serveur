@@ -171,7 +171,11 @@ def casser(c, secondes=None):
             v = tuple(k + .5 for k in c); d = rayon(e, v)[0]
             if not d or d == c or not (herbe(d) or nom(*d).endswith("leaves")): return False
             casser(d); continue
-        s = secondes or temps(nom(*c)); H.vers(*v); o(f"attaque {s}"); time.sleep(s + .08); relire(c)
+        s = secondes or temps(nom(*c)); H.vers(*v); o(f"attaque {s}"); fin = time.time() + s + .08
+        while time.time() < fin:   # il lâche dès que ça cède : sinon il emporte ce qui est derrière
+            time.sleep(.05)
+            if "passed" in r1("execute if block %d %d %d #minecraft:replaceable" % c) and not herbe(c): o("attaque 0"); break
+        relire(c)
         if passe(c) and not herbe(c): FAITS["cassé"] += 1; return True
         if herbe(c) or fluide(c): return True
     return False
@@ -274,6 +278,14 @@ def fabriquer(etabli, grille, combien_=1):
     j = next(k for k in range(35, 8, -1) if k not in v)
     for _ in range(combien_): clic(124, 35); time.sleep(.32)
     clic(*ecran_case(j)); time.sleep(.2); sortir()
+def degager(cases):
+    """Enlever ce qui gêne là : du feuillage, une motte de trop."""
+    for c in sorted(map(tuple, cases), key=lambda c: c[1]):
+        if not plein(c): continue
+        la = joignables(c); v = [k + .5 for k in c]
+        q = next((q for q in places(c, 3) if tuple(math.floor(k + .01) for k in q) in la and any(math.dist(oeil(q), t) < 4.2 and rayon(oeil(q), t)[0] == c for t in points(c))), None)
+        if q: aller(*q, .2)
+        main_vide(); casser(c) or print("   pas dégagé", c, nom(*c))
 def terre(n, cases):
     """Creuser la terre du dessus, n mottes."""
     for c in cases:
