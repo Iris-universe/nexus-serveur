@@ -60,9 +60,9 @@ public final class Magasin {
         return null;
     }
 
-    /** Où il se pose : par terre. Avec une hauteur (celle du joueur), au plus près d'elle : sur le feuillage s'il est dans un arbre, sur le toit s'il est dessus. */
+    /** Où il se pose : par terre. Avec une hauteur (celle du joueur), au plus près d'elle : sur le feuillage s'il est debout dessus, sur le toit s'il est dessus. */
     static BlockPos sol(ServerLevel l, BlockPos ou) {
-        if (ou.getY() != 0) for (int n = 0; n < 24; n++) { BlockPos p = ou.above(n % 2 == 0 ? -n / 2 : n / 2 + 1); if (l.getBlockState(p).canBeReplaced() && l.getFluidState(p).isEmpty() && !l.getBlockState(p.below()).getCollisionShape(l, p.below()).isEmpty() && l.getBlockState(p.above()).canBeReplaced()) return p; }
+        if (ou.getY() != 0) for (int n = 0; n < 24; n++) { BlockPos p = ou.above(n % 2 == 0 ? -n / 2 : n / 2 + 1); if (l.getBlockState(p).canBeReplaced() && l.getFluidState(p).isEmpty() && !l.getBlockState(p.below()).getCollisionShape(l, p.below()).isEmpty() && (n < 3 || !l.getBlockState(p.below()).is(net.minecraft.tags.BlockTags.LEAVES)) /* du feuillage plus haut qu'un pas : perché là, personne ne l'atteint */ && l.getBlockState(p.above()).canBeReplaced()) return p; }
         return l.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, ou);
     }
     /** Une fois par seconde : les commandes prêtes dont l'endroit est chargé. Rien n'est chargé exprès. */

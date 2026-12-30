@@ -7,21 +7,27 @@ from pathlib import Path
 A = Path(__file__).resolve().parent
 if not os.environ.get("ICI"):   # d'ici : tout envoyer là-bas, et y jouer
     e, h = (subprocess.run(["portable", q], capture_output=True, text=True).stdout.strip() for q in ("ssh-cmd", "hote")); d = "nexus-banc/heure-outils"; subprocess.run(["portable", f"mkdir -p {d}/outils/banc-pc {d}/contrats"], check=True)
-    subprocess.run(["rsync", "-a", "-e", e, *[str(A / f"{n}.py") for n in ("banc", "essai-heure", "joueur", "partie-contrats")], f"{h}:{d}/outils/banc-pc/"], check=True); subprocess.run(["rsync", "-a", "--delete", "-e", e, str(Path(os.environ.get("UNIVERS", A.parents[2] / "univers-atelier")) / "contrats") + "/", f"{h}:{d}/contrats/"], check=True)
-    sys.exit(subprocess.run(["portable", f"cd {d} && ICI=1 python3 -u outils/banc-pc/partie-contrats.py {' '.join(sys.argv[1:])} 2>&1 | tee partie.log"]).returncode)
-sys.path.insert(0, str(A)); from joueur import *; import joueur as J, gzip
-OX, OY, OZ = 73, 64, -10   # le plateau d'essai ; tout le reste est placé par rapport à lui
+    subprocess.run(["rsync", "-a", "-e", e, *[str(A / f"{n}.py") for n in ("banc", "essai-heure", "joueur", "partie-contrats", "a-deux")], f"{h}:{d}/outils/banc-pc/"], check=True); subprocess.run(["rsync", "-a", "--delete", "-e", e, str(Path(os.environ.get("UNIVERS", A.parents[2] / "univers-atelier")) / "contrats") + "/", f"{h}:{d}/contrats/"], check=True)
+    sys.exit(subprocess.run(["portable", f"cd {d} && ICI=1 python3 -u outils/banc-pc/{os.environ.get('PARTIE', 'partie-contrats')}.py {' '.join(sys.argv[1:])} 2>&1 | tee partie.log"]).returncode)
+sys.path.insert(0, str(A)); from joueur import *; import joueur as J, gzip, struct
+OX, OY, OZ = map(int, os.environ.get("PLATEAU", "73 64 -10").split())   # le plateau d'essai ; tout le reste est placé par rapport à lui
 def ici(x, y, z): return (OX + x, OY + y, OZ + z)
 CONTRATS = sorted((dict(json.loads(f.read_text()), id=f.stem) for f in (A.parents[1] / "contrats").glob("*.json")), key=lambda c: (c.get("rang", 100), c["id"]))
-FAITS_, T0, DERNIER = [], 0, [500, 0]
-def credits():
-    """Ce qu'il a en banque, lu dans la sauvegarde."""
-    r("save-all"); time.sleep(.3); t = nbt(gzip.decompress((Path(B.L) / "serveur/world/data/nexus_banque.dat").read_bytes())); return next(iter(t["data"]["comptes"]), {}).get("s", 500)
+FAITS_, T0, DERNIER, A_DEUX = [], 0, [500, 0], False
+def garde(quoi, liste):
+    """Ce que la partie garde de lui, et de lui seul."""
+    for _ in range(5):
+        r("save-all"); time.sleep(.3)
+        try: t = nbt(gzip.decompress((Path(B.L) / f"serveur/world/data/{quoi}.dat").read_bytes())); return next((x for x in t["data"][liste] if tuple(x["u"]) == MOI), {})
+        except (OSError, EOFError, struct.error): pass   # le serveur est en train de l'écrire
+    return {}
+def credits(): return garde("nexus_banque", "comptes").get("s", 500)
+def faits(): return garde("nexus_contrats", "dossiers").get("faits", [])
 def choix():
     """Le contrat qu'il a pris, lu dans la sauvegarde."""
-    r("save-all"); time.sleep(.3); t = nbt(gzip.decompress((Path(B.L) / "serveur/world/data/nexus_contrats.dat").read_bytes())); return next(iter(t["data"]["dossiers"]), {}).get("choix", "")
-def etape(n): c = credits(); print(f"{(tick() - T0) / 1200:5.1f} min  {n}   [{c} cr, {c - DERNIER[0]:+d} ; vie {vivant():.0f}]", flush=True); DERNIER[0] = c
-def photo(n): H.photo(n)
+    return garde("nexus_contrats", "dossiers").get("choix", "")
+def etape(n): c = credits(); print((f"{B.QUI:5} " if A_DEUX else "") + f"{(tick() - T0) / 1200:5.1f} min  {n}   [{c} cr, {c - DERNIER[0]:+d} ; vie {vivant():.0f}]", flush=True); DERNIER[0] = c
+def photo(n): H.photo(n if B.QUI == "Essai" else f"{B.QUI.lower()}-{n}")
 def attendre(quoi, secondes=3):
     """Jusqu'à ce que ce soit vrai : la machine d'essai a ses lenteurs."""
     t = time.time()
@@ -32,9 +38,11 @@ def attendre(quoi, secondes=3):
 def borne():
     for _ in range(4):   # un clic se perd : il reclique
         veille(); aller(*ici(-2.4, 0, -1.5)); main_vide(); H.vers(OX - 3, OY + .5, OZ - 1.5); time.sleep(.2); o("utilise")
-        if attendre(lambda: ecran() != "jeu"): time.sleep(.3); return
+        if attendre(lambda: ecran() != "jeu", 8 if A_DEUX else 3): time.sleep(.3); return
     photo("borne-fermee"); raise SystemExit("la borne ne s'ouvre pas")
-def offres(): return [c["id"] for c in CONTRATS if c["id"] not in FAITS_ and all(a in FAITS_ for a in c.get("apres", []))]
+def offres():
+    f = faits(); FAITS_[:] = f + [x for x in FAITS_ if x not in f]   # à deux, l'autre a pu en livrer un
+    return [c["id"] for c in CONTRATS if c["id"] not in FAITS_ and all(a in FAITS_ for a in c.get("apres", []))]
 def prendre(id):
     for _ in range(3):
         if choix() == id: etape(f"« {id} » pris"); return
@@ -52,10 +60,12 @@ def colis(secondes=60):
     while time.time() - t < secondes:
         k = [c for c, v in zip(l, oui(*[f"execute if block {a} {b} {c} nexus:colis" for a, b, c in l])) if v]
         if k:
+            k = [c for c in k if not A_DEUX or all(str(v) in r1("data get block %d %d %d a" % c) for v in MOI)]   # pas celui de l'autre
+            if not k: time.sleep(.5); continue
             c = min(k, key=lambda c: math.dist(c, ou())); M[c] = "colis"; v = tuple(i + .5 for i in c); q = next((q for q in places(c, 2) if math.dist(oeil(q), v) < 4 and rayon(oeil(q), v)[0] == c), None)
             if q: aller(*q, .3)
             avant = tout(); main_vide(); H.vers(*v); time.sleep(.15); o("utilise"); time.sleep(.5); relire(c)
-            if passe(c): ramasser(4); return True
+            if "passed" not in r1("execute if block %d %d %d nexus:colis" % c): ramasser(4); return True
         veille(); time.sleep(.5)
     print("   pas de colis"); return False
 def avoir(quoi):
@@ -218,8 +228,8 @@ def invention():
     etape("« invention » " + ("livré" if fini else "PAS livré")); return fini
 SUITE = [nuit, presence, gardien, porte, givre, courant, ranger, veilleur, mine, invention, portail]
 def film(debut):
-    """Toute la partie en image, dix fois par seconde : photos/partie.mkv."""
-    B.la(f"docker exec -d {B.C} bash -c 'export DISPLAY=$(cat /tmp/ecran); nice ffmpeg -loglevel error -y -f x11grab -framerate 10 -window_id $(xdotool search --name Minecraft | tail -1) -i $DISPLAY -c:v libx264 -preset ultrafast -threads 2 -crf 24 -pix_fmt yuv420p /banc/photos/partie.mkv'") if debut else H.x("pkill -INT ffmpeg")
+    """Toute la partie en image, dix fois par seconde : photos/NOM.mkv."""
+    B.la(f"docker exec -d {H.CJ} bash -c 'export DISPLAY=$(cat /tmp/ecran); nice ffmpeg -loglevel error -y -f x11grab -framerate 10 -window_id $(xdotool search --name Minecraft | tail -1) -i $DISPLAY -c:v libx264 -preset ultrafast -threads 2 -crf 24 -pix_fmt yuv420p /banc/photos/{B.QUI}.mkv'") if debut else H.x("pkill -INT ffmpeg")
 if __name__ == "__main__":
     film(True)
     T0 = tick(); lire(-20, 110, -70, 30); de = sys.argv[sys.argv.index("--de") + 1] if "--de" in sys.argv else None

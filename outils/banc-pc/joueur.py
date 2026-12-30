@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Un joueur de survie pour les essais : il marche, casse, pose, coupe du bois, fabrique et se bat dans le vrai jeu, par la main de Mesure.java. Il voit le monde par les fichiers de la partie, puis par la console du serveur.
 Il tourne sur la machine du jeu (ICI=1), à un millième de seconde du serveur : d'ici, chaque question prenait 0,3 s. Tout ce qu'il ne sait pas faire seul est noté dans AIDES."""
-import random, heapq, importlib.util, math, re, struct, sys, time, zlib
+import random, heapq, importlib.util, math, re, struct, sys, threading, time, types, uuid, zlib
 from pathlib import Path
 _s = importlib.util.spec_from_file_location("heure", Path(__file__).with_name("essai-heure.py")); H = importlib.util.module_from_spec(_s); _s.loader.exec_module(H); B, o = H.B, H.ordre
 AIDES, FAITS = [], {"marché": 0.0, "cassé": 0, "posé": 0, "frappé": 0, "morts": 0}
+def _uuid(n): return uuid.UUID(bytes=__import__("hashlib").md5(b"OfflinePlayer:" + n.encode()).digest(), version=3)
+MOI = struct.unpack(">4i", _uuid(B.QUI).bytes)   # comme le serveur l'écrit
 def r(*c): return B.rcon(*c)
 def r1(c): return r(c)[0]
 def oui(*c): return ["passed" in m for m in r(*c)]
@@ -33,7 +35,7 @@ def nbt(b):
             return d
         n = u(">i"); f = ">%d%s" % (n, "i" if t == 11 else "q"); v = struct.unpack_from(f, b, p); p += struct.calcsize(f); return v
     u(">b"); st(); return val(10)
-W, M = {}, {}   # la partie telle que gardée ; ce qui a changé depuis
+_c = sys.modules.setdefault("carte_commune", types.SimpleNamespace(W={}, M={}, verrou=threading.Lock())); W, M = _c.W, _c.M   # la partie telle que gardée ; ce qui a changé depuis. À deux dans un programme : la même carte
 def lire(x0, x1, z0, z1):
     r("save-all flush"); d = Path(B.L) / "serveur/world/region"
     for f in d.glob("*.mca"):
@@ -62,8 +64,9 @@ def passe(c): return vide(c) or herbe(c)
 def plein(c): return not passe(c) and not fluide(c)
 def relire(*cases):
     """Ce qu'il y a vraiment là, maintenant (il neige pendant la partie : la neige se vise au ras du sol, pas comme une herbe)."""
-    cases = [tuple(c) for c in cases]; q = r(*[f"execute if block {x} {y} {z} {k}" for x, y, z in cases for k in ("#minecraft:air", "#minecraft:replaceable", "minecraft:water", "minecraft:lava", "minecraft:snow")])
-    for i, c in enumerate(cases): a, b, e, l, s = ["passed" in m for m in q[i * 5:i * 5 + 5]]; n = nom(*c); M[c] = "air" if a else "snow" if s else "water" if e else "lava" if l else (n if n in HERBES and n != "snow" else "short_grass") if b else (n if plein(c) else "stone")
+    with _c.verrou:   # à deux sur la même carte : une réponse en retard effacerait ce que l'autre vient de voir
+        cases = [tuple(c) for c in cases]; q = r(*[f"execute if block {x} {y} {z} {k}" for x, y, z in cases for k in ("#minecraft:air", "#minecraft:replaceable", "minecraft:water", "minecraft:lava", "minecraft:snow")])
+        for i, c in enumerate(cases): a, b, e, l, s = ["passed" in m for m in q[i * 5:i * 5 + 5]]; n = nom(*c); M[c] = "air" if a else "snow" if s else "water" if e else "lava" if l else (n if n in HERBES and n != "snow" else "short_grass") if b else (n if plein(c) else "stone")
 def zone(x0, x1, y0, y1, z0, z1): relire(*[(x, y, z) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1) for z in range(z0, z1 + 1)])
 
 # --- marcher ----------------------------------------------------------------------------------------------------------------------------------------
@@ -131,7 +134,7 @@ def aller(x, y, z, tol=.1, tant_pis=False):
     for essai in range(3 if tant_pis else 6):
         if essai > 1: # le jeu rame peut-être, ou quelque chose l'arrête : il attend, regarde autour, fait un pas de côté et réessaie
             sortir(); time.sleep(essai); a = pied(); zone(a[0] - 3, a[0] + 3, a[1] - 1, a[1] + 3, a[2] - 3, a[2] + 3); v = [m for m, _ in marches(a)]
-            if v: m = random.choice(v); k = pas(m[0] + .5, m[2] + .5, .25); print("   gêné vers", but, "depuis", a, ": un pas vers", m, k, "chemin", (chemin(pied(), but) or [])[:4], flush=True)
+            if v: m = random.choice(v); k = pas(m[0] + .5, m[2] + .5, .25); print("   gêné vers", but, "depuis", a, ": un pas vers", m, k, "debout là-bas :", debout(but), "chemin", (chemin(pied(), but) or [])[:4], flush=True)
         p = ou()
         if droit(p, (x, y, z)):
             if pas(x, z, tol): return
@@ -257,7 +260,7 @@ def ecran_case(i): x, y = (8 + 18 * i, 142) if i < 9 else (8 + 18 * ((i - 9) % 9
 def clic(x, y, b=0): o(f"clic {(392 + x + 8) * 2} {(187 + y + 8) * 2} {b}")
 def ecran():
     """L'écran ouvert, d'après Mesure : « jeu » s'il n'y en a pas."""
-    with open(f"{B.L}/jeu/mesure.txt", "rb") as f: f.seek(0, 2); f.seek(max(0, f.tell() - 400000)); l = re.findall(rb"^E \d+ (\w+)", f.read(), re.M)
+    with open(f"{H.J}/mesure.txt", "rb") as f: f.seek(0, 2); f.seek(max(0, f.tell() - 400000)); l = re.findall(rb"^E \d+ (\w+)", f.read(), re.M)
     return l[-1].decode() if l else "?"
 def sortir():
     for _ in range(4):
@@ -303,7 +306,7 @@ def terre(n, cases):
     for c in cases:
         if combien("dirt") >= n: break
         if nom(*c) not in ("grass_block", "dirt") or not passe((c[0], c[1] + 1, c[2])): continue
-        q = next((q for q in places(c, 2) if (math.floor(q[0]), math.floor(q[2])) != (c[0], c[2]) and any(math.dist(oeil(q), v) < 4 and rayon(oeil(q), v)[0] in (c, (c[0], c[1] + 1, c[2])) for v in points(c))), None)
+        la = joignables(c); q = next((q for q in places(c, 2) if (tuple(q) == tuple(ou()) or tuple(math.floor(k + .01) for k in q) in la) and (math.floor(q[0]), math.floor(q[2])) != (c[0], c[2]) and any(math.dist(oeil(q), v) < 4 and rayon(oeil(q), v)[0] in (c, (c[0], c[1] + 1, c[2])) for v in points(c))), None)
         if q: aller(*q, .25); main_vide() if combien("dirt") == 0 else None; casser(c)
     time.sleep(.4); ramasser(6)
 def puiser(quoi, x0, x1, y0, y1, z0, z1):
@@ -352,7 +355,7 @@ def veille(loin=7):
         else: time.sleep(.25)
 def renaitre():
     """Mort : il réapparaît, revient à pied et reprend ses affaires."""
-    p = ou(); FAITS["morts"] += 1; print(f"   mort en {[round(v) for v in p]} :", H.B.la(f"grep -a ' Essai ' {B.L}/serveur/logs/latest.log | grep -av 'RCON\\|issued' | tail -1").strip()[-90:], flush=True); time.sleep(1.5); o("clic 960 434")
+    p = ou(); FAITS["morts"] += 1; print(f"   mort en {[round(v) for v in p]} :", H.B.la(f"grep -a ' {B.QUI} ' {B.L}/serveur/logs/latest.log | grep -av 'RCON\\|issued' | tail -1").strip()[-90:], flush=True); time.sleep(1.5); o("clic 960 434")
     for _ in range(40):
         time.sleep(.25)
         if vivant() > 0: break

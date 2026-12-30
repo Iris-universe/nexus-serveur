@@ -158,9 +158,20 @@ public class EssaisContrats {
         non = Etabli.commander(j, p, 1); h.assertTrue("Il ne manque rien".equals(non), "il en veut encore : " + non); non = Etabli.fabriquer(j, p, 1); h.assertTrue(non == null, "pas fabriqué : " + non); partir(j); h.succeed();
     }
     private static net.minecraft.nbt.CompoundTag mon(int[] m) { var r = new net.minecraft.nbt.CompoundTag(); r.putIntArray("mon", m); return r; }
+    /** Un colis ne se pose pas sur un feuillage plus haut que lui : le deuxième venu, apparu sous un sapin, ne pouvait pas prendre le sien. */
+    @GameTest(template = "vide", batch = "contrat6") public static void colis_sous_les_arbres(GameTestHelper h) {
+        BlockPos p = new BlockPos(4, 1, 4); h.setBlock(p.below(), Blocks.STONE); for (int y = 3; y < 5; y++) h.setBlock(p.atY(y), Blocks.SPRUCE_LEAVES); BlockPos v = h.absolutePos(p);
+        for (int d = 0; d < 3; d++) h.assertTrue(Magasin.sol(h.getLevel(), v.above(d)).equals(v), "de " + d + " plus haut, il se pose en " + Magasin.sol(h.getLevel(), v.above(d)).subtract(v)); h.succeed();
+    }
     @GameTest(template = "vide", batch = "contrat6") public static void a_deux_on_partage(GameTestHelper h) {
         ServerPlayer a = EssaisEnsemble.joueur(h), b = EssaisEnsemble.joueur(h); Contrats k = Contrats.de(a.server); Banque q = Banque.de(a.server); long x = q.solde(a.getUUID()), y = q.solde(b.getUUID()); var c = Contrats.tous().get("nuit"); k.dossier(b.getUUID()).choix = "nuit"; k.livrer(a, c, c.paie(), List.of(b));
-        h.assertTrue(q.solde(a.getUUID()) - x + q.solde(b.getUUID()) - y == c.paie(), "la paie n'est pas partagée"); h.assertTrue(k.dossier(b.getUUID()).rayons.contains(Famille.CAPTEURS) && k.dossier(b.getUUID()).faits.contains("nuit") && k.dossier(b.getUUID()).choix.isEmpty(), "l'autre n'a rien"); partir(a); partir(b); h.succeed();
+        h.assertTrue(q.solde(a.getUUID()) - x + q.solde(b.getUUID()) - y == c.paie(), "la paie n'est pas partagée"); h.assertTrue(k.dossier(b.getUUID()).rayons.contains(Famille.CAPTEURS) && k.dossier(b.getUUID()).faits.contains("nuit") && k.dossier(b.getUUID()).choix.isEmpty(), "l'autre n'a rien");
+        // chacun la sienne, en même temps : la deuxième compte aussi, mais une seule fois
+        h.assertTrue(k.attend(b.getUUID(), c) && !k.attend(a.getUUID(), c), "la machine de l'autre, déjà à l'épreuve, repart sans rien"); k.livrer(b, c, c.paie(), List.of(a)); h.assertTrue(!k.attend(b.getUUID(), c), "payée deux fois");
+        for (String g : List.of("invention", "portail")) {   // un geste aussi se partage : sinon celui qui aide reste derrière, au bout de l'heure
+            var d = choisir(a, g); k.dossier(b.getUUID()).faits.addAll(d.faits); long u = q.solde(a.getUUID()), v = q.solde(b.getUUID()); int n = Contrats.tous().get(g).paie(); a.moveTo(b.position()); Progres.fait(a, Contrats.tous().get(g).geste());
+            h.assertTrue(q.solde(a.getUUID()) - u == n / 2 && q.solde(b.getUUID()) - v == n / 2 && k.dossier(b.getUUID()).faits.contains(g), g + " : pas partagé"); }
+        partir(a); partir(b); h.succeed();
     }
     /** Mille demandes tirées : toujours les mêmes pour les mêmes nombres, jamais une qui se contredit ni une qu'une machine inerte contente. */
     @GameTest(template = "vide", batch = "contrat6") public static void sans_fin(GameTestHelper h) {

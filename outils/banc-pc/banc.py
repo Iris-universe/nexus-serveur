@@ -13,8 +13,10 @@ import argparse, json, math, os, re, shutil, socket, struct, subprocess, sys, ti
 from pathlib import Path
 R = Path(__file__).resolve().parents[2]; T = Path(os.environ.get("BANC_T", "/tmp/banc-pc")); S = T / "serveur"; NF = Path("/tmp/nexus-inst/serveur"); PORT, RC = 26690, 26691; RCL = int(os.environ.get("BANC_RC", RC)); LOCAL = {0: RCL, 5: RCL + 55}; L = "/home/xb/nexus-banc"; Y = 150
 JAVA = "/usr/lib/jvm/java-21-openjdk-amd64/bin/java"; C = "nexus-banc-x"
+QUI = os.environ.get("QUI", "Essai")   # le joueur dont on tient la main ; le deuxième (« Ami ») a son conteneur et son dossier : essai-heure.py ami
 # port : comme vu de la machine d'essai ; par le tunnel, il est décalé d'autant que RCL ; RCL + 5 est un vrai service du VPS, d’où LOCAL
 def rcon(*cmds, port=None):
+    import fcntl; v = open("/tmp/nexus-rcon.verrou", "a"); fcntl.flock(v, fcntl.LOCK_EX); cmds = [c.replace("Essai", QUI) for c in cmds]   # deux consoles à la fois mélangent leurs réponses
     s = socket.create_connection(("127.0.0.1", LOCAL[(port or RC) - RC]), 20); s.settimeout(90); f = s.makefile("rb"); r = []
     def env(t, x): b = struct.pack("<ii", 1, t) + x.encode() + b"\0\0"; s.sendall(struct.pack("<i", len(b)) + b); return f.read(struct.unpack("<i", f.read(4))[0])[8:-2].decode("utf8", "replace")
     env(3, "essai"); r = [env(2, c) for c in cmds]; s.close(); return r
