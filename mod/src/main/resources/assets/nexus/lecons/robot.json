@@ -28,7 +28,7 @@
   ]},
   {"texte": {"fr": "Appuie : il part tout droit."}, "dure": 4, "gestes": [
    {"quand": 0.3, "fait": "clic", "bouton": "droit", "sur": "bouton"},
-   {"quand": 0.6, "fait": "allume", "noms": ["capteur", "bouton", "pile"]},
+   {"quand": 0.6, "fait": "allume", "noms": ["bouton", "pile"]},
    {"quand": 1, "fait": "vue", "vers": [0.6, 0.2, -0.9], "loin": 3.4, "tour": -148, "haut": 27, "en": 1.6},
    {"quand": 0.6, "fait": "pose", "nom": "mur", "bloc": [0, 0, -3], "jeu": "minecraft:oak_planks"},
    {"quand": 1, "fait": "anime", "noms": ["r1", "r2"], "dure": 1.8},

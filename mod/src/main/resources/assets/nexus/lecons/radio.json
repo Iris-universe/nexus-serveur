@@ -16,19 +16,19 @@
    {"quand": 2.2, "fait": "allume", "noms": ["a"]}
   ]},
   {"texte": {"fr": "La même chose plus loin, jusqu'à 60 mètres."}, "dure": 4.2, "gestes": [
-   {"quand": 0, "fait": "vue", "vers": [1.95, 0.4, 0.5], "loin": 4.8, "tour": -24, "haut": 22, "en": 1.4},
-   {"quand": 1, "fait": "pose", "nom": "b", "bloc": [3, 0, 0], "machine": "atelier:stockage-wifi", "seulement": [0, 1, 2], "un_par_un": 0.3},
+   {"quand": 0, "fait": "vue", "vers": [1.45, 0.3, 0.5], "loin": 3.2, "tour": -24, "haut": 22, "en": 1.4},
+   {"quand": 1, "fait": "pose", "nom": "b", "bloc": [2, 0, 0], "machine": "atelier:stockage-wifi", "seulement": [0, 1, 2], "un_par_un": 0.3},
    {"quand": 2.4, "fait": "allume", "noms": ["b"]},
-   {"quand": 2.6, "fait": "courant", "par": [[0.5, 0.12, 0.5], [1.95, 0.7, 0.5], [3.5, 0.12, 0.5]], "dure": 1.2, "couleur": "#7fd0ff"}
+   {"quand": 2.6, "fait": "courant", "par": [[0.5, 0.12, 0.5], [1.45, 0.6, 0.5], [2.5, 0.12, 0.5]], "dure": 1.2, "couleur": "#7fd0ff"}
   ]},
   {"texte": {"fr": "Donne un livre signé à une mémoire : l'autre le reçoit aussi."}, "dure": 5, "gestes": [
    {"quand": 0.4, "fait": "clic", "bouton": "droit", "ou": [0.56, 0.08, 0.5], "avec": "minecraft:written_book"},
-   {"quand": 1.5, "fait": "jette", "id": "minecraft:written_book", "par": [[0.5, 0.14, 0.5], [1.95, 0.75, 0.5], [3.5, 0.14, 0.5]], "dure": 1.8, "petit": true},
+   {"quand": 1.5, "fait": "jette", "id": "minecraft:written_book", "par": [[0.5, 0.14, 0.5], [1.45, 0.65, 0.5], [2.5, 0.14, 0.5]], "dure": 1.8, "petit": true},
    {"quand": 3.4, "fait": "mot", "sur": "b", "texte": {"fr": "copié"}, "dure": 1.4}
   ]},
   {"texte": {"fr": "Un mur mange cinq mètres. Pour aller plus loin : LoRa, deux kilomètres, mais lentement."}, "dure": 4.6, "gestes": [
-   {"quand": 0.3, "fait": "pose", "nom": "mur", "bloc": [1.5, 0, 0], "jeu": "minecraft:bricks"},
-   {"quand": 1.6, "fait": "courant", "par": [[0.5, 0.12, 0.5], [3.5, 0.12, 0.5]], "dure": 1.4, "couleur": "#7fd0ff"}
+   {"quand": 0.3, "fait": "pose", "nom": "mur", "bloc": [1, 0, 0], "jeu": "minecraft:bricks"},
+   {"quand": 1.6, "fait": "courant", "par": [[0.5, 0.12, 0.5], [2.5, 0.12, 0.5]], "dure": 1.4, "couleur": "#7fd0ff"}
   ]}
  ]
 }

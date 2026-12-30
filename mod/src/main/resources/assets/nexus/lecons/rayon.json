@@ -20,22 +20,22 @@
   {"texte": {"fr": "Clic droit sur le faisceau : le trait touche l'œil, la lampe s'allume."}, "dure": 4.2, "gestes": [
    {"quand": 0.4, "fait": "clic", "bouton": "droit", "sur": "tir"},
    {"quand": 0.9, "fait": "allume", "noms": ["tir"], "lueur": "#ff6a5a"},
-   {"quand": 1, "fait": "courant", "par": [[0.1, 0.0156, 0.5], [0.47, 0.0156, 0.5]], "dure": 5.2, "couleur": "#ff4a3a"},
+   {"quand": 1, "fait": "courant", "par": [[0.1, 0.0156, 0.5], [0.47, 0.0156, 0.5]], "dure": 5.2, "couleur": "#ff4a3a", "plein": true},
    {"quand": 1.4, "fait": "allume", "noms": ["oeil", "lampe"], "lueur": "#ffe2b0"}
   ]},
   {"texte": {"fr": "Quelqu'un passe dedans : elle s'éteint, et se rallume derrière lui."}, "dure": 5.4, "gestes": [
    {"quand": 0, "fait": "vue", "vers": [0.35, 0.7, 0.3], "loin": 4.6, "tour": -40, "haut": 14, "en": 1.2},
    {"quand": 0.6, "fait": "pose", "nom": "joueur", "bloc": [-0.2, 0, -2], "forme": "joueur", "en": 0.3},
    {"quand": 1.4, "fait": "bouge", "noms": ["joueur"], "de": [0, 0, 4], "en": 2.8},
-   {"quand": 2.1, "fait": "courant", "par": [[0.1, 0.0156, 0.5], [0.2, 0.0156, 0.5]], "dure": 0.9, "couleur": "#ff4a3a"},
+   {"quand": 2.1, "fait": "courant", "par": [[0.1, 0.0156, 0.5], [0.2, 0.0156, 0.5]], "dure": 0.9, "couleur": "#ff4a3a", "plein": true},
    {"quand": 2.3, "fait": "eteint", "noms": ["oeil", "lampe"]},
    {"quand": 3.2, "fait": "allume", "noms": ["oeil", "lampe"], "lueur": "#ffe2b0"},
-   {"quand": 3.2, "fait": "courant", "par": [[0.1, 0.0156, 0.5], [0.47, 0.0156, 0.5]], "dure": 2.2, "couleur": "#ff4a3a"}
+   {"quand": 3.2, "fait": "courant", "par": [[0.1, 0.0156, 0.5], [0.47, 0.0156, 0.5]], "dure": 2.2, "couleur": "#ff4a3a", "plein": true}
   ]},
   {"texte": {"fr": "Il porte à 32 blocs. Un mur l'arrête, pas le verre."}, "dure": 3.8, "gestes": [
    {"quand": 0, "fait": "retire", "noms": ["joueur"], "vers": "bas", "loin": 0, "en": 0.1},
    {"quand": 0, "fait": "vue", "vers": [0.35, 0.07, 0.5], "loin": 1.05, "tour": -22, "haut": 24, "en": 1.2},
-   {"quand": 0.2, "fait": "courant", "par": [[0.1, 0.0156, 0.5], [0.47, 0.0156, 0.5]], "dure": 3.6, "couleur": "#ff4a3a"}
+   {"quand": 0.2, "fait": "courant", "par": [[0.1, 0.0156, 0.5], [0.47, 0.0156, 0.5]], "dure": 3.6, "couleur": "#ff4a3a", "plein": true}
   ]}
  ]
 }

@@ -6,26 +6,27 @@
  "image": "face-matrice-64",
  "titre": {"fr": "Un mur d'images"},
  "resume": {"fr": "Des matrices bord à bord ne font qu'une image."},
- "sujets": ["atelier:face-matrice-64", "atelier:mur-de-led", "nexus:face_matrice", "nexus:face_matrice_rouge", "atelier:face-dessin"],
+ "sujets": ["atelier:face-matrice-64", "atelier:mur-de-led", "nexus:face_matrice", "atelier:face-dessin"],
  "ensuite": ["musique", "rayon"],
  "sol": {"de": [-1, -1], "a": [2, 2]},
  "vue": {"vers": [0.5, 0.12, 0.5], "loin": 0.6, "tour": -20, "haut": 14},
  "etapes": [
-  {"texte": {"fr": "Clipse une matrice sur un cubion. Elle montre déjà le ciel."}, "dure": 3.8, "gestes": [
+  {"texte": {"fr": "Clipse une matrice sur un cubion. Allumée, elle montre ce que tu veux."}, "dure": 3.8, "gestes": [
    {"quand": 0.1, "fait": "pose", "nom": "c0", "bloc": [0, 0, 0], "machine": "atelier:mur-de-led", "seulement": [2]},
    {"quand": 0.9, "fait": "pose", "nom": "m0", "bloc": [0, 0, 0], "machine": "atelier:mur-de-led", "seulement": [3], "depuis": "nord"},
-   {"quand": 1.7, "fait": "allume", "noms": ["m0"], "lueur": "#7f8cff"}
+   {"quand": 1.7, "fait": "allume", "noms": ["m0"], "montre": "arc"}
   ]},
   {"texte": {"fr": "Colle-en d'autres, bord à bord : l'image s'étend sur toutes."}, "dure": 5, "gestes": [
    {"quand": 0, "fait": "vue", "vers": [0.5, 0.13, 0.5], "loin": 1, "tour": -18, "haut": 12, "en": 1.6},
    {"quand": 0.8, "fait": "pose", "nom": "c1", "bloc": [0, 0, 0], "machine": "atelier:mur-de-led", "seulement": [0, 1, 4, 5, 6, 7], "un_par_un": 0.18},
-   {"quand": 2.1, "fait": "allume", "noms": ["c1"]},
+   {"quand": 2.1, "fait": "allume", "noms": ["c1", "m0"], "montre": "arc"},
    {"quand": 2.3, "fait": "pose", "nom": "c2", "bloc": [0, 0, 0], "machine": "atelier:mur-de-led", "seulement": [8, 9, 10, 11, 12, 13, 14, 15], "un_par_un": 0.18},
-   {"quand": 3.9, "fait": "allume", "noms": ["c2"]}
+   {"quand": 3.9, "fait": "allume", "noms": ["c1", "m0", "c2"], "montre": "arc"}
   ]},
   {"texte": {"fr": "Clic droit : l'heure, un mot, une mesure, ou ton dessin."}, "dure": 4.2, "gestes": [
    {"quand": 0.6, "fait": "clic", "bouton": "droit", "ou": [0.5, 0.14, 0.43]},
-   {"quand": 1.1, "fait": "entoure", "sur": "c2", "dure": 2},
+   {"quand": 1.1, "fait": "allume", "noms": ["c1", "m0", "c2"], "montre": "texte", "mot": {"fr": "SALUT", "en": "HELLO"}},
+   {"quand": 2.6, "fait": "allume", "noms": ["c1", "m0", "c2"], "montre": "heure"},
    {"quand": 0, "fait": "vue", "tour": 16, "haut": 10, "en": 2}
   ]}
  ]

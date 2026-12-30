@@ -26,13 +26,13 @@ public final class Lecon {
     public record Etape(Map<String, String> texte, float debut, float dure) {}
     /** Un geste, à l'heure de la scène. Les champs que son genre n'a pas restent vides ; null ou NaN : pas dit. */
     public static final class Geste {
-        public String fait, nom = "", depuis, monde = "plaine", bouton = "gauche", avec, sur, id, axe = "y", jeu, forme, machine, cle; public float t, en, dure, loin = Float.NaN, taille = 1, unParUn, deg, tour = Float.NaN, haut = Float.NaN;
-        public List<String> noms = List.of(); public float[] vers, de = new float[3], a, ou, pivot, bloc = new float[3], large; public float[][] par; public int[] c, mm, seulement; public int rot = 8, couleur = -1; public boolean petit, dechire; public Map<String, String> texte = Map.of();
+        public String fait, nom = "", depuis, monde = "plaine", bouton = "gauche", avec, sur, id, axe = "y", jeu, forme, machine, cle, montre; public float t, en, dure, loin = Float.NaN, taille = 1, unParUn, deg, tour = Float.NaN, haut = Float.NaN;
+        public List<String> noms = List.of(); public float[] vers, de = new float[3], a, ou, pivot, bloc = new float[3], large; public float[][] par; public int[] c, mm, seulement; public int rot = 8, couleur = -1; public boolean petit, dechire, plein; public Map<String, String> texte = Map.of();
     }
 
     /** nom : celui du fichier. Lève une phrase claire si ça ne tient pas debout. */
     public static Lecon lire(String nom, String brut) {
-        if (brut.length() > POIDS_MAX) non("plus de " + POIDS_MAX / 1024 + " Ko"); try { return new Lecon(nom, JsonParser.parseString(brut).getAsJsonObject()); }
+        try { if (brut.length() > POIDS_MAX) non("plus de " + POIDS_MAX / 1024 + " Ko"); return new Lecon(nom, JsonParser.parseString(brut).getAsJsonObject()); }
         catch (JsonParseException | IllegalStateException | ClassCastException | NumberFormatException | UnsupportedOperationException | IndexOutOfBoundsException | NullPointerException | StackOverflowError e) { throw new IllegalStateException("scène « " + nom + " » : " + e.getMessage()); }
     }
     private Lecon(String nom, JsonObject o) {
@@ -61,11 +61,11 @@ public final class Lecon {
             case "retire" -> { g.en = n(o, "en", .5f, 0, 30); g.depuis = cote(o, "vers", "haut"); }
             case "bouge" -> { g.en = n(o, "en", .5f, 0, 30); g.de = suite(o, "de", 3); }
             case "tourne" -> { g.en = n(o, "en", .5f, 0, 30); g.axe = mot(o, "axe", "y", 1); if (!"xyz".contains(g.axe) || g.axe.isEmpty()) non("axe : x, y ou z"); g.deg = n(o, "deg", 90, -3600, 3600); if (o.has("pivot")) g.pivot = suite(o, "pivot", 3); }
-            case "allume" -> g.couleur = couleur(o, "lueur"); case "ferme" -> g.en = n(o, "en", .5f, 0, 30); case "anime" -> g.dure = n(o, "dure", 1, 0, 600);
+            case "allume" -> { g.couleur = couleur(o, "lueur"); g.montre = mot(o, "montre", null, 16); if (o.has("mot")) g.texte = langues(o, "mot", 24); } case "ferme" -> g.en = n(o, "en", .5f, 0, 30); case "anime" -> g.dure = n(o, "dure", 1, 0, 600);
             case "vue" -> { g.en = n(o, "en", 1, 0, 30); g.loin = o.has("loin") ? n(o, "loin", 1, .05f, LOIN_MAX) : Float.NaN; g.tour = o.has("tour") ? n(o, "tour", 0, -3600, 3600) : Float.NaN; g.haut = o.has("haut") ? n(o, "haut", 0, -80, 86) : Float.NaN; if (o.has("vers")) g.vers = suite(o, "vers", 3); }
             case "clic" -> { g.bouton = mot(o, "bouton", "gauche", 8); g.avec = lieu(o, "avec"); g.dure = n(o, "dure", 1.1f, .1f, 30); } case "touche" -> { g.texte = Map.of("fr", mot(o, "texte", "?", 24)); g.dure = n(o, "dure", 1.1f, .1f, 30); } case "mot" -> { g.texte = langues(o, "texte", 64); g.dure = n(o, "dure", 1.1f, .1f, 30); }
             case "fleche" -> { g.de = suite(o, "de", 3); g.a = suite(o, "a", 3); g.dure = n(o, "dure", 2, .1f, 30); } case "entoure" -> { if (g.sur == null) non("entoure : sur"); g.dure = n(o, "dure", 2, .1f, 30); }
-            case "courant" -> { g.par = points(o); g.dure = n(o, "dure", 1, .1f, 30); } case "jette" -> { g.id = lieu(o, "id"); if (g.id == null) non("jette : id"); g.par = points(o); g.dure = n(o, "dure", 1, .1f, 30); g.petit = vrai(o, "petit"); }
+            case "courant" -> { g.par = points(o); g.plein = vrai(o, "plein"); g.dure = n(o, "dure", 1, .1f, 30); } case "jette" -> { g.id = lieu(o, "id"); if (g.id == null) non("jette : id"); g.par = points(o); g.dure = n(o, "dure", 1, .1f, 30); g.petit = vrai(o, "petit"); }
             case "eclats" -> { if (g.ou == null) non("eclats : ou"); g.dure = n(o, "dure", 1, .1f, 30); } default -> {}
         }
         if (Set.of("clic", "touche", "mot").contains(fait) && g.sur == null && g.ou == null) non(fait + " : sur ou ou"); return g;

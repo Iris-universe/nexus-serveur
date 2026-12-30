@@ -11,26 +11,26 @@
  "sol": {"de": [-1, -1], "a": [3, 2]},
  "vue": {"vers": [1, 0.4, 0.5], "loin": 3.4, "tour": -28, "haut": 24},
  "etapes": [
-  {"texte": {"fr": "Un signal de redstone à côté d'un cubion : tout le cubion s'allume."}, "dure": 4.6, "gestes": [
+  {"texte": {"fr": "Un signal de redstone à côté d'un cubion : tout le cubion s'allume, deux secondes."}, "dure": 5.6, "gestes": [
    {"quand": 0.1, "fait": "pose", "nom": "cage", "bloc": [0, 0, 0], "id": "cubion", "c": [28, 0, 28], "rot": 8},
    {"quand": 0.6, "fait": "pose", "nom": "lampe", "bloc": [0, 0, 0], "id": "face_rgb", "c": [28, 0, 28], "rot": 8, "depuis": "nord"},
    {"quand": 1.4, "fait": "pose", "nom": "rouge", "bloc": [1, 0, 0], "jeu": "minecraft:redstone_block", "depuis": "haut"},
-   {"quand": 2.1, "fait": "allume", "noms": ["cage", "lampe"], "lueur": "#ffe2b0"}
+   {"quand": 2.1, "fait": "allume", "noms": ["cage", "lampe"], "lueur": "#ffe2b0"},
+   {"quand": 4.1, "fait": "eteint", "noms": ["cage", "lampe"]}
   ]},
   {"texte": {"fr": "Dans l'autre sens, il faut un bion relais et une batterie."}, "dure": 4.2, "gestes": [
    {"quand": 0, "fait": "retire", "noms": ["rouge"], "vers": "haut", "loin": 0.5, "en": 0.5},
-   {"quand": 0.4, "fait": "eteint", "noms": ["cage", "lampe"]},
    {"quand": 0.3, "fait": "vue", "vers": [0.6, 0.12, 0.5], "loin": 1.1, "tour": -30, "haut": 26, "en": 1.3},
    {"quand": 1.3, "fait": "pose", "nom": "bat", "bloc": [0, 0, 0], "id": "atelier:batterie", "c": [36, 0, 30], "rot": 8, "depuis": "est"},
-   {"quand": 2.1, "fait": "pose", "nom": "relais", "bloc": [0, 0, 0], "id": "atelier:relais", "c": [42, 0, 30], "rot": 8, "depuis": "est"}
+   {"quand": 2.1, "fait": "pose", "nom": "relais", "bloc": [0, 0, 0], "id": "atelier:relais", "c": [42, 0, 30], "rot": 8, "depuis": "est"},
+   {"quand": 2.7, "fait": "allume", "noms": ["bat", "relais"]}
   ]},
   {"texte": {"fr": "Tant qu'il a du courant, il donne un signal tout autour de lui."}, "dure": 4.6, "gestes": [
    {"quand": 0, "fait": "vue", "vers": [1, 0.4, 0.5], "loin": 3.2, "tour": -28, "haut": 24, "en": 1.3},
    {"quand": 0.8, "fait": "pose", "nom": "eteinte", "bloc": [1, 0, 0], "jeu": "minecraft:redstone_lamp"},
-   {"quand": 1.9, "fait": "allume", "noms": ["bat", "relais"]},
-   {"quand": 2, "fait": "retire", "noms": ["eteinte"], "vers": "bas", "loin": 0, "en": 0.05},
-   {"quand": 2, "fait": "pose", "nom": "allumee", "bloc": [1, 0, 0], "jeu": "minecraft:redstone_lamp[lit=true]", "en": 0.01, "loin": 0},
-   {"quand": 2, "fait": "allume", "noms": ["allumee"], "lueur": "#ffd08a"}
+   {"quand": 1.5, "fait": "retire", "noms": ["eteinte"], "vers": "bas", "loin": 0, "en": 0.05},
+   {"quand": 1.5, "fait": "pose", "nom": "allumee", "bloc": [1, 0, 0], "jeu": "minecraft:redstone_lamp[lit=true]", "en": 0.01, "loin": 0},
+   {"quand": 1.5, "fait": "allume", "noms": ["allumee"], "lueur": "#ffd08a"}
   ]}
  ]
 }

@@ -34,7 +34,8 @@
    {"quand": 1, "fait": "allume", "noms": ["tour", "cm", "alim", "vent", "ram", "cpu"]},
    {"quand": 1, "fait": "anime", "noms": ["vent"], "dure": 99},
    {"quand": 1.8, "fait": "allume", "noms": ["ecran"], "lueur": "#7f9cff"},
-   {"quand": 2.6, "fait": "clic", "bouton": "droit", "sur": "ecran"}
+   {"quand": 2.6, "fait": "clic", "bouton": "droit", "sur": "ecran"},
+   {"quand": 3.1, "fait": "mot", "sur": "ecran", "texte": {"fr": "un vrai Linux"}, "dure": 1.6}
   ]},
   {"texte": {"fr": "Il bipe s'il manque quelque chose. 2 : le processeur. 3 : la mémoire. 4 : le disque."}, "dure": 4.6, "gestes": [
    {"quand": 0.4, "fait": "mot", "ou": [1.4, 0.5, 0.4], "texte": {"fr": "bip bip bip"}, "dure": 1.6}

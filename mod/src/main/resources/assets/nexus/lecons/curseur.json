@@ -7,7 +7,7 @@
  "titre": {"fr": "Doser une lampe"},
  "resume": {"fr": "Un curseur donne une valeur, et la lampe suit."},
  "sujets": ["atelier:bion-curseur", "atelier:bion-molette", "atelier:bion-joystick", "atelier:lampe-variable", "atelier:lampe", "#controles"],
- "ensuite": ["presence", "signal", "projecteur"],
+ "ensuite": ["presence", "signal", "interrupteur"],
  "sol": {"de": [-1, -1], "a": [1, 1]},
  "vue": {"vers": [0.5, 0.08, 0.5], "loin": 0.62, "tour": -24, "haut": 24},
  "etapes": [

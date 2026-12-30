@@ -77,8 +77,8 @@ final class LeconScene implements AutoCloseable {
     static final class Objet {
         final Geste g; final List<Piece> p = new ArrayList<>(); final Vector3f c = new Vector3f(), s = new Vector3f(); boolean passage, visible; float ouvre, lueur, pas, allure; int couleur; final Vector3f ici = new Vector3f();
         // l'état à l'heure t, refait à chaque image
-        final Vector3f de = new Vector3f(); final Matrix4f tours = new Matrix4f(); int allume; float depuis, anime, ferme, parti; int halo; Geste dehors;
-        Objet(Geste g) { this.g = g; } void zero() { de.zero(); tours.identity(); allume = -1; halo = -1; anime = ferme = parti = pas = allure = 0; dehors = null; }
+        final Vector3f de = new Vector3f(); final Matrix4f tours = new Matrix4f(); int allume; float depuis, anime, ferme, parti; int halo; Geste dehors, montre;
+        Objet(Geste g) { this.g = g; } void zero() { de.zero(); tours.identity(); allume = -1; halo = -1; anime = ferme = parti = pas = allure = 0; dehors = montre = null; }
     }
     final Lecon l; private final Map<String, Objet> objets = new LinkedHashMap<>(); private final Map<Geste, ItemStack> jetes = new IdentityHashMap<>(); private final boolean completes;
     float vx, vy, vz, loin, tour, haut; /** Ce que le joueur a tourné et approché, en plus de la caméra de la scène. */ float dTour, dHaut, dLoin = 1; private float t;
@@ -182,7 +182,7 @@ final class LeconScene implements AutoCloseable {
                 case "vue" -> { if (!Float.isNaN(g.loin)) loin += (g.loin - loin) * e; if (!Float.isNaN(g.tour)) tour += (g.tour - tour) * e; if (!Float.isNaN(g.haut)) haut += (g.haut - haut) * e; if (g.vers != null) { vx += (g.vers[0] - vx) * e; vy += (g.vers[1] - vy) * e; vz += (g.vers[2] - vz) * e; } }
                 case "bouge" -> { for (String n : g.noms) { Objet o = objets.get(n); o.de.add(g.de[0] * e, g.de[1] * e, g.de[2] * e); o.pas += (float) Math.hypot(g.de[0], g.de[2]) * e; if (k < 1) o.allure = Math.min(1, (float) Math.sin(Math.PI * k) * 2); } }
                 case "tourne" -> { for (String n : g.noms) { Objet o = objets.get(n); Vector3f p = g.pivot != null ? new Vector3f(g.pivot) : new Vector3f(o.c); Quaternionf q = new Quaternionf().rotationAxis((float) Math.toRadians(g.deg) * e, g.axe.equals("x") ? 1 : 0, g.axe.equals("y") ? 1 : 0, g.axe.equals("z") ? 1 : 0); o.tours.mulLocal(new Matrix4f().translate(p).rotate(q).translate(p.negate())); } }
-                case "allume" -> { for (String n : g.noms) { Objet o = objets.get(n); o.allume = g.unParUn > 0 ? (int) ((t - g.t) / g.unParUn) : Integer.MAX_VALUE; if (g.couleur >= 0) o.halo = g.couleur; o.depuis = g.t; } }
+                case "allume" -> { for (String n : g.noms) { Objet o = objets.get(n); o.allume = g.unParUn > 0 ? (int) ((t - g.t) / g.unParUn) : Integer.MAX_VALUE; if (g.couleur >= 0) o.halo = g.couleur; if (g.montre != null) o.montre = g; o.depuis = g.t; } }
                 case "eteint" -> { for (String n : g.noms) { Objet o = objets.get(n); o.allume = -1; o.halo = -1; } } case "anime" -> { for (String n : g.noms) objets.get(n).anime += Math.min(t - g.t, g.dure); }
                 case "retire" -> { for (String n : g.noms) { Objet o = objets.get(n); o.dehors = g; o.parti = k; } } case "ferme" -> { for (String n : g.noms) objets.get(n).ferme = k; } default -> {}
             }
@@ -238,14 +238,21 @@ final class LeconScene implements AutoCloseable {
     }
     /** Un panneau, un écran, un ruban allumés montrent ce qu'ils montrent en vrai : le même peintre que dans le monde (Scene). */
     private int[] px = new int[0];
+    private record Ecran(Piece p, Affiche.Dalle f, Scene.Vue v, int[] mm, float pz, Vector3f ou) {}
     private void affiches() {
-        BufferBuilder b = null; for (Objet o : objets.values()) if (o.visible) for (Piece p : o.p) {
+        Map<List<Object>, List<Ecran>> murs = new LinkedHashMap<>(); BufferBuilder b = null; for (Objet o : objets.values()) if (o.visible) for (Piece p : o.p) {
             if (!p.vue || !p.on || p.posee == null) continue; var f = Affiche.de(p.posee.pose); if (f == null || f.genre() == Affiche.Genre.ENCRE) continue; if (b == null) b = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR); CompoundTag r = p.posee.reglage; var bion = p.posee.pose.bion(); int[] mm = bion.enMm(); float pz = bion.plaque() ? 8 : mm[2] / 2f;
-            float[] courbe = new float[32]; for (int i = 0; i < 32; i++) courbe[i] = (float) (50 + 45 * Math.sin(t * 5 + i * .7) * Math.sin(t * 2.3 + i * .21)); var v = new Scene.Vue(Affiche.scene(f, r), Affiche.couleur(f, r), r.getString(Affiche.MOT), Affiche.dessin(r), 60 + (int) (30 * Math.sin(t)), 60 + (int) (30 * Math.sin(t)), courbe, 5000, t + 20, List.of(), false);
+            float[] courbe = new float[32]; for (int i = 0; i < 32; i++) courbe[i] = (float) (50 + 45 * Math.sin(t * 5 + i * .7) * Math.sin(t * 2.3 + i * .21)); Scene.Quoi quoi = Affiche.scene(f, r); if (o.montre != null) for (Scene.Quoi c : Scene.Quoi.values()) if (c.name().equalsIgnoreCase(o.montre.montre) && f.genre().peut(c)) quoi = c;
+            var v = new Scene.Vue(quoi, Affiche.couleur(f, r), o.montre != null && !o.montre.texte.isEmpty() ? Lecon.dit(o.montre.texte, LeconsVues.langue()) : r.getString(Affiche.MOT), Affiche.dessin(r), 60 + (int) (30 * Math.sin(t)), 60 + (int) (30 * Math.sin(t)), courbe, 5000, t + 20, List.of(), false);
             if (!f.genre().image()) { float q = f.taille() / 2; if (f.genre() == Affiche.Genre.UNI) { float[] z = f.zone(); carre(b, p.la, mm, pz, z[0], z[1], z[2], z[3], z[4] - .6f, Scene.point(v, 0, 0)); } else for (int i = 0; i < f.leds().length / 3; i++) { float x = f.leds()[3 * i], y = f.leds()[3 * i + 1], z = f.leds()[3 * i + 2]; cube(b, p.la, mm, pz, x, y, z, q, Scene.point(v, x / 1024, i)); } continue; }
-            int w = Math.min(f.l(), 64), h = Math.min(f.h(), 64); if (px.length < w * h) px = new int[w * h]; Scene.peindre(px, w, h, v); float[] z = f.zone(); float dx = (z[2] - z[0]) / w, dy = (z[3] - z[1]) / h, j = f.genre() == Affiche.Genre.IMAGE ? 0 : .12f;
-            // vue de devant (on regarde vers le sud), la gauche est à l'est
-            for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) carre(b, p.la, mm, pz, z[2] - (x + 1 - j) * dx, z[3] - (y + 1 - j) * dy, z[2] - (x + j) * dx, z[3] - (y + j) * dy, z[4] - .6f, px[y * w + x]);
+            // bord à bord et réglés pareil, ils ne font qu'une image, comme dans le monde
+            Quaternionf q = p.la.getNormalizedRotation(new Quaternionf()); Vector3f lieu = q.conjugate(new Quaternionf()).transform(p.la.getTranslation(new Vector3f())).div(.125f); murs.computeIfAbsent(List.of(f.genre(), f.l(), f.h(), v.quoi(), v.couleur(), v.texte(), Math.round(q.x * 100), Math.round(q.y * 100), Math.round(q.z * 100), Math.round(lieu.z * 16), f.genre() == Affiche.Genre.POINTS ? 0 : murs.size()), k -> new ArrayList<>()).add(new Ecran(p, f, v, mm, pz, lieu));
+        }
+        for (var mur : murs.values()) {
+            Ecran e0 = mur.get(0); float x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f; for (Ecran e : mur) { x0 = Math.min(x0, e.ou.x); x1 = Math.max(x1, e.ou.x); y0 = Math.min(y0, e.ou.y); y1 = Math.max(y1, e.ou.y); } var f = e0.f; int l = f.l(), h = f.h(), n = Math.min(8, Math.round(x1 - x0) + 1), m = Math.min(4, Math.round(y1 - y0) + 1), w = l * n, tout = w * h * m; if (px.length < tout) px = new int[tout]; Scene.peindre(px, w, h * m, e0.v);
+            float[] z = f.zone(); float dx = (z[2] - z[0]) / l, dy = (z[3] - z[1]) / h, j = f.genre() == Affiche.Genre.IMAGE ? 0 : .12f;
+            // vue de devant (on regarde vers le sud), la gauche est à l'est ; le noir est déjà peint d'un seul carré
+            for (Ecran e : mur) { int cx = Math.round(x1 - e.ou.x), cy = Math.round(y1 - e.ou.y); if (cx >= n || cy >= m) continue; carre(b, e.p.la, e.mm, e.pz, z[0], z[1], z[2], z[3], z[4] - .5f, 0); for (int y = 0; y < h; y++) for (int x = 0; x < l; x++) { int c = px[(cy * h + y) * w + cx * l + x] & 0xFFFFFF; if (c != 0) carre(b, e.p.la, e.mm, e.pz, z[2] - (x + 1 - j) * dx, z[3] - (y + 1 - j) * dy, z[2] - (x + j) * dx, z[3] - (y + j) * dy, z[4] - .8f, c); } }
         }
         if (b != null) { var d = b.build(); if (d != null) { RenderSystem.setShader(GameRenderer::getPositionColorShader); BufferUploader.drawWithShader(d); } }
     }
@@ -277,7 +284,7 @@ final class LeconScene implements AutoCloseable {
         for (Geste g : l.gestes) if (g.fait.equals("eclats")) { float u = part(t, g.t, g.dure); if (t < g.t || u >= 1) continue; for (int j = 0; j < 16; j++) { float f = (u * 2.2f + j * .13f) % 1, a = j * 2.4f, q = .015f * (1 - f); Matrix4f m = new Matrix4f().translate(g.ou[0] + (float) Math.cos(a) * f * .32f, g.ou[1] + ((float) Math.sin(a * 1.7) * .25f + .3f) * f - f * f * .3f, g.ou[2] - f * .12f * (j % 3)).rotateXYZ(a, f * 5, 0).scale(q); boite(b, m, g.couleur < 0 ? 0xC8C8C8 : g.couleur); } }
         rendre(b); RenderSystem.enableBlend(); RenderSystem.depthMask(false); RenderSystem.disableDepthTest(); RenderSystem.blendFuncSeparate(770, 1, 0, 1); b = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
         for (Objet o : objets.values()) if (o.visible && o.lueur > 0) aura(b, o.ici, Math.max(o.s.x, o.s.y) * 1.3f, o.couleur, o.lueur);
-        for (Geste g : l.gestes) if (g.fait.equals("courant")) { float u = part(t, g.t, g.dure); if (t < g.t || u >= 1) continue; for (int j = 0; j < 7; j++) { float f = u * 1.5f - j * .07f; if (f > 0 && f < 1) aura(b, le(g.par, f), loin * .025f * (1 - j * .08f), g.couleur < 0 ? 0x7DF0FF : g.couleur, 1); } }
+        for (Geste g : l.gestes) if (g.fait.equals("courant")) { float u = part(t, g.t, g.dure); if (t < g.t || u >= 1) continue; if (g.plein) { int c = g.couleur < 0 ? 0x7DF0FF : g.couleur; for (int i = 1; i < g.par.length; i++) for (int k = 0; k < 2; k++) trait(b, new Vector3f(g.par[i - 1]), new Vector3f(g.par[i]), echelle * (k == 0 ? .0018f : .007f), (k == 0 ? 0xFF000000 : 0x38000000) | c); continue; } for (int j = 0; j < 7; j++) { float f = u * 1.5f - j * .07f; if (f > 0 && f < 1) aura(b, le(g.par, f), loin * .025f * (1 - j * .08f), g.couleur < 0 ? 0x7DF0FF : g.couleur, 1); } }
         rendre(b); RenderSystem.blendFuncSeparate(770, 771, 1, 771); b = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
         for (Geste g : l.gestes) { float u = part(t, g.t, g.dure); if (t < g.t || u >= 1) continue; if (g.fait.equals("fleche")) fleche(b, g, u); else if (g.fait.equals("entoure")) entoure(b, g, u); }
         rendre(b); RenderSystem.enableDepthTest(); RenderSystem.depthMask(true); RenderSystem.disableBlend(); RenderSystem.defaultBlendFunc();

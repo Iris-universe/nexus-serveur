@@ -22,7 +22,7 @@
   ]},
   {"texte": {"fr": "Clic droit : plus rien n'est alimenté. Rien n'est perdu non plus."}, "dure": 4, "gestes": [
    {"quand": 0.5, "fait": "clic", "bouton": "droit", "sur": "inter"},
-   {"quand": 1, "fait": "eteint", "noms": ["lampe", "bat", "inter"]}
+   {"quand": 1, "fait": "eteint", "noms": ["lampe", "inter"]}
   ]},
   {"texte": {"fr": "Un autre clic, et tout repart. Il suit aussi la redstone."}, "dure": 4, "gestes": [
    {"quand": 0.4, "fait": "clic", "bouton": "droit", "sur": "inter"},

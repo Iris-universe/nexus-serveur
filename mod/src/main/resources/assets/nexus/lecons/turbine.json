@@ -13,7 +13,7 @@
  "etapes": [
   {"texte": {"fr": "Clipse une turbine de saut dans le dos de ta veste, avec une batterie."}, "dure": 4.4, "gestes": [
    {"quand": 0.1, "fait": "pose", "nom": "veste", "bloc": [0, 0, 0], "machine": "atelier:tenue-complete", "seulement": [0]},
-   {"quand": 0.9, "fait": "pose", "nom": "turb", "bloc": [0, 0, 0], "machine": "atelier:tenue-complete", "seulement": [13, 14], "un_par_un": 0.4, "depuis": "sud"},
+   {"quand": 0.9, "fait": "pose", "nom": "turb", "bloc": [0, 0, 0], "machine": "atelier:tenue-complete", "seulement": [13], "depuis": "sud"},
    {"quand": 2, "fait": "pose", "nom": "bat", "bloc": [0, 0, 0], "machine": "atelier:tenue-complete", "seulement": [1], "depuis": "nord"}
   ]},
   {"texte": {"fr": "Un saut prend mille joules d'un coup. Trois supercondensateurs les donnent."}, "dure": 4.6, "gestes": [

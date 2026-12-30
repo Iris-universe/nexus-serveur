@@ -19,7 +19,7 @@ def bouts(c): t = 0; r = []; [r.append(t := round(t + e["dure"], 3)) for e in sc
 def planches(l):
     """Tout se joue là-bas d'un trait : un aller-retour par photo coûterait dix fois plus."""
     f = "nom=$(xdotool search --name Minecraft | tail -1)\n"; B.la(f"rm -rf {B.L}/photos/l; mkdir -p {B.L}/photos/l")
-    o("souris 4 700")   # la souris hors de la scène : pas de nom affiché
+    o("souris 4 1000")   # la souris hors de la scène : pas de nom affiché
     for c in l:
         for i, t in enumerate(bouts(c)): f += f"echo 'scene nexus:{c} {t - .12:.2f}' > /banc/jeu/o.tmp; mv /banc/jeu/o.tmp /banc/jeu/mesure.txt.ordre; while [ -e /banc/jeu/mesure.txt.ordre ]; do sleep .03; done; sleep {.7 if i == 0 else .25}; ffmpeg -loglevel error -y -f x11grab -window_id $nom -i $DISPLAY -frames:v 1 -vf scale=960:-1 /banc/photos/l/{c}-{i:02}.jpg\n"
         n = len(bouts(c)); f += f"ffmpeg -loglevel error -y -framerate 1 -i /banc/photos/l/{c}-%02d.jpg -vf tile=2x{(n + 1) // 2}:padding=4 -frames:v 1 -q:v 4 /banc/photos/l/{c}.jpg\n"
