@@ -14,6 +14,7 @@ univers.json      id, nom, contrat: 1, licence, admins, requis / facultatif (cap
 pieces/ID.json    une pièce : nom, etat, mm, etiquettes, apparence, effets
 mobs/ID.json      un mob : apparence, taille, vie, comportement, étiquettes
 shaders/NOM.glsl  un shader : « Le rendu d'un univers », plus bas ; `rendus` dans univers.json, `shader` dans une pièce ou un mob
+lecons/ID.json    une scène animée (docs/LECONS.md), jouée dans le jeu avec la touche G
 data/…            un datapack ordinaire du jeu, toujours actif : recettes, dimensions, structures, butin
 ```
 - Le nom complet est `univers:piece` (`neant:eclat`). Jamais de nom court entre deux univers. `nexus` désigne le mod : un univers ne peut pas prendre cet id, ni `minecraft`.
