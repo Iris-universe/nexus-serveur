@@ -82,6 +82,7 @@ final class LeconEcran extends Screen {
         // en haut à droite
         String s = "Toutes les scènes"; int sl = font.width(s) + 14; bouton(g, mx, my, width - sl - 32, 8, sl, 17, s, a); bouton(g, mx, my, width - 27, 8, 17, 17, "×", a);
         // la phrase
+        g.fillGradient(0, y - 12, width, height, fondu(0x070A12, 0), fondu(0x070A12, .9f * a));
         var lignes = font.split(texte(Lecon.dit(l.etapes.get(i).texte(), LeconsVues.langue())), L - 8); int h = lignes.size() * 11, py = y + 8 + Math.max(0, (24 - h) / 2) + Math.round((1 - LeconScene.doux(phrase)) * 5); for (FormattedCharSequence f : lignes) { g.drawString(font, f, c - font.width(f) / 2, py, fondu(0xFFFFFF, a * (.15f + .85f * phrase)), true); py += 11; }
         // la frise : une case par étape, on y clique où l'on veut
         int by = height - 32, fx0 = c - LIGNE / 2 + 66, fl = LIGNE - 66 + (L - LIGNE) / 2; boolean surFrise = glisse || mx >= fx0 && mx < fx0 + fl && my >= by && my < by + 17; for (int j = 0; j < l.etapes.size(); j++) { var et = l.etapes.get(j); int a0 = fx0 + Math.round(et.debut() / l.fin * fl) + (j == 0 ? 0 : 1), a1 = fx0 + Math.round((et.debut() + et.dure()) / l.fin * fl) - 1, plein = a0 + Math.round((a1 - a0) * Mth.clamp((q - et.debut()) / et.dure(), 0, 1)), e0 = surFrise ? 6 : 7, e1 = surFrise ? 11 : 10; g.fill(a0, by + e0, a1, by + e1, fondu(0x2F4260, a)); g.fill(a0, by + e0, plein, by + e1, fondu(0xFF9A3D, a)); }

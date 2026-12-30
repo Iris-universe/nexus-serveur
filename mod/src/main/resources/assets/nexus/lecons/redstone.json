@@ -26,7 +26,7 @@
    {"quand": 2.7, "fait": "allume", "noms": ["bat", "relais"]}
   ]},
   {"texte": {"fr": "Tant qu'il a du courant, il donne un signal tout autour de lui."}, "dure": 4.6, "gestes": [
-   {"quand": 0, "fait": "vue", "vers": [1, 0.4, 0.5], "loin": 3.2, "tour": -28, "haut": 24, "en": 1.3},
+   {"quand": 0, "fait": "vue", "vers": [1, 0.4, 0.5], "loin": 2.5, "tour": -28, "haut": 24, "en": 1.3},
    {"quand": 0.8, "fait": "pose", "nom": "eteinte", "bloc": [1, 0, 0], "jeu": "minecraft:redstone_lamp"},
    {"quand": 1.5, "fait": "retire", "noms": ["eteinte"], "vers": "bas", "loin": 0, "en": 0.05},
    {"quand": 1.5, "fait": "pose", "nom": "allumee", "bloc": [1, 0, 0], "jeu": "minecraft:redstone_lamp[lit=true]", "en": 0.01, "loin": 0},

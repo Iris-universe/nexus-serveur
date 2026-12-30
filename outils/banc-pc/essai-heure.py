@@ -30,12 +30,13 @@ def neuf(jar):
 def lancer(jar):
     os.environ["JAR_SERVEUR"] = jar; e = subprocess.run(["portable", "ssh-cmd"], capture_output=True, text=True).stdout.strip(); h = subprocess.run(["portable", "hote"], capture_output=True, text=True).stdout.strip(); d = B.T / "heure"; B.arreter_serveur()
     if sys.argv[1] == "reprendre": subprocess.run([sys.executable, B.R / "outils/univers.py", "poser", UNIVERS, d], check=True, stdout=subprocess.DEVNULL)   # l'univers à jour, la partie gardée
-    [f.unlink() for f in (d / "mods").glob("nexus-*.jar")]; shutil.copy(jar, d / "mods/nexus-neoforge-banc.jar")
+    [f.unlink() for f in (d / "mods").glob("nexus-*.jar")]; shutil.copy(jar, d / "mods/nexus-neoforge-banc.jar"); plus = os.environ.get("MODS_PLUS", "").split()   # MODS_PLUS : d'autres mods, des deux côtés
+    [f.unlink() for f in (d / "mods").glob("plus-*.jar")]; [shutil.copy(x, d / f"mods/plus-{Path(x).name}") for x in plus]
     garde = [] if sys.argv[1] == "neuf" else ["--exclude", "/world", "--exclude", "/nexus"]
     subprocess.run(["rsync", "-a", "--delete", *garde, "--exclude", "/libraries", "-e", e, f"{d}/", f"{h}:{B.L}/serveur/"], check=True)
     B.la(f"docker run -d --name {B.C}s --network host --cpuset-cpus 8-11 -v {B.L}/serveur:/s -w /s nexus-banc bash -c 'exec java {os.environ.get('JVM_SERVEUR', '')} -Xmx{os.environ['MEM_SERVEUR']}M @$(ls libraries/net/neoforged/neoforge/*/unix_args.txt) nogui'")
     (B.T / "tunnel.pid").write_text(str(B.ssh("-L", f"{B.RCL}:127.0.0.1:{B.RC}").pid)); B.attendre()
-    subprocess.run([sys.executable, A / "banc.py", "jeu", "heure", "--jar", jar, "--garder", "--mem", os.environ.get("MEM_JEU", "2800"), *(["--mods-moins", os.environ["MODS_MOINS"]] if os.environ.get("MODS_MOINS") else []), "--jvm=-Dmesure.mains=true", "--options", f"guiScale:2 renderDistance:{os.environ.get('VUE_JEU', 8)} maxFps:60 {os.environ.get('OPTIONS', '')}"], env={**os.environ, "TEL_QUEL": "1"}, check=True)
+    subprocess.run([sys.executable, A / "banc.py", "jeu", "heure", "--jar", jar, "--garder", "--mem", os.environ.get("MEM_JEU", "2800"), *(["--mods-moins", os.environ["MODS_MOINS"]] if os.environ.get("MODS_MOINS") else []), *[y for x in plus for y in ("--plus", x)], "--jvm=-Dmesure.mains=true", "--options", f"guiScale:2 renderDistance:{os.environ.get('VUE_JEU', 8)} maxFps:60 {os.environ.get('OPTIONS', '')}"], env={**os.environ, "TEL_QUEL": "1"}, check=True)
 def ami(nom="Ami"):
     """Un deuxième vrai joueur, dans la même partie : la même commande que le premier, dans un autre conteneur et avec son dossier de jeu à lui."""
     d, c = f"{B.L}/jeu-{nom.lower()}", f"{B.C}-{nom.lower()}"; cmd = json.loads(B.la(f"docker inspect -f '{{{{json .Config.Cmd}}}}' {B.C}")); cmd[cmd.index("-u") + 1] = nom
