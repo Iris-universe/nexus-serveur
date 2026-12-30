@@ -174,6 +174,7 @@ class Site:
         def demande(cle, posees, cote): trav.append((cle, posees, cote))
         for p in s.pieces.values(): demande(p["slug"], [(s.formes.get("fin:" + p["id"]) or s.formes[p["id"]], F.ROT[8], (0, 0, 0))], 192)
         for m in s.machines.values(): demande("m-" + m["id"].split(":")[1], [(s.formes[x.get("f", x["id"])] if "t" not in x else s.teinter(s.formes[x["id"]], x["t"]), F.ROT[x["r"]], x["o"]) for x in m["poses"]], 360)
+        s.vus_mc |= {g["avec"][10:] for f in (DEPOT / "mod/src/main/resources/assets/nexus/lecons").glob("*.json") for e in json.loads(f.read_text())["etapes"] for g in e["gestes"] if g.get("avec", "").startswith("minecraft:")}   # ce qu'un clic de scène tient en main
         for k, (n, b) in minecraft.OBJETS.items():
             if k in s.vus_mc: demande("mc-" + k, [({"b": b, "m": []}, F.ROT[8], (0, 0, 0))], 128)
         demande("elec", [({"b": [[-40, -4, -30, 40, 0, 30, "#1c6b4a", 0], [-22, 0, -14, 8, 10, 12, "#bec4d2", 0], [16, 0, -20, 32, 8, -4, "#1a1c26", 0], [16, 0, 6, 32, 6, 20, "#d68e4e", 0]], "m": []}, F.ROT[8], (0, 0, 0))], 128)
@@ -213,6 +214,7 @@ class Site:
                     if g["fait"] == "pose":
                         if "machine" in g:
                             l = s.poses_scene(g); l = [l[i] for i in g["seulement"]] if "seulement" in g else l; g["poses"] = [{**x, "f": x.get("f", x["id"])} for x in l]
+                        elif "cable" in g: f = f"cable/{c['id']}/{g['nom']}"; s.formes[f] = F.cable([[v * 1024 for v in x] for x in g["cable"]], sol=9); g["poses"] = [{"f": f, "o": [v * 1024 for v in g["bloc"]], "r": 8}]
                         elif "forme" in g or "jeu" in g:
                             f = "jeu:" + g["jeu"] if "jeu" in g else g["forme"]
                             if f not in s.formes: s.formes[f] = s.bloc_du_jeu(g["jeu"]) if "jeu" in g else F.joueur() if f == "joueur" else s.jar.forme_modele(f)
@@ -223,10 +225,17 @@ class Site:
                     elif g["fait"] == "jette" or g.get("avec"):
                         i = g.get("id") or g["avec"]; f = "objet:" + i if i.startswith("minecraft:") else i; g["f"] = f; besoin[f] = 1
                         if f not in s.formes: s.formes[f] = {"b": minecraft.OBJETS[i[10:]][1], "m": []}
-            for x in c["sujets"]: assert x in s.pieces or x in s.machines or x == "faille", f"{f.name} : sujet {x}"
+            # ce qui affiche une image : où est son écran sur la pièce (Affiche.zone), pour « montre »
+            G = [g for e in c["etapes"] for g in e["gestes"]]; montre = {n for g in G if g.get("montre") for n in g.get("noms") or [g["nom"]]}
+            for g in G:
+                if g["fait"] == "pose" and g["nom"] in montre:
+                    for x in g["poses"]:
+                        if (a := s.pieces.get(x["f"], {}).get("brut", {}).get("affiche")) and "zone" in a: z = a["zone"]; mm = s.pieces[x["f"]]["mm"]; x["ecran"] = [z[0] - mm[0] / 2, z[1] - mm[1] / 2, z[2] - mm[0] / 2, z[3] - mm[1] / 2]
+            for x in c["sujets"]: assert x in s.pieces or x in s.machines or x == "faille" or x[0] == "#" and x[1:] in FAMILLES or x.startswith("minecraft:"), f"{f.name} : sujet {x}"
+            for x in c.get("ensuite", []): assert (D / f"{x}.json").exists(), f"{f.name} : ensuite {x}"
             s.ecrire(f"d/s/{c['id']}.json", {"scene": c, "formes": {k: s.tassee(s.formes[k]) for k in besoin}})
     def poses_scene(s, g): o = g.get("bloc", [0, 0, 0]); return [{**x, "o": [round(x["o"][i] + o[i] * 1024, 1) for i in range(3)]} for x in s.machines[g["machine"]]["poses"]]
-    def bloc_du_jeu(s, i): return {"b": [[round(v * 512 / 46, 1) for v in b[:6]] + b[6:] for b in minecraft.OBJETS[i[10:]][1]], "m": []}
+    def bloc_du_jeu(s, i): return {"b": minecraft.BLOCS[i[10:]], "m": []} if i[10:] in minecraft.BLOCS else {"b": [[round(v * 512 / 46, 1) for v in b[:6]] + b[6:] for b in minecraft.OBJETS[i[10:].split("[")[0]][1]], "m": []}
     def paquet(s, poses): return {"poses": [{**x, "f": x.get("f", x["id"]), "n": s.pieces[x["id"]]["nom"], "s": s.pieces[x["id"]]["slug"]} for x in poses], "formes": {k: s.tassee(s.formes[k]) for k in {x.get("f", x["id"]) for x in poses}}}
 
 def un_dessin(a):

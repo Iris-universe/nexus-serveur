@@ -8,6 +8,9 @@ h = html.escape
 def nb(v): return f"{v:,.0f}".replace(",", " ") if v >= 100 or v == int(v) else f"{v:g}".replace(".", ",")
 def octets(n): return f"{n / 1e6:.0f} Mo" if n >= 10e6 else f"{n / 1e6:.1f} Mo".replace(".", ",") if n >= 1e6 else f"{n / 1e3:.0f} Ko"
 LOGO = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 28 9v14L16 30 4 23V9z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M4 9l12 7 12-7M16 16v14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><circle cx="16" cy="16" r="4.2" fill="#f0803c"/></svg>'
+def dit(t):
+    """Un texte de scène : {key.nexus.quart|R} se dit avec la touche d'origine."""
+    return re.sub(r"\{[^{}|]*\|([^{}]*)\}", r"\1", t[LANGUE])
 class Pages(Site):
     prof = 0; absolu = False   # la page 404 s'affiche à n'importe quelle profondeur : elle seule part de la racine
     def url(s, u): return u if s.absolu or not u.startswith("/") else "../" * s.prof + u[1:]   # le site marche à n'importe quelle adresse
@@ -55,8 +58,14 @@ class Pages(Site):
     def vue3d(s, genre, slug, nom): return f'<div class="tapis" data-vue="{genre}" data-nom="{slug}"><img class="affiche" src="{s.url("/i/" + ("m-" if genre == "m" else "") + slug + ".webp")}" alt="{h(nom, True)}"><div class="regle" hidden></div></div>'
     def bloc_machine(s, n):
         m = s.machines[f"{s.nid}:{n}"]; return f'<figure class="large"><div class="tapis" data-vue="m" data-nom="{n}"><img class="affiche" src="{s.url("/i/m-" + n + ".webp")}" alt="{h(m["nom"], True)}" loading="lazy"></div><figcaption><a href="{s.url("/machine/" + n + "/")}">{h(m["nom"])}</a>. {h(m["effet"])}</figcaption></figure>'
+    def ordre(s): R = list(T["scenes"]["themes"]); return sorted(s.scenes.values(), key=lambda c: (R.index(c["theme"]) if c.get("theme") in R else 99, c["rang"], c["id"]))
+    def scenes_de(s, id, fam=None):
+        """Comme dans le jeu : d'abord celles qui nomment la pièce, puis celles de son rayon."""
+        l = s.ordre(); return [c for c in l if id in c["sujets"]] + [c for c in l if id not in c["sujets"] and f"#{fam}" in c["sujets"]]
+    def scenes_ici(s, sc): return s.bloc_scene(sc[0]["id"]) + (f'<p class="aussi">{h(T["scenes"]["aussi"])} ' + ", ".join(f'<a href="{s.url("/scene/" + c["id"] + "/")}">{h(c["titre"][LANGUE])}</a>' for c in sc[1:4]) + "</p>" if len(sc) > 1 else "")
+    def cartes_scenes(s, l): return '<ol class="sommaire">' + "".join(f'<li><a href="{s.url("/scene/" + c["id"] + "/")}"><img src="{s.url("/i/" + s.image_scene(c) + ".webp")}" alt="" width="96" height="96" loading="lazy"><b>{h(c["titre"][LANGUE])}</b><span>{h(c["resume"][LANGUE])}</span></a></li>' for c in l) + "</ol>"
     def bloc_scene(s, n):
-        c = s.scenes[n]; return f'<div class="scene" data-scene="{n}"><noscript><ol>{"".join("<li>" + h(e["texte"][LANGUE]) + "</li>" for e in c["etapes"])}</ol></noscript><p class="scene-attente"><a href="{s.url("/scene/" + n + "/")}">{h(c["titre"][LANGUE])}</a></p></div>'
+        c = s.scenes[n]; return f'<div class="scene" data-scene="{n}"><noscript><ol>{"".join("<li>" + h(dit(e["texte"])) + "</li>" for e in c["etapes"])}</ol></noscript><p class="scene-attente"><a href="{s.url("/scene/" + n + "/")}">{h(c["titre"][LANGUE])}</a></p></div>'
     # ---- une pièce
     def bref(s, p):
         """Ce qu'il faut savoir en chiffres, lu dans sa fiche."""
@@ -109,7 +118,7 @@ class Pages(Site):
         if b := s.bref(p): out.append('<dl class="bref">' + "".join(f"<div><dt>{h(k)}</dt><dd>{h(v)}</dd></div>" for k, v in b) + "</dl>")
         if d.get("reel"): out.append(f'<p class="reel"><b>{h(P["reel"])}</b> {h(d["reel"][0].upper() + d["reel"][1:])}.</p>')
         out.append("</div></article>")
-        if sc := [c for c in s.scenes.values() if id in c["sujets"]]: out.append(f'<section><h2>{h(P["scene"])}</h2>{s.bloc_scene(sc[0]["id"])}</section>')
+        if sc := s.scenes_de(id, p["fam"]): out.append(f'<section><h2>{h(P["scene"])}</h2>{s.scenes_ici(sc)}</section>')
         if r := s.recettes.get(id): out.append(f'<section><h2>{h(P["recette"])}</h2><div class="recettes">{"".join(s.recette(id, x) for x in r)}</div>' + (f'<p class="aide">{h(P["ordre"])}</p>' if any(x["genre"] != "four" for x in r) else "") + "</section>")
         elif p["prix"]: out.append(f'<section><h2>{h(P["recette"])}</h2><p>{h(P["achat"])}</p></section>')
         if l := s.sert.get(id): out.append(f'<section><h2>{h(P["sert"])}</h2>{s.grille([s.pieces[i] for i in l])}</section>')
@@ -123,11 +132,11 @@ class Pages(Site):
         if g := T["guide_de"].get(p["fam"]): out.append(f'<p class="suite"><a href="{s.url("/guide/" + g + "/")}">{h(P["guide"])} {h(s.guides[g]["titre"])}</a></p>')
         return "".join(out)
     def une_machine(s, m):
-        M = T["machine"]; n = m["id"].split(":")[1]; pr = sum((s.pieces[i]["prix"] or 0) * q for i, q in m["compte"].items()); sc = [c for c in s.scenes.values() if m["id"] in c["sujets"]]
+        M = T["machine"]; n = m["id"].split(":")[1]; pr = sum((s.pieces[i]["prix"] or 0) * q for i, q in m["compte"].items()); sc = s.scenes_de(m["id"])
         l = "".join(f'<li>{s.puce(s.pieces[i]["slug"])} <span>× {q}</span></li>' for i, q in m["compte"].items())
         return f'''<nav class="fil"><a href="{s.url("/machines/")}">{h(T["nav"]["machines"])}</a></nav><h1>{h(m["nom"])}</h1><p class="chapo">{h(m["effet"])}</p>
 <div class="tapis geant" data-vue="m" data-nom="{n}" data-eclate><img class="affiche" src="{s.url("/i/m-" + n + ".webp")}" alt="{h(m["nom"], True)}"></div>
-{f'<section><h2>{h(T["piece"]["scene"])}</h2>{s.bloc_scene(sc[0]["id"])}</section>' if sc else ""}
+{f'<section><h2>{h(T["piece"]["scene"])}</h2>{s.scenes_ici(sc)}</section>' if sc else ""}
 <section><h2>{h(M["pieces"])}</h2><ul class="liste">{l}</ul><p class="aide">{h(M["monter"])}</p></section>'''
     # ---- tout
     def tout(s):
@@ -146,7 +155,7 @@ class Pages(Site):
         G = T["guide"]; s.page("/guide/", G["titre"], lambda: f'<h1>{h(G["titre"])}</h1><p class="chapo">{h(G["chapo"])}</p><ol class="sommaire">' + "".join(f'<li><a href="{s.url("/debuter/" if n == "debuter" else "/guide/" + n + "/")}"><img src="{s.url("/i/" + g["image"] + ".webp")}" alt="" width="96" height="96" loading="lazy"><b>{h(g["titre"])}</b><span>{h(g["resume"])}</span></a></li>' for n, g in s.guides.items()) + "</ol>", G["chapo"], "p-sommaire", "guide")
         s.page("/pieces/", T["pieces"]["titre"], s.toutes_pieces, T["pieces"]["chapo"], "p-pieces", "pieces")
         M = T["machines"]; s.page("/machines/", M["titre"], lambda: f'<h1>{h(M["titre"])}</h1><p class="chapo">{h(M["chapo"].format(n=len(s.machines)))}</p><div class="cases grandes">' + "".join(s.vignette("m-" + m["id"].split(":")[1], m["nom"], f"/machine/{m['id'].split(':')[1]}/", m["effet"]) for m in sorted(s.machines.values(), key=lambda m: m["rang"])) + "</div>", M["chapo"].format(n=len(s.machines)), "p-machines", "machines")
-        S = T["scenes"]; s.page("/scenes/", S["titre"], lambda: f'<h1>{h(S["titre"])}</h1><p class="chapo">{h(S["chapo"])}</p><ol class="sommaire">' + "".join(f'<li><a href="{s.url("/scene/" + c["id"] + "/")}"><img src="{s.url("/i/" + s.image_scene(c) + ".webp")}" alt="" width="96" height="96" loading="lazy"><b>{h(c["titre"][LANGUE])}</b><span>{h(c["resume"][LANGUE])}</span></a></li>' for c in sorted(s.scenes.values(), key=lambda c: c["rang"])) + "</ol>", S["chapo"], "p-sommaire", "scenes")
+        S = T["scenes"]; s.page("/scenes/", S["titre"], lambda: f'<h1>{h(S["titre"])}</h1><p class="chapo">{h(S["chapo"])}</p><p class="aide">{h(S["en_jeu"])}</p>' + "".join(f'<h2>{h(n)}</h2>{s.cartes_scenes(l)}' for k, n in {**S["themes"], "": S["autres"]}.items() if (l := [c for c in s.ordre() if (c.get("theme") if c.get("theme") in S["themes"] else "") == k])), S["chapo"], "p-sommaire", "scenes")
         s.versions(t); s.telecharger(t); s.accueil(t); s.chercher(); s.absolu = True; s.page("/404/", "404", f'<h1>{h(T["perdu"][0])}</h1><p class="chapo">{h(T["perdu"][1])}</p>', "", "p-guide"); s.absolu = False
         s.verifier()
         for x in s.alertes: print("⚠", x)
@@ -155,8 +164,9 @@ class Pages(Site):
         s.out.rename(s.fin); shutil.rmtree(v, ignore_errors=True)
     def image_scene(s, c): i = c["image"]; return i if (s.out / f"i/{i}.webp").exists() else "cubion"
     def une_scene(s, c):
-        l = sorted(s.scenes.values(), key=lambda x: x["rang"]); i = l.index(c); suiv = l[(i + 1) % len(l)]
-        return f'<nav class="fil"><a href="{s.url("/scenes/")}">{h(T["nav"]["scenes"])}</a></nav><h1>{h(c["titre"][LANGUE])}</h1><p class="chapo">{h(c["resume"][LANGUE])}</p>{s.bloc_scene(c["id"])}<ol class="etapes">' + "".join(f"<li>{h(e['texte'][LANGUE])}</li>" for e in c["etapes"]) + "</ol>" + '<h2>' + h(T["scenes"]["sujets"]) + '</h2><p class="puces">' + " ".join(s.puce(s.pieces[x]["slug"]) if x in s.pieces else f'<a class="puce" href="{s.url("/machine/" + x.split(":")[1] + "/")}">{h(s.machines[x]["nom"])}</a>' for x in c["sujets"] if x != "faille") + f'</p><p class="suite"><a href="{s.url("/scene/" + suiv["id"] + "/")}">{h(T["scenes"]["suite"])} {h(suiv["titre"][LANGUE])}</a></p>'
+        l = s.ordre(); suiv = [s.scenes[x] for x in c.get("ensuite", [])] or [l[(l.index(c) + 1) % len(l)]]
+        def sujet(x): return s.puce(s.pieces[x]["slug"]) if x in s.pieces else f'<a class="puce" href="{s.url("/machine/" + x.split(":")[1] + "/")}">{h(s.machines[x]["nom"])}</a>' if x in s.machines else f'<a class="puce" href="{s.url("/pieces/")}#{x[1:]}">{h(T["familles"][x[1:]])}</a>' if x[0] == "#" else ""
+        return f'<nav class="fil"><a href="{s.url("/scenes/")}">{h(T["nav"]["scenes"])}</a></nav><h1>{h(c["titre"][LANGUE])}</h1><p class="chapo">{h(c["resume"][LANGUE])}</p>{s.bloc_scene(c["id"])}<ol class="etapes">' + "".join(f"<li>{h(dit(e['texte']))}</li>" for e in c["etapes"]) + "</ol>" + '<h2>' + h(T["scenes"]["sujets"]) + '</h2><p class="puces">' + " ".join(filter(None, map(sujet, c["sujets"]))) + f'</p><h2>{h(T["scenes"]["apres"])}</h2>{s.cartes_scenes(suiv)}'
     def un_guide(s, n, t):
         g = s.guides[n]; corps, titres = t.page(g["md"]); l = list(s.guides); i = l.index(n); lien = lambda k: s.url("/debuter/" if k == "debuter" else f"/guide/{k}/")
         cote = "".join(f'<a href="{lien(k)}"{" aria-current=page" if k == n else ""}>{h(x["titre"])}</a>' for k, x in s.guides.items()); som = "".join(f'<li><a href="#{a}">{h(x)}</a></li>' for v, a, x in titres if v == 2)
