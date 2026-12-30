@@ -37,7 +37,7 @@ public final class Etabli {
     }
     private static void montrer(ServerPlayer j, CadreBE b, Posee e, byte[] plan, String mot, boolean ouvre) { if (j.connection.hasChannel(Reseau.EtabliVu.T)) PacketDistributor.sendToPlayer(j, new Reseau.EtabliVu(b.getBlockPos(), e.pose, plan, mot, ouvre, ESSAIS.stream().anyMatch(x -> x.l == b.getLevel() && x.etabli.equals(b.getBlockPos()) && x.sur.equals(e.pose)))); }
 
-    /** quoi : 0 garder le brouillon, 1 essayer, 2 ranger le prototype, 3 en faire un plan à garder, 4 fabriquer n fois. */
+    /** quoi : 0 garder le brouillon, 1 essayer, 2 ranger le prototype, 3 en faire un plan à garder, 4 fabriquer n fois, 5 commander ce qui manque pour n. */
     static String geste(ServerPlayer j, Reseau.EtabliGeste g) {
         var l = j.serverLevel(); if (!j.mayBuild() || j.isSpectator() || !l.isLoaded(g.pos()) || !j.canInteractWithBlock(g.pos(), 4) || !l.mayInteract(j, g.pos()) || Deplacement.verrou(l, g.pos()) || !(l.getBlockEntity(g.pos()) instanceof CadreBE b)) return "Trop loin";
         Posee e = b.trouver(g.pose()); var role = e == null ? null : Univers.role(e.pose.id()); if (role == null || role.etabli() == null) return "Pas un établi";
@@ -46,10 +46,10 @@ public final class Etabli {
         // la forme se calcule à côté ; le geste revient quand elle est là
         if (g.quoi() != 0 && !lu.prevoir(l.getServer(), () -> { if (!j.hasDisconnected() && lu.pret()) geste(j, g); })) return lu.enCours() || lu.pret() ? null : dire(j, b, e, Plan.ATTENDS); Plan p = signer(lu, j, e, g.base(), role.etabli()); String faux = p.relire(); if (faux != null && g.quoi() != 0) return dire(j, b, e, faux); byte[] z = p.emballer(); if (z.length > Plan.OCTETS_MAX) return dire(j, b, e, "Plan trop gros"); String non = null;
         if (g.quoi() != 0) {
-            if (e.note > l.getGameTime()) return null; e.note = l.getGameTime() + 5; non = Plan.refus(p); if (non == null) non = switch (g.quoi()) { case 1 -> essayer(j, l, b, e, p); case 3 -> garder(j, p, z); case 4 -> fabriquer(j, p, g.n()); default -> "?"; };
+            if (e.note > l.getGameTime()) return null; e.note = l.getGameTime() + 5; non = Plan.refus(p); if (non == null) non = switch (g.quoi()) { case 1 -> essayer(j, l, b, e, p); case 3 -> garder(j, p, z); case 4 -> fabriquer(j, p, g.n()); case 5 -> commander(j, p, g.n()); default -> "?"; };
         }
         // le brouillon reste sur l'établi, relu et signé
-        e.reglage.putByteArray("plan", z); b.setChanged(); if (g.quoi() != 0) montrer(j, b, e, z, non == null ? switch (g.quoi()) { case 3 -> "Plan rangé dans ton sac"; case 4 -> "Fabriqué"; default -> ""; } : non, false); return non;
+        e.reglage.putByteArray("plan", z); b.setChanged(); if (g.quoi() != 0) montrer(j, b, e, z, non == null ? switch (g.quoi()) { case 3 -> "Plan rangé dans ton sac"; case 4 -> "Fabriqué"; case 5 -> "Commandé : ça descend à ta droite"; default -> ""; } : non, false); return non;
     }
     private static String dire(ServerPlayer j, CadreBE b, Posee e, String mot) { montrer(j, b, e, new byte[0], mot, false); return mot; }
 
@@ -92,7 +92,19 @@ public final class Etabli {
         String carte = ""; ItemStack coques = ItemStack.EMPTY; for (ItemStack s : j.getInventory().items) if (s.getCount() >= n && coqueDe(s).equals(p.forme()) && Univers.connue(s.getOrDefault(Registre.ID_PIECE.get(), "")) instanceof Univers.Def d && Plans.est(d)) { Plan q = p.dans(Plan.lire(d.brut().getAsJsonObject("plan"))); if (q != null) { p = q; coques = s; break; } }
         String non = Plan.refus(p); if (non == null) non = Plans.plein(j, p); if (non != null) return non;
         if (!j.hasInfiniteMaterials()) { ItemStack elec = brasee(j, p, n); if (Circuit.brasee(elec.getOrDefault(Registre.ID_PIECE.get(), ""))) carte = elec.get(Registre.ID_PIECE.get()); if (p.libre() && elec.isEmpty()) return "Il te faut le circuit « " + p.dessin.carte.nom() + " »" + (n > 1 ? " en " + n + " exemplaires" : ""); Map<Item, Integer> m = new LinkedHashMap<>(); reste(p, elec).forEach((k, v) -> { if (v > 0) m.put(Registre.PIECES.get(k).get(), v * n); }); if (!coques.isEmpty()) m.remove(Registre.PIECES.get("coque").get()); if (!prendre(j, m)) return "Il manque des composants"; coques.shrink(n); elec.shrink(n); }
-        ItemStack s = CadreBE.objet(Plans.inscrire(p, false)); { var b = Catalogue.bion(((BionItem) s.getItem()).id(s)); if (b != null) Monture.noter(s, Monture.neuf(b)); } if (carte.isEmpty() && p.libre()) carte = p.dessin.carte.cle(); if (!carte.isEmpty()) CarteRecette.noter(s, carte); Chaine.connaitre(p); s.setCount(n); Registre.donner(j, s); Progres.fait(j, "inventer"); j.level().playSound(null, j.blockPosition(), SoundEvents.SMITHING_TABLE_USE, SoundSource.PLAYERS, .6f, 1.5f); return null;
+        ItemStack s = CadreBE.objet(Plans.inscrire(p, false)); { var b = Catalogue.bion(((BionItem) s.getItem()).id(s)); if (b != null) Monture.noter(s, Monture.neuf(b)); } if (carte.isEmpty() && p.libre()) carte = p.dessin.carte.cle(); if (!carte.isEmpty()) CarteRecette.noter(s, carte); Chaine.connaitre(p); s.setCount(n); Monture.creer(j, s); Registre.donner(j, s); Progres.fait(j, "inventer"); j.level().playSound(null, j.blockPosition(), SoundEvents.SMITHING_TABLE_USE, SoundSource.PLAYERS, .6f, 1.5f); return null;
+    }
+    /** Ce qui manque dans le sac pour en faire n et les monter : composants, coque, et par connecteur sa plaque, quatre aimants, quatre vis. `m` : pour un seul, électronique brasée déjà ôtée. */
+    public static Map<String, Integer> manque(Player j, Map<String, Integer> m, List<Connecteur> clips, int n, String forme) {
+        Map<String, Integer> r = new LinkedHashMap<>(m); if (j.getInventory().items.stream().anyMatch(s -> s.getCount() >= n && coqueDe(s).equals(forme))) r.remove("coque");
+        int c = (int) clips.stream().filter(Connecteur::plaque).count(); if (c > 0) { r.merge("connecteur", c, Integer::sum); r.merge("aimant_5", 4 * c, Integer::sum); r.merge("vis_m2", 4 * c, Integer::sum); }
+        r.replaceAll((k, v) -> v * n - compter(j, Registre.PIECES.get(k).get())); r.values().removeIf(v -> v < 1); return r;
+    }
+    /** Le magasin d'à côté livre tout ce qui manque, d'un coup, à la droite du joueur. */
+    static String commander(ServerPlayer j, Plan p, int n) {
+        if (n < 1 || n > 64) return "De 1 à 64"; if (!Reseau.pres(j)) return "Il faut un magasin à côté"; ItemStack elec = brasee(j, p, n); if (p.libre() && elec.isEmpty()) return "Il te faut le circuit « " + p.dessin.carte.nom() + " »";
+        var m = manque(j, reste(p, elec), p.connecteurs(), n, p.forme()); if (m.isEmpty()) return "Il ne manque rien"; if (Banque.de(j.server).commandes.stream().anyMatch(c -> c.a().equals(j.getUUID()) && c.panier().equals(m))) return "C'est déjà en route";
+        BlockPos o = j.blockPosition().relative(j.getDirection().getClockWise(), 3); return Magasin.commander(j, m, o.getX(), o.getZ());
     }
     /** La forme de cette coque imprimée, ou rien. */
     public static String coqueDe(ItemStack s) { return s.is(Registre.PIECE.get()) ? Paquet.de(s).copyTag().getCompound("r").getString("coque") : ""; }

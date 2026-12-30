@@ -1,0 +1,17 @@
+{
+ "rang": 11,
+ "nom": "Rallumer le passage",
+ "demande": "Un vieux cadre à rallumer : du courant, et choisis où.",
+ "aide": "Un cadre debout de 2 × 3, sans les coins. Un bion batterie collé dessus. Clique le cadre : choisis où",
+ "image": "anneau",
+ "paie": 2000,
+ "apres": [
+  "ranger",
+  "veilleur",
+  "invention"
+ ],
+ "pret": {
+  "anneau": 10
+ },
+ "geste": "ouvrir"
+}

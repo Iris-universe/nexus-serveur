@@ -1,0 +1,36 @@
+{
+ "rang": 2,
+ "nom": "Quelqu'un ?",
+ "demande": "Une lampe qui s'allume quand quelqu'un arrive.",
+ "image": "essai:bion-radar",
+ "paie": 300,
+ "ouvre": [
+  "controles"
+ ],
+ "apres": [
+  "nuit"
+ ],
+ "tours": 5,
+ "epreuve": [
+  {
+   "fait": [
+    "personne"
+   ],
+   "attend": [
+    "!lumiere"
+   ]
+  },
+  {
+   "fait": [
+    "visiteur"
+   ],
+   "attend": [
+    "lumiere"
+   ]
+  }
+ ],
+ "pret": {
+  "cubion": 1,
+  "face_rgb": 1
+ }
+}

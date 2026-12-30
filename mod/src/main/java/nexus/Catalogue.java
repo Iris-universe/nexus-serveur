@@ -54,9 +54,11 @@ public final class Catalogue {
     private static volatile Map<String, Integer> ventes = Map.of();
     static void prix(Map<String, Integer> m) { ventes = Collections.unmodifiableMap(new LinkedHashMap<>(m)); }
     /** 0 : pas à vendre. */
-    public static int prix(String id) { if (Ensembles.est(id)) return Ensembles.prix(id); Piece p = PIECES.get(id); return p != null ? p.prix() : ventes().getOrDefault(id, 0); }
+    public static int prix(String id) { if (Ensembles.est(id)) return Ensembles.prix(id); Piece p = PIECES.get(id); if (p != null) return p.prix(); Bion b = BIONS.get(id); return b != null ? monte(b) : ventes().getOrDefault(id, 0); }
+    /** Une pièce du mod se vend toute montée, au prix de ses composants : la fabriquer coûte pareil, ou rien si on creuse. */
+    private static int monte(Bion b) { return b.recette().isEmpty() ? 0 : b.cout(); }
     /** Tout ce que le magasin vend, composants d'abord. */
-    public static List<String> articles() { List<String> l = new ArrayList<>(PIECES.keySet()); for (String k : ventes().keySet()) if (venues().containsKey(k)) l.add(k); return l; }
+    public static List<String> articles() { List<String> l = new ArrayList<>(PIECES.keySet()); for (Bion b : BIONS.values()) if (monte(b) > 0) l.add(b.id()); for (String k : ventes().keySet()) if (venues().containsKey(k)) l.add(k); return l; }
     public static String nom(String id) { if (Ensembles.est(id)) return Ensembles.nom(id); Piece p = PIECES.get(id); Bion b = p == null ? bion(id) : null; return p != null ? p.nom() : b != null ? b.nom() : id; }
     /** Reçu du serveur. En solo, le jeu et le serveur partagent déjà la même liste. */
     static void recevoir(List<Reseau.PieceVue> l) { if (Seuil.prepare) { Map<String, Bion> a = new HashMap<>(); for (var p : l) a.put(p.id(), de(p)); arrivee = Map.copyOf(a); return; } arrivee = Map.of(); Map<String, Bion> m = new LinkedHashMap<>(); Map<String, Integer> v = new TreeMap<>(); for (var p : l) { m.put(p.id(), de(p)); if (p.prix() > 0) v.put(p.id(), p.prix()); } if (loin()) { ailleurs = Collections.unmodifiableMap(m); ventesAilleurs = Collections.unmodifiableMap(v); return; } venues = Collections.unmodifiableMap(m); prix(v); }

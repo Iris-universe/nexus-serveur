@@ -52,7 +52,7 @@ public class Courant extends SavedData {
     public record Point(long t, int produit, int demande, int capacite) {}
     static final class Circuit {
         final List<Noeud> noeuds = new ArrayList<>(); final ArrayDeque<Point> histoire = new ArrayDeque<>();
-        boolean saute, courant; double produit, demande, capacite; long t0, prochain = Long.MAX_VALUE; int calculs;
+        boolean saute, courant; double produit, demande, capacite, /** Sans vider les batteries. */ source; long t0, prochain = Long.MAX_VALUE; int calculs;
     }
 
     private final Map<Borne, Noeud> noeuds = new HashMap<>(); private final Map<BlockPos, Set<Borne>> parBloc = new HashMap<>();
@@ -205,7 +205,7 @@ public class Courant extends SavedData {
             }
             demande += n.demande();
         }
-        c.demande = demande; c.capacite = soleil + feu + piles + vifs; c.produit = 0; c.prochain = Long.MAX_VALUE;
+        c.demande = demande; c.capacite = soleil + feu + piles + vifs; c.source = soleil + feu; c.produit = 0; c.prochain = Long.MAX_VALUE;
         if (c.capacite > 0 && demande > c.capacite) c.saute = true; // le disjoncteur : tout le réseau s'arrête, on le remet à la main
         c.courant = !c.saute && c.capacite > 0;
         if (c.courant) {

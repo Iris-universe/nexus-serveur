@@ -141,9 +141,9 @@ final class Actionneur {
     /** Un vrai aimant ne prend que le fer. Pas de courant ; ce qu'il attrape part comme ce que mine une foreuse. */
     private static int aimant(ServerLevel l, CadreBE b, Posee p, Automate.Cle k) {
         boolean vide = Foreuse.ecouler(l, b, p); if (!vide && Automate.soute(p).size() >= Automate.SOUTE) { Automate.montrer(b, p, Automate.PLEINE); return 10; } Direction d = p.pose.dir(); Vec3 v = Vec3.atLowerCornerOf(d.getNormal()), m = milieu(k.pos(), p.pose); int n = libre(l, k.pos(), d, 3); boolean un = false;
-        for (ItemEntity i : l.getEntitiesOfClass(ItemEntity.class, new AABB(k.pos()).expandTowards(v.scale(n)).inflate(.6), i -> i.getItem().is(FER))) {
+        for (ItemEntity i : l.getEntitiesOfClass(ItemEntity.class, new AABB(k.pos()).expandTowards(v.scale(n)).inflate(.6).expandTowards(0, -1, 0), i -> i.getItem().is(FER))) {   // et ce qui est tombé un bloc plus bas : il saute
             Vec3 u = m.subtract(i.position()); if (u.length() < 1.1) { List<ItemStack> s = Automate.soute(p); Ligne.ranger(s, i.getItem().copy()); i.discard(); Automate.garder(l, b, p, s); l.playSound(null, m.x, m.y, m.z, SoundEvents.CHAIN_HIT, SoundSource.BLOCKS, .4f, 1.5f); un = true; Foreuse.ecouler(l, b, p); if (Automate.soute(p).size() >= Automate.SOUTE) break; continue; }
-            i.setDeltaMovement(i.getDeltaMovement().scale(.6).add(u.normalize().scale(.16))); i.hasImpulse = true; i.hurtMarked = true; un = true;
+            i.setDeltaMovement(i.getDeltaMovement().scale(.6).add(u.normalize().scale(.16)).add(0, u.y > .7 ? .18 : 0, 0)); i.hasImpulse = true; i.hurtMarked = true; un = true;
         }
         Automate.montrer(b, p, un ? Automate.MINE : Automate.VIDE); return un ? 4 : 10;
     }

@@ -111,6 +111,7 @@ Inventaire, armure, coffre de l'Ender, expérience, vie, faim, effets : ils rest
 ## 6. Les portes et l’accès ✅
 - Adresse : `univers / dimension / x y z / moment`. `moment` est réservé : une version passée d'un univers (commit + sauvegarde) ouverte en lecture seule 💭.
 - **Le cadre d'un portail** (`Cadre`, bloc `nexus:anneau`) : un rectangle de blocs pleins, passage de 1 × 2 à 8 × 8, dans les deux orientations, coins facultatifs. Tout suit la surface : sa réserve = w × h / 9 de celle d'un 3 × 3 (8 kJ, 8 s à 1000 W). En face, le double a la même taille, ou réduite s'il n'y a pas la place.
+- **Où l'on arrive** (`Porte.sure`) : une adresse sans hauteur glisse, au moment où on la choisit, jusqu'à la colonne la plus proche où l'on tient debout : un sol, et à quatre pas autour (deux si rien de mieux) ni lave ni chute de plus de dix blocs (48 blocs au plus, sinon c'est refusé avec une phrase). Avant, la récompense du dernier contrat s'ouvrait au-dessus d'une mer de lave. Une hauteur choisie se respecte. Les failles et l'arrivée depuis un autre univers gardent la colonne exacte.
 - **Choisir, puis charger, puis passer** (avant la 0.84 : charger, puis choisir). Sans destination, le cadre ne prend rien au réseau. Dès qu'on en choisit une, il se charge pour elle, prépare l'autre côté, et s'ouvre seul quand **les deux** sont prêts.
   - *Refusée ou éteinte* : dit au moment du choix, avant de prendre du courant. Si elle s'éteint pendant la charge, le cadre s'arrête, garde son énergie, et reprend quand elle revient.
   - *Changer d'avis* : l'énergie reste, seule la préparation recommence. *Annuler* (pupitre, `fermer`) : pareil, et tout ce qui était préparé est lâché.
@@ -491,7 +492,7 @@ Capacité `plan@1`. L'établi est une pièce d'univers (`"machine": {"etabli": {
 **Le comportement** ne contient aucun code : des blocs connus du mod, reliés. Il se réveille sur un événement (son, secousse, badge, bouton, cubion allumé, radio), jamais à chaque tour.
 Bornes : 64 pas par réveil, 100 par seconde et par bion, 16 attentes, 4 000 pas par tour pour tout le serveur. Au-delà, il est ignoré, avec un peu de fumée.
 
-**Essayer** pose un prototype sur l'établi : en mémoire seulement, 10 minutes au plus, impossible à mettre dans un sac. **Fabriquer** prend les composants et 1 coque par tranche de 50 g.
+**Essayer** pose un prototype sur l'établi : en mémoire seulement, 10 minutes au plus, impossible à mettre dans un sac. **Fabriquer** prend les composants et 1 coque par tranche de 50 g. S'il en manque, le même bouton devient **Commander** (`Etabli.manque`) : tout ce qui manque, visserie des connecteurs comprise, livré à côté si un magasin est à 6 blocs.
 Chaque plan fabriqué est un fichier dans `data/nexus_plans/` du monde. Pour l'offrir à l'univers : une PR avec `pieces/x.json` = l'export `.json`.
 
 Règle dans `univers.json` : `"plans": {"fabriquer": "tous|admins|personne", "venus": true, "max": 2000, "par-joueur": 200}`. `venus` faux : un bion d'ailleurs reste un décor.
@@ -568,7 +569,7 @@ Capacité `pcb@1`. Une pièce qui a `pcb` est un vrai PCB : `outils/pcb.py FICHI
 - Tout est en **mm depuis le coin** (x est, z sud) ; face `0` dessus, `1` dessous, `2` les deux. Le mod vérifie tout avant d'accepter : dimensions, faces, composants connus, au moins un composant. Une carte refusée ne casse pas l'univers voisin.
 - Sa jumelle `-brasee` est créée d'office, avec ses composants : l'univers n'écrit que la carte nue.
 - **La tailler** : une tête à `ms-par-mm` (une fraise) à la place de la buse, sous le même portique, et une plaque `cuivre` sur le plateau. 150 W pendant le travail. Le circuit remplace la plaque quand c'est fini ; arrêtée avant, la plaque reste.
-- **L'acheter** : `prix` dans la pièce, le magasin stellaire la livre.
+- **L'acheter** : `prix` dans la pièce, le magasin stellaire la livre, batterie pleine. Sans `prix`, elle ne se vend qu'en kit : `outils/prix-pieces.py` propose celui de sa recette (`--ecrire`).
 - **La braser** : ses points sont ses pastilles. Un petit composant à plat prend d'un geste, une patte qui traverse se brase de l'autre côté : la carte se retourne seule.
 - Des recettes `monter-*` en font un bion.
 
@@ -639,7 +640,7 @@ Capacités `face@1`, `tapis@1`, `foreuse@1`, `tri@1`, `pince@1`, `poseuse@1`, `f
 Capacité `capteur@1`. `"mesure": {"genre": "distance", "portee": 4}` dans une pièce suffit : elle lit le monde du jeu, montre sa valeur sous le viseur, et un clic ouvre sa jauge (quoi mesurer, seuil, sens). Genres : `distance`, `ultrasons`, `lidar`, `radar`, `camera`, `thermique`, `magneto`, `air`, `lumiere`, `sol` (0.51).
 
 - **La valeur circule par les connecteurs** (`Valeurs.dire`) : une matrice montre le nombre, ou l'image de la caméra, de la thermique, du laser et du lidar ; un comparateur la lit de 0 à 15 ; un bion inventé réagit à « Quand la mesure dépasse / passe sous » et « Seulement si la mesure dépasse ».
-- **Le seuil allume** (`Valeurs.tenir`) : comme si on basculait le cubion. Lampes, interrupteurs, faces qui travaillent et radio suivent, seulement au passage du seuil : une main peut reprendre entre-temps. 2 % de jeu, pour ne pas clignoter. Deux capteurs : il suffit d'un.
+- **Le seuil allume** (`Valeurs.tenir`) : comme si on basculait le cubion. Lampes, interrupteurs, faces qui travaillent et radio suivent, seulement au passage du seuil : une main peut reprendre entre-temps. 2 % de jeu, pour ne pas clignoter. Deux capteurs : il suffit d'un, ou les N à la fois (réglage « tous » dans la jauge, le même pour tout l'assemblage).
 - **Capteur parti** : ce qui le suivait redevient libre au tour d'après (`Valeurs.change`). Un dessin fait à la main n'est jamais écrasé.
 - **Dans un cubion sur tuyau** : seuil passé, il s'arrête ; libre, il repart, sauf ordre donné entre-temps.
 - **Ce que ça coûte** : deux mesures par seconde, une pour les images, étalées sur les tours, 200 au plus par tour. 800 capteurs : 2,3 ms par tour. L'image n'est calculée que si une matrice est reliée et un joueur à 24 blocs.
@@ -839,6 +840,26 @@ Capacité `ensemble@1`. **Une machine entière dans un seul objet, et rien de sp
 - **Rien ne se gagne** : monter prend exactement les pièces que démonter rend. Un plan ne garde ni l'énergie ni les objets de ce qu'on a lu ; monté à la main, l'ensemble prend l'état des pièces fournies.
 - **Son plan** : la clé lit ce qui se tient (ou le bloc seul) ; il coûte un papier, se copie, et sert de modèle à une ligne de fabrication.
 - **L'onglet créatif et JEI** sont construits avant l'arrivée de l'univers. On refait l'onglet à la réception, deux fois avec un réglage différent, car ModernFix saute une reconstruction identique.
+
+## Les contrats (`Contrats`, `Epreuve`, `PlateauBlock`, `PlateauBE`, `client/PlateauVu`)
+
+Capacité `contrat@1`. **Le vaisseau demande une machine, le jeu juge ce qu'elle FAIT, jamais avec quoi elle est faite.** Livrée, elle paie et ouvre un rayon du magasin. Le mod ne connaît aucun contrat : tout vient de l'univers.
+
+- **Un contrat** : `contrats/<nom>.json` = `rang`, `nom`, `demande` (ce que le joueur lit), `image` (une pièce), `paie`, `ouvre` (des rayons), `apres` (ce qu'il faut avoir livré), `pret` (ce que le vaisseau prête en le prenant, une fois), puis soit `epreuve`, soit `geste` (un geste de `Progres` : `monter`, `ouvrir`, quand un portail s'ouvre vraiment, `creer`, un bion dessiné à l'établi, qui réagit à quelque chose (`Programme.agit`) et tout monté…). Limites en option : `pieces`, `watts`. `aide` en option : comment s'y prendre, une ligne par phrase.
+- **L'épreuve** : une liste de cas `{"fait": ["nuit", "visiteur"], "attend": ["lumiere"], "secondes": 6}`, mélangés et répétés jusqu'à `tours`. `fait` : `jour`, `nuit`, `visiteur`, `personne`, `signal`, `repos`, `chaud`, `froid`, `tiede`, `bruit`, `silence`, `objets:minecraft:stone:8`. `attend` (« ! » devant : le contraire) : `lumiere`, `signal`, `son`, `porte`, `courant:WATTS`, `coffre:COMBIEN[:OBJET]`. Ce qui est attendu doit tenir une seconde et demie : ni une horloge ni une lampe toujours allumée ne passent.
+- **Rien n'est faux hors du plateau** : les 5 × 5 × 5 blocs autour de lui sont trompés, et seulement pour les capteurs. Le soleil, le climat, les joueurs ne bougent pas. Le visiteur vient du côté de la flèche ; un vrai joueur à côté ne compte pas. Une torche ou une lave ne comptent pas comme lumière : seulement ce qui s'allume et s'éteint (pièces du mod, lampes de redstone, ampoules de cuivre). La redstone du jeu a le droit de servir.
+- **Ratée, elle dit pourquoi** (`Epreuve.conseil`) : pas de courant (dit au bout de 10 s, sans attendre la fin d'une longue épreuve), capteur jamais réglé, deux capteurs dont un seul suffit.
+- **Livrer** : le vaisseau emporte les pièces montées dans cette place, rend ce qu'elles contenaient, et laisse le plan de l'ensemble. Le plateau refuse de se poser près de ce qui est déjà monté. Ceux du camp (la distance de l'abri, 24 blocs au moins) partagent la paie et gagnent tous le rayon et le contrat ; un contrat jugé sur un geste se partage pareil (`Contrats.autour`, `annoncer`). Deux joueurs qui essaient chacun leur machine pour le même contrat : les deux partent et sont payées, une fois chacune (`Contrats.attend`).
+- **Les rayons** : `contrats` dans `univers.json` = `rayons` (ferment-ils ?), `libres` (ouverts d'office), `colis` (ce que le vaisseau apporte à qui vient pour la première fois), `sans_fin`. Un rayon qu'aucun contrat n'ouvre n'est jamais fermé. Qui s'était déjà servi du magasin avant les contrats garde tout ouvert. Fermé, il ne vend pas : fabriquer, poser, le créatif, rien d'autre ne change. `/nexus rayons JOUEUR tous` ouvre tout, `contrats` revient à ce qu'il a livré.
+- **Sans fin** : après `des` contrats, trois demandes tirées de `quand` × `alors` (OU, ET, sauf, nombre de pièces), les mêmes tant qu'on n'en a pas livré une. Rien n'est gardé qu'un compte.
+- **Gardé** dans la sauvegarde (`nexus_contrats`). Une épreuve en cours ne l'est pas : la machine reste où elle est.
+- **Vu d'ailleurs** : un univers sans `contrats` n'en a pas et ne ferme rien. Un visiteur en Minecraft voit tout (même mod). D'un autre jeu (Godot, Unity, Freedoom…), le plateau et la machine sont des blocs du décor, et le visiteur de l'épreuve un villageois ; les signes en l'air, la nuit qui tombe et l'écran des demandes ne traversent pas : on regarde, on ne livre pas. Pas encore essayé. Ce qu'on a ouvert reste dans l'univers où on l'a livré.
+- **Achetée toute faite** au rayon des ensembles, elle est payée moitié prix, jamais moins que ce qu'elle a coûté : on n'est jamais bloqué, mais inventer rapporte.
+- **Le premier colis** (et ce qui est prêté) se pose à la hauteur du joueur, même s'il apparaît dans un arbre (`Magasin.sol`).
+- **La nuit, on n'y meurt pas** : `"abri": 48` (0 à 128, absent = 0) dans `contrats` : aucun monstre n'apparaît seul à moins de tant de blocs du plateau, ni en dessous de 6 blocs sous lui (les grottes restent). Ce qui vient de plus loin vient (`Contrats.abrite`, `MobSpawnEvent.PositionCheck`).
+- **Un contrat pris, le colis est pressé** : 10 s au lieu de 60 (`Magasin.PRESSE`). Le plan rendu va au fond du sac, pas dans la main (`Registre.ranger`) ; le visiteur est plus petit que nature, pour voir la machine derrière lui.
+- **La vraie première heure, rejouée** : `outils/banc-pc/partie-contrats.py`, un robot dans le vrai client, en survie, monstres allumés. Il marche, coupe son bois, commande, monte, règle, creuse, puise eau et lave, dessine un bion et le soude, bâtit le portail. Rien n'est donné. Il filme (`photos/partie.mkv`) et note le temps et les crédits ; `outils/bilan-partie.py` en fait un tableau. `joueur.py` est sa main : ce qu'il n'a pas su faire à pied est écrit dans « aides ».
+- **Une demande = une machine essayée** : `EssaisContrats` joue chacune avec de vraies pièces, du clic à la paie, et vérifie que le magasin vend déjà de quoi y répondre. Un contrat en plus, un essai en plus.
 
 ## Le connecteur (`Connecteur`, `Volume`, `client/Clips`, `outils/connecteur.py`, `outils/pieces-connecteurs.py`)
 

@@ -12,7 +12,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 
 /** Le magasin stellaire : on commande des pièces, un vaisseau les pose là où on a dit. */
 public final class Magasin {
-    public static final int DELAI = 20 * 60, PAR_LIGNE = 64, EN_ROUTE_MAX = 5, LOIN = 30_000_000;
+    public static final int DELAI = 20 * 60, /** Il attend ta machine : il n'est pas loin. */ PRESSE = 20 * 10, PAR_LIGNE = 64, EN_ROUTE_MAX = 5, LOIN = 30_000_000;
     /** Ce que le magasin rachète (crédits par objet). */
     public static final Map<String, Integer> RACHAT = new LinkedHashMap<>();
     static {
@@ -26,10 +26,11 @@ public final class Magasin {
     public static long prix(Map<String, Integer> panier) { long t = 0; for (var e : panier.entrySet()) t += (long) Catalogue.prix(e.getKey()) * e.getValue(); return t; }
 
     /** null = commande passée ; sinon la raison du refus. Tout est revérifié ici : le client ne décide de rien. */
-    public static String commander(ServerPlayer j, Map<String, Integer> panier, int x, int z) { return commander(j, panier, x, z, DELAI); }
+    public static String commander(ServerPlayer j, Map<String, Integer> panier, int x, int z) { return commander(j, panier, x, z, Contrats.actifs() && Contrats.de(j.server).choisi(j.getUUID()) != null ? Math.min(DELAI, PRESSE) : DELAI); }
     public static String commander(ServerPlayer j, Map<String, Integer> panier, int x, int z, int delai) {
         if (panier.isEmpty()) return "Panier vide";
         for (var e : panier.entrySet()) if (Catalogue.prix(e.getKey()) < 1 || Ensembles.est(e.getKey()) && Ensembles.objet(e.getKey()).isEmpty() || e.getValue() < 1 || e.getValue() > PAR_LIGNE) return "Commande refusée";
+        Set<Famille> f = Contrats.de(j.server).fermes(j); for (String k : panier.keySet()) if (Contrats.ferme(f, k) instanceof Famille r) return "Rayon fermé : " + r.nom;
         ServerLevel l = j.serverLevel();
         if (Math.abs((long) x) > LOIN || Math.abs((long) z) > LOIN || !l.getWorldBorder().isWithinBounds(new BlockPos(x, 64, z))) return "Hors du monde";
         if (l.dimensionType().hasCeiling()) return "Un vaisseau ne descend pas sous un plafond";
@@ -37,7 +38,7 @@ public final class Magasin {
         if (b.commandes.stream().filter(c -> c.a().equals(j.getUUID())).count() >= EN_ROUTE_MAX) return EN_ROUTE_MAX + " commandes déjà en route";
         if (!b.prendre(j.getUUID(), prix(panier))) return "Pas assez de crédits";
         b.commandes.add(new Banque.Commande(UUID.randomUUID(), j.getUUID(), l.dimension(), new BlockPos(x, 0, z), j.server.overworld().getGameTime() + delai, new LinkedHashMap<>(panier)));
-        b.setDirty(); Progres.fait(j, "commander");
+        b.setDirty(); Progres.fait(j, "commander"); Contrats.achete(j, panier.keySet());
         return null;
     }
     /** Le nom court pour un objet du jeu, le nom complet pour un autre. */
@@ -59,6 +60,11 @@ public final class Magasin {
         return null;
     }
 
+    /** Où il se pose : par terre. Avec une hauteur (celle du joueur), au plus près d'elle : sur le feuillage s'il est debout dessus, sur le toit s'il est dessus. */
+    static BlockPos sol(ServerLevel l, BlockPos ou) {
+        if (ou.getY() != 0) for (int n = 0; n < 24; n++) { BlockPos p = ou.above(n % 2 == 0 ? -n / 2 : n / 2 + 1); if (l.getBlockState(p).canBeReplaced() && l.getFluidState(p).isEmpty() && !l.getBlockState(p.below()).getCollisionShape(l, p.below()).isEmpty() && (n < 3 || !l.getBlockState(p.below()).is(net.minecraft.tags.BlockTags.LEAVES)) /* du feuillage plus haut qu'un pas : perché là, personne ne l'atteint */ && l.getBlockState(p.above()).canBeReplaced()) return p; }
+        return l.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, ou);
+    }
     /** Une fois par seconde : les commandes prêtes dont l'endroit est chargé. Rien n'est chargé exprès. */
     static void tour(MinecraftServer s) {
         if (s.getTickCount() % 20 != 0) return;
@@ -68,7 +74,7 @@ public final class Magasin {
             if (t < c.prete() || EN_VOL.contains(c.id())) continue;
             ServerLevel l = s.getLevel(c.monde());
             if (l == null || !l.isPositionEntityTicking(c.ou())) continue;
-            int y = l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, c.ou().getX(), c.ou().getZ());
+            int y = sol(l, c.ou()).getY();
             Vaisseau v = new Vaisseau(Registre.VAISSEAU.get(), l);
             v.partir(c.id(), c.ou().getX() + 0.5, y, c.ou().getZ() + 0.5);
             if (l.addFreshEntity(v)) EN_VOL.add(c.id());
@@ -79,7 +85,7 @@ public final class Magasin {
         Banque b = Banque.de(l.getServer());
         Banque.Commande c = b.commandes.stream().filter(k -> k.id().equals(id)).findFirst().orElse(null);
         if (c == null) return true;
-        BlockPos p = l.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, c.ou());
+        BlockPos p = sol(l, c.ou());
         while (p.getY() < l.getMaxBuildHeight() && !l.getBlockState(p).canBeReplaced()) p = p.above();
         if (p.getY() >= l.getMaxBuildHeight() || !l.setBlockAndUpdate(p, Registre.COLIS.get().defaultBlockState())) return false;
         if (l.getBlockEntity(p) instanceof ColisBE k) k.remplir(c.a(), c.panier());
@@ -87,6 +93,10 @@ public final class Magasin {
         ServerPlayer j = l.getServer().getPlayerList().getPlayer(c.a());
         if (j != null) j.displayClientMessage(Component.literal("Colis posé en " + p.getX() + " " + p.getY() + " " + p.getZ()), true);
         return true;
+    }
+    /** Ce qui sort du colis : des accus pleins, comme dans un ensemble. Vides, on ne sait pas pourquoi rien ne marche. */
+    static ItemStack livre(String id) {
+        ItemStack s = CadreBE.objet(id); if (s.getItem() instanceof BionItem && Univers.role(id) instanceof Machines.Role r && r.reserve() != null && !Monture.reglage(s).contains("J")) { var t = Monture.reglage(s); t.putInt("J", r.reserve()[0]); Monture.noter(s, t); } return s;
     }
     static void atterri(UUID id) { EN_VOL.remove(id); }
     static void vider() { EN_VOL.clear(); }

@@ -47,9 +47,17 @@ public final class Valeurs {
         int t = x.p().pose.bion().leds(); byte[] d = n.image != null ? n.image.apply(t) : nombre(t, n.v, n.pct); if (Arrays.equals(d, r.getByteArray("dessin")) && x.p().bascule) return;
         r.putByteArray("dessin", d); r.putByte("auto", NOTRE); x.p().bascule = true; voir.add(x.be());
     }
-    /** Son seuil vient d'être passé, dans un sens ou dans l'autre. Deux sources : il suffit qu'une dise oui. */
+    /** Combien de sources ont leur mot à dire dans sa machine, et s'il faut qu'elles disent oui toutes à la fois. */
+    static int sources(CadreBE b, Posee p) { return (int) b.relies(p).stream().filter(x -> x.p() != p && source(x.p())).count() + 1; }
+    static final String TOUS = "tous";
+    static boolean tous(CadreBE b, Posee p) { return p.reglage.getBoolean(TOUS) || b.relies(p).stream().anyMatch(x -> source(x.p()) && x.p().reglage.getBoolean(TOUS)); }
+    /** « Un seul suffit » ou « Tous à la fois » : c'est la machine entière qui change, et elle se relit tout de suite. */
+    static void tous(CadreBE b, Posee p, boolean oui) {
+        for (var x : b.relies(p)) if (source(x.p())) { if (oui) x.p().reglage.putBoolean(TOUS, true); else x.p().reglage.remove(TOUS); x.be().setChanged(); } if (oui) p.reglage.putBoolean(TOUS, true); else p.reglage.remove(TOUS); tenir(b, p, p.reglage.getBoolean(VRAI));
+    }
+    /** Son seuil vient d'être passé, dans un sens ou dans l'autre. Deux sources : il suffit qu'une dise oui, sauf réglées « tous à la fois ». */
     static void tenir(CadreBE b, Posee p, boolean oui) {
-        p.reglage.putBoolean(VRAI, oui); List<CadreBE.Noeud> g = b.relies(p); boolean v = oui || g.stream().anyMatch(x -> x.p() != p && source(x.p()) && x.p().reglage.getBoolean(VRAI));
+        p.reglage.putBoolean(VRAI, oui); List<CadreBE.Noeud> g = b.relies(p); boolean v = tous(b, p) ? oui && g.stream().allMatch(x -> x.p() == p || !source(x.p()) || x.p().reglage.getBoolean(VRAI)) : oui || g.stream().anyMatch(x -> x.p() != p && source(x.p()) && x.p().reglage.getBoolean(VRAI));
         Set<CadreBE> relire = new LinkedHashSet<>(); for (var x : g) { var r = Univers.role(x.p().pose.id()); if (r == null) continue; if (r.lampe() > 0 && x.p().reglage.getBoolean(NOIR) == v) { if (v) x.p().reglage.remove(NOIR); else x.p().reglage.putBoolean(NOIR, true); relire.add(x.be()); } if (r.interrupteur()) Machines.basculer(x.be(), x.p(), !v); }
         boolean change = g.stream().anyMatch(x -> x.p().bascule != v && x.p().reglage.getByte("auto") == 0 && !Affiche.compte(x.p())); if (change) { b.basculerVers(p, v); for (var x : g) if ((x.p().reglage.getByte("auto") == NOTRE || Affiche.compte(x.p()) && !x.p().reglage.getBoolean(Affiche.NUIT)) && !x.p().bascule) { x.p().bascule = true; relire.add(x.be()); } if (v) Radio.emettre((ServerLevel) b.getLevel(), g, 40); } for (CadreBE c : relire) { c.setChanged(); Machines.change(c); c.rafraichir(); } b.setChanged();
     }

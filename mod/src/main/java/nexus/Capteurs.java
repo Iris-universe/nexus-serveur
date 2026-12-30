@@ -97,7 +97,7 @@ public final class Capteurs {
         for (Entity e : la) { var h = e.getBoundingBox().clip(a, b); if (h.isPresent() && h.get().distanceTo(a) < t.d) t = new Touche(h.get().distanceTo(a), null, null, e); } return t;
     }
     private static boolean vivant(Entity e) { return e.isAlive() && !e.isSpectator() && e instanceof LivingEntity && !(e instanceof net.minecraft.world.entity.decoration.ArmorStand); }
-    private static List<Entity> autour(ServerLevel l, Vec3 v, double n) { return l.getEntities((Entity) null, new AABB(v, v).inflate(n), Capteurs::vivant); }
+    private static List<Entity> autour(ServerLevel l, Vec3 v, double n) { PlateauBE k = Epreuve.en(l, v); return l.getEntities((Entity) null, new AABB(v, v).inflate(n), e -> vivant(e) && Epreuve.voit(k, e)); }
     /** Dans son champ (demi-angle dont voici le cosinus), à portée, et rien d'opaque entre les deux. */
     private static boolean voit(ServerLevel l, Oeil o, Entity e, double n, double cos) { Vec3 d = e.getBoundingBox().getCenter().subtract(o.ou); double k = d.length(); return k <= n && (k < .3 || d.dot(o.vers) >= cos * k && rayon(l, o.ou, d.scale(1 / k), k, Onde.LASER, List.of()).bloc == null); }
     private static boolean monstre(Entity e) { return e instanceof Enemy; }
@@ -130,14 +130,14 @@ public final class Capteurs {
             }
             case MAGNETO -> { if (quoi == 1) { int c = cap(o); yield new Valeurs.Lecture(c, c / 3.6); } int f = fer(l, o.ou, n); yield new Valeurs.Lecture(f, f); }
             case AIR -> { int v = switch (quoi) { case 0 -> degres(l, ici); case 1 -> l.isRainingAt(ici.above()) ? 100 : Math.round(100 * Math.clamp(l.getBiome(ici).value().getModifiedClimateSettings().downfall(), 0, 1)); case 2 -> gaz(l, o.ou, ici, n); default -> ici.getY(); }; yield new Valeurs.Lecture(v, pct(q, v)); }
-            case LUMIERE -> { BlockPos p = ici; int v = Math.max(0, l.getBrightness(LightLayer.SKY, p) - l.getSkyDarken()); if (quoi == 1) v = Math.max(v, l.getBrightness(LightLayer.BLOCK, p)); if (!l.dimensionType().hasSkyLight() && quoi == 0) v = 0; yield new Valeurs.Lecture(v, v / .15); }
+            case LUMIERE -> { BlockPos p = ici; PlateauBE k = Epreuve.en(l, o.ou); int v = k != null ? k.nuit() ? 0 : 15 : Math.max(0, l.getBrightness(LightLayer.SKY, p) - l.getSkyDarken()); if (quoi == 1) v = Math.max(v, l.getBrightness(LightLayer.BLOCK, p)); if (!l.dimensionType().hasSkyLight() && quoi == 0) v = 0; yield new Valeurs.Lecture(v, v / .15); }
             case ETOILES -> { int v = !ciel(l, o, ici) ? 0 : quoi == 0 ? 1 : cap(o); yield new Valeurs.Lecture(v, pct(q, v)); }
             case SOL -> { int v = champ(l, ici, n, quoi == 1); yield new Valeurs.Lecture(v, v); }
         };
     }
     private static int cap(Oeil o) { return o.vers.y != 0 ? 0 : Math.floorMod(Math.round((float) Math.toDegrees(Math.atan2(o.vers.x, -o.vers.z))), 360); }
     /** Rien juste devant lui, et le noir derrière : l'espace, ou une nuit claire. */
-    private static boolean ciel(ServerLevel l, Oeil o, BlockPos ici) { return (Espace.est(l) || l.isNight() && !l.isRaining() && o.vers.y >= 0 && l.canSeeSky(ici)) && rayon(l, o.ou, o.vers, 3, Onde.VUE, List.of()).bloc == null; }
+    private static boolean ciel(ServerLevel l, Oeil o, BlockPos ici) { PlateauBE k = Epreuve.en(l, o.ou); if (k != null) return k.nuit(); return (Espace.est(l) || l.isNight() && !l.isRaining() && o.vers.y >= 0 && l.canSeeSky(ici)) && rayon(l, o.ou, o.vers, 3, Onde.VUE, List.of()).bloc == null; }
     static boolean etoiles(ServerLevel l, BlockPos b, Posee p) { Oeil o = Oeil.de(b, p.pose, false); return ciel(l, o, BlockPos.containing(o.ou)); }
     private static int cm(double m) { return (int) Math.round(100 * m); }
     private static double pct(Quoi q, int v) { return 100.0 * (v - q.min) / (q.max - q.min); }
@@ -151,7 +151,7 @@ public final class Capteurs {
     }
     private static boolean enFer(ItemStack s) { return s.getItem() instanceof ArmorItem a && (a.getMaterial().is(ArmorMaterials.IRON) || a.getMaterial().is(ArmorMaterials.CHAIN)) || s.getItem() instanceof TieredItem t && t.getTier() == Tiers.IRON || s.is(Items.IRON_INGOT) || s.is(Items.SHIELD); }
     /** La température du lieu : son climat, un peu plus frais en hauteur (le jeu le compte) et la nuit sous le ciel. */
-    static int degres(ServerLevel l, BlockPos p) { if (l.dimensionType().ultraWarm()) return 55; double c = Chaleur.climat(l, p); if (l.canSeeSky(p)) c -= l.isNight() ? 6 : 0; if (l.isRainingAt(p)) c -= 3; return (int) Math.round(Math.clamp(c, -30, 55)); }
+    static int degres(ServerLevel l, BlockPos p) { PlateauBE k = Epreuve.en(l, Vec3.atCenterOf(p)); if (k != null && k.degres() != null) return k.degres(); if (l.dimensionType().ultraWarm()) return 55; double c = Chaleur.climat(l, p); if (l.canSeeSky(p)) c -= l.isNight() ? 6 : 0; if (l.isRainingAt(p)) c -= 3; return (int) Math.round(Math.clamp(c, -30, 55)); }
     /** Dehors, 420. Dedans, chacun qui respire et chaque feu en ajoute. */
     private static int gaz(ServerLevel l, Vec3 a, BlockPos p, int n) { if (l.canSeeSky(p)) return 420; int v = 420 + 350 * autour(l, a, n).size(); for (BlockPos q : BlockPos.withinManhattan(p, n, 2, n)) if (l.isLoaded(q)) { BlockState s = l.getBlockState(q); if (s.is(BlockTags.FIRE) || (s.is(BlockTags.CAMPFIRES) || s.getBlock() instanceof AbstractFurnaceBlock) && s.getValue(BlockStateProperties.LIT)) v += 800; } return Math.min(v, 5000); }
     /** Le champ autour de la sonde : l'eau de sa terre labourée, ou ce qui y est mûr. Sans champ, rien n'a soif et rien n'est mûr. */
@@ -185,8 +185,8 @@ public final class Capteurs {
 
     // --- le régler ----------------------------------------------------------------------------------------------------------------------------------------------
     static String texte(Regle r, Posee x) { Quoi q = r.genre.quois.get(quoi(r, x)); String n = q.nom; int k = n.indexOf('('); String u = k > 0 ? n.substring(k + 1, n.length() - 1) : r.genre.unite; return x.reglage.contains(Valeurs.VAL) ? x.reglage.getInt(Valeurs.VAL) + (u.isEmpty() ? "" : " " + u) : "…"; }
-    static void ouvrir(ServerPlayer j, BlockPos p, Posee x, boolean ouvre) { Regle r = Valeurs.capteur(x.pose.id()); if (r != null) PacketDistributor.sendToPlayer(j, vue(p, x, r, ouvre)); }
-    static Reseau.CapteurVu vue(BlockPos p, Posee x, Regle r, boolean ouvre) { Quoi q = r.genre.quois.get(quoi(r, x)); return new Reseau.CapteurVu(ouvre, p, x.pose, r.genre.quois.stream().map(Quoi::nom).toList(), quoi(r, x), texte(r, x), x.reglage.getInt(Valeurs.VAL), seuil(r, x), q.min, q.max, dessus(r, x), x.reglage.getBoolean(Valeurs.VRAI)); }
+    static void ouvrir(ServerPlayer j, BlockPos p, Posee x, boolean ouvre) { Regle r = Valeurs.capteur(x.pose.id()); if (r != null && j.level().getBlockEntity(p) instanceof CadreBE) PacketDistributor.sendToPlayer(j, vue((CadreBE) j.level().getBlockEntity(p), p, x, r, ouvre)); }
+    static Reseau.CapteurVu vue(CadreBE b, BlockPos p, Posee x, Regle r, boolean ouvre) { Quoi q = r.genre.quois.get(quoi(r, x)); return new Reseau.CapteurVu(ouvre, p, x.pose, r.genre.quois.stream().map(Quoi::nom).toList(), quoi(r, x), texte(r, x), x.reglage.getInt(Valeurs.VAL), seuil(r, x), q.min, q.max, dessus(r, x), x.reglage.getBoolean(Valeurs.VRAI), Valeurs.sources(b, x), Valeurs.tous(b, x)); }
     /** quoi -1 : relire seulement. Changer ce qu'il mesure remet son seuil de départ. */
     static void geste(ServerPlayer j, Reseau.CapteurGeste g) {
         var l = j.serverLevel(); if (!l.isLoaded(g.pos()) || !j.canInteractWithBlock(g.pos(), 2) || !(l.getBlockEntity(g.pos()) instanceof CadreBE b)) return; Posee x = b.trouver(g.pose()); Regle r = x == null ? null : Valeurs.capteur(x.pose.id()); if (r == null) return;
@@ -194,6 +194,7 @@ public final class Capteurs {
             Quoi q = r.genre.quois.get(g.quoi()); if (g.quoi() != quoi(r, x)) { x.reglage.putInt("quoi", g.quoi()); x.reglage.remove("seuil"); x.reglage.remove("sous"); } else { x.reglage.putInt("seuil", Math.clamp(g.seuil(), q.min, q.max)); x.reglage.putBoolean("sous", !g.dessus()); }
             b.setChanged(); mesurer(l, b, x, r); if (b.trouver(x.pose) != x) return;
         }
+        if (g.quoi() == -2 && j.mayBuild() && l.mayInteract(j, g.pos())) { Valeurs.tous(b, x, g.dessus()); if (b.trouver(x.pose) != x) return; }
         ouvrir(j, g.pos(), x, false);
     }
     /** Le nom d'une pièce qu'on regarde dit aussi ce qu'elle mesure, ou où elle en est. */
@@ -202,8 +203,8 @@ public final class Capteurs {
     // --- dans un cubion sur tuyau ------------------------------------------------------------------------------------------------------------------------------
     /** Son seuil passe : il s'arrête. Il lâche : il repart comme avant. */
     static void rouler(CubionTuyau c) {
-        if ((c.tickCount + c.getId()) % RYTHME != 0) return; boolean un = false, v = false; for (Posee x : c.contenu()) { Regle r = Valeurs.capteur(x.pose.id()); if (r == null) continue; un = true; var q = c.tournee(c.angle(1)).mul(Rot.q(x.pose.rot())); Vec3 d = v(q, 0, 0, -1), o = c.milieu(x.pose, c.angle(1)).add(d.scale(.03)); var n = lire((ServerLevel) c.level(), new Oeil(o, d, v(q, 1, 0, 0), v(q, 0, 1, 0)), r, quoi(r, x), false); boolean k = passe(r, x, n.v()); x.reglage.putBoolean(Valeurs.VRAI, k); v |= k; }
-        if (un) c.obstacle(v);
+        if ((c.tickCount + c.getId()) % RYTHME != 0) return; boolean un = false, v = false, tous = false, tout = true; for (Posee x : c.contenu()) { Regle r = Valeurs.capteur(x.pose.id()); if (r == null) continue; un = true; var q = c.tournee(c.angle(1)).mul(Rot.q(x.pose.rot())); Vec3 d = v(q, 0, 0, -1), o = c.milieu(x.pose, c.angle(1)).add(d.scale(.03)); var n = lire((ServerLevel) c.level(), new Oeil(o, d, v(q, 1, 0, 0), v(q, 0, 1, 0)), r, quoi(r, x), false); boolean k = passe(r, x, n.v()); x.reglage.putBoolean(Valeurs.VRAI, k); v |= k; tout &= k; tous |= x.reglage.getBoolean(Valeurs.TOUS); }
+        if (un) c.obstacle(tous ? tout : v);
     }
     private static Vec3 v(org.joml.Quaternionf q, float x, float y, float z) { var r = q.transform(new org.joml.Vector3f(x, y, z)); return new Vec3(r.x, r.y, r.z); }
     private Capteurs() {}

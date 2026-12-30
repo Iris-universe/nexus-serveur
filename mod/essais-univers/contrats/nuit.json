@@ -1,0 +1,34 @@
+{
+ "rang": 1,
+ "nom": "La veilleuse",
+ "demande": "Une lampe qui s'allume seule la nuit, et s'éteint le jour.",
+ "image": "face_rgb",
+ "paie": 150,
+ "ouvre": [
+  "capteurs"
+ ],
+ "pret": {
+  "cubion": 1,
+  "face_rgb": 1,
+  "essai:bion-lumiere-ambiante": 1
+ },
+ "tours": 4,
+ "epreuve": [
+  {
+   "fait": [
+    "jour"
+   ],
+   "attend": [
+    "!lumiere"
+   ]
+  },
+  {
+   "fait": [
+    "nuit"
+   ],
+   "attend": [
+    "lumiere"
+   ]
+  }
+ ]
+}

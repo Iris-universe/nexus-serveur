@@ -1,0 +1,50 @@
+{
+ "rang": 8,
+ "nom": "Veilleur de nuit",
+ "demande": "Il s'allume quand on arrive, mais seulement la nuit.",
+ "image": "essai:bion-lumiere-ambiante",
+ "paie": 700,
+ "apres": [
+  "porte",
+  "givre"
+ ],
+ "tours": 8,
+ "epreuve": [
+  {
+   "fait": [
+    "jour",
+    "personne"
+   ],
+   "attend": [
+    "!lumiere"
+   ]
+  },
+  {
+   "fait": [
+    "jour",
+    "visiteur"
+   ],
+   "attend": [
+    "!lumiere"
+   ]
+  },
+  {
+   "fait": [
+    "nuit",
+    "personne"
+   ],
+   "attend": [
+    "!lumiere"
+   ]
+  },
+  {
+   "fait": [
+    "nuit",
+    "visiteur"
+   ],
+   "attend": [
+    "lumiere"
+   ]
+  }
+ ]
+}

@@ -44,6 +44,7 @@ Un monde fait dans Godot, Blender, Unity ou ailleurs s'ouvre depuis ta machine, 
 | **Dock** | ce qui est posé dessus a du courant ; clic droit pour allumer ou couper |
 | **Magasin stellaire** | une borne : panier, coordonnées, 1 minute, et un vaisseau pose le colis |
 | **Crédits** | 500 au départ ; le magasin rachète des minerais (1000 par jour au plus) ; `/credits`, `/credits payer` |
+| **Contrats** | le vaisseau demande une machine ; monte la tienne sur le **plateau d'essai**, main vide, clic : la nuit tombe, quelqu'un vient, il gèle… et on voit si elle fait ce qu'il faut. Livrée, elle paie et ouvre un rayon du magasin. Le premier colis, avec la borne et le plateau, arrive tout seul |
 | **Étal** | ta boutique : elle vend même quand tu n'es pas là |
 | **Tuyaux** | deux tuyaux voisins se relient seuls. **Clé à tuyau** : clic droit sur une branche pour la couper, encore un clic pour la remettre |
 | **Cubion sur tuyau** | pose une frame autour d'un tuyau, puis ses deux faces miroir (A et B) : il roule, tourne sur lui-même et s'arrête au bout. Une seule face, il ne bouge pas |

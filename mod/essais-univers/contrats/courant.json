@@ -1,0 +1,24 @@
+{
+ "rang": 6,
+ "nom": "Sa propre lumière",
+ "demande": "Fabrique ton courant : 100 W, et une lampe dessus.",
+ "image": "essai:moteur-stirling",
+ "paie": 600,
+ "ouvre": [
+  "atelier",
+  "bouge"
+ ],
+ "apres": [
+  "porte"
+ ],
+ "epreuve": [
+  {
+   "fait": [],
+   "attend": [
+    "courant:100",
+    "lumiere"
+   ],
+   "secondes": 15
+  }
+ ]
+}

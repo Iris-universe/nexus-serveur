@@ -55,7 +55,7 @@ public final class Brasage {
     private static int watts(Posee fer) { return Univers.role(fer.pose.id()).watts(); }
 
     /** Une face batterie à portée de main suffit à un petit fer ; sinon la prise, comme toute machine. null : il chauffe. */
-    static String courant(Imprimante.Bloc h, Posee f) { int w = watts(f); if (w > Imprimante.PILE) return h.courant(w); for (var n : pres(h.monde(), boite(h))) if (n.p().pose.id().equals("face_batterie")) return null; String non = h.courant(w); return non == null || non.startsWith("Pas de") ? non : "Il lui faut du courant : une face batterie ou un bion secteur"; }
+    static String courant(Imprimante.Bloc h, Posee f) { int w = watts(f); if (w > Imprimante.PILE) return h.courant(w); for (var n : pres(h.monde(), boite(h))) if (n.p().pose.id().equals("face_batterie")) return null; String non = h.courant(w); return non == null || non.startsWith("Pas de") ? non : "Il lui faut du courant : colle-lui une face batterie, ou un bion secteur"; }
     /** Un autre fer travaille déjà sur ce tapis. */
     private static boolean pris(Imprimante.Bloc h, CadreBE.Noeud t) { for (var n : pres(h.monde(), t.p().pose.boite().move(t.be().getBlockPos()))) if (n.p().reglage.contains("bra") && n.p() != h.posee()) { CompoundTag m = ouvrage(n.p()).getCompound("tapis"); Posee q = Posee.de(m.getCompound("pose")); if (m.getLong("pos") == t.be().getBlockPos().asLong() && q != null && q.pose.equals(t.p().pose)) return true; } return false; }
     /** Le tapis libre le plus proche de ce fer, à plat. */

@@ -1,0 +1,33 @@
+{
+ "rang": 5,
+ "nom": "Le portier",
+ "demande": "Il parle quand on arrive. Personne ? Il se tait.",
+ "image": "essai:bion-buzzer",
+ "paie": 380,
+ "ouvre": [
+  "son",
+  "porter"
+ ],
+ "apres": [
+  "presence"
+ ],
+ "tours": 4,
+ "epreuve": [
+  {
+   "fait": [
+    "personne"
+   ],
+   "attend": [
+    "!son"
+   ]
+  },
+  {
+   "fait": [
+    "visiteur"
+   ],
+   "attend": [
+    "son"
+   ]
+  }
+ ]
+}

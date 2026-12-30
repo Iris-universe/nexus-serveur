@@ -46,7 +46,8 @@
   "scan@1",
   "baby@1",
   "drone@1",
-  "frappe@1"
+  "frappe@1",
+  "contrat@1"
  ],
  "arrivees": {
   "minecraft:stick": {
@@ -148,5 +149,6 @@
    },
    "shader": "vide"
   }
- }
+ },
+ "contrats": {"rayons": false, "libres": ["lumiere", "structure", "composants"], "sans_fin": {"des": 3, "quand": [{"mot": "la nuit", "oui": ["nuit"], "non": ["jour"], "paie": 40}, {"mot": "quand quelqu'un vient", "oui": ["visiteur"], "non": ["personne"], "paie": 60}, {"mot": "quand il gèle", "oui": ["froid"], "non": ["tiede"], "paie": 70}, {"mot": "quand il fait très chaud", "oui": ["chaud"], "non": ["tiede"], "paie": 70}, {"mot": "quand le plateau donne un signal", "oui": ["signal"], "non": ["repos"], "paie": 30}], "alors": [{"mot": "Elle s'allume", "attend": "lumiere", "image": "essai:lampe", "paie": 160}, {"mot": "Elle ouvre une porte", "attend": "porte", "image": "minecraft:iron_door", "paie": 180}, {"mot": "Elle donne un signal", "attend": "signal", "image": "essai:bion-bouton", "paie": 150}, {"mot": "Elle se fait entendre", "attend": "son", "image": "essai:bion-buzzer", "paie": 200}]}}
 }

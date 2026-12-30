@@ -1,0 +1,40 @@
+{
+ "rang": 4,
+ "nom": "Alerte au gel",
+ "demande": "Un témoin qui s'allume quand il gèle, et seulement là.",
+ "image": "essai:bion-air",
+ "paie": 320,
+ "ouvre": [
+  "donnees"
+ ],
+ "apres": [
+  "presence"
+ ],
+ "tours": 5,
+ "epreuve": [
+  {
+   "fait": [
+    "tiede"
+   ],
+   "attend": [
+    "!lumiere"
+   ]
+  },
+  {
+   "fait": [
+    "froid"
+   ],
+   "attend": [
+    "lumiere"
+   ]
+  },
+  {
+   "fait": [
+    "chaud"
+   ],
+   "attend": [
+    "!lumiere"
+   ]
+  }
+ ]
+}

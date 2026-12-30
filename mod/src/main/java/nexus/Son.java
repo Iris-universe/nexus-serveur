@@ -68,8 +68,8 @@ public final class Son {
     }
     /** Un signal qui passe : lecture ou pause. Un interrupteur tenu : il joue tant qu'il est allumé. */
     static void signal(CadreBE b, Posee p, long t) {
-        if (!(b.getLevel() instanceof ServerLevel l)) return; CompoundTag r = p.reglage; boolean coup = p.jusqua > t; if (p.bascule != r.getBoolean(TENU)) { r.putBoolean(TENU, p.bascule); jouer(r, l.registryAccess(), t, p.bascule); }
-        if (coup != r.getBoolean(COUP)) { r.putBoolean(COUP, coup); if (coup) jouer(r, l.registryAccess(), t, !joue(r)); } p.on = joue(r);
+        if (!(b.getLevel() instanceof ServerLevel l)) return; CompoundTag r = p.reglage; if (joue(r)) Epreuve.entendu(l, net.minecraft.world.phys.Vec3.atCenterOf(b.getBlockPos())); boolean coup = p.jusqua > t; if (p.bascule != r.getBoolean(TENU)) { r.putBoolean(TENU, p.bascule); jouer(r, l.registryAccess(), t, p.bascule); }
+        if (coup != r.getBoolean(COUP)) { r.putBoolean(COUP, coup); if (coup) jouer(r, l.registryAccess(), t, !joue(r)); } p.on = joue(r); if (p.on) Epreuve.entendu(l, net.minecraft.world.phys.Vec3.atCenterOf(b.getBlockPos()));
     }
     private Son() {}
 }

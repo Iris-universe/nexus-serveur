@@ -1,0 +1,19 @@
+{
+ "rang": 9,
+ "nom": "Pendant que tu dors",
+ "demande": "Huit pierres au coffre sans tes mains (eau + lave).",
+ "image": "essai:face-foreuse",
+ "paie": 1400,
+ "apres": [
+  "courant"
+ ],
+ "epreuve": [
+  {
+   "fait": [],
+   "attend": [
+    "coffre:8"
+   ],
+   "secondes": 180
+  }
+ ]
+}

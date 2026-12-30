@@ -21,7 +21,7 @@ final class Paroles {
     /** 2345 : deux, mille, trois, cent, quarante-cinq. */
     static List<String> nombre(int n) { List<String> l = new ArrayList<>(); if (n < 0) { l.add("moins"); n = -n; } n = Math.min(n, 99_999); int m = n / 1000, c = n % 1000 / 100, u = n % 100; if (m > 1) l.add("" + m); if (m > 0) l.add("mille"); if (c > 1) l.add("" + c); if (c > 0) l.add("cent"); if (u > 0 || l.isEmpty() || l.equals(List.of("moins"))) l.add("" + u); return l; }
     /** Il finit sa phrase avant d'en commencer une autre. */
-    static boolean dire(CadreBE b, Posee x, List<String> mots) { if (EN_COURS.containsKey(x) || !(b.getLevel() instanceof ServerLevel l)) return false; EN_COURS.put(x, new Phrase(l, Capteurs.milieu(b.getBlockPos(), x), new ArrayDeque<>(mots), new long[]{l.getGameTime()})); return true; }
+    static boolean dire(CadreBE b, Posee x, List<String> mots) { if (EN_COURS.containsKey(x) || !(b.getLevel() instanceof ServerLevel l)) return false; Epreuve.entendu(l, Vec3.atCenterOf(b.getBlockPos())); EN_COURS.put(x, new Phrase(l, Capteurs.milieu(b.getBlockPos(), x), new ArrayDeque<>(mots), new long[]{l.getGameTime()})); return true; }
     static void tour() { if (EN_COURS.isEmpty()) return; for (var i = EN_COURS.values().iterator(); i.hasNext(); ) { Phrase p = i.next(); long t = p.l.getGameTime(); if (p.t[0] > t) continue; String m = p.reste.poll(); if (m == null) { i.remove(); continue; } p.t[0] = t + DUREES.getOrDefault(m, 10); p.l.playSeededSound(null, p.v.x, p.v.y, p.v.z, Holder.direct(SoundEvent.createFixedRangeEvent(Registre.id("voix." + m), 16)), SoundSource.BLOCKS, 1, 1, 0); } }
     private Paroles() {}
 }
