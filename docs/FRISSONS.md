@@ -51,3 +51,5 @@ Une apparition ordinaire se pose où elle peut. `hanter` en garde une cachée, v
 Capacité : `frisson@1`. Bedrock : rien ; ce client ne laisse dessiner ni brume à soi, ni être d'un autre jeu.
 
 Sons : `outils/sons-frisson.py`, calculés, à nous.
+
+Mesures (Ryzen 5 5500U, puce intégrée, 1080p, mods du modpack) : 356 i/s sans rien, 219 au plus fort d'une mise en scène (brume, ressenti et êtres d'ailleurs ensemble). Clignotement sur cinq films entiers : au pire 1,5 éclair par seconde (la règle : 3). Pointe du son : 0,50.
