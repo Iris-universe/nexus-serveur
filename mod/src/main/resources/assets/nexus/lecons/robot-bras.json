@@ -1,0 +1,38 @@
+{
+ "format": 1,
+ "id": "robot-bras",
+ "theme": "bouger",
+ "rang": 4,
+ "image": "bras-robot",
+ "titre": {"fr": "Un robot qui porte"},
+ "resume": {"fr": "Un bras prend ce qu'il a devant lui et le repose ailleurs."},
+ "sujets": ["atelier:bras-robot", "atelier:robot-a-bras", "atelier:manette"],
+ "ensuite": ["robot", "drone"],
+ "sol": {"de": [-2, -4], "a": [3, 2]},
+ "vue": {"vers": [0.5, 0.13, 0.5], "loin": 0.85, "tour": -40, "haut": 24},
+ "etapes": [
+  {"texte": {"fr": "Un châssis à roues, un cubion, une pile. Un bion bras par-dessus."}, "dure": 4.6, "gestes": [
+   {"quand": 0.1, "fait": "pose", "nom": "bas", "bloc": [0, 0, 0], "machine": "atelier:robot-a-bras", "seulement": [0, 1, 2, 3, 4, 5, 6, 8], "un_par_un": 0.18},
+   {"quand": 2.2, "fait": "pose", "nom": "bras", "bloc": [0, 0, 0], "machine": "atelier:robot-a-bras", "seulement": [7], "depuis": "haut"},
+   {"quand": 3.2, "fait": "allume", "noms": ["bas"]}
+  ]},
+  {"texte": {"fr": "Conduis-le devant ce que tu veux déplacer."}, "dure": 4.2, "gestes": [
+   {"quand": 0, "fait": "vue", "vers": [0.5, 0.4, -0.6], "loin": 3.6, "tour": -50, "haut": 24, "en": 1.4},
+   {"quand": 0.6, "fait": "pose", "nom": "caisse", "bloc": [0, 0, -3], "jeu": "minecraft:barrel"},
+   {"quand": 1.6, "fait": "anime", "noms": ["bas"], "dure": 1.8},
+   {"quand": 1.6, "fait": "bouge", "noms": ["bas", "bras"], "de": [0, 0, -1.9], "en": 1.8}
+  ]},
+  {"texte": {"fr": "« Outils » : le bras prend. Un objet, dans un coffre, ou un bloc léger."}, "dure": 4.2, "gestes": [
+   {"quand": 0.4, "fait": "clic", "bouton": "droit", "sur": "bras"},
+   {"quand": 1, "fait": "allume", "noms": ["bras"], "lueur": "#ffe2b0"},
+   {"quand": 1.4, "fait": "bouge", "noms": ["caisse"], "de": [0, 0.3, 0], "en": 0.7},
+   {"quand": 1.4, "fait": "bouge", "noms": ["caisse"], "de": [0, 0, 0.05], "en": 0.5}
+  ]},
+  {"texte": {"fr": "Emporte-le. Arrête le bras : il repose."}, "dure": 5, "gestes": [
+   {"quand": 0.4, "fait": "anime", "noms": ["bas"], "dure": 2},
+   {"quand": 0.4, "fait": "bouge", "noms": ["bas", "bras", "caisse"], "de": [0, 0, 1.6], "en": 2},
+   {"quand": 3, "fait": "eteint", "noms": ["bras"]},
+   {"quand": 3, "fait": "bouge", "noms": ["caisse"], "de": [0, -0.3, 0], "en": 0.6}
+  ]}
+ ]
+}

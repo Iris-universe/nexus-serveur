@@ -1,0 +1,33 @@
+{
+ "format": 1,
+ "id": "interrupteur",
+ "theme": "energie",
+ "rang": 3,
+ "image": "interrupteur",
+ "titre": {"fr": "Couper le courant"},
+ "resume": {"fr": "Un interrupteur arrête toute sa machine."},
+ "sujets": ["atelier:interrupteur"],
+ "ensuite": ["redstone", "courant"],
+ "sol": {"de": [-1, -1], "a": [1, 1]},
+ "vue": {"vers": [0.56, 0.07, 0.5], "loin": 0.62, "tour": -30, "haut": 26},
+ "etapes": [
+  {"texte": {"fr": "Une batterie, une lampe : elle brille sans arrêt."}, "dure": 3.4, "gestes": [
+   {"quand": 0.1, "fait": "pose", "nom": "bat", "bloc": [0, 0, 0], "id": "atelier:batterie", "c": [30, 0, 28], "rot": 8},
+   {"quand": 0.9, "fait": "pose", "nom": "lampe", "bloc": [0, 0, 0], "id": "atelier:lampe", "c": [31, 4, 28], "rot": 8, "depuis": "haut"},
+   {"quand": 1.6, "fait": "allume", "noms": ["bat", "lampe"], "lueur": "#ffe9b8"}
+  ]},
+  {"texte": {"fr": "Clipse un interrupteur contre la batterie."}, "dure": 3.2, "gestes": [
+   {"quand": 0.3, "fait": "pose", "nom": "inter", "bloc": [0, 0, 0], "id": "atelier:interrupteur", "c": [36, 0, 28], "rot": 8, "depuis": "est"},
+   {"quand": 1.1, "fait": "allume", "noms": ["inter"]}
+  ]},
+  {"texte": {"fr": "Clic droit : plus rien n'est alimenté. Rien n'est perdu non plus."}, "dure": 4, "gestes": [
+   {"quand": 0.5, "fait": "clic", "bouton": "droit", "sur": "inter"},
+   {"quand": 1, "fait": "eteint", "noms": ["lampe", "bat", "inter"]}
+  ]},
+  {"texte": {"fr": "Un autre clic, et tout repart. Il suit aussi la redstone."}, "dure": 4, "gestes": [
+   {"quand": 0.4, "fait": "clic", "bouton": "droit", "sur": "inter"},
+   {"quand": 0.9, "fait": "allume", "noms": ["inter", "bat"]},
+   {"quand": 0.9, "fait": "allume", "noms": ["lampe"], "lueur": "#ffe9b8"}
+  ]}
+ ]
+}

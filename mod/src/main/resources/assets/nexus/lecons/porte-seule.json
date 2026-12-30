@@ -1,0 +1,38 @@
+{
+ "format": 1,
+ "id": "porte-seule",
+ "theme": "capteurs",
+ "rang": 3,
+ "image": "haptique",
+ "titre": {"fr": "Une porte sans poignée"},
+ "resume": {"fr": "Passe la main devant : la porte s'ouvre."},
+ "sujets": ["atelier:servo", "atelier:haptique", "atelier:porte-sans-poignee"],
+ "ensuite": ["serrure", "redstone"],
+ "sol": {"de": [-1, -2], "a": [2, 2]},
+ "vue": {"vers": [0.5, 0.5, 0.2], "loin": 3, "tour": -150, "haut": 16},
+ "etapes": [
+  {"texte": {"fr": "Une porte en bois, et un servo dont le bras la touche."}, "dure": 4, "gestes": [
+   {"quand": 0.1, "fait": "pose", "nom": "porte", "bloc": [0, 0, -1], "jeu": "minecraft:oak_door[half=lower,facing=north]"},
+   {"quand": 0.1, "fait": "pose", "nom": "haut", "bloc": [0, 1, -1], "jeu": "minecraft:oak_door[half=upper,facing=north]"},
+   {"quand": 0.8, "fait": "vue", "vers": [0.5, 0.12, 0.1], "loin": 0.95, "tour": -146, "haut": 24, "en": 1.4},
+   {"quand": 1.6, "fait": "pose", "nom": "servo", "bloc": [0, 0, 0], "machine": "atelier:porte-sans-poignee", "seulement": [0], "depuis": "sud"}
+  ]},
+  {"texte": {"fr": "Une batterie, et un bion USB-C PD : il fabrique le 12 volts qu'il faut derrière."}, "dure": 4.4, "gestes": [
+   {"quand": 0.4, "fait": "pose", "nom": "bat", "bloc": [0, 0, 0], "machine": "atelier:porte-sans-poignee", "seulement": [1], "depuis": "sud"},
+   {"quand": 1.4, "fait": "pose", "nom": "pd", "bloc": [0, 0, 0], "machine": "atelier:porte-sans-poignee", "seulement": [2], "depuis": "est"}
+  ]},
+  {"texte": {"fr": "Au bout, un bion haptique : un bouton dans l'air."}, "dure": 3.8, "gestes": [
+   {"quand": 0.4, "fait": "pose", "nom": "main", "bloc": [0, 0, 0], "machine": "atelier:porte-sans-poignee", "seulement": [3], "depuis": "sud"},
+   {"quand": 1.4, "fait": "allume", "noms": ["bat", "pd", "servo", "main"]}
+  ]},
+  {"texte": {"fr": "Passe devant : elle s'ouvre. Repasse : elle se ferme."}, "dure": 5.4, "gestes": [
+   {"quand": 0, "fait": "vue", "vers": [0.5, 0.75, 0.1], "loin": 3.8, "tour": -142, "haut": 14, "en": 1.3},
+   {"quand": 1.4, "fait": "courant", "par": [[0.5, 0.5, 0.9], [0.5, 0.12, 0.24]], "dure": 0.8, "couleur": "#7fd0ff"},
+   {"quand": 1.9, "fait": "allume", "noms": ["main"], "lueur": "#ffe2b0"},
+   {"quand": 2.1, "fait": "tourne", "noms": ["porte", "haut"], "axe": "y", "deg": 90, "pivot": [0.09, 0, -0.09], "en": 0.5},
+   {"quand": 3.5, "fait": "courant", "par": [[0.5, 0.5, 0.9], [0.5, 0.12, 0.24]], "dure": 0.8, "couleur": "#7fd0ff"},
+   {"quand": 4, "fait": "eteint", "noms": ["main"]},
+   {"quand": 4.1, "fait": "tourne", "noms": ["porte", "haut"], "axe": "y", "deg": -90, "pivot": [0.09, 0, -0.09], "en": 0.5}
+  ]}
+ ]
+}

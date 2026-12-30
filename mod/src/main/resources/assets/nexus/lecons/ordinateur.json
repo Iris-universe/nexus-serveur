@@ -1,0 +1,43 @@
+{
+ "format": 1,
+ "id": "ordinateur",
+ "theme": "donnees",
+ "rang": 4,
+ "image": "tour-boitier",
+ "titre": {"fr": "Monter un ordinateur"},
+ "resume": {"fr": "Un vrai Linux tourne dedans."},
+ "sujets": ["atelier:tour-boitier", "atelier:carte-mere", "atelier:alimentation", "atelier:processeur-50", "atelier:processeur-25", "atelier:ventirad", "atelier:memoire-32", "atelier:memoire-16", "atelier:ssd-64", "atelier:carte-graphique", "atelier:ecran-24", "atelier:clavier-ordi", "atelier:souris-ordi", "atelier:ordinateur-complet"],
+ "ensuite": ["antenne", "radio"],
+ "sol": {"de": [-1, -1], "a": [3, 2]},
+ "vue": {"vers": [1.4, 0.25, 0.6], "loin": 1.3, "tour": 58, "haut": 20},
+ "etapes": [
+  {"texte": {"fr": "Une tour, une carte mère vissée dedans, une alimentation en bas."}, "dure": 4.4, "gestes": [
+   {"quand": 0.1, "fait": "pose", "nom": "tour", "bloc": [0, 0, 0], "machine": "atelier:ordinateur-complet", "seulement": [8]},
+   {"quand": 1.1, "fait": "pose", "nom": "cm", "bloc": [0, 0, 0], "machine": "atelier:ordinateur-complet", "seulement": [9], "depuis": "est"},
+   {"quand": 2, "fait": "pose", "nom": "alim", "bloc": [0, 0, 0], "machine": "atelier:ordinateur-complet", "seulement": [10], "depuis": "est"}
+  ]},
+  {"texte": {"fr": "Le processeur, son ventirad, une barrette de mémoire, un disque."}, "dure": 5, "gestes": [
+   {"quand": 0.2, "fait": "pose", "nom": "cpu", "bloc": [0, 0, 0], "machine": "atelier:ordinateur-complet", "seulement": [13], "depuis": "est"},
+   {"quand": 1, "fait": "pose", "nom": "vent", "bloc": [0, 0, 0], "machine": "atelier:ordinateur-complet", "seulement": [14], "depuis": "est"},
+   {"quand": 1.8, "fait": "pose", "nom": "ram", "bloc": [0, 0, 0], "machine": "atelier:ordinateur-complet", "seulement": [15, 16], "un_par_un": 0.3, "depuis": "est"},
+   {"quand": 2.8, "fait": "pose", "nom": "ssd", "bloc": [0, 0, 0], "machine": "atelier:ordinateur-complet", "seulement": [11], "depuis": "est"}
+  ]},
+  {"texte": {"fr": "Du courant, un écran, un clavier et une souris en USB-C."}, "dure": 5.4, "gestes": [
+   {"quand": 0.2, "fait": "pose", "nom": "ali", "bloc": [0, 0, 0], "machine": "atelier:ordinateur-complet", "seulement": [21, 22, 23, 20], "un_par_un": 0.2, "depuis": "est"},
+   {"quand": 0.4, "fait": "vue", "vers": [1, 0.3, 0.4], "loin": 2.4, "tour": -24, "haut": 20, "en": 1.8},
+   {"quand": 2, "fait": "pose", "nom": "ecran", "bloc": [0, 0, 0], "machine": "atelier:ordinateur-complet", "seulement": [0], "depuis": "haut"},
+   {"quand": 2.5, "fait": "pose", "nom": "clavier", "bloc": [0, 0, 0], "machine": "atelier:ordinateur-complet", "seulement": [1, 2], "un_par_un": 0.3},
+   {"quand": 3.2, "fait": "pose", "nom": "fils", "bloc": [0, 0, 0], "machine": "atelier:ordinateur-complet", "seulement": [3, 4, 5, 6, 7], "un_par_un": 0.1}
+  ]},
+  {"texte": {"fr": "Clic sur la façade : il démarre. Clic sur l'écran : tu écris."}, "dure": 4.8, "gestes": [
+   {"quand": 0.4, "fait": "clic", "bouton": "droit", "ou": [1.4, 0.35, 0.38]},
+   {"quand": 1, "fait": "allume", "noms": ["tour", "cm", "alim", "vent", "ram", "cpu"]},
+   {"quand": 1, "fait": "anime", "noms": ["vent"], "dure": 99},
+   {"quand": 1.8, "fait": "allume", "noms": ["ecran"], "lueur": "#7f9cff"},
+   {"quand": 2.6, "fait": "clic", "bouton": "droit", "sur": "ecran"}
+  ]},
+  {"texte": {"fr": "Il bipe s'il manque quelque chose. 2 : le processeur. 3 : la mémoire. 4 : le disque."}, "dure": 4.6, "gestes": [
+   {"quand": 0.4, "fait": "mot", "ou": [1.4, 0.5, 0.4], "texte": {"fr": "bip bip bip"}, "dure": 1.6}
+  ]}
+ ]
+}

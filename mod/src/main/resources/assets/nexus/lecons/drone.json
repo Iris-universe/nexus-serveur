@@ -1,0 +1,37 @@
+{
+ "format": 1,
+ "id": "drone",
+ "theme": "bouger",
+ "rang": 3,
+ "image": "helice",
+ "titre": {"fr": "Un drone"},
+ "resume": {"fr": "Quatre hélices, un gyroscope, une batterie."},
+ "sujets": ["atelier:helice", "nexus:bion_gyro", "atelier:drone"],
+ "ensuite": ["robot", "robot-bras"],
+ "sol": {"de": [-2, -2], "a": [3, 3]},
+ "vue": {"vers": [0.5, 0.08, 0.5], "loin": 0.75, "tour": -32, "haut": 30},
+ "etapes": [
+  {"texte": {"fr": "Un cubion, une batterie dedans."}, "dure": 3.2, "gestes": [
+   {"quand": 0.1, "fait": "pose", "nom": "corps", "bloc": [0, 0, 0], "machine": "atelier:drone", "seulement": [0]},
+   {"quand": 0.9, "fait": "pose", "nom": "vent", "bloc": [0, 0, 0], "machine": "atelier:drone", "seulement": [5], "depuis": "haut"}
+  ]},
+  {"texte": {"fr": "Une hélice de chaque côté, toutes droites."}, "dure": 3.8, "gestes": [
+   {"quand": 0.2, "fait": "pose", "nom": "h", "bloc": [0, 0, 0], "machine": "atelier:drone", "seulement": [1, 2, 3, 4], "un_par_un": 0.35}
+  ]},
+  {"texte": {"fr": "Un bion gyro dessus, pour tenir l'équilibre. Un bion radio, si tu veux le piloter de loin."}, "dure": 4.2, "gestes": [
+   {"quand": 0.2, "fait": "pose", "nom": "tete", "bloc": [0, 0, 0], "machine": "atelier:drone", "seulement": [6, 7], "un_par_un": 0.6},
+   {"quand": 1.8, "fait": "allume", "noms": ["tete", "vent"]}
+  ]},
+  {"texte": {"fr": "Clic sur une hélice : il décolle, et tes touches le pilotent."}, "dure": 5.6, "gestes": [
+   {"quand": 0.4, "fait": "clic", "bouton": "droit", "sur": "h"},
+   {"quand": 0.9, "fait": "anime", "noms": ["h"], "dure": 99},
+   {"quand": 0.9, "fait": "vue", "vers": [0.7, 0.6, 0.5], "loin": 2.8, "tour": -34, "haut": 12, "en": 1.6},
+   {"quand": 1.4, "fait": "bouge", "noms": ["corps", "h", "vent", "tete"], "de": [0, 0.8, 0], "en": 1.4},
+   {"quand": 3, "fait": "bouge", "noms": ["corps", "h", "vent", "tete"], "de": [0.8, 0.15, -0.3], "en": 1.8}
+  ]},
+  {"texte": {"fr": "Lâche tout : il se pose. À plat, pareil."}, "dure": 4, "gestes": [
+   {"quand": 0.4, "fait": "bouge", "noms": ["corps", "h", "vent", "tete"], "de": [0, -0.95, 0], "en": 1.8},
+   {"quand": 0, "fait": "anime", "noms": ["h"], "dure": 2.2}
+  ]}
+ ]
+}

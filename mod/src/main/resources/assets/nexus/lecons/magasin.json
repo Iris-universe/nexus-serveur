@@ -1,0 +1,33 @@
+{
+ "format": 1,
+ "id": "magasin",
+ "theme": "debuter",
+ "rang": 1,
+ "image": "magasin",
+ "titre": {"fr": "Commander au magasin"},
+ "resume": {"fr": "Une borne, un panier, et un vaisseau qui livre."},
+ "sujets": ["nexus:magasin"],
+ "ensuite": ["premier-cubion", "petite-mine"],
+ "sol": {"de": [-2, -3], "a": [3, 3]},
+ "vue": {"vers": [0.5, 0.7, -0.2], "loin": 4.6, "tour": -32, "haut": 20},
+ "etapes": [
+  {"texte": {"fr": "Pose la borne dehors, sous le ciel."}, "dure": 3, "gestes": [
+   {"quand": 0.2, "fait": "pose", "nom": "borne", "id": "magasin", "bloc": [0, 0, 0], "rot": 8}
+  ]},
+  {"texte": {"fr": "Clic droit : choisis tes pièces, dis où livrer, commande."}, "dure": 4, "gestes": [
+   {"quand": 0.4, "fait": "clic", "bouton": "droit", "sur": "borne"},
+   {"quand": 1, "fait": "mot", "sur": "borne", "texte": {"fr": "500 crédits au départ"}, "dure": 2.6},
+   {"quand": 1, "fait": "vue", "loin": 5.4, "en": 2}
+  ]},
+  {"texte": {"fr": "Une minute plus tard, un vaisseau arrive."}, "dure": 4.4, "gestes": [
+   {"quand": 0.2, "fait": "pose", "nom": "vaisseau", "bloc": [0.5, 2, -1.5], "forme": "nexus:block/vaisseau", "taille": 1.6, "depuis": "est", "loin": 9, "en": 2.6},
+   {"quand": 0.2, "fait": "vue", "vers": [0.6, 1.1, -0.7], "loin": 6.4, "tour": -38, "haut": 14, "en": 2}
+  ]},
+  {"texte": {"fr": "Il pose ton colis et repart. Clic droit sur le colis pour l'ouvrir."}, "dure": 5, "gestes": [
+   {"quand": 0.2, "fait": "pose", "nom": "colis", "bloc": [0.5, 0, -1.5], "forme": "nexus:block/colis", "depuis": "haut", "loin": 1.6, "en": 0.9},
+   {"quand": 1.4, "fait": "retire", "noms": ["vaisseau"], "vers": "ouest", "loin": 10, "en": 2},
+   {"quand": 2.6, "fait": "vue", "vers": [0.8, 0.5, -1], "loin": 4, "tour": -34, "haut": 24, "en": 1.4},
+   {"quand": 3.6, "fait": "clic", "bouton": "droit", "sur": "colis"}
+  ]}
+ ]
+}

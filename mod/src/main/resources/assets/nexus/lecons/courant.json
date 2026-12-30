@@ -1,0 +1,43 @@
+{
+ "format": 1,
+ "id": "courant",
+ "theme": "energie",
+ "rang": 1,
+ "image": "moteur-stirling",
+ "titre": {"fr": "Du charbon à la lumière"},
+ "resume": {"fr": "Un foyer, un moteur, un câble : le courant arrive de l'autre côté."},
+ "sujets": ["atelier:foyer", "atelier:moteur-stirling", "atelier:secteur", "nexus:cable", "atelier:coin-energie"],
+ "ensuite": ["soleil", "interrupteur", "fondre"],
+ "sol": {"de": [-1, -1], "a": [4, 2]},
+ "vue": {"vers": [0.6, 0.3, 0.5], "loin": 1.9, "tour": -30, "haut": 22},
+ "etapes": [
+  {"texte": {"fr": "Un foyer, et un moteur Stirling posé dessus."}, "dure": 4, "gestes": [
+   {"quand": 0.2, "fait": "pose", "nom": "foyer", "bloc": [0, 0, 0], "machine": "atelier:coin-energie", "seulement": [0]},
+   {"quand": 1.2, "fait": "pose", "nom": "moteur", "bloc": [0, 0, 0], "machine": "atelier:coin-energie", "seulement": [1], "depuis": "haut"}
+  ]},
+  {"texte": {"fr": "Donne-lui du charbon : le moteur chauffe et produit 500 watts."}, "dure": 4.2, "gestes": [
+   {"quand": 0.3, "fait": "jette", "id": "minecraft:coal", "par": [[0.5, 0.7, -0.5], [0.5, 0.45, -0.1], [0.5, 0.12, 0.38]], "dure": 0.9},
+   {"quand": 1.3, "fait": "allume", "noms": ["foyer", "moteur"], "lueur": "#ff9a4a"},
+   {"quand": 1.4, "fait": "anime", "noms": ["moteur"], "dure": 99}
+  ]},
+  {"texte": {"fr": "Clipse un bion secteur contre lui, et un autre là où tu veux du courant."}, "dure": 4.4, "gestes": [
+   {"quand": 0.3, "fait": "pose", "nom": "s1", "bloc": [0, 0, 0], "machine": "atelier:coin-energie", "seulement": [2], "depuis": "est"},
+   {"quand": 0.8, "fait": "vue", "vers": [1.5, 0.25, 0.5], "loin": 3.7, "tour": -24, "haut": 24, "en": 1.8},
+   {"quand": 2, "fait": "pose", "nom": "s2", "bloc": [0, 0, 0], "machine": "atelier:coin-energie", "seulement": [3]}
+  ]},
+  {"texte": {"fr": "Tends un câble de l'un à l'autre."}, "dure": 3.8, "gestes": [
+   {"quand": 0.3, "fait": "clic", "bouton": "droit", "sur": "s1", "avec": "nexus:cable"},
+   {"quand": 1.2, "fait": "clic", "bouton": "droit", "sur": "s2", "avec": "nexus:cable"},
+   {"quand": 1.5, "fait": "pose", "nom": "cable", "bloc": [0, 0, 0], "machine": "atelier:coin-energie", "seulement": [6], "en": 0.1},
+   {"quand": 1.8, "fait": "allume", "noms": ["s1", "s2"]},
+   {"quand": 1.8, "fait": "courant", "par": [[0.68, 0.08, 0.5], [1.55, 0.015, 0.5], [2.47, 0.05, 0.47]], "dure": 1.8}
+  ]},
+  {"texte": {"fr": "Une batterie garde ce qui n'est pas utilisé. Clipse une lampe dessus : elle brille, même si le feu s'éteint."}, "dure": 5, "gestes": [
+   {"quand": 0, "fait": "vue", "vers": [2.4, 0.12, 0.5], "loin": 1.2, "tour": -26, "haut": 24, "en": 1.6},
+   {"quand": 1, "fait": "pose", "nom": "batterie", "bloc": [0, 0, 0], "machine": "atelier:coin-energie", "seulement": [4], "depuis": "est"},
+   {"quand": 1.8, "fait": "allume", "noms": ["batterie"]},
+   {"quand": 2.2, "fait": "pose", "nom": "lampe", "bloc": [0, 0, 0], "machine": "atelier:coin-energie", "seulement": [5], "depuis": "haut"},
+   {"quand": 3, "fait": "allume", "noms": ["lampe"], "lueur": "#ffe9b8"}
+  ]}
+ ]
+}

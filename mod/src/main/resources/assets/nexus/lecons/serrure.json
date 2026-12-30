@@ -1,0 +1,37 @@
+{
+ "format": 1,
+ "id": "serrure",
+ "theme": "capteurs",
+ "rang": 4,
+ "image": "cadenas",
+ "titre": {"fr": "Un coffre à carte"},
+ "resume": {"fr": "Seule ta carte l'ouvre."},
+ "sujets": ["atelier:cadenas", "atelier:carte-nfc", "nexus:bion_nfc", "atelier:coffre-a-carte"],
+ "ensuite": ["signal", "porte-seule"],
+ "sol": {"de": [-1, -2], "a": [2, 2]},
+ "vue": {"vers": [0.5, 0.2, 0.2], "loin": 1.5, "tour": -146, "haut": 24},
+ "etapes": [
+  {"texte": {"fr": "Pose un cadenas dans un cubion, son pêne contre le coffre : il est fermé."}, "dure": 4.6, "gestes": [
+   {"quand": 0.1, "fait": "pose", "nom": "coffre", "bloc": [0, 0, -1], "jeu": "minecraft:chest"},
+   {"quand": 1, "fait": "pose", "nom": "cage", "bloc": [0, 0, 0], "machine": "atelier:coffre-a-carte", "seulement": [0]},
+   {"quand": 1.8, "fait": "pose", "nom": "cad", "bloc": [0, 0, 0], "machine": "atelier:coffre-a-carte", "seulement": [1], "depuis": "sud"},
+   {"quand": 2.7, "fait": "entoure", "sur": "coffre", "couleur": "#ff6a5a", "dure": 1.6}
+  ]},
+  {"texte": {"fr": "Un bion NFC dessus : c'est le lecteur."}, "dure": 3.2, "gestes": [
+   {"quand": 0.3, "fait": "pose", "nom": "nfc", "bloc": [0, 0, 0], "machine": "atelier:coffre-a-carte", "seulement": [2], "depuis": "haut"}
+  ]},
+  {"texte": {"fr": "Accroupi, présente ta carte : il l'apprend. Il n'obéit plus qu'à elle."}, "dure": 4.4, "gestes": [
+   {"quand": 0, "fait": "vue", "vers": [0.5, 0.14, 0.1], "loin": 0.95, "tour": -150, "haut": 34, "en": 1.2},
+   {"quand": 1.2, "fait": "clic", "bouton": "droit", "sur": "nfc", "avec": "atelier:carte-nfc"},
+   {"quand": 1.2, "fait": "touche", "texte": "Accroupi", "cle": "key.sneak", "ou": [0.5, 0.3, 0.05], "dure": 1.8},
+   {"quand": 1.8, "fait": "allume", "noms": ["nfc"], "lueur": "#8fe6b0"}
+  ]},
+  {"texte": {"fr": "Un bip de la carte : la cage s'allume, le coffre s'ouvre."}, "dure": 4.6, "gestes": [
+   {"quand": 0, "fait": "eteint", "noms": ["nfc"]},
+   {"quand": 0, "fait": "vue", "vers": [0.5, 0.2, 0.2], "loin": 1.5, "tour": -146, "haut": 24, "en": 1.2},
+   {"quand": 1.2, "fait": "clic", "bouton": "droit", "sur": "nfc", "avec": "atelier:carte-nfc"},
+   {"quand": 1.7, "fait": "allume", "noms": ["nfc", "cage", "cad"], "lueur": "#8fe6b0"},
+   {"quand": 2, "fait": "entoure", "sur": "coffre", "couleur": "#8fe6b0", "dure": 1.8}
+  ]}
+ ]
+}

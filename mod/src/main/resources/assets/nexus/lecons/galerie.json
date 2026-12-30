@@ -1,0 +1,48 @@
+{
+ "format": 1,
+ "id": "galerie",
+ "theme": "fabriquer",
+ "rang": 7,
+ "image": "face-foreuse-diamant",
+ "titre": {"fr": "Creuser une galerie"},
+ "resume": {"fr": "Une foreuse sur tuyau pose son chemin et avance."},
+ "sujets": ["atelier:face-foreuse-diamant", "atelier:foreuse-de-galerie", "nexus:face_batterie"],
+ "ensuite": ["cubion-tuyau", "trier"],
+ "sol": {"de": [-1, -2], "a": [6, 3]},
+ "vue": {"vers": [1.4, 0.6, 0.5], "loin": 4.2, "tour": -34, "haut": 22},
+ "etapes": [
+  {"texte": {"fr": "Un cubion sur son tuyau, une foreuse devant, des batteries sur les côtés."}, "dure": 5, "gestes": [
+   {"quand": 0.1, "fait": "pose", "nom": "t0", "bloc": [0, 0, 0], "machine": "atelier:foreuse-de-galerie", "seulement": [0]},
+   {"quand": 0.4, "fait": "pose", "nom": "t1", "bloc": [0, 0, 0], "machine": "atelier:foreuse-de-galerie", "seulement": [1]},
+   {"quand": 1, "fait": "pose", "nom": "cage", "bloc": [0, 0, 0], "machine": "atelier:foreuse-de-galerie", "seulement": [3], "depuis": "haut"},
+   {"quand": 1.6, "fait": "pose", "nom": "f", "bloc": [0, 0, 0], "machine": "atelier:foreuse-de-galerie", "seulement": [4, 5, 6, 7, 8, 9], "un_par_un": 0.2},
+   {"quand": 3.2, "fait": "allume", "noms": ["f"]}
+  ]},
+  {"texte": {"fr": "Clic droit sur la foreuse avec des tuyaux : c'est sa réserve."}, "dure": 4, "gestes": [
+   {"quand": 0, "fait": "vue", "vers": [0.5, 0.5, 0.5], "loin": 1.5, "tour": -30, "haut": 20, "en": 1.2},
+   {"quand": 1.1, "fait": "clic", "bouton": "droit", "sur": "f", "avec": "nexus:tuyau"},
+   {"quand": 1.7, "fait": "jette", "id": "nexus:tuyau", "par": [[0.5, 0.9, -0.2], [0.55, 0.55, 0.5]], "dure": 0.8, "petit": true}
+  ]},
+  {"texte": {"fr": "Elle casse, pose un tuyau, avance d'un bloc, et recommence."}, "dure": 7, "gestes": [
+   {"quand": 0, "fait": "vue", "vers": [2.2, 0.6, 0.5], "loin": 5.2, "tour": -38, "haut": 24, "en": 1.2},
+   {"quand": 0.2, "fait": "pose", "nom": "r1", "bloc": [2, 0, 0], "jeu": "minecraft:stone"},
+   {"quand": 0.35, "fait": "pose", "nom": "r2", "bloc": [3, 0, 0], "jeu": "minecraft:iron_ore"},
+   {"quand": 0.5, "fait": "pose", "nom": "r3", "bloc": [4, 0, 0], "jeu": "minecraft:stone"},
+   {"quand": 1.2, "fait": "bouge", "noms": ["cage", "f"], "de": [1, 0, 0], "en": 0.8},
+   {"quand": 2.1, "fait": "eclats", "ou": [1.95, 0.5, 0.5], "couleur": "#8c8e92", "dure": 1},
+   {"quand": 3, "fait": "retire", "noms": ["r1"], "vers": "bas", "loin": 0, "en": 0.1},
+   {"quand": 3.1, "fait": "pose", "nom": "t2", "bloc": [1, 0, 0], "machine": "atelier:foreuse-de-galerie", "seulement": [1], "depuis": "ouest", "loin": 0.4},
+   {"quand": 3.6, "fait": "bouge", "noms": ["cage", "f"], "de": [1, 0, 0], "en": 0.8},
+   {"quand": 4.5, "fait": "eclats", "ou": [2.95, 0.5, 0.5], "couleur": "#c99a7a", "dure": 1},
+   {"quand": 5.4, "fait": "retire", "noms": ["r2"], "vers": "bas", "loin": 0, "en": 0.1},
+   {"quand": 5.5, "fait": "pose", "nom": "t3", "bloc": [2, 0, 0], "machine": "atelier:foreuse-de-galerie", "seulement": [1], "depuis": "ouest", "loin": 0.4},
+   {"quand": 6, "fait": "bouge", "noms": ["cage", "f"], "de": [1, 0, 0], "en": 0.8}
+  ]},
+  {"texte": {"fr": "Pleine, ou à court de courant, elle revient au départ se vider dans un coffre, puis repart."}, "dure": 5.6, "gestes": [
+   {"quand": 0.2, "fait": "pose", "nom": "coffre", "bloc": [-1, 0, 0], "jeu": "minecraft:chest"},
+   {"quand": 1, "fait": "bouge", "noms": ["cage", "f"], "de": [-3, 0, 0], "en": 2},
+   {"quand": 3.1, "fait": "jette", "id": "minecraft:raw_iron", "par": [[0.4, 0.5, 0.5], [-0.4, 0.7, 0.5]], "dure": 0.8, "petit": true},
+   {"quand": 4.2, "fait": "bouge", "noms": ["cage", "f"], "de": [2, 0, 0], "en": 1.2}
+  ]}
+ ]
+}

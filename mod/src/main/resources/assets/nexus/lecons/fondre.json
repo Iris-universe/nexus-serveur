@@ -1,0 +1,42 @@
+{
+ "format": 1,
+ "id": "fondre",
+ "theme": "fabriquer",
+ "rang": 3,
+ "image": "face-four",
+ "titre": {"fr": "Fondre en route"},
+ "resume": {"fr": "Le minerai passe sur le four et repart en lingots."},
+ "sujets": ["atelier:face-four", "minecraft:furnace", "minecraft:blast_furnace"],
+ "ensuite": ["trier", "petite-mine", "courant"],
+ "sol": {"de": [-1, -1], "a": [2, 2]},
+ "vue": {"vers": [0.45, 0.09, 0.35], "loin": 1.25, "tour": 40, "haut": 30},
+ "etapes": [
+  {"texte": {"fr": "Une voie de tapis roulants."}, "dure": 3.6, "gestes": [
+   {"quand": 0.1, "fait": "pose", "nom": "c0", "bloc": [0, 0, 0], "id": "cubion", "c": [24, 0, 0], "rot": 8},
+   {"quand": 0.6, "fait": "pose", "nom": "t0", "bloc": [0, 0, 0], "id": "atelier:face-tapis", "c": [24, 7, 0], "rot": 4, "depuis": "haut"},
+   {"quand": 0.25, "fait": "pose", "nom": "c1", "bloc": [0, 0, 0], "id": "cubion", "c": [24, 0, 8], "rot": 8},
+   {"quand": 0.75, "fait": "pose", "nom": "t1", "bloc": [0, 0, 0], "id": "atelier:face-tapis", "c": [24, 7, 8], "rot": 4, "depuis": "haut"},
+   {"quand": 0.4, "fait": "pose", "nom": "c2", "bloc": [0, 0, 0], "id": "cubion", "c": [24, 0, 16], "rot": 8},
+   {"quand": 0.5499999999999999, "fait": "pose", "nom": "c3", "bloc": [0, 0, 0], "id": "cubion", "c": [24, 0, 24], "rot": 8},
+   {"quand": 1.0499999999999998, "fait": "pose", "nom": "t3", "bloc": [0, 0, 0], "id": "atelier:face-tapis", "c": [24, 7, 24], "rot": 4, "depuis": "haut"},
+   {"quand": 0.7, "fait": "pose", "nom": "c4", "bloc": [0, 0, 0], "id": "cubion", "c": [24, 0, 32], "rot": 8},
+   {"quand": 1.2, "fait": "pose", "nom": "t4", "bloc": [0, 0, 0], "id": "atelier:face-tapis", "c": [24, 7, 32], "rot": 4, "depuis": "haut"}
+  ]},
+  {"texte": {"fr": "Au milieu, une face four à la place d'un tapis."}, "dure": 3.4, "gestes": [
+   {"quand": 0.3, "fait": "pose", "nom": "four", "bloc": [0, 0, 0], "id": "atelier:face-four", "c": [24, 7, 16], "rot": 4, "depuis": "haut"},
+   {"quand": 1.2, "fait": "entoure", "sur": "four", "dure": 1.6}
+  ]},
+  {"texte": {"fr": "Il prend 600 watts : deux batteries."}, "dure": 3.8, "gestes": [
+   {"quand": 0.3, "fait": "pose", "nom": "b1", "bloc": [0, 0, 0], "id": "atelier:batterie", "c": [32, 0, 16], "rot": 8, "depuis": "est"},
+   {"quand": 0.7, "fait": "pose", "nom": "b2", "bloc": [0, 0, 0], "id": "atelier:batterie", "c": [32, 0, 20], "rot": 8, "depuis": "est"},
+   {"quand": 1.5, "fait": "allume", "noms": ["b1", "b2", "t0", "t1", "t3", "t4", "four"]},
+   {"quand": 1.5, "fait": "allume", "noms": ["four"], "lueur": "#ff8a3a"}
+  ]},
+  {"texte": {"fr": "Deux secondes par lingot. Ce qui ne fond pas passe sans s'arrêter."}, "dure": 6, "gestes": [
+   {"quand": 0.3, "fait": "jette", "id": "minecraft:raw_iron", "par": [[0.44, 0.17, 0.02], [0.44, 0.165, 0.31]], "dure": 0.8, "petit": true},
+   {"quand": 1.2, "fait": "eclats", "ou": [0.44, 0.18, 0.31], "couleur": "#ff9a4a", "dure": 1.4},
+   {"quand": 2.9, "fait": "jette", "id": "minecraft:iron_ingot", "par": [[0.44, 0.165, 0.31], [0.44, 0.165, 0.62]], "dure": 0.8, "petit": true},
+   {"quand": 3.7, "fait": "jette", "id": "minecraft:oak_planks", "par": [[0.44, 0.17, 0.02], [0.44, 0.165, 0.62]], "dure": 1.7, "petit": true}
+  ]}
+ ]
+}

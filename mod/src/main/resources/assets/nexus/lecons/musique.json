@@ -1,0 +1,34 @@
+{
+ "format": 1,
+ "id": "musique",
+ "theme": "lumiere",
+ "rang": 3,
+ "image": "bion-musique",
+ "titre": {"fr": "Une chaîne hi-fi"},
+ "resume": {"fr": "Tends-lui un disque, et montre-lui des haut-parleurs."},
+ "sujets": ["atelier:bion-musique", "atelier:face-hp", "atelier:caisson", "atelier:haut-parleur", "atelier:chaine-hifi", "minecraft:jukebox"],
+ "ensuite": ["mur-ecran", "signal"],
+ "sol": {"de": [-1, -1], "a": [2, 2]},
+ "vue": {"vers": [0.5, 0.1, 0.5], "loin": 1, "tour": -24, "haut": 16},
+ "etapes": [
+  {"texte": {"fr": "Deux haut-parleurs, un caisson de chaque côté."}, "dure": 4.2, "gestes": [
+   {"quand": 0.1, "fait": "pose", "nom": "bas", "bloc": [0, 0, 0], "machine": "atelier:chaine-hifi", "seulement": [1, 2, 3, 4], "un_par_un": 0.2},
+   {"quand": 1.4, "fait": "pose", "nom": "c1", "bloc": [0, 0, 0], "machine": "atelier:chaine-hifi", "seulement": [0], "depuis": "ouest"},
+   {"quand": 1.8, "fait": "pose", "nom": "c2", "bloc": [0, 0, 0], "machine": "atelier:chaine-hifi", "seulement": [5], "depuis": "est"}
+  ]},
+  {"texte": {"fr": "Des matrices dessus : elles montreront ce que tu entends."}, "dure": 4, "gestes": [
+   {"quand": 0, "fait": "vue", "vers": [0.5, 0.15, 0.5], "loin": 1.1, "en": 1.2},
+   {"quand": 0.4, "fait": "pose", "nom": "leds", "bloc": [0, 0, 0], "machine": "atelier:chaine-hifi", "seulement": [6, 7, 8, 9, 10, 11, 12, 13], "un_par_un": 0.2}
+  ]},
+  {"texte": {"fr": "Un bion musique tout en haut. Clic droit avec un disque : il le copie et te le laisse."}, "dure": 4.6, "gestes": [
+   {"quand": 0.3, "fait": "pose", "nom": "lit", "bloc": [0, 0, 0], "machine": "atelier:chaine-hifi", "seulement": [14], "depuis": "haut"},
+   {"quand": 1.6, "fait": "clic", "bouton": "droit", "sur": "lit", "avec": "minecraft:music_disc_cat"},
+   {"quand": 2.2, "fait": "allume", "noms": ["lit", "leds", "bas"]},
+   {"quand": 2.2, "fait": "allume", "noms": ["leds"], "lueur": "#8f7bff"}
+  ]},
+  {"texte": {"fr": "Un haut-parleur porte à 32 blocs. Avec un caisson, 64."}, "dure": 4, "gestes": [
+   {"quand": 0, "fait": "vue", "tour": 20, "haut": 12, "en": 2.4},
+   {"quand": 0.8, "fait": "mot", "sur": "c1", "texte": {"fr": "64 blocs"}, "dure": 2.4}
+  ]}
+ ]
+}

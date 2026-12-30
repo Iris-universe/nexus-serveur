@@ -1,0 +1,37 @@
+{
+ "format": 1,
+ "id": "turbine",
+ "theme": "porter",
+ "rang": 2,
+ "image": "turbine-saut",
+ "titre": {"fr": "Sauter deux fois"},
+ "resume": {"fr": "Une turbine dans le dos, et de quoi la nourrir d'un coup."},
+ "sujets": ["atelier:turbine-saut", "atelier:supercondo", "atelier:dynamo-genou"],
+ "ensuite": ["tenue"],
+ "sol": {"de": [-2, -2], "a": [3, 3]},
+ "vue": {"vers": [0.5, 0.4, 0.5], "loin": 1.8, "tour": -150, "haut": 14},
+ "etapes": [
+  {"texte": {"fr": "Clipse une turbine de saut dans le dos de ta veste, avec une batterie."}, "dure": 4.4, "gestes": [
+   {"quand": 0.1, "fait": "pose", "nom": "veste", "bloc": [0, 0, 0], "machine": "atelier:tenue-complete", "seulement": [0]},
+   {"quand": 0.9, "fait": "pose", "nom": "turb", "bloc": [0, 0, 0], "machine": "atelier:tenue-complete", "seulement": [13, 14], "un_par_un": 0.4, "depuis": "sud"},
+   {"quand": 2, "fait": "pose", "nom": "bat", "bloc": [0, 0, 0], "machine": "atelier:tenue-complete", "seulement": [1], "depuis": "nord"}
+  ]},
+  {"texte": {"fr": "Un saut prend mille joules d'un coup. Trois supercondensateurs les donnent."}, "dure": 4.6, "gestes": [
+   {"quand": 0, "fait": "vue", "vers": [1.4, 0.35, 0.5], "loin": 1.9, "tour": -150, "haut": 14, "en": 1.4},
+   {"quand": 0.6, "fait": "pose", "nom": "pant", "bloc": [0, 0, 0], "machine": "atelier:tenue-complete", "seulement": [18]},
+   {"quand": 1.6, "fait": "pose", "nom": "sc", "bloc": [0, 0, 0], "machine": "atelier:tenue-complete", "seulement": [24, 25, 26], "un_par_un": 0.35, "depuis": "sud"},
+   {"quand": 3, "fait": "allume", "noms": ["sc", "turb"]}
+  ]},
+  {"texte": {"fr": "Saute, puis saute encore en l'air."}, "dure": 5, "gestes": [
+   {"quand": 0, "fait": "retire", "noms": ["veste", "turb", "bat", "pant", "sc"], "vers": "haut", "loin": 0.4, "en": 0.5},
+   {"quand": 0, "fait": "vue", "vers": [0.5, 1.6, 0.5], "loin": 6.4, "tour": -40, "haut": 6, "en": 1.2},
+   {"quand": 0.7, "fait": "pose", "nom": "joueur", "bloc": [0, 0, 0], "forme": "joueur", "en": 0.3},
+   {"quand": 1.2, "fait": "touche", "texte": "Espace", "cle": "key.jump", "ou": [0.5, 0.2, 0], "dure": 1},
+   {"quand": 1.5, "fait": "bouge", "noms": ["joueur"], "de": [0, 1.1, 0], "en": 0.5},
+   {"quand": 2.1, "fait": "touche", "texte": "Espace", "cle": "key.jump", "ou": [0.5, 0.2, 0], "dure": 1},
+   {"quand": 2.2, "fait": "eclats", "ou": [0.5, 1.2, 0.6], "couleur": "#dfefff", "dure": 0.8},
+   {"quand": 2.2, "fait": "bouge", "noms": ["joueur"], "de": [0, 1.4, 0], "en": 0.6},
+   {"quand": 3.1, "fait": "bouge", "noms": ["joueur"], "de": [0, -2.5, 0], "en": 1.2}
+  ]}
+ ]
+}

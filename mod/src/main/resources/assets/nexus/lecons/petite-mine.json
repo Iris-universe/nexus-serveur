@@ -1,0 +1,43 @@
+{
+ "format": 1,
+ "id": "petite-mine",
+ "theme": "fabriquer",
+ "rang": 1,
+ "image": "face-foreuse",
+ "titre": {"fr": "Une mine qui se vide toute seule"},
+ "resume": {"fr": "Une foreuse, un tapis, un coffre. Tu n'as plus rien à faire."},
+ "sujets": ["atelier:face-foreuse", "atelier:face-tapis", "atelier:batterie", "atelier:petite-mine"],
+ "ensuite": ["trier", "fondre", "galerie"],
+ "sol": {"de": [-1, -2], "a": [2, 3]},
+ "vue": {"vers": [0.5, 0.25, 0.5], "loin": 2.6, "tour": 40, "haut": 26},
+ "etapes": [
+  {"texte": {"fr": "Aligne des cubions, un tapis roulant sur chacun. Ils ne font plus qu'une voie."}, "dure": 4.6, "gestes": [
+   {"quand": 0.2, "fait": "pose", "nom": "voie", "bloc": [0, 0, 0], "machine": "atelier:petite-mine", "seulement": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], "un_par_un": 0.16}
+  ]},
+  {"texte": {"fr": "Au bout, une face foreuse, collée à la roche."}, "dure": 4.8, "gestes": [
+   {"quand": 2.6, "fait": "pose", "nom": "roche", "bloc": [0, 0, -1], "jeu": "minecraft:stone", "depuis": "nord", "loin": 0.6},
+   {"quand": 1.1, "fait": "pose", "nom": "foreuse", "bloc": [0, 0, 0], "machine": "atelier:petite-mine", "seulement": [16], "depuis": "nord", "loin": 0.25},
+   {"quand": 0, "fait": "vue", "vers": [0.5, 0.12, 0.15], "loin": 1.3, "tour": 36, "haut": 20, "en": 1.1},
+   {"quand": 1.9, "fait": "vue", "vers": [0.5, 0.3, 0.1], "loin": 3.4, "tour": 106, "haut": 24, "en": 1.5}
+  ]},
+  {"texte": {"fr": "À l'autre bout, un coffre."}, "dure": 3.4, "gestes": [
+   {"quand": 0, "fait": "vue", "vers": [0.5, 0.35, 0.55], "loin": 4.1, "tour": 74, "haut": 27, "en": 1.4},
+   {"quand": 0.8, "fait": "pose", "nom": "coffre", "bloc": [0, 0, 1], "jeu": "minecraft:chest"}
+  ]},
+  {"texte": {"fr": "Deux batteries, et ça démarre."}, "dure": 3.4, "gestes": [
+   {"quand": 0.2, "fait": "pose", "nom": "b1", "bloc": [0, 0, 0], "machine": "atelier:petite-mine", "seulement": [17], "depuis": "est"},
+   {"quand": 0.6, "fait": "pose", "nom": "b2", "bloc": [0, 0, 0], "machine": "atelier:petite-mine", "seulement": [18], "depuis": "est"},
+   {"quand": 1.3, "fait": "allume", "noms": ["b1", "b2", "foreuse", "voie"]},
+   {"quand": 1.4, "fait": "anime", "noms": ["foreuse"], "dure": 99}
+  ]},
+  {"texte": {"fr": "Elle casse, le tapis emmène, le coffre se remplit. Même quand tu es loin."}, "dure": 7, "gestes": [
+   {"quand": 0.8, "fait": "eclats", "ou": [0.5, 0.2, -0.04], "couleur": "#8c8e92", "dure": 1.4},
+   {"quand": 1.2, "fait": "retire", "noms": ["roche"], "vers": "bas", "loin": 0, "en": 0.3},
+   {"quand": 1.3, "fait": "jette", "id": "minecraft:cobblestone", "par": [[0.44, 0.17, 0.06], [0.44, 0.165, 1.02], [0.5, 0.5, 1.4]], "dure": 2.6, "petit": true},
+   {"quand": 2.4, "fait": "pose", "nom": "roche2", "bloc": [0, 0, -1], "jeu": "minecraft:copper_ore", "depuis": "nord", "loin": 0.4},
+   {"quand": 3.4, "fait": "eclats", "ou": [0.5, 0.2, -0.04], "couleur": "#c8693f", "dure": 1.2},
+   {"quand": 4, "fait": "retire", "noms": ["roche2"], "vers": "bas", "loin": 0, "en": 0.3},
+   {"quand": 4.1, "fait": "jette", "id": "minecraft:raw_copper", "par": [[0.44, 0.17, 0.06], [0.44, 0.165, 1.02], [0.5, 0.5, 1.4]], "dure": 2.6, "petit": true}
+  ]}
+ ]
+}

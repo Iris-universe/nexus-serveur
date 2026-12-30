@@ -54,7 +54,7 @@ public record Montage(List<Point> accroches, List<Point> prises, boolean creux, 
     // --- le calcul, le même dans le monde, dans les mains, chez le joueur et sur le serveur ---------------------------------------
     /** Une accroche d'une pièce posée : le point en mm dans le bloc, et sa direction. */
     record Place(Posee sur, Point accroche, double x, double y, double z, Direction vers) { /** Où tombe son détrompeur, si elle en a un. */ Direction cran() { return accroche.cran == null ? null : Rot.tourner(sur.pose.rot(), accroche.cran); } }
-    static double[] point(Pose p, Point a) {
+    public static double[] point(Pose p, Point a) {
         int[] t = p.bion().enMm(); double[] v = Rot.tourner(p.rot(), a.x - t[0] / 2.0, a.y - t[1] / 2.0, a.z - t[2] / 2.0); var c = p.boite().getCenter();
         return new double[]{c.x * 1024 + v[0], c.y * 1024 + v[1], c.z * 1024 + v[2]};
     }

@@ -20,7 +20,7 @@ import nexus.*;
 public final class Electricite {
     /** Un câble pend un peu ; chaque machine dessine sa moitié, donc il se voit même si l'autre bout est loin. */
     private static final int SEG = 7; private static final float R = .016f;
-    private static Vec3 point(Vec3 a, Vec3 b, double t) { double l = a.distanceTo(b); return a.lerp(b, t).add(0, -4 * t * (1 - t) * Math.min(1.6, .012 * l * l + .02 * l), 0); }
+    static Vec3 point(Vec3 a, Vec3 b, double t) { double l = a.distanceTo(b); return a.lerp(b, t).add(0, -4 * t * (1 - t) * Math.min(1.6, .012 * l * l + .02 * l), 0); }
     /** Il pend jusqu'au sol, pas dedans : entre deux bions posés, il traîne dessus. droit : le même point si le câble était tendu. */
     private static Vec3 pose(Level l, Vec3 droit, Vec3 q) {
         for (BlockPos.MutableBlockPos c = BlockPos.containing(droit).mutable(); c.getY() >= Math.floor(q.y - R); c.move(net.minecraft.core.Direction.DOWN)) {

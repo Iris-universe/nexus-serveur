@@ -1,0 +1,41 @@
+{
+ "format": 1,
+ "id": "imprimer",
+ "theme": "fabriquer",
+ "rang": 4,
+ "image": "tete",
+ "titre": {"fr": "Monter une imprimante"},
+ "resume": {"fr": "Une tête, de quoi la bouger, du plastique, du courant."},
+ "sujets": ["atelier:tete", "atelier:bobine", "atelier:cadre-448", "atelier:plateau-224", "atelier:poutre-448", "atelier:portique-352", "atelier:imprimante-cubion"],
+ "ensuite": ["etabli", "souder"],
+ "sol": {"de": [-1, -1], "a": [2, 2]},
+ "vue": {"vers": [0.5, 0.22, 0.5], "loin": 1.5, "tour": -28, "haut": 20},
+ "etapes": [
+  {"texte": {"fr": "Un cadre, et un plateau qui avance."}, "dure": 3.8, "gestes": [
+   {"quand": 0.1, "fait": "pose", "nom": "cadre", "bloc": [0, 0, 0], "machine": "atelier:imprimante-cubion", "seulement": [0]},
+   {"quand": 1.2, "fait": "pose", "nom": "plat", "bloc": [0, 0, 0], "machine": "atelier:imprimante-cubion", "seulement": [1], "depuis": "nord"}
+  ]},
+  {"texte": {"fr": "Une poutre qui monte, et la tête d'impression dessus."}, "dure": 3.8, "gestes": [
+   {"quand": 0.2, "fait": "pose", "nom": "poutre", "bloc": [0, 0, 0], "machine": "atelier:imprimante-cubion", "seulement": [2], "depuis": "haut"},
+   {"quand": 1.2, "fait": "pose", "nom": "tete", "bloc": [0, 0, 0], "machine": "atelier:imprimante-cubion", "seulement": [3], "depuis": "nord"}
+  ]},
+  {"texte": {"fr": "Une bobine : sa couleur sera celle de la pièce. Un bion secteur, pour le câble."}, "dure": 4.2, "gestes": [
+   {"quand": 0.2, "fait": "pose", "nom": "bobine", "bloc": [0, 0, 0], "machine": "atelier:imprimante-cubion", "seulement": [4], "depuis": "est"},
+   {"quand": 1.2, "fait": "pose", "nom": "sect", "bloc": [0, 0, 0], "machine": "atelier:imprimante-cubion", "seulement": [5], "depuis": "est"},
+   {"quand": 2, "fait": "pose", "nom": "fil", "bloc": [0, 0, 0], "cable": [[0.78, 0.072, 0.42], [1.9, 0.072, 0.3]], "en": 0.1},
+   {"quand": 2.2, "fait": "allume", "noms": ["sect", "tete"]}
+  ]},
+  {"texte": {"fr": "Clic droit sur la tête : choisis un de tes plans, ou un fichier STL à toi."}, "dure": 4.2, "gestes": [
+   {"quand": 0.6, "fait": "clic", "bouton": "droit", "sur": "tete"},
+   {"quand": 0, "fait": "vue", "vers": [0.5, 0.16, 0.48], "loin": 0.95, "tour": -24, "haut": 20, "en": 1.4},
+   {"quand": 1.4, "fait": "allume", "noms": ["tete", "plat"], "lueur": "#ffb070"}
+  ]},
+  {"texte": {"fr": "Elle travaille couche par couche. Va faire autre chose."}, "dure": 5, "gestes": [
+   {"quand": 0.2, "fait": "anime", "noms": ["tete", "plat"], "dure": 99},
+   {"quand": 0.2, "fait": "bouge", "noms": ["tete"], "de": [0.05, 0, 0], "en": 0.8},
+   {"quand": 1.1, "fait": "bouge", "noms": ["tete"], "de": [-0.1, 0, 0], "en": 1},
+   {"quand": 2.2, "fait": "bouge", "noms": ["tete"], "de": [0.05, 0, 0], "en": 0.8},
+   {"quand": 0.6, "fait": "pose", "nom": "piece", "bloc": [0, 0, 0], "id": "atelier:coque-bion", "c": [30, 7, 30], "rot": 8, "depuis": "bas", "loin": 0.05, "en": 3.4}
+  ]}
+ ]
+}
