@@ -123,10 +123,10 @@ def pas(x, z, tol=.12):
         if math.dist(p, p2) < .002: break
         p2 = p
     return math.hypot(x - p[0], z - p[2]) <= tol + .1
-def aller(x, y, z, tol=.1):
-    """Il y va à pied. Vraiment coincé : d'un coup, et c'est noté."""
+def aller(x, y, z, tol=.1, tant_pis=False):
+    """Il y va à pied. Vraiment coincé : d'un coup, et c'est noté (tant_pis : il renonce)."""
     but = (math.floor(x), math.floor(y + .01), math.floor(z))
-    for essai in range(6):
+    for essai in range(3 if tant_pis else 6):
         if essai > 1: sortir(); time.sleep(2 * essai)   # le jeu rame peut-être : il attend un peu et réessaie
         p = ou()
         if droit(p, (x, y, z)):
@@ -142,6 +142,7 @@ def aller(x, y, z, tol=.1):
         else:
             if pas(x, z, tol): return
         c = pied(); zone(c[0] - 2, c[0] + 2, c[1] - 1, c[1] + 2, c[2] - 2, c[2] + 2)
+    if tant_pis: return
     AIDES.append(f"déplacé d'un coup vers {but}"); print("   coincé :", AIDES[-1], "depuis", ou(), flush=True); r(f"tp Essai {x} {y} {z}"); time.sleep(.3)
 
 # --- regarder, casser, poser ----------------------------------------------------------------------------------------------------------------------------
@@ -231,7 +232,7 @@ def ramasser(rayon_=6):
         if len(p) < 3: return
         c = (math.floor(p[0]), round(p[1]), math.floor(p[2]))
         if not debout(c): return
-        aller(*(min(max(p[i], c[i] + .35), c[i] + .65) if i != 1 else c[1] for i in range(3)), .3); time.sleep(.25)   # au ras d'un trou, il ne passe pas : au milieu
+        aller(*(min(max(p[i], c[i] + .35), c[i] + .65) if i != 1 else c[1] for i in range(3)), .3, True); time.sleep(.25)   # au ras d'un trou, il ne passe pas : au milieu
 
 # --- le sac -------------------------------------------------------------------------------------------------------------------------------------------------
 def tout():
