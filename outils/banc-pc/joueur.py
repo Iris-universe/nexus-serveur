@@ -287,10 +287,11 @@ def degager(cases):
     """Enlever ce qui gêne là : du feuillage, une motte de trop."""
     for c in sorted(map(tuple, cases), key=lambda c: c[1]):
         if not plein(c): continue
-        la = joignables(c); v = [k + .5 for k in c]
-        q = next((q for q in places(c, 3) if tuple(math.floor(k + .01) for k in q) in la and any(math.dist(oeil(q), t) < 4.2 and rayon(oeil(q), t)[0] == c for t in points(c))), None)
-        if q: aller(*q, .2)
-        main_vide(); casser(c) or print("   pas dégagé", c, nom(*c))
+        la = joignables(c); l = [q for q in places(c, 3) if tuple(math.floor(k + .01) for k in q) in la and any(math.dist(oeil(q), t) < 4.2 and rayon(oeil(q), t)[0] == c for t in points(c))]
+        for q in l[:6]:   # d'un autre côté, si d'ici ça ne va pas
+            aller(*q, .15); main_vide()
+            if casser(c): break
+        else: print("   pas dégagé", c, nom(*c))
 def terre(n, cases):
     """Creuser la terre du dessus, n mottes."""
     for c in cases:

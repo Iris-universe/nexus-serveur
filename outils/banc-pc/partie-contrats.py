@@ -22,13 +22,24 @@ def choix():
     r("save-all"); time.sleep(.3); t = nbt(gzip.decompress((Path(B.L) / "serveur/world/data/nexus_contrats.dat").read_bytes())); return next(iter(t["data"]["dossiers"]), {}).get("choix", "")
 def etape(n): c = credits(); print(f"{(tick() - T0) / 1200:5.1f} min  {n}   [{c} cr, {c - DERNIER[0]:+d} ; vie {vivant():.0f}]", flush=True); DERNIER[0] = c
 def photo(n): H.photo(n)
+def attendre(quoi, secondes=3):
+    """Jusqu'à ce que ce soit vrai : la machine d'essai a ses lenteurs."""
+    t = time.time()
+    while not quoi():
+        if time.time() - t > secondes: return False
+        time.sleep(.1)
+    return True
 def borne():
-    veille(); aller(*ici(-2.4, 0, -1.5)); main_vide(); H.vers(OX - 3, OY + .5, OZ - 1.5); time.sleep(.15); o("utilise"); time.sleep(.5)
-    if ecran() == "jeu": raise SystemExit("la borne ne s'ouvre pas")
+    for _ in range(4):   # un clic se perd : il reclique
+        veille(); aller(*ici(-2.4, 0, -1.5)); main_vide(); H.vers(OX - 3, OY + .5, OZ - 1.5); time.sleep(.2); o("utilise")
+        if attendre(lambda: ecran() != "jeu"): time.sleep(.3); return
+    photo("borne-fermee"); raise SystemExit("la borne ne s'ouvre pas")
 def offres(): return [c["id"] for c in CONTRATS if c["id"] not in FAITS_ and all(a in FAITS_ for a in c.get("apres", []))]
 def prendre(id):
-    if choix() == id: return
-    borne(); o(f"clic 810 {410 + 86 * offres().index(id)}"); time.sleep(.3); photo(f"{id}-pris"); o("clic 1186 682"); time.sleep(.4); sortir(); assert choix() == id, f"{id} : pas pris"; etape(f"« {id} » pris")
+    for _ in range(3):
+        if choix() == id: etape(f"« {id} » pris"); return
+        borne(); o(f"clic 810 {410 + 86 * offres().index(id)}"); time.sleep(.4); photo(f"{id}-pris"); o("clic 1186 682"); time.sleep(.5); sortir()
+    assert choix() == id, f"{id} : pas pris"; etape(f"« {id} » pris")
 def acheter(*noms, ensemble=None):
     borne(); o("clic 755 342"); time.sleep(.3)
     for n in noms: o("clic 750 382"); H.x("xdotool key --clearmodifiers ctrl+a; xdotool type " + repr(n).replace("'", '"')); time.sleep(.4); o("clic 730 465"); time.sleep(.15)
@@ -149,7 +160,7 @@ def mine():
             if not plein(ici(*c)): veille(); poser(ici(*c), "dirt")
         relire(*[ici(*c) for c in CANAL + VIDES]); trous = [c for c in CANAL if not plein(ici(*c))]
         degager([ici(*c) for c in VIDES])
-        if not trous: break
+        if not trous and not any(plein(ici(*c)) for c in VIDES): break
         print("   trous dans le canal", trous); ramasser(5); terre(len(trous), MOTTES)
     else: etape("« mine » PAS livré : canal troué"); return False   # on ne verse pas de lave là-dedans
     veille(); print("   eau", puiser("water", 60, 90, 61, 65, -45, -25)); print("   lave", puiser("lava", 60, 90, 60, 65, -32, -15)); etape("un seau d'eau, un seau de lave"); print("  ", poser(ici(2, 1, -1), "water_bucket", haut=True), poser(ici(-1, 1, -1), "lava_bucket", haut=True)); photo("mine-canal")
