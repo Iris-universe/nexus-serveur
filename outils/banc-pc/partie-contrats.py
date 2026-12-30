@@ -40,10 +40,11 @@ def prendre(id):
         if choix() == id: etape(f"« {id} » pris"); return
         borne(); o(f"clic 810 {410 + 86 * offres().index(id)}"); time.sleep(.4); photo(f"{id}-pris"); o("clic 1186 682"); time.sleep(.5); sortir()
     assert choix() == id, f"{id} : pas pris"; etape(f"« {id} » pris")
+DEMANDE = []   # les derniers achats, pour racheter ce qui n'est jamais venu
 def acheter(*noms, ensemble=None):
-    borne(); o("clic 755 342"); time.sleep(.3)
-    for n in noms: o("clic 750 382"); H.x("xdotool key --clearmodifiers ctrl+a; xdotool type " + repr(n).replace("'", '"')); time.sleep(.4); o("clic 730 465"); time.sleep(.15)
-    if ensemble: o("clic 886 342"); time.sleep(.3); o("clic 750 382"); H.x("xdotool key --clearmodifiers ctrl+a; xdotool type " + repr(ensemble[0]).replace("'", '"')); time.sleep(.4); o(f"clic {ensemble[1]} 485"); time.sleep(.2)
+    DEMANDE[:] = noms; borne(); o("clic 755 342"); time.sleep(.3)
+    for n in noms: o("clic 750 382"); H.x("xdotool key --clearmodifiers ctrl+a; xdotool type --delay 45 " + repr(n).replace("'", '"')); time.sleep(.8); o("clic 730 465"); time.sleep(.15)
+    if ensemble: o("clic 886 342"); time.sleep(.3); o("clic 750 382"); H.x("xdotool key --clearmodifiers ctrl+a; xdotool type --delay 45 " + repr(ensemble[0]).replace("'", '"')); time.sleep(.8); o(f"clic {ensemble[1]} 485"); time.sleep(.2)
     photo("panier-" + (noms or ensemble)[0].replace(" ", "-")); o("clic 1186 628"); time.sleep(.4); sortir(); etape("commandé : " + ", ".join((*noms, *(ensemble or ())[:1])))
 def colis(secondes=60):
     """Il attend le vaisseau, va au colis et l'ouvre."""
@@ -57,11 +58,14 @@ def colis(secondes=60):
             if passe(c): ramasser(4); return True
         veille(); time.sleep(.5)
     print("   pas de colis"); return False
-def avoir(quoi, *acheter_):
-    """Tant qu'il ne l'a pas : attendre les colis."""
-    for _ in range(4):
-        if all(any(v.endswith(q) for v in sac().values()) for q in quoi): return True
-        colis(75)
+def avoir(quoi):
+    """Tant qu'il ne l'a pas : attendre les colis. Le colis vidé et une pièce pas dedans : elle a été mal tapée, il la rachète."""
+    for _ in range(5):
+        l = [q for q in quoi if not any(v.endswith(q) for v in sac().values())]
+        if not l: return True
+        if not colis(45):
+            n = [n for n in DEMANDE if any(re.sub(r"\W", "", n.split(" 1")[0]) in re.sub(r"\W|_", "", q) for q in l)]
+            if n: print("   il manque", l, ": racheté", n, flush=True); photo("manque"); acheter(*n)
     raise SystemExit(f"il n'a jamais reçu {quoi} : {sac()}")
 def clip(quoi, x, y, z, d=(.5, 0, -1.6)):
     """Aimanter une pièce, en visant ce point de la machine."""
