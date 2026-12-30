@@ -231,6 +231,6 @@ if __name__ == "__main__":
             if not f(): break
     except BaseException: film(False); raise
     if "portail" in FAITS_:   # et il y va
-        aller(*ici(10, 0, -4)); H.vers(OX + 10, OY + 2, OZ); photo("portail-ouvert"); o(f"va {OX + 10} {OZ + 1.5} .3"); time.sleep(3.5); o("va"); photo("ailleurs"); print("   passé :", r1("data get entity Essai Dimension"))
+        aller(*ici(10, 0, -4)); H.vers(OX + 10, OY + 2, OZ); photo("portail-ouvert"); o(f"va {OX + 10} {OZ + 1.5} .3"); time.sleep(3.5); o("va"); photo("ailleurs"); time.sleep(8); print("   passé :", r1("data get entity Essai Dimension").split()[-1], ", puis vie", r1("data get entity Essai Health").split()[-1], "à", [round(v) for v in ou()], flush=True); photo("ailleurs-apres")
     print("livrés :", len(FAITS_), "/", len(CONTRATS), "·", {k: round(v) for k, v in FAITS.items()}, "· remontées :", REPRISES or "aucune", "· aides :", AIDES or "aucune")
     film(False)

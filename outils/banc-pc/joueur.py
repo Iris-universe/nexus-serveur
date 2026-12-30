@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Un joueur de survie pour les essais : il marche, casse, pose, coupe du bois, fabrique et se bat dans le vrai jeu, par la main de Mesure.java. Il voit le monde par les fichiers de la partie, puis par la console du serveur.
 Il tourne sur la machine du jeu (ICI=1), à un millième de seconde du serveur : d'ici, chaque question prenait 0,3 s. Tout ce qu'il ne sait pas faire seul est noté dans AIDES."""
-import heapq, importlib.util, math, re, struct, sys, time, zlib
+import random, heapq, importlib.util, math, re, struct, sys, time, zlib
 from pathlib import Path
 _s = importlib.util.spec_from_file_location("heure", Path(__file__).with_name("essai-heure.py")); H = importlib.util.module_from_spec(_s); _s.loader.exec_module(H); B, o = H.B, H.ordre
 AIDES, FAITS = [], {"marché": 0.0, "cassé": 0, "posé": 0, "frappé": 0, "morts": 0}
@@ -129,7 +129,9 @@ def aller(x, y, z, tol=.1, tant_pis=False):
     zone(but[0], but[0], but[1] - 3, but[1] + 3, but[2], but[2]); y0 = next((but[1] + d for d in (0, -1, 1, -2, 2) if debout((but[0], but[1] + d, but[2]))), None)
     if y0 not in (None, but[1]): but = (but[0], y0, but[2]); y = y0   # le sol n'est pas à la hauteur prévue
     for essai in range(3 if tant_pis else 6):
-        if essai > 1: sortir(); time.sleep(2 * essai)   # le jeu rame peut-être : il attend un peu et réessaie
+        if essai > 1: # le jeu rame peut-être, ou quelque chose l'arrête : il attend, regarde autour, fait un pas de côté et réessaie
+            sortir(); time.sleep(essai); a = pied(); zone(a[0] - 3, a[0] + 3, a[1] - 1, a[1] + 3, a[2] - 3, a[2] + 3); v = [m for m, _ in marches(a)]
+            if v: m = random.choice(v); k = pas(m[0] + .5, m[2] + .5, .25); print("   gêné vers", but, "depuis", a, ": un pas vers", m, k, "chemin", (chemin(pied(), but) or [])[:4], flush=True)
         p = ou()
         if droit(p, (x, y, z)):
             if pas(x, z, tol): return
