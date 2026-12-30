@@ -29,4 +29,5 @@ sudo chown -R nexus-mc: $D
 sudo install -d /usr/local/lib/nexus-mc; sudo install -m644 outils/rcon.py /usr/local/lib/nexus-mc/; sudo install -m755 serveur/nexus-mc /usr/local/bin/
 sudo install -m644 serveur/nexus-mc.service serveur/nexus-mc-sauve.service serveur/nexus-mc-sauve.timer /etc/systemd/system/
 sudo systemctl daemon-reload; sudo systemctl enable -q nexus-mc nexus-mc-sauve.timer; sudo systemctl start nexus-mc-sauve.timer; sudo systemctl restart nexus-mc
-for i in $(seq 90); do nexus-mc cmd list 2>/dev/null && exit 0; sleep 1; done; echo "pas parti : nexus-mc journal"; exit 1
+# VPS bridé : un démarrage prend de 3 à 8 min ; un vrai plantage se voit tout de suite (systemd a dû le relancer)
+F=$((SECONDS + ${PATIENCE:-900})); while [ $SECONDS -lt $F ] && [ "$(systemctl show nexus-mc -p NRestarts --value)" = 0 ] && ! systemctl is-failed -q nexus-mc; do nexus-mc cmd list 2>/dev/null && exit 0; sleep 1; done; echo "pas parti : nexus-mc journal"; exit 1
