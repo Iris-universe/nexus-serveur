@@ -855,6 +855,8 @@ Capacité `contrat@1`. **Le vaisseau demande une machine, le jeu juge ce qu'elle
 - **Vu d'ailleurs** : un univers sans `contrats` n'en a pas et ne ferme rien. Un visiteur en Minecraft voit tout (même mod). D'un autre jeu (Godot, Unity, Freedoom…), le plateau et la machine sont des blocs du décor, et le visiteur de l'épreuve un villageois ; les signes en l'air, la nuit qui tombe et l'écran des demandes ne traversent pas : on regarde, on ne livre pas. Pas encore essayé. Ce qu'on a ouvert reste dans l'univers où on l'a livré.
 - **Achetée toute faite** au rayon des ensembles, elle est payée moitié prix, jamais moins que ce qu'elle a coûté : on n'est jamais bloqué, mais inventer rapporte.
 - **Le premier colis** (et ce qui est prêté) se pose à la hauteur du joueur, même s'il apparaît dans un arbre (`Magasin.sol`).
+- **La nuit, on n'y meurt pas** : `"abri": 48` (0 à 128, absent = 0) dans `contrats` : aucun monstre n'apparaît seul à moins de tant de blocs du plateau, ni en dessous de 6 blocs sous lui (les grottes restent). Ce qui vient de plus loin vient (`Contrats.abrite`, `MobSpawnEvent.PositionCheck`).
+- **Un contrat pris, le colis est pressé** : 10 s au lieu de 60 (`Magasin.PRESSE`). Le plan rendu va au fond du sac, pas dans la main (`Registre.ranger`) ; le visiteur est plus petit que nature, pour voir la machine derrière lui.
 - **Une demande = une machine essayée** : `EssaisContrats` joue chacune avec de vraies pièces, du clic à la paie, et vérifie que le magasin vend déjà de quoi y répondre. Un contrat en plus, un essai en plus.
 
 ## Le connecteur (`Connecteur`, `Volume`, `client/Clips`, `outils/connecteur.py`, `outils/pieces-connecteurs.py`)

@@ -167,11 +167,12 @@ FACES = ((0, -1, 0), (1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1), (0, 1, 0))
 def places(c, r0=3):
     p = ou(); l = [(x + .5, y, z + .5) for x in range(c[0] - r0, c[0] + r0 + 1) for z in range(c[2] - r0, c[2] + r0 + 1) for y in range(c[1] - 3, c[1] + 3) if debout((x, y, z)) and (x, y, z) != c and (x, y + 1, z) != c]
     return [tuple(p)] + sorted(l, key=lambda q: math.dist(q, p))
-def viser_vide(c, e):
+CLIQUABLES = ("plateau", "magasin", "crafting_table", "chest", "cubion", "cadre", "_door")
+def viser_vide(c, e, faces=None):
     """D'ici, quel point viser pour que ce qu'on pose tombe dans cette case ?"""
-    for f in FACES:
+    for f in faces or FACES:
         d = tuple(c[i] + f[i] for i in range(3))
-        if not plein(d): continue
+        if not plein(d) or any(k in nom(*d) for k in CLIQUABLES): continue   # un clic dessus ferait autre chose que poser
         for q in points(d, tuple(-k for k in f)):
             if math.dist(e, q) < 4.4:
                 t, av = rayon(e, q)
@@ -179,19 +180,21 @@ def viser_vide(c, e):
                 if t == d and av == c: return q, None
                 if t and herbe(t): return None, t
     return None, None
-def poser(c, quoi, garder=False):
-    """Poser ce qu'il a en main dans cette case, en se plaçant où il faut (garder : sans bouger)."""
-    c = tuple(c)
-    for _ in range(4):
-        for p in places(c)[:1 if garder else 60]:
+def poser(c, quoi, garder=False, haut=False):
+    """Poser ce qu'il a en main dans cette case, en se plaçant où il faut (garder : sans bouger ; haut : d'au-dessus, sur le fond : un seau ne se renverse pas à côté)."""
+    c = tuple(c); vus = []; f = FACES[:1] if haut else None
+    for _ in range(6):
+        for p in [p for p in places(c) if not haut or p[1] > c[1] + .9][:1 if garder else 60]:
+            if any(math.dist(p, v) < .25 for v in vus): continue   # d'ici, ça n'a pas marché : ailleurs
             b = (math.floor(p[0]), math.floor(p[1] + .3), math.floor(p[2]))
-            if c in (b, (b[0], b[1] + 1, b[2])): continue
-            q, h = viser_vide(c, oeil(p))
+            if b[1] - 1 < c[1] < b[1] + 2 and all(c[k] - .32 < p[k] < c[k] + 1.32 for k in (0, 2)): continue   # son corps est dans la place
+            q, h = viser_vide(c, oeil(p), f)
             if q or h: break
         else: print("   pas d'où poser", c, quoi); return False
         if p != tuple(ou()): aller(*p, .2)
         if h: casser(h); continue
-        q, h = viser_vide(c, oeil())
+        q, h = viser_vide(c, oeil(), f)
+        vus.append(p); vus.append(tuple(ou()))
         if not q: continue
         case(quoi); H.vers(*q); time.sleep(.12); o("utilise"); time.sleep(.25); relire(c)
         if plein(c) or fluide(c): FAITS["posé"] += 1; return True
@@ -204,7 +207,7 @@ def ramasser(rayon_=6):
         if len(p) < 3: return
         c = (math.floor(p[0]), round(p[1]), math.floor(p[2]))
         if not debout(c): return
-        aller(p[0], c[1], p[2], .4); time.sleep(.25)
+        aller(*(min(max(p[i], c[i] + .35), c[i] + .65) if i != 1 else c[1] for i in range(3)), .3); time.sleep(.25)   # au ras d'un trou, il ne passe pas : au milieu
 
 # --- le sac -------------------------------------------------------------------------------------------------------------------------------------------------
 def tout():

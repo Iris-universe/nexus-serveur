@@ -36,7 +36,7 @@ def acheter(*noms, ensemble=None):
     photo("panier-" + (noms or ensemble)[0].replace(" ", "-")); o("clic 1186 628"); time.sleep(.4); sortir(); etape("commandé : " + ", ".join((*noms, *(ensemble or ())[:1])))
 def colis(secondes=60):
     """Il attend le vaisseau, va au colis et l'ouvre."""
-    p = pied(); l = [(p[0] + a, p[1] + b, p[2] + c) for a in range(-7, 8) for b in range(-3, 4) for c in range(-7, 8)]; t = time.time()
+    l = list({(p[0] + a, p[1] + b, p[2] + c) for p in (pied(), ici(-3, 0, -4)) if math.dist(p, pied()) < 40 for a in range(-6, 7) for b in range(-2, 4) for c in range(-6, 7)}); t = time.time()
     while time.time() - t < secondes:
         k = [c for c, v in zip(l, oui(*[f"execute if block {a} {b} {c} nexus:colis" for a, b, c in l])) if v]
         if k:
@@ -140,9 +140,17 @@ CANAL = [(-2, 0, -1), (-1, 0, -1), (0, 0, -1), (2, 0, -1), (3, 0, -1), (1, 0, 0)
 def mine():
     prendre("mine"); acheter("face foreuse", "bion batterie", "cubion 128"); fer = ici(0, 1, 1); coffre(fer, "iron_ingot"); I = "iron_ingot"; fabriquer(ici(-4, 0, -6), [I, None, I, None, I, None, None, None, None], 2); etape("deux seaux, avec le fer trié")
     avoir(("cubion", "face-foreuse", "batterie")); cubion(); clip("foreuse", .56, 1.06, .5); clip("batterie", .56, 1.125, .57); terre(len(CANAL), MOTTES); etape(f"{combien('dirt')} mottes de terre")
-    for c in CANAL: veille(); poser(ici(*c), "dirt") or print("   pas posé", c)
-    veille(); print("   eau", puiser("water", 60, 90, 61, 65, -45, -25)); print("   lave", puiser("lava", 60, 90, 60, 65, -32, -15)); etape("un seau d'eau, un seau de lave"); print("  ", poser(ici(2, 1, -1), "water_bucket"), poser(ici(-1, 1, -1), "lava_bucket")); photo("mine-canal")
-    aller(*ici(-3.6, 0, .5)); main_vide(); H.vers(OX, OY + .55, OZ + .5); time.sleep(.2); o("utilise"); H.vers(OX, OY + 1.3, OZ - .5); t = time.time(); n = 0
+    for _ in range(3):
+        for c in CANAL:
+            if not plein(ici(*c)): veille(); poser(ici(*c), "dirt")
+        relire(*[ici(*c) for c in CANAL]); trous = [c for c in CANAL if not plein(ici(*c))]
+        if not trous: break
+        print("   trous dans le canal", trous); ramasser(5); terre(len(trous), MOTTES)
+    else: etape("« mine » PAS livré : canal troué"); return False   # on ne verse pas de lave là-dedans
+    veille(); print("   eau", puiser("water", 60, 90, 61, 65, -45, -25)); print("   lave", puiser("lava", 60, 90, 60, 65, -32, -15)); etape("un seau d'eau, un seau de lave"); print("  ", poser(ici(2, 1, -1), "water_bucket", haut=True), poser(ici(-1, 1, -1), "lava_bucket", haut=True)); photo("mine-canal")
+    aller(*ici(1.3, 2, .4), .08); main_vide(); H.vers(OX + .2, OY + 1, OZ + .25); time.sleep(.2); o("utilise"); time.sleep(.5); t = time.time(); n = 0   # d'en haut : les murs cachent le plateau
+    if ecran() != "jeu": photo("mine-ecran"); sortir()
+    H.vers(OX + .5, OY + 1.2, OZ - .6)
     while machine(((0, 1, 0),)) and time.time() - t < 210:
         time.sleep(1); veille(4); n += 1
         if n in (4, 20): photo(f"mine-{n}")
@@ -163,6 +171,15 @@ def portail():
     fini = choix() != "portail"; photo("portail-fin")
     if fini: FAITS_.append("portail")
     etape("« portail » " + ("livré" if fini else "PAS livré")); return fini
+def ecran_etabli(*l):
+    """Une suite de clics dans l'établi, au rythme d'une main."""
+    for a in l: o(a if isinstance(a, str) else f"clic {a[0]} {a[1]}"); time.sleep(.35)
+PLACE = (-4, 0, 3)   # l'établi à bions ; le fer est à côté
+def invention():
+    """L'établi à bions : deux composants, « Quand… » puis « Il fait », commander ce qui manque, monter à la main, souder."""
+    prendre("invention"); acheter("établi à bions", "cubion 128", ensemble=("souder", 840)); avoir(("etabli", "ensemble", "cubion"))
+    e = ici(*PLACE); aller(e[0] + .5, e[1], e[2] - 1.6); case("etabli"); H.vers(e[0] + .5, e[1], e[2] + .5); time.sleep(.2); o("utilise"); time.sleep(.5); photo("invention-pose")
+    return False
 SUITE = [nuit, presence, gardien, porte, givre, courant, ranger, veilleur, mine]
 if __name__ == "__main__":
     T0 = tick(); lire(-20, 110, -70, 30); de = sys.argv[sys.argv.index("--de") + 1] if "--de" in sys.argv else None
