@@ -188,13 +188,13 @@ public class Porte extends Entity {
     /** Cette adresse, ou la plus proche où l'on tient debout (48 blocs) : au-dessus d'une mer de lave ou du vide, le premier pas tuait. Une hauteur choisie se respecte. null : rien de sûr par là. */
     static Adresse sure(ServerLevel l, Adresse a) {
         ServerLevel w = a.ici() && a.y() <= Adresse.SURFACE + 1 ? l.getServer().getLevel(a.cle()) : null; if (w == null || Espace.est(w) || nexus.pions.Regles.ici().rencontre(w.dimension().location().toString()) != null) return a;
-        for (int r = 0; r <= 48; r += 4) for (int i = -r; i <= r; i += 4) for (int j = -r; j <= r; j += Math.abs(i) == r || r == 0 ? 4 : 2 * r) if (tient(w, surface(w, a.x() + i, a.z() + j))) return r == 0 ? a : new Adresse(a.univers(), a.dimension(), a.x() + i, a.y(), a.z() + j, a.moment());
+        for (int n : new int[]{4, 2}) for (int r = 0; r <= 48; r += 4) for (int i = -r; i <= r; i += 4) for (int j = -r; j <= r; j += Math.abs(i) == r || r == 0 ? 4 : 2 * r) if (tient(w, surface(w, a.x() + i, a.z() + j), n)) return r == 0 ? a : new Adresse(a.univers(), a.dimension(), a.x() + i, a.y(), a.z() + j, a.moment());
         return null;
     }
-    /** Un sol ici, et à deux pas autour ni lave ni chute de plus de dix blocs. L'eau va. */
-    static boolean tient(ServerLevel l, Vec3 v) {
+    /** Un sol ici, et à n pas autour ni lave ni chute de plus de dix blocs (on passe en courant : quatre si on peut, sinon deux). L'eau va. */
+    static boolean tient(ServerLevel l, Vec3 v, int n) {
         var p = new BlockPos.MutableBlockPos(); int x = Mth.floor(v.x), y = Mth.floor(v.y), z = Mth.floor(v.z);
-        for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) { boolean sol = false; for (int k = 1; k >= (i == 0 && j == 0 ? -1 : -10) && !sol; k--) { var b = l.getBlockState(p.set(x + i, y + k, z + j)); if (b.getFluidState().is(net.minecraft.tags.FluidTags.LAVA)) return false; sol = !b.getFluidState().isEmpty() || !b.getCollisionShape(l, p).isEmpty(); } if (!sol) return false; }
+        for (int i = -n; i <= n; i++) for (int j = -n; j <= n; j++) { boolean sol = false; for (int k = 1; k >= (i == 0 && j == 0 ? -1 : -10) && !sol; k--) { var b = l.getBlockState(p.set(x + i, y + k, z + j)); if (b.getFluidState().is(net.minecraft.tags.FluidTags.LAVA)) return false; sol = !b.getFluidState().isEmpty() || !b.getCollisionShape(l, p).isEmpty(); } if (!sol) return false; }
         return true;
     }
     /** Toujours le même point pour la même adresse : c'est là qu'est le double, et là que la vue se cale. */

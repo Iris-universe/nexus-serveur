@@ -62,13 +62,13 @@ public class EssaisPortail {
     @GameTest(template = "grand") public static void on_n_arrive_pas_dans_la_lave(GameTestHelper h) {
         var l = h.getLevel(); l.getChunk(31250, 31250); BlockPos c = l.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, new BlockPos(500005, 0, 500005)); /* en plein air : un essai a un toit */ String d = l.dimension().location().toString(); Adresse a = new Adresse("", d, c.getX() + .5, Adresse.SURFACE, c.getZ() + .5, ""); h.assertTrue(a.equals(Porte.sure(l, a)), "un sol sec, et elle bouge : " + Porte.sure(l, a));
         for (BlockPos p : BlockPos.betweenClosed(c.offset(-3, -1, -3), c.offset(3, -1, 3))) l.setBlock(p, Blocks.LAVA.defaultBlockState(), 2);
-        Adresse b = Porte.sure(l, a); h.assertTrue(b != null && !b.equals(a) && Math.hypot(b.x() - a.x(), b.z() - a.z()) < 13 && Porte.tient(l, Porte.arrivee(l, b)) && !Porte.tient(l, Porte.arrivee(l, a)), "dans la lave : " + b);
+        Adresse b = Porte.sure(l, a); h.assertTrue(b != null && !b.equals(a) && Math.hypot(b.x() - a.x(), b.z() - a.z()) < 13 && Porte.tient(l, Porte.arrivee(l, b), 4) && !Porte.tient(l, Porte.arrivee(l, a), 2), "dans la lave : " + b);
         Adresse e = new Adresse("", d, a.x(), c.getY(), a.z(), ""); h.assertTrue(e == Porte.sure(l, e), "une hauteur choisie a changé"); for (BlockPos p : BlockPos.betweenClosed(c.offset(-3, -1, -3), c.offset(3, -1, 3))) l.setBlock(p, Blocks.STONE.defaultBlockState(), 2); h.succeed();
     }
     /** Le vrai Nether : de vingt endroits au hasard, on arrive toujours debout. */
     @GameTest(template = "grand", timeoutTicks = 2400) public static void au_nether_on_arrive_debout(GameTestHelper h) {
         var n = h.getLevel().getServer().getLevel(Level.NETHER); int bouge = 0, rien = 0; Random r = new Random(7);
-        for (int i = 0; i < 20; i++) { Adresse a = new Adresse("", "minecraft:the_nether", r.nextInt(4000) + .5, Adresse.SURFACE, r.nextInt(4000) + .5, ""), b = Porte.sure(h.getLevel(), a); if (b == null) rien++; else { h.assertTrue(Porte.tient(n, Porte.arrivee(n, b)), "il tombe : " + b); if (!b.equals(a)) bouge++; } }
+        for (int i = 0; i < 20; i++) { Adresse a = new Adresse("", "minecraft:the_nether", r.nextInt(4000) + .5, Adresse.SURFACE, r.nextInt(4000) + .5, ""), b = Porte.sure(h.getLevel(), a); if (b == null) rien++; else { h.assertTrue(Porte.tient(n, Porte.arrivee(n, b), 2), "il tombe : " + b); if (!b.equals(a)) bouge++; } }
         com.mojang.logging.LogUtils.getLogger().info("Nether : {} arrivées sur 20 déplacées, {} refusées", bouge, rien); h.assertTrue(rien < 5, "trop de refus : " + rien); h.succeed();
     }
 
