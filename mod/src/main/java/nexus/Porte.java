@@ -184,6 +184,19 @@ public class Porte extends Entity {
         var c = l.getChunk(x >> 4, z >> 4); var p = new BlockPos.MutableBlockPos(); int vide = 0; for (int y = plan - 1; y > l.getMinBuildHeight(); y--) { var b = c.getBlockState(p.set(x, y, z)); if (!b.getFluidState().isEmpty()) break; if (b.getCollisionShape(l, p).isEmpty()) { vide++; continue; } if (vide >= 5 && b.isFaceSturdy(l, p, Direction.UP)) return y + 1; break; } return Integer.MIN_VALUE;
     }
     private static int sousPlafond(ServerLevel l, BlockPos p) { for (int y = l.getMinBuildHeight() + l.getLogicalHeight() - 6; y > l.getMinBuildHeight() + 2; y--) { BlockPos q = p.atY(y); if (l.getBlockState(q).isAir() && l.getBlockState(q.above()).isAir() && l.getBlockState(q.below()).blocksMotion()) return y; } return 64; }
+    static final String RIEN = "Là-bas, rien où poser le pied : déplace-toi un peu";
+    /** Cette adresse, ou la plus proche où l'on tient debout (48 blocs) : au-dessus d'une mer de lave ou du vide, le premier pas tuait. Une hauteur choisie se respecte. null : rien de sûr par là. */
+    static Adresse sure(ServerLevel l, Adresse a) {
+        ServerLevel w = a.ici() && a.y() <= Adresse.SURFACE + 1 ? l.getServer().getLevel(a.cle()) : null; if (w == null || Espace.est(w) || nexus.pions.Regles.ici().rencontre(w.dimension().location().toString()) != null) return a;
+        for (int r = 0; r <= 48; r += 4) for (int i = -r; i <= r; i += 4) for (int j = -r; j <= r; j += Math.abs(i) == r || r == 0 ? 4 : 2 * r) if (tient(w, surface(w, a.x() + i, a.z() + j))) return r == 0 ? a : new Adresse(a.univers(), a.dimension(), a.x() + i, a.y(), a.z() + j, a.moment());
+        return null;
+    }
+    /** Un sol ici, et à deux pas autour ni lave ni chute de plus de dix blocs. L'eau va. */
+    static boolean tient(ServerLevel l, Vec3 v) {
+        var p = new BlockPos.MutableBlockPos(); int x = Mth.floor(v.x), y = Mth.floor(v.y), z = Mth.floor(v.z);
+        for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) { boolean sol = false; for (int k = 1; k >= (i == 0 && j == 0 ? -1 : -10) && !sol; k--) { var b = l.getBlockState(p.set(x + i, y + k, z + j)); if (b.getFluidState().is(net.minecraft.tags.FluidTags.LAVA)) return false; sol = !b.getFluidState().isEmpty() || !b.getCollisionShape(l, p).isEmpty(); } if (!sol) return false; }
+        return true;
+    }
     /** Toujours le même point pour la même adresse : c'est là qu'est le double, et là que la vue se cale. */
     static Vec3 arrivee(ServerLevel l, Adresse a) { return a.y() <= Adresse.SURFACE + 1 ? surface(l, a.x(), a.z()) : debout(l, new Vec3(a.x(), Mth.clamp(a.y(), l.getMinBuildHeight(), l.getMaxBuildHeight()), a.z())); }
     /** Une place où tenir debout : tel quel si c'est libre, sinon un peu plus haut (une pente, un mur). */

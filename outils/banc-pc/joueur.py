@@ -126,6 +126,8 @@ def pas(x, z, tol=.12):
 def aller(x, y, z, tol=.1, tant_pis=False):
     """Il y va à pied. Vraiment coincé : d'un coup, et c'est noté (tant_pis : il renonce)."""
     but = (math.floor(x), math.floor(y + .01), math.floor(z))
+    zone(but[0], but[0], but[1] - 3, but[1] + 3, but[2], but[2]); y0 = next((but[1] + d for d in (0, -1, 1, -2, 2) if debout((but[0], but[1] + d, but[2]))), None)
+    if y0 not in (None, but[1]): but = (but[0], y0, but[2]); y = y0   # le sol n'est pas à la hauteur prévue
     for essai in range(3 if tant_pis else 6):
         if essai > 1: sortir(); time.sleep(2 * essai)   # le jeu rame peut-être : il attend un peu et réessaie
         p = ou()

@@ -112,7 +112,7 @@ public final class Portail {
     /** Choisir où il mène ; p : un bloc du cadre, ou son pupitre. null : il se charge pour ça, et s'ouvrira seul. Changer d'avis garde l'énergie déjà mise. */
     static String ouvrir(ServerLevel l, BlockPos p, Adresse a) { Courant c = Courant.de(l); var n = c.pupitre(p); return n == null ? "Il n'y a pas de cadre entier" : choisir(l, c, n, a); }
     private static String choisir(ServerLevel l, Courant c, Courant.Noeud n, Adresse a) {
-        c.aJour(l); Portail q = n.portail; if (q.ouvert()) return "Déjà ouvert"; String non = q.refus(l, n, a); if (non != null) return non; if (!a.equals(q.vers)) q.lacher(l); if (!a.equals(q.vers) || !q.voulu) { q.choisi = l.getGameTime(); q.plein = 0; }
+        c.aJour(l); Portail q = n.portail; if (q.ouvert()) return "Déjà ouvert"; String non = q.refus(l, n, a); if (non != null) return non; a = Porte.sure(l, a); if (a == null) return Porte.RIEN; if (!a.equals(q.vers)) q.lacher(l); if (!a.equals(q.vers) || !q.voulu) { q.choisi = l.getGameTime(); q.plein = 0; }
         q.vers = a; q.voulu = true; q.perdu = false; q.bloque = ""; q.controle = 0; q.sec = 0; q.vu = ""; c.toucher(n); c.aJour(l); q.montrer(l, n); q.afficher(l, n); q.avancer(l, c, n); return null;
     }
     /** Annuler, ou changer d'avis : ce qui se préparait se libère. */

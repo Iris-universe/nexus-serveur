@@ -30,7 +30,7 @@ public class TabletteItem extends Item {
     /** Le serveur revérifie : l'objet en main, l'adresse, l'accès. */
     static void ouvrir(ServerPlayer j, Reseau.Ouvrir o) {
         ItemStack s = j.getMainHandItem(); if (!(s.getItem() instanceof TabletteItem t) || !t.sorte.equals(Acces.TABLETTE) || !j.mayBuild() || j.getCooldowns().isOnCooldown(t)) return;
-        ServerLevel l = j.serverLevel(); Adresse a = o.vers(); String non = Porte.refus(l, t.sorte, a); if (non != null) { montrer(j, t.sorte, non); return; }
+        ServerLevel l = j.serverLevel(); Adresse a = o.vers(); String non = Porte.refus(l, t.sorte, a); if (non != null) { montrer(j, t.sorte, non); return; } a = Porte.sure(l, a); if (a == null) { montrer(j, t.sorte, Porte.RIEN); return; }
         Vec3 d = Vec3.directionFromRotation(0, j.getYRot()), ou = j.position().add(d.scale(2.2)); BlockPos p = BlockPos.containing(ou.add(0, 1, 0)); if (!l.getBlockState(p).getCollisionShape(l, p).isEmpty()) ou = j.position().add(d.scale(.9));
         if (Porte.ouvrirPaire(l, Porte.debout(l, ou), j.getYRot() + 180, a) == null) return;
         j.getCooldowns().addCooldown(t, 40);
