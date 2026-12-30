@@ -9,7 +9,12 @@ def r(*c): return B.rcon(*c)
 def r1(c): return r(c)[0]
 def oui(*c): return ["passed" in m for m in r(*c)]
 def tick(): return int(re.findall(r"\d+", r1("time query gametime"))[-1])
-def ou(): return [float(v) for v in re.findall(r"(-?[\d.]+)d", r1("data get entity Essai Pos"))][:3]
+def ou():
+    for _ in range(20):   # une réponse vide, de temps en temps : redemander
+        p = [float(v) for v in re.findall(r"(-?[\d.]+)d", r1("data get entity Essai Pos"))][:3]
+        if len(p) == 3: return p
+        time.sleep(.1)
+    raise SystemExit("le joueur n'est plus là")
 
 # --- lire la partie : le sol, les arbres, l'eau, la lave ----------------------------------------------------------------------------------------
 def nbt(b):
