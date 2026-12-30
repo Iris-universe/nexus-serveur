@@ -52,6 +52,12 @@ public class EssaisPortail {
         h.assertTrue(l.getBlockState(b).useItemOn(t, l, j, m, new BlockHitResult(Vec3.atCenterOf(b).add(0, .5, 0), Direction.UP, b, false)) == net.minecraft.world.ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION, "le cadre fermé ne se montre plus"); h.succeed();
     }
 
+    /** La liste : le Nether d'abord, là où l'on est après. Et un portail ne s'ouvre pas sur lui-même. */
+    @GameTest(template = "grand") public static void le_monde_ou_l_on_est_vient_apres(GameTestHelper h) {
+        var l = h.getLevel(); ServerPlayer j = EssaisEnsemble.joueur(h); var t = TabletteItem.lieux(j, Acces.SIMPLE).stream().filter(x -> x.univers().isEmpty() && x.ok()).map(Reseau.Lieu::dimension).toList(); h.assertTrue(t.getFirst().equals("minecraft:the_nether") && t.getLast().equals(Acces.nom(l)), "l'ordre : " + t);
+        Cadre k = cadre(h, C, true, 2, 3, false); nourrir(h, k, 400_000); String d = Acces.nom(l); Vec3 v = k.pied();
+        h.startSequence().thenExecuteAfter(3, () -> { String non = Portail.ouvrir(l, k.coin().below(), new Adresse("", d, v.x, Adresse.SURFACE, v.z, "")); h.assertTrue(non != null && non.startsWith("C'est ici"), "vers lui-même : " + non); non = Portail.ouvrir(l, k.coin().below(), new Adresse("", d, v.x + 40, v.y, v.z, "")); h.assertTrue(non == null, "plus loin, refusé : " + non); }).thenSucceed();
+    }
     /** Au milieu d'un lac de lave, l'arrivée glisse jusqu'au bord ; sur un sol sec, elle ne bouge pas ; une hauteur choisie se respecte. */
     @GameTest(template = "grand") public static void on_n_arrive_pas_dans_la_lave(GameTestHelper h) {
         var l = h.getLevel(); l.getChunk(31250, 31250); BlockPos c = l.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, new BlockPos(500005, 0, 500005)); /* en plein air : un essai a un toit */ String d = l.dimension().location().toString(); Adresse a = new Adresse("", d, c.getX() + .5, Adresse.SURFACE, c.getZ() + .5, ""); h.assertTrue(a.equals(Porte.sure(l, a)), "un sol sec, et elle bouge : " + Porte.sure(l, a));

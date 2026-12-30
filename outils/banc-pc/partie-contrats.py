@@ -192,7 +192,7 @@ def portail():
     manque = [c for c in CADRE if not plein(ici(*c, Z))]
     if manque: print("   cadre pas fini :", manque); photo("portail-cadre"); etape("« portail » PAS livré"); return False   # une batterie sur un trou s'y poserait
     aller(*ici(9.5, 0, Z - 2.5)); case("batterie"); H.vers(OX + 9.5, OY + .5, OZ + Z); time.sleep(.3); o("utilise"); time.sleep(.6); photo("portail-cadre"); main_vide(); aller(*ici(10.6, 0, Z - 2.5)); H.vers(OX + 10.5, OY + .5, OZ + Z); time.sleep(.3); o("utilise"); time.sleep(1.2); photo("portail-choix"); print("  ", ecran())
-    o("clic 850 445"); time.sleep(.5); o("clic 1147 595"); time.sleep(1); photo("portail-choisi"); sortir(); aller(*ici(10, 0, Z - 5)); H.vers(OX + 10, OY + 2, OZ + Z); t = time.time()
+    o("clic 1147 595"); time.sleep(1); photo("portail-choisi"); sortir(); aller(*ici(10, 0, Z - 5)); H.vers(OX + 10, OY + 2, OZ + Z); t = time.time()
     while choix() == "portail" and time.time() - t < 60: time.sleep(1); veille(4)
     fini = choix() != "portail"; time.sleep(1); photo("portail-fin")
     if fini: FAITS_.append("portail")

@@ -104,6 +104,7 @@ public final class Portail {
     String refus(ServerLevel l, Courant.Noeud n, Adresse a) {
         if (!entier || !cadre.charge(l) || !cadre.entier(l)) return "Le cadre n'est pas entier";
         if (a != null) { String non = Porte.refus(l, Acces.SIMPLE, a); if (non != null) return non; }
+        if (a != null && a.ici() && a.y() <= Adresse.SURFACE + 1 && a.dimension().equals(Acces.nom(l)) && Math.hypot(a.x() - cadre.pied().x, a.z() - cadre.pied().z) < 16) return "C'est ici : choisis un autre monde, ou d'autres coordonnées";
         if (!cadre.degage(l)) return "Quelque chose bouche le passage";
         if (n.circuit.saute) return "Le réseau a disjoncté";
         if (a != null && n.circuit.courant) { double w = watts(a.ici()), reste = n.circuit.capacite - n.circuit.demande; if (w > reste) return "Il faut " + (int) w + " W pour le tenir ouvert, il en reste " + (int) Math.max(0, reste); }
