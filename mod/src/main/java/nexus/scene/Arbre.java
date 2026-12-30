@@ -21,6 +21,8 @@ public final class Arbre {
         corps = new int[nv]; point = new int[nv]; horloge = new int[nv]; boite = new double[nv][6]; for (int i = 0; i < nv; i++) { JsonArray a = v.get(i).getAsJsonArray(); corps[i] = suite(a.get(0), -1, nn); point[i] = suite(a.get(1), -1, nn); horloge[i] = a.get(2).getAsInt(); exige(horloge[i] >= 0 && horloge[i] < 65_532); for (int k = 0; k < 6; k++) boite[i][k] = d(a.get(3 + k), 1e5); }
         origine = d(o.get("origine"), 8); double[] r = new double[8]; for (int i = 0; i < 8; i++) { r[i] = d(g.get(i), 1000); exige(r[i] >= 0); } frottement = r[0]; arret = r[1]; accel = r[2]; air = r[3]; nage = r[4]; monte = r[5]; coule = r[6]; sortie = r[7];
     }
+    /** Le même monde, pour chercher un chemin à côté sans gêner les pas du joueur : seuls ses brouillons sont à lui. */
+    Arbre(Arbre a) { plans = a.plans; plan = a.plan; devant = a.devant; derriere = a.derriere; corps = a.corps; point = a.point; horloge = a.horloge; boite = a.boite; origine = a.origine; frottement = a.frottement; arret = a.arret; accel = a.accel; air = a.air; nage = a.nage; monte = a.monte; coule = a.coule; sortie = a.sortie; }
     private static int suite(JsonElement e, int i, int n) { int k = e.getAsInt(); exige(k < 0 && k >= -16 || k > i && k < n); return k; }
 
     // --- un trajet dans un arbre --------------------------------------------------------------------------------------------

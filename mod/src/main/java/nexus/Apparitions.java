@@ -73,20 +73,22 @@ public final class Apparitions {
     /** À redire au moins toutes les deux secondes tant que ça dure ; se taire suffit à tout effacer. force : de 0 à 1 (au-delà de 0,6, deux à la fois). doux : ni monstre ni univers de combat, une seule à la fois. */
     public static void voir(ServerPlayer j, double force, boolean doux) { if (!peut(j)) return; Vue v = VUES.computeIfAbsent(j.getUUID(), k -> new Vue(j)); v.j = j; v.force = (float) Math.clamp(force, .05, 1); v.doux = doux; v.dit = j.server.getTickCount(); }
     /** Ce qu'il voit en ce moment, pour les essais et les commandes. */ public static List<String> etat(ServerPlayer j) { Vue v = VUES.get(j.getUUID()); return v == null ? List.of() : v.l.stream().map(a -> a.quoi + (a.vue ? " (vue)" : "")).toList(); }
-    /** Pour les essais : la prochaine vient de là (« scene:… » ou un monde), tout de suite. */ public static void forcer(ServerPlayer j, String d) { Vue v = VUES.get(j.getUUID()); if (v != null) { v.force0 = d; v.prochaine = 0; } }
+    /** Pour les essais : la prochaine vient de là (« scene:… » ou un monde), tout de suite. */ public static void forcer(ServerPlayer j, String d) { Vue v = VUES.get(j.getUUID()); if (v == null) return; for (Une a : v.l) a.fin = 1; v.force0 = d; v.prochaine = 0; }
     /** Un monde que les apparitions ne montrent pas (une réserve, un décor caché). */ public static final Set<String> CACHES = new HashSet<>();
 
     // --- ce que chacun voit ----------------------------------------------------------------------------------------------------------------------
     private static final Map<UUID, Vue> VUES = new HashMap<>(); private static int numeros; private static final Random HASARD = new Random(); /** Où quelqu'un est passé, monde par monde : de vrais endroits à regarder quand personne n'y est. */ private static final Map<ResourceKey<Level>, ArrayDeque<Vec3>> PASSAGES = new HashMap<>();
-    private static class Une { final int id = ++numeros; final String quoi; boolean vue; long fin; Une(String q, long f) { quoi = q; fin = f; } /** false : finie. */ boolean tour(Vue v, long t) { return t < fin; } }
+    private static class Une { final int id = ++numeros; final String quoi; boolean vue; long fin; final long nee; Une(String q, long f, long t) { quoi = q; fin = f; nee = t; } /** false : finie. */ boolean tour(Vue v, long t) { return t < fin; } }
     private static final class Vue {
         ServerPlayer j; float force; boolean doux; long dit, prochaine; String force0; final List<Une> l = new ArrayList<>(); final Map<String, Long> rates = new HashMap<>(); String derniere = "";
         Vue(ServerPlayer j) { this.j = j; prochaine = j.server.getTickCount() + 40; }
-        void dit(Finie f) { for (Une a : l) if (a.id == f.id) { if (f.vue) { a.vue = true; return; } if (!a.vue) rates.put(a.quoi, (long) j.server.getTickCount() + 900); a.fin = 0; prochaine = Math.min(prochaine, j.server.getTickCount() + (a.vue ? 60 : 10)); } }
+        void dit(Finie f) { for (Une a : l) if (a.id == f.id) { if (f.vue) { a.vue = true; if (vues() > aLaFois()) { a.fin = 1; prochaine = j.server.getTickCount() + 40; } return; } if (!a.vue) rates.put(a.quoi, (long) j.server.getTickCount() + 900); a.fin = 0; prochaine = Math.min(prochaine, j.server.getTickCount() + (a.vue ? 60 : 10)); } }
+        private int aLaFois() { return doux || force < .6 ? 1 : 2; } private long vues() { return l.stream().filter(a -> a.vue).count(); }
+        /** Celle qui cherche encore au bout de huit secondes (un monstre endormi loin de là) n'en retient pas une autre. */
         boolean tour(MinecraftServer s) {
             long t = s.getTickCount(); boolean encore = t - dit < TENU && !j.hasDisconnected() && j.isAlive() && !Scenes.parti(j.getUUID()); if (!encore) { if (!j.hasDisconnected()) PacketDistributor.sendToPlayer(j, new Finie(0, false)); l.clear(); return false; }
-            l.removeIf(a -> { if (a.tour(this, t)) return false; if (a.fin != 0) PacketDistributor.sendToPlayer(j, new Finie(a.id, true)); prochaine = Math.max(prochaine, t + 30 + HASARD.nextInt(60)); return true; });
-            if (l.size() < (doux || force < .6 ? 1 : 2) && t >= prochaine) { prochaine = t + 20; Une a = choisir(t); if (a != null) { l.add(a); derniere = a.quoi; prochaine = t + (doux ? 160 : 90); } } return true;
+            l.removeIf(a -> { if (a.tour(this, t)) return false; if (a.fin != 0) PacketDistributor.sendToPlayer(j, new Finie(a.id, true)); if (force0 == null) prochaine = Math.max(prochaine, t + 30 + HASARD.nextInt(60)); return true; });
+            if (vues() < aLaFois() && l.stream().filter(x -> !x.vue && t - x.nee < 160).findAny().isEmpty() && l.size() < 4 && t >= prochaine) { prochaine = t + 20; Une a = choisir(t); if (a != null) { l.add(a); derniere = a.quoi; prochaine = t + (doux ? 160 : 90); } } return true;
         }
         /** Les vrais gens d'abord, puis tout ce qui est allumé, jamais deux fois de suite la même chose s'il y a le choix. */
         private Une choisir(long t) {
@@ -95,7 +97,7 @@ public final class Apparitions {
             for (Voisins.Voisin v : Voisins.tous()) { var d = v.dims; if (!v.scene || d == null || v.entree.isEmpty()) continue; for (var x : d) { String o = x.id().substring(x.id().indexOf(':') + 1); if (o.equals("sortie") || doux && o.equals("seul")) continue; p.put(v.id + "|" + v.entree + "|" + o, o.equals("seul") ? 4. : 1.); } }
             if (force0 != null) { String f = force0; force0 = null; p.keySet().removeIf(k -> !k.contains(f)); rates.clear(); derniere = ""; } p.keySet().removeAll(rates.keySet()); for (Une a : l) p.remove(a.quoi); if (p.size() > 1) p.remove(derniere); if (p.isEmpty()) return null;
             double r = HASARD.nextDouble() * p.values().stream().mapToDouble(x -> x).sum(); String q = null; for (var e : p.entrySet()) { q = e.getKey(); if ((r -= e.getValue()) < 0) break; } if (System.getProperty("nexus.apparitions.dire") != null) JOURNAL.info("Apparition pour {} : {}", j.getScoreboardName(), q);
-            if (q.indexOf('|') < 0) return new Monde(q, t); String[] k = q.split("\\|"); boolean seul = k[2].equals("seul"); int d = 500 + HASARD.nextInt(200); Une a = new Une(q, t + d + 1500); PacketDistributor.sendToPlayer(j, new Scenette(a.id, k[1] + "|" + k[2], seul, force, d, doux)); return a;
+            if (q.indexOf('|') < 0) return new Monde(q, t); String[] k = q.split("\\|"); boolean seul = k[2].equals("seul"); int d = 500 + HASARD.nextInt(200); Une a = new Une(q, t + d + 1500, t); PacketDistributor.sendToPlayer(j, new Scenette(a.id, k[1] + "|" + k[2], seul, force, d, doux)); return a;
         }
     }
     private static boolean bon(Entity e) { return e.isAlive() && !e.isInvisible() && !e.isSpectator() && !(e instanceof ServerPlayer j && Scenes.parti(j.getUUID())); }
@@ -103,7 +105,7 @@ public final class Apparitions {
     /** Un autre monde de ce serveur. On y trouve quelqu'un, ou une bête, ou un endroit qui ressemble à quelque chose ; ses chunks restent éveillés le temps qu'on les voie, et jamais un seul n'est fabriqué pour ça. */
     private static final class Monde extends Une {
         private final String nom; private long depuis; private Vec3 p; private boolean blocs; private Deque<Vec3> ou; private CompletableFuture<Boolean> la; private Vec3 essai; private ServerPlayer lui; private int empreinte; private final Map<Integer, Integer> tenues = new HashMap<>(); private final Set<Integer> dits = new HashSet<>();
-        Monde(String n, long t) { super(n, t + 400); nom = n; }
+        Monde(String n, long t) { super(n, t + 400, t); nom = n; }
         private ServerLevel monde(MinecraftServer s) { for (ServerLevel w : s.getAllLevels()) if (Acces.nom(w).equals(nom)) return w; return null; }
         @Override boolean tour(Vue v, long t) {
             ServerLevel w = monde(v.j.server); if (w == null) return rien(v); if (p == null) return chercher(v, w, t); if (t >= fin) return false; if (t % 100 == 0) eveiller(w, p, 2);
@@ -133,7 +135,7 @@ public final class Apparitions {
             PacketDistributor.sendToPlayer(v.j, new Morceau(id, v.force, (int) Math.max(40, fin - v.j.server.getTickCount()), w.getBiome(BlockPos.containing(p)).unwrapKey().map(k -> k.location().toString()).orElse(""), l));
         }
         private void dire(Vue v, ServerLevel w) {
-            List<Entity> l = w.getEntities((Entity) null, AABB.ofSize(p, LOIN * 2, 12, LOIN * 2), x -> vivant(x, v.doux) && (!blocs || x.distanceToSqr(p) < R * R)); l.sort(Comparator.comparingDouble(x -> x == lui ? -1 : x.distanceToSqr(p))); if (l.size() > ETRES) l = l.subList(0, ETRES); List<Etre> r = new ArrayList<>(); Set<Integer> la = new HashSet<>();
+            List<Entity> l = w.getEntities((Entity) null, AABB.ofSize(p, LOIN * 2, 12, LOIN * 2), x -> vivant(x, v.doux) && (!blocs || x.distanceToSqr(p) < R * R)); if (lui != null && !blocs && !l.contains(lui) && bon(lui) && lui.level() == w) l.add(lui); l.sort(Comparator.comparingDouble(x -> x == lui ? -1 : x.distanceToSqr(p))); if (l.size() > ETRES) l = l.subList(0, ETRES); List<Etre> r = new ArrayList<>(); Set<Integer> la = new HashSet<>();
             for (Entity x : l) { LivingEntity e = (LivingEntity) x; la.add(e.getId()); boolean neuf = dits.add(e.getId()); List<com.mojang.datafixers.util.Pair<EquipmentSlot, ItemStack>> t = new ArrayList<>(); int h = 0; for (EquipmentSlot q : EquipmentSlot.values()) { ItemStack i = e.getItemBySlot(q); h = h * 31 + ItemStack.hashItemAndComponents(i); t.add(com.mojang.datafixers.util.Pair.of(q, i.copy())); } if (Objects.equals(tenues.put(e.getId(), h), h) && !neuf) t = List.of();
                 List<SynchedEntityData.DataValue<?>> d = null; if (neuf || e.tickCount % 10 < 2) { d = new ArrayList<>(); for (var q : e.getEntityData().itemsById) d.add(q.value()); } float[] a = nexus.pions.Gestes.de(e); r.add(new Etre(e.getId(), neuf ? new Fiche(e.getType(), e.getUUID(), e instanceof Player j ? j.getScoreboardName() : "") : null, d != null ? d : List.of(), t, a == null ? new float[0] : a, e.position().subtract(p), e.yBodyRot, e.getYHeadRot(), e.getXRot(), e.onGround(), e.swinging && e.swingTime <= 1, e.hurtTime > 7)); }
             dits.retainAll(la); tenues.keySet().retainAll(la); PacketDistributor.sendToPlayer(v.j, new Etres(id, r));
