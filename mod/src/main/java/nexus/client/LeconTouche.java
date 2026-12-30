@@ -26,8 +26,8 @@ final class LeconTouche {
         bus.addListener((RegisterKeyMappingsEvent e) -> e.register(TOUCHE)); bus.addListener(LeconScene::nuanceurs); bus.addListener((RegisterClientTooltipComponentFactoriesEvent e) -> e.register(Invite.class, Ligne::new)); bus.addListener((RegisterClientReloadListenersEvent e) -> e.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener) LeconsVues::recharger));
         bus.addListener((RegisterGuiLayersEvent e) -> e.registerAbove(net.neoforged.neoforge.client.gui.VanillaGuiLayers.CROSSHAIR, Registre.id("scene"), (g, t) -> dehors(g)));
         jeu.addListener((RenderTooltipEvent.GatherComponents e) -> { if (Minecraft.getInstance().screen == null) return; String s = LeconsVues.sujet(e.getItemStack()); if (s == null || TOUCHE.isUnbound() || LeconsVues.de(s).isEmpty()) return; survol = Util.getMillis(); e.getTooltipElements().add(Either.right(new Invite(tenir(s, null)))); });
-        // dans une recherche, la lettre ne s'écrit pas si la souris vient de se poser sur la pièce ; sans bouger la souris, on écrit
-        jeu.addListener((ScreenEvent.CharacterTyped.Pre e) -> { if (prise()) e.setCanceled(true); else { var m = Minecraft.getInstance().mouseHandler; motX = m.xpos(); motY = m.ypos(); } }); jeu.addListener((ScreenEvent.KeyPressed.Pre e) -> { if (TOUCHE.matches(e.getKeyCode(), e.getScanCode()) && Util.getMillis() - survol < LENT && bouge()) e.setCanceled(true); });
+        // dans une recherche, avant JEI, qui la prendrait : la lettre ne s'écrit pas si la souris vient de se poser sur la pièce ; sans bouger la souris, on écrit
+        jeu.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, (ScreenEvent.CharacterTyped.Pre e) -> { if (prise()) e.setCanceled(true); else { var m = Minecraft.getInstance().mouseHandler; motX = m.xpos(); motY = m.ypos(); } }); jeu.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, (ScreenEvent.KeyPressed.Pre e) -> { if (TOUCHE.matches(e.getKeyCode(), e.getScanCode()) && Util.getMillis() - survol < LENT && bouge()) e.setCanceled(true); });
     }
     private static boolean bouge() { var m = Minecraft.getInstance().mouseHandler; return m.xpos() != motX || m.ypos() != motY; } private static boolean prise() { return Util.getMillis() - survol < LENT && appuyee() && bouge(); }
     /** Lue au clavier même : dans un écran, le jeu ne suit pas ses touches. */
@@ -53,7 +53,7 @@ final class LeconTouche {
     }
     private static void dehors(GuiGraphics g) {
         Minecraft mc = Minecraft.getInstance(); if (mc.screen != null || mc.player == null || mc.level == null) { depuis = 0; ouverte = true; return; } while (TOUCHE.consumeClick()) {} long n = Util.getMillis(); boolean bas = appuyee();
-        if (!bas) { if (depuis > 0 && !ouverte && n - depuis < 300) { mc.tell(() -> { if (mc.screen == null) mc.setScreen(new LeconsSommaire(null)); }); } depuis = 0; ouverte = false; return; }
+        if (!bas) { usee = false; if (depuis > 0 && !ouverte && n - depuis < 300) { mc.tell(() -> { if (mc.screen == null) mc.setScreen(new LeconsSommaire(null)); }); } depuis = 0; ouverte = false; return; }
         if (ouverte) return; if (depuis == 0) depuis = n; if (n - depuis < 120) return; motX = -1; String s = vise(); if (s == null || LeconsVues.de(s).isEmpty()) return; float k = tenir(s, null); if (k >= 1) ouverte = true; jauge(g, g.guiWidth() / 2 - LARGE / 2, g.guiHeight() / 2 + 24, k);
     }
     private LeconTouche() {}
