@@ -354,7 +354,7 @@ Tic est un vrai petit programme qui voyage d'appareil en appareil, hors du jeu a
 ## Un univers qui n'est pas un Minecraft (`Scenes`, `Preparation`, `nexus.scene`, `client/Ailleurs`, dossier `scene/`, capacité `scene@1`)
 
 Essayé avec le vrai client. Le serveur de l'univers envoie une scène (formes, images, sons, mouvements), le jeu la dessine : dans la porte d'abord, partout une fois passé.
-Le format, les bornes, la sécurité, les mesures et les essais : [SCENE.md](SCENE.md). En sortir par une faille : [FAILLES.md](FAILLES.md). En ouvrir un chez soi : [KIT.md](KIT.md).
+Le format, les bornes, la sécurité, les mesures et les essais : [SCENE.md](SCENE.md). En sortir par une faille : [FAILLES.md](FAILLES.md). Apercevoir chez soi ce qui y vit : [APPARITIONS.md](APPARITIONS.md). En ouvrir un chez soi : [KIT.md](KIT.md).
 
 ## Les pions : entrer chez quelqu'un sans son mod (`nexus.pions`, capacité `inconnus@1`)
 
