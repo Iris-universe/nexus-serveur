@@ -22,6 +22,7 @@ public final class Gestes {
         if (e.level().isClientSide || v.length > Etranger.VALEURS) return; float[] a = DITS.get(e); if (a != null && Arrays.equals(a, v)) return; DITS.put(e, v.clone());
         for (var c : ((net.minecraft.server.level.ServerLevel) e.level()).getChunkSource().chunkMap.getPlayers(e.chunkPosition(), false)) if (c.connection.hasChannel(Etranger.Etats.T)) PacketDistributor.sendToPlayer(c, new Etranger.Etats(e.getId(), v.clone()));
     }
+    /** Ce qui a été dit d'elle, ou null. */ public static float[] de(Entity e) { return DITS.get(e); }
     static void brancher(IEventBus jeu) { jeu.addListener((PlayerEvent.StartTracking e) -> { float[] v = DITS.get(e.getTarget()); if (v != null && e.getEntity() instanceof ServerPlayer j && j.connection.hasChannel(Etranger.Etats.T)) PacketDistributor.sendToPlayer(j, new Etranger.Etats(e.getTarget().getId(), v)); }); }
 
     /** 1 : un clic y fait quelque chose ; 2 : sa pose se décide ici. */

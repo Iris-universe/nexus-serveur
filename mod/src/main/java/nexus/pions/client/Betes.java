@@ -63,6 +63,7 @@ public final class Betes {
     static void retirer(List<Lot> lots) { var d = Minecraft.getInstance().getEntityRenderDispatcher(); var m = new HashMap<>(d.renderers); for (Lot l : lots) { l.menus.forEach(MenuScreens.SCREENS::remove); for (var t : l.creatures) { EntityRenderers.PROVIDERS.remove(t); ALLURES.remove(t); m.remove(t); } } d.renderers = m; VIES.clear(); EN_AVANCE.clear(); }
 
     // --- ce que le serveur en dit
+    /** Les mêmes valeurs, pour une créature qu'aucun monde ne contient (client/Apparitions). */ public static void dire(LivingEntity b, float[] x) { if (vie(b) instanceof Vie v) dire(v, x); }
     static void dire(Etranger.Etats e) { Level l = Minecraft.getInstance().level; if (l != null && l.getEntity(e.entite()) instanceof LivingEntity b && vie(b) instanceof Vie v) dire(v, e.valeurs()); else { if (EN_AVANCE.size() > 4000) EN_AVANCE.clear(); EN_AVANCE.put(e.entite(), e.valeurs()); } }
     private static void dire(Vie v, float[] x) { for (int i = 0; i < Math.min(x.length, v.a.entrees); i++) v.v[Allure.CONNUS.size() + i] = Float.isFinite(x[i]) ? x[i] : 0; }
 
