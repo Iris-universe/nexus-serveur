@@ -1,0 +1,23 @@
+[package]
+name = "nexus-espace-temps"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "L'espace-temps du xerboxion en univers du nexus : un lieu et une date derrière chaque porte"
+
+[dependencies]
+nexus-scene = { path = "../../scene" }
+espace-temps-coeur = { path = "coeur" }
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = 3
+codegen-units = 4
+strip = true
+
+[profile.vite]
+inherits = "release"
+codegen-units = 16
+incremental = true
+strip = false

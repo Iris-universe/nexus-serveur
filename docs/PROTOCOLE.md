@@ -48,7 +48,7 @@ Mètres, secondes, Y vers le haut. `yaw` et `lacet` : 0 = vers +Z, en tournant v
 | ● binaire 1 : `1`, combien, puis n° (u32), avance, côté (i8), boutons (u8 : 1 saut, 2 course), lacet (f32) | un pas de 1/60 s chacun |
 | ○ binaire 2 : pareil, avec l'heure de ce qu'il voyait (f64) après « combien » | pour juger un tir |
 | ○ `faille` {n, lacet, forme} · {fin} | il voudrait ouvrir une faille : [FAILLES.md](FAILLES.md) |
-| ○ `geste` {cible} ou {menu, bouton} · `echo` {n} · `pret` {seq} | |
+| ○ `geste` {cible} ou {menu, bouton} ou {temps} · `echo` {n} · `pret` {seq} | {temps} : changer de date, [TEMPS.md](TEMPS.md) |
 
 | De l'univers | |
 | --- | --- |
@@ -77,7 +77,7 @@ Mètres, secondes, Y vers le haut. `yaw` et `lacet` : 0 = vers +Z, en tournant v
 - ● **formes** : glTF binaire, triangles, une forme par fichier ; matière avec couleur, métal, rugosité, lueur, une image (`"uri": "scene:NOM"`). Images : PNG, 2048 au plus. Sons : WAV 16 bits, une voix.
 - ● **decor** : `instances` [{f, p, yaw ou r (quaternion), e, teinte, m}] ; ○ `lumieres`, `ciel`, `brouillard`, `particules`, `sources`, `cibles` [{id, p, r, texte}], `chemins`, `horloges` [[n°, vitesse]].
   `m`, un mouvement : {h, genre: `tourne` | `va` | `anim` | `defile`, axe, k, ampl}. Sa place se calcule d'après l'horloge : rien ne circule tant que l'allure ne change pas.
-- ● **collisions** : [[x, y, z, X, Y, Z]…], ou avec `horloge, dx, dy, dz` en plus pour un tapis.
+- ● **collisions** : [[x, y, z, X, Y, Z]…], ou avec `horloge, dx, dy, dz` en plus pour un tapis. Des murs qui n'existent qu'à une date : [TEMPS.md](TEMPS.md).
 - ● **portes** : `p`, le bas du passage au milieu ; `yaw`, par où l'on arrive. Du sol sur 2 m devant.
 
 Les bornes sont dans [SCENE.md](SCENE.md) ; au-delà, l'univers est refusé sans planter le jeu. Jamais de shader, de script ni de code.
