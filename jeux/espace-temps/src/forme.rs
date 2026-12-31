@@ -6,8 +6,10 @@ use serde_json::json;
 fn lineaire(c: u8) -> u16 { let c = c as f32 / 255.0; ((if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }) * 65535.0).round() as u16 }
 fn coins(f: &Face) -> [[f32; 3]; 4] { let x = f.axe as usize; let (u, w) = match x { 0 => (1, 2), 1 => (0, 2), _ => (0, 1) }; let c = |i: usize, j: usize| { let mut p = [0.0; 3]; p[x] = f.ou; p[u] = [f.a[0], f.b[0]][i]; p[w] = [f.a[1], f.b[1]][j]; p }; let l = [c(0, 0), c(1, 0), c(1, 1), c(0, 1)]; if f.plus == (x != 1) { l } else { [l[0], l[3], l[2], l[1]] } }
 
+/// Les dalles se chevauchent d'un cheveu (`joint`) : sinon, là où trois se touchent, des points du fond percent.
 /// `horloge` : celle qui montre une face ; 0 : toujours là.
-pub fn forme(l: &[Face], horloge: &dyn Fn(Bits) -> u16) -> Forme {
+pub fn forme(l: &[Face], joint: f32, horloge: &dyn Fn(Bits) -> u16) -> Forme {
+    let l: Vec<Face> = l.iter().map(|f| Face { a: f.a.map(|x| x - joint), b: f.b.map(|x| x + joint), ..*f }).collect(); let l = &l[..];
     let (mut a, mut z) = ([f32::MAX; 3], [f32::MIN; 3]); for f in l { for p in coins(f) { for i in 0..3 { a[i] = a[i].min(p[i]); z[i] = z[i].max(p[i]); } } }
     let mi: [f32; 3] = std::array::from_fn(|i| (a[i] + z[i]) / 2.0); let k = (0..3).map(|i| (z[i] - a[i]) / 2.0).fold(1e-3, f32::max);
     let n = l.len() * 4; let (mut p, mut no, mut c, mut q, mut ix) = (Vec::with_capacity(n * 8), Vec::with_capacity(n * 4), Vec::with_capacity(n * 8), Vec::with_capacity(n * 8), Vec::with_capacity(l.len() * 24)); let (mut lo, mut hi) = ([i16::MAX; 3], [i16::MIN; 3]);

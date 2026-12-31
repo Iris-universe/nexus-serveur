@@ -45,7 +45,7 @@ fn monter(nom: &'static str, titre: &str, p: Pret, d: Decor, noms: Vec<String>, 
     let n = noms.len(); let tous: Bits = if n >= 128 { !0 } else { (1 << n) - 1 }; let mut horloges: HashMap<Bits, u16> = HashMap::new();
     for q in p.faces.iter().map(|f| f.quand).chain(p.murs.iter().map(|m| m.quand)) { if q != tous { let k = H_FACES + horloges.len() as u16; horloges.entry(q).or_insert(k); } }
     let h = |q: Bits| if q == tous { 0 } else { horloges[&q] }; let nf = p.faces.len(); let mut formes = BTreeMap::from([("voyageur".to_string(), voyageur())]); let mut inst = vec![];
-    for (i, c) in forme::carres(p.faces, 64.0).iter().enumerate() { let k = format!("c{i}"); inst.push(json!({"f": k, "p": [0, 0, 0]})); formes.insert(k, forme::forme(c, &h)); }
+    for (i, c) in forme::carres(p.faces, 64.0).iter().enumerate() { let k = format!("c{i}"); inst.push(json!({"f": k, "p": [0, 0, 0]})); let loin = c[0].a[0].abs().max(c[0].a[1].abs()).max(20.0); formes.insert(k, forme::forme(c, loin / 12_000.0, &h)); }
     let (fixes, temporaires): (Vec<_>, Vec<_>) = p.murs.iter().partition(|m| m.quand == tous); let mut boites: Vec<Boite> = fixes.iter().map(|m| marche::boite(m, 0)).collect(); let temporaires: Vec<Boite> = temporaires.iter().map(|m| marche::boite(m, h(m.quand))).collect();
     // le bout du monde : on ne le dépasse pas
     let mut murs = p.murs.clone(); let b = (p.sols.demi - 3.0) as f32; for s in [-1.0f32, 1.0] { let (a, z) = if s < 0.0 { (-b - 3.0, -b) } else { (b, b + 3.0) }; for (a, z) in [([a, -100.0, -b - 3.0], [z, 400.0, b + 3.0]), ([-b - 3.0, -100.0, a], [b + 3.0, 400.0, z])] { let m = Mur { a, b: z, quand: tous }; boites.push(marche::boite(&m, 0)); murs.push(m); } }
@@ -120,7 +120,7 @@ fn mars(d: &Path) -> R<Lieu> {
     let pose = |f: usize| -> [f32; 3] { let x = v.trajets.l.iter().find(|x| x.forme == f as u32 && !x.dessus).unwrap(); let (q, b) = (x.place(0), corps[x.debut as usize]); std::array::from_fn(|i| ((q[i] as f64 - b[i]) * v.c) as f32) };
     let mut morceau = |f: usize, quand: u16| -> Vec<(Vec<Face>, u16)> { let a = &v.trajets.formes[f]; let d = a.d().map(|x| x as usize); let b = Bloc::new([d[0], d[1], d[2]], 1, a.feuilles().filter(|n| n.m & 63 != 0).map(|n| (n.p.map(|x| x as usize), n.q.map(|x| x as usize), n.m & 63))); let mut l = vec![]; b.faces(c, if f == 0 { [0.0; 3] } else { pose(f) }, &v.couleurs, &|_| 1, &mut l); vec![(l, quand)] };
     // arrêté : une seule pose ; en vol : huit poses qui se suivent, montrées tour à tour par le jeu lui-même
-    let ens = |l: Vec<(Vec<Face>, u16)>| { let l: Vec<Face> = l.into_iter().flat_map(|(f, q)| f.into_iter().map(move |mut x| { x.quand = q as Bits; x })).collect(); forme::forme(&l, &|q| q as u16) };
+    let ens = |l: Vec<(Vec<Face>, u16)>| { let l: Vec<Face> = l.into_iter().flat_map(|(f, q)| f.into_iter().map(move |mut x| { x.quand = q as Bits; x })).collect(); forme::forme(&l, 0.0, &|q| q as u16) };
     let mut arrete = morceau(0, 0); arrete.extend(morceau(1, 0)); arrete.extend(morceau(9, 0)); let mut vole = morceau(0, 0); for i in 0..8 { vole.extend(morceau(1 + i, H_PALES + i as u16)); vole.extend(morceau(9 + i, H_PALES + i as u16)); } let formes = BTreeMap::from([("arrete".to_string(), ens(arrete)), ("vole".to_string(), ens(vole))]);
     let en_l_air: Vec<usize> = (0..corps.len()).filter(|t| corps[*t][1] > corps[0][1] + 1.0).collect(); let pales = [en_l_air[0] as f64 * v.pas - 5.0, *en_l_air.last().unwrap() as f64 * v.pas + 2.0];
     // on arrive à dix mètres de lui, le vol devant soi ; les sols, sur une grille plus lâche que les cases
