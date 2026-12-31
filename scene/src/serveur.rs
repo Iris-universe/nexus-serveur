@@ -22,6 +22,8 @@ const VISITEURS: usize = 32;
     pub boites: Vec<Boite>, pub reglages: Reglages, pub depart: [f64; 3], pub portes: Vec<Porte>, pub voyageur: &'static str, pub commandes: Value,
     /** Des salles et des murs dans tous les sens, au lieu des boîtes. */ pub plan: Option<Arc<Plan>>, /** Ou un monde de plans, avec pentes, étages et eau. */ pub arbre: Option<Arc<Arbre>>, /** Comment se lit une image : {nom: {net, bord, suite, periode}}. */ pub reglages_images: BTreeMap<String, Value>,
     /** Les images découpées que `figures` et `calques` désignent par leur rang. */ pub figures: Option<Value>, /** Ajouté tel quel à « voyageur » : balance, jeu… */ pub plus: Value,
+    /** Des boîtes qui ne sont là que quand leur horloge `h` vaut au moins 0,5 (docs/TEMPS.md). Une seule liste pour toutes les dates : c'est à `marche` de ne garder que celles de ce voyageur. */ pub temporaires: Vec<Boite>,
+    /** Un lieu dont on parcourt le temps : {h, noms, marques} (docs/TEMPS.md) ; Null : le temps y va comme partout. */ pub temps: Value,
     /** Le corps de Tic ici (tic.rs). Rien à dire pour qu'il puisse venir. */ pub tic: Etre,
 }
 /// Une image dressée face au joueur : une créature, un objet, un projectile. `f` : son rang dans `Scene.figures` ; `drapeaux` : 1 barre la route, 2 presque invisible, 4 file droit, 8 vit.
@@ -66,6 +68,8 @@ pub trait Univers: Send + 'static {
     fn ouverte(&self, _qui: u16, _porte: &str, _corps: &Corps) -> bool { true }
     /// Il est ressorti par cette porte ; `sort` suit.
     fn franchie(&mut self, _qui: u16, _porte: &str, _heure: f64, _e: &mut Envoi) {}
+    /// Le nom de ce qu'on trouve derrière cette porte, dans la liste des destinations ; None : celui de l'univers.
+    fn nom_porte(&self, _porte: &str) -> Option<String> { None }
     /// Par quelles sortes de portes on entre ici : « simple », « tablette », « couloir ».
     fn entrer(&self, _porte: &str) -> &'static [&'static str] { &["simple", "tablette", "couloir"] }
     // --- une faille : le voyageur déchire l'air devant lui pour partir vers un autre univers (docs/FAILLES.md) ---
@@ -120,7 +124,7 @@ struct Etat { sessions: HashMap<u16, Session>, suivant: u16, univers: Box<dyn Un
 struct Lieu { scene: Scene, bienvenue: HashMap<Version, Value> }
 struct Maison { etat: Mutex<Etat>, fichiers: HashMap<String, Fichier>, lieux: Vec<Lieu>, debut: Instant, id: String, nom: String, page: Option<&'static str>, entree: String, voisins: HashMap<String, String>, joindre: HashMap<String, String>, hote: Option<Arc<Hote>>, failles: bool, poste: mpsc::UnboundedSender<(String, Value)> }
 impl Maison {
-    fn dimensions(&self) -> Vec<Value> { let g = self.etat.lock().unwrap(); let s = &self.lieux[0].scene; s.portes.iter().map(|p| json!({"id": format!("scene:{}", p.id), "nom": self.nom, "entrer": g.univers.entrer(p.id)})).collect() }
+    fn dimensions(&self) -> Vec<Value> { let g = self.etat.lock().unwrap(); let mut vues = HashSet::new(); self.lieux.iter().flat_map(|l| &l.scene.portes).filter(|p| vues.insert(p.id)).take(64).map(|p| json!({"id": format!("scene:{}", p.id), "nom": g.univers.nom_porte(p.id).unwrap_or_else(|| self.nom.clone()), "entrer": g.univers.entrer(p.id)})).collect() }
     /// La clé partagée avec ce Minecraft, et notre nom pour lui. Celui qui voyage nous a fait signe avant : sa clé est déjà là.
     fn connu(&self, de: &str, cle: &str) -> Option<(String, String)> { if let Some(c) = self.voisins.get(de) { return Some((c.clone(), self.id.clone())); } let l = self.hote.as_ref()?; Some((l.deja(cle)?, l.moi.clone())) }
 }
@@ -137,7 +141,7 @@ pub async fn servir(mut u: Box<dyn Univers>, o: Options) -> std::io::Result<()> 
     for lieu in 0..u.lieux() { let mut scene = u.scene_de(lieu); if scene.tic.accueille && scene.tic.forme == "tic" { scene.formes.entry("tic".into()).or_insert_with(tic::creature); } let mut bienvenue = HashMap::new();
     let decor = ranger(scene.decor.to_string().into_bytes(), "application/json"); let sons: BTreeMap<_, _> = scene.sons.iter().map(|(k, b)| (k.clone(), ranger(b.clone(), "audio/wav"))).collect();
     let images: BTreeMap<_, _> = scene.images.iter().map(|(k, b)| { let mut v = ranger(b.clone(), "image/png"); if let Some(Value::Object(r)) = scene.reglages_images.get(k) { v.as_object_mut().unwrap().extend(r.clone()); } (k.clone(), v) }).collect();
-    let r = &scene.reglages; let boites: Vec<_> = scene.boites.iter().map(|b| if b.h == 0 { json!([b.a[0], b.a[1], b.a[2], b.b[0], b.b[1], b.b[2]]) } else { json!([b.a[0], b.a[1], b.a[2], b.b[0], b.b[1], b.b[2], b.h, b.dir[0], b.dir[1], b.dir[2]]) }).collect(); let boites = ranger(match (&scene.plan, &scene.arbre) { (Some(p), _) => json!({"boites": boites, "plan": pas::en_json(p)}), (_, Some(a)) => json!({"boites": boites, "arbre": a.en_json()}), _ => json!(boites) }.to_string().into_bytes(), "application/json"); let figures = scene.figures.as_ref().map(|f| ranger(f.to_string().into_bytes(), "application/json"));
+    let r = &scene.reglages; let boites: Vec<_> = scene.boites.iter().map(|b| if b.h == 0 { json!([b.a[0], b.a[1], b.a[2], b.b[0], b.b[1], b.b[2]]) } else { json!([b.a[0], b.a[1], b.a[2], b.b[0], b.b[1], b.b[2], b.h, b.dir[0], b.dir[1], b.dir[2]]) }).collect(); let temporaires: Vec<_> = scene.temporaires.iter().map(|b| json!([b.a[0], b.a[1], b.a[2], b.b[0], b.b[1], b.b[2], b.h])).collect(); let boites = ranger(match (&scene.plan, &scene.arbre) { _ if !temporaires.is_empty() => json!({"boites": boites, "temporaires": temporaires}), (Some(p), _) => json!({"boites": boites, "plan": pas::en_json(p)}), (_, Some(a)) => json!({"boites": boites, "arbre": a.en_json()}), _ => json!(boites) }.to_string().into_bytes(), "application/json"); let figures = scene.figures.as_ref().map(|f| ranger(f.to_string().into_bytes(), "application/json"));
     for v in [Version::Fine, Version::Moyenne, Version::Legere, Version::Plate] {
         let mut poids = 0; let f: BTreeMap<_, _> = scene.formes.iter().map(|(k, f)| (k.clone(), match v {
             Version::Plate => { let [a, z] = f.boite(); let (mut s, mut n) = ([0u64; 3], 0u64); for c in f.niveaux.last().unwrap().mailles.iter().flat_map(|m| &m.c) { for i in 0..3 { s[i] += c[i] as u64; } n += 1; } json!({"boite": [a, z], "couleur": s.map(|x| x / n.max(1))}) }
@@ -145,7 +149,7 @@ pub async fn servir(mut u: Box<dyn Univers>, o: Options) -> std::io::Result<()> 
         if lieu == 0 { println!("version {v:?} : {} formes, {} Ko", f.len(), poids / 1024); }
         let mut w = json!({"t": "bienvenue", "scene": VERSION, "univers": o.id, "nom": scene.nom, "version": format!("{v:?}").to_lowercase(), "formes": f, "images": if matches!(v, Version::Fine | Version::Moyenne) { json!(images) } else { json!({}) }, "sons": sons, "decor": decor, "collisions": boites, "depart": scene.depart, "voyageur": {"forme": scene.voyageur, "largeur": r.largeur, "hauteur": r.hauteur, "oeil": r.oeil, "marche": r.marche, "course": r.course, "saut": r.saut, "gravite": r.gravite, "accel_sol": r.accel_sol, "accel_air": r.accel_air, "marche_haute": r.marche_haute},
             "portes": scene.portes.iter().map(|p| json!({"id": p.id, "p": p.p, "yaw": p.yaw})).collect::<Vec<_>>(), "commandes": scene.commandes, "failles": !o.sans_failles});
-        let m = w["voyageur"].as_object_mut().unwrap(); if r.frottement > 0.0 { m.insert("frottement".into(), json!(r.frottement)); m.insert("cote".into(), json!(r.cote)); } if let Value::Object(p) = &scene.plus { m.extend(p.clone()); } if let Some(f) = &figures { w["figures"] = f.clone(); } bienvenue.insert(v, w);
+        let m = w["voyageur"].as_object_mut().unwrap(); if r.frottement > 0.0 { m.insert("frottement".into(), json!(r.frottement)); m.insert("cote".into(), json!(r.cote)); } if let Value::Object(p) = &scene.plus { m.extend(p.clone()); } if let Some(f) = &figures { w["figures"] = f.clone(); } if !scene.temps.is_null() { w["temps"] = scene.temps.clone(); } bienvenue.insert(v, w);
     }
     // tout est rangé : un univers de trente niveaux ne garde pas deux fois ses images
     scene.formes.clear(); scene.images.clear(); scene.sons.clear(); scene.decor = Value::Null; scene.figures = None;

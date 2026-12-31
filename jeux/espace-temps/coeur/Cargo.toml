@@ -1,0 +1,6 @@
+[package]
+name = "espace-temps-coeur"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Lire les rectangles à quatre dimensions du ploxion espace-temps (.b4, .s4)"
