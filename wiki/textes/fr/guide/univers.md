@@ -19,6 +19,10 @@ Certains univers ne sont pas des Minecraft du tout. **Outpost Freedoom** est un 
 
 {{image 0.75.0 | Le jeu Freedoom, vu depuis Minecraft}}
 
+## Un lieu et une date
+
+**L'espace-temps** ouvre sur Notre-Dame en 1450, sur Lausanne ou sur Mars. Tu fais avancer le temps à la molette. [Tout est là](/guide/espace-temps/).
+
 ## Ouvrir ton monde
 
 1. Dans ton monde solo, appuie sur Échap.

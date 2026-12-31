@@ -37,6 +37,8 @@ Appuie sur {{touche P}}, choisis un univers : l'air se fend devant toi, et l'aut
 
 {{image 0.76.0 | Quatre portes à la fois, et une porte vue à travers une autre}}
 
+Une faille peut aussi viser [un lieu à une date](/guide/espace-temps/).
+
 ## Ce qui passe, ce qui reste
 
 - Entre deux mondes du même univers, ton inventaire te suit.
