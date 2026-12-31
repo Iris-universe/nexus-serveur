@@ -3,7 +3,7 @@
 Une scène montre comment on fait quelque chose : des pièces se posent une à une, la caméra tourne, une phrase courte dit ce qui se passe.
 Le site la joue dans le navigateur, le jeu la joue avec les vrais modèles du mod et les blocs du joueur : **les mêmes fichiers**, déjà dans le jar.
 
-- Fichiers : `mod/src/main/resources/assets/nexus/lecons/<id>.json` (37). Un univers a les siennes dans `lecons/`.
+- Fichiers : `mod/src/main/resources/assets/nexus/lecons/<id>.json` (38). Un univers a les siennes dans `lecons/`.
 - Lecteur en jeu : `Lecon` (lire et borner), `client/LeconScene` (dessiner l'instant `t`), `client/LeconEcran` (l'écran), `client/LeconsSommaire`, `client/LeconTouche`.
 - Lecteur web : `wiki/page/scene.js` (une seule fonction compte : `mettre(t)`).
 - Assemblage pour le web : `Site.poses_scene` dans `wiki/fabriquer.py`. Il remplace chaque « machine » ou « pièce » par ses formes et leurs places. Le jeu n'en a pas besoin : il a déjà les modèles.

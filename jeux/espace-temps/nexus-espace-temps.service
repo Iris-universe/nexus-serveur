@@ -1,0 +1,27 @@
+# L'espace-temps du xerboxion derrière une porte (docs/ESPACE-TEMPS.md), ouvert depuis nexus-mc. Posé par poser.sh.
+# Secret partagé avec voisins.json du serveur Minecraft : /etc/nexus-espace-temps.env (root). N'écoute que sur 127.0.0.1 ; les joueurs arrivent par nexus-lien.
+[Unit]
+Description=Nexus : l'espace-temps derrière une porte
+After=network-online.target
+Wants=network-online.target
+[Service]
+DynamicUser=yes
+StateDirectory=nexus-espace-temps
+EnvironmentFile=/etc/nexus-espace-temps.env
+ExecStart=/usr/local/lib/nexus-espace-temps/nexus-espace-temps --donnees /usr/local/lib/nexus-espace-temps/donnees --ecoute 127.0.0.1:26794 --voisin ${VOISIN} --joindre atelier=http://127.0.0.1:26796 --lien /usr/local/lib/nexus-espace-temps/nexus-lien --cle /var/lib/nexus-espace-temps/espace-temps.cle
+Restart=on-failure
+RestartSec=10
+MemoryMax=1500M
+CPUQuota=150%
+TasksMax=256
+Nice=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+[Install]
+WantedBy=multi-user.target
