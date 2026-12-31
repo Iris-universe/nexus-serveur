@@ -44,3 +44,4 @@ impl Repere {
     pub fn ici(&self, lon: f64, lat: f64) -> [f64; 2] { let (e, n) = ((lon - self.lon) * self.mx, (lat - self.lat) * self.my); [self.ca * e + self.sa * n, self.sa * e - self.ca * n] }
 }
 pub const TERRE: f64 = 6_372_800.0; pub const MARS: f64 = 3_396_190.0;
+#[cfg(test)] #[test] fn teintes() { let d = std::path::PathBuf::from(std::env::var("DONNEES").unwrap()); for f in ["paris-rues", "lausanne-rues", "jezero-sol"] { let mut g = Gros::default(); g.charger(&d.join(format!("socle/{f}.s4"))).unwrap(); let mut m: HashMap<[u8; 3], usize> = HashMap::new(); for t in &g.tuiles { for r in &t.1 { *m.entry(t.2.get(r.m as usize).copied().unwrap_or_default()).or_default() += 1; } } let mut v: Vec<_> = m.into_iter().collect(); v.sort_by_key(|x| std::cmp::Reverse(x.1)); println!("TT {f} {:?}", &v[..8]); } }

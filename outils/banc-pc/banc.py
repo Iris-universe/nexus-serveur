@@ -11,7 +11,7 @@ Scènes : vide (l'End, rien autour), terrain, marche (terrain qui arrive), base 
 Chaque scène : 6 s pour se poser, 8 s immobile, 8 s à tourner sur soi."""
 import argparse, json, math, os, re, shutil, socket, struct, subprocess, sys, time
 from pathlib import Path
-R = Path(__file__).resolve().parents[2]; T = Path(os.environ.get("BANC_T", "/tmp/banc-pc")); S = T / "serveur"; NF = Path("/tmp/nexus-inst/serveur"); PORT, RC = 26690, 26691; RCL = int(os.environ.get("BANC_RC", RC)); LOCAL = {0: RCL, 5: RCL + 55}; L = "/home/xb/nexus-banc"; Y = 150
+R = Path(__file__).resolve().parents[2]; T = Path(os.environ.get("BANC_T", "/tmp/banc-pc")); S = T / "serveur"; NF = Path("/tmp/nexus-inst/serveur"); PORT, RC = 26690, 26691; RCL = int(os.environ.get("BANC_RC", RC)); LOCAL = {0: RCL, 5: RCL + 55}; L = "/home/xb/nexus-banc"; SV = f"{L}/{os.environ.get('BANC_SERVEUR', 'serveur')}"; Y = 150
 JAVA = "/usr/lib/jvm/java-21-openjdk-amd64/bin/java"; C = "nexus-banc-x"
 QUI = os.environ.get("QUI", "Essai")   # le joueur dont on tient la main ; le deuxième (« Ami ») a son conteneur et son dossier : essai-heure.py ami
 # port : comme vu de la machine d'essai ; par le tunnel, il est décalé d'autant que RCL ; RCL + 5 est un vrai service du VPS, d’où LOCAL
@@ -39,34 +39,34 @@ def preparer(mods):
 def fabriquer(mods):
     """Le monde se fabrique sur le PC d'essai (12 fils libres), puis revient ici : pendant les mesures il n'y a plus rien à créer."""
     preparer(mods); (S / "libraries").unlink(); e = subprocess.run(["portable", "ssh-cmd"], capture_output=True, text=True).stdout.strip(); h = subprocess.run(["portable", "hote"], capture_output=True, text=True).stdout.strip()
-    la(f"docker rm -f {C}s; mkdir -p {L}/serveur"); subprocess.run(["rsync", "-a", "--delete", "--exclude", "libraries", "-e", e, f"{S}/", f"{h}:{L}/serveur/"], check=True); subprocess.run(["rsync", "-a", "-e", e, f"{NF}/libraries", f"{h}:{L}/serveur/"], check=True)
-    print(la(f"docker run -d --name {C}s --network host -v {L}/serveur:/s -w /s nexus-banc bash -c 'exec java -Dnexus.essai.voyage=banc-pc -Xmx2500M @$(ls libraries/net/neoforged/neoforge/*/unix_args.txt) nogui'")[:12])
+    la(f"docker rm -f {C}s; mkdir -p {SV}"); subprocess.run(["rsync", "-a", "--delete", "--exclude", "libraries", "-e", e, f"{S}/", f"{h}:{SV}/"], check=True); subprocess.run(["rsync", "-a", "-e", e, f"{NF}/libraries", f"{h}:{SV}/"], check=True)
+    print(la(f"docker run -d --name {C}s --network host -v {SV}:/s -w /s nexus-banc bash -c 'exec java -Dnexus.essai.voyage=banc-pc -Xmx2500M @$(ls libraries/net/neoforged/neoforge/*/unix_args.txt) nogui'")[:12])
     v = subprocess.Popen(["bash", "-c", f'exec $(portable ssh-cmd | sed "s/^ssh/ssh -o ControlMaster=no -o ControlPath=none/") -N -L {RCL}:127.0.0.1:{RC} "$(portable hote)"'], start_new_session=True)
     try: attendre(); decor(mods); rcon("save-all flush"); rcon("stop"); la(f"docker wait {C}s")
     except BaseException: print(la(f"docker logs --tail 15 {C}s 2>&1")); raise
     finally: os.killpg(v.pid, 15); la(f"docker rm -f {C}s")
-    d = T / ("monde-mods" if mods else "monde"); shutil.rmtree(d, ignore_errors=True); subprocess.run(["rsync", "-a", "--exclude", "libraries", "-e", e, f"{h}:{L}/serveur/", f"{d}/"], check=True); (d / "libraries").symlink_to(NF / "libraries"); print("monde gardé :", d)
+    d = T / ("monde-mods" if mods else "monde"); shutil.rmtree(d, ignore_errors=True); subprocess.run(["rsync", "-a", "--exclude", "libraries", "-e", e, f"{h}:{SV}/", f"{d}/"], check=True); (d / "libraries").symlink_to(NF / "libraries"); print("monde gardé :", d)
 def ssh(*o): return subprocess.Popen(["bash", "-c", f'exec $(portable ssh-cmd | sed "s/^ssh/ssh -o ControlMaster=no -o ControlPath=none/") -N -o ExitOnForwardFailure=yes {" ".join(o)} "$(portable hote)"'], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 def servir(quoi):
     """Le serveur tourne à côté du jeu, sur les fils 8 à 11 que le jeu n'a pas : le VPS est trop bridé pour tenir 20 tours par seconde. Il prend un peu de la mémoire et de la chaleur du PC : les chiffres sont donc plutôt pessimistes."""
     arreter_serveur(); d = T / quoi; jar = os.environ.get("JAR_SERVEUR"); e = subprocess.run(["portable", "ssh-cmd"], capture_output=True, text=True).stdout.strip(); h = subprocess.run(["portable", "hote"], capture_output=True, text=True).stdout.strip()
     if jar: [x.unlink() for x in (d / "mods").glob("nexus-*.jar")]; shutil.copy(jar, d / "mods/nexus-neoforge-banc.jar")   # toujours le même nom : deux versions du mod côte à côte, et c'est l'une au hasard
-    subprocess.run(["rsync", "-a", "--delete", "--exclude", "libraries", "-e", e, f"{d}/", f"{h}:{L}/serveur/"], check=True)
+    subprocess.run(["rsync", "-a", "--delete", "--exclude", "libraries", "-e", e, f"{d}/", f"{h}:{SV}/"], check=True)
     if os.environ.get("JEU"):   # un vrai jeu derrière la porte (jeux/freedoom) ; JEU="--triche 2 …" : ses options
         import secrets; cle = secrets.token_hex(32); nj = os.environ.get("LEQUEL", "freedoom"); prets, prog, avec = {"freedoom": (".cache/nexus-jeu/pret", "nexus-jeu", ["pont", "freedoom1.wad"]), "librequake": (".cache/nexus-librequake/pret", "nexus-quake", ["pont", "id1"])}[nj]; prets = Path.home() / prets; prog = os.environ.get("JEU_BIN") or max((Path.home() / ".cache/cargo-cibles" / prog).glob(f"*/nexus-{nj}"), key=os.path.getmtime); la(f"mkdir -p {L}/{nj}")
-        subprocess.run(["rsync", "-a", "-e", e, str(prog), *[str(prets / x) for x in avec], f"{h}:{L}/{nj}/"], check=True); subprocess.run(["portable", f"cat > {L}/serveur/voisins.json"], input=json.dumps({"port": 26692, "ecoute": "127.0.0.1", "voisins": {nj: {"url": "http://127.0.0.1:26693", "cle": cle}}}), text=True, check=True)
+        subprocess.run(["rsync", "-a", "-e", e, str(prog), *[str(prets / x) for x in avec], f"{h}:{L}/{nj}/"], check=True); subprocess.run(["portable", f"cat > {SV}/voisins.json"], input=json.dumps({"port": 26692, "ecoute": "127.0.0.1", "voisins": {nj: {"url": "http://127.0.0.1:26693", "cle": cle}}}), text=True, check=True)
         la(f"docker rm -f {C}u; docker run --rm -v {L}/{nj}:/f nexus-banc rm -rf /f/parties; docker run -d --name {C}u --network host --cpuset-cpus 8-11 -v {L}/{nj}:/f nexus-banc /f/nexus-{nj} --prets /f --parties /f/parties --ecoute 127.0.0.1:26693 --voisin atelier={cle} {os.environ['JEU'] if os.environ['JEU'] != '1' else ''}")
     if os.environ.get("USINE"):   # un univers qui n'est pas un Minecraft (scene/), sur la même machine
         import secrets; cle = secrets.token_hex(32); subprocess.run(["portable", "envoyer", os.environ.get("USINE_BIN") or str(max((Path.home() / ".cache/cargo-cibles/nexus-scene").glob("*/usine"), key=os.path.getmtime)), f"{L}/outils/usine"], check=True, capture_output=True)
-        f, deux = f"{L}/serveur/voisins.json", bool(os.environ.get("JEU")); p, nom = (26694, "v") if deux else (26693, "u"); d0 = json.loads(la(f"cat {f}")) if deux else {"port": 26692, "ecoute": "127.0.0.1", "voisins": {}}; d0["voisins"]["usine"] = {"url": f"http://127.0.0.1:{p}", "cle": cle}
+        f, deux = f"{SV}/voisins.json", bool(os.environ.get("JEU")); p, nom = (26694, "v") if deux else (26693, "u"); d0 = json.loads(la(f"cat {f}")) if deux else {"port": 26692, "ecoute": "127.0.0.1", "voisins": {}}; d0["voisins"]["usine"] = {"url": f"http://127.0.0.1:{p}", "cle": cle}
         subprocess.run(["portable", f"cat > {f}"], input=json.dumps(d0), text=True, check=True); la(f"docker rm -f {C}{nom}; docker run -d --name {C}{nom} --network host --cpuset-cpus 8-11 -v {L}/outils:/o nexus-banc /o/usine --ecoute 127.0.0.1:{p} --voisin atelier={cle}")
     if os.environ.get("AUTRE"):   # un deuxième serveur Minecraft, à côté : l'autre machine (essai-portes.py)
-        import secrets; cle = secrets.token_hex(32); f = f"{L}/serveur/voisins.json"; d0 = json.loads(la(f"cat {f}") or "null") or {"port": 26692, "ecoute": "127.0.0.1", "voisins": {}}; d0["public"] = f"127.0.0.1:{PORT}"; d0["voisins"]["bob"] = {"url": f"http://127.0.0.1:{os.environ.get('WEB_BOB', 26697)}", "cle": cle}
-        pose = lambda p, t: subprocess.run(["portable", f"cat > {p}"], input=t, text=True, check=True); pose(f, json.dumps(d0)); B2 = f"{L}/autre"; la(f"docker rm -f {C}b; rm -rf {B2}; mkdir -p {B2}/univers; cp -r {L}/serveur/mods {B2}/; ln -s /l/libraries {B2}/libraries; echo eula=true > {B2}/eula.txt; echo accepts-transfers=true >> {L}/serveur/server.properties")
+        import secrets; cle = secrets.token_hex(32); f = f"{SV}/voisins.json"; d0 = json.loads(la(f"cat {f}") or "null") or {"port": 26692, "ecoute": "127.0.0.1", "voisins": {}}; d0["public"] = f"127.0.0.1:{PORT}"; d0["voisins"]["bob"] = {"url": f"http://127.0.0.1:{os.environ.get('WEB_BOB', 26697)}", "cle": cle}
+        pose = lambda p, t: subprocess.run(["portable", f"cat > {p}"], input=t, text=True, check=True); pose(f, json.dumps(d0)); B2 = f"{L}/autre"; la(f"docker rm -f {C}b; rm -rf {B2}; mkdir -p {B2}/univers; cp -r {SV}/mods {B2}/; ln -s /l/libraries {B2}/libraries; echo eula=true > {B2}/eula.txt; echo accepts-transfers=true >> {SV}/server.properties")
         pose(f"{B2}/voisins.json", json.dumps({"port": 26697, "ecoute": "127.0.0.1", "public": f"127.0.0.1:{os.environ.get('PUBLIC_BOB', RC + 4)}", "voisins": {json.loads((d / "univers/univers.json").read_text())["id"]: {"url": "http://127.0.0.1:26692", "cle": cle}}})); pose(f"{B2}/univers/univers.json", json.dumps({"id": "bob", "nom": "Chez Bob", "contrat": 1}))
         pose(f"{B2}/server.properties", f"online-mode=false\nserver-ip=127.0.0.1\nserver-port={RC + 4}\naccepts-transfers=true\nenable-rcon=true\nrcon.port={RC + 5}\nrcon.password=essai\nlevel-type=minecraft\\:{os.environ.get('SOL_BOB', 'flat')}\ngamemode=creative\nforce-gamemode=true\nspawn-protection=0\nview-distance=5\nsimulation-distance=5\nspawn-monsters=false\ngenerate-structures=false\nenforce-secure-profile=false\nallow-flight=true\nmax-tick-time=-1\n")
-        la(f"docker run -d --name {C}b --network host --cpuset-cpus 8-11 -v {B2}:/s -v {L}/serveur:/l:ro -w /s nexus-banc bash -c 'exec java -Dnexus.essai.voyage=banc-pc -Xmx1000M -XX:+UseSerialGC @$(ls libraries/net/neoforged/neoforge/*/unix_args.txt) nogui'")
-    la(f"docker run -d --name {C}s --network host --cpuset-cpus 8-11 -v {L}/serveur:/s -w /s nexus-banc bash -c 'exec java {os.environ.get('JVM_SERVEUR', '')} -Dnexus.essai.voyage=banc-pc -Xmx{os.environ.get('MEM_SERVEUR', '1500')}M @$(ls libraries/net/neoforged/neoforge/*/unix_args.txt) nogui'")
+        la(f"docker run -d --name {C}b --network host --cpuset-cpus 8-11 -v {B2}:/s -v {SV}:/l:ro -w /s nexus-banc bash -c 'exec java -Dnexus.essai.voyage=banc-pc -Xmx1000M -XX:+UseSerialGC @$(ls libraries/net/neoforged/neoforge/*/unix_args.txt) nogui'")
+    la(f"docker run -d --name {C}s --network host --cpuset-cpus 8-11 -v {SV}:/s -w /s nexus-banc bash -c 'exec java {os.environ.get('JVM_SERVEUR', '')} -Dnexus.essai.voyage=banc-pc -Xmx{os.environ.get('MEM_SERVEUR', '1500')}M @$(ls libraries/net/neoforged/neoforge/*/unix_args.txt) nogui'")
     (T / "tunnel.pid").write_text(str(ssh("-L", f"{RCL}:127.0.0.1:{RC}", *(["-L", f"{LOCAL[5]}:127.0.0.1:{RC + 5}"] if os.environ.get("AUTRE") else [])).pid)); attendre()
     # une porte de plus, qui donne sur le sol d'un vrai paysage
     print("serveur prêt ;", rcon(f"execute positioned 590.5 {Y} 200.5 rotated 0 0 run nexus porte simple ici minecraft:overworld 3000 -9999 3000")[0])
@@ -114,7 +114,7 @@ def jeu(a):
     for x in filter(None, (a.mods_moins or "").split(",")): la(f"rm -f {L}/m/{x}*.jar")
     if a.jar: la(f"rm -f {L}/m/nexus-*.jar"); subprocess.run(["portable", "envoyer", a.jar, f"{L}/m/nexus-neoforge-banc.jar"], check=True, capture_output=True)
     for x in a.plus or []: subprocess.run(["portable", "envoyer", x, f"{L}/m/{Path(x).name}"], check=True, capture_output=True)
-    m = {l.split()[0] for l in la(f"md5sum {L}/m/nexus-*.jar {L}/serveur/mods/nexus-*.jar").splitlines()}
+    m = {l.split()[0] for l in la(f"md5sum {L}/m/nexus-*.jar {SV}/mods/nexus-*.jar").splitlines()}
     if len(m) != 1: sys.exit("le jeu et le serveur n'ont pas le même mod : servir avec JAR_SERVEUR=, ou jeu --jar")
     opt = {"tutorialStep": "none", "onboardAccessibility": "false", "skipMultiplayerWarning": "true", "joinedFirstServer": "true", "maxFps": "260", "enableVsync": "false", "lang": "fr_fr", "pauseOnLostFocus": "false", "soundCategory_master": "0.0", "guiScale": "2"}
     for x in (a.options or "").split(): k, v = x.split(":", 1); opt[k] = v

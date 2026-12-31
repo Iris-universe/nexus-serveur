@@ -12,7 +12,7 @@ import nexus.client.Ailleurs;
 import nexus.scene.*;
 
 /** Un joueur de banc : il suit une feuille de route (-Dpilote=FICHIER, relue dès qu'elle paraît) avec de vraies touches (xdotool) et un regard qui tourne doucement. Jamais dans le modpack.
- * mc Z (avancer jusqu'à la porte) · sort (revenir par elle) · porte SECONDES (se tourner vers elle) · va X Z [à combien de mètres près] · face DEGRÉS SECONDES · tire SECONDES [1 : en avançant] · leve DEGRÉS SECONDES (négatif : vers le haut) · attends S · touche K · clic X Y (depuis le milieu) · demi S (demi-tour) · tape MOT (au clavier) · dit MOT · tiens K S (une touche) · perce S (attendre que la faille soit passable, S secondes au plus) · avance S (droit devant) */
+ * mc Z (avancer jusqu'à la porte) · sort (revenir par elle) · porte SECONDES (se tourner vers elle) · va X Z [à combien de mètres près] · face DEGRÉS SECONDES · tire SECONDES [1 : en avançant] · leve DEGRÉS SECONDES (négatif : vers le haut) · attends S · touche K · clic X Y (depuis le milieu) · demi S (demi-tour) · tape MOT (au clavier) · dit MOT · tiens K S (une touche) · perce S (attendre que la faille soit passable, S secondes au plus) · avance S (droit devant) · roule N (la molette) · ou */
 @Mod(value = "pilote", dist = Dist.CLIENT)
 public final class Pilote {
     private final Path feuille = Path.of(System.getProperty("pilote", "pilote.txt")); private final Deque<String[]> suite = new ArrayDeque<>(); private final Set<String> tenues = new HashSet<>(); private long avant, debut; private double tourne, haut; private long vuA; private double cap = 1e9; private PrintWriter j;
@@ -52,6 +52,9 @@ public final class Pilote {
             case "perce" -> { tenir("w", false); if (s > .3 && nexus.client.Failles.passable()) suivant(String.format(Locale.ROOT, "ouverte en %.2f s", s)); else if (s > Double.parseDouble(q[1])) suivant("PAS OUVERTE"); }
             case "avance" -> { tenir("w", s < Double.parseDouble(q[1])); if (s >= Double.parseDouble(q[1])) suivant(v == null ? "dans Minecraft" : "dans " + v.scene.nom); }
             case "leve" -> { haut = Double.parseDouble(q[1]); regarder(mc, mc.player.getYRot(), dt, 1); if (s > Double.parseDouble(q[2])) suivant("ok"); }
+            // la molette, par le vrai chemin du jeu
+            case "roule" -> { var m = net.minecraft.client.MouseHandler.class.getDeclaredMethod("onScroll", long.class, double.class, double.class); m.setAccessible(true); m.invoke(mc.mouseHandler, mc.getWindow().getWindow(), 0., Double.parseDouble(q[1])); suivant("ok"); }
+            case "ou" -> { var p = v == null ? null : v.pieds(); suivant(v == null ? "dans Minecraft" : String.format(Locale.ROOT, "%s %.2f %.2f %.2f", v.scene.nom, p.x, p.y, p.z)); }
             case "touche" -> { x("key", q[1]); suivant("ok"); }
             // la souris de X fait tomber Xwayland dans un menu : on donne le clic au menu lui-même. X Y depuis le milieu de l'écran
             case "clic" -> { var m = mc.screen; if (m == null) { suivant("pas de menu"); return; } double x = m.width / 2. + Double.parseDouble(q[1]), y = m.height / 2. + Double.parseDouble(q[2]); boolean b = m.mouseClicked(x, y, 0); suivant(b ? "pris" : "rien là"); }
