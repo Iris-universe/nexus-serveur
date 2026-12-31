@@ -5,7 +5,7 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 
 /// `t0` : quand son vol a commencé. `sur` : le dernier endroit d'où il savait revenir ; `perdu` : depuis quand il n'y est plus.
-struct Ici { lieu: usize, porte: usize, instant: usize, t0: f64, dedans: Option<[f64; 3]>, sur: [f64; 3], perdu: f64, pousse: bool, dit: f64, rang: usize }
+struct Ici { lieu: usize, porte: usize, instant: usize, t0: f64, sur: [f64; 3], perdu: f64, pousse: bool, dit: f64, rang: usize }
 pub struct EspaceTemps { pub lieux: Vec<Lieu>, gens: HashMap<u16, Ici>, heure: f64 }
 /// Combien de temps on peut rester dans un creux dont on ne sort pas, avant d'être reposé au bord.
 const CREUX: f64 = 0.7;
@@ -44,19 +44,16 @@ impl Univers for EspaceTemps {
     fn nom_porte(&self, porte: &str) -> Option<String> { let (l, p) = self.vise(porte); Some(self.lieux[l].portes[p].nom.clone()) }
     fn vitesse(&self, _h: u16) -> f64 { 0.0 }
     fn etat(&self, _heure: f64) -> Vec<Value> { vec![] }
-    fn arrive(&mut self, qui: u16, _visiteur: &str, porte: &str) { let (lieu, p) = self.vise(porte); let l = &self.lieux[lieu]; self.gens.insert(qui, Ici { lieu, porte: p, instant: l.portes[p].instant, t0: self.heure, dedans: None, sur: l.depart, perdu: 0.0, pousse: false, dit: -1.0, rang: 9 }); }
+    fn arrive(&mut self, qui: u16, _visiteur: &str, porte: &str) { let (lieu, p) = self.vise(porte); let l = &self.lieux[lieu]; self.gens.insert(qui, Ici { lieu, porte: p, instant: l.portes[p].instant, t0: self.heure, sur: l.depart, perdu: 0.0, pousse: false, dit: -1.0, rang: 9 }); }
     fn parti(&mut self, qui: u16) { self.gens.remove(&qui); }
     fn lieu(&self, qui: u16) -> usize { self.gens.get(&qui).map_or(0, |g| g.lieu) }
     fn etat_de(&self, qui: u16, heure: f64) -> Vec<Value> {
         let Some(g) = self.gens.get(&qui) else { return vec![] }; let l = &self.lieux[g.lieu];
         match &l.vol { Some(v) => { let mut x = self.vol_dit(g, heure); x["zero"] = json!(true); x["n"] = json!([[1, v.tourne(self.t(g, heure)), H_CHEMIN, 0]]); vec![x] } None => { let mut x = self.bascule(g.lieu, l.defaut, g.instant, heure); x["zero"] = json!(true); vec![x] } }
     }
-    fn entre(&mut self, qui: u16, c: &mut Corps, _lacet: f32, _heure: f64, _e: &mut Envoi) { if let Some(g) = self.gens.get_mut(&qui) { g.dedans = Some(c.p); g.sur = self.lieux[g.lieu].depart; g.perdu = 0.0; } }
-    /// Ressorti par sa porte : elle remontre la date qu'elle vise. Parti par une faille : il retrouvera celle qu'il a laissée.
-    fn sort(&mut self, qui: u16, heure: f64, e: &mut Envoi) {
-        let Some(g) = self.gens.get_mut(&qui) else { return }; let l = &self.lieux[g.lieu]; let Some(p) = g.dedans.take() else { return }; let q = l.porte.0; let i = l.portes[g.porte].instant;
-        if (p[0] - q[0]).hypot(p[2] - q[2]) < 2.5 { if l.vol.is_none() { self.aller(qui, i, heure, e); } }
-    }
+    fn entre(&mut self, qui: u16, _c: &mut Corps, _lacet: f32, _heure: f64, _e: &mut Envoi) { if let Some(g) = self.gens.get_mut(&qui) { g.sur = self.lieux[g.lieu].depart; g.perdu = 0.0; } }
+    /// Parti pour de bon : sa porte remontre la date qu'elle vise. Tant que sa faille est ouverte, celle qu'il a laissée l'attend.
+    fn loin(&mut self, qui: u16, heure: f64, e: &mut Envoi) { let Some(g) = self.gens.get(&qui) else { return }; let l = &self.lieux[g.lieu]; if l.vol.is_none() { let i = l.portes[g.porte].instant; self.aller(qui, i, heure, e); } }
     fn tour(&mut self, heure: f64, e: &mut Envoi) {
         self.heure = heure; let mut l = vec![];
         for (qui, g) in &self.gens { let Some(v) = &self.lieux[g.lieu].vol else { continue }; let t = self.t(g, heure); let r = v.tourne(t); if heure - g.dit >= 0.25 || g.dit < 0.0 || r != g.rang { let mut x = self.vol_dit(g, heure); if r != g.rang { x["n"] = json!([[1, r, H_CHEMIN, 0]]); } e.un.push((*qui, x)); l.push((*qui, r, (t / 5.0) as usize)); } }
@@ -68,7 +65,7 @@ impl Univers for EspaceTemps {
         if v["cible"] == "temps" { if let Some(g) = self.gens.get(&qui) { let b = self.lieux[g.lieu].borne; if (c.p[0] - b[0]).hypot(c.p[2] - b[2]) < 5.0 { e.un.push((qui, self.menu(g))); } } }
     }
     fn marche(&mut self, qui: u16, c: &mut Corps, k: &Commande, s: &Scene, _heure: f64) {
-        let Some(g) = self.gens.get_mut(&qui) else { return }; let l = &self.lieux[g.lieu]; let q = bit(g.instant); pas::pas(c, k, &s.reglages, &l.murs.pres(c.p, q), &|_| 0.0); g.dedans = Some(c.p);
+        let Some(g) = self.gens.get_mut(&qui) else { return }; let l = &self.lieux[g.lieu]; let q = bit(g.instant); pas::pas(c, k, &s.reglages, &l.murs.pres(c.p, q), &|_| 0.0);
         if c.sol && l.sols.sur(c.p, s.reglages.largeur, q) { g.sur = c.p; g.perdu = 0.0; } else if c.sol { g.perdu += 1.0 / 60.0; }
     }
     fn essai(&mut self, qui: u16, c: &mut Corps, k: &Commande, s: &Scene, _heure: f64) { let Some(g) = self.gens.get(&qui) else { return }; let l = &self.lieux[g.lieu]; pas::pas(c, k, &s.reglages, &l.murs.pres(c.p, bit(g.instant)), &|_| 0.0); }
