@@ -64,7 +64,8 @@ public class Porte extends Entity {
     public boolean faible() { long r = reste(); return r >= 0 && r < Portail.VACILLE; }
     /** La taille de l'autre bout, quand il est sur cette machine. */
     private int autreL, autreH; void autre(int w, int h) { autreL = w; autreH = h; }
-    public double milieu() { return grande() ? hauteur() / 2.0 : Fenetre.MILIEU; }
+    /** Une faille en trou de ver (scene/Trou) : une sphère, où l'on entre de tous les côtés. */ public boolean ver() { return nexus.scene.Trou.est(forme()); } public float rayon() { return nexus.scene.Trou.rayon(forme()); }
+    public double milieu() { return ver() ? nexus.scene.Trou.MILIEU : grande() ? hauteur() / 2.0 : Fenetre.MILIEU; }
     /** Le plus grand passage qui tient là, dans cette taille : un double se fait plus petit entre deux murs. */
     static int[] place(ServerLevel l, Vec3 v, boolean large, int w, int h) {
         int[] m = {1, Cadre.HAUT}; for (int a = 1; a <= w; a++) for (int b = Cadre.HAUT; b <= h; b++) { double x = large ? a / 2.0 : .45, z = large ? .45 : a / 2.0; if (!l.noBlockCollision(null, new AABB(v.x - x + .02, v.y + .05, v.z - z + .02, v.x + x - .02, v.y + b - .02, v.z + z - .02))) break; if (a * b > m[0] * m[1]) m = new int[]{a, b}; } return m;
@@ -207,10 +208,26 @@ public class Porte extends Entity {
     private final Map<UUID, Vec3> avant = new HashMap<>();
     /** Un joueur passe quand il traverse le cadre, pas quand il le frôle. On le devance d'un ou deux tours : c'est le temps que met son jeu à l'apprendre. */
     private boolean traverse(ServerPlayer j) {
+        if (ver()) return plonge(j, j.getEyePosition());
         Vec3 n = normale(), o = j.position().subtract(position()), a = avant.put(j.getUUID(), o); if (a == null) return !faille() && getBoundingBox().intersects(j.getBoundingBox()); // apparu dedans
         Vec3 pas = o.subtract(a), bientot = o.add(pas.scale(1.5)); double d = a.dot(n), e = bientot.dot(n); if (d * e > 0 || d == 0 || pas.lengthSqr() < 1e-8) return false;
         Vec3 c = a.lerp(bientot, d / (d - e)); return Math.abs(c.x * -n.z + c.z * n.x) < (grande() ? largeur() / 2.0 - .1 : faille() ? .6 : .8) && c.y > -1.2 && c.y < (grande() ? hauteur() - .1 : 2.2);
     }
+
+    /** Ceux qui sont dehors, et où ils étaient ; ceux qui viennent d'entrer, et par où. Il faut être venu du dehors : à l'arrivée, on est encore tout près. */
+    private final Map<UUID, Vec3> dehors = new HashMap<>(); private final Map<UUID, org.joml.Vector3d> entres = new HashMap<>();
+    private org.joml.Vector3d centre() { return new org.joml.Vector3d(getX(), getY() + milieu(), getZ()); }
+    private static org.joml.Vector3d de(Vec3 v) { return new org.joml.Vector3d(v.x, v.y, v.z); }
+    private boolean plonge(Entity e, Vec3 oeil) {
+        if (e instanceof ServerPlayer j && !j.connection.hasChannel(Reseau.Ver.T)) return false; /* son jeu ne le verrait pas */ UUID u = e.getUUID(); if (entres.containsKey(u)) { if (oeil.distanceTo(position().add(0, milieu(), 0)) < rayon() + .1) return true; entres.remove(u); }
+        boolean loin = oeil.distanceTo(position().add(0, milieu(), 0)) > rayon(); Vec3 a = loin ? dehors.put(u, oeil) : dehors.remove(u); if (a == null) return false; var n = nexus.scene.Trou.entre(centre(), rayon(), de(a), de(oeil)); if (n == null) return false; dehors.remove(u); entres.put(u, n); return true;
+    }
+    /** Le passage de celui qui vient d'entrer, compté du milieu de cette bouche à celui de l'autre ; `b` : le pied de l'autre. */
+    private nexus.scene.Trou.Passage passage(Entity e, Vec3 b) { var n = entres.get(e.getUUID()); return nexus.scene.Trou.passage(centre(), getYRot(), new org.joml.Vector3d(b.x, b.y + milieu(), b.z), getYRot(), n != null ? n : de(oeil(e)).sub(centre()), rayon()); }
+    private static Vec3 oeil(Entity e) { return e instanceof Player ? e.getEyePosition() : e.position().add(0, e.getBbHeight() / 2, 0); }
+    /** Où il ressort, les pieds à la même hauteur qu'ici. */
+    private Vec3 ressort(Entity e, Vec3 b) { var p = passage(e, b).point(de(oeil(e))); var c = new Vec3(p.x - b.x, 0, p.z - b.z); double h = e.position().y - getY(), m = e instanceof Player ? 0 : rayon() + e.getBbWidth(), d = c.length(); if (d < m) c = d < 1e-3 ? normale().scale(-m) : c.scale(m / d); return b.add(c.x, Math.max(0, h), c.z); }
+    /** Son regard une fois passé. */ float[] regard(Entity e) { return ver() ? passage(e, position()).regard(e.getYRot(), e.getXRot()) : new float[]{e.getYRot(), e.getXRot()}; }
 
     // --- une porte vue par une autre porte (docs/PORTES.md) ------------------------------------------------------------------------
     /** Au plus tant de portes dans le monde qu'on voit par une porte ; jusqu'où ; et on ne va jamais plus loin que ces deux étages. */
@@ -269,6 +286,7 @@ public class Porte extends Entity {
         if (miroir != null && !miroir.dort) { miroir.tour(l.getServer()); if (!prepare()) miroir.ecouter(l.getPlayers(j -> j.distanceToSqr(this) < 18 * 18)); }
         if (Fenetre.POSSIBLE && (tickCount % 10 == 5 || (etat() == 0 || prepare()) && tickCount % 2 == 1)) regarder(l);
         if (!ouverte()) return;
+        if (ver()) { tourVer(l); return; }
         AABB pres = getBoundingBox().inflate(1.5); avant.keySet().removeIf(u -> !(l.getPlayerByUUID(u) instanceof Player j) || !pres.intersects(j.getBoundingBox()));
         for (ServerPlayer j : l.players().toArray(ServerPlayer[]::new)) {
             if (j.isPassenger() || j.isSpectator() || !j.isAlive() || !pres.intersects(j.getBoundingBox())) continue; boolean oui = traverse(j);
@@ -280,6 +298,17 @@ public class Porte extends Entity {
             // chaque univers garde ses objets : ce qui n'a pas le droit de passer rebondit
             if (!vers.ici() && !Voyage.libre(e)) { Vec3 m = e.getDeltaMovement(); e.setDeltaMovement(m.x * -.5, m.y, m.z * -.5); e.hurtMarked = true; e.setPortalCooldown(40); continue; }
             if ((e instanceof ItemEntity || e instanceof Mob || e instanceof net.minecraft.world.entity.vehicle.VehicleEntity || e.getControllingPassenger() instanceof Player)) passer(l, e);
+        }
+    }
+    /** Une sphère : on y entre de partout. Les joueurs par l'œil, le reste par son milieu. */
+    private void tourVer(ServerLevel l) {
+        AABB pres = AABB.ofSize(position().add(0, milieu(), 0), 9, 9, 9); dehors.keySet().removeIf(u -> !(l.getEntity(u) instanceof Entity e) || !pres.intersects(e.getBoundingBox())); entres.keySet().removeIf(u -> !(l.getEntity(u) instanceof Entity e) || !pres.intersects(e.getBoundingBox()));
+        for (ServerPlayer j : l.players().toArray(ServerPlayer[]::new)) { if (j.isPassenger() || j.isSpectator() || !j.isAlive() || !pres.intersects(j.getBoundingBox()) || !plonge(j, j.getEyePosition()) || j.isOnPortalCooldown()) continue; passer(l, j); entres.remove(j.getUUID()); }
+        for (Entity e : l.getEntities(this, pres, x -> !(x instanceof Porte) && !(x instanceof CubionTuyau) && !(x instanceof Player) && !x.isPassenger() && x.isAlive() && (x instanceof ItemEntity || x instanceof Mob || x instanceof net.minecraft.world.entity.vehicle.VehicleEntity || x.getControllingPassenger() instanceof Player))) {
+            if (!plonge(e, oeil(e)) || e.isOnPortalCooldown()) continue;
+            if (e instanceof Promeneur) { ServerLevel la = vers.ici() ? l.getServer().getLevel(vers.cle()) : null; if (la != null && refus(l, sorte(), vers) == null) Promeneur.passer(la, sortie(la, e)); entres.remove(e.getUUID()); continue; }
+            if (!vers.ici() && !Voyage.libre(e)) { Vec3 m = e.getDeltaMovement(); e.setDeltaMovement(m.x * -.5, m.y, m.z * -.5); e.hurtMarked = true; e.setPortalCooldown(40); entres.remove(e.getUUID()); continue; }
+            passer(l, e); entres.remove(e.getUUID());
         }
     }
     /** Pour un cubion sur tuyau : son tuyau s'arrête devant un portail ; où reprend-il, tout droit derrière le double ? null : nulle part, ou sur une autre machine. */
@@ -314,20 +343,20 @@ public class Porte extends Entity {
         if (pupitre != null) { if (origine) Portail.passe(l, paire); else if (vers.ici()) Portail.passe(l.getServer().getLevel(vers.cle()), paire); }
         if (!vers.ici()) { Voyage.partir(l, e, this); return; }
         ServerLevel la = l.getServer().getLevel(vers.cle()); if (la == null || refus(l, sorte(), vers) != null) return;
-        Vec3 v = sortie(la, e), n = e.getDeltaMovement(); Entity a;
-        if (la == l) { e.teleportTo(v.x, v.y, v.z); a = e; } else if (voit() && (a = Fenetre.passer(e, la, v)) != null) { } else a = Acces.passer(e, new DimensionTransition(la, v, n, e.getYRot(), e.getXRot(), DimensionTransition.DO_NOTHING));
+        Vec3 v = sortie(la, e), n = e.getDeltaMovement(); Entity a; float y = e.getYRot(), x = e.getXRot(); if (ver()) { float[] r = regard(e); y = r[0]; x = r[1]; var s = passage(e, position()).sens(n.x, n.y, n.z); n = new Vec3(s.x, s.y, s.z); }
+        if (la == l) { e.teleportTo(v.x, v.y, v.z); a = e; } else if (voit() && (a = Fenetre.passer(e, la, v)) != null) { } else a = Acces.passer(e, new DimensionTransition(la, v, n, y, x, DimensionTransition.DO_NOTHING));
         if (a != null) { if (la != l) a = Voyage.changer(la, a); a.setPortalCooldown(faille() ? 8 : 40); }
     }
     /** Le même endroit par rapport au double ; un objet ou un mob ressort de l'autre côté du cadre. */
     private Vec3 sortie(ServerLevel la, Entity e) {
-        Vec3 b = arrivee(la, vers), o = e.position().subtract(position()), n = normale();
+        Vec3 b = arrivee(la, vers), o = e.position().subtract(position()), n = normale(); if (ver()) { Vec3 v = ressort(e, b); return la.noBlockCollision(null, e.getBoundingBox().move(v.subtract(e.position())).deflate(.05)) ? v : b; }
         if (!(e instanceof Player)) { double d = o.dot(n), m = e.getDeltaMovement().dot(n); o = o.add(n.scale((Math.abs(m) > .01 ? Math.signum(m) : d > 0 ? -1 : 1) * .6 - d)); }
         if (grande() && autreL > 0) { double c = o.x * n.z - o.z * n.x, m = Math.max(0, autreL / 2.0 - e.getBbWidth() / 2 - .02), k = Mth.clamp(c, -m, m) - c; o = new Vec3(o.x + n.z * k, Math.min(o.y, Math.max(0, autreH - e.getBbHeight() - .02)), o.z - n.x * k); }   // un double plus petit : vers son milieu
         if (o.y < 0) o = o.with(Direction.Axis.Y, 0); // venu d'un peu plus bas : jamais les pieds dans le sol
         Vec3 v = b.add(o); return la.noBlockCollision(null, e.getBoundingBox().move(v.subtract(e.position())).deflate(.05)) ? v : b;
     }
     /** Où il est par rapport à la porte ; jamais les pieds dans le sol. */
-    Vec3 ecart(Entity e) { Vec3 o = e.position().subtract(position()); return o.y < 0 ? o.with(Direction.Axis.Y, 0) : o; }
+    Vec3 ecart(Entity e) { if (ver()) return ressort(e, Vec3.ZERO); Vec3 o = e.position().subtract(position()); return o.y < 0 ? o.with(Direction.Axis.Y, 0) : o; }
     /** Vers une autre machine : il entre tout de suite dans le décor qu'il voyait, et y marche le temps que l'autre serveur l'accueille. null : pas de vue, il reste où il est. */
     Vec3 decor(ServerPlayer j) {
         ServerLevel w = miroir != null && voit() ? miroir.monde() : null; if (w == null) return null; Vec3 v = miroir.arrivee().add(ecart(j)); if (!libre(w, v)) return null;

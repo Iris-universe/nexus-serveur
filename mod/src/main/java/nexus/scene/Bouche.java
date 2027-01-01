@@ -25,7 +25,7 @@ public final class Bouche {
         if (t < ne) return 0; double n = Math.min(1, (t - ne) / NAIT), p = POINT * n * n * (3 - 2 * n) * (1 + .1 * Math.sin(t * 9.7) + .07 * Math.sin(t * 23.1)); if (t > ouvre) { double x = Math.min(1, (t - ouvre) / GRANDIT), e = 1 - java.lang.Math.pow(1 - x, 3) * Math.cos(x * 5.2); /* elle dépasse un peu, puis se pose */ p += (e - p) * Math.min(1, x * 4); }
         if (fermee()) { double f = Math.min(1, (t - ferme) / FERME); p = aFerme * java.lang.Math.pow(1 - f, 1.6); } return (float) Math.max(0, p);
     }
-    /** Assez grande pour passer. */ public boolean passable(double t) { return !fermee() && t > ouvre + GRANDIT * .5; }
+    /** A-t-elle commencé à grandir ? */ public boolean grandit(double t) { return t > ouvre; } /** Assez grande pour passer. */ public boolean passable(double t) { return !fermee() && t > ouvre + GRANDIT * .5; }
     /** À quelle distance de la gorge est un œil à r rayons du milieu. De près, un pas dans le jeu est un pas dans l'espace courbé : l'image se resserre à notre allure, sans sauter au passage. De loin, la sphère a la taille qu'on lui voit. */ public static double oeil(double r) { double p = Math.max(0, r - 1), k = p / (p + .6); return p + (FORME.distance(r) - FORME.a - p) * k * k; }
     /** L'onde que fait l'espace en s'ouvrant ou en se refermant : où en est son front, en rayons, et sa force. */ private float[] onde(double t) { double a = t > ferme ? t - ferme - FERME * .4 : t - ouvre; return a < 0 || a > 1.1 ? new float[]{0, 0} : new float[]{(float) (a * 6.5), (float) (.05 * (1 - a / 1.1) * (1 - a / 1.1))}; }
 

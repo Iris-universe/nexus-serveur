@@ -95,7 +95,7 @@ final class Passager {
         if (v == null || !v.joueurs || v.entree.isEmpty()) { dire(j, "Là-bas n'accueille pas de joueurs, ou n'a pas la même version du modpack"); return; } if (!j.isAlive() || ENTRE.contains(j.getUUID())) return;
         long t0 = System.nanoTime(); j.stopRiding(); j.ejectPassengers(); j.closeContainer(); CompoundTag p = new CompoundTag(); p.putUUID("joueur", j.getUUID()); p.putLong("heure", System.currentTimeMillis());
         if (porte != null) {
-            Vec3 o = porte.ecart(j); p.putString("sorte", porte.sorte()); p.put("vers", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, porte.vers()).getOrThrow()); p.putDouble("ox", o.x); p.putDouble("oy", o.y); p.putDouble("oz", o.z); p.putFloat("yaw", j.getYRot()); p.putFloat("pitch", j.getXRot());
+            Vec3 o = porte.ecart(j); p.putString("sorte", porte.sorte()); p.put("vers", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, porte.vers()).getOrThrow()); p.putDouble("ox", o.x); p.putDouble("oy", o.y); p.putDouble("oz", o.z); float[] q = porte.regard(j); p.putFloat("yaw", q[0]); p.putFloat("pitch", q[1]);
             note(j).put("nexus_seuil", Adresse.CODEC.encodeStart(NbtOps.INSTANCE, Adresse.ici((ServerLevel) porte.level(), Porte.devant(porte.position()))).getOrThrow());
         }
         byte[] b; try { b = signer(p); } catch (IOException | RuntimeException e) { JOURNAL.error("Passage impossible", e); return; }
