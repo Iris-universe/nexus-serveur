@@ -10,7 +10,7 @@ public final class Metrique {
     private Metrique(double a, double m, boolean e) { this.a = a; this.m = m; ellis = e; }
     public static Metrique ellis() { return new Metrique(0, 0, true); }
     /** longueur : 2a ; largeur : W, la distance où la pente passe de la verticale à 45° (W = 1,42953 M). */ public static Metrique interstellar(double longueur, double largeur) { return new Metrique(longueur / 2, largeur / 1.42953, false); }
-    /** La nôtre : assez douce pour qu'on voie le décor se courber autour, assez mince pour que le monde ne s'étire pas quand on y entre. */ public static Metrique jeu() { return interstellar(.02, .32); }
+    /** La nôtre : assez douce pour qu'on voie le décor se courber autour, assez mince pour que le monde ne s'étire pas quand on y entre. */ public static Metrique jeu() { return interstellar(.01, .1); }
 
     /** r − ρ, à d de la sortie de la gorge : sans perdre ses décimales quand d est minuscule. */
     private double enPlus(double d) { if (d <= 0) return 0; if (ellis) return d * d / (Math.sqrt(1 + d * d) + 1); double x = 2 * d / (Math.PI * m); return m * (x < 1e-3 ? x * x / 2 - x * x * x * x / 12 : x * Math.atan(x) - Math.log1p(x * x) / 2); }
