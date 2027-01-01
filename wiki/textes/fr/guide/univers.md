@@ -23,6 +23,10 @@ Certains univers ne sont pas des Minecraft du tout. **Outpost Freedoom** est un 
 
 **L'espace-temps** ouvre sur Notre-Dame en 1450, sur Lausanne ou sur Mars. Tu fais avancer le temps à la molette. [Tout est là](/guide/espace-temps/).
 
+## Un ploxion
+
+Une page en 3D du xerboxion peut devenir un univers, quand son auteur l'ouvre. [Comment ça marche](/guide/ploxions/).
+
 ## Ouvrir ton monde
 
 1. Dans ton monde solo, appuie sur Échap.
