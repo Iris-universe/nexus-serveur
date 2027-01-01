@@ -5,5 +5,6 @@ set -euo pipefail; cd "$(dirname "$0")"; D=/usr/local/lib/nexus-espace-temps; BI
 "$BIN" --donnees "$DONNEES" --sonde >/dev/null
 sudo install -d $D/donnees/socle; sudo install -m 755 "$BIN" $D/nexus-espace-temps; sudo install -m 755 "$LIEN" $D/nexus-lien
 sudo install -m 644 "$DONNEES"/*.b4 $D/donnees/; sudo install -m 644 "$DONNEES"/socle/*.s4 $D/donnees/socle/
+[ ! -d "$DONNEES/station" ] || { sudo install -d $D/donnees/station; sudo install -m 644 "$DONNEES"/station/* $D/donnees/station/; }
 [ -s /etc/nexus-espace-temps.env ] || sudo sh -c 'umask 077; printf "VOISIN=%s=%s\n" "'"${VOISIN_ID:-atelier}"'" "$(openssl rand -hex 32)" > /etc/nexus-espace-temps.env'
 sudo install -m 644 nexus-espace-temps.service /etc/systemd/system/; sudo systemctl daemon-reload; sudo systemctl enable -q nexus-espace-temps; sudo systemctl restart nexus-espace-temps; sleep 3; systemctl is-active nexus-espace-temps
