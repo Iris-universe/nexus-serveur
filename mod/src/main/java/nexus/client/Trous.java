@@ -87,6 +87,7 @@ final class Trous {
             if (qui != null || !qouteall.imm_ptl.core.ClientWorldLoader.getIsInitialized()) return; if (toile == null) toile = new TextureTarget(2, 2, true, Minecraft.ON_OSX); qui = t; quoi = c; face = f;
             chantier = new qouteall.imm_ptl.core.render.context_management.WorldRenderInfo.Builder().setWorld(c.monde).setCameraPos(new Vec3(c.milieu.x, c.milieu.y, c.milieu.z)).setCameraTransformation(Autour.vue(f)).setOverwriteCameraTransformation(true).setDescription(null).setRenderDistance(mc().options.getEffectiveRenderDistance()).setDoRenderHand(false).setEnableViewBobbing(false).build();
             qouteall.imm_ptl.core.render.GuiPortalRendering.submitNextFrameRendering((qouteall.imm_ptl.core.render.context_management.WorldRenderInfo) chantier, toile);
+            /* Immersive Portals n'efface la profondeur de la toile que s'il ne peint pas de ciel : sans ça, celle des faces d'avant cache presque tout. */ com.mojang.blaze3d.systems.RenderSystem.depthMask(true); toile.clear(Minecraft.ON_OSX); mc().getMainRenderTarget().bindWrite(true);
         }
         static void prendre() { if (qui == null) return; Trous t = qui; qui = null; if (t.autour.containsKey(quoi.cle)) t.prendre(quoi, face, toile); }
         static boolean dessine() { return qui != null && qouteall.imm_ptl.core.render.GuiPortalRendering.getRenderingFrameBuffer() == toile; }

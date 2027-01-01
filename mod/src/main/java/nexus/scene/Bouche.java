@@ -31,8 +31,7 @@ public final class Bouche {
 
     /** Ce qu'il faut pour la dessiner. vue et projection partent de l'œil ; centre : du milieu de la bouche à l'œil, compté depuis l'œil, en mètres ; rayon : ouverte en grand. ici et labas : ce qui l'entoure des deux côtés (null : pas encore). ecran : l'image déjà dessinée est bien celle de ce côté-ci. */
     public record Vue(Matrix4f vue, Matrix4f projection, Vector3f centre, float rayon, Autour ici, Autour labas, Matrix3f miroir, boolean ecran) {}
-    /** Du côté d'ici vers le côté là-bas, pour une direction : les deux sphères se touchent par l'intérieur, donc l'une est l'image de l'autre dans une glace. Debout des deux côtés : la glace est verticale. lacet, lacetLa : vers où regarde chaque bouche, en radians ; qui entre droit dans la première ressort droit de la seconde. */
-    public static Matrix3f miroir(double lacet, double lacetLa) { /* entré à l'azimut φ compté depuis la normale de la première, on ressort à π − φ de celle de la seconde */ double s = lacet + lacetLa; float c = (float) java.lang.Math.cos(s), k = (float) java.lang.Math.sin(s); return new Matrix3f().m00(c).m20(k).m02(k).m22(-c).m11(1).m01(0).m10(0).m12(0).m21(0); }
+    /** Trou.miroir, pour ceux qui dessinent. */ public static Matrix3f miroir(double lacet, double lacetLa) { return Trou.miroir(lacet, lacetLa); }
     /** De combien tourne un corps qui passe, entré par le point `n` (du milieu de la bouche vers lui) : son regard et son élan tournent d'autant, et l'image ne saute pas. */
     public static double virage(Matrix3f miroir, double nx, double nz) { Vector3f m = miroir.transform(new Vector3f((float) nx, 0, (float) nz)); return java.lang.Math.atan2(m.z, m.x) - java.lang.Math.atan2(-nz, -nx); }
 
