@@ -1,0 +1,7 @@
+#!/bin/bash
+# sur-hibou SITE FICHIER.cjs [args] : recopie le site assemblé sur le portable et y lance un essai dans un vrai navigateur, avec sa puce graphique (conteneur sans réseau). MOTEUR=webkit : celui de Safari. Les images reviennent dans SITE.essais/
+set -eu; I="$(cd "$(dirname "$0")" && pwd)"; SITE="${1%/}"; shift; S="$(portable ssh-cmd)"; D="nexus-wiki-banc"; H="$(portable hote):$D"; M="${MOTEUR:-chromium}"
+hibou "mkdir -p ~/$D/site ~/$D/sortie-$M"; rsync -e "$S" -a --delete --exclude fichiers "$SITE/" "$H/site/"; rsync -e "$S" -a "$I/" "$H/essais/"
+C=festival-banc2; [ "$M" = webkit ] && C=mcr.microsoft.com/playwright:v1.66.1-noble
+r=0; hibou "docker run --rm --name nexus-wiki-\$\$ --network none --device /dev/dri --group-add 992 --group-add 44 --shm-size 1g --cpu-shares 512 --user \$(id -u):\$(id -g) -e HOME=/tmp -e MOTEUR=$M --init -v ~/tablette-banc/pw:/pw:ro -v ~/$D:/p -v ~/festival-banc/sons:/srv/uptempo:ro -w /p/essais $C timeout ${MAX:-80} node $(printf '%q ' "$@")" || r=$?
+mkdir -p "$SITE.essais"; rsync -e "$S" -a "$H/sortie-$M/" "$SITE.essais/"; exit $r

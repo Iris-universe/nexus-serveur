@@ -1,0 +1,6 @@
+#!/bin/bash
+# sur-hibou COMMANDE… : recopie les pages et leur banc sur le portable de la maison et y lance la commande (conteneur, puce graphique). Ce qui est écrit dans sortie/ revient dans outils/pages/sortie/.
+set -eu; cd "$(dirname "$0")/../.."; S="$(portable ssh-cmd)"; H="$(portable hote):pages-banc"; hibou 'mkdir -p ~/pages-banc/p/sortie ~/pages-banc/pw'
+rsync -e "$S" -aR mod/src/main/resources/assets/nexus/pages outils/lieux "$H/p/"; rsync -e "$S" -a ~/outils/digitec/node_modules/playwright-core "$H/pw/"
+r=0; hibou "docker run --rm --name pages-banc-\$\$ --device /dev/dri --group-add 992 --group-add 44 --shm-size 1g -v ~/pages-banc/p:/p -v ~/pages-banc/pw:/pw:ro -e BASE='${BASE:-}' -e DE='${DE:-}' -e PAGE='${PAGE:-}' -w /p festival-banc2 timeout ${MAX:-100} $(printf '%q ' "$@"); r=\$?; docker run --rm -v ~/pages-banc/p:/p festival-banc2 chown -R \$(id -u):\$(id -g) /p/sortie; exit \$r" || r=$?
+mkdir -p "${SORTIE:=outils/pages/sortie}"; rsync -e "$S" -a "$H/p/sortie/" "$SORTIE/"; exit $r

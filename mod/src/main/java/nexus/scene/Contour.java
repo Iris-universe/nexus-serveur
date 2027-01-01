@@ -18,7 +18,7 @@ public final class Contour {
     public static String faille(long graine) { return "faille:" + graine; }
     /** null : ce n'est pas un contour. */
     public static Contour lire(String s) {
-        if (s == null || s.isEmpty() || s.length() > LONG) return null; synchronized (CONNUS) { if (CONNUS.containsKey(s)) return CONNUS.get(s); Contour c = null; try { c = s.startsWith("faille:") ? new Contour(Long.parseLong(s.substring(7))) : new Contour(points(s.substring(s.indexOf('|') + 1))); } catch (IllegalArgumentException e) { /* pas un contour */ } CONNUS.put(s, c); return c; }
+        if (s == null || s.isEmpty() || s.length() > LONG) return null; synchronized (CONNUS) { if (CONNUS.containsKey(s)) return CONNUS.get(s); Contour c = null; try { c = Trou.est(s) ? new Contour(points(Trou.cercle(s))) : s.startsWith("faille:") ? new Contour(Long.parseLong(s.substring(7))) : new Contour(points(s.substring(s.indexOf('|') + 1))); } catch (IllegalArgumentException e) { /* pas un contour */ } CONNUS.put(s, c); return c; }
     }
     private static final Map<String, Contour> CONNUS = new LinkedHashMap<>(16, .75f, true) { @Override protected boolean removeEldestEntry(Map.Entry<String, Contour> e) { return size() > 64; } };
     private static float[] points(String s) {

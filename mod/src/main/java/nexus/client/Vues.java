@@ -15,7 +15,7 @@ import qouteall.imm_ptl.core.render.renderer.PortalRenderer;
 
 /**
  * Quelles portes montrent leur monde en direct (docs/PORTES.md). Chacune coûte un monde dessiné de plus : le profil dit combien (Aisance.portes), et il en reste moins quand l'image ralentit.
- * Les plus proches d'abord, celles qu'on voit par une porte comptent leur chemin entier ; la plus proche de toutes reste toujours ouverte. Les autres gardent leur tourbillon : c'est l'image allégée.
+ * Les plus proches d'abord, celles qu'on voit par une porte comptent leur chemin entier ; la plus proche de toutes reste toujours ouverte. Une faille passe avant : on vient de la demander. Les autres gardent leur tourbillon : c'est l'image allégée.
  */
 public final class Vues {
     private static final int LOIN = 48, DEDANS = 28; private record Cle(Level l, long x, long y, long z) {}
@@ -24,7 +24,7 @@ public final class Vues {
     private static Vec3 milieu(Porte p) { return p.position().add(0, p.milieu(), 0); }
     private static void choisir(ClientLevel ici) {
         monde = ici; Vec3 o = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition(); Map<Cle, Double> l = new HashMap<>();
-        for (Porte p : Ailleurs.portes()) if (p.level() == ici && p.distanceToSqr(o) < 96 * 96) l.merge(cle(ici, milieu(p)), milieu(p).distanceTo(o), Math::min);
+        for (Porte p : Ailleurs.portes()) if (p.level() == ici && p.distanceToSqr(o) < 96 * 96) l.merge(cle(ici, milieu(p)), milieu(p).distanceTo(o) - (p.faille() && p.etat() != 2 ? 8 : 0), Math::min);
         if (Ouvertures.LA) Vrai.compter(ici, o, l); Set<Cle> avant = direct; direct = new HashSet<>(l.entrySet().stream().sorted(Comparator.comparingDouble(e -> e.getValue() - (avant.contains(e.getKey()) ? 2 : 0))).limit(Aisance.portes()).map(Map.Entry::getKey).toList());
     }
     private static boolean compte(Level l, Vec3 p) { ClientLevel ici = Minecraft.getInstance().player == null ? null : (ClientLevel) Minecraft.getInstance().player.level(); if (ici != null && ici != monde) choisir(ici); return direct.contains(cle(l, p)); }

@@ -198,7 +198,7 @@ impl Univers for Jeu {
     fn lieu(&self, qui: u16) -> usize { self.visiteurs.get(&qui).and_then(|v| self.parties.get(&v.cle)).map_or(0, |p| p.niveau) }
     fn change(&mut self, qui: u16) { if let Some(v) = self.visiteurs.get_mut(&qui) { v.attend = v.place.is_some(); } }
     fn pret(&mut self, qui: u16) { if let Some(v) = self.visiteurs.get_mut(&qui) { v.attend = false; v.tire = false; v.saute = false; } }
-    fn place(&self, qui: u16) -> Option<Place> { let v = self.visiteurs.get(&qui)?; v.place?; Some(Place { p: v.corps.p, lacet: v.regard.map_or(v.dernier.lacet, |r| r[0]) }) }
+    fn place(&self, qui: u16) -> Option<Place> { let v = self.visiteurs.get(&qui)?; v.place?; Some(Place { p: v.corps.p, lacet: v.regard.map_or(v.dernier.lacet, |r| r[0]), ..Default::default() }) }
     fn etat_de(&self, qui: u16, _: f64) -> Vec<Value> { let Some(p) = self.visiteurs.get(&qui).and_then(|v| self.parties.get(&v.cle)) else { return vec![] }; self.tout(p) }
     fn marche(&mut self, qui: u16, c: &mut Corps, k: &Commande, s: &Scene, t: f64) {
         let Some(v) = self.visiteurs.get_mut(&qui) else { return }; v.dernier = *k; v.tire |= k.boutons & pas::AGIR != 0; v.saute |= k.boutons & pas::SAUT != 0; if k.boutons >> 4 != 0 { v.choix = k.boutons >> 4; }

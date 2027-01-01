@@ -37,7 +37,7 @@ impl Univers for Monde {
         let l: Vec<Value> = self.de.iter().flat_map(|r| r.try_iter().take(256)).collect();
         for v in l { let qui = v["qui"].as_u64().map(|x| x as u16); match v["t"].as_str() {
             Some("horloge") => { if let (Some(h), Some(x)) = (v["h"].as_u64(), v["v"].as_f64()) { if h < 65536 && x.is_finite() { self.regler(h as u16, x, t, e); } } }
-            Some("place") => { let a: Vec<f64> = v["p"].as_array().into_iter().flatten().filter_map(|x| x.as_f64()).collect(); if let (Some(q), &[x, y, z]) = (qui, a.as_slice()) { self.places.insert(q, Place { p: [x, y, z], lacet: v["lacet"].as_f64().unwrap_or(0.0) as f32 }); } }
+            Some("place") => { let a: Vec<f64> = v["p"].as_array().into_iter().flatten().filter_map(|x| x.as_f64()).collect(); if let (Some(q), &[x, y, z]) = (qui, a.as_slice()) { self.places.insert(q, Place { p: [x, y, z], lacet: v["lacet"].as_f64().unwrap_or(0.0) as f32, ..Default::default() }); } }
             // le reste est un message du protocole (menu, voile, calques…), pour un joueur ou pour tous
             Some(_) => { let mut m = v.clone(); m.as_object_mut().unwrap().remove("qui"); match qui { Some(q) => e.un.push((q, m)), None => e.tous.push(m) } } None => {} } }
         if self.vers.is_some() && !self.joueurs.is_empty() && t - self.dernier >= 0.1 { self.dernier = t; self.dire(json!({"t": "tour", "heure": t, "joueurs": self.joueurs.iter().map(|(q, (p, l))| json!({"qui": q, "p": p, "lacet": l})).collect::<Vec<_>>()})); }

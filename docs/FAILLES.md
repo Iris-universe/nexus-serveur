@@ -1,7 +1,7 @@
-# Ouvrir une faille : P, et la réalité se déchire
+# Ouvrir une faille : P, et un trou de ver s'ouvre
 
-On appuie sur **P**, on choisit un univers, l'air se fend devant soi et s'ouvre dessus. Depuis Minecraft comme depuis une scène (Freedoom, LibreQuake, l'usine…).
-Elle peut viser un lieu **et** une date : [ESPACE-TEMPS.md](ESPACE-TEMPS.md).
+On appuie sur **P**, on choisit un univers, un point grandit devant soi et devient une bouche ronde : tout l'autre univers est dedans, on y entre de tous les côtés ([TROU-DE-VER.md](TROU-DE-VER.md) : la forme, la science, les mesures). Depuis Minecraft comme depuis une scène (Freedoom, LibreQuake, l'usine…).
+Elle peut viser un lieu **et** une date : [ESPACE-TEMPS.md](ESPACE-TEMPS.md). Ou un ploxion du xerboxion : [LIEUX.md](LIEUX.md).
 
 | Le geste | |
 | --- | --- |
@@ -33,6 +33,7 @@ Un Minecraft, dans `univers.json` :
 "failles": {"interdites": ["minecraft:the_end", {"dimension": "minecraft:overworld", "x": 0, "z": 0, "rayon": 200}], "contour": "-1,0 1,0 1.3,1.2 0,2.6 -1.3,1.2"}
 ```
 
+`"ouverture": "déchirure"` rend l'ancienne faille, une fente plate qui se déchire.
 `interdites` vaut pour ouvrir et pour arriver. `contour` (facultatif) : la forme de toutes ses failles, 3 à 64 points en mètres, sans se croiser. Sans lui, chacune a la sienne, tirée d'une graine : tout le monde voit la même.
 
 Une scène : `--sans-failles`, ou `fn faille` (bibliothèque `scene/`) pour en décider par joueur et par niveau. Un univers qui ne dit rien n'en permet pas.
@@ -44,7 +45,7 @@ Une scène : `--sans-failles`, ou `fn faille` (bibliothèque `scene/`) pour en d
 
 | Du joueur | |
 | --- | --- |
-| `faille` {n, lacet, forme} | puis-je en ouvrir une ? `n` : numéro de la demande ; `forme` : son contour, à redire tel quel aux autres (1024 signes) |
+| `faille` {n, lacet, forme} | puis-je en ouvrir une ? `n` : numéro de la demande ; `forme` : son contour, à redire tel quel aux autres (1024 signes). Un trou de ver y écrit `ver:GRAINE[:RAYON]` |
 | `faille` {fin: true} | je la referme |
 
 | De l'univers | |
@@ -61,7 +62,7 @@ L'univers ne dit que **si** et **où** : on ne lui dit jamais vers où elle mèn
 - `Failles` (serveur) : règles, place, qui en a une. `client/Failles` : la touche, le choix, les sons. `client/Decoupe` : le contour donné à Immersive Portals (facultatif).
 - D'une scène à l'autre, le corps ne bouge pas : il reste là où on est entré dans la première. D'une scène vers Minecraft, il y va par une traversée de `Couloirs`.
 
-## Mesures (Hibou, puce graphique intégrée AMD)
+## Mesures de la déchirure (Hibou, puce graphique intégrée AMD)
 
 De la touche Entrée à une faille passable : 0,6 s vers ou depuis une scène, 0,6 à 1,3 s vers une autre dimension, 1,2 à 4,5 s la première fois. Pendant le film (Minecraft → Freedoom → usine) : 119 à 161 images/s, 1 % le plus lent 35 à 47.
 

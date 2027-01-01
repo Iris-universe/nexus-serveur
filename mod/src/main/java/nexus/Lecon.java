@@ -27,7 +27,7 @@ public final class Lecon {
     /** Un geste, à l'heure de la scène. Les champs que son genre n'a pas restent vides ; null ou NaN : pas dit. */
     public static final class Geste {
         public String fait, nom = "", depuis, monde = "plaine", bouton = "gauche", avec, sur, id, axe = "y", jeu, forme, machine, cle, montre; public float t, en, dure, loin = Float.NaN, taille = 1, unParUn, deg, tour = Float.NaN, haut = Float.NaN;
-        public List<String> noms = List.of(); public float[] vers, de = new float[3], a, ou, pivot, bloc = new float[3], large; public float[][] par; public int[] c, mm, seulement; public int rot = 8, couleur = -1; public boolean petit, dechire, plein; public Map<String, String> texte = Map.of();
+        public List<String> noms = List.of(); public float[] vers, de = new float[3], a, ou, pivot, bloc = new float[3], large; public float[][] par; public int[] c, mm, seulement; public int rot = 8, couleur = -1; public boolean petit, dechire, boule, plein; public Map<String, String> texte = Map.of();
     }
 
     /** nom : celui du fichier. Lève une phrase claire si ça ne tient pas debout. */
@@ -57,7 +57,7 @@ public final class Lecon {
                 g.machine = lieu(o, "machine"); g.jeu = mot(o, "jeu", null, 160); g.forme = lieu(o, "forme"); g.id = lieu(o, "id"); if (o.has("cable")) { JsonArray k = borne(o.getAsJsonArray("cable"), 2); g.par = new float[][]{suite("cable", k.get(0).getAsJsonArray(), 3), suite("cable", k.get(1).getAsJsonArray(), 3)}; } if ((g.par != null ? 1 : 0) + (g.machine != null ? 1 : 0) + (g.jeu != null ? 1 : 0) + (g.forme != null ? 1 : 0) + (g.id != null ? 1 : 0) != 1) non("« " + g.nom + " » : une machine, un jeu, une forme, un câble ou un id");
                 if (o.has("c")) { g.c = entiers(o, "c", 0, Pose.N - 1); if (g.c.length != 3) non("c : trois cases"); } if (o.has("mm")) { g.mm = entiers(o, "mm", 0, 1023); if (g.mm.length != 3) non("mm : trois nombres"); } if (o.has("seulement")) g.seulement = entiers(o, "seulement", 0, Ensemble.PIECES_MAX * 2);
             }
-            case "passage" -> { if (g.nom.isEmpty() || !connus.add(g.nom)) non("un passage a un nom, une seule fois"); g.noms = List.of(); g.large = suite(o, "taille", 2); if (g.ou == null || g.large[0] <= 0 || g.large[1] <= 0) non("passage : ou et taille"); g.monde = mot(o, "monde", "plaine", 16); g.dechire = vrai(o, "dechire"); g.en = n(o, "en", 1, 0, 30); }
+            case "passage" -> { if (g.nom.isEmpty() || !connus.add(g.nom)) non("un passage a un nom, une seule fois"); g.noms = List.of(); g.large = suite(o, "taille", 2); if (g.ou == null || g.large[0] <= 0 || g.large[1] <= 0) non("passage : ou et taille"); g.monde = mot(o, "monde", "plaine", 16); g.dechire = vrai(o, "dechire"); g.boule = vrai(o, "boule"); g.en = n(o, "en", 1, 0, 30); }
             case "retire" -> { g.en = n(o, "en", .5f, 0, 30); g.depuis = cote(o, "vers", "haut"); }
             case "bouge" -> { g.en = n(o, "en", .5f, 0, 30); g.de = suite(o, "de", 3); }
             case "tourne" -> { g.en = n(o, "en", .5f, 0, 30); g.axe = mot(o, "axe", "y", 1); if (!"xyz".contains(g.axe) || g.axe.isEmpty()) non("axe : x, y ou z"); g.deg = n(o, "deg", 90, -3600, 3600); if (o.has("pivot")) g.pivot = suite(o, "pivot", 3); }

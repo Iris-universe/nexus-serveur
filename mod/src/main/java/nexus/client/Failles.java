@@ -31,49 +31,56 @@ import org.lwjgl.glfw.GLFW;
 
 /** Déchirer la réalité, côté joueur (docs/FAILLES.md) : la touche, le choix de l'univers, l'animation et ses bruits. D'une scène, c'est Ailleurs qui tient la faille ; ici, ce qui sert aux deux. */
 public final class Failles {
+    static final org.slf4j.Logger JOURNAL = com.mojang.logging.LogUtils.getLogger();
     static final KeyMapping TOUCHE = new KeyMapping("key.nexus.faille", InputConstants.KEY_P, "key.categories.nexus");
     private static Minecraft mc() { return Minecraft.getInstance(); }
     static double t() { return Util.getNanos() / 1e9; }
 
     // --- une faille qu'on voit -------------------------------------------------------------------------------------------------------
     /** Les deux bouts d'une faille ont le même contour : c'est la même déchirure, on n'en rejoue pas l'ouverture en passant. */
-    static final class Vue { final Contour c; final Dechirure d; final Map<Level, Porte> portes = new WeakHashMap<>(); /** Ailleurs la tient. */ boolean tenue; private int bruits; private long vue = Util.getMillis(); Vue(Contour c, Dechirure d) { this.c = c; this.d = d; }
-        float k() { return d.ouverte(t()); }
+    static final class Vue { final String forme; Contour c; Dechirure d; /** Un trou de ver ; null : une déchirure. */ Trous t; final Map<Level, Porte> portes = new WeakHashMap<>(); /** Ailleurs la tient. */ boolean tenue; private int bruits; private long vue = Util.getMillis(); Vue(String f, Contour c, boolean ouverte) { forme = f; this.c = c; if (Trou.est(f)) t = new Trous(f, Failles.t(), ouverte); d = ouverte ? Dechirure.ouverte(c, Failles.t()) : new Dechirure(c, Failles.t()); if (ouverte) bruits = 2; }
+        /** Ce qui ne peut pas entourer une bouche (une page du xerboxion, un paquet de shaders) s'ouvre à l'ancienne. Avant qu'elle s'ouvre seulement. */
+        void plate() { if (t == null) return; t.jeter(); t = null; c = Contour.lire(Trou.faille(forme)); d = new Dechirure(c, Failles.t()); }
+        void ouvrir(double t) { if (this.t != null) this.t.b.ouvrir(t); else d.ouvrir(t); } void fermer(double t) { if (this.t != null) this.t.b.fermer(t); else d.fermer(t); }
+        boolean fermee() { return t != null ? t.b.fermee() : d.fermee(); } boolean finie(double s) { return t != null ? t.b.finie(s) : d.finie(s); } boolean passable() { return !fermee() && (t != null ? t.b.passable(Failles.t()) : k() > .5f); }
+        float k() { return t != null ? t.b.taille(Failles.t()) : d.ouverte(Failles.t()); }
         /** Un bruit quand elle fend l'air, un quand elle cède, un quand elle se referme. Passer ne fait pas de bruit. */
-        private void bruits(Vec3 ou) { double t = t(); if (bruits == 0) { bruits = 1; bruit("faille.fend", ou); } if (bruits == 1 && !d.fermee() && d.ouverte(t) > 0) { bruits = 2; bruit("faille.ouvre", ou); } if (bruits < 3 && d.fermee()) { bruits = 3; bruit("faille.ferme", ou); } }
+        private void bruits(Vec3 ou) { double t = Failles.t(); if (bruits == 0) { bruits = 1; bruit("faille.fend", ou); } if (bruits == 1 && !fermee() && (this.t != null ? this.t.b.grandit(t) : d.ouverte(t) > 0)) { bruits = 2; bruit("faille.ouvre", ou); } if (bruits < 3 && fermee()) { bruits = 3; bruit("faille.ferme", ou); } }
     }
     private static final Map<String, Vue> VUES = new HashMap<>();
     private static void bruit(String n, Vec3 ou) { var s = SoundEvent.createVariableRangeEvent(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("nexus", n)); if (Ailleurs.dedans()) mc().getSoundManager().play(SimpleSoundInstance.forUI(s, 1, .8f)); else if (ou != null && mc().level != null) mc().level.playLocalSound(ou.x, ou.y + 1.2, ou.z, s, SoundSource.BLOCKS, 1.1f, 1, false); }
     /** null : ce n'est pas un contour. */
-    static Vue vue(String forme) { Vue v = VUES.get(forme); if (v == null) { Contour c = Contour.lire(forme); if (c == null) return null; VUES.put(forme, v = new Vue(c, new Dechirure(c, t()))); } v.vue = Util.getMillis(); return v; }
-    static Vue vue(Porte p) { Vue v = VUES.get(p.forme()); if (v == null && p.etat() == 1 && p.age() > 60) { Contour c = Contour.lire(p.forme()); if (c == null) return null; v = new Vue(c, Dechirure.ouverte(c, t())); v.bruits = 2; VUES.put(p.forme(), v); } if (v == null) v = vue(p.forme()); return v; }
+    static Vue vue(String forme) { Vue v = VUES.get(forme); if (v == null) { Contour c = Contour.lire(forme); if (c == null) return null; VUES.put(forme, v = new Vue(forme, c, false)); } v.vue = Util.getMillis(); return v; }
+    static Vue vue(Porte p) { Vue v = VUES.get(p.forme()); if (v == null && p.etat() == 1 && p.age() > 60) { Contour c = Contour.lire(p.forme()); if (c == null) return null; v = new Vue(p.forme(), c, true); VUES.put(p.forme(), v); } if (v == null) v = vue(p.forme()); return v; }
     static float ouverture(Porte p) { Vue v = vue(p); return v == null ? 0 : v.k(); }
     static Peintre.Porte lieu(Vector3d p, double yaw, Contour c, float k) { double y = java.lang.Math.toRadians(yaw); return new Peintre.Porte(p, new Vector3f((float) java.lang.Math.cos(y), 0, (float) java.lang.Math.sin(y)), new Vector3f((float) -java.lang.Math.sin(y), 0, (float) java.lang.Math.cos(y)), c.a(k, null), c.triangles); }
 
     /** À chaque image, avant tout dessin : où en est chacune. */
     static void image() {
-        Minecraft mc = mc(); if (mc.level == null || mc.player == null) { VUES.clear(); return; }
-        for (Porte p : portes) { if (p.isRemoved()) continue; Vue v = vue(p); if (v == null) continue; v.portes.put(p.level(), p); double t = t(); if (p.etat() == 1) v.d.ouvrir(t); if (p.etat() == 2) v.d.fermer(t); if (Ouvertures.LA && p.fenetre()) Decoupe.poser(p, v.c, v.k()); }
+        Minecraft mc = mc(); if (mc.level == null || mc.player == null) { vider(); return; } Trous.debut(); List<Trous> trous = new ArrayList<>(); for (Vue v : VUES.values()) if (v.t != null) trous.add(v.t); Trous.suivre(trous);
+        for (Porte p : portes) { if (p.isRemoved()) continue; Vue v = vue(p); if (v == null) continue; v.portes.put(p.level(), p); double t = t(); if (v.t != null && p.etat() == 0 && (Shaders.paquet() || Ailleurs.page(p))) v.plate(); if (p.etat() == 1) v.ouvrir(t); if (p.etat() == 2) v.fermer(t); if (v.t != null) { if (!Ailleurs.dedans() && p.level() == mc.player.level()) v.t.image(p, mc.getTimer().getGameTimeDeltaPartialTick(true)); } else if (Ouvertures.LA && p.fenetre()) Decoupe.poser(p, v.c, v.k()); }
         if (choisie != 0 && passable()) { com.mojang.logging.LogUtils.getLogger().info("Faille : passable {} ms après le choix", Util.getMillis() - choisie); choisie = 0; }
-        for (var i = VUES.values().iterator(); i.hasNext(); ) { Vue v = i.next(); if (!v.tenue && v.portes.values().stream().allMatch(net.minecraft.world.entity.Entity::isRemoved) && Util.getMillis() - v.vue > 300) v.d.fermer(t()); Porte p = v.portes.get(mc.player.level()); if (v.tenue || p != null) v.bruits(p == null ? null : p.position()); if (v.d.finie(t())) i.remove(); }
+        for (var i = VUES.values().iterator(); i.hasNext(); ) { Vue v = i.next(); if (!v.tenue && v.portes.values().stream().allMatch(net.minecraft.world.entity.Entity::isRemoved) && Util.getMillis() - v.vue > 300) v.fermer(t()); Porte p = v.portes.get(mc.player.level()); if (v.tenue || p != null) v.bruits(p == null ? null : p.position()); if (v.finie(t())) { if (v.t != null) v.t.jeter(); i.remove(); } }
     }
     private static List<Porte> portes = List.of(); private static final Set<Integer> DITES = new HashSet<>();
     private static void tour() {
         Minecraft mc = mc(); if (mc.player == null || mc.level == null) { portes = List.of(); bas = 0; return; } regler();
         List<Porte> l = new ArrayList<>(); for (ClientLevel w : Ouvertures.mondes((ClientLevel) mc.player.level())) for (var e : w.entitiesForRendering()) if (e instanceof Porte p && p.faille()) l.add(p); portes = l;
-        for (Porte p : l) if (p.etat() == 0 && mienne(p) && p.scene().isEmpty() && !DITES.contains(p.getId()) && Ouvertures.LA && p.fenetre() && Decoupe.prete(p)) { DITES.add(p.getId()); demander("prete", RIEN, ""); } if (l.isEmpty()) DITES.clear();
+        for (Porte p : l) if (p.etat() == 0 && mienne(p) && p.scene().isEmpty() && !DITES.contains(p.getId()) && Ouvertures.LA && p.fenetre() && Decoupe.prete(p) && entouree(p)) { DITES.add(p.getId()); demander("prete", RIEN, ""); } if (l.isEmpty()) DITES.clear();
         boolean bas0 = Ailleurs.tenue(TOUCHE); while (TOUCHE.consumeClick()) if (mc.screen == null && !enfoncee) { presser(); enfoncee = true; /* le clavier répète une touche tenue */ } if (!bas0) enfoncee = false;
         for (Porte p : l) if (p.etat() == 0 && mienne(p)) ouverte = p.position(); if (bas != 0) { boolean tenue = mc.screen == null && Ailleurs.tenue(TOUCHE); long t = Util.getMillis() - bas; if (tenue && t >= TENIR) { bas = 0; if (dernier() == null) choisir(); else ouvrir(dernier()); } else if (!tenue) { bas = 0; if (mc.screen == null) choisir(); } }
     }
+    private static void vider() { for (Vue v : VUES.values()) if (v.t != null) v.t.jeter(); VUES.clear(); }
+    /** Un trou de ver s'ouvre quand on a tout ce qu'on verra dedans. */ private static boolean entouree(Porte p) { Vue v = vue(p); return v == null || v.t == null || v.t.vue(Trous.la(p)); }
     private static boolean mienne(Porte p) { return mc().player != null && p.a().equals(mc().player.getUUID().toString()); }
     /** Dans Minecraft : tout ce qui entoure les failles de ce monde. L'autre côté est déjà dessiné. */
     private static void dessin(RenderLevelStageEvent e) {
         if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL || Ailleurs.dedans() || Ailleurs.imbrique() || VUES.isEmpty()) return; Vec3 o = e.getCamera().getPosition(); Vector3d oeil = new Vector3d(o.x, o.y, o.z);
-        for (Vue v : List.copyOf(VUES.values())) { Porte p = v.portes.get(mc().level); if (p == null || p.distanceToSqr(o) > 80 * 80) continue; v.d.dessiner(new Matrix4f(e.getModelViewMatrix()), new Matrix4f(e.getProjectionMatrix()), oeil, lieu(new Vector3d(p.getX(), p.getY(), p.getZ()), p.getYRot(), v.c, v.k()), t(), !Shaders.paquet()); }
+        for (Vue v : List.copyOf(VUES.values())) { Porte p = v.portes.get(mc().level); if (p == null || p.distanceToSqr(o) > 80 * 80) continue; if (v.t != null) { v.t.finir(p, new Matrix4f(e.getModelViewMatrix()), new Matrix4f(e.getProjectionMatrix()), o, t()); continue; } v.d.dessiner(new Matrix4f(e.getModelViewMatrix()), new Matrix4f(e.getProjectionMatrix()), oeil, lieu(new Vector3d(p.getX(), p.getY(), p.getZ()), p.getYRot(), v.c, v.k()), t(), !Shaders.paquet()); }
     }
     /** Sans vue en direct, un tourbillon dans le même contour ; vue par une autre porte, un simple liseré. */
     static void vue(Porte e, PoseStack ps, MultiBufferSource b, float t) {
-        Vue f = vue(e); float k = f == null ? 0 : f.k(); if (k < .02f) return; float[] p = f.c.a(k, null), q = f.c.racine; int n = p.length / 2; ps.pushPose(); ps.mulPose(Axis.YP.rotationDegrees(-e.getYRot())); var m = ps.last();
+        Vue f = vue(e); if (f != null && f.t != null) return; float k = f == null ? 0 : f.k(); if (k < .02f) return; float[] p = f.c.a(k, null), q = f.c.racine; int n = p.length / 2; ps.pushPose(); ps.mulPose(Axis.YP.rotationDegrees(-e.getYRot())); var m = ps.last();
         if (!Vues.voit(e)) { VertexConsumer v = b.getBuffer(RenderType.debugQuads()); int A = 6; for (int i = 0; i < n; i++) { int j = (i + 1) % n; for (int a = 0; a < A; a++) for (int[] x : new int[][]{{i, a}, {j, a}, {j, a + 1}, {i, a + 1}}) { float r = x[1] / (float) A, u = q[x[0] * 2] + (p[x[0] * 2] - q[x[0] * 2]) * r, w = q[x[0] * 2 + 1] + (p[x[0] * 2 + 1] - q[x[0] * 2 + 1]) * r, z = .5f + .5f * Mth.sin(w * 5 + r * 7 - t * 2.4f), g = Mth.clamp(z * (.3f + r) + r * r * r * .5f, 0, 1); v.addVertex(m, u, w, 0).setColor((int) (20 + 120 * g), (int) (14 + 110 * g), (int) (54 + 190 * g), 240); } } }
         if (Ailleurs.imbrique()) { VertexConsumer v = b.getBuffer(RenderType.lightning()); for (int i = 0; i < n; i++) { int j = (i + 1) % n; for (int s = 0; s < 2; s++) { float g = 1.06f; int x = s == 0 ? i : j, y = s == 0 ? j : i; v.addVertex(m, p[x * 2], p[x * 2 + 1], 0).setColor(220, 232, 255, 220); v.addVertex(m, p[y * 2], p[y * 2 + 1], 0).setColor(220, 232, 255, 220); v.addVertex(m, p[y * 2] * g, 1.2f + (p[y * 2 + 1] - 1.2f) * g, 0).setColor(120, 160, 255, 0); v.addVertex(m, p[x * 2] * g, 1.2f + (p[x * 2 + 1] - 1.2f) * g, 0).setColor(120, 160, 255, 0); } } }
         ps.popPose();
@@ -92,9 +99,9 @@ public final class Failles {
         if (regle) return; regle = true; lire(); KeyMapping k = mc().options.keySocialInteractions; if (TOUCHE.getKey().getValue() != InputConstants.KEY_P || k.getKey().getValue() != InputConstants.KEY_P || k.getKeyModifier() != KeyModifier.NONE) return; k.setKeyModifierAndCode(KeyModifier.CONTROL, k.getKey()); KeyMapping.resetMapping(); mc().options.save();
     }
     private static boolean regle;
-    static String nouvelle() { return Contour.faille(new java.util.Random().nextLong() >>> 12); }
-    /** Pour le banc : peut-on passer par l'une d'elles ? Et combien de temps il a attendu. */ private static long choisie; public static boolean passable() { if (mc().player == null) return false; if (Ailleurs.dedans()) return Ailleurs.passable(); for (Vue v : VUES.values()) if (!v.d.fermee() && v.k() > .5f && v.portes.containsKey(mc().player.level())) return true; return false; }
-    private static void ouvrir(Adresse a) { choisie = Util.getMillis(); retenir(a); if (Ailleurs.dedans()) Ailleurs.fendre(a); else demander("ouvrir", a, nouvelle()); }
+    /** Un trou de ver, si ce jeu peut le dessiner et si ce serveur les connaît ; sinon une déchirure. */ static String nouvelle(Adresse a) { long g = new java.util.Random().nextLong() >>> 12; boolean scene = a.dimension().startsWith("scene:"); return !Shaders.paquet() && (Ouvertures.LA || scene) && mc().getConnection().hasChannel(Reseau.Ver.T) ? Trou.neuf(g) : Contour.faille(g); }
+    /** Pour le banc : peut-on passer par l'une d'elles ? Et combien de temps il a attendu. */ private static long choisie; public static boolean passable() { if (mc().player == null) return false; if (Ailleurs.dedans()) return Ailleurs.passable(); for (Vue v : VUES.values()) if (v.passable() && v.portes.containsKey(mc().player.level())) return true; return false; }
+    private static void ouvrir(Adresse a) { choisie = Util.getMillis(); retenir(a); if (Ailleurs.dedans()) Ailleurs.fendre(a); else demander("ouvrir", a, nouvelle(a)); }
     public static void reponse(Reseau.Fendue f) { if (!f.oui()) mot(f.mot()); Ailleurs.reponse(f); }
     static void mot(String s) { if (Ailleurs.dedans()) Ailleurs.annoncer(s); else if (mc().player != null) mc().player.displayClientMessage(Component.literal(s).withColor(0xB7A6FF), true); }
 
@@ -141,6 +148,6 @@ public final class Failles {
         @Override public void tick() { if (mc().player == null || !mc().player.isAlive()) onClose(); }
     }
 
-    static void brancher(IEventBus jeu) { jeu.addListener(Failles::dessin); jeu.addListener((ClientTickEvent.Post e) -> tour()); jeu.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> { VUES.clear(); portes = List.of(); connus = List.of(); bas = 0; }); }
+    static void brancher(IEventBus jeu) { jeu.addListener(Failles::dessin); Trous.brancher(jeu); jeu.addListener((ClientTickEvent.Post e) -> tour()); jeu.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> { vider(); portes = List.of(); connus = List.of(); bas = 0; }); }
     private Failles() {}
 }

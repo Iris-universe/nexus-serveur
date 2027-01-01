@@ -1,0 +1,28 @@
+# Les ploxions que leur auteur a ouverts, derrière une porte du nexus (docs/LIEUX.md). Lancé par nexus-lieux-guet quand il y en a. Posé par poser.sh.
+# Secret partagé avec voisins.json du serveur Minecraft : /etc/nexus-lieux.env (root). N'écoute que sur 127.0.0.1 ; les joueurs arrivent par nexus-lien.
+[Unit]
+Description=Nexus : les ploxions qui sont des lieux
+After=network-online.target
+Wants=network-online.target
+ConditionDirectoryNotEmpty=/var/lib/nexus-lieux/fiches
+[Service]
+DynamicUser=yes
+StateDirectory=nexus-lieux-cle
+EnvironmentFile=/etc/nexus-lieux.env
+ExecStart=/usr/local/lib/nexus-lieux/lieux --fiches /var/lib/nexus-lieux/fiches --ecoute 127.0.0.1:26790 --voisin ${VOISIN} --joindre atelier=http://127.0.0.1:26796 --lien /usr/local/lib/nexus-lieux/nexus-lien --cle /var/lib/nexus-lieux-cle/lieux.cle
+Restart=on-failure
+RestartSec=10
+MemoryMax=400M
+CPUQuota=60%
+TasksMax=128
+Nice=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+[Install]
+WantedBy=multi-user.target

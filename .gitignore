@@ -8,3 +8,5 @@ mod/src/main/generated/.cache/
 __pycache__/
 dist/
 /lien/target/
+outils/pages/sortie/
+outils/lieux/lieux/

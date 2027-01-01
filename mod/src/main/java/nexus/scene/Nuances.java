@@ -99,6 +99,12 @@ final class Nuances {
             float s = dot(d, -uSoleil); c += uSoleilC * 3.0 * smoothstep(0.99965, 0.99985, s); if (d.y < 0.0) c = mix(c, uBrume, smoothstep(0.0, -0.08, d.y) * 0.6); sortieC = vec4(sortie(c), 1.0);
         }
         """;
+    /** Une image venue d'ailleurs (une page web), remise dans la direction où elle a été prise. uDe : du monde vers la caméra qui l'a faite ; uCoin : le bas de l'image, à ne pas montrer. */
+    static final String PAGE_F = """
+        #version 150 core
+        in vec3 vD; out vec4 sortieC; uniform sampler2D sImage; uniform mat3 uDe; uniform vec2 uTan; uniform float uCoin;
+        void main() { vec3 d = uDe * vD; if (d.z >= 0.0) { sortieC = vec4(0.0, 0.0, 0.0, 1.0); return; } vec2 q = d.xy / -d.z / uTan * 0.5 + 0.5; vec2 h = max(-q, q - 1.0); float dehors = max(0.0, max(h.x, h.y)); q = 1.0 - abs(1.0 - abs(q)); sortieC = vec4(texture(sImage, vec2(clamp(q.x, 0.001, 0.999), min(1.0 - clamp(q.y, 0.001, 1.0), 1.0 - uCoin))).rgb * exp(-14.0 * dehors), 1.0); }
+        """;
     /** L'ouverture d'une porte : sa profondeur, rien d'autre. */
     static final String TROU_V = "#version 150 core\nin vec3 aP; uniform mat4 uVP; void main() { gl_Position = uVP * vec4(aP, 1.0); }\n", TROU_F = "#version 150 core\nvoid main() {}\n";
     static final String GRAIN_V = """
