@@ -65,7 +65,7 @@ C'est ce qui permet de reculer, de sauter d'une étape à l'autre et de mettre e
 | `courant` | des lueurs qui suivent un chemin | `par` (points), `couleur`, `dure`, `plein` (un trait continu : un faisceau) |
 | `jette` | un objet qui voyage | `id`, `par` (points), `dure`, `petit` |
 | `eclats` | des miettes | `ou`, `couleur`, `dure` |
-| `passage` | une porte ouverte, on voit l'autre côté | `nom`, `ou` (milieu), `taille` [l, h], `monde` (`nether`, `orbite`, `neant`, `plaine`), `dechire` (faille), `en` |
+| `passage` | une porte ouverte, on voit l'autre côté | `nom`, `ou` (milieu), `taille` [l, h], `monde` (`nether`, `orbite`, `neant`, `plaine`), `boule` (trou de ver : une sphère, tout l'autre monde dedans ; `taille` = son diamètre, deux fois), `dechire` (l'ancienne faille), `en` |
 | `ferme` | elle se referme | `nom`, `en` |
 
 Contenu d'une `pose`, un seul :

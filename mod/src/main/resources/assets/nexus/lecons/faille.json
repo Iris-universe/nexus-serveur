@@ -4,12 +4,12 @@
  "theme": "portes",
  "rang": 3,
  "image": "tablette",
- "titre": {"fr": "Déchirer la réalité"},
- "resume": {"fr": "La touche P ouvre un passage là où tu es, vers n'importe quel univers."},
+ "titre": {"fr": "Ouvrir un trou de ver"},
+ "resume": {"fr": "La touche P ouvre un passage là où tu es, vers n'importe quel univers. On y entre de tous les côtés."},
  "sujets": ["faille", "nexus:tablette"],
  "ensuite": ["tablette", "portail-electrique"],
  "sol": {"de": [-3, -3], "a": [4, 4]},
- "vue": {"vers": [0.5, 1.1, 0.5], "loin": 6.4, "tour": -34, "haut": 12},
+ "vue": {"vers": [0.5, 1.2, 0.5], "loin": 7.4, "tour": -34, "haut": 12},
  "etapes": [
   {"texte": {"fr": "Il te faut une tablette dans ton sac. En créatif, rien du tout."}, "dure": 3.4, "gestes": [
    {"quand": 0.2, "fait": "pose", "nom": "joueur", "bloc": [0, 0, -2], "forme": "joueur", "rot": 12},
@@ -18,16 +18,18 @@
   {"texte": {"fr": "Appuie sur {key.nexus.faille|P} et choisis un univers."}, "dure": 3, "gestes": [
    {"quand": 0.5, "fait": "touche", "texte": "P", "cle": "key.nexus.faille", "sur": "joueur", "dure": 1.6}
   ]},
-  {"texte": {"fr": "L'air se fend devant toi. La fissure s'ouvre quand l'autre monde est prêt."}, "dure": 4.6, "gestes": [
-   {"quand": 0.2, "fait": "passage", "nom": "faille", "ou": [0.5, 1.35, 0.5], "taille": [1.7, 2.6], "monde": "orbite", "dechire": true, "en": 2},
-   {"quand": 0.3, "fait": "eclats", "ou": [0.5, 1.3, 0.45], "couleur": "#eaf6ff", "dure": 1.6},
-   {"quand": 1, "fait": "vue", "loin": 5.4, "tour": -38, "haut": 8, "en": 2.6}
+  {"texte": {"fr": "Un point grandit devant toi. C'est une boule, et tout l'autre monde est dedans."}, "dure": 4.6, "gestes": [
+   {"quand": 0.2, "fait": "passage", "nom": "faille", "ou": [0.5, 1.5, 0.5], "taille": [2.4, 2.4], "monde": "nether", "boule": true, "en": 2},
+   {"quand": 0.3, "fait": "eclats", "ou": [0.5, 1.5, 0.5], "couleur": "#eaf6ff", "dure": 1.2}
   ]},
-  {"texte": {"fr": "Tu passes en marchant. Elle reste ouverte 30 secondes, et tu peux revenir par elle."}, "dure": 4.4, "gestes": [
-   {"quand": 0.2, "fait": "bouge", "nom": "joueur", "de": [0, 0, 2.35], "en": 2},
-   {"quand": 2.2, "fait": "retire", "noms": ["joueur"], "vers": "bas", "loin": 0, "en": 0.1}
+  {"texte": {"fr": "Tourne autour : elle est ronde, tu peux entrer de tous les côtés."}, "dure": 5.4, "gestes": [
+   {"quand": 0.2, "fait": "vue", "loin": 6, "tour": 64, "haut": 8, "en": 4.8}
   ]},
-  {"texte": {"fr": "{key.nexus.faille|P} devant ta faille la referme. Sinon, elle se recoud toute seule."}, "dure": 3.6, "gestes": [
+  {"texte": {"fr": "Tu passes en marchant, sans coupure. Elle reste ouverte 30 secondes, et tu peux revenir par elle."}, "dure": 4.6, "gestes": [
+   {"quand": 0.2, "fait": "bouge", "nom": "joueur", "de": [0, 0, 2.05], "en": 2},
+   {"quand": 2.1, "fait": "retire", "noms": ["joueur"], "vers": "bas", "loin": 0, "en": 0.1}
+  ]},
+  {"texte": {"fr": "{key.nexus.faille|P} devant elle la referme. Sinon, elle redevient un point toute seule."}, "dure": 3.6, "gestes": [
    {"quand": 0.8, "fait": "ferme", "nom": "faille", "en": 1.2}
   ]}
  ]
