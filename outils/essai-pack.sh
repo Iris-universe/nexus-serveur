@@ -5,6 +5,9 @@ export PATH=/usr/lib/jvm/java-21-openjdk-amd64/bin:$PATH
 pkill -f 'nexus-client/mc'; python3 outils/rcon.py 26391 essai stop 2>/dev/null; sleep 2
 # un serveur d'essai bloqué (univers refusé au démarrage) n'écoute plus rcon et garde le monde verrouillé
 for p in $(fuser $S/world/session.lock 2>/dev/null); do [ "$(readlink /proc/$p/cwd)" = "$S" ] && kill "$p" && for i in $(seq 20); do kill -0 "$p" 2>/dev/null || break; sleep .5; [ "$i" = 20 ] && kill -9 "$p"; done; done
+# /tmp est vidé de temps en temps : le serveur d'essai se refait depuis celui en service (bibliothèques seulement : ni monde, ni réglages, ni secrets)
+[ -x $S/run.sh ] || { mkdir -p $S/mods; sudo cp -r /srv/nexus-mc/libraries /srv/nexus-mc/run.sh $S/ && sudo chown -R "$(id -u):$(id -g)" $S && chmod +x $S/run.sh || exit 1; echo eula=true > $S/eula.txt; echo "-Xmx2500M" > $S/user_jvm_args.txt
+  sed 's/@PORT@/26390/;s/@RCON@/26391/;s/@MDP@/essai/;s/^online-mode=.*/online-mode=false/;s/^white-list=.*/white-list=false/;s/^enforce-whitelist=.*/enforce-whitelist=false/' serveur/server.properties | grep -v '^server-ip=' > $S/server.properties; echo server-ip=127.0.0.1 >> $S/server.properties; }
 python3 outils/pack.py serveur $S/mods >/dev/null || exit 1; rm -f $S/mods/*.retire $S/mods/nexus-*; cp "$(ls -t mod/build/libs/nexus-*.jar | head -1)" $S/mods/
 U=${UNIVERS:-../univers-atelier}; [ ! -f "$U/univers.json" ] || python3 outils/univers.py poser "$U" $S || exit 1
 (cd $S; setsid nohup nice ./run.sh nogui > /tmp/nexus-inst/boot.log 2>&1 < /dev/null &)

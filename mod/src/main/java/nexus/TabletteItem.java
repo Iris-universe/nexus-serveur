@@ -24,7 +24,7 @@ public class TabletteItem extends Item {
     static List<Reseau.Lieu> lieux(ServerPlayer j, String sorte) {
         ServerLevel l = j.serverLevel(); List<Reseau.Lieu> r = new ArrayList<>();
         for (ServerLevel w : j.server.getAllLevels()) { if (Miroir.cache(Acces.nom(w))) continue; String d = Acces.nom(w); r.add(new Reseau.Lieu("", d, Univers.nomDe(d), Univers.nom().isEmpty() ? "Ici" : Univers.nom(), Acces.entre(Acces.nom(l), d, sorte), Poids.de(w))); }
-        for (var v : Voisins.tous()) if (v.dims == null && v.cle != null) continue; else if (v.dims == null) r.add(new Reseau.Lieu(v.id, "", "éteint", v.nom, false, Poids.INCONNU)); else for (var d : v.dims) r.add(new Reseau.Lieu(v.id, d.id(), d.nom(), v.nom, Acces.sortir(Acces.nom(l), sorte) && d.entrer().contains(sorte), d.poids()));
+        for (var v : Voisins.tous()) if (v.dims == null && (v.cle != null || v.discret)) continue; else if (v.dims == null) r.add(new Reseau.Lieu(v.id, "", "éteint", v.nom, false, Poids.INCONNU)); else for (var d : v.dims) r.add(new Reseau.Lieu(v.id, d.id(), d.nom(), v.nom, Acces.sortir(Acces.nom(l), sorte) && d.entrer().contains(sorte), d.poids()));
         return r;
     }
     /** Le serveur revérifie : l'objet en main, l'adresse, l'accès. */

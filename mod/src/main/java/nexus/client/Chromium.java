@@ -26,12 +26,18 @@ final class Chromium implements Telephone.Page {
     private static void brancher() {
         if (branche) return; branche = true;
         MCEF.getClient().addLoadHandler(new CefLoadHandlerAdapter() {
-            @Override public void onLoadError(CefBrowser c, CefFrame f, ErrorCode e, String t, String u) { Chromium x = de(c); if (x != null && f.isMain() && e != ErrorCode.ERR_ABORTED) { if (web(u)) x.note(u); x.panne = "La page ne répond pas"; } }
+            @Override public void onLoadError(CefBrowser c, CefFrame f, ErrorCode e, String t, String u) { if (c instanceof Feuille q) { if (f.isMain() && e != ErrorCode.ERR_ABORTED) q.dire(p -> p.panne("Le site ne répond pas")); return; } Chromium x = de(c); if (x != null && f.isMain() && e != ErrorCode.ERR_ABORTED) { if (web(u)) x.note(u); x.panne = "La page ne répond pas"; } }
             @Override public void onLoadStart(CefBrowser c, CefFrame f, org.cef.network.CefRequest.TransitionType t) { Chromium x = de(c); if (x != null && f.isMain() && web(f.getURL())) x.note(f.getURL()); }
-            @Override public void onLoadEnd(CefBrowser c, CefFrame f, int code) { Chromium x = de(c); if (x == null || !f.isMain()) return; Minecraft.getInstance().execute(() -> { if (c == x.b) c.setZoomLevel(x.niveau); }); f.executeJavaScript(FIN, "", 0); }
+            @Override public void onLoadEnd(CefBrowser c, CefFrame f, int code) { if (c instanceof Feuille q) { if (f.isMain()) { if (code >= 400) q.dire(p -> p.panne("Le site ne répond pas")); else { q.la = true; f.executeJavaScript(q.js, "nexus", 0); } } return; } Chromium x = de(c); if (x == null || !f.isMain()) return; Minecraft.getInstance().execute(() -> { if (c == x.b) c.setZoomLevel(x.niveau); }); f.executeJavaScript(FIN, "", 0); }
+        });
+        // la page d'un univers : ce qu'elle raconte, et jamais un autre site que le sien
+        MCEF.getClient().addDisplayHandler(new CefDisplayHandlerAdapter() { @Override public boolean onConsoleMessage(CefBrowser c, org.cef.CefSettings.LogSeverity s, String m, String d, int l) { if (!(c instanceof Feuille q) || !m.startsWith("nexus:")) return false; q.dire(p -> p.dit(m.substring(6))); return true; } });
+        MCEF.getClient().getHandle().addRequestHandler(new CefRequestHandlerAdapter() {
+            @Override public boolean onBeforeBrowse(CefBrowser c, CefFrame f, org.cef.network.CefRequest r, boolean geste, boolean suite) { if (!(c instanceof Feuille q)) return false; if (f != null && f.isMain() && q.la) return true; try { return !q.page.site.hote().equalsIgnoreCase(java.net.URI.create(r.getURL()).getHost()); } catch (IllegalArgumentException e) { return true; } }
+            @Override public void onRenderProcessTerminated(CefBrowser c, TerminationStatus s) { if (c instanceof Feuille q) q.dire(p -> p.panne("La page s'est arrêtée")); }
         });
         // un lien qui ouvre une fenêtre s'ouvre dans le téléphone
-        MCEF.getClient().getHandle().addLifeSpanHandler(new CefLifeSpanHandlerAdapter() { @Override public boolean onBeforePopup(CefBrowser c, CefFrame f, String u, String n) { if (web(u)) c.loadURL(u); return true; } });
+        MCEF.getClient().getHandle().addLifeSpanHandler(new CefLifeSpanHandlerAdapter() { @Override public boolean onBeforePopup(CefBrowser c, CefFrame f, String u, String n) { if (web(u) && de(c) != null) c.loadURL(u); return true; } });
     }
     /** Un téléphone n'a pas de barres de défilement. */
     private static final String FIN = "{const s=document.createElement('style');s.textContent='::-webkit-scrollbar{width:0;height:0}';document.head.append(s)}";
@@ -58,4 +64,23 @@ final class Chromium implements Telephone.Page {
         var m = g.pose().last().pose(); BufferBuilder q = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
         q.addVertex(m, x, y + h, 0).setUv(0, 1).setColor(-1); q.addVertex(m, x + l, y + h, 0).setUv(1, 1).setColor(-1); q.addVertex(m, x + l, y, 0).setUv(1, 0).setColor(-1); q.addVertex(m, x, y, 0).setUv(0, 0).setColor(-1); BufferUploader.drawWithShader(q.buildOrThrow()); RenderSystem.setShaderTexture(0, 0); RenderSystem.enableDepthTest();
     }
+
+    // --- la page d'un univers (Pages) --------------------------------------------------------------------------------------------
+    /** Une page qu'on ne touche pas : elle ne reçoit que du nôtre, et chaque image dit de quel œil elle vient. */
+    private static final class Feuille extends MCEFBrowser {
+        final Pages page; final String js; /** Chargée : elle ne va plus nulle part ailleurs. */ volatile boolean la; Feuille(Pages p, String js) { super(MCEF.getClient(), p.site.adresse(), false); page = p; this.js = js; setCloseAllowed(); createImmediately(); }
+        void dire(java.util.function.Consumer<Pages> f) { Minecraft.getInstance().execute(() -> f.accept(page)); }
+        @Override public void onPaint(CefBrowser c, boolean popup, java.awt.Rectangle[] sales, java.nio.ByteBuffer b, int l, int h) {
+            if (popup) return; super.onPaint(c, false, sales, b, l, h); int n = 0; if (l >= 128 && h > 8) for (int i = 0; i < 32; i++) n = n << 1 | ((b.get(((h - 2) * l + i * 4 + 2) * 4 + 1) & 255) > 127 ? 1 : 0); page.coin(n);
+        }
+    }
+    static Pages.Toile page(Pages p, String js) { return new Pages.Toile() {
+        private Feuille b; private int l = 1280, h = 720;
+        @Override public boolean pret() { if (b != null) return true; if (!nexus.client.aisance.Paresse.pret()) return false; brancher(); b = new Feuille(p, js); b.resize(l, h); return true; }
+        @Override public void taille(int l, int h) { this.l = l; this.h = h; if (b != null) b.resize(l, h); }
+        @Override public void js(String s) { if (b != null) b.executeJavaScript(s, "nexus", 0); }
+        @Override public int texture() { return b == null ? 0 : b.getRenderer().getTextureID(); }
+        @Override public String panne() { return b == null ? nexus.client.aisance.Paresse.panne() : null; }
+        @Override public void fermer() { if (b != null) { b.close(); b = null; } }
+    }; }
 }

@@ -11,7 +11,13 @@ function glisse(p, r, axe, d, boites) {
     if (d < 0 && a[axe] >= x.b[axe] - EPS) { const m = Math.min(x.b[axe] - a[axe], 0); if (m > d) { d = m; qui = i; } } }
   return [d, qui];
 }
+function voler(c, k, r, boites) {
+  const l = Math.fround(k.lacet), s = Math.sin(l), o = Math.cos(l); let a = k.avance / 127, g = k.cote / 127; const n = Math.sqrt(a * a + g * g); if (n > 1) { a /= n; g /= n; } const v = k.boutons & 2 ? r.course : r.marche, m = (k.boutons & 1 ? 1 : 0) - (k.boutons & 8 ? 1 : 0);
+  let d = [(-s * a + o * g) * v - c.v[0], m * v * .75 - c.v[1], (o * a + s * g) * v - c.v[2]]; const q = Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]), x = r.accel_air * D; if (q > x) d = d.map(e => e * (x / q)); c.sol = false;
+  for (const i of [1, 0, 2]) { c.v[i] += d[i]; c.porte[i] = 0; const e = c.v[i] * D, f = glisse(c.p, r, i, e, boites)[0]; c.p[i] += f; if (f !== e) c.v[i] = 0; }
+}
 function pas(c, k, r, boites, vitesse) {
+  if (r.vol) return voler(c, k, r, boites);
   const l = Math.fround(k.lacet), s = Math.sin(l), o = Math.cos(l); let a = k.avance / 127, g = k.cote / 127; const n = Math.sqrt(a * a + g * g); if (n > 1) { a /= n; g /= n; }
   const v = k.boutons & 2 ? r.course : r.marche; let dx = (-s * a + o * g) * v - c.v[0], dz = (o * a + s * g) * v - c.v[2]; const m = (c.sol ? r.accel_sol : r.accel_air) * D, q = Math.sqrt(dx * dx + dz * dz); if (q > m) { dx *= m / q; dz *= m / q; } c.v[0] += dx; c.v[2] += dz; const auSol = c.sol;
   if (c.sol && k.boutons & 1) { c.v[1] = r.saut; c.sol = false; for (let i = 0; i < 3; i++) c.v[i] += c.porte[i]; c.porte = [0, 0, 0]; }

@@ -56,6 +56,7 @@ public final class Pilote {
             case "roule" -> { var m = net.minecraft.client.MouseHandler.class.getDeclaredMethod("onScroll", long.class, double.class, double.class); m.setAccessible(true); m.invoke(mc.mouseHandler, mc.getWindow().getWindow(), 0., Double.parseDouble(q[1])); suivant("ok"); }
             case "ou" -> { var p = v == null ? null : v.pieds(); suivant(v == null ? "dans Minecraft" : String.format(Locale.ROOT, "%s %.2f %.2f %.2f", v.scene.nom, p.x, p.y, p.z)); }
             case "touche" -> { x("key", q[1]); suivant("ok"); }
+            case "souris" -> { x("click", q[1]); suivant("ok"); }
             // la souris de X fait tomber Xwayland dans un menu : on donne le clic au menu lui-même. X Y depuis le milieu de l'écran
             case "clic" -> { var m = mc.screen; if (m == null) { suivant("pas de menu"); return; } double x = m.width / 2. + Double.parseDouble(q[1]), y = m.height / 2. + Double.parseDouble(q[2]); boolean b = m.mouseClicked(x, y, 0); suivant(b ? "pris" : "rien là"); }
             default -> suivant("?");
