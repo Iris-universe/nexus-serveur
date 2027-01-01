@@ -10,7 +10,7 @@ pub const H_INSTANT: u16 = 1; pub const H_CHEMIN: u16 = 2; const H_PALES: u16 = 
 #[derive(Clone)] pub struct Vise { pub id: &'static str, pub nom: String, pub instant: usize }
 /// Ce qui se joue pour de vrai, à sa vitesse, sur un lieu : `d` secondes, puis ça recommence.
 pub struct Vol { pub duree: f64, /** le chemin parcouru, tous les dixièmes de seconde */ pub loin: Vec<f64>, pub pales: [f64; 2], pub pas: f64 }
-pub struct Lieu { pub nom: &'static str, pub noms: Vec<String>, pub portes: Vec<Vise>, pub porte: ([f64; 3], f64), pub depart: [f64; 3], pub murs: Murs, pub sols: Sols, pub horloges: HashMap<Bits, u16>, pub reglages: Reglages, pub vol: Option<Vol>, pub defaut: usize, pub scene: Option<Scene>, pub bilan: String, /** les dates qu'on propose d'un mot */ pub scene_temps: Vec<(usize, String)>, pub borne: [f64; 3] }
+pub struct Lieu { pub nom: &'static str, pub noms: Vec<String>, pub portes: Vec<Vise>, pub porte: ([f64; 3], f64), pub depart: [f64; 3], pub murs: Murs, pub sols: Sols, pub horloges: HashMap<Bits, u16>, pub reglages: Reglages, pub vol: Option<Vol>, pub defaut: usize, pub scene: Option<Scene>, pub bilan: String, /** les dates qu'on propose d'un mot */ pub scene_temps: Vec<(usize, String)>, pub borne: [f64; 3], /** sans pesanteur, et le temps y coule (station.rs) */ pub station: Option<crate::station::Station> }
 
 /// Un anneau de sol, en cases de `c` mètres jusqu'à `demi` ; vide au milieu jusqu'à `trou`.
 struct Anneau { c: f64, n: usize, trou: f64, niveaux: &'static [u8], /** hauteurs arrondies à tant de décimètres, couleurs à tant de crans : de loin, rien ne s'y voit et tout se réunit */ rond: (i16, u8) }
@@ -59,7 +59,7 @@ fn monter(nom: &'static str, titre: &str, p: Pret, d: Decor, noms: Vec<String>, 
     let vol = vol.map(|(v, chemin, f, quels)| { decor["chemins"] = json!([{"h": H_CHEMIN, "points": chemin, "droit": true}]); let l: Vec<&String> = f.keys().collect(); decor["convois"] = json!(l); decor["motifs"] = json!((0..8).map(|i| json!([H_PALES + i, (0..8).map(|k| (k == i) as u8).collect::<Vec<_>>(), 0.02])).collect::<Vec<_>>()); let _ = quels; formes.extend(f); v });
     let temps = json!({"h": H_INSTANT, "noms": noms, "marques": marques.iter().map(|(i, n)| json!({"i": i, "nom": n})).collect::<Vec<_>>()}); let depart = [q[0] - s * -2.0, q[1] + 0.05, q[2] - c * 2.0];
     let scene = Scene { nom: titre.into(), formes, decor, boites, temporaires, temps, reglages: reglages.clone(), depart, portes: portes.iter().map(|v| Porte { id: v.id, p: q, yaw: p.yaw }).collect(), voyageur: "voyageur", commandes: json!([]), tic: Etre { accueille: nom == "paris", ..Default::default() }, ..Default::default() };
-    Lieu { nom, noms, portes, porte: (q, p.yaw), depart, murs: Murs::new(murs), sols: p.sols, horloges, reglages, vol, defaut, scene: Some(scene), bilan, scene_temps: marques.iter().map(|(i, n)| (*i, n.to_string())).collect(), borne }
+    Lieu { nom, noms, portes, porte: (q, p.yaw), depart, murs: Murs::new(murs), sols: p.sols, horloges, reglages, vol, defaut, scene: Some(scene), bilan, scene_temps: marques.iter().map(|(i, n)| (*i, n.to_string())).collect(), borne, station: None }
 }
 /// Une place dégagée à toutes ces dates, la plus proche d'ici, la plus plate possible sur 5 m. Sa hauteur est celle du plus haut des sols qui l'entourent : on n'y arrive jamais les pieds dans une bosse.
 fn degagee(s: &Sol, c: f64, autour: [f64; 2], libre: &dyn Fn(usize, usize) -> bool) -> [f64; 3] {
@@ -143,4 +143,5 @@ fn lausanne(d: &Path) -> R<Lieu> {
     Ok(monter("lausanne", "Lausanne, la Riponne", Pret { faces, murs, sols, porte: place, yaw: 135.0 }, Decor { ciel: json!({"haut": [0.26, 0.38, 0.56], "horizon": [0.72, 0.77, 0.8], "bas": [0.4, 0.39, 0.36]}), soleil: [0.5, -0.75, -0.42], force: 3.2, teinte: [1.0, 0.91, 0.76], brume: json!({"couleur": [0.7, 0.76, 0.8], "debut": 1500.0, "fin": 22000.0}) },
         noms, marques, vec![vise("lausanne", "Lausanne, la Riponne", auj)], auj, Reglages { marche_haute: 0.95, ..Default::default() }, None))
 }
-pub fn tous(d: &Path) -> R<Vec<Lieu>> { std::thread::scope(|s| { let l = [s.spawn(|| paris(d)), s.spawn(|| mars(d)), s.spawn(|| lausanne(d))]; l.into_iter().map(|t| t.join().map_err(|_| "un lieu n'a pas pu être cuit".to_string())?).collect() }) }
+/// `etat` : où garder ce qui arrive en route (les photos de la Terre).
+pub fn tous(d: &Path, etat: &Path) -> R<Vec<Lieu>> { std::thread::scope(|s| { let l = [s.spawn(|| paris(d)), s.spawn(|| mars(d)), s.spawn(|| lausanne(d)), s.spawn(|| crate::station::station(d, etat))]; l.into_iter().map(|t| t.join().map_err(|_| "un lieu n'a pas pu être cuit".to_string())?).collect() }) }
