@@ -24,6 +24,9 @@ class Pages(Site):
         if genre == "machine": return s.bloc_machine(nom)
         if genre in ("note", "attention"): return f'<aside class="{genre}"><p>{t.ligne(x)}</p></aside>'
         if genre == "famille": return s.grille([p for p in s.tri if p["fam"] == nom])
+        if genre == "ver": v = T["ver"]; return f'''<figure class="large ver-cadre" data-cote="ici"><canvas class="ver" tabindex="0" role="img" aria-label="{h(v["dit"], True)}"></canvas><p class="ver-non">{h(v["non"])}</p>
+<div class="ver-gestes"><label><span>{h(v["place"])}</span><input type="range" name="place" min="-7" max="7" step="any" value="-2.6"></label><button class="bouton petit creux retour" type="button">{h(v["retour"])}</button></div><figcaption>{t.ligne(x)}</figcaption>
+<div class="ver-chiffres"><label><span>{h(v["taille"])} <b class="gorge"></b></span><input type="range" name="taille" min="-2" max="4" step="any" value="0.07918"></label><dl><div><dt>{h(v["masse"])}</dt><dd class="masse"></dd></div><div><dt>{h(v["allure"])}</dt><dd class="allure"></dd></div><div><dt>{h(v["souffle"])}</dt><dd class="souffle"></dd></div></dl></div></figure>'''
         if genre == "film": return f'<figure class="large"><video src="{s.url("/v/" + nom + ".mp4")}" poster="{s.url("/v/" + nom + ".webp")}" muted loop playsinline controls preload="none"></video><figcaption>{t.ligne(leg)}</figcaption></figure>'
         w, hh = s.image_note(nom); return f'<figure><a href="{s.url("/n/" + nom + ".webp")}"><img src="{s.url("/n/" + nom + ".webp")}" width="{w}" height="{hh}" alt="{h(leg, True)}" loading="lazy"></a><figcaption>{t.ligne(leg)}</figcaption></figure>'
     def image_note(s, nom):
@@ -150,7 +153,7 @@ class Pages(Site):
         for p in s.pieces.values(): s.page(f"/piece/{p['slug']}/", p["nom"], lambda: s.une_piece(p), p["effet"] or p["nom"], "p-fiche", "pieces", ("three", "moteur", "scene"), p["slug"])
         for m in s.machines.values(): s.page(f"/machine/{m['id'].split(':')[1]}/", m["nom"], lambda: s.une_machine(m), m["effet"], "p-machine", "machines", ("three", "moteur", "scene"), "m-" + m["id"].split(":")[1])
         for c in s.scenes.values(): s.page(f"/scene/{c['id']}/", c["titre"][LANGUE], lambda: s.une_scene(c), c["resume"][LANGUE], "p-scene", "scenes", ("three", "moteur", "scene"))
-        for n, g in s.guides.items(): s.page("/debuter/" if n == "debuter" else f"/guide/{n}/", g["titre"], lambda: s.un_guide(n, t), g["resume"], "p-guide", "debuter" if n == "debuter" else "guide", ("three", "moteur", "scene"))
+        for n, g in s.guides.items(): s.page("/debuter/" if n == "debuter" else f"/guide/{n}/", g["titre"], lambda: s.un_guide(n, t), g["resume"], "p-guide", "debuter" if n == "debuter" else "guide", ("three", "moteur", "scene") + (("ver",) if "{{ver " in g["md"] else ()))
         s.page("/debuter/", s.guides["debuter"]["titre"], lambda: s.un_guide("debuter", t), s.guides["debuter"]["resume"], "p-guide", "debuter", ("three", "moteur", "scene"))
         G = T["guide"]; s.page("/guide/", G["titre"], lambda: f'<h1>{h(G["titre"])}</h1><p class="chapo">{h(G["chapo"])}</p><ol class="sommaire">' + "".join(f'<li><a href="{s.url("/debuter/" if n == "debuter" else "/guide/" + n + "/")}"><img src="{s.url("/i/" + g["image"] + ".webp")}" alt="" width="96" height="96" loading="lazy"><b>{h(g["titre"])}</b><span>{h(g["resume"])}</span></a></li>' for n, g in s.guides.items()) + "</ol>", G["chapo"], "p-sommaire", "guide")
         s.page("/pieces/", T["pieces"]["titre"], s.toutes_pieces, T["pieces"]["chapo"], "p-pieces", "pieces")

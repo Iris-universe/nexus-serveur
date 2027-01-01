@@ -2,7 +2,7 @@ titre: Portes et failles
 resume: Trois façons de passer d'un monde à l'autre, sans écran de chargement.
 rang: 5
 image: anneau
-mots: portail tablette faille nether end déchirer P voyage téléporter
+mots: portail tablette faille trou de ver nether end déchirer P voyage téléporter
 ---
 On voit l'autre côté avant d'y aller, et on passe en marchant.
 
@@ -25,7 +25,7 @@ Un rectangle de [[anneau|cadres]], avec un passage de 1 × 2 à 8 × 8 blocs. Du
 
 ## La faille
 
-Appuie sur {{touche P}}, choisis un univers : l'air se fend devant toi, et l'autre monde est derrière.
+Appuie sur {{touche P}}, choisis un univers : un point tremble devant toi, grandit, et l'autre monde est dedans.
 
 {{scene faille}}
 
@@ -37,7 +37,7 @@ Appuie sur {{touche P}}, choisis un univers : l'air se fend devant toi, et l'aut
 
 {{image 0.76.0 | Quatre portes à la fois, et une porte vue à travers une autre}}
 
-Une faille peut aussi viser [un lieu à une date](/guide/espace-temps/).
+Une faille est un trou de ver, [calculé pour de vrai](/guide/trou-de-ver/). Elle peut aussi viser [un lieu à une date](/guide/espace-temps/).
 
 ## Ce qui passe, ce qui reste
 

@@ -1,6 +1,6 @@
 """Les textes écrits à la main : un petit Markdown (titres, listes, tableaux, gras, code, liens) et quelques gestes à nous :
   [[bion-micro]] ou [[bion-micro|un micro]]   une pièce, avec son image        {{touche P}}   une touche
-  seuls sur leur ligne : {{scene petite-mine}} · {{machine usine}} · {{image nom | légende}} · {{film nom | légende}} · {{famille energie}} · {{note texte}} · {{attention texte}}"""
+  seuls sur leur ligne : {{scene petite-mine}} · {{machine usine}} · {{image nom | légende}} · {{film nom | légende}} · {{famille energie}} · {{note texte}} · {{attention texte}} · {{ver légende}} (un trou de ver à manier)"""
 import html, re, unicodedata
 def ancre(t): return re.sub(r"[^a-z0-9]+", "-", unicodedata.normalize("NFD", t.lower()).encode("ascii", "ignore").decode()).strip("-")
 class Texte:
@@ -21,7 +21,7 @@ class Texte:
             x = l[i].rstrip()
             if not x: i += 1; continue
             if m := re.fullmatch(r"(#{2,3}) (.+)", x): a = ancre(m[2]); titres.append((len(m[1]), a, m[2])); out.append(f'<h{len(m[1])} id="{a}">{s.ligne(m[2])}</h{len(m[1])}>'); i += 1
-            elif m := re.fullmatch(r"\{\{(scene|machine|image|film|famille|note|attention)\s+(.+)\}\}", x): out.append(s.site.insere(m[1], m[2], s)); i += 1
+            elif m := re.fullmatch(r"\{\{(scene|machine|image|film|famille|note|attention|ver)\s+(.+)\}\}", x): out.append(s.site.insere(m[1], m[2], s)); i += 1
             elif x.startswith("|"):
                 r = []
                 while i < len(l) and l[i].startswith("|"): r.append([c.strip() for c in l[i].strip().strip("|").split("|")]); i += 1
@@ -32,6 +32,6 @@ class Texte:
                 out.append(f"<{o}>{''.join(r)}</{o}>")
             else:
                 r = []
-                while i < len(l) and l[i].strip() and not re.match(r"(#|\{\{(scene|machine|image|film|famille|note|attention)|\||- |\d+\. )", l[i]): r.append(l[i].strip()); i += 1
+                while i < len(l) and l[i].strip() and not re.match(r"(#|\{\{(scene|machine|image|film|famille|note|attention|ver)|\||- |\d+\. )", l[i]): r.append(l[i].strip()); i += 1
                 out.append("<p>" + s.ligne(" ".join(r)) + "</p>")
         return "\n".join(out), titres
