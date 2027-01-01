@@ -133,7 +133,7 @@ public final class Couloirs extends SavedData {
                 if (t.miroir == null) t.miroir = Miroir.ouvrir(t.vers.ou, null); if (t.miroir != null) { t.miroir.tour(s); if (n % 20 == 0) t.miroir.montrer(List.of(j)); }
                 Voisins.Voisin v = Voisins.voisin(t.vers.ou.univers()); if (n % 40 == 0 && v != null && !v.entree.isEmpty() && j.connection.hasChannel(Reseau.Approche.T)) Voisins.annoncer(v, j.getUUID(), () -> { if (!j.hasDisconnected()) PacketDistributor.sendToPlayer(j, new Reseau.Approche(v.entree)); });
             }
-            if (!t.forme.isEmpty()) { if (t.sursis > 0) { if (n > t.sursis) finir(j, t); continue; } if (t.jumelle != null && (t.jumelle.isRemoved() || t.jumelle.etat() == 2)) recoudre(j); if (t.finie && !t.loin) { EN_COURS.remove(e.getKey()); t.fermer(); continue; } }
+            if (!t.forme.isEmpty()) { if (t.sursis > 0) { if (n > t.sursis) finir(j, t); continue; } if (t.jumelle != null && (t.jumelle.isRemoved() || t.jumelle.etat() == 2)) recoudre(j); if (t.finie && !t.loin) { EN_COURS.remove(e.getKey()); t.fermer(); Failles.dire(j, ""); /* sans ce mot, son jeu attend une traversée qui n'aura pas lieu */ continue; } }
             if (t.sursis > 0) { if (n > t.sursis) { ramener(j, "pas de signature"); continue; } if (j.level() != t.monde || j.position().distanceToSqr(t.cadre) > 20 * 20) ramener(j, "trop loin sans signature"); continue; }
             if (t.demande != t.loin) { if (n >= t.prochain && basculer(j, t, t.demande)) t.prochain = n + 20; continue; }
             if (t.saut && t.loin) { finir(j, t); continue; }

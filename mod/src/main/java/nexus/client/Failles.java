@@ -102,7 +102,7 @@ public final class Failles {
     /** Un trou de ver, si ce jeu peut le dessiner et si ce serveur les connaît ; sinon une déchirure. */ static String nouvelle(Adresse a) { long g = new java.util.Random().nextLong() >>> 12; boolean scene = a.dimension().startsWith("scene:"); return !Shaders.paquet() && (Ouvertures.LA || scene) && mc().getConnection().hasChannel(Reseau.Ver.T) ? Trou.neuf(g) : Contour.faille(g); }
     /** Pour le banc : peut-on passer par l'une d'elles ? Et combien de temps il a attendu. */ private static long choisie; public static boolean passable() { if (mc().player == null) return false; if (Ailleurs.dedans()) return Ailleurs.passable(); for (Vue v : VUES.values()) if (v.passable() && v.portes.containsKey(mc().player.level())) return true; return false; }
     private static void ouvrir(Adresse a) { choisie = Util.getMillis(); retenir(a); if (Ailleurs.dedans()) Ailleurs.fendre(a); else demander("ouvrir", a, nouvelle(a)); }
-    public static void reponse(Reseau.Fendue f) { if (!f.oui()) mot(f.mot()); Ailleurs.reponse(f); }
+    public static void reponse(Reseau.Fendue f) { if (!f.oui() && !f.mot().isEmpty()) mot(f.mot()); Ailleurs.reponse(f); }
     static void mot(String s) { if (Ailleurs.dedans()) Ailleurs.annoncer(s); else if (mc().player != null) mc().player.displayClientMessage(Component.literal(s).withColor(0xB7A6FF), true); }
 
     // --- ce qu'on garde : les dernières, et les préférées ----------------------------------------------------------------------------------

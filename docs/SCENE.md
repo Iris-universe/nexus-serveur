@@ -83,6 +83,8 @@ Bornes vérifiées à la lecture (`Scene.java`, `Forme.java`) : tout ce qui dép
 | Calques | des figures posées sur l'écran, sur une toile de 320 × 200 ou autre | 512 par calque, 4 calques |
 | Images | `net` (points nets), `page`, `bord`, `suite` et `periode` (images qui s'enchaînent) | |
 | Ciel et pénombre | une image tout autour ; la lumière d'une salle qui baisse avec la distance | |
+| Planète (`ciel.planete`) | une vraie boule aplatie sous soi, à sa taille, avec air, nuit et étoiles ; neuf horloges de suite disent où l'on est au-dessus et d'où vient le Soleil ; `{"t":"planete","l":[[lon, lat, taille, empreinte]…]}` y pose des morceaux plus fins, demandés en route à `/f/` | 32 morceaux |
+| Flotter (`voyageur.flotte`) | ni sol ni pesanteur : on avance où l'on regarde, l'élan reste ; les portes se passent par leur milieu | |
 | Voyageur | taille, œil, marche, course, saut, pesanteur… | |
 | Menus | lignes de texte et boutons ; le client les dessine avec sa police | |
 | Portes | place, sens, nom | 64 |
