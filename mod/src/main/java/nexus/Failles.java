@@ -42,7 +42,7 @@ final class Failles {
     static void geste(ServerPlayer j, Reseau.Fendre f) {
         UUID u = j.getUUID(); Porte p = SIENNES.get(u); if (p != null && (p.isRemoved() || p.etat() == 2)) { SIENNES.remove(u); p = null; }
         switch (f.quoi()) {
-            case "liste" -> { Adresse o = OU.get(u); String ici = Acces.nom(j.level()); PacketDistributor.sendToPlayer(j, new Reseau.Lieux(NOM, TabletteItem.lieux(j, Acces.TABLETTE).stream().filter(l -> o != null ? !l.univers().equals(o.univers()) : !(l.univers().isEmpty() && l.dimension().equals(ici))).toList(), "")); }
+            case "liste" -> { Adresse o = OU.get(u); String ici = Acces.nom(j.level()); PacketDistributor.sendToPlayer(j, new Reseau.Lieux(NOM, TabletteItem.lieux(j, Acces.TABLETTE).stream().filter(l -> o != null ? !(l.univers().equals(o.univers()) && (l.dimension().equals(o.dimension()) || !separes(o))) : !(l.univers().isEmpty() && l.dimension().equals(ici))).toList(), "")); }
             case "prete" -> { if (p != null) p.accuser(); }
             case "fermer" -> { if (p != null) p.fermer(); SIENNES.remove(u); VERS.remove(u); Couloirs.recoudre(j); }
             // d'une scène à l'autre, sans que le corps bouge : on retient seulement où il est
@@ -51,13 +51,14 @@ final class Failles {
             default -> { }
         }
     }
+    /** Ses portes sont des lieux sans partie commune (docs/LIEUX.md) : on peut aller de l'un à l'autre. */ private static boolean separes(Adresse a) { Voisins.Voisin v = Voisins.voisin(a.univers()); return v != null && v.lieux; }
     /** null : elle s'ouvre. */
     private static String ouvrir(ServerPlayer j, Reseau.Fendre f, Porte avant) {
         UUID u = j.getUUID(); long t = System.currentTimeMillis(); if (t - DERNIERE.getOrDefault(u, 0L) < 1000) return "Un instant"; if (!j.isAlive() || j.isSpectator() || !f.forme().startsWith("faille:") || Contour.lire(f.forme()) == null) return "Pas maintenant";
         ServerLevel l = j.serverLevel(); Adresse a = new Adresse(f.vers().univers(), f.vers().dimension(), j.getX(), Adresse.SURFACE, j.getZ(), ""), o = OU.get(u); boolean dehors = Scenes.parti(u); if (dehors != (o != null)) return "Pas maintenant";
         if (Couloirs.tenu(j)) return "Un couloir se finit, il ne se déchire pas"; String non = Porte.refus(l, Acces.TABLETTE, a); if (non != null) return non; ServerLevel la = a.ici() ? l.getServer().getLevel(a.cle()) : null; if (la != null && interdite(la, a.x(), a.z())) return "Rien ne se déchire là-bas";
         if (dehors) {
-            if (a.univers().equals(o.univers())) return "Tu y es déjà"; if (avant != null) { avant.fermer(); SIENNES.remove(u); } DERNIERE.put(u, t);
+            if (a.univers().equals(o.univers()) && (a.dimension().equals(o.dimension()) || !separes(o))) return "Tu y es déjà"; if (avant != null) { avant.fermer(); SIENNES.remove(u); } DERNIERE.put(u, t);
             if (Scenes.est(a)) { String e = Scenes.entree(a); if (e.isEmpty()) return "Cet univers ne répond pas"; VERS.put(u, a); PacketDistributor.sendToPlayer(j, new Reseau.Fendue(true, Voisins.nom(a), e)); return null; }
             if (!Couloirs.fendre(j, a, f.forme(), o)) return "Pas maintenant"; PacketDistributor.sendToPlayer(j, new Reseau.Fendue(true, Voisins.nom(a), "")); return null;
         }

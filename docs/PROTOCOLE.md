@@ -3,7 +3,7 @@
 Pour l'écrire soi-même, dans n'importe quel langage. Sinon [KIT.md](KIT.md) suffit. ● obligatoire, ○ facultatif. `univers verifier ADRESSE` contrôle les points ●.
 Mètres, secondes, Y vers le haut. `yaw` et `lacet` : 0 = vers +Z, en tournant vers -X (`yaw` en degrés, `lacet` en radians). Nombres binaires : petit bout d'abord.
 
-**Versions.** `scene` (1) ne change que si un ancien client ne peut plus suivre ; il est alors refusé avec `non`. Ce qui s'ajoute est facultatif ; un champ inconnu s'ignore. Un univers dit ce qu'il sait dans `capacites`.
+**Versions.** `scene` (1) ne change que si un ancien client ne peut plus suivre ; il est alors refusé avec `non`. Ce qui s'ajoute est facultatif ; un champ inconnu s'ignore. Un univers dit ce qu'il sait dans `capacites`. `failles@1` : on peut en ouvrir une dedans. `lieux@1` : ses portes sont des lieux séparés, sans partie commune ; une faille va aussi de l'une à l'autre ([LIEUX.md](LIEUX.md)).
 
 ## 1. Un port, trois choses ●
 
@@ -78,6 +78,7 @@ Mètres, secondes, Y vers le haut. `yaw` et `lacet` : 0 = vers +Z, en tournant v
 - ● **decor** : `instances` [{f, p, yaw ou r (quaternion), e, teinte, m}] ; ○ `lumieres`, `ciel`, `brouillard`, `particules`, `sources`, `cibles` [{id, p, r, texte}], `chemins`, `horloges` [[n°, vitesse]].
   `m`, un mouvement : {h, genre: `tourne` | `va` | `anim` | `defile`, axe, k, ampl}. Sa place se calcule d'après l'horloge : rien ne circule tant que l'allure ne change pas.
 - ● **collisions** : [[x, y, z, X, Y, Z]…], ou avec `horloge, dx, dy, dz` en plus pour un tapis. Des murs qui n'existent qu'à une date : [TEMPS.md](TEMPS.md).
+- ○ **page** : `{id, etage, echelle}`, un site 3D de la liste du mod à la place du décor ([PAGES.md](PAGES.md)) ; à ne servir qu’à qui annonce cet `id` dans `cap.pages`. ○ `voyageur.vol` : il vole. ○ `ici.tangage`.
 - ● **portes** : `p`, le bas du passage au milieu ; `yaw`, par où l'on arrive. Du sol sur 2 m devant.
 
 Les bornes sont dans [SCENE.md](SCENE.md) ; au-delà, l'univers est refusé sans planter le jeu. Jamais de shader, de script ni de code.

@@ -1,7 +1,7 @@
 # Ouvrir une faille : P, et la réalité se déchire
 
 On appuie sur **P**, on choisit un univers, l'air se fend devant soi et s'ouvre dessus. Depuis Minecraft comme depuis une scène (Freedoom, LibreQuake, l'usine…).
-Elle peut viser un lieu **et** une date : [ESPACE-TEMPS.md](ESPACE-TEMPS.md).
+Elle peut viser un lieu **et** une date : [ESPACE-TEMPS.md](ESPACE-TEMPS.md). Ou un ploxion du xerboxion : [LIEUX.md](LIEUX.md).
 
 | Le geste | |
 | --- | --- |

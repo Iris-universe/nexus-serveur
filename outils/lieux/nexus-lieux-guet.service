@@ -1,0 +1,10 @@
+[Unit]
+Description=Nexus : les ploxions ouverts par leur auteur ont leur porte
+[Service]
+Type=oneshot
+User=claude
+ExecStart=/usr/local/bin/nexus-lieux-guet
+TimeoutStartSec=1200
+MemoryMax=1500M
+CPUQuota=150%
+Nice=15

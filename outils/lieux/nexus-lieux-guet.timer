@@ -1,0 +1,8 @@
+[Unit]
+Description=Nexus : chercher chaque matin les ploxions nouvellement ouverts
+[Timer]
+OnCalendar=*-*-* 06:10:00
+RandomizedDelaySec=10m
+Persistent=true
+[Install]
+WantedBy=timers.target

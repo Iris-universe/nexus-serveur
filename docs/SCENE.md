@@ -107,6 +107,10 @@ Le serveur fabrique quatre versions de chaque forme et choisit d'après `cap` : 
 La preuve est `scene/web/index.html`, servie par l'univers lui-même à `/` : 3D légère sur un téléphone, plan vu de dessus sans 3D (`?plat`). Une seule page, sans bibliothèque ; elle refait les pas du voyageur au bit près (`outils/scene/web.mjs`).
 Ensuite, chez lui, le client règle seul ombres, lampes, détails et distance d'après le temps que prend chaque image.
 
+## Un décor qui est un site du web
+
+Voir [PAGES.md](PAGES.md) : la scène garde les gens, les portes et les murs, la page fait l'image.
+
 ## Une nouvelle sorte d'univers (Bedrock…)
 
 Les portes ne connaissent que : une capacité (`Voisins`), une entrée, et `Preparation` (« prépare », « où en es-tu », « prêt »). Les commandes du voyageur sont des intentions (avancer, côté, sauter, courir, se servir), pas des touches.

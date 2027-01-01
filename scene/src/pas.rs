@@ -12,8 +12,10 @@ pub const SERVIR: u8 = 8;
 #[derive(Clone, Debug)]
 pub struct Reglages { pub largeur: f64, pub hauteur: f64, pub oeil: f64, pub marche: f64, pub course: f64, pub saut: f64, pub gravite: f64, pub accel_sol: f64, pub accel_air: f64, pub marche_haute: f64,
     /// Dans un `Plan` seulement. `frottement` : ce qui reste de l'élan après un pas au sol (0 à 1). `cote` : la vitesse de côté, en part de celle de face.
-    pub frottement: f64, pub cote: f64 }
-impl Default for Reglages { fn default() -> Self { Self { largeur: 0.6, hauteur: 1.8, oeil: 1.62, marche: 4.6, course: 7.5, saut: 6.2, gravite: 18.0, accel_sol: 55.0, accel_air: 14.0, marche_haute: 0.55, frottement: 0.0, cote: 1.0 } } }
+    pub frottement: f64, pub cote: f64,
+    /// On vole : `SAUT` monte, `SERVIR` descend, rien ne pèse.
+    pub vol: bool }
+impl Default for Reglages { fn default() -> Self { Self { largeur: 0.6, hauteur: 1.8, oeil: 1.62, marche: 4.6, course: 7.5, saut: 6.2, gravite: 18.0, accel_sol: 55.0, accel_air: 14.0, marche_haute: 0.55, frottement: 0.0, cote: 1.0, vol: false } } }
 
 /// Une boîte où l'on ne passe pas. `h` : l'horloge d'un tapis (0 = aucune) ; il emporte vers `dir`, à la vitesse de cette horloge.
 #[derive(Clone, Debug)]
@@ -41,6 +43,7 @@ fn glisse(p: &[f64; 3], r: &Reglages, axe: usize, mut d: f64, boites: &[Boite]) 
 }
 
 pub fn pas(c: &mut Corps, k: &Commande, r: &Reglages, boites: &[Boite], vitesse: &dyn Fn(u16) -> f64) {
+    if r.vol { return voler(c, k, r, boites); }
     let (s, o) = (k.lacet as f64).sin_cos();
     let (mut a, mut g) = (k.avance as f64 / 127.0, k.cote as f64 / 127.0);
     let n = (a * a + g * g).sqrt();
@@ -77,6 +80,19 @@ pub fn pas(c: &mut Corps, k: &Commande, r: &Reglages, boites: &[Boite], vitesse:
     if x != dx { c.v[0] = 0.0; }
     if z != dz { c.v[2] = 0.0; }
     c.p = p;
+}
+
+fn voler(c: &mut Corps, k: &Commande, r: &Reglages, boites: &[Boite]) {
+    let (s, o) = (k.lacet as f64).sin_cos();
+    let (mut a, mut g) = (k.avance as f64 / 127.0, k.cote as f64 / 127.0);
+    let n = (a * a + g * g).sqrt(); if n > 1.0 { a /= n; g /= n; }
+    let v = if k.boutons & COURSE != 0 { r.course } else { r.marche };
+    let m = (k.boutons & SAUT != 0) as i32 as f64 - (k.boutons & SERVIR != 0) as i32 as f64;
+    let mut d = [(-s * a + o * g) * v - c.v[0], m * v * 0.75 - c.v[1], (o * a + s * g) * v - c.v[2]];
+    let (q, x) = ((d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt(), r.accel_air * D);
+    if q > x { for e in &mut d { *e *= x / q; } }
+    c.sol = false;
+    for i in [1, 0, 2] { c.v[i] += d[i]; c.porte[i] = 0.0; let e = c.v[i] * D; let (f, _) = glisse(&c.p, r, i, e, boites); c.p[i] += f; if f != e { c.v[i] = 0.0; } }
 }
 
 // --- un étage de salles --------------------------------------------------------------------------------------------------

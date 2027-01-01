@@ -8,7 +8,7 @@ use std::{collections::{BTreeMap, BTreeSet, HashMap}, sync::Arc};
 pub fn h_lampe(k: u8) -> u16 { 1 + k as u16 } pub fn h_bloc(k: usize) -> u16 { 65 + 4 * k as u16 }
 pub fn force(c: u8) -> f32 { (c.clamp(b'a', b'z') - b'a') as f32 * 22.0 / 256.0 }
 pub fn lacet(a: f64) -> f64 { -a.to_radians() - std::f64::consts::FRAC_PI_2 }
-pub const REGLAGES: Reglages = Reglages { largeur: 1.0, hauteur: 1.75, oeil: 46.0 * U, marche: 10.0, course: 6.25, saut: 8.4375, gravite: 25.0, accel_sol: 0.0, accel_air: 0.0, marche_haute: 0.5625, frottement: 0.0, cote: 1.0 };
+pub const REGLAGES: Reglages = Reglages { vol: false, largeur: 1.0, hauteur: 1.75, oeil: 46.0 * U, marche: 10.0, course: 6.25, saut: 8.4375, gravite: 25.0, accel_sol: 0.0, accel_air: 0.0, marche_haute: 0.5625, frottement: 0.0, cote: 1.0 };
 
 /// Ce qu'un niveau a besoin de savoir du moteur : ses noms, ce qui est posé, et où l'on commence.
 #[derive(Clone, Default)] pub struct Etude { pub noms: Vec<Noms>, pub depart: [f32; 3], pub angle: f32 }
