@@ -7,7 +7,7 @@ import org.joml.*;
  * Les deux sphères se touchent par l'intérieur : qui entre par un point ressort par son image, et s'éloigne du milieu comme il s'en approchait. Entré de face, on ressort droit devant ; entré de côté, on a tourné.
  */
 public final class Trou {
-    /** Le milieu de la bouche est à hauteur d'yeux : on y entre en marchant, sans que le regard monte ni descende. Son rayon, quand rien ne le dit. */ public static final double MILIEU = 1.62; public static final float RAYON = 1.1f;
+    /** Le milieu de la bouche est à hauteur d'yeux : on y entre en marchant, sans que le regard monte ni descende. Son rayon, quand rien ne le dit. */ public static final double MILIEU = 1.62; public static final float RAYON = 1.1f; /** Pareil là où l'on flotte (Rust : MILIEU_FLOTTE). */ public static final double FLOTTE = 1.25;
     public static boolean est(String forme) { return forme != null && forme.startsWith("ver:"); }
     /** ver:GRAINE ou ver:GRAINE:RAYON. */ public static String neuf(long graine) { return "ver:" + graine; }
     public static String avec(String forme, float rayon) { String[] m = forme.split(":"); return "ver:" + m[1] + ":" + String.format(java.util.Locale.ROOT, "%.2f", rayon); }

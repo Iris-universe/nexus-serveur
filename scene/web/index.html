@@ -16,7 +16,15 @@ function voler(c, k, r, boites) {
   let d = [(-s * a + o * g) * v - c.v[0], m * v * .75 - c.v[1], (o * a + s * g) * v - c.v[2]]; const q = Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]), x = r.accel_air * D; if (q > x) d = d.map(e => e * (x / q)); c.sol = false;
   for (const i of [1, 0, 2]) { c.v[i] += d[i]; c.porte[i] = 0; const e = c.v[i] * D, f = glisse(c.p, r, i, e, boites)[0]; c.p[i] += f; if (f !== e) c.v[i] = 0; }
 }
+function flotter(c, k, r, boites) {
+  const l = Math.fround(k.lacet), u = Math.fround(k.tangage || 0), s = Math.sin(l), o = Math.cos(l), t = Math.sin(u), h = Math.cos(u), a = k.avance / 127, g = k.cote / 127, m = (k.boutons & 1 ? 1 : 0) - (k.boutons & 8 ? 1 : 0);
+  let d = [-s * h * a + o * g, t * a + m, o * h * a + s * g]; const n = Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]); if (n > 1) d = d.map(e => e / n);
+  for (let i = 0; i < 3; i++) c.v[i] = (c.v[i] + d[i] * r.accel_air * D) * (1 - .6 * D); const q = Math.sqrt(c.v[0] * c.v[0] + c.v[1] * c.v[1] + c.v[2] * c.v[2]), v = k.boutons & 2 ? r.course : r.marche;
+  if (q > v) { const x = Math.max(v / q, 1 - 3 * D); for (let i = 0; i < 3; i++) c.v[i] *= x; } if (n === 0 && q < .015) c.v = [0, 0, 0]; c.sol = false;
+  for (const i of [1, 0, 2]) { c.porte[i] = 0; const e = c.v[i] * D, f = glisse(c.p, r, i, e, boites)[0]; c.p[i] += f; if (f !== e) c.v[i] *= -.25; }
+}
 function pas(c, k, r, boites, vitesse) {
+  if (r.flotte) return flotter(c, k, r, boites);
   if (r.vol) return voler(c, k, r, boites);
   const l = Math.fround(k.lacet), s = Math.sin(l), o = Math.cos(l); let a = k.avance / 127, g = k.cote / 127; const n = Math.sqrt(a * a + g * g); if (n > 1) { a /= n; g /= n; }
   const v = k.boutons & 2 ? r.course : r.marche; let dx = (-s * a + o * g) * v - c.v[0], dz = (o * a + s * g) * v - c.v[2]; const m = (c.sol ? r.accel_sol : r.accel_air) * D, q = Math.sqrt(dx * dx + dz * dz); if (q > m) { dx *= m / q; dz *= m / q; } c.v[0] += dx; c.v[2] += dz; const auSol = c.sol;

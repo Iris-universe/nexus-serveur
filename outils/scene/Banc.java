@@ -15,7 +15,7 @@ import org.lwjgl.opengl.GL;
 /** Le banc du moteur de scène, sans Minecraft : voir outils/scene/banc.sh. */
 public class Banc {
     static final Path CACHE = Path.of("/tmp/nexus-scene-cache");
-    public static void main(String[] a) throws Exception { switch (a[0]) { case "pas" -> { pas(a[1]); plan(a[2]); arbre(a[3]); } case "jeu" -> jeu(a); case "tir" -> tir(a); case "mechants" -> mechants(a[1]); case "salles" -> salles(a[1]); case "lieux" -> lieux(); case "cache" -> cache(); case "faille" -> faille(a); case "ver" -> ver(a); case "mire" -> mire(); case "photo" -> photo(a); case "latence" -> latence(a); case "apparition" -> apparition(a); case "charge" -> charge(a); default -> throw new IllegalArgumentException(a[0]); } System.exit(0); }
+    public static void main(String[] a) throws Exception { switch (a[0]) { case "pas" -> { pas(a[1]); plan(a[2]); arbre(a[3]); flotte(a[4]); } case "jeu" -> jeu(a); case "tir" -> tir(a); case "mechants" -> mechants(a[1]); case "salles" -> salles(a[1]); case "lieux" -> lieux(); case "cache" -> cache(); case "faille" -> faille(a); case "ver" -> ver(a); case "mire" -> mire(); case "photo" -> photo(a); case "latence" -> latence(a); case "apparition" -> apparition(a); case "charge" -> charge(a); default -> throw new IllegalArgumentException(a[0]); } System.exit(0); }
     static void dire(String f, Object... x) { System.out.println(String.format(Locale.ROOT, f, x)); }
 
     static void pas(String f) throws Exception {
@@ -23,6 +23,13 @@ public class Banc {
         Pas.Corps c = new Pas.Corps(); System.arraycopy(t(o.get("depart")), 0, c.p, 0, 3); Pas.Reglages r = new Pas.Reglages(.6, 1.8, 1.62, 4.6, 7.5, 6.2, 18, 55, 14, .55); double v = o.get("vitesse").getAsDouble(), pire = 0; Pas.Boite[] bo = b.toArray(Pas.Boite[]::new); JsonArray k = o.getAsJsonArray("commandes"), p = o.getAsJsonArray("positions"); int n = o.get("tenues").getAsInt();
         for (int i = 0; i < k.size(); i++) { JsonArray x = k.get(i).getAsJsonArray(); for (int j = 0; j < n; j++) Pas.pas(c, new Pas.Commande(0, x.get(0).getAsInt(), x.get(1).getAsInt(), x.get(2).getAsInt(), x.get(3).getAsFloat()), r, bo, h -> v); double[] q = t(p.get(i)); for (int j = 0; j < 3; j++) pire = Math.max(pire, Math.abs(q[j] - c.p[j])); }
         dire("pas : %d pas refaits, pire écart avec le Rust %.1e m : %s", k.size() * n, pire, pire < 1e-9 ? "BON" : "FAUX"); if (pire >= 1e-9) System.exit(1);
+    }
+    /** Le même trajet que `trajet_flotte` en Rust : sans pesanteur, entre des parois. */
+    static void flotte(String f) throws Exception {
+        JsonObject o = JsonParser.parseString(Files.readString(Path.of(f))).getAsJsonObject(); List<Pas.Boite> b = new ArrayList<>(); for (JsonElement e : o.getAsJsonArray("boites")) { JsonArray x = e.getAsJsonArray(); b.add(new Pas.Boite(t(x.get(0)), t(x.get(1)), 0, new double[3])); } double[] g = o.getAsJsonArray("reglages").asList().stream().mapToDouble(JsonElement::getAsDouble).toArray();
+        Pas.Corps c = new Pas.Corps(); System.arraycopy(t(o.get("depart")), 0, c.p, 0, 3); Pas.Reglages r = new Pas.Reglages(g[0], g[1], g[2], g[3], g[4], 6.2, 18, 55, g[5], .55, 0, 1, true, true); Pas.Boite[] bo = b.toArray(Pas.Boite[]::new); JsonArray k = o.getAsJsonArray("commandes"), p = o.getAsJsonArray("positions"); int n = o.get("tenues").getAsInt(); double pire = 0;
+        for (int i = 0; i < k.size(); i++) { JsonArray x = k.get(i).getAsJsonArray(); for (int j = 0; j < n; j++) Pas.pas(c, new Pas.Commande(0, x.get(0).getAsInt(), x.get(1).getAsInt(), x.get(2).getAsInt(), x.get(3).getAsFloat(), x.get(4).getAsFloat()), r, bo, h -> 0); double[] q = t(p.get(i)); for (int j = 0; j < 3; j++) pire = Math.max(pire, Math.abs(q[j] - c.p[j])); }
+        dire("flotte : %d pas refaits sans pesanteur, pire écart avec le Rust %.1e m : %s", k.size() * n, pire, pire < 1e-9 ? "BON" : "FAUX"); if (pire >= 1e-9) System.exit(1);
     }
     /** Le même trajet que `trajet_plan` en Rust : des salles, une porte et un ascenseur qui bougent. */
     static void plan(String f) throws Exception {

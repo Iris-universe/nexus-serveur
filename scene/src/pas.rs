@@ -14,8 +14,10 @@ pub struct Reglages { pub largeur: f64, pub hauteur: f64, pub oeil: f64, pub mar
     /// Dans un `Plan` seulement. `frottement` : ce qui reste de l'élan après un pas au sol (0 à 1). `cote` : la vitesse de côté, en part de celle de face.
     pub frottement: f64, pub cote: f64,
     /// On vole : `SAUT` monte, `SERVIR` descend, rien ne pèse.
-    pub vol: bool }
-impl Default for Reglages { fn default() -> Self { Self { largeur: 0.6, hauteur: 1.8, oeil: 1.62, marche: 4.6, course: 7.5, saut: 6.2, gravite: 18.0, accel_sol: 55.0, accel_air: 14.0, marche_haute: 0.55, frottement: 0.0, cote: 1.0, vol: false } } }
+    pub vol: bool,
+    /// Rien ne pèse : on se pousse vers où l'on regarde, l'élan reste, les parois renvoient un peu. `accel_air` : la poussée ; `marche`, `course` : jusqu'où l'élan monte. Va avec `vol`, pour qui ne le connaît pas.
+    pub flotte: bool }
+impl Default for Reglages { fn default() -> Self { Self { largeur: 0.6, hauteur: 1.8, oeil: 1.62, marche: 4.6, course: 7.5, saut: 6.2, gravite: 18.0, accel_sol: 55.0, accel_air: 14.0, marche_haute: 0.55, frottement: 0.0, cote: 1.0, vol: false, flotte: false } } }
 
 /// Une boîte où l'on ne passe pas. `h` : l'horloge d'un tapis (0 = aucune) ; il emporte vers `dir`, à la vitesse de cette horloge.
 #[derive(Clone, Debug)]
@@ -43,6 +45,7 @@ fn glisse(p: &[f64; 3], r: &Reglages, axe: usize, mut d: f64, boites: &[Boite]) 
 }
 
 pub fn pas(c: &mut Corps, k: &Commande, r: &Reglages, boites: &[Boite], vitesse: &dyn Fn(u16) -> f64) {
+    if r.flotte { return flotter(c, k, r, boites); }
     if r.vol { return voler(c, k, r, boites); }
     let (s, o) = (k.lacet as f64).sin_cos();
     let (mut a, mut g) = (k.avance as f64 / 127.0, k.cote as f64 / 127.0);
@@ -93,6 +96,25 @@ fn voler(c: &mut Corps, k: &Commande, r: &Reglages, boites: &[Boite]) {
     if q > x { for e in &mut d { *e *= x / q; } }
     c.sol = false;
     for i in [1, 0, 2] { c.v[i] += d[i]; c.porte[i] = 0.0; let e = c.v[i] * D; let (f, _) = glisse(&c.p, r, i, e, boites); c.p[i] += f; if f != e { c.v[i] = 0.0; } }
+}
+
+/// Ce que l'élan perd en une seconde : presque rien.
+const USURE: f64 = 0.6;
+/// Ce qu'une paroi rend de l'élan qui la touche.
+const RENVOI: f64 = 0.25;
+fn flotter(c: &mut Corps, k: &Commande, r: &Reglages, boites: &[Boite]) {
+    let ((s, o), (t, h)) = ((k.lacet as f64).sin_cos(), (k.tangage as f64).sin_cos());
+    let (a, g) = (k.avance as f64 / 127.0, k.cote as f64 / 127.0);
+    let m = (k.boutons & SAUT != 0) as i32 as f64 - (k.boutons & SERVIR != 0) as i32 as f64;
+    let mut d = [-s * h * a + o * g, t * a + m, o * h * a + s * g];
+    let n = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt(); if n > 1.0 { for e in &mut d { *e /= n; } }
+    for i in 0..3 { c.v[i] = (c.v[i] + d[i] * r.accel_air * D) * (1.0 - USURE * D); }
+    let (q, v) = ((c.v[0] * c.v[0] + c.v[1] * c.v[1] + c.v[2] * c.v[2]).sqrt(), if k.boutons & COURSE != 0 { r.course } else { r.marche });
+    // au-delà, l'élan pris en courant s'use plus vite, sans coup de frein
+    if q > v { let x = (v / q).max(1.0 - 3.0 * D); for e in &mut c.v { *e *= x; } }
+    if n == 0.0 && q < 0.015 { c.v = [0.0; 3]; }
+    c.sol = false;
+    for i in [1, 0, 2] { c.porte[i] = 0.0; let e = c.v[i] * D; let (f, _) = glisse(&c.p, r, i, e, boites); c.p[i] += f; if f != e { c.v[i] *= -RENVOI; } }
 }
 
 // --- un étage de salles --------------------------------------------------------------------------------------------------
@@ -253,6 +275,24 @@ mod essais {
         if std::env::var("NEUF").is_ok() { std::fs::write(f, json!({"boites": bo, "vitesse": 1.5, "depart": [0.0, 1.0, 0.0], "tenues": 40, "commandes": ks, "positions": ps}).to_string()).unwrap(); }
         let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(f).unwrap()).unwrap();
         for (a, b) in v["positions"].as_array().unwrap().iter().zip(&ps) { for i in 0..3 { assert!((a[i].as_f64().unwrap() - b[i].as_f64().unwrap()).abs() < 1e-9); } }
+    }
+    /// Le même trajet en flottant, pour les trois langages.
+    #[test] fn trajet_flotte() {
+        let b = |a: [f64; 3], b: [f64; 3]| Boite { a, b, h: 0, dir: [0.0; 3] };
+        let m = vec![b([-3.0, -3.0, -6.0], [3.0, -2.0, 6.0]), b([-3.0, 2.0, -6.0], [3.0, 3.0, 6.0]), b([-3.0, -2.0, -6.0], [-2.0, 2.0, 6.0]), b([2.0, -2.0, -6.0], [3.0, 2.0, 6.0]), b([-2.0, -2.0, -6.0], [2.0, 2.0, -5.0]), b([-2.0, -2.0, 5.0], [2.0, 2.0, 6.0]), b([-2.0, -2.0, 0.0], [-0.9, 2.0, 0.2]), b([0.9, -2.0, 0.0], [2.0, 2.0, 0.2])];
+        let r = Reglages { largeur: 0.5, hauteur: 0.5, oeil: 0.25, marche: 1.9, course: 3.4, accel_air: 2.6, vol: true, flotte: true, ..Default::default() };
+        let mut c = Corps { p: [0.0, 0.0, -2.0], ..Default::default() }; let mut x: u32 = 4321; let mut h = move || { x ^= x << 13; x ^= x >> 17; x ^= x << 5; x }; let (mut ks, mut ps) = (vec![], vec![]); let mut k = Commande::default(); let (mut avant, mut apres, mut vite, mut renvois) = (0, 0, 0.0f64, 0);
+        for i in 0..24000u32 {
+            if i % 40 == 0 { k = Commande { seq: i, avance: if h() % 3 == 0 { 0 } else { (h() % 255) as i8 }, cote: if h() % 2 == 0 { 0 } else { (h() % 255) as i8 }, boutons: [0, 0, 1, 2, 8, 3][(h() % 6) as usize], lacet: (h() % 6283) as f32 / 1000.0, tangage: (h() % 3000) as f32 / 1000.0 - 1.5, ..Default::default() }; }
+            let v = c.v; pas(&mut c, &k, &r, &m, &|_| 0.0); assert!(c.p[0].abs() <= 1.75 + 1e-6 && c.p[1] >= -2.0 - 1e-6 && c.p[1] <= 1.5 + 1e-6 && c.p[2].abs() <= 4.75 + 1e-6, "sorti au pas {i} : {c:?}");
+            if c.p[2] < 0.0 { avant += 1 } else { apres += 1 } vite = vite.max(c.v.iter().map(|x| x * x).sum::<f64>().sqrt()); renvois += (0..3).any(|i| v[i] * c.v[i] < 0.0 && c.v[i].abs() > 0.1) as u32;
+            if i % 40 == 0 { ks.push(json!([k.avance, k.cote, k.boutons, k.lacet, k.tangage])); } if i % 40 == 39 { ps.push(json!(c.p)); }
+        }
+        assert!(avant > 500 && apres > 500 && vite > 1.2 && vite < 3.5 && renvois > 10, "il passe partout : {avant} {apres} {vite} {renvois}");
+        let f = concat!(env!("CARGO_MANIFEST_DIR"), "/essais/flotte.json"); if std::env::var("NEUF").is_ok() { std::fs::write(f, json!({"boites": m.iter().map(|b| json!([b.a, b.b, 0, [0, 0, 0]])).collect::<Vec<_>>(), "reglages": [0.5, 0.5, 0.25, 1.9, 3.4, 2.6], "depart": [0.0, 0.0, -2.0], "tenues": 40, "commandes": ks, "positions": ps}).to_string()).unwrap(); }
+        let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(f).unwrap()).unwrap(); for (a, b) in v["positions"].as_array().unwrap().iter().zip(&ps) { for i in 0..3 { assert!((a[i].as_f64().unwrap() - b[i].as_f64().unwrap()).abs() < 1e-9); } }
+        // lâché, il dérive longtemps puis s'arrête
+        let mut c = Corps { p: [0.0, 0.0, -4.0], v: [0.0, 0.0, 1.0], ..Default::default() }; for _ in 0..60 { pas(&mut c, &Commande::default(), &r, &m, &|_| 0.0); } assert!(c.v[2] > 0.5); for _ in 0..1200 { pas(&mut c, &Commande::default(), &r, &m, &|_| 0.0); } assert!(c.v == [0.0; 3]);
     }
     /// Des salles au hasard : même fichier pour le Java. Une porte et un ascenseur y bougent.
     fn etage() -> (Plan, Vec<Boite>) {

@@ -6,7 +6,7 @@ package nexus.scene;
  */
 public final class Pas {
     public static final double D = 1 / 60.0; private static final double E = 1e-7; public static final int SAUT = 1, COURSE = 2; /** Pour les jeux : l'action principale, se servir ; un choix de 1 à 12 dans les quatre bits du haut. */ public static final int AGIR = 4, SERVIR = 8;
-    public record Reglages(double largeur, double hauteur, double oeil, double marche, double course, double saut, double gravite, double accelSol, double accelAir, double marcheHaute, double frottement, double cote, /** On vole : sauter monte, SERVIR descend, rien ne pèse. */ boolean vol) { public Reglages(double l, double h, double o, double m, double c, double s, double g, double a, double b, double k, double f, double e) { this(l, h, o, m, c, s, g, a, b, k, f, e, false); } public Reglages(double l, double h, double o, double m, double c, double s, double g, double a, double b, double k) { this(l, h, o, m, c, s, g, a, b, k, 0, 1); } }
+    public record Reglages(double largeur, double hauteur, double oeil, double marche, double course, double saut, double gravite, double accelSol, double accelAir, double marcheHaute, double frottement, double cote, /** On vole : sauter monte, SERVIR descend, rien ne pèse. */ boolean vol, /** Rien ne pèse : on se pousse vers où l'on regarde, l'élan reste. */ boolean flotte) { public Reglages(double l, double h, double o, double m, double c, double s, double g, double a, double b, double k, double f, double e) { this(l, h, o, m, c, s, g, a, b, k, f, e, false, false); } public Reglages(double l, double h, double o, double m, double c, double s, double g, double a, double b, double k) { this(l, h, o, m, c, s, g, a, b, k, 0, 1); } }
     /** Une boîte où l'on ne passe pas ; h : l'horloge du tapis qui emporte vers d (0 : aucune). */
     public record Boite(double[] a, double[] b, int h, double[] d) {}
     /** tangage : où l'on vise, vers le haut ; pour nager et tirer. */ public record Commande(int seq, int avance, int cote, int boutons, float lacet, float tangage) { public Commande(int s, int a, int c, int b, float l) { this(s, a, c, b, l, 0); } }
@@ -28,7 +28,7 @@ public final class Pas {
         return d;
     }
     public static void pas(Corps c, Commande k, Reglages r, Boite[] boites, Vitesses vit) {
-        if (r.vol) { voler(c, k, r, boites); return; }
+        if (r.flotte) { flotter(c, k, r, boites); return; } if (r.vol) { voler(c, k, r, boites); return; }
         double s = Math.sin(k.lacet), o = Math.cos(k.lacet), a = k.avance / 127.0, g = k.cote / 127.0, n = Math.sqrt(a * a + g * g); if (n > 1) { a /= n; g /= n; }
         double v = (k.boutons & COURSE) != 0 ? r.course : r.marche, dx = (-s * a + o * g) * v - c.v[0], dz = (o * a + s * g) * v - c.v[2], m = (c.sol ? r.accelSol : r.accelAir) * D, q = Math.sqrt(dx * dx + dz * dz);
         if (q > m) { dx *= m / q; dz *= m / q; } c.v[0] += dx; c.v[2] += dz; boolean auSol = c.sol;
@@ -46,6 +46,14 @@ public final class Pas {
         double s = Math.sin(k.lacet), o = Math.cos(k.lacet), a = k.avance / 127.0, g = k.cote / 127.0, n = Math.sqrt(a * a + g * g); if (n > 1) { a /= n; g /= n; } double v = (k.boutons & COURSE) != 0 ? r.course : r.marche, m = ((k.boutons & SAUT) != 0 ? 1 : 0) - ((k.boutons & SERVIR) != 0 ? 1 : 0);
         double[] d = {(-s * a + o * g) * v - c.v[0], m * v * 0.75 - c.v[1], (o * a + s * g) * v - c.v[2]}; double q = Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]), x = r.accelAir * D; if (q > x) for (int i = 0; i < 3; i++) d[i] *= x / q; c.sol = false;
         for (int i : new int[]{1, 0, 2}) { c.v[i] += d[i]; c.porte[i] = 0; double e = c.v[i] * D, f = glisse(c.p, r, i, e, boites); c.p[i] += f; if (f != e) c.v[i] = 0; }
+    }
+    /** Ce que l'élan perd en une seconde ; ce qu'une paroi en rend. */ private static final double USURE = .6, RENVOI = .25;
+    private static void flotter(Corps c, Commande k, Reglages r, Boite[] boites) {
+        double s = Math.sin(k.lacet), o = Math.cos(k.lacet), t = Math.sin(k.tangage), h = Math.cos(k.tangage), a = k.avance / 127.0, g = k.cote / 127.0, m = ((k.boutons & SAUT) != 0 ? 1 : 0) - ((k.boutons & SERVIR) != 0 ? 1 : 0);
+        double[] d = {-s * h * a + o * g, t * a + m, o * h * a + s * g}; double n = Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]); if (n > 1) for (int i = 0; i < 3; i++) d[i] /= n;
+        for (int i = 0; i < 3; i++) c.v[i] = (c.v[i] + d[i] * r.accelAir * D) * (1 - USURE * D); double q = Math.sqrt(c.v[0] * c.v[0] + c.v[1] * c.v[1] + c.v[2] * c.v[2]), v = (k.boutons & COURSE) != 0 ? r.course : r.marche;
+        if (q > v) { double x = Math.max(v / q, 1 - 3 * D); for (int i = 0; i < 3; i++) c.v[i] *= x; } if (n == 0 && q < .015) java.util.Arrays.fill(c.v, 0); c.sol = false;
+        for (int i : new int[]{1, 0, 2}) { c.porte[i] = 0; double e = c.v[i] * D, f = glisse(c.p, r, i, e, boites); c.p[i] += f; if (f != e) c.v[i] *= -RENVOI; }
     }
     private Pas() {}
 }
