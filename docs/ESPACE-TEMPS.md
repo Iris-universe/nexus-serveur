@@ -53,8 +53,19 @@ Le cœur de lecture (`coeur/`) est celui du ploxion, copié tel quel par `coeur/
 ## Ce qui manque
 
 - **Deux joueurs ensemble dans le vrai jeu** : essayé avec des visiteurs du protocole seulement. Le PC d'essai n'a pas la mémoire pour deux Minecraft.
-- **Bedrock, Satisfactory, Godot, un logiciel** : leur code commun entre, reçoit la ville et marche (visiteur sans écran). L'image et le changement de date par la borne n'ont pas été vus dans ces jeux. Pas de ruban ni de molette chez eux.
-- **Le téléphone** : pas de client pour les scènes, donc pas de geste au doigt.
+- **Satisfactory et un logiciel** : leur code commun entre, ouvre le menu de la borne et change la date (visiteur sans écran). Leur image n'a pas été vue.
+- **Bedrock** : vu avec un faux jeu, dans un Windows sans puce graphique (une image par seconde) : Notre-Dame en 2001, la borne, puis 1450. Pas encore vu dans le vrai Minecraft Bedrock.
+- **Pas de ruban ni de molette** dans Bedrock, Satisfactory, Godot et les logiciels : la borne seulement.
+
+## Vu ailleurs que dans Minecraft Java
+
+| | |
+| --- | --- |
+| La page web, ordinateur et téléphone | Paris, Mars et Lausanne ; ruban au doigt, debout et couché ; on marche pendant qu'on remonte le temps ; 57 à 60 images/s, aucune correction (`outils/scene/temps.sh`) |
+| L'univers en briques | on passe la faille vers Paris, même ruban ; 41 images/s, 60 sur un écran de téléphone |
+| Godot | vrai jeu : la borne, 1450, puis aujourd'hui |
+
+Les deux téléphones sont des écrans simulés, avec de vrais gestes envoyés au navigateur. Aucun iPhone ne l'a encore ouvert.
 - **Le grain** : des blocs d'un mètre au plus fin près de la porte, plus gros au loin. C'est celui des données.
 - **Le sol sous l'eau** n'est pas connu : on ne nage pas.
 - **L'ISS, à une date** : aucune donnée 4D n'en existe encore. Il faut d'abord la faire dans le ploxion.
