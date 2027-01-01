@@ -50,7 +50,7 @@ impl EspaceTemps {
     fn menu_bord(&self, qui: u16) -> Option<Value> {
         let (g, l, s, b) = self.bord(qui)?; let t = b.t(self.heure); let j = t.rem_euclid(86400.0) as u32; let d = date(t); let mut v = vec![json!({"texte": format!("{}/{}/{}, {:02} h {:02} (temps universel)", &d[8..10], &d[5..7], &d[..4], j / 3600, j / 60 % 60)})];
         let a = s.a_bord(t); let noms: Vec<&str> = a.iter().map(|n| n.rsplit(' ').next().unwrap_or(n)).collect(); if !noms.is_empty() { for (k, x) in noms.chunks(4).enumerate() { v.push(json!({"texte": format!("{}{}", if k == 0 { "À bord : " } else { "" }, x.join(", "))})); } }
-        v.push(json!({"bouton": "allure", "nom": format!("Le temps va à ×{}", b.vit)})); if !Station::fermee(g.instant) { v.push(json!({"bouton": "cote", "nom": if b.dehors { "Rentrer" } else { "Sortir" }})); } v.extend(l.scene_temps.iter().map(|(i, n)| json!({"bouton": i.to_string(), "nom": n}))); Some(json!({"t": "menu", "id": "temps", "titre": "Changer le temps", "lignes": v}))
+        v.push(json!({"bouton": "allure", "nom": format!("Le temps va à ×{}", b.vit)})); if !Station::fermee(g.instant) { v.push(json!({"bouton": "cote", "nom": if b.dehors { "Rentrer" } else { "Sortir" }})); } v.extend(l.scene_temps.iter().filter(|(_, n)| n != "avant elle" && n != "Dragon").map(|(i, n)| json!({"bouton": i.to_string(), "nom": n}))); Some(json!({"t": "menu", "id": "temps", "titre": "Changer le temps", "lignes": v}))
     }
     fn tour_bord(&mut self, heure: f64, e: &mut Envoi) {
         let qui: Vec<u16> = self.gens.iter().filter(|(_, g)| g.bord.is_some()).map(|(q, _)| *q).collect();

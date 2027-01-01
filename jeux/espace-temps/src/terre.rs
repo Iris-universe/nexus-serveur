@@ -13,7 +13,7 @@ pub fn prendre(url: &str) -> Option<Vec<u8>> { let o = Command::new("curl").args
 pub fn date(t: f64) -> String { let z = (t / 86400.0).floor() as i64 + 719468; let e = z.div_euclid(146097); let d = z - e * 146097; let y = (d - d / 1460 + d / 36524 - d / 146096) / 365; let n = d - (365 * y + y / 4 - y / 100); let m = (5 * n + 2) / 153; let (j, m) = (n - (153 * m + 2) / 5 + 1, if m < 10 { m + 3 } else { m - 9 }); format!("{:04}-{m:02}-{j:02}", y + e * 400 + (m <= 2) as i64) }
 
 impl Terre {
-    pub fn new(ou: PathBuf) -> Arc<Terre> { let _ = std::fs::create_dir_all(&ou); let t = Arc::new(Terre { ou, e: Mutex::default(), il_y_en_a: Condvar::new() }); t.ranger(); for _ in 0..4 { let t = t.clone(); std::thread::spawn(move || t.travailler()); } t }
+    pub fn new(ou: PathBuf) -> Arc<Terre> { let _ = std::fs::create_dir_all(&ou); let t = Arc::new(Terre { ou, e: Mutex::default(), il_y_en_a: Condvar::new() }); t.ranger(); for _ in 0..8 { let t = t.clone(); std::thread::spawn(move || t.travailler()); } t }
     /// Le jour de la photo qu'on voit à cet instant : la veille tant que le satellite n'a pas fini son tour.
     pub fn jour(t: f64) -> i32 { let j = (t.min(crate::station::maintenant() - 30.0 * 3600.0) / 86400.0).floor() as i32; if j < TERRA { 0 } else { j } }
     /// Ce qu'on a déjà, parmi ce qu'on veut ; le reste part en file, le plus utile d'abord. Ce que plus personne ne veut ne se demande pas.

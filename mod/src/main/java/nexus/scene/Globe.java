@@ -41,21 +41,22 @@ final class Globe {
     }
     private boolean la(Morceau m) { for (Place p : places) if (p != null && m.equals(p.m)) return true; return false; }
     void rate(Morceau m) { enRoute.remove(m); }
-    /** Une image JPEG deux fois plus haute que large : le jour, puis les lumières de la nuit. Rend des points rouge, vert, bleu, nuit. Loin du fil qui dessine. */
-    static ByteBuffer lire(byte[] q, boolean moitie) {
+    /** Une image JPEG deux fois plus haute que large : le jour, puis les lumières de la nuit. Rend des points rouge, vert, bleu, nuit, et leurs tailles réduites. Loin du fil qui dessine. */
+    static ByteBuffer[] lire(byte[] q, boolean moitie) {
         if (q.length < 64 || q.length > 4 << 20 || (q[0] & 255) != 0xFF || (q[1] & 255) != 0xD8) throw new IllegalArgumentException("morceau : JPEG seul"); ByteBuffer j = BufferUtils.createByteBuffer(q.length).put(q).flip(); int[] w = {0}, h = {0}, c = {0}; if (!STBImage.stbi_info_from_memory(j, w, h, c) || w[0] != COTE || h[0] != COTE * 2) throw new IllegalArgumentException("morceau : taille");
         ByteBuffer b = STBImage.stbi_load_from_memory(j, w, h, c, 3); if (b == null) throw new IllegalArgumentException("morceau illisible"); try {
-            int n = moitie ? COTE / 2 : COTE, k = COTE / n, bas = COTE * COTE * 3; ByteBuffer r = BufferUtils.createByteBuffer(n * n * 4); for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) { int i = (y * k * COTE + x * k) * 3, o = (y * n + x) * 4; r.put(o, b.get(i)).put(o + 1, b.get(i + 1)).put(o + 2, b.get(i + 2)).put(o + 3, b.get(bas + i)); } return r;
+            int n = moitie ? COTE / 2 : COTE, k = COTE / n, bas = COTE * COTE * 3; ByteBuffer r = BufferUtils.createByteBuffer(n * n * 4); for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) { int i = (y * k * COTE + x * k) * 3, o = (y * n + x) * 4; r.put(o, b.get(i)).put(o + 1, b.get(i + 1)).put(o + 2, b.get(i + 2)).put(o + 3, b.get(bas + i)); } return tailles(r, n);
         } finally { STBImage.stbi_image_free(b); }
     }
     /** Sur la carte. */
-    void poser(Morceau m, ByteBuffer b, double t) {
-        enRoute.remove(m); if (!voulus.contains(m) || la(m) || textures == 0) return; int n = (int) java.lang.Math.sqrt(b.limit() / 4.0); if (n != cote) return; int k = -1; for (int i = 0; i < MORCEAUX && k < 0; i++) if (places[i] == null || places[i].m == null) k = i; if (k < 0) return;
+    void poser(Morceau m, ByteBuffer[] b, double t) {
+        enRoute.remove(m); if (!voulus.contains(m) || la(m) || textures == 0) return; int n = (int) java.lang.Math.sqrt(b[0].limit() / 4.0); if (n != cote) return; int k = -1; for (int i = 0; i < MORCEAUX && k < 0; i++) if (places[i] == null || places[i].m == null) k = i; if (k < 0) return;
         glActiveTexture(GL_TEXTURE0); int avant = glGetInteger(GL_TEXTURE_BINDING_2D_ARRAY), pbo = glGetInteger(GL_PIXEL_UNPACK_BUFFER_BINDING); glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0); glBindTexture(GL_TEXTURE_2D_ARRAY, textures); points(4); niveaux(k, b, n); glBindTexture(GL_TEXTURE_2D_ARRAY, avant); glBindBuffer(GL_PIXEL_UNPACK_BUFFER, pbo); Place p = new Place(); p.m = m; p.depuis = t; places[k] = p; neuf = true;
     }
     private static void points(int a) { glPixelStorei(GL_UNPACK_ROW_LENGTH, 0); glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0); glPixelStorei(GL_UNPACK_SKIP_ROWS, 0); glPixelStorei(GL_UNPACK_ALIGNMENT, a); }
     /** Ses tailles réduites, pour cette place seulement : refaire celles des trente-deux à chaque arrivée se verrait. */
-    private static void niveaux(int k, ByteBuffer b, int n) { for (int l = 0; ; l++) { glTexSubImage3D(GL_TEXTURE_2D_ARRAY, l, 0, 0, k, n, n, 1, GL_RGBA, GL_UNSIGNED_BYTE, b); if (n == 1) return; int m = n / 2; ByteBuffer r = BufferUtils.createByteBuffer(m * m * 4); for (int y = 0; y < m; y++) for (int x = 0; x < m; x++) for (int c = 0; c < 4; c++) { int i = (y * 2 * n + x * 2) * 4 + c; r.put((y * m + x) * 4 + c, (byte) ((b.get(i) & 255) + (b.get(i + 4) & 255) + (b.get(i + n * 4) & 255) + (b.get(i + n * 4 + 4) & 255) + 2 >> 2)); } b = r; n = m; } }
+    private static ByteBuffer[] tailles(ByteBuffer b, int n) { List<ByteBuffer> l = new ArrayList<>(); byte[] a = new byte[n * n * 4]; b.get(0, a); while (true) { l.add(b); if (n == 1) return l.toArray(ByteBuffer[]::new); int m = n / 2; byte[] r = new byte[m * m * 4]; for (int y = 0; y < m; y++) for (int x = 0; x < m; x++) { int i = (y * 2 * n + x * 2) * 4, o = (y * m + x) * 4, j = i + n * 4; for (int c = 0; c < 4; c++, i++, j++) r[o + c] = (byte) ((a[i] & 255) + (a[i + 4] & 255) + (a[j] & 255) + (a[j + 4] & 255) + 2 >> 2); } a = r; n = m; b = BufferUtils.createByteBuffer(r.length).put(r).flip(); } }
+    private static void niveaux(int k, ByteBuffer[] b, int n) { for (int l = 0; l < b.length; l++, n /= 2) glTexSubImage3D(GL_TEXTURE_2D_ARRAY, l, 0, 0, k, n, n, 1, GL_RGBA, GL_UNSIGNED_BYTE, b[l]); }
     boolean moitie() { return cote < COTE; } boolean prete() { return textures != 0; }
 
     // --- dessiner ------------------------------------------------------------------------------------------------------------------

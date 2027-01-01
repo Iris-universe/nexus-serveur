@@ -195,7 +195,7 @@ public final class Peintre implements AutoCloseable {
 
     /** Une planète au lieu d'un ciel (Globe) : ce qu'on en sait à cette image, et ses morceaux. */ final Globe globe = new Globe(); private Globe.Etat etat;
     private void planete(Image im, boolean teste) {
-        if (progs[GLOBE] == 0) progs[GLOBE] = programme(Nuances.PLEIN_V, Globe.F); if (!globe.prete()) { long o = globe.preparer(progs[GLOBE], qualite == Qualite.LEGERE); compte(o); } glDisable(GL_CULL_FACE); glDisable(GL_CLIP_DISTANCE0); glDisable(GL_BLEND); prendre(GLOBE); mat("uInverse", new Matrix4f(im.projection).mul(im.vue).invert()); if (teste) { glDepthFunc(GL_LEQUAL); glDepthMask(false); } glBindVertexArray(vaoVide); glGetIntegerv(GL_VIEWPORT, vue4);
+        if (progs[GLOBE] == 0) progs[GLOBE] = programme(Nuances.PLEIN_V, Globe.F); if (!globe.prete()) { long t = System.nanoTime(), o = globe.preparer(progs[GLOBE], qualite == Qualite.LEGERE); compte(o); Visite.lent("globe", t); } glDisable(GL_CULL_FACE); glDisable(GL_CLIP_DISTANCE0); glDisable(GL_BLEND); prendre(GLOBE); mat("uInverse", new Matrix4f(im.projection).mul(im.vue).invert()); if (teste) { glDepthFunc(GL_LEQUAL); glDepthMask(false); } glBindVertexArray(vaoVide); glGetIntegerv(GL_VIEWPORT, vue4);
         globe.dessiner(etat, scene.planete, commune(scene.planete.jour()), commune(scene.planete.nuit()), commune(scene.planete.etoiles()), 2 / (Math.abs(im.projection.m11()) * Math.max(1, vue4[3])), System.nanoTime() / 1e9);
     }
     private final int[] vue4 = new int[4];
