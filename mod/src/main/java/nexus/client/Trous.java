@@ -19,7 +19,7 @@ import org.joml.*;
  */
 final class Trous {
     /** Le décor d'une bouche : un monde de Minecraft, ou une scène ; son milieu, et vers où elle regarde, en degrés. */
-    record Cote(String cle, ClientLevel monde, Visite scene, Vector3d milieu, double lacet) {}
+    record Cote(String cle, ClientLevel monde, Visite scene, Vector3d milieu, double lacet, /** Du sol à son milieu : les yeux de qui marche là. */ double haut) { double sol() { return milieu.y - haut; } }
     final Bouche b; final float rayon; private final Map<String, Autour> autour = new HashMap<>(); private double prete = -1; /** Le passage en cours : par où, depuis quand, vers quel monde. */ Trou.Passage passage; private long depuis; private net.minecraft.resources.ResourceKey<Level> vers; private Vec3 avant; private Level avantMonde; private long essai;
     Trous(String forme, double t, boolean ouverte) { rayon = Trou.rayon(forme); b = ouverte ? Bouche.ouverte(t) : new Bouche(t); }
     private static Minecraft mc() { return Minecraft.getInstance(); }
@@ -53,7 +53,7 @@ final class Trous {
     private static Vector3f vers(Cote c, Vector3dc o) { return new Vector3f((float) (c.milieu.x - o.x()), (float) (c.milieu.y - o.y()), (float) (c.milieu.z - o.z())); }
 
     // --- d'un Minecraft à l'autre -----------------------------------------------------------------------------------------------------------
-    private static Cote cote(ClientLevel w, Vec3 milieu, float lacet) { return new Cote("mc:" + w.dimension().location(), w, null, new Vector3d(milieu.x, milieu.y, milieu.z), lacet); }
+    private static Cote cote(ClientLevel w, Vec3 milieu, float lacet) { return new Cote("mc:" + w.dimension().location(), w, null, new Vector3d(milieu.x, milieu.y, milieu.z), lacet, Trou.MILIEU); }
     static Cote ici(Porte p) { return cote((ClientLevel) p.level(), p.position().add(0, p.milieu(), 0), p.getYRot()); }
     /** L'autre bout de cette porte : un monde qu'on tient déjà, ou une scène. */
     static Cote la(Porte p) { if (!p.scene().isEmpty()) return Ailleurs.cote(p); if (!Ouvertures.LA) return null; Decoupe.Bout d = Decoupe.bout(p); return d == null ? null : cote(d.monde(), d.milieu(), p.getYRot()); }
@@ -66,11 +66,14 @@ final class Trous {
     /** Le serveur vient de changer le corps de monde : il reprend exactement là où l'image l'a mené, du même élan. */
     private void arriver(LocalPlayer j, Vec3 place, Vec3 placeAvant, Vec3 elan) {
         Trou.Passage q = passage; passage = null; avant = null; Vec3 s = j.position(), oeil = new Vec3(0, j.getEyeHeight(), 0); double dy = s.y - place.y; Vec3 p = ou(q, place.add(oeil), place.y + dy), pa = ou(q, placeAvant.add(oeil), placeAvant.y + dy); float[] r = q.regard(j.getYRot(), j.getXRot()), ra = q.regard(j.yRotO, j.xRotO);
-        if (p.distanceToSqr(s) < 9 && j.level().noCollision(j, j.getBoundingBox().move(p.subtract(s)).deflate(.03))) { j.setPos(p.x, p.y, p.z); j.xo = j.xOld = pa.x; j.yo = j.yOld = pa.y; j.zo = j.zOld = pa.z; } float d = r[0] - j.getYRot(); j.setYRot(r[0]); j.setXRot(r[1]); j.yRotO = r[0] - net.minecraft.util.Mth.wrapDegrees(r[0] - ra[0]); j.xRotO = ra[1]; j.yHeadRot += d; j.yHeadRotO += d; j.yBodyRot += d; j.yBodyRotO += d; j.yBob += d; j.yBobO += d;
+        if (p.distanceToSqr(s) < 9 && j.level().noCollision(j, j.getBoundingBox().move(p.subtract(s)).deflate(.03))) { j.setPos(p.x, p.y, p.z); j.xo = j.xOld = pa.x; j.yo = j.yOld = pa.y; j.zo = j.zOld = pa.z; } float d = r[0] - j.getYRot(); j.setYRot(r[0]); pencher(j, r[1]); j.yRotO = r[0] - net.minecraft.util.Mth.wrapDegrees(r[0] - ra[0]); j.yHeadRot += d; j.yHeadRotO += d; j.yBodyRot += d; j.yBodyRotO += d; j.yBob += d; j.yBobO += d;
         Vector3d e = q.sens(elan.x, elan.y, elan.z); j.setDeltaMovement(e.x, e.y, e.z); j.fallDistance = 0; Failles.JOURNAL.info("Trou de ver : passé en {} ms, {} cm de la place du serveur", net.minecraft.Util.getMillis() - depuis, java.lang.Math.round(p.distanceTo(s) * 100));
     }
     private static Vec3 ou(Trou.Passage q, Vec3 oeil, double pieds) { Vector3d v = q.point(v(oeil)); return new Vec3(v.x, pieds, v.z); }
     private static Vector3d v(Vec3 a) { return new Vector3d(a.x, a.y, a.z); }
+    /** Entré plus haut ou plus bas que le milieu, on ressort le regard penché d'autant : c'est bien ce que fait la sphère, et l'image ne saute pas. Puis la tête se redresse, pour ne pas finir le nez au sol. */ private static float penche; private static long image;
+    static void pencher(LocalPlayer j, float x) { penche = x - j.getXRot(); j.setXRot(x); j.xRotO = x; }
+    private static void redresser() { long t = net.minecraft.Util.getMillis(); float dt = java.lang.Math.min(.1f, (t - image) / 1000f); image = t; LocalPlayer j = mc().player; if (penche == 0 || j == null) return; float d = java.lang.Math.abs(penche) < .05f ? penche : penche * (1 - (float) java.lang.Math.exp(-dt * 7)); penche -= d; j.setXRot(net.minecraft.util.Mth.clamp(j.getXRot() - d, -90, 90)); j.xRotO = j.getXRot(); }
     /** Où était le corps à la dernière image, avant que le serveur le déplace. */ private static Vec3 place, placeAvant, elan; private static Level monde;
     /** Au début de chaque image, pour tous : le corps a-t-il changé de monde ? */
     static void suivre(Collection<Trous> l) { LocalPlayer j = mc().player; if (j.level() != monde && place != null) for (Trous t : l) if (t.passage != null && j.level().dimension() == t.vers) t.arriver(j, place, placeAvant, elan); monde = j.level(); place = j.position(); placeAvant = new Vec3(j.xo, j.yo, j.zo); elan = j.getDeltaMovement(); }
@@ -92,7 +95,7 @@ final class Trous {
         static void prendre() { if (qui == null) return; Trous t = qui; qui = null; if (t.autour.containsKey(quoi.cle)) t.prendre(quoi, face, toile); }
         static boolean dessine() { return qui != null && qouteall.imm_ptl.core.render.GuiPortalRendering.getRenderingFrameBuffer() == toile; }
     }
-    static void debut() { compter(); if (Ouvertures.LA) Toile.prendre(); }
+    static void debut() { compter(); redresser(); if (Ouvertures.LA) Toile.prendre(); }
     /** Une face se dessine en ce moment. */ static boolean face() { return Ouvertures.LA && Toile.dessine(); }
     static void brancher(IEventBus jeu) { jeu.addListener(net.neoforged.bus.api.EventPriority.LOWEST, (net.neoforged.neoforge.client.event.ViewportEvent.ComputeFov e) -> { if (face()) e.setFOV(90); }); }
 }
