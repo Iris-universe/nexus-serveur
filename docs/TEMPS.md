@@ -13,17 +13,20 @@ Une horloge ne vaut pas « une date » mais « une histoire » : l'ensemble des 
 ## Les dates : `temps`, dans `bienvenue`
 
 ```json
-"temps": {"h": 1, "noms": ["1450", "juin 2001", "avril 2019"], "marques": [[0, ""], [2, "L'incendie"]]}
+"temps": {"h": 1, "noms": ["1450", "juin 2001", "avril 2019"], "marques": [{"i": 0, "nom": "1450"}, {"i": 2, "nom": "L'incendie"}]}
 ```
 
 | | |
 | --- | --- |
 | `h` | l'horloge qui dit où l'on en est, en rangs : 0 = la première date. Elle peut avoir une vitesse : le temps coule |
 | `noms` | un par rang, déjà écrits pour être lus |
-| `marques` | les moments qui comptent : `[rang, nom]`, nom vide = celui de la date |
+| `marques` | les moments qui comptent : `i`, le rang, et `nom` |
 
 Le client montre un ruban en bas de l'écran : la date, et les marques. **Molette** : date suivante ou d'avant. **1 à 9** : une marque. Les touches de marche ne changent pas.
 Il envoie `{"t": "geste", "temps": RANG}` ; l'univers répond par des horloges, à ce joueur seul.
+
+**Dans la page web** (`scene/web/index.html`), le même ruban. Au doigt il est en haut de l'écran : on le fait glisser, ou on touche une marque. Un doigt posé sur le ruban ne fait ni marcher ni tourner ; les deux autres continuent. Le bloc `<script id="ruban">` ne dépend de rien d'autre : une autre page peut le copier tel quel.
+`?porte=ID` : entrer par cette porte, donc à sa date.
 
 **Sans ruban** (Bedrock, Satisfactory, Godot, un logiciel, un ancien mod) : l'univers pose une borne, un `geste` {cible} ordinaire qui ouvre un `menu` avec les marques. À prévoir toujours.
 
