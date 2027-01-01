@@ -76,6 +76,7 @@ Même session, à 3 m de la bouche. « 1 % » : les images les plus lentes.
 
 Il coûte donc plus cher : six faces au lieu d'une vue, puis la lentille. La pire image reste à 26 ms. La machine n'était pas seule à travailler : « rien d'ouvert » a varié de 302 à 412 dans la matinée, à lire comme un ordre de grandeur.
 Passable 0,7 à 1 s après le choix. Le serveur met 102 à 161 ms à faire passer le joueur, sans écran noir. Le film Minecraft → Freedoom → usine : 149 images/s, 1 % à 45.
+Vers un autre serveur Minecraft : 3,7 à 4 s, comme la déchirure dans la même session (3,2 à 3,7), 7 à 9 s la toute première fois.
 Huit objets lancés de huit côtés et trois cochons : tous passés, aucun perdu (`essai-ver-objets.py`). Ils gardent leur élan : au bord d'une falaise du Nether, ils tombent, comme avant.
 
 ## Ce qui manque
