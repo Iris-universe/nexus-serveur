@@ -2,6 +2,7 @@
 # publier.sh "ce qui change" : la version construite (mod/build.gradle) part partout, ou nulle part.
 #   (le serveur de n'importe qui, xb serveur-mc : outils/serveur.py, joint à la version avec les sources du Linux, GPL)
 #   JAR_PRET=1 : pose le jar déjà dans mod/build/libs (compilé et essayé sur le PC d'essai, VPS bridé) au lieu d'en refaire un ; SILENCIEUX=1 : patch note sans mention
+#   à la fin, le site et son wiki se refont depuis ces mêmes fichiers (wiki/publier.sh)
 #   essais du mod → vrai client avec tout le modpack → monde sauvegardé → serveur mis à jour (si personne ne joue) → modpack → commit + push + version GitHub
 set -euo pipefail; cd "$(dirname "$0")/.."; V=$(sed -n "s/^version = '\(.*\)'/\1/p" mod/build.gradle); N=${1:?ce qui change}
 [ -s "notes/$V.md" ] || { echo "écris d'abord notes/$V.md (patch note pour le joueur : titre, puis une ligne « - » par nouveauté ; image facultative notes/$V.png)"; exit 2; }
@@ -29,4 +30,5 @@ SRC=(); [ ! -e ~/.config/nexus-site ] || SRC=("$(cat ~/.config/nexus-site).dl/Ne
 git push -q; gh release create "v$V" dist/serveur/* "${SRC[@]}" -t "$V" -n "$N"
 python3 outils/patch-note.py "$V" ${SILENCIEUX:+--silencieux} || echo "⚠ patch note pas posté : relance outils/patch-note.py $V"
 python3 outils/patch-note.py --apercu || true  # la suivante, sous le patch note
+wiki/publier.sh || echo "⚠ site pas refait (celui d'avant reste en ligne) : corrige puis wiki/publier.sh"  # https://nexus.januscraft.com
 echo "✓ $V partout : dist/nexus-$V.mrpack"
