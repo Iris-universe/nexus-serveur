@@ -69,7 +69,7 @@ public final class Acces {
             if (e.getLevel().isClientSide || Fenetre.notre(e.getEntity()) || !net.minecraft.world.entity.EntityType.getKey(e.getEntity().getType()).getNamespace().startsWith("imm")) return;
             var t = new net.minecraft.nbt.CompoundTag(); e.getEntity().saveWithoutId(t); String vers = t.getString("dimensionTo");
             // une fenêtre de porte restée dans une sauvegarde : la porte refera la sienne
-            if (t.getString("portalTag").equals("nexus")) { e.setCanceled(true); return; }
+            if (t.getString("portalTag").startsWith("nexus")) { e.setCanceled(true); return; }
             if (!vers.isEmpty() && !(entre(nom(e.getLevel()), vers, SIMPLE))) e.setCanceled(true);
         });
     }

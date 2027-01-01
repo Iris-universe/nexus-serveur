@@ -6,7 +6,7 @@ Pour les joueurs : [nexus.januscraft.com/guide/trou-de-ver](https://nexus.janusc
 ## Choisir, pour un univers
 
 Dans `univers.json` : `"failles": {"ouverture": "trou de ver"}` (sans rien dire, c'est elle) ou `"failles": {"ouverture": "déchirure"}`, l'ancienne faille, gardée entière.
-Un `contour` écrit à la main reste une déchirure : sa forme n'a de sens que plate. Sans Immersive Portals, ou chez un voisin qui n'annonce pas `ver@1`, la déchirure sert aussi.
+Un `contour` écrit à la main reste une déchirure : sa forme n'a de sens que plate. Sans Immersive Portals (d'un Minecraft à l'autre), avec un pack de shaders, ou vers un voisin qui n'annonce pas `ver@1`, la déchirure sert aussi.
 
 ## La forme
 
@@ -60,10 +60,23 @@ Calculs : `outils/trou-de-ver/chiffres.py` (`--essais` : comparés à des valeur
 ## Essais
 
 - `outils/scene/banc.sh ver` : Ellis contre l'intégrale elliptique, James et al., espace plat hors du bord, limite à paroi mince, calcul pas à pas (≤ 10⁻⁸), puis une mire peinte comparée à la théorie, à 8, 3, 1,3 et 1,02 rayon, de face et de dos.
+- `outils/banc-pc/essai-ver-objets.py` : rien ne se perd.
 - `outils/banc-pc/essai-faille.py mc | scenes | retours | regles | film` : le vrai jeu.
 - `wiki/essais/sur-hibou SITE ver.cjs` : la page, sous Chromium et WebKit.
 
-MESURES
+## Mesures (Hibou, puce graphique intégrée AMD, 1920 × 1080, profil léger)
+
+Même session, à 3 m de la bouche. « 1 % » : les images les plus lentes.
+
+| Images par seconde | Trou de ver | Ancienne déchirure |
+| --- | --- | --- |
+| Rien d'ouvert | 332 (1 % : 139) | 387 (1 % : 175) |
+| Vers le Nether | 110 (1 % : 53) | 126 (1 % : 108) |
+| Vers Freedoom | 112 (1 % : 57) | 180 (1 % : 98) |
+
+Il coûte donc plus cher : six faces au lieu d'une vue, puis la lentille. La pire image reste à 26 ms. La machine n'était pas seule à travailler : « rien d'ouvert » a varié de 302 à 412 dans la matinée, à lire comme un ordre de grandeur.
+Passable 0,7 à 1 s après le choix. Le serveur met 102 à 161 ms à faire passer le joueur, sans écran noir. Le film Minecraft → Freedoom → usine : 149 images/s, 1 % à 45.
+Huit objets lancés de huit côtés et trois cochons : tous passés, aucun perdu (`essai-ver-objets.py`). Ils gardent leur élan : au bord d'une falaise du Nether, ils tombent, comme avant.
 
 ## Ce qui manque
 
