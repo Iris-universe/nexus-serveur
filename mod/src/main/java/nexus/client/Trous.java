@@ -31,10 +31,10 @@ final class Trous {
     private float pret(boolean la, double t) { if (!la) return 0; if (prete < 0) prete = t; return (float) java.lang.Math.min(1, (t - prete) / .35); }
 
     // --- peindre ce qui l'entoure ------------------------------------------------------------------------------------------------------
-    /** Une image sur trois pour ce côté-ci, le reste pour l'autre ; un PC modeste en saute. */ private static int tour; static void compter() { tour++; }
-    private static int pas() { return Aisance.cran() > 2 ? 3 : Aisance.profil() == nexus.client.aisance.Profil.LEGER ? 2 : 1; }
-    /** Quel côté refaire à cette image ; null : aucun. */
-    Cote aFaire(Cote ici, Cote la) { boolean i = ici != null, l = la != null, pi = i && !vue(ici), pl = l && !vue(la); if (!pi && !pl && tour % pas() != 0) return null; if (pl) return la; if (pi) return ici; return l && (!i || tour / pas() % 3 != 0) ? la : ici; }
+    /** Combien de millisecondes entre deux faces : ce que coûte une bouche ne dépend pas du nombre d'images par seconde. */ private static int pause() { return Aisance.cran() > 2 ? 66 : switch (Aisance.profil()) { case LEGER -> 33; case NORMAL -> 16; case BEAU -> 0; }; }
+    private static long derniere; private static int tour;
+    /** Quel côté refaire à cette image ; null : aucun. Ce qui n'a jamais été vu d'abord, à chaque image ; puis une face sur quatre pour ce côté-ci, qui ne se voit que sur le bord. */
+    Cote aFaire(Cote ici, Cote la) { boolean i = ici != null, l = la != null, pi = i && !vue(ici), pl = l && !vue(la); long t = net.minecraft.Util.getMillis(); if (!pi && !pl && t - derniere < pause()) return null; derniere = t; if (pl) return la; if (pi) return ici; return l && (!i || ++tour % 4 != 0) ? la : ici; }
     /** La face la plus utile : celle vers où part un rayon qui entre tout droit, ou, de ce côté-ci, celle qui est derrière l'œil. */
     int face(Cote c, Cote ici, Cote la, Vector3dc oeil) { Vector3f n = new Vector3f((float) (ici.milieu.x - oeil.x()), (float) (ici.milieu.y - oeil.y()), (float) (ici.milieu.z - oeil.z())); if (n.lengthSquared() < 1e-6) n.set(0, 0, 1); n.normalize(); if (c == la && c != ici) n = miroir(ici, la).transform(n); else n.negate(); return autour(c).prochaine(n); }
     void scene(Cote c, int f) { Visite x = c.scene; if (x == null || !x.prete()) return; double h = x.heure(); autour(c).peindre(f, cote(), (vue, pr) -> x.peintre.partout(new Peintre.Image(vue, pr, c.milieu, h, x.horloges, x.mobiles(h, null), x.futur(), x.dresses(h), 0), null)); mc().getMainRenderTarget().bindWrite(true); }
@@ -93,9 +93,11 @@ final class Trous {
             /* Immersive Portals n'efface la profondeur de la toile que s'il ne peint pas de ciel : sans ça, celle des faces d'avant cache presque tout. */ com.mojang.blaze3d.systems.RenderSystem.depthMask(true); toile.clear(Minecraft.ON_OSX); mc().getMainRenderTarget().bindWrite(true);
         }
         static void prendre() { if (qui == null) return; Trous t = qui; qui = null; if (t.autour.containsKey(quoi.cle)) t.prendre(quoi, face, toile); }
+        /** Les portes qu'on verrait dans cette face redessineraient chacune leur monde, en attendant à chaque fois la carte graphique : 28 ms au lieu de 3. Seule la belle image se les offre. */ private static qouteall.imm_ptl.core.render.renderer.PortalRenderer avant;
+        static void seule(boolean oui) { if (oui && avant == null && Aisance.profil() != nexus.client.aisance.Profil.BEAU) { avant = qouteall.imm_ptl.core.IPCGlobal.renderer; qouteall.imm_ptl.core.IPCGlobal.renderer = qouteall.imm_ptl.core.IPCGlobal.rendererDummy; } else if (!oui && avant != null) { qouteall.imm_ptl.core.IPCGlobal.renderer = avant; avant = null; } }
         static boolean dessine() { return qui != null && qouteall.imm_ptl.core.render.GuiPortalRendering.getRenderingFrameBuffer() == toile; }
     }
-    static void debut() { compter(); redresser(); if (Ouvertures.LA) Toile.prendre(); }
+    static void debut() { redresser(); if (Ouvertures.LA) Toile.prendre(); }
     /** Une face se dessine en ce moment. */ static boolean face() { return Ouvertures.LA && Toile.dessine(); }
-    static void brancher(IEventBus jeu) { jeu.addListener(net.neoforged.bus.api.EventPriority.LOWEST, (net.neoforged.neoforge.client.event.ViewportEvent.ComputeFov e) -> { if (face()) e.setFOV(90); }); }
+    static void brancher(IEventBus jeu) { jeu.addListener(net.neoforged.bus.api.EventPriority.LOWEST, (net.neoforged.neoforge.client.event.ViewportEvent.ComputeFov e) -> { if (!face()) return; e.setFOV(90); Toile.seule(true); }); jeu.addListener((net.neoforged.neoforge.client.event.RenderLevelStageEvent e) -> { if (e.getStage() == net.neoforged.neoforge.client.event.RenderLevelStageEvent.Stage.AFTER_LEVEL && face()) Toile.seule(false); }); }
 }
