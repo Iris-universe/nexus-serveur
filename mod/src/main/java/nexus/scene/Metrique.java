@@ -12,7 +12,7 @@ public final class Metrique {
     public static Metrique ellis() { return new Metrique(0, 0, true, 0, 0); }
     /** longueur : 2a ; largeur : W, la distance où la pente passe de la verticale à 45° (W = 1,42953 M). */ public static Metrique interstellar(double longueur, double largeur) { return new Metrique(longueur / 2, largeur / 1.42953, false, 0, 0); }
     public static Metrique bornee(double longueur, double L, int n) { return new Metrique(longueur / 2, L / (n + 1), false, L, n); }
-    /** La nôtre : assez douce pour qu'on voie le décor se courber autour, et plate à moins de trois mètres, pour que le monde soit le monde dès qu'on s'écarte. */ public static Metrique jeu() { return bornee(.01, 1.5, 6); }
+    /** La nôtre : assez douce pour qu'on voie le décor se courber autour, et plate à moins de trois mètres, pour que le monde soit le monde dès qu'on s'écarte. */ public static Metrique jeu() { return bornee(.01, 1, 6); }
     /** Le rayon de la sphère hors de laquelle l'espace est exactement plat ; infini pour les deux autres formes. */ public double bord() { return L > 0 ? 1 + L - m : Double.POSITIVE_INFINITY; }
 
     /** r − ρ, à d de la sortie de la gorge : sans perdre ses décimales quand d est minuscule. */

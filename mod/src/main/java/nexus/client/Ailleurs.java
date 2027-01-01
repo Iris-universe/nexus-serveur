@@ -110,7 +110,7 @@ public final class Ailleurs {
     // --- une faille ouverte dans une scène (docs/FAILLES.md) --------------------------------------------------------------------------
     /** Vers une autre scène, tout se passe ici : on reste relié aux deux, le corps ne bouge pas. Vers un Minecraft, c'est une traversée (Couloirs) dont la sortie est la faille. */
     private static final class Fente { final Chez de; Chez la; final String forme; final Failles.Vue v; final int n; Scene.Porte ou; boolean oui, mc, passee, prise; final long t0 = net.minecraft.Util.getMillis(); long fin; Porte aPorte; Cadre aCadre; String aBout; Fente(Chez d, String f, int n) { de = d; forme = f; this.n = n; v = Failles.vue(f); aPorte = porte; aCadre = cadre; aBout = bout; }
-        Scene.Porte ici() { return passee ? la.lieu(la.porte()) : ou; } Scene.Porte dela() { return passee ? ou : la.lieu(la.porte()); } Chez autre() { return passee ? de : la; }
+        /** Notre bout dans l'autre scène ; null tant qu'elle n'est pas là. */ private Scene.Porte bout() { return la == null ? null : la.lieu(la.porte()); } Scene.Porte ici() { return passee ? bout() : ou; } Scene.Porte dela() { return passee ? ou : bout(); } Chez autre() { return passee ? de : la; }
         boolean prete() { return ou != null && oui && (v.t == null || entouree()) && (mc ? loin && rive == null && porte != null && porte.faille() : la != null && la.la() && la.lieu(la.porte()) != null); } }
     private static boolean entouree() { Ver w = ver(); return w != null && w.t.vue(w.la); }
     private static Fente fente; private static String annonce = ""; private static long annonceFin; static void annoncer(String s) { annonce = s; annonceFin = net.minecraft.Util.getMillis() + 2500; }
