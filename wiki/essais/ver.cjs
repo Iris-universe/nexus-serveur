@@ -1,0 +1,9 @@
+// ver.cjs : la page du trou de ver sur ordinateur et téléphone : il se dessine, tourne, on passe de l'autre côté, la taille change les chiffres.
+// Sous WebKit, chaque photo pose elle-même un style que la règle du site refuse : ce message-là ne compte que s'il arrive avant la première photo.
+const { ouvrir, S, dors, PC, TEL, W } = require('./banc.cjs'); (async () => { const b = await ouvrir(); let r = 0;
+  for (const [n, o] of [['pc', PC], ['tel', TEL]]) { const p = await b.page('guide/trou-de-ver/', o); for (let k = 0; k < 80 && !await p.evaluate(() => !!document.querySelector('.ver-cadre').ver); k++) await dors(250); await dors(700); const avant = p.erreurs.length; await p.photo(`ver-${n}-haut`);
+    const c = p.locator('.ver-cadre'); await c.scrollIntoViewIfNeeded(); let i = 0;
+    for (const a of [[3, 0, .1, 0], [1.6, .8, .1, 0], [.3, .8, .1, 0], [-1.2, .8, .1, 3.14159]]) { await p.evaluate(a => { document.querySelector('.ver-cadre').ver.poser(...a); }, a); await dors(250); await c.screenshot({ path: `${S}ver-${n}-${i++}.png` }); }
+    const lire = () => p.evaluate(() => document.querySelector('.ver-cadre').innerText), x = await lire(); await p.evaluate(() => { const l = [...document.querySelectorAll('.ver-cadre input[type=range]')].pop(); l.value = l.max; l.dispatchEvent(new Event('input', { bubbles: true })); }); const y = await lire(), large = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    console.log(n, x.replace(/\s+/g, ' '), '|', y.replace(/\s+/g, ' ')); if (x === y || large > 0 || avant || p.erreurs.some(e => !(W && /apply a stylesheet/.test(e)))) { r = 1; console.log('RATÉ', large, p.erreurs.slice(0, 4)); } await p.photo(`ver-${n}-page`, { fullPage: true }); await p.context().close(); }
+  await b.fin(); process.exit(r); })().catch(e => { console.log('RATÉ', e.message); process.exit(1); });
