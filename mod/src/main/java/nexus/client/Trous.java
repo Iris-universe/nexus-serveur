@@ -97,7 +97,7 @@ final class Trous {
         static void seule(boolean oui) { if (oui && avant == null && Aisance.profil() != nexus.client.aisance.Profil.BEAU) { avant = qouteall.imm_ptl.core.IPCGlobal.renderer; qouteall.imm_ptl.core.IPCGlobal.renderer = qouteall.imm_ptl.core.IPCGlobal.rendererDummy; } else if (!oui && avant != null) { qouteall.imm_ptl.core.IPCGlobal.renderer = avant; avant = null; } }
         static boolean dessine() { return qui != null && qouteall.imm_ptl.core.render.GuiPortalRendering.getRenderingFrameBuffer() == toile; }
     }
-    static void debut() { redresser(); if (Ouvertures.LA) Toile.prendre(); }
+    static void debut() { redresser(); Bouche.vite = Aisance.cran() > 2 || Aisance.profil() == nexus.client.aisance.Profil.LEGER; if (Ouvertures.LA) Toile.prendre(); }
     /** Une face se dessine en ce moment. */ static boolean face() { return Ouvertures.LA && Toile.dessine(); }
     static void brancher(IEventBus jeu) { jeu.addListener(net.neoforged.bus.api.EventPriority.LOWEST, (net.neoforged.neoforge.client.event.ViewportEvent.ComputeFov e) -> { if (!face()) return; e.setFOV(90); Toile.seule(true); }); jeu.addListener((net.neoforged.neoforge.client.event.RenderLevelStageEvent e) -> { if (e.getStage() == net.neoforged.neoforge.client.event.RenderLevelStageEvent.Stage.AFTER_LEVEL && face()) Toile.seule(false); }); }
 }
